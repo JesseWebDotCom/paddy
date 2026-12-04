@@ -147,7 +147,20 @@ function render(){
  else if(camEl.getAttribute('src')){camEl.removeAttribute('src')}
 }
 let PT=false;
-function fit(){const pt=innerHeight>innerWidth*1.05,W=pt?720:1280,H=pt?1280:720,w=$('#wrap'),st=$('#stage');w.style.width=st.style.width=W+'px';w.style.height=st.style.height=H+'px';w.style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/W,innerHeight/H)})`;if(pt!==PT){PT=pt;render()}}
+// The stage keeps a 720 pixel short side and stretches the long side to match
+// the window, so there are no black bars: a wide screen gets a wider layout and
+// a tall phone gets a taller one. Only extreme shapes letterbox.
+function fit(){
+ const iw=innerWidth,ih=innerHeight,a=iw/ih;let W,H;
+ if(a>=1.05){PT=false;if(a>=16/9){H=720;W=Math.min(H*a,1700)}else{W=1280;H=W/a}}
+ else{PT=true;W=720;H=Math.min(Math.max(W/a,1100),1800)}
+ const w=$('#wrap'),st=$('#stage');
+ w.style.width=st.style.width=W+'px';w.style.height=st.style.height=H+'px';
+ w.style.transform=`translate(-50%,-50%) scale(${Math.min(iw/W,ih/H)})`;
+ st.classList.toggle('pt',PT);st.style.setProperty('--extra',Math.max(0,H-1100)+'px');
+ if(PT!==lastPT){lastPT=PT;render()}
+}
+let lastPT=null;
 
 /* ---------- actions ---------- */
 function go(s){S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true}
@@ -195,4 +208,8 @@ fit();render();
 const es=new EventSource('/api/events');
 es.onmessage=e=>sync(JSON.parse(e.data));
 es.onerror=()=>{S.conn='offline';render()};
-if('serviceWorker' in navigator){/* PWA install and notifications arrive in a later version */}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+// Keep the screen on while Paddy is showing, like a dedicated printer display.
+let wl=null;
+async function wake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',wake);document.addEventListener('pointerdown',wake,{once:true});wake();

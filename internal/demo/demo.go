@@ -18,6 +18,7 @@ type Sim struct {
 	nTarget float64
 	bed     float64
 	bTarget float64
+	idle    int
 	light   bool
 	speed   int
 	part    int
@@ -102,6 +103,9 @@ func (s *Sim) Run(stop <-chan struct{}) {
 			}
 			if s.percent >= 100 {
 				s.state = "FINISH"
+				if s.idle++; s.idle > 20 { // start over so the demo never sits finished
+					s.state, s.percent, s.idle = "RUNNING", 3, 0
+				}
 			}
 			s.nozzle += (s.nTarget - s.nozzle) * 0.3
 			s.bed += (s.bTarget - s.bed) * 0.1

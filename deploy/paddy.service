@@ -1,0 +1,17 @@
+[Unit]
+Description=Paddy, a touch screen for Bambu Lab printers
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/paddy.env
+ExecStart=/usr/local/bin/paddy
+Restart=always
+RestartSec=5
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

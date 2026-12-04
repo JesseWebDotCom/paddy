@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Use it on your device | Paddy</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="install.html">Install</a><a href="use-on-your-device.html" aria-current=page>Use it on your device</a><a href="remote-access.html">Away from home</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>Use it on your device</h1>
+<p class="lead">Any screen with a web browser works: a phone, an old iPad, a tablet on the wall or a computer. Paddy fits itself to the screen and turns when you turn the device.</p>
+<h2>Open it</h2>
+<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network.</p>
+<h2>Install it as an app</h2>
+<p>Installing gives Paddy its own icon and a full screen with no browser bars.</p>
+<table><tr><th>Device</th><th>Steps</th></tr>
+<tr><td>iPhone or iPad (Safari)</td><td>Tap Share, then <b>Add to Home Screen</b>. Works on a plain <code>http</code> address.</td></tr>
+<tr><td>Android (Chrome)</td><td>Open the menu, then <b>Install app</b> or <b>Add to Home screen</b>. Chrome offers the full install only over https.</td></tr>
+<tr><td>Computer (Chrome or Edge)</td><td>Click the install icon in the address bar. Needs https.</td></tr>
+</table>
+<h2>Use https</h2>
+<p>Browsers only allow some app features, such as the full install, the offline copy and keeping the screen awake, on https. There are two easy ways:</p>
+<ul>
+<li>Use <a href="remote-access.html">Tailscale</a>. It gives you an https address with one command.</li>
+<li>Give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>. A certificate from your own tool must be trusted by the device.</li>
+</ul>
+<h2>A screen on the wall</h2>
+<ol>
+<li>Install Paddy as an app on an old tablet.</li>
+<li>In the tablet's settings, set the screen to never sleep. (Over https, Paddy asks the device to stay awake by itself.)</li>
+<li>Plug the tablet into power.</li>
+</ol>
+<h2>Orientation and size</h2>
+<p>Paddy keeps text large on every screen. A wide screen shows a wide layout. A phone held upright shows a tall layout with the camera on top. Buttons stay big and spaced apart on all of them.</p>
+<h2>M5Stack Tab5</h2>
+<p>The Tab5 is a planned fixed screen for Paddy. A version that opens Paddy by itself is not built yet, so today you would use it as a browser. Any web browser on it works the same as on a tablet.</p></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>

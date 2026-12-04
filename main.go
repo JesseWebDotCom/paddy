@@ -36,6 +36,8 @@ func main() {
 	serial := flag.String("serial", env("PADDY_SERIAL", ""), "printer serial number")
 	code := flag.String("code", env("PADDY_ACCESS_CODE", ""), "printer LAN access code")
 	model := flag.String("model", env("PADDY_MODEL", "P1S"), "printer model: "+strings.Join(modelKeys(), ", "))
+	cert := flag.String("cert", env("PADDY_CERT", ""), "TLS certificate file (serves https; lets phones install the app)")
+	key := flag.String("key", env("PADDY_KEY", ""), "TLS key file")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
 
@@ -100,7 +102,13 @@ func main() {
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler()}
 	go func() { <-ctx.Done(); hs.Close() }()
 	log.Printf("Paddy for Bambu Lab printers (%s) at http://localhost%s", m.Name, *listen)
-	if err := hs.ListenAndServe(); err != nil && ctx.Err() == nil {
+	var err error
+	if *cert != "" && *key != "" {
+		err = hs.ListenAndServeTLS(*cert, *key)
+	} else {
+		err = hs.ListenAndServe()
+	}
+	if err != nil && ctx.Err() == nil {
 		log.Fatal(err)
 	}
 }

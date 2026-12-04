@@ -174,3 +174,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .pt .card.row.grow{flex:1 1 100%;order:5}
 .pt .card.row.grow input{flex:1;min-width:0}
 .pt .btn.sm{padding:0 22px}
+
+/* ---------- fluid: spare height goes to the middle of the screen ---------- */
+.mid{flex:1;height:auto;min-height:280px}
+.prev{height:100%;max-height:440px;min-height:280px}
+.pt .mid{flex:none;min-height:0}
+.pt .prev{height:calc(340px + min(var(--extra,0px),320px));min-height:0}

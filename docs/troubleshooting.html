@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Troubleshooting | Paddy</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="install.html">Install</a><a href="use-on-your-device.html">Use it on your device</a><a href="remote-access.html">Away from home</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html" aria-current=page>Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>Troubleshooting</h1>
+<p class="lead">Find what you see, then follow the fix.</p>
+<h2>"Can't reach the printer"</h2>
+<p>Paddy can't talk to the printer. Check, in order:</p>
+<ol>
+<li>The printer is on and shows as connected to your Wi-Fi.</li>
+<li>The IP address in Paddy's settings is right. Routers sometimes give the printer a new one. Set a fixed address in your router.</li>
+<li>LAN Only Mode and Developer Mode are both on.</li>
+<li>The machine running Paddy is on the same network as the printer.</li>
+</ol>
+<h2>The log says the access code was refused</h2>
+<p>The code is wrong. Read it again from the printer's screen. It can change, for example after you turn LAN Only Mode off and on. Update <code>PADDY_ACCESS_CODE</code> and restart Paddy.</p>
+<h2>"Camera not available"</h2>
+<p>Either your printer model's camera isn't supported yet (X1 and H2 cameras use a different method), or the printer is already showing the camera to its limit of viewers. Close Bambu Studio's camera view and other apps that show it, then reload Paddy. Paddy itself uses only one viewer, however many screens are open.</p>
+<h2>The page is blank or says Offline on the device</h2>
+<p>The device can't reach Paddy. Open the same address on a computer. If that works, check that the device is on the same network. On the machine running Paddy, check that it is running: <code>systemctl status paddy</code>.</p>
+<h2>There is no Install button on Android</h2>
+<p>Chrome only offers the full install over https. Use <a href="remote-access.html">Tailscale</a> or add a certificate. On iPhone and iPad, use Share, then Add to Home Screen. That works on plain http.</p>
+<h2>The screen goes to sleep</h2>
+<p>Keeping the screen awake only works over https. Otherwise set the device to never sleep in its own settings.</p>
+<h2>Numbers look wrong after a firmware update</h2>
+<p>Printers sometimes change how they report data. Please <a href="https://github.com/JesseWebDotCom/paddy/issues">open an issue</a> with your model and firmware version. That's the kind of change Paddy is built to handle.</p>
+<h2>Still need help?</h2>
+<p>Open an issue on <a href="https://github.com/JesseWebDotCom/paddy/issues">GitHub</a>. Say your printer model, firmware version and what you saw. Leave out your access code.</p></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>

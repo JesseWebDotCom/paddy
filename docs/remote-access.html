@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Away from home | Paddy</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="install.html">Install</a><a href="use-on-your-device.html">Use it on your device</a><a href="remote-access.html" aria-current=page>Away from home</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>Away from home</h1>
+<p class="lead">With LAN Only Mode on, the Bambu cloud can't reach your printer. To check a print from outside your house, use a private network such as Tailscale.</p>
+<div class="note"><b>Safe by default.</b> Paddy has no password. Don't put it on the open internet. Use a private network, and only people you trust should reach it.</div>
+<h2>With Tailscale (about 10 minutes)</h2>
+<ol>
+<li>Install <a href="https://tailscale.com/download">Tailscale</a> on the machine running Paddy and on your phone. Sign in to the same account on both.</li>
+<li>On the machine running Paddy, publish it over https inside your private network:
+<pre><code>tailscale serve --bg 8080</code></pre></li>
+<li>Open the address Tailscale prints (it ends in <code>.ts.net</code>) on your phone.</li>
+</ol>
+<p>You'll know it worked when the page loads away from your home Wi-Fi. This address uses https, so you can also install Paddy as an app on Android and keep the screen awake.</p>
+<p>Check Tailscale's own <a href="https://tailscale.com/kb/1242/tailscale-serve">Serve documentation</a> if the command differs on your version.</p></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>

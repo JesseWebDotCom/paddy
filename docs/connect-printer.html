@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connect your printer | Paddy</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html" aria-current=page>Connect your printer</a><a href="install.html">Install</a><a href="use-on-your-device.html">Use it on your device</a><a href="remote-access.html">Away from home</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>Connect your printer</h1>
+<p class="lead">Paddy needs three things from your printer: its IP address, its serial number and its access code. It takes about 10 minutes.</p>
+<div class="note warn"><b>Read this first.</b> Paddy needs <b>LAN Only Mode</b> and <b>Developer Mode</b> on. While LAN Only Mode is on, cloud features stop working, such as printing remotely from the Bambu Handy app. Your slicer still works on your home network. You can turn both modes off again at any time.</div>
+<h2>Turn on the local modes</h2>
+<ol>
+<li>On the printer's screen, open the network settings (WLAN).</li>
+<li>Turn on <b>LAN Only Mode</b>.</li>
+<li>Turn on <b>Developer Mode</b>.</li>
+</ol>
+<p>Menu names change a little between firmware versions. If you can't find them, check <a href="https://wiki.bambulab.com/">Bambu Lab's wiki</a> for your model.</p>
+<h2>Find the three details</h2>
+<table><tr><th>Detail</th><th>Where to find it</th></tr>
+<tr><td>IP address</td><td>The printer's network settings, or your router's list of devices.</td></tr>
+<tr><td>Access code</td><td>The printer's network settings. It is 8 characters.</td></tr>
+<tr><td>Serial number</td><td>The printer's device info, or the sticker on the printer.</td></tr>
+</table>
+<p>Give the printer a fixed address in your router so the IP address never changes.</p>
+<h2>Start Paddy</h2>
+<pre><code>PADDY_PRINTER_IP=192.0.2.40 \
+PADDY_SERIAL=01P00A000000000 \
+PADDY_ACCESS_CODE=12345678 \
+./paddy</code></pre>
+<p>Use your own values. Open <code>http://localhost:8080</code> (or the address of the machine running Paddy). You'll know it worked when the top left says <b>Online</b>.</p>
+<h2>If it doesn't connect</h2>
+<p>See <a href="troubleshooting.html">Troubleshooting</a>. Paddy also prints a plain message in its log that says what to check.</p></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>

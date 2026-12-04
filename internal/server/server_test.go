@@ -40,3 +40,12 @@ func TestCmdSendsAndRejects(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 }
+
+func TestManifestType(t *testing.T) {
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"manifest.webmanifest": {Data: []byte("{}")}})
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/manifest.webmanifest", nil))
+	if w.Header().Get("Content-Type") != "application/manifest+json" || w.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("headers: %v", w.Header())
+	}
+}

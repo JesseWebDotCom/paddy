@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""Builds the docs site (plain HTML, no dependencies) into docs/. Run: python3 tools/mkdocs.py"""
+import os, html
+
+OUT = os.path.join(os.path.dirname(__file__), '..', 'docs')
+SITE = 'Paddy'
+NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Connect your printer'),
+       ('install', 'Install'), ('use-on-your-device', 'Use it on your device'), ('remote-access', 'Away from home'),
+       ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
+
+CSS = """
+:root{--bg:#fff;--fg:#14171c;--dim:#566070;--card:#f3f5f8;--line:#dde2ea;--acc:#1a6dff;--code:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#101114;--fg:#f1f3f6;--dim:#a6adb8;--card:#1a1c21;--line:#2c2f36;--acc:#5b9bff;--code:#1c1f25}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc)}
+header{border-bottom:1px solid var(--line);padding:14px 20px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+header b{font-size:22px;letter-spacing:-.3px}
+nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:16px}
+nav a{text-decoration:none;color:var(--dim)}nav a[aria-current]{color:var(--fg);font-weight:600}
+main{max-width:760px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:34px;line-height:1.2;margin:.2em 0 .4em;letter-spacing:-.5px}
+h2{font-size:24px;margin:1.8em 0 .4em}h3{font-size:19px;margin:1.4em 0 .3em}
+.lead{font-size:21px;color:var(--dim)}
+code,pre{font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);border-radius:8px}
+code{padding:2px 6px}pre{padding:14px 16px;overflow:auto}pre code{padding:0;background:none}
+table{border-collapse:collapse;width:100%;margin:1em 0;font-size:16px}th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+img{max-width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+figure{margin:1.2em 0}figcaption{font-size:15px;color:var(--dim);margin-top:6px}
+.note{background:var(--card);border-left:4px solid var(--acc);padding:10px 16px;border-radius:8px;margin:1.2em 0}
+.warn{border-left-color:#d92d20}
+footer{border-top:1px solid var(--line);padding:20px;font-size:14px;color:var(--dim);text-align:center}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}.row figure{flex:1 1 220px;margin:0}
+ol li,ul li{margin:.3em 0}
+"""
+
+def page(slug, title, body):
+    nav = ''.join(f'<a href="{s}.html"{" aria-current=page" if s==slug else ""}>{t}</a>' for s, t in NAV)
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{html.escape(title)} | Paddy</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b>Paddy</b><nav>{nav}</nav></header>
+<main>{body}</main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>"""
+
+P = {}
+
+P['index'] = ('A touch screen for your Bambu Lab printer', """
+<h1>A touch screen for your Bambu Lab printer</h1>
+<p class="lead">Paddy shows your printer's progress and controls on any phone, tablet or wall screen. It talks to the printer over your home network, so printer firmware updates don't break it.</p>
+<div class="row">
+<figure><img src="img/home.jpg" alt="Paddy's home screen during a print on a wide screen"><figcaption>On a tablet or wall screen.</figcaption></figure>
+<figure style="flex:0 1 180px"><img src="img/phone.jpg" alt="Paddy's home screen on a phone held upright"><figcaption>On a phone.</figcaption></figure>
+</div>
+<p>Paddy is one small program with no other software to install. You run it on a Raspberry Pi, a spare computer, a NAS or a container. Then you open its address in a browser on any screen you like.</p>
+<h2>What you can do</h2>
+<ul>
+<li>See progress, time left, layer, temperatures and filament at a glance.</li>
+<li>Pause, resume and stop a print. Stop needs a press and hold, so you can't hit it by accident.</li>
+<li>Turn the light on and off, change temperatures, fan and speed.</li>
+<li>Watch the camera on P1 and A1 printers.</li>
+</ul>
+<h2>Where to start</h2>
+<table><tr><th>You want to</th><th>Go to</th></tr>
+<tr><td>See it before you set anything up</td><td><a href="quickstart.html">Quickstart</a> (about 5 minutes, no printer needed)</td></tr>
+<tr><td>Connect your own printer</td><td><a href="connect-printer.html">Connect your printer</a> (about 10 minutes)</td></tr>
+<tr><td>Run it all the time</td><td><a href="install.html">Install</a></td></tr>
+<tr><td>Put it on a phone or tablet</td><td><a href="use-on-your-device.html">Use it on your device</a></td></tr>
+</table>
+<div class="note"><b>Status:</b> pre-1.0. Paddy is tested against a simulated printer, not yet against real hardware. The P1S is the first target. Starting prints and browsing files are not built yet.</div>
+""")
+
+P['quickstart'] = ('Quickstart', """
+<h1>Quickstart</h1>
+<p class="lead">Run Paddy with a pretend printer. It takes about 5 minutes and needs no printer.</p>
+<h2>Before you start</h2>
+<p>You need <a href="https://go.dev/dl/">Go</a> (version 1.22 or newer) and Git.</p>
+<h2>Steps</h2>
+<ol>
+<li>Get the code and start the demo:
+<pre><code>git clone https://github.com/JesseWebDotCom/paddy
+cd paddy
+go run . --demo</code></pre></li>
+<li>Open <code>http://localhost:8080</code> in a browser.</li>
+</ol>
+<p>You'll know it worked when you see a print at about a third done, with a moving camera picture. Try Pause. A confirmation appears, and after you confirm, the status changes to Paused.</p>
+<h2>Next</h2>
+<p>Ready for your own printer? Go to <a href="connect-printer.html">Connect your printer</a>.</p>
+""")
+
+P['connect-printer'] = ('Connect your printer', """
+<h1>Connect your printer</h1>
+<p class="lead">Paddy needs three things from your printer: its IP address, its serial number and its access code. It takes about 10 minutes.</p>
+<div class="note warn"><b>Read this first.</b> Paddy needs <b>LAN Only Mode</b> and <b>Developer Mode</b> on. While LAN Only Mode is on, cloud features stop working, such as printing remotely from the Bambu Handy app. Your slicer still works on your home network. You can turn both modes off again at any time.</div>
+<h2>Turn on the local modes</h2>
+<ol>
+<li>On the printer's screen, open the network settings (WLAN).</li>
+<li>Turn on <b>LAN Only Mode</b>.</li>
+<li>Turn on <b>Developer Mode</b>.</li>
+</ol>
+<p>Menu names change a little between firmware versions. If you can't find them, check <a href="https://wiki.bambulab.com/">Bambu Lab's wiki</a> for your model.</p>
+<h2>Find the three details</h2>
+<table><tr><th>Detail</th><th>Where to find it</th></tr>
+<tr><td>IP address</td><td>The printer's network settings, or your router's list of devices.</td></tr>
+<tr><td>Access code</td><td>The printer's network settings. It is 8 characters.</td></tr>
+<tr><td>Serial number</td><td>The printer's device info, or the sticker on the printer.</td></tr>
+</table>
+<p>Give the printer a fixed address in your router so the IP address never changes.</p>
+<h2>Start Paddy</h2>
+<pre><code>PADDY_PRINTER_IP=192.0.2.40 \\
+PADDY_SERIAL=01P00A000000000 \\
+PADDY_ACCESS_CODE=12345678 \\
+./paddy</code></pre>
+<p>Use your own values. Open <code>http://localhost:8080</code> (or the address of the machine running Paddy). You'll know it worked when the top left says <b>Online</b>.</p>
+<h2>If it doesn't connect</h2>
+<p>See <a href="troubleshooting.html">Troubleshooting</a>. Paddy also prints a plain message in its log that says what to check.</p>
+""")
+
+P['install'] = ('Install', """
+<h1>Install</h1>
+<p class="lead">Paddy is one file. Put it on any machine that stays on and is on the same network as your printer.</p>
+<table><tr><th>Where</th><th>Good for</th></tr>
+<tr><td><a href="#pi">Raspberry Pi or Linux machine</a></td><td>The usual choice. Uses about 10 MB of memory.</td></tr>
+<tr><td><a href="#docker">Docker</a></td><td>If you already run containers.</td></tr>
+<tr><td><a href="#lxc">LXC container or VM</a></td><td>Proxmox and similar. Same as Linux.</td></tr>
+<tr><td><a href="#mac">Mac or Windows PC</a></td><td>Trying it, or a desk setup.</td></tr>
+</table>
+<h2 id="build">Get the program</h2>
+<p>There are no downloads yet. Build it from the code. You need Go 1.22 or newer.</p>
+<pre><code>git clone https://github.com/JesseWebDotCom/paddy
+cd paddy
+make dist</code></pre>
+<p>This makes ready-to-run files in <code>dist/</code> for Linux (arm64, armv7, amd64) and macOS. Pick the one for your machine. A Raspberry Pi 4 or 5 on a 64-bit system uses <code>paddy-linux-arm64</code>. Copy it to the machine as <code>/usr/local/bin/paddy</code>.</p>
+<h2 id="pi">Raspberry Pi or Linux, always on</h2>
+<ol>
+<li>Copy the example settings and fill them in:
+<pre><code>sudo cp deploy/paddy.env.example /etc/paddy.env
+sudo nano /etc/paddy.env</code></pre></li>
+<li>Keep the settings private:
+<pre><code>sudo chmod 600 /etc/paddy.env</code></pre></li>
+<li>Install and start the service:
+<pre><code>sudo cp deploy/paddy.service /etc/systemd/system/
+sudo systemctl enable --now paddy</code></pre></li>
+</ol>
+<p>Check it with <code>systemctl status paddy</code>. Open <code>http://&lt;machine-address&gt;:8080</code> from any device on your network.</p>
+<h2 id="docker">Docker</h2>
+<pre><code>docker build -t paddy .
+docker run -d --name paddy --restart unless-stopped --network host \\
+  -e PADDY_PRINTER_IP=192.0.2.40 -e PADDY_SERIAL=01P00A000000000 \\
+  -e PADDY_ACCESS_CODE=12345678 paddy</code></pre>
+<h2 id="lxc">LXC container or VM</h2>
+<p>Follow the Linux steps above inside the container. Give it a network address on the same network as the printer.</p>
+<h2 id="mac">Mac or Windows PC</h2>
+<p>Run <code>./paddy</code> in a terminal with the three settings. It stops when you close the terminal.</p>
+<h2>Settings reference</h2>
+<table><tr><th>Setting</th><th>Flag</th><th>Meaning</th></tr>
+<tr><td><code>PADDY_PRINTER_IP</code></td><td><code>--printer</code></td><td>The printer's address.</td></tr>
+<tr><td><code>PADDY_SERIAL</code></td><td><code>--serial</code></td><td>The printer's serial number.</td></tr>
+<tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
+<tr><td><code>PADDY_MODEL</code></td><td><code>--model</code></td><td>P1S, P1P, A1, A1M, X1C, X1E or H2D. Default P1S.</td></tr>
+<tr><td><code>PADDY_LISTEN</code></td><td><code>--listen</code></td><td>Where Paddy serves. Default <code>:8080</code>.</td></tr>
+<tr><td><code>PADDY_CERT</code>, <code>PADDY_KEY</code></td><td><code>--cert</code>, <code>--key</code></td><td>Serve over https. See <a href="use-on-your-device.html">Use it on your device</a>.</td></tr>
+</table>
+""")
+
+P['use-on-your-device'] = ('Use it on your device', """
+<h1>Use it on your device</h1>
+<p class="lead">Any screen with a web browser works: a phone, an old iPad, a tablet on the wall or a computer. Paddy fits itself to the screen and turns when you turn the device.</p>
+<h2>Open it</h2>
+<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network.</p>
+<h2>Install it as an app</h2>
+<p>Installing gives Paddy its own icon and a full screen with no browser bars.</p>
+<table><tr><th>Device</th><th>Steps</th></tr>
+<tr><td>iPhone or iPad (Safari)</td><td>Tap Share, then <b>Add to Home Screen</b>. Works on a plain <code>http</code> address.</td></tr>
+<tr><td>Android (Chrome)</td><td>Open the menu, then <b>Install app</b> or <b>Add to Home screen</b>. Chrome offers the full install only over https.</td></tr>
+<tr><td>Computer (Chrome or Edge)</td><td>Click the install icon in the address bar. Needs https.</td></tr>
+</table>
+<h2>Use https</h2>
+<p>Browsers only allow some app features, such as the full install, the offline copy and keeping the screen awake, on https. There are two easy ways:</p>
+<ul>
+<li>Use <a href="remote-access.html">Tailscale</a>. It gives you an https address with one command.</li>
+<li>Give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>. A certificate from your own tool must be trusted by the device.</li>
+</ul>
+<h2>A screen on the wall</h2>
+<ol>
+<li>Install Paddy as an app on an old tablet.</li>
+<li>In the tablet's settings, set the screen to never sleep. (Over https, Paddy asks the device to stay awake by itself.)</li>
+<li>Plug the tablet into power.</li>
+</ol>
+<h2>Orientation and size</h2>
+<p>Paddy keeps text large on every screen. A wide screen shows a wide layout. A phone held upright shows a tall layout with the camera on top. Buttons stay big and spaced apart on all of them.</p>
+<h2>M5Stack Tab5</h2>
+<p>The Tab5 is a planned fixed screen for Paddy. A version that opens Paddy by itself is not built yet, so today you would use it as a browser. Any web browser on it works the same as on a tablet.</p>
+""")
+
+P['remote-access'] = ('Away from home', """
+<h1>Away from home</h1>
+<p class="lead">With LAN Only Mode on, the Bambu cloud can't reach your printer. To check a print from outside your house, use a private network such as Tailscale.</p>
+<div class="note"><b>Safe by default.</b> Paddy has no password. Don't put it on the open internet. Use a private network, and only people you trust should reach it.</div>
+<h2>With Tailscale (about 10 minutes)</h2>
+<ol>
+<li>Install <a href="https://tailscale.com/download">Tailscale</a> on the machine running Paddy and on your phone. Sign in to the same account on both.</li>
+<li>On the machine running Paddy, publish it over https inside your private network:
+<pre><code>tailscale serve --bg 8080</code></pre></li>
+<li>Open the address Tailscale prints (it ends in <code>.ts.net</code>) on your phone.</li>
+</ol>
+<p>You'll know it worked when the page loads away from your home Wi-Fi. This address uses https, so you can also install Paddy as an app on Android and keep the screen awake.</p>
+<p>Check Tailscale's own <a href="https://tailscale.com/kb/1242/tailscale-serve">Serve documentation</a> if the command differs on your version.</p>
+""")
+
+P['using-paddy'] = ('Using Paddy', """
+<h1>Using Paddy</h1>
+<p class="lead">Every screen has big buttons, and the dangerous ones ask before they act.</p>
+<figure><img src="img/home.jpg" alt="Home screen during a print"><figcaption>Home during a print. Tap the camera picture for a full-screen view.</figcaption></figure>
+<h2>Home</h2>
+<ul>
+<li>The ring shows how far along the print is. Next to it are the job name and the time left.</li>
+<li>Tap the camera picture for the live camera. Tap a temperature for the controls.</li>
+<li>The bulb turns the printer's light on or off. The gear opens settings.</li>
+<li><b>Pause</b> and <b>Stop</b> are on the left. <b>Details</b> is on the right, far from Stop.</li>
+</ul>
+<h2>Stopping a print</h2>
+<p>Tap <b>Stop</b>, then press and hold <b>Hold to stop</b> until it fills. A quick tap does nothing. Pause asks you to confirm first.</p>
+<h2>Screen colors</h2>
+<p>The background changes with the printer's state: blue while printing, amber when paused or low on filament, red for a runout, green when done. You can turn this off in <b>Settings, Display</b>.</p>
+<h2>Controls</h2>
+<figure><img src="img/controls.jpg" alt="Controls screen with nozzle and bed temperatures, fan slider and speed buttons"><figcaption>Change values, then tap <b>Apply update</b>. Nothing is sent until you do.</figcaption></figure>
+<p>Use <b>PLA</b> or <b>PETG</b> for quick temperature presets. <b>Cooldown</b> turns the heaters off and asks first if a print is running.</p>
+<h2>Filaments</h2>
+<figure><img src="img/filaments.jpg" alt="Filaments screen showing four AMS slots with colors and percent left"><figcaption>Each slot shows its color, type and how much is left. Low spools get a badge.</figcaption></figure>
+<h2>Themes</h2>
+<p>In <b>Settings, Display</b>, choose Dark (the default), Light, or Auto, which follows your device.</p>
+<h2>What is not here yet</h2>
+<p>Starting a print, browsing files, loading and unloading filament, and phone notifications are not built yet. Start prints from your slicer.</p>
+""")
+
+P['troubleshooting'] = ('Troubleshooting', """
+<h1>Troubleshooting</h1>
+<p class="lead">Find what you see, then follow the fix.</p>
+<h2>"Can't reach the printer"</h2>
+<p>Paddy can't talk to the printer. Check, in order:</p>
+<ol>
+<li>The printer is on and shows as connected to your Wi-Fi.</li>
+<li>The IP address in Paddy's settings is right. Routers sometimes give the printer a new one. Set a fixed address in your router.</li>
+<li>LAN Only Mode and Developer Mode are both on.</li>
+<li>The machine running Paddy is on the same network as the printer.</li>
+</ol>
+<h2>The log says the access code was refused</h2>
+<p>The code is wrong. Read it again from the printer's screen. It can change, for example after you turn LAN Only Mode off and on. Update <code>PADDY_ACCESS_CODE</code> and restart Paddy.</p>
+<h2>"Camera not available"</h2>
+<p>Either your printer model's camera isn't supported yet (X1 and H2 cameras use a different method), or the printer is already showing the camera to its limit of viewers. Close Bambu Studio's camera view and other apps that show it, then reload Paddy. Paddy itself uses only one viewer, however many screens are open.</p>
+<h2>The page is blank or says Offline on the device</h2>
+<p>The device can't reach Paddy. Open the same address on a computer. If that works, check that the device is on the same network. On the machine running Paddy, check that it is running: <code>systemctl status paddy</code>.</p>
+<h2>There is no Install button on Android</h2>
+<p>Chrome only offers the full install over https. Use <a href="remote-access.html">Tailscale</a> or add a certificate. On iPhone and iPad, use Share, then Add to Home Screen. That works on plain http.</p>
+<h2>The screen goes to sleep</h2>
+<p>Keeping the screen awake only works over https. Otherwise set the device to never sleep in its own settings.</p>
+<h2>Numbers look wrong after a firmware update</h2>
+<p>Printers sometimes change how they report data. Please <a href="https://github.com/JesseWebDotCom/paddy/issues">open an issue</a> with your model and firmware version. That's the kind of change Paddy is built to handle.</p>
+<h2>Still need help?</h2>
+<p>Open an issue on <a href="https://github.com/JesseWebDotCom/paddy/issues">GitHub</a>. Say your printer model, firmware version and what you saw. Leave out your access code.</p>
+""")
+
+P['printers'] = ('Printers', """
+<h1>Printers</h1>
+<p class="lead">Paddy was built and is being tested on the P1S first. Other Bambu Lab models are in its table, but they have not been tested.</p>
+<table><tr><th>Printer</th><th>Status</th><th>Camera</th><th>Notes</th></tr>
+<tr><td>P1S</td><td>First target</td><td>Yes</td><td>One light. No chamber sensor or door sensor.</td></tr>
+<tr><td>P1P</td><td>Untested</td><td>Yes</td><td></td></tr>
+<tr><td>A1, A1 mini</td><td>Untested</td><td>Yes</td><td></td></tr>
+<tr><td>X1 Carbon, X1E</td><td>Untested</td><td>Not yet</td><td>Uses a different camera method. Chamber and door shown.</td></tr>
+<tr><td>H2D</td><td>Untested</td><td>Not yet</td><td>Two nozzles are not shown yet.</td></tr>
+</table>
+<p>Set your model with <code>PADDY_MODEL</code>. Does your printer work? Tell us in an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a>, so it can move out of Untested.</p>
+""")
+
+P['faq'] = ('FAQ', """
+<h1>FAQ</h1>
+<h2>Does Paddy send my data anywhere?</h2>
+<p>Paddy is built so that it talks only to your printer and to the devices you open it on. It has no cloud account, no analytics and no web fonts or scripts from other sites.</p>
+<h2>Will a firmware update break it?</h2>
+<p>It's designed to survive them. Paddy uses the printer's local Developer Mode connection, not the cloud or Bambu's apps. Printers can still change what they report, so a future update could need a fix in Paddy.</p>
+<h2>Do I lose anything by using LAN Only Mode?</h2>
+<p>Yes. Cloud features, such as printing from the Bambu Handy app away from home, stop while it is on. Bambu Studio on your home network still works. Use <a href="remote-access.html">Tailscale</a> to reach Paddy away from home.</p>
+<h2>Is it safe to leave on the network?</h2>
+<p>Paddy has no password, and it can pause or stop prints. Keep it on your home network or a private network like Tailscale. Do not expose it to the internet.</p>
+<h2>Can it start a print?</h2>
+<p>Not yet. Start prints from your slicer.</p>
+<h2>What does it cost?</h2>
+<p>Nothing. It is free and open source under the MIT license.</p>
+<h2>Who makes it?</h2>
+<p>Paddy is an independent project. It is unofficial and is not affiliated with or endorsed by Bambu Lab. "Bambu Lab" is a trademark of its owner. Paddy uses no Bambu Lab logos.</p>
+""")
+
+os.makedirs(os.path.join(OUT, 'img'), exist_ok=True)
+open(os.path.join(OUT, 'style.css'), 'w').write(CSS.strip() + '\n')
+open(os.path.join(OUT, '.nojekyll'), 'w').write('')
+for slug, (title, body) in P.items():
+    open(os.path.join(OUT, slug + '.html'), 'w').write(page(slug, title, body.strip()) + '\n')
+print('wrote', len(P), 'pages')

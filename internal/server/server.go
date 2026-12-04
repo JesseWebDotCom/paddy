@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,7 +53,7 @@ func (s *Server) Notify() {
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/", http.FileServer(http.FS(s.Web)))
+	mux.Handle("/", static(http.FileServer(http.FS(s.Web))))
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(s.Store.Snapshot())
@@ -222,4 +223,16 @@ func (s *Server) pump(stop chan struct{}) {
 		case <-time.After(3 * time.Second):
 		}
 	}
+}
+
+// static serves the web files. Everything is revalidated so a new version of
+// Paddy shows up right away, and the manifest gets its proper type.
+func static(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		if strings.HasSuffix(r.URL.Path, ".webmanifest") {
+			w.Header().Set("Content-Type", "application/manifest+json")
+		}
+		h.ServeHTTP(w, r)
+	})
 }

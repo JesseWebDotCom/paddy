@@ -1,48 +1,65 @@
 # Paddy
 
-A touch screen for Bambu Lab printers. One small program (about 10 MB, no
-dependencies) that talks to your printer over your home network and serves a
-big, simple touch interface to any screen: a phone, an old iPad, a wall
-tablet, or an M5Stack Tab5.
+A touch screen for your Bambu Lab printer. It runs on any phone, tablet or
+wall screen, and it keeps working after printer firmware updates.
+
+<p align="center"><img src="docs/img/home.jpg" width="520" alt="Paddy's home screen during a print: progress ring, time left, camera, temperatures and Pause and Stop buttons"> <img src="docs/img/phone.jpg" width="150" alt="The same screen on a phone held upright"></p>
+
+Paddy for Bambu Lab printers is one small program (about 7 MB, no
+dependencies). It talks to your printer over your home network and serves a
+big, simple touch interface to any browser. The screen fits itself to the
+device and turns with it. You can install it as an app from the browser.
 
 Unofficial. Not affiliated with or endorsed by Bambu Lab.
 
-## Try it with no printer
+## Try it in one minute
+
+You don't need a printer. The demo pretends to be one.
 
 ```
-go build -o paddy .
-./paddy --demo
+git clone https://github.com/JesseWebDotCom/paddy
+cd paddy
+go run . --demo
 ```
 
 Open http://localhost:8080.
 
 ## Connect your printer
 
-On the printer, turn on LAN Only Mode and Developer Mode (Settings, WLAN).
-This keeps Paddy working after firmware updates and nothing goes through the
-cloud. Then:
+1. On the printer, turn on **LAN Only Mode** and **Developer Mode**.
+2. Find the printer's IP address, serial number and access code.
+3. Start Paddy:
 
 ```
 PADDY_PRINTER_IP=192.0.2.40 PADDY_SERIAL=01P00A000000000 \
-PADDY_ACCESS_CODE=12345678 ./paddy
+PADDY_ACCESS_CODE=12345678 go run .
 ```
 
-Docker: `docker build -t paddy .` then run it with the same three variables
-and `--network host`.
+The full steps, with a Raspberry Pi, Docker and systemd setup, are in the
+[documentation](https://jessewebdotcom.github.io/paddy/).
 
-## What works
+## What it does
 
-- Live status: progress, time left, layer, nozzle, bed, chamber, fans, speed, light, AMS filament.
-- Controls: pause, resume, stop (hold to confirm), light, temperatures, fan, speed.
-- Camera for P1 and A1 printers, shared so the printer only sees one viewer.
-- Dark, light and auto themes; status colors; big targets with confirmations.
+- Live status: progress, time left, layer, temperatures, fans, speed, light and AMS filament.
+- Controls: pause, resume, stop (hold to confirm), light, temperatures, fan and speed.
+- Camera on P1 and A1 printers, shared so the printer sees one viewer.
+- Dark, light and auto themes. Big buttons with spacing and confirmations to prevent misclicks.
+- A real app: install it from the browser. Over https it also keeps the screen on.
 
 ## Status
 
-Built and tested against a simulated printer and a fake MQTT broker. Real
-hardware testing starts on the P1S. Other models are listed but untested.
-Starting prints and file browsing are not built yet.
+Pre-1.0. It is tested against a simulated printer and a fake MQTT broker, not
+yet against real hardware. The P1S is the first target. Other models are in the
+table but untested. Starting prints and browsing files are not built yet.
+
+## Build
+
+```
+make test    # vet and tests
+make build   # one static binary
+make dist    # Linux arm64, armv7, amd64 and macOS
+```
 
 ## License
 
-MIT.
+MIT. See [LICENSE](LICENSE).
