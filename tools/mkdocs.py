@@ -5,7 +5,7 @@ import os, html
 OUT = os.path.join(os.path.dirname(__file__), '..', 'docs')
 SITE = 'Paddy'
 NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Connect your printer'),
-       ('install', 'Install'), ('use-on-your-device', 'Use it on your device'), ('remote-access', 'Away from home'),
+       ('server', '1. Set up the server'), ('clients', '2. Set up a screen'), ('remote-access', 'Away from home'),
        ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
 
 CSS = """
@@ -62,11 +62,13 @@ P['index'] = ('A touch screen for your Bambu Lab printer', """
 <li>Watch the camera on P1 and A1 printers.</li>
 </ul>
 <h2>Where to start</h2>
+<h2>The two parts</h2>
+<p>Paddy has a <b>server</b> and one or more <b>screens</b> (clients). The server talks to the printer. A screen shows the interface and sends your taps to the server. You can open as many screens as you like, and the printer only sees the server.</p>
 <table><tr><th>You want to</th><th>Go to</th></tr>
 <tr><td>See it before you set anything up</td><td><a href="quickstart.html">Quickstart</a> (about 5 minutes, no printer needed)</td></tr>
 <tr><td>Connect your own printer</td><td><a href="connect-printer.html">Connect your printer</a> (about 10 minutes)</td></tr>
-<tr><td>Run it all the time</td><td><a href="install.html">Install</a></td></tr>
-<tr><td>Put it on a phone or tablet</td><td><a href="use-on-your-device.html">Use it on your device</a></td></tr>
+<tr><td>Run the server all the time</td><td><a href="server.html">Set up the server</a></td></tr>
+<tr><td>Add a screen (phone, tablet, Tab5)</td><td><a href="clients.html">Set up a screen</a></td></tr>
 </table>
 <div class="note"><b>Status:</b> pre-1.0. Paddy is tested against a simulated printer, not yet against real hardware. The P1S is the first target. Starting prints and browsing files are not built yet.</div>
 """)
@@ -117,9 +119,9 @@ PADDY_ACCESS_CODE=12345678 \\
 <p>See <a href="troubleshooting.html">Troubleshooting</a>. Paddy also prints a plain message in its log that says what to check.</p>
 """)
 
-P['install'] = ('Install', """
-<h1>Install</h1>
-<p class="lead">Paddy is one file. Put it on any machine that stays on and is on the same network as your printer.</p>
+P['server'] = ('Set up the server', """
+<h1>Set up the server</h1>
+<p class="lead">The server is the part that talks to your printer. It is one file. Run it once, on a machine that stays on. Screens then connect to it (<a href="clients.html">next: set up a screen</a>). Put it on any machine that stays on and is on the same network as your printer.</p>
 <table><tr><th>Where</th><th>Good for</th></tr>
 <tr><td><a href="#pi">Raspberry Pi or Linux machine</a></td><td>The usual choice. Uses about 10 MB of memory.</td></tr>
 <tr><td><a href="#docker">Docker</a></td><td>If you already run containers.</td></tr>
@@ -160,14 +162,20 @@ docker run -d --name paddy --restart unless-stopped --network host \\
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
 <tr><td><code>PADDY_MODEL</code></td><td><code>--model</code></td><td>P1S, P1P, A1, A1M, X1C, X1E or H2D. Default P1S.</td></tr>
 <tr><td><code>PADDY_LISTEN</code></td><td><code>--listen</code></td><td>Where Paddy serves. Default <code>:8080</code>.</td></tr>
-<tr><td><code>PADDY_CERT</code>, <code>PADDY_KEY</code></td><td><code>--cert</code>, <code>--key</code></td><td>Serve over https. See <a href="use-on-your-device.html">Use it on your device</a>.</td></tr>
+<tr><td><code>PADDY_CERT</code>, <code>PADDY_KEY</code></td><td><code>--cert</code>, <code>--key</code></td><td>Serve over https. See <a href="clients.html">Set up a screen</a>.</td></tr>
 </table>
 """)
 
-P['use-on-your-device'] = ('Use it on your device', """
-<h1>Use it on your device</h1>
-<p class="lead">Any screen with a web browser works: a phone, an old iPad, a tablet on the wall or a computer. Paddy fits itself to the screen and turns when you turn the device.</p>
-<h2>Open it</h2>
+P['clients'] = ('Set up a screen', """
+<h1>Set up a screen</h1>
+<p class="lead">A screen (a client) shows Paddy and sends your taps to the server. Set up the <a href="server.html">server</a> first. Then pick your screen.</p>
+<table><tr><th>Screen</th><th>What you do</th><th>Status</th></tr>
+<tr><td>Phone, tablet, old iPad, computer</td><td>Open the server's address in a web browser. No install needed.</td><td>Works now</td></tr>
+<tr><td>M5Stack Tab5</td><td>Flash the Paddy Tab5 app from your browser over USB.</td><td>Not built yet</td></tr>
+</table>
+<h2 id="browser">Any device with a web browser</h2>
+<p>Paddy fits itself to the screen and turns when you turn the device. The camera is a normal picture stream, so it works in every browser.</p>
+<h3>Open it</h3>
 <p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network.</p>
 <h2>Install it as an app</h2>
 <p>Installing gives Paddy its own icon and a full screen with no browser bars.</p>
@@ -190,8 +198,15 @@ P['use-on-your-device'] = ('Use it on your device', """
 </ol>
 <h2>Orientation and size</h2>
 <p>Paddy keeps text large on every screen. A wide screen shows a wide layout. A phone held upright shows a tall layout with the camera on top. Buttons stay big and spaced apart on all of them.</p>
-<h2>M5Stack Tab5</h2>
-<p>The Tab5 is a planned fixed screen for Paddy. A version that opens Paddy by itself is not built yet, so today you would use it as a browser. Any web browser on it works the same as on a tablet.</p>
+<h2 id="tab5">M5Stack Tab5</h2>
+<div class="note warn"><b>Not built yet.</b> There is no Tab5 app or installer today, so you can't set up a Tab5 with Paddy yet. This section describes the plan.</div>
+<p>The Tab5 is a small touch computer with a 5 inch 1280 by 720 screen, not a phone, so it has no web browser to open Paddy in. It needs its own app. The plan:</p>
+<ol>
+<li>A Paddy app for the Tab5 that shows the same screens and talks to your server over Wi-Fi.</li>
+<li>An installer page in these docs. You plug the Tab5 into your computer with USB, press <b>Install</b> in Chrome or Edge, and wait for it to finish.</li>
+<li>On first start, the Tab5 asks for your Wi-Fi and the server's address once, then opens Paddy by itself every time it powers on.</li>
+</ol>
+<p>The camera picture will come from the server's picture stream, which the Tab5 can decode in hardware. Sound, such as a chime when a print finishes, is also planned for the Tab5 and is not in Paddy yet.</p>
 """)
 
 P['remote-access'] = ('Away from home', """

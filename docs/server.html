@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Install | Paddy</title><link rel="stylesheet" href="style.css"></head>
-<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="install.html" aria-current=page>Install</a><a href="use-on-your-device.html">Use it on your device</a><a href="remote-access.html">Away from home</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
-<main><h1>Install</h1>
-<p class="lead">Paddy is one file. Put it on any machine that stays on and is on the same network as your printer.</p>
+<title>Set up the server | Paddy</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html" aria-current=page>1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="remote-access.html">Away from home</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>Set up the server</h1>
+<p class="lead">The server is the part that talks to your printer. It is one file. Run it once, on a machine that stays on. Screens then connect to it (<a href="clients.html">next: set up a screen</a>). Put it on any machine that stays on and is on the same network as your printer.</p>
 <table><tr><th>Where</th><th>Good for</th></tr>
 <tr><td><a href="#pi">Raspberry Pi or Linux machine</a></td><td>The usual choice. Uses about 10 MB of memory.</td></tr>
 <tr><td><a href="#docker">Docker</a></td><td>If you already run containers.</td></tr>
@@ -44,7 +44,7 @@ docker run -d --name paddy --restart unless-stopped --network host \
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
 <tr><td><code>PADDY_MODEL</code></td><td><code>--model</code></td><td>P1S, P1P, A1, A1M, X1C, X1E or H2D. Default P1S.</td></tr>
 <tr><td><code>PADDY_LISTEN</code></td><td><code>--listen</code></td><td>Where Paddy serves. Default <code>:8080</code>.</td></tr>
-<tr><td><code>PADDY_CERT</code>, <code>PADDY_KEY</code></td><td><code>--cert</code>, <code>--key</code></td><td>Serve over https. See <a href="use-on-your-device.html">Use it on your device</a>.</td></tr>
+<tr><td><code>PADDY_CERT</code>, <code>PADDY_KEY</code></td><td><code>--cert</code>, <code>--key</code></td><td>Serve over https. See <a href="clients.html">Set up a screen</a>.</td></tr>
 </table></main>
 <footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
 </body></html>

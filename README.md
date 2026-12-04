@@ -12,6 +12,11 @@ device and turns with it. You can install it as an app from the browser.
 
 Unofficial. Not affiliated with or endorsed by Bambu Lab.
 
+## Two parts
+
+- **Server:** one small program on a machine that stays on. It talks to the printer. Set it up once.
+- **Screens (clients):** a phone, tablet or computer just opens the server's address in a web browser. The M5Stack Tab5 will get its own installable app, which is not built yet.
+
 ## Try it in one minute
 
 You don't need a printer. The demo pretends to be one.
@@ -24,7 +29,7 @@ go run . --demo
 
 Open http://localhost:8080.
 
-## Connect your printer
+## Set up the server and connect your printer
 
 1. On the printer, turn on **LAN Only Mode** and **Developer Mode**.
 2. Find the printer's IP address, serial number and access code.
@@ -35,7 +40,8 @@ PADDY_PRINTER_IP=192.0.2.40 PADDY_SERIAL=01P00A000000000 \
 PADDY_ACCESS_CODE=12345678 go run .
 ```
 
-The full steps, with a Raspberry Pi, Docker and systemd setup, are in the
+Then open the server's address on any screen. The full steps for the server
+(Raspberry Pi, Docker, systemd) and for each kind of screen are in the
 [documentation](https://jessewebdotcom.github.io/paddy/).
 
 ## What it does
@@ -48,7 +54,7 @@ The full steps, with a Raspberry Pi, Docker and systemd setup, are in the
 
 ## Status
 
-Pre-1.0. It is tested against a simulated printer and a fake MQTT broker, not
+Pre-1.0. There is no Tab5 app or audio yet. It is tested against a simulated printer and a fake MQTT broker, not
 yet against real hardware. The P1S is the first target. Other models are in the
 table but untested. Starting prints and browsing files are not built yet.
 
