@@ -139,14 +139,15 @@ function render(){
  const fn={home,camera,details,filaments,controls,settings,display,network}[S.screen]||home;
  const tint=S.tint&&S.conn==='ok'?(TINT[T][S.mode]||TINT[T].idle):(T==='light'?'#f4f6f9':'#101114');
  const html=fn()+sheet()+(S.conn==='offline'?offline():'');
- const key=T+tint+html;if(key===last)return;last=key;
- st.className=T==='light'?'light':'';st.style.setProperty('--tint',tint);
+ const key=T+tint+PT+html;if(key===last)return;last=key;
+ st.className=(T==='light'?'light':'')+(PT?' pt':'');st.style.setProperty('--tint',tint);
  st.innerHTML=html;
  const ph=st.querySelector('[data-cam]');
  if(ph&&S.cam){camEl.style.borderRadius='';ph.replaceWith(camEl);if(!camEl.getAttribute('src'))camEl.src='/api/camera?'+Date.now()}
  else if(camEl.getAttribute('src')){camEl.removeAttribute('src')}
 }
-function fit(){const sc=Math.min(innerWidth/1280,innerHeight/720);$('#wrap').style.transform=`translate(-50%,-50%) scale(${sc})`}
+let PT=false;
+function fit(){const pt=innerHeight>innerWidth*1.05,W=pt?720:1280,H=pt?1280:720,w=$('#wrap'),st=$('#stage');w.style.width=st.style.width=W+'px';w.style.height=st.style.height=H+'px';w.style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/W,innerHeight/H)})`;if(pt!==PT){PT=pt;render()}}
 
 /* ---------- actions ---------- */
 function go(s){S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true}
@@ -189,7 +190,7 @@ document.addEventListener('pointerup',()=>{if(dragging){dragging=false;render()}
 let hold=null;
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold]');if(!h)return;h.classList.add('on');hold=setTimeout(()=>{S.sheet=null;cmd({action:'stop'});render()},900)});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{if(hold){clearTimeout(hold);hold=null;document.querySelectorAll('.hold.on').forEach(x=>x.classList.remove('on'))}}));
-addEventListener('resize',fit);dark.addEventListener&&dark.addEventListener('change',render);
+addEventListener('resize',fit);addEventListener('orientationchange',fit);dark.addEventListener&&dark.addEventListener('change',render);
 fit();render();
 const es=new EventSource('/api/events');
 es.onmessage=e=>sync(JSON.parse(e.data));
