@@ -1,0 +1,225 @@
+// Package server serves the touch UI and a small JSON API over one port.
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
+)
+
+// Printer is anything that can receive a raw printer command.
+type Printer interface{ Send([]byte) error }
+
+// Camera starts streaming frames until stop is closed.
+type Camera func(stop <-chan struct{}, onFrame func([]byte)) error
+
+type Server struct {
+	Store   *bambu.Store
+	Printer Printer
+	Camera  Camera // nil when the model has no supported camera
+	Web     fs.FS
+
+	mu      sync.Mutex
+	subs    map[chan struct{}]struct{}
+	viewers int
+	frame   []byte
+	frameC  *sync.Cond
+	stopCam chan struct{}
+}
+
+func New(st *bambu.Store, p Printer, cam Camera, web fs.FS) *Server {
+	s := &Server{Store: st, Printer: p, Camera: cam, Web: web, subs: map[chan struct{}]struct{}{}}
+	s.frameC = sync.NewCond(&s.mu)
+	return s
+}
+
+// Notify wakes every open event stream. Call it after the state changes.
+func (s *Server) Notify() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for c := range s.subs {
+		select {
+		case c <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/", http.FileServer(http.FS(s.Web)))
+	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(s.Store.Snapshot())
+	})
+	mux.HandleFunc("/api/events", s.events)
+	mux.HandleFunc("/api/cmd", s.cmd)
+	mux.HandleFunc("/api/camera", s.camera)
+	return mux
+}
+
+func (s *Server) events(w http.ResponseWriter, r *http.Request) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	c := make(chan struct{}, 1)
+	s.mu.Lock()
+	s.subs[c] = struct{}{}
+	s.mu.Unlock()
+	defer func() { s.mu.Lock(); delete(s.subs, c); s.mu.Unlock() }()
+	send := func() {
+		b, _ := json.Marshal(s.Store.Snapshot())
+		fmt.Fprintf(w, "data: %s\n\n", b)
+		fl.Flush()
+	}
+	send()
+	keep := time.NewTicker(20 * time.Second)
+	defer keep.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-c:
+			send()
+		case <-keep.C:
+			fmt.Fprint(w, ": keep\n\n")
+			fl.Flush()
+		}
+	}
+}
+
+type cmdReq struct {
+	Action string `json:"action"`
+	Value  int    `json:"value"`
+	On     bool   `json:"on"`
+	Kind   string `json:"kind"`
+}
+
+func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	var q cmdReq
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&q); err != nil {
+		http.Error(w, "Could not read that command. Reload the page and try again.", 400)
+		return
+	}
+	b, err := Build(q)
+	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	if err := s.Printer.Send(b); err != nil {
+		http.Error(w, "The printer is not connected. Check that it is on and on your network.", 503)
+		return
+	}
+	w.WriteHeader(204)
+}
+
+// Build maps a UI action to a printer command.
+func Build(q cmdReq) ([]byte, error) {
+	switch q.Action {
+	case "pause":
+		return bambu.Pause(), nil
+	case "resume":
+		return bambu.Resume(), nil
+	case "stop":
+		return bambu.Stop(), nil
+	case "light":
+		return bambu.Light(q.On), nil
+	case "speed":
+		if q.Value < 1 || q.Value > 4 {
+			return nil, fmt.Errorf("speed must be 1 to 4")
+		}
+		return bambu.Speed(q.Value), nil
+	case "fan":
+		if q.Kind != "part" && q.Kind != "aux" && q.Kind != "exhaust" {
+			return nil, fmt.Errorf("unknown fan")
+		}
+		return bambu.Fan(map[string]int{"part": 1, "aux": 2, "exhaust": 3}[q.Kind], q.Value), nil
+	case "heat":
+		return bambu.Heat(q.Kind, q.Value)
+	}
+	return nil, fmt.Errorf("unknown action %q", q.Action)
+}
+
+// camera relays one shared printer stream to any number of browsers as MJPEG.
+func (s *Server) camera(w http.ResponseWriter, r *http.Request) {
+	if s.Camera == nil {
+		http.Error(w, "This printer model's camera is not supported yet.", 501)
+		return
+	}
+	s.mu.Lock()
+	s.viewers++
+	if s.viewers == 1 {
+		s.stopCam = make(chan struct{})
+		go s.pump(s.stopCam)
+	}
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.viewers--
+		if s.viewers == 0 {
+			close(s.stopCam)
+		}
+		s.mu.Unlock()
+	}()
+	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+	w.Header().Set("Cache-Control", "no-cache")
+	go func() { <-r.Context().Done(); s.frameC.Broadcast() }()
+	var last []byte
+	for r.Context().Err() == nil {
+		s.mu.Lock()
+		for r.Context().Err() == nil && (len(s.frame) == 0 || &s.frame[0] == lastPtr(last)) {
+			s.frameC.Wait()
+		}
+		f := s.frame
+		s.mu.Unlock()
+		if r.Context().Err() != nil {
+			return
+		}
+		last = f
+		fmt.Fprintf(w, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n", len(f))
+		w.Write(f)
+		fmt.Fprint(w, "\r\n")
+		if fl, ok := w.(http.Flusher); ok {
+			fl.Flush()
+		}
+	}
+}
+
+func lastPtr(b []byte) *byte {
+	if len(b) == 0 {
+		return nil
+	}
+	return &b[0]
+}
+
+func (s *Server) pump(stop chan struct{}) {
+	for {
+		s.Camera(stop, func(f []byte) {
+			s.mu.Lock()
+			s.frame = f
+			s.mu.Unlock()
+			s.frameC.Broadcast()
+		})
+		select {
+		case <-stop:
+			s.mu.Lock()
+			s.frame = nil
+			s.mu.Unlock()
+			return
+		case <-time.After(3 * time.Second):
+		}
+	}
+}

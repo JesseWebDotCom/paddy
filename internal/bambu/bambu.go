@@ -1,0 +1,360 @@
+// Package bambu turns Bambu Lab printer MQTT reports into one simple State and
+// builds the commands the printer accepts. Reports are partial and fields move
+// between firmware versions, so every field is optional and merged in place.
+package bambu
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"strings"
+	"sync"
+)
+
+// Model describes what a printer family can do. Only the P1S is tested.
+type Model struct {
+	Name    string
+	Chamber bool   // chamber temperature sensor or heater
+	Door    bool   // door sensor
+	Lights  int    // number of lights paddy can switch (1 = chamber light)
+	Camera  string // "jpeg6000" or "rtsp322"
+	Tested  bool
+}
+
+var Models = map[string]Model{
+	"P1S": {Name: "P1S", Chamber: false, Door: false, Lights: 1, Camera: "jpeg6000", Tested: true},
+	"P1P": {Name: "P1P", Lights: 1, Camera: "jpeg6000"},
+	"A1":  {Name: "A1", Lights: 1, Camera: "jpeg6000"},
+	"A1M": {Name: "A1 mini", Lights: 1, Camera: "jpeg6000"},
+	"X1C": {Name: "X1 Carbon", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322"},
+	"X1E": {Name: "X1E", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322"},
+	"H2D": {Name: "H2D", Chamber: true, Door: true, Lights: 2, Camera: "rtsp322"},
+}
+
+// Temp is a current and target temperature in Celsius.
+type Temp struct {
+	Now    float64 `json:"now"`
+	Target float64 `json:"target"`
+}
+
+type Tray struct {
+	Unit   int    `json:"unit"`
+	Slot   int    `json:"slot"`
+	Type   string `json:"type"`
+	Color  string `json:"color"`  // #rrggbb
+	Remain int    `json:"remain"` // percent, -1 unknown
+	Active bool   `json:"active"`
+}
+
+// State is everything the UI needs, and nothing it does not.
+type State struct {
+	Online   bool   `json:"online"`
+	Model    string `json:"model"`
+	Phase    string `json:"phase"` // idle, prepare, printing, paused, done, failed, offline
+	Job      string `json:"job"`
+	Percent  int    `json:"percent"`
+	Layer    int    `json:"layer"`
+	Layers   int    `json:"layers"`
+	Minutes  int    `json:"minutes"` // remaining
+	Nozzle   Temp   `json:"nozzle"`
+	Bed      Temp   `json:"bed"`
+	Chamber  Temp   `json:"chamber"`
+	Part     int    `json:"fanPart"` // percent
+	Aux      int    `json:"fanAux"`
+	Exhaust  int    `json:"fanExhaust"`
+	Speed    int    `json:"speed"` // 1 silent .. 4 ludicrous
+	Light    bool   `json:"light"`
+	Trays    []Tray `json:"trays"`
+	Error    string `json:"error,omitempty"`
+	Firmware string `json:"firmware,omitempty"`
+	Wifi     string `json:"wifi,omitempty"`
+}
+
+// Store holds the latest State and merges reports into it.
+type Store struct {
+	mu      sync.Mutex
+	s       State
+	trays   map[int]Tray
+	state   string
+	errCode int
+}
+
+func NewStore(model string) *Store {
+	return &Store{s: State{Model: model, Phase: "offline", Speed: 2, Trays: []Tray{}}, trays: map[int]Tray{}}
+}
+
+func (st *Store) Snapshot() State {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.s
+}
+
+func (st *Store) SetOnline(on bool) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.s.Online = on
+	if !on {
+		st.s.Phase = "offline"
+	} else {
+		st.s.Phase = phase(st.state, st.errCode)
+	}
+}
+
+// Temp values: new firmware packs current in the low 16 bits and target in the
+// high 16 bits of one integer; older firmware sends a plain float.
+func unpack(v float64) (now, target float64) {
+	if v > 65535 {
+		n := int64(v)
+		return float64(n & 0xffff), float64(n >> 16)
+	}
+	return v, -1
+}
+
+func phase(gcode string, errCode int) string {
+	switch gcode {
+	case "RUNNING":
+		return "printing"
+	case "PREPARE", "SLICING":
+		return "prepare"
+	case "PAUSE":
+		return "paused"
+	case "FINISH":
+		return "done"
+	case "FAILED":
+		return "failed"
+	}
+	return "idle"
+}
+
+func pct15(v float64) int { return int(math.Round(v / 15 * 100)) }
+
+// Apply merges one raw report. It returns false if it was not a status report.
+func (st *Store) Apply(raw []byte) bool {
+	var env struct {
+		Print map[string]json.RawMessage `json:"print"`
+	}
+	if json.Unmarshal(raw, &env) != nil || env.Print == nil {
+		return false
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	p := env.Print
+	num := func(k string) (float64, bool) {
+		b, ok := p[k]
+		if !ok {
+			return 0, false
+		}
+		var f float64
+		if json.Unmarshal(b, &f) == nil {
+			return f, true
+		}
+		var s string // some firmware sends numbers as strings
+		if json.Unmarshal(b, &s) == nil {
+			if _, err := fmt.Sscanf(s, "%g", &f); err == nil {
+				return f, true
+			}
+		}
+		return 0, false
+	}
+	str := func(k string) (string, bool) {
+		var s string
+		b, ok := p[k]
+		return s, ok && json.Unmarshal(b, &s) == nil
+	}
+	s := &st.s
+	if v, ok := str("gcode_state"); ok {
+		st.state = v
+	}
+	if v, ok := num("print_error"); ok {
+		st.errCode = int(v)
+		if st.errCode != 0 {
+			s.Error = fmt.Sprintf("Printer error %08X", st.errCode)
+		} else {
+			s.Error = ""
+		}
+	}
+	if v, ok := str("subtask_name"); ok && v != "" {
+		s.Job = strings.TrimSuffix(v, ".3mf")
+	} else if v, ok := str("gcode_file"); ok && s.Job == "" {
+		s.Job = strings.TrimSuffix(v, ".gcode")
+	}
+	if v, ok := num("mc_percent"); ok {
+		s.Percent = int(v)
+	}
+	if v, ok := num("layer_num"); ok {
+		s.Layer = int(v)
+	}
+	if v, ok := num("total_layer_num"); ok {
+		s.Layers = int(v)
+	}
+	if v, ok := num("mc_remaining_time"); ok {
+		s.Minutes = int(v)
+	}
+	temp := func(t *Temp, packed, legacy, legacyTarget string) {
+		if v, ok := num(packed); ok {
+			now, target := unpack(v)
+			t.Now = now
+			if target >= 0 {
+				t.Target = target
+			}
+			return
+		}
+		if v, ok := num(legacy); ok {
+			t.Now = v
+		}
+		if v, ok := num(legacyTarget); ok {
+			t.Target = v
+		}
+	}
+	temp(&s.Nozzle, "nozzle_temp_packed", "nozzle_temper", "nozzle_target_temper")
+	temp(&s.Bed, "bed_temp_packed", "bed_temper", "bed_target_temper")
+	if v, ok := num("chamber_temper"); ok {
+		s.Chamber.Now = v
+	}
+	if v, ok := num("cooling_fan_speed"); ok {
+		s.Part = pct15(v)
+	}
+	if v, ok := num("big_fan1_speed"); ok {
+		s.Aux = pct15(v)
+	}
+	if v, ok := num("big_fan2_speed"); ok {
+		s.Exhaust = pct15(v)
+	}
+	if v, ok := num("spd_lvl"); ok && v >= 1 && v <= 4 {
+		s.Speed = int(v)
+	}
+	if b, ok := p["lights_report"]; ok {
+		var ls []struct{ Node, Mode string }
+		if json.Unmarshal(b, &ls) == nil {
+			for _, l := range ls {
+				if l.Node == "chamber_light" {
+					s.Light = l.Mode == "on"
+				}
+			}
+		}
+	}
+	if v, ok := str("wifi_signal"); ok {
+		s.Wifi = v
+	}
+	if v, ok := str("sw_ver"); ok {
+		s.Firmware = v
+	}
+	if b, ok := p["ams"]; ok {
+		st.applyAMS(b)
+	}
+	s.Phase = phase(st.state, st.errCode)
+	if !s.Online {
+		s.Phase = "offline"
+	}
+	return true
+}
+
+func (st *Store) applyAMS(b json.RawMessage) {
+	var a struct {
+		TrayNow string `json:"tray_now"`
+		Units   []struct {
+			ID    string `json:"id"`
+			Trays []struct {
+				ID     string      `json:"id"`
+				Type   string      `json:"tray_type"`
+				Color  string      `json:"tray_color"`
+				Remain json.Number `json:"remain"`
+			} `json:"tray"`
+		} `json:"ams"`
+	}
+	if json.Unmarshal(b, &a) != nil {
+		return
+	}
+	var now = -1
+	fmt.Sscanf(a.TrayNow, "%d", &now)
+	for _, u := range a.Units {
+		var unit int
+		fmt.Sscanf(u.ID, "%d", &unit)
+		for _, t := range u.Trays {
+			var slot int
+			fmt.Sscanf(t.ID, "%d", &slot)
+			rem, err := t.Remain.Int64()
+			if err != nil {
+				rem = -1
+			}
+			col := ""
+			if len(t.Color) >= 6 {
+				col = "#" + strings.ToLower(t.Color[:6])
+			}
+			st.trays[unit*4+slot] = Tray{Unit: unit, Slot: slot, Type: t.Type, Color: col, Remain: int(rem)}
+		}
+	}
+	out := make([]Tray, 0, len(st.trays))
+	for i := 0; i < 64; i++ {
+		if t, ok := st.trays[i]; ok {
+			t.Active = i == now
+			out = append(out, t)
+		}
+	}
+	st.s.Trays = out
+}
+
+// ---- commands ----
+
+func req(group, command string, extra map[string]any) []byte {
+	m := map[string]any{"sequence_id": "0", "command": command}
+	for k, v := range extra {
+		m[k] = v
+	}
+	b, _ := json.Marshal(map[string]any{group: m})
+	return b
+}
+
+func PushAll() []byte { return req("pushing", "pushall", nil) }
+func Pause() []byte   { return req("print", "pause", nil) }
+func Resume() []byte  { return req("print", "resume", nil) }
+func Stop() []byte    { return req("print", "stop", nil) }
+
+func Speed(level int) []byte {
+	if level < 1 || level > 4 {
+		level = 2
+	}
+	return req("print", "print_speed", map[string]any{"param": fmt.Sprint(level)})
+}
+
+func Light(on bool) []byte {
+	mode := "off"
+	if on {
+		mode = "on"
+	}
+	return req("system", "ledctrl", map[string]any{"led_node": "chamber_light", "led_mode": mode,
+		"led_on_time": 500, "led_off_time": 500, "loop_times": 0, "interval_time": 0})
+}
+
+func GCode(line string) []byte {
+	return req("print", "gcode_line", map[string]any{"param": line + "\n"})
+}
+
+// Fan returns the gcode for fan 1 part, 2 aux, 3 exhaust, rounded to 10%.
+func Fan(fan, percent int) []byte {
+	if percent < 0 {
+		percent = 0
+	}
+	if percent > 100 {
+		percent = 100
+	}
+	percent = (percent + 5) / 10 * 10
+	return GCode(fmt.Sprintf("M106 P%d S%d", fan, percent*255/100))
+}
+
+// Heat builds M104 nozzle, M140 bed. Targets are clamped to safe ranges.
+func Heat(kind string, c int) ([]byte, error) {
+	switch kind {
+	case "nozzle":
+		if c < 0 || c > 300 {
+			return nil, fmt.Errorf("nozzle target must be 0 to 300")
+		}
+		return GCode(fmt.Sprintf("M104 S%d", c)), nil
+	case "bed":
+		if c < 0 || c > 110 {
+			return nil, fmt.Errorf("bed target must be 0 to 110")
+		}
+		return GCode(fmt.Sprintf("M140 S%d", c)), nil
+	}
+	return nil, fmt.Errorf("unknown heater %q", kind)
+}

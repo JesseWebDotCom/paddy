@@ -1,0 +1,83 @@
+package bambu
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestPartialReportsMerge(t *testing.T) {
+	st := NewStore("P1S")
+	st.SetOnline(true)
+	st.Apply([]byte(`{"print":{"gcode_state":"RUNNING","mc_percent":42,"layer_num":10,"total_layer_num":100,"mc_remaining_time":75,"subtask_name":"Benchy.3mf"}}`))
+	st.Apply([]byte(`{"print":{"nozzle_temper":219.6,"nozzle_target_temper":220,"bed_temper":60,"bed_target_temper":60}}`))
+	s := st.Snapshot()
+	if s.Phase != "printing" || s.Percent != 42 || s.Layers != 100 || s.Minutes != 75 || s.Job != "Benchy" {
+		t.Fatalf("bad merge: %+v", s)
+	}
+	if s.Nozzle.Now != 219.6 || s.Nozzle.Target != 220 || s.Bed.Target != 60 {
+		t.Fatalf("bad temps: %+v", s)
+	}
+}
+
+func TestPackedTemperatures(t *testing.T) {
+	now, target := unpack(float64(220<<16 | 215))
+	if now != 215 || target != 220 {
+		t.Fatalf("got %v %v", now, target)
+	}
+	if n, tg := unpack(37.5); n != 37.5 || tg != -1 {
+		t.Fatalf("legacy float: %v %v", n, tg)
+	}
+}
+
+func TestFansSpeedLight(t *testing.T) {
+	st := NewStore("P1S")
+	st.Apply([]byte(`{"print":{"cooling_fan_speed":"15","big_fan1_speed":"0","big_fan2_speed":"8","spd_lvl":3,"lights_report":[{"node":"chamber_light","mode":"on"}]}}`))
+	s := st.Snapshot()
+	if s.Part != 100 || s.Aux != 0 || s.Exhaust != 53 || s.Speed != 3 || !s.Light {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func TestAMSAndActiveTray(t *testing.T) {
+	st := NewStore("P1S")
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":"1","ams":[{"id":"0","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF","remain":80},{"id":"1","tray_type":"PETG","tray_color":"00ff00ff","remain":-1}]}]}}}`))
+	s := st.Snapshot()
+	if len(s.Trays) != 2 || s.Trays[0].Color != "#ff0000" || !s.Trays[1].Active || s.Trays[1].Remain != -1 {
+		t.Fatalf("%+v", s.Trays)
+	}
+}
+
+func TestOfflineAndErrors(t *testing.T) {
+	st := NewStore("P1S")
+	st.SetOnline(true)
+	st.Apply([]byte(`{"print":{"gcode_state":"PAUSE","print_error":50348044}}`))
+	if s := st.Snapshot(); s.Phase != "paused" || s.Error == "" {
+		t.Fatalf("%+v", s)
+	}
+	st.SetOnline(false)
+	if st.Snapshot().Phase != "offline" {
+		t.Fatal("should be offline")
+	}
+	if st.Apply([]byte(`{"info":{}}`)) {
+		t.Fatal("non-status report accepted")
+	}
+}
+
+func TestCommandsAreValidJSON(t *testing.T) {
+	heat, err := Heat("nozzle", 220)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Heat("nozzle", 900); err == nil {
+		t.Fatal("unsafe temperature accepted")
+	}
+	for _, b := range [][]byte{PushAll(), Pause(), Resume(), Stop(), Speed(4), Light(true), Fan(1, 47), heat} {
+		var m map[string]map[string]any
+		if err := json.Unmarshal(b, &m); err != nil || len(m) != 1 {
+			t.Fatalf("bad command %s", b)
+		}
+	}
+	if string(Fan(1, 47)) != `{"print":{"command":"gcode_line","param":"M106 P1 S127\n","sequence_id":"0"}}` {
+		t.Fatalf("fan: %s", Fan(1, 47))
+	}
+}
