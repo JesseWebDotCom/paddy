@@ -4,3 +4,4 @@
 /sdkconfig.old
 /tests/test_core
 /tests/*.dSYM/
+/sim/build/

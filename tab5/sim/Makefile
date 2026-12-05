@@ -1,0 +1,49 @@
+# Renders every Paddy screen on the Mac with the same paddy_ui.c as the firmware.
+#   make -C tab5/sim            builds and writes PNGs to $(OUT)
+# LVGL comes from the copy the ESP-IDF component manager fetched (run `idf.py reconfigure`
+# once), so the simulator and the firmware always use the same LVGL version.
+LVGL ?= ../managed_components/lvgl__lvgl
+OUT  ?= $(HOME)/scratch/paddy-tab5/shots
+BUILD = build
+UI = ../components/paddy_ui
+CORE = ../components/paddy_core
+
+CFLAGS = -std=gnu11 -O1 -g -w -I. -I$(LVGL) -I$(LVGL)/include -I$(LVGL)/include/lvgl -I$(UI) -I$(CORE) -DLV_CONF_INCLUDE_SIMPLE
+LVSRC = $(shell find $(LVGL)/src -name '*.c' -not -path '*/arm2d/*' -not -path '*/nxp/*' -not -path '*/renesas/*' -not -path '*/stm32/*' -not -path '*/opengles/*' -not -path '*/dave2d/*' -not -path '*/sdl/*' -not -path '*/draw/vg_lite/*' -not -path '*/draw/eve/*' -not -path '*/draw/opengles/*' -not -path '*/drivers/*' -not -path '*/libs/*' -not -path '*/draw/nema_gfx/*' -not -path '*/draw/espressif/*' -not -path '*/draw/sw/blend/neon/*' -not -path '*/draw/sw/blend/helium/*' -not -path '*/draw/nanovg/*' -not -path '*/draw/dma2d/*' -not -path '*/draw/pxp/*' -not -path '*/draw/g2d/*' -not -path '*/draw/ppa/*' -not -path '*/draw/vglite/*' -not -path '*/draw/sw/blend/riscv_v/*' -not -path '*/draw/renesas/*')
+OBJS = $(patsubst %.c,$(BUILD)/%.o,$(subst $(LVGL)/,lvgl/,$(LVSRC))) $(BUILD)/ui.o $(BUILD)/core.o $(BUILD)/main.o $(BUILD)/font.o
+
+all: $(BUILD)/sim
+	mkdir -p $(OUT)
+	$(BUILD)/sim $(OUT)
+	for f in $(OUT)/*.bmp; do sips -s format png $$f --out $${f%.bmp}.png >/dev/null && rm $$f; done
+	@echo PNGs are in $(OUT)
+
+$(BUILD)/sim: $(OBJS)
+	$(CC) -o $@ $(OBJS) -lm
+
+$(BUILD)/lvgl/%.o: $(LVGL)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -Wall -Wextra -Wno-unused-parameter -c $< -o $@
+
+$(BUILD)/core.o: $(CORE)/paddy_core.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/main.o: sim_main.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/font.o: $(BUILD)/font_data.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/font_data.c: $(UI)/fonts/Montserrat-Medium.ttf
+	@mkdir -p $(BUILD)
+	{ echo '#include <stddef.h>'; echo 'static const unsigned char d[] = {'; xxd -i < $<; echo '};'; \
+	  echo 'const unsigned char *paddy_font_data(size_t *n) { *n = sizeof d; return d; }'; } > $@
+
+clean:
+	rm -rf $(BUILD)
