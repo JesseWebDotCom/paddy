@@ -66,18 +66,22 @@ static const lv_font_t *F(int px) {
 
 /* ---------- state ---------- */
 
-enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_COUNT };
+enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
+       S_NOTICES, S_ACTIVITY, S_SOUNDS, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM };
-enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT };
+enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
-       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE };
+       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL };
+/* what the alert prompt's buttons do (A_AL, v) */
+enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
 typedef struct { int a, v, k; } ab_t;
 
 /* live bindings: values that change every second are updated in place, no rebuild */
 enum { B_PCT, B_REMAIN, B_LAYERLINE, B_JOB_PCT, B_TILE_N, B_TILE_B, B_TILE_C, B_ARC, B_BAR, B_CELL, B_CUR_N, B_CUR_B,
-       B_UNUSED };
+       B_COOL, B_UNUSED };
 typedef struct { lv_obj_t *o; int kind, arg; char cache[128]; int num; } bind_t;
 
 static struct {
@@ -117,10 +121,53 @@ static struct {
     uint32_t hold_t0;
     lv_timer_t *hold_timer, *clock_timer;
     lv_obj_t *sub_l, *off_sub;
+    /* later batches */
+    bool view;                      /* this screen is view only (GET /api/session role) */
+    int jog;                        /* Move step: 1, 10 or 50 mm */
+    struct { char axis; int mm; } pend_jog;
+    paddy_hist_t hist;
+    int hist_state;                 /* 0 not asked, 1 loading, 2 loaded, 3 failed */
+    paddy_audit_t audit[PADDY_AUDIT_MAX];
+    int audit_n, audit_state;
+    paddy_person_t people[PADDY_PEOPLE_MAX];
+    int people_n, people_state;
+    paddy_cool_t cool;
+    paddy_al_t al;
+    paddy_idle_t idle;
+    paddy_mode_t last_mode;
+    uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
+    lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
+    lv_obj_t *saver_clock, *saver_ap, *saver_line, *saver_bar, *saver_fill, *clean_count;
+    lv_timer_t *tick_timer, *toast_timer;
+    uint32_t clean_until;           /* lv_tick_get() value when cleaning mode ends, 0 when off */
+    bool saver_waking;
+    bool saver_on;
 } G;
 
-static ab_t pool[320];
-static int pool_n;
+/* Each layer keeps its own button table, so rebuilding the page never overwrites what a sheet's buttons point to. */
+enum { POOL_ROOT, POOL_SHEET, POOL_FULL, POOL_ALERT };
+static ab_t pool_root[220], pool_sheet[64], pool_full[96], pool_alert[96];
+static int n_root, n_sheet, n_full, n_alert;
+static ab_t *cur_pool = pool_root;
+static int *cur_n = &n_root;
+static int cur_max = (int)(sizeof pool_root / sizeof pool_root[0]);
+
+static void use_pool(int w) {
+    switch (w) {
+    case POOL_SHEET: cur_pool = pool_sheet; cur_n = &n_sheet; cur_max = (int)(sizeof pool_sheet / sizeof pool_sheet[0]); break;
+    case POOL_FULL: cur_pool = pool_full; cur_n = &n_full; cur_max = (int)(sizeof pool_full / sizeof pool_full[0]); break;
+    case POOL_ALERT: cur_pool = pool_alert; cur_n = &n_alert; cur_max = (int)(sizeof pool_alert / sizeof pool_alert[0]); break;
+    default: cur_pool = pool_root; cur_n = &n_root; cur_max = (int)(sizeof pool_root / sizeof pool_root[0]); break;
+    }
+    *cur_n = 0;
+}
+
+static ab_t *ab_new(int a, int v, int k) {
+    if (*cur_n >= cur_max) return NULL;
+    ab_t *p = &cur_pool[(*cur_n)++];
+    *p = (ab_t){a, v, k};
+    return p;
+}
 
 static int64_t now_s(void) { return G.cb.now ? G.cb.now(G.cb.user) : 0; }
 static void play(paddy_tone_t t) {
@@ -216,17 +263,21 @@ static lv_obj_t *btn(lv_obj_t *p, int x, int y, int w, int h, const char *text, 
         lv_obj_center(l);
         lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
     }
-    if (pool_n < (int)(sizeof pool / sizeof pool[0])) {
-        pool[pool_n] = (ab_t){a, v, k};
-        lv_obj_add_event_cb(o, on_click, LV_EVENT_CLICKED, &pool[pool_n]);
-        pool_n++;
-    }
+    ab_t *ab = ab_new(a, v, k);
+    if (ab) lv_obj_add_event_cb(o, on_click, LV_EVENT_CLICKED, ab);
     return o;
 }
 
 static void disable(lv_obj_t *o) {
     lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_opa(o, LV_OPA_40, 0);
+}
+
+/* A button that controls the printer: a view-only screen shows it dimmed and it does nothing. */
+static lv_obj_t *cbtn(lv_obj_t *p, int x, int y, int w, int h, const char *text, int px, int kind, int a, int v, int k) {
+    lv_obj_t *o = btn(p, x, y, w, h, text, px, kind, a, v, k);
+    if (G.view) disable(o);
+    return o;
 }
 
 static lv_obj_t *dot(lv_obj_t *p, int x, int y, int d, lv_color_t c) {
@@ -247,10 +298,12 @@ static lv_obj_t *bound(lv_obj_t *o, int kind, int arg) {
 
 /* ---------- text for live values ---------- */
 
-static void fmt_min(char *out, size_t n, int m) {
-    if (m >= 60) snprintf(out, n, "%d h %d m", m / 60, m % 60);
-    else snprintf(out, n, "%d min", m);
-}
+static void fmt_min(char *out, size_t n, int m) { paddy_dur_text(out, n, m); }
+
+/* Minutes left, scaled by the learned ratio only when the server has 3 or more samples. */
+static int rem_min(void) { return paddy_minutes_left(G.st.minutes, G.hist.ratio, G.hist.loaded ? G.hist.samples : 0); }
+
+static void degs(char *out, size_t n, double celsius) { paddy_temp_text(out, n, celsius, G.pf.units); }
 
 static int elapsed_min(void) {
     int pct = G.st.percent;
@@ -262,22 +315,30 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     const paddy_view_t *v = &G.v;
     switch (b->kind) {
     case B_PCT: snprintf(out, n, "%d%%", s->percent); break;
-    case B_REMAIN: fmt_min(out, n, s->minutes); break;
-    case B_LAYERLINE: snprintf(out, n, "remaining  |  layer %d of %d", s->layer, s->layers); break;
+    case B_REMAIN: fmt_min(out, n, rem_min()); break;
+    case B_LAYERLINE: {
+        char at[32];
+        paddy_done_at(at, sizeof at, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24);
+        if (at[0]) snprintf(out, n, "remaining  |  %s", at);
+        else snprintf(out, n, "remaining  |  layer %d of %d", s->layer, s->layers);
+        break;
+    }
+    case B_COOL:
+        paddy_cool_text(&G.cool, v->mode, s->bed_now, G.pf.units, out, n);
+        if (!out[0] && b->arg == 1) snprintf(out, n, "Start a print from your slicer"); /* the idle screen's own line */
+        break;
     case B_JOB_PCT: snprintf(out, n, "%s  |  %d%%", s->job[0] ? s->job : "Print", s->percent); break;
-    case B_TILE_N: snprintf(out, n, "%d\xC2\xB0", v->nozzle_now); break;
-    case B_TILE_B: snprintf(out, n, "%d\xC2\xB0", v->bed_now); break;
-    case B_TILE_C: snprintf(out, n, "%d\xC2\xB0", v->chamber_now); break;
-    case B_CUR_N: snprintf(out, n, "%d\xC2\xB0", v->nozzle_now); break;
-    case B_CUR_B: snprintf(out, n, "%d\xC2\xB0", v->bed_now); break;
+    case B_TILE_N: case B_CUR_N: degs(out, n, v->nozzle_now); break;
+    case B_TILE_B: case B_CUR_B: degs(out, n, v->bed_now); break;
+    case B_TILE_C: degs(out, n, v->chamber_now); break;
     case B_CELL:
         switch (b->arg) {
         case 0: if (elapsed_min()) fmt_min(out, n, elapsed_min()); else snprintf(out, n, "-"); break;
         case 1: snprintf(out, n, "%d%%", s->percent); break;
         case 2: snprintf(out, n, "%d / %d", s->layer, s->layers); break;
-        case 3: snprintf(out, n, "%d\xC2\xB0", v->chamber_now); break;
-        case 4: snprintf(out, n, "%d\xC2\xB0", v->nozzle_now); break;
-        default: snprintf(out, n, "%d\xC2\xB0", v->bed_now); break;
+        case 3: degs(out, n, v->chamber_now); break;
+        case 4: degs(out, n, v->nozzle_now); break;
+        default: degs(out, n, v->bed_now); break;
         }
         break;
     default: out[0] = 0; break;
@@ -345,17 +406,31 @@ static void status_dot(lv_obj_t *p, int x, int y, int fs) {
     lab(p, online_ok() ? "Online" : "Offline", fs, P.text, x + 32, y, 0, LV_TEXT_ALIGN_LEFT);
 }
 
+static void view_tag(lv_obj_t *p, int x, int y, int w) {
+    lv_obj_t *t = box(p, x, y, w, 46, P.warnbg, LV_RADIUS_CIRCLE);
+    lab(t, "View only", 26, P.warn, 0, 8, w, LV_TEXT_ALIGN_CENTER);
+}
+
 static void top_home(lv_obj_t *p) {
     status_dot(p, PADX, 24 + 22, 32);
     if (G.st.name[0]) lab(p, G.st.name, 30, P.dim, PADX + 176, 24 + 24, 420, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *l = btn(p, 1148 - 24 - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_ICON, A_LIGHT, 0, 0);
-    (void)l;
+    if (G.view) view_tag(p, 648, 24 + 21, 152);
+    if (G.st.alert_count > 0) {
+        char t[40];
+        snprintf(t, sizeof t, LV_SYMBOL_WARNING "  %d %s", G.st.alert_count, G.st.alert_count > 1 ? "notices" : "notice");
+        lv_obj_t *nb = btn(p, 816, 24 + 8, 204, 72, t, 28, K_NORM, A_GO, S_NOTICES, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
+    }
+    cbtn(p, 1148 - 24 - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_ICON, A_LIGHT, 0, 0);
     btn(p, 1148, 24, 88, 88, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
 }
+
+static int s_tag_x; /* a screen with its own button at the right moves the View only tag over (0: the usual place) */
 
 static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
     btn(p, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(p, title, 46, P.text, PADX + 88 + 24, 24 + 20, 700, LV_TEXT_ALIGN_LEFT);
+    if (G.view) view_tag(p, s_tag_x ? s_tag_x : show_online ? 1236 - 150 - 190 : 1236 - 170, 24 + 21, 170);
     if (show_online) status_dot(p, 1236 - 150, 24 + 28, 30);
 }
 
@@ -498,12 +573,15 @@ static void build_home(lv_obj_t *r) {
     if (G.v.mode == PADDY_MODE_IDLE) {
         printer_art(r, PADX + 10, midy, 280);
         lab(r, "Ready", 96, P.text, 364, midy + 60, 800, LV_TEXT_ALIGN_LEFT);
-        lab(r, "Start a print from your slicer", 34, P.dim, 368, midy + 180, 800, LV_TEXT_ALIGN_LEFT);
+        char cool[100];
+        paddy_cool_text(&G.cool, G.v.mode, G.st.bed_now, G.pf.units, cool, sizeof cool);
+        bound(lab(r, cool[0] ? cool : "Start a print from your slicer", 34, P.dim, 368, midy + 180, 860, LV_TEXT_ALIGN_LEFT), B_COOL, 1);
+        G.bind[G.nbind - 1].cache[0] = 0;
         tiles(r, midy + 280 + 20);
-        int y = 720 - 32 - 100, w = (1192 - 28) / 2;
-        lv_obj_t *b = btn(r, PADX, y, w, 100, LV_SYMBOL_LIST "  Filaments", 34, K_PRI, A_GO, S_FILAMENTS, 0);
-        (void)b;
+        int y = 720 - 32 - 100, w = (1192 - 28 * 2) / 3;
+        btn(r, PADX, y, w, 100, LV_SYMBOL_LIST "  Filaments", 34, K_PRI, A_GO, S_FILAMENTS, 0);
         btn(r, PADX + w + 28, y, w, 100, LV_SYMBOL_SETTINGS "  Controls", 34, K_NORM, A_GO, S_CONTROLS, 0);
+        btn(r, PADX + 2 * (w + 28), y, w, 100, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
         return;
     }
     bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
@@ -526,8 +604,7 @@ static void build_home(lv_obj_t *r) {
     }
     lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, 280, 28, &G.cam_prev);
     lv_obj_add_flag(prev, LV_OBJ_FLAG_CLICKABLE);
-    pool[pool_n] = (ab_t){A_GO, S_CAMERA, 0};
-    lv_obj_add_event_cb(prev, on_click, LV_EVENT_CLICKED, &pool[pool_n++]);
+    lv_obj_add_event_cb(prev, on_click, LV_EVENT_CLICKED, ab_new(A_GO, S_CAMERA, 0));
     lv_obj_t *cm = box(prev, 380 - 14 - 64, 280 - 14 - 64, 64, 64, hx(0x000000), LV_RADIUS_CIRCLE);
     lv_obj_set_style_bg_opa(cm, LV_OPA_60, 0);
     lab(cm, LV_SYMBOL_VIDEO, 34, hx(0xffffff), 12, 14, 0, LV_TEXT_ALIGN_LEFT);
@@ -536,14 +613,14 @@ static void build_home(lv_obj_t *r) {
     int total = 1192 - 28 * 3;
     int wp = total * 13 / 33, ws = total * 10 / 33;
     if (!heat) {
-        if (paused) btn(r, PADX, y, wp, 100, LV_SYMBOL_PLAY "  Resume", 34, K_PRI, A_RESUME, 0, 0);
-        else btn(r, PADX, y, wp, 100, LV_SYMBOL_PAUSE "  Pause", 34, K_PRI, A_ASK, C_PAUSE, 0);
+        if (paused) cbtn(r, PADX, y, wp, 100, LV_SYMBOL_PLAY "  Resume", 34, K_PRI, A_RESUME, 0, 0);
+        else cbtn(r, PADX, y, wp, 100, LV_SYMBOL_PAUSE "  Pause", 34, K_PRI, A_ASK, C_PAUSE, 0);
     }
-    btn(r, PADX + wp + 28, y, ws, 100, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
+    cbtn(r, PADX + wp + 28, y, ws, 100, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
     btn(r, PADX + wp + ws + 28 * 3, y, ws, 100, "Details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
 }
 
-static void build_alert(lv_obj_t *r) {
+static void build_alertcard(lv_obj_t *r) {
     bool low = G.v.mode == PADDY_MODE_LOWFIL;
     lv_color_t c = low ? P.warn : P.err;
     lv_obj_t *a = box(r, PADX, 24, 1192, 664, low ? P.warnbg : P.errbg, 32);
@@ -557,8 +634,12 @@ static void build_alert(lv_obj_t *r) {
         else snprintf(t, sizeof t, "Check the spool.");
         lab(a, t, 38, P.text, 56, 140, 1100, LV_TEXT_ALIGN_LEFT);
     } else {
-        labw(a, G.st.error[0] ? G.st.error : "The printer needs attention.", 38, P.text, 56, 140, 1100);
-        lab(a, "The print is paused safely. Fix the problem, then resume.", 32, P.text, 56, 250, 1100, LV_TEXT_ALIGN_LEFT);
+        const char *msg = G.st.error[0] ? G.st.error : "The printer needs attention.";
+        labw(a, msg, strlen(msg) > 110 ? 32 : 38, P.text, 56, 130, 1100);
+        char more[120];
+        if (G.st.error_code[0]) snprintf(more, sizeof more, "Code %s. The print is paused safely. Fix the problem, then resume.", G.st.error_code);
+        else snprintf(more, sizeof more, "The print is paused safely. Fix the problem, then resume.");
+        labw(a, more, 28, P.dim, 56, 262, 1110);
     }
     lv_obj_t *jr = box(a, 40, 340, 1112, 144, lv_color_mix(hx(0x808080), low ? P.warnbg : P.errbg, 36), 24);
     lv_obj_t *th = box(jr, 22, 17, 110, 110, hx(0x15171a), 18);
@@ -567,12 +648,18 @@ static void build_alert(lv_obj_t *r) {
     lv_obj_t *bar = box(jr, 156, 90, 900, 22, lv_color_mix(hx(0x808080), P.card, 90), 11);
     lv_obj_t *fill = box(bar, 0, 0, 0, 22, P.acc, 11);
     bound(fill, B_BAR, 0);
+    int nb = G.st.alert_count > 0 ? 3 : 2, bw = (1112 - 28 * (nb - 1)) / nb, by = 664 - 40 - 100;
     if (low) {
-        btn(a, 40, 664 - 40 - 100, 540, 100, "Continue", 34, K_PRI, A_DISMISS, 0, 0);
-        btn(a, 40 + 540 + 28, 664 - 40 - 100, 540, 100, "Filaments", 34, K_NORM, A_GO, S_FILAMENTS, 0);
+        btn(a, 40, by, bw, 100, "Continue", 34, K_PRI, A_DISMISS, 0, 0);
+        btn(a, 40 + bw + 28, by, bw, 100, "Filaments", 34, K_NORM, A_GO, S_FILAMENTS, 0);
     } else {
-        btn(a, 40, 664 - 40 - 100, 540, 100, "Resume print", 34, K_PRI, A_RESUME, 0, 0);
-        btn(a, 40 + 540 + 28, 664 - 40 - 100, 540, 100, "Cancel print", 34, K_NORM, A_ASK, C_CANCEL, 0);
+        cbtn(a, 40, by, bw, 100, "Resume print", 34, K_PRI, A_RESUME, 0, 0);
+        cbtn(a, 40 + bw + 28, by, bw, 100, "Cancel print", 34, K_NORM, A_ASK, C_CANCEL, 0);
+    }
+    if (nb == 3) {
+        char t[40];
+        snprintf(t, sizeof t, LV_SYMBOL_WARNING "  Notices (%d)", G.st.alert_count);
+        btn(a, 40 + 2 * (bw + 28), by, bw, 100, t, 34, K_OUT, A_GO, S_NOTICES, 0);
     }
 }
 
@@ -580,9 +667,13 @@ static void build_done(lv_obj_t *r) {
     lv_obj_t *chk = lab(r, LV_SYMBOL_OK, 48, P.ok, 400, 30, 0, LV_TEXT_ALIGN_LEFT);
     (void)chk;
     lab(r, "Print complete", 64, P.text, 470, 24, 700, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *art = box(r, 420, 130, 440, 380, hx(0x1a1c1f), 28);
-    printer_art(art, 60, 40, 320);
-    lab(r, G.st.job[0] ? G.st.job : "Print", 38, P.dim, PADX, 524, 1192, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *art = box(r, 420, 118, 440, 360, hx(0x1a1c1f), 28);
+    printer_art(art, 60, 20, 320);
+    lab(r, G.st.job[0] ? G.st.job : "Print", 38, P.dim, PADX, 488, 1192, LV_TEXT_ALIGN_CENTER);
+    char cool[100];
+    paddy_cool_text(&G.cool, G.v.mode, G.st.bed_now, G.pf.units, cool, sizeof cool);
+    bound(lab(r, cool, 32, P.dim, PADX, 536, 1192, LV_TEXT_ALIGN_CENTER), B_COOL, 0);
+    G.bind[G.nbind - 1].cache[0] = 0;
     int y = 720 - 32 - 100, w = (1192 - 28) / 2;
     btn(r, PADX, y, w, 100, "Done", 34, K_PRI, A_DONE, 0, 0);
     btn(r, PADX + w + 28, y, w, 100, "View details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
@@ -624,15 +715,13 @@ static void build_camera(lv_obj_t *r) {
     if (G.cam) {
         lv_obj_t *img = lv_image_create(r);
         lv_obj_add_flag(img, LV_OBJ_FLAG_CLICKABLE);
-        pool[pool_n] = (ab_t){A_OVT, 0, 0};
-        lv_obj_add_event_cb(img, on_click, LV_EVENT_CLICKED, &pool[pool_n++]);
+        lv_obj_add_event_cb(img, on_click, LV_EVENT_CLICKED, ab_new(A_OVT, 0, 0));
         place_cam(img, 1280, 720, false);
         G.cam_full = img;
     } else {
         lv_obj_t *t = holder(r, 0, 0, 1280, 720);
         lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
-        pool[pool_n] = (ab_t){A_OVT, 0, 0};
-        lv_obj_add_event_cb(t, on_click, LV_EVENT_CLICKED, &pool[pool_n++]);
+        lv_obj_add_event_cb(t, on_click, LV_EVENT_CLICKED, ab_new(A_OVT, 0, 0));
         lab(t, "Camera not available", 32, hx(0x8d939c), 0, 330, 1280, LV_TEXT_ALIGN_CENTER);
     }
     if (!G.overlays) return;
@@ -640,14 +729,14 @@ static void build_camera(lv_obj_t *r) {
     btn(g, 6, 4, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_BACK, 0, 0);
     lab(g, "Live camera", 40, hx(0xffffff), 112, 22, 500, LV_TEXT_ALIGN_LEFT);
     status_dot(g, 1192 - 112 - 190, 30, 30);
-    btn(r, 1280 - PADX - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_NORM, A_LIGHT, 0, 0);
+    cbtn(r, 1280 - PADX - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_NORM, A_LIGHT, 0, 0);
     bool run = G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_RUNOUT;
     lv_obj_t *b = glass(r, PADX, 720 - 24 - 112, 1192, 112);
     if (busy()) {
         bound(lab(b, "", 34, hx(0xffffff), 36, 12, 800, LV_TEXT_ALIGN_LEFT), B_JOB_PCT, 0);
         lv_obj_t *bar = box(b, 36, 66, 800, 22, lv_color_mix(hx(0x808080), hx(0x1e2024), 90), 11);
         bound(box(bar, 0, 0, 0, 22, P.acc, 11), B_BAR, 0);
-        btn(b, 1192 - 20 - 88 * 2 - 16, 12, 88, 88, run ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE, 34, K_NORM, run ? A_RESUME : A_ASK, C_PAUSE, 0);
+        cbtn(b, 1192 - 20 - 88 * 2 - 16, 12, 88, 88, run ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE, 34, K_NORM, run ? A_RESUME : A_ASK, C_PAUSE, 0);
     } else {
         lab(b, "Idle", 34, hx(0xffffff), 36, 36, 800, LV_TEXT_ALIGN_LEFT);
     }
@@ -713,7 +802,10 @@ static void build_filaments(lv_obj_t *r) {
 }
 
 static void build_controls(lv_obj_t *r) {
-    top_sub(r, "Printer controls", true);
+    s_tag_x = 1280 - PADX - 230 - 190;
+    top_sub(r, "Printer controls", false);
+    s_tag_x = 0;
+    btn(r, 1280 - PADX - 230, 24, 230, 88, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
     static const char *names[2] = {"Nozzle", "Bed"};
     for (int i = 0; i < 2; i++) {
         int x = PADX + i * (584 + 24);
@@ -724,16 +816,16 @@ static void build_controls(lv_obj_t *r) {
         box(c, 292, 74, 2, 90, P.line, 0);
         lab(c, "Target", 28, P.dim, 322, 70, 250, LV_TEXT_ALIGN_LEFT);
         char t[16];
-        snprintf(t, sizeof t, "%d\xC2\xB0", i ? G.d.b : G.d.n);
+        degs(t, sizeof t, i ? G.d.b : G.d.n);
         lab(c, t, 68, P.text, 322, 98, 250, LV_TEXT_ALIGN_LEFT);
-        btn(c, 28, 188, 250, 90, LV_SYMBOL_MINUS, 40, K_NORM, A_STEP, -5, i);
-        btn(c, 306, 188, 250, 90, LV_SYMBOL_PLUS, 40, K_PRI, A_STEP, 5, i);
+        cbtn(c, 28, 188, 250, 90, LV_SYMBOL_MINUS, 40, K_NORM, A_STEP, -5, i);
+        cbtn(c, 306, 188, 250, 90, LV_SYMBOL_PLUS, 40, K_PRI, A_STEP, 5, i);
     }
     int y = 448;
     bool pla = G.d.n == 215 && G.d.b == 60, petg = G.d.n == 250 && G.d.b == 70;
-    btn(r, PADX, y, 150, 92, "PLA", 32, pla ? K_SEL : K_NORM, A_PRE, 0, 0);
-    btn(r, PADX + 170, y, 170, 92, "PETG", 32, petg ? K_SEL : K_NORM, A_PRE, 1, 0);
-    btn(r, PADX + 360, y, 240, 92, "Cooldown", 32, K_NORM, A_PRE, 2, 0);
+    cbtn(r, PADX, y, 150, 92, "PLA", 32, pla ? K_SEL : K_NORM, A_PRE, 0, 0);
+    cbtn(r, PADX + 170, y, 170, 92, "PETG", 32, petg ? K_SEL : K_NORM, A_PRE, 1, 0);
+    cbtn(r, PADX + 360, y, 240, 92, "Cooldown", 32, K_NORM, A_PRE, 2, 0);
     lv_obj_t *fc = card(r, PADX + 620, y, 1192 - 620, 92);
     char t[24];
     snprintf(t, sizeof t, "Fan %d%%", G.d.f);
@@ -747,12 +839,12 @@ static void build_controls(lv_obj_t *r) {
     lv_obj_set_style_bg_color(sl, P.acc, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(sl, hx(0xffffff), LV_PART_KNOB);
     lv_obj_set_style_pad_all(sl, 12, LV_PART_KNOB);
-    lv_obj_add_event_cb(sl, on_click, LV_EVENT_VALUE_CHANGED, &pool[pool_n]);
-    pool[pool_n++] = (ab_t){A_SPD, -1, 0}; /* fan slider */
+    lv_obj_add_event_cb(sl, on_click, LV_EVENT_VALUE_CHANGED, ab_new(A_SPD, -1, 0)); /* fan slider */
+    if (G.view) lv_obj_add_state(sl, LV_STATE_DISABLED);
     static const char *spd[4] = {"Silent", "Standard", "Sport", "Ludicrous"};
     int y2 = 568;
-    for (int i = 0; i < 4; i++) btn(r, PADX + i * 206, y2, 190, 92, spd[i], 32, G.d.s == i + 1 ? K_SEL : K_NORM, A_SPD, i + 1, 0);
-    lv_obj_t *ap = btn(r, 1280 - PADX - 300, y2, 300, 92, "Apply update", 32, K_PRI, A_APPLY, 0, 0);
+    for (int i = 0; i < 4; i++) cbtn(r, PADX + i * 206, y2, 190, 92, spd[i], 32, G.d.s == i + 1 ? K_SEL : K_NORM, A_SPD, i + 1, 0);
+    lv_obj_t *ap = cbtn(r, 1280 - PADX - 300, y2, 300, 92, "Apply update", 32, K_PRI, A_APPLY, 0, 0);
     bool chg = G.d.n != G.v.nozzle_target || G.d.b != G.v.bed_target || G.d.f != G.st.fan_part || G.d.s != G.st.speed;
     if (!chg) disable(ap);
 }
@@ -760,15 +852,22 @@ static void build_controls(lv_obj_t *r) {
 static void build_settings(lv_obj_t *r) {
     btn(r, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(r, "Settings", 46, P.text, 0, 44, 1280, LV_TEXT_ALIGN_CENTER);
-    static const struct { const char *sym, *name; int s; } rows[4] = {
-        {LV_SYMBOL_SETTINGS, "Printer controls", S_CONTROLS}, {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},
-        {LV_SYMBOL_IMAGE, "Display", S_DISPLAY}, {LV_SYMBOL_WIFI, "Printer & network", S_NETWORK}};
-    for (int i = 0; i < 4; i++) {
-        int y = 140 + i * 116;
-        btn(r, PADX, y, 1192, 100, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
-        lab(r, rows[i].sym, 40, P.dim, PADX + 32, y + 28, 60, LV_TEXT_ALIGN_LEFT);
-        lab(r, rows[i].name, 40, P.text, PADX + 110, y + 26, 800, LV_TEXT_ALIGN_LEFT);
-        lab(r, LV_SYMBOL_RIGHT, 34, P.dim, PADX + 1192 - 70, y + 30, 40, LV_TEXT_ALIGN_LEFT);
+    if (G.view) view_tag(r, 1236 - 170, 24 + 21, 170);
+    /* two columns, five rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
+    static const struct { const char *sym, *name; int s; } rows[10] = {
+        {LV_SYMBOL_SETTINGS, "Printer controls", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
+        {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},           {LV_SYMBOL_FILE, "History", S_HISTORY},
+        {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},             {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},
+        {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {LV_SYMBOL_IMAGE, "Display", S_DISPLAY},
+        {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},   {LV_SYMBOL_WIFI, "Printer & network", S_NETWORK}};
+    int w = (1192 - 24) / 2;
+    for (int i = 0; i < 10; i++) {
+        int x = PADX + (i % 2) * (w + 24), y = 136 + (i / 2) * 110;
+        if (rows[i].s == S_COUNT) btn(r, x, y, w, 96, NULL, 0, K_ICON, A_CLEAN, 0, 0);
+        else btn(r, x, y, w, 96, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
+        lab(r, rows[i].sym, 36, P.dim, x + 26, y + 26, 56, LV_TEXT_ALIGN_LEFT);
+        lab(r, rows[i].name, 34, P.text, x + 90, y + 28, w - 150, LV_TEXT_ALIGN_LEFT);
+        lab(r, LV_SYMBOL_RIGHT, 30, P.dim, x + w - 56, y + 30, 40, LV_TEXT_ALIGN_LEFT);
     }
 }
 
@@ -793,15 +892,75 @@ static void build_display(lv_obj_t *r) {
     lab(c, "Theme", 34, P.text, 28, 28, 300, LV_TEXT_ALIGN_LEFT);
     btn(c, 1192 - 28 - 2 * 200 - 16, 4, 200, 92, "Dark", 32, G.pf.theme == 0 ? K_SEL : K_NORM, A_THEME, 0, 0);
     btn(c, 1192 - 28 - 200, 4, 200, 92, "Light", 32, G.pf.theme == 1 ? K_SEL : K_NORM, A_THEME, 1, 0);
-    toggle_row(r, 252, "Glow the screen by status", G.pf.tint, 1);
-    toggle_row(r, 360, "Animations", G.pf.anim, 2);
-    lv_obj_t *s = card(r, PADX, 468, 1192, 100);
-    lab(s, "Sounds", 34, P.text, 28, 28, 300, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *i = card(r, PADX, 252, 1192, 100);
+    lab(i, "Idle screen", 34, P.text, 28, 28, 300, LV_TEXT_ALIGN_LEFT);
+    static const int mins[4] = {0, 2, 5, 10};
+    static const char *nm[4] = {"Off", "2 min", "5 min", "10 min"};
+    for (int k = 0; k < 4; k++)
+        btn(i, 1192 - 28 - (4 - k) * 176 - (3 - k) * 14, 4, 176, 92, nm[k], 32, G.pf.idle_min == mins[k] ? K_SEL : K_NORM, A_IDLE, mins[k], 0);
+    toggle_row(r, 372, "Glow the screen by status", G.pf.tint, 1);
+    toggle_row(r, 480, "Animations", G.pf.anim, 2);
+    lab(r, "Idle screen: a big clock, progress and a dim screen. A touch only wakes it.", 26, P.dim, PADX + 8, 590, 1180, LV_TEXT_ALIGN_LEFT);
+    lab(r, "Animations off keeps every screen still. Nothing else changes.", 26, P.dim, PADX + 8, 628, 1100, LV_TEXT_ALIGN_LEFT);
+}
+
+/* [-] value [+] */
+static void stepper(lv_obj_t *p, int x, int y, int w, const char *val, int a, int step, int k) {
+    btn(p, x, y, 84, 84, LV_SYMBOL_MINUS, 34, K_NORM, a, -step, k);
+    lab(p, val, 34, P.text, x + 84, y + 22, w - 168, LV_TEXT_ALIGN_CENTER);
+    btn(p, x + w - 84, y, 84, 84, LV_SYMBOL_PLUS, 34, K_NORM, a, step, k);
+}
+
+static void tz_text(char *out, size_t n, int tz_min) {
+    int a = tz_min < 0 ? -tz_min : tz_min;
+    if (tz_min == 0) snprintf(out, n, "UTC");
+    else snprintf(out, n, "UTC%c%d:%02d", tz_min < 0 ? '-' : '+', a / 60, a % 60);
+}
+
+static void build_sounds(lv_obj_t *r) {
+    top_sub(r, "Sounds & units", false);
+    lv_obj_t *s = card(r, PADX, 124, 1192, 96);
+    lab(s, "Sounds", 34, P.text, 28, 26, 300, LV_TEXT_ALIGN_LEFT);
     static const char *snd[3] = {"Off", "Alerts", "All taps"};
     for (int i = 0; i < 3; i++)
-        btn(s, 1192 - 28 - (3 - i) * 200 - (2 - i) * 16, 4, 200, 92, snd[i], 32, G.pf.sound == i ? K_SEL : K_NORM, A_SOUND, i, 0);
-    lab(r, "Animations off keeps every screen still. Nothing else changes.", 28, P.dim, PADX + 8, 590, 1100, LV_TEXT_ALIGN_LEFT);
-    lab(r, "Alerts: print finished, low filament, errors. All taps: a tick on every button.", 28, P.dim, PADX + 8, 632, 1100, LV_TEXT_ALIGN_LEFT);
+        btn(s, 1192 - 28 - (3 - i) * 200 - (2 - i) * 16, 2, 200, 92, snd[i], 32, G.pf.sound == i ? K_SEL : K_NORM, A_SOUND, i, 0);
+    bool qon = G.pf.quiet_on;
+    lv_obj_t *q = card(r, PADX, 232, 1192, qon ? 190 : 96);
+    lab(q, "Quiet hours", 34, P.text, 28, 26, 400, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *sw = lv_switch_create(q);
+    lv_obj_set_size(sw, 110, 56);
+    lv_obj_set_pos(sw, 1192 - 28 - 110, 20);
+    if (qon) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, P.line, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, hx(0xffffff), LV_PART_KNOB);
+    lv_obj_add_event_cb(sw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)3);
+    if (qon) {
+        char t[16];
+        lab(q, "From", 32, P.dim, 28, 118, 120, LV_TEXT_ALIGN_LEFT);
+        snprintf(t, sizeof t, "%02d:00", G.pf.quiet_from);
+        stepper(q, 150, 92, 330, t, A_QHOUR, 1, 0);
+        lab(q, "To", 32, P.dim, 560, 118, 80, LV_TEXT_ALIGN_LEFT);
+        snprintf(t, sizeof t, "%02d:00", G.pf.quiet_to);
+        stepper(q, 640, 92, 330, t, A_QHOUR, 1, 1);
+    }
+    int y = 232 + (qon ? 190 : 96) + 12;
+    lv_obj_t *u = card(r, PADX, y, 590, 96);
+    lab(u, "Temperature", 32, P.text, 24, 28, 230, LV_TEXT_ALIGN_LEFT);
+    btn(u, 590 - 24 - 2 * 130 - 12, 8, 130, 80, "\xC2\xB0""C", 32, G.pf.units == PADDY_UNITS_C ? K_SEL : K_NORM, A_UNITS, PADDY_UNITS_C, 0);
+    btn(u, 590 - 24 - 130, 8, 130, 80, "\xC2\xB0""F", 32, G.pf.units == PADDY_UNITS_F ? K_SEL : K_NORM, A_UNITS, PADDY_UNITS_F, 0);
+    lv_obj_t *k = card(r, PADX + 602, y, 590, 96);
+    lab(k, "Clock", 32, P.text, 24, 28, 150, LV_TEXT_ALIGN_LEFT);
+    btn(k, 590 - 24 - 2 * 130 - 12, 8, 130, 80, "12 h", 32, !G.pf.clock24 ? K_SEL : K_NORM, A_CLOCK, 0, 0);
+    btn(k, 590 - 24 - 130, 8, 130, 80, "24 h", 32, G.pf.clock24 ? K_SEL : K_NORM, A_CLOCK, 1, 0);
+    y += 96 + 12;
+    lv_obj_t *z = card(r, PADX, y, 1192, 96);
+    lab(z, "Time zone", 32, P.text, 28, 28, 260, LV_TEXT_ALIGN_LEFT);
+    char tz[24];
+    tz_text(tz, sizeof tz, G.pf.tz_min);
+    stepper(z, 1192 - 28 - 400, 6, 400, tz, A_TZ, 30, 0);
+    lab(z, "Sets the clock and quiet hours", 26, P.dim, 250, 32, 480, LV_TEXT_ALIGN_LEFT);
+    lab(r, "Alerts: done, warning, error. All taps: a tick on every button. In quiet hours only error tones play.", 24, P.dim, PADX + 8, y + 108, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
 static void kv(lv_obj_t *c, int i, const char *k, const char *v, lv_color_t vc) {
@@ -825,11 +984,165 @@ static void build_network(lv_obj_t *r) {
     btn(r, PADX + 580 + 32, y, 580, 96, "Sign out this screen", 32, K_DNG, A_ASK, C_SIGNOUT, 0);
 }
 
+/* ---------- Move and extrude ---------- */
+
+static void build_move(lv_obj_t *r) {
+    top_sub(r, "Move & extrude", true);
+    bool ok = paddy_move_allowed(online_ok(), G.v.mode) && !G.view;
+    const char *hint = paddy_move_hint(online_ok(), G.v.mode);
+    if (hint[0]) lab(r, hint, 28, P.warn, PADX + 8, 116, 1100, LV_TEXT_ALIGN_LEFT);
+    int bw = 170, bh = 130, gx = 14, x0 = PADX, y0 = 160, st = G.jog;
+    struct { const char *t; int c, row, mm; char ax; } d[] = {
+        {"Y+", 1, 0, st, 'Y'}, {"X-", 0, 1, -st, 'X'}, {"X+", 2, 1, st, 'X'}, {"Y-", 1, 2, -st, 'Y'}};
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *b = btn(r, x0 + d[i].c * (bw + gx), y0 + d[i].row * (bh + gx), bw, bh, d[i].t, 46, K_NORM, A_JOG, d[i].mm, d[i].ax);
+        if (!ok) disable(b);
+    }
+    lv_obj_t *hm = btn(r, x0 + (bw + gx), y0 + (bh + gx), bw, bh, LV_SYMBOL_HOME, 46, K_NORM, A_ASK, C_HOME, 0);
+    if (!ok) disable(hm);
+    int zx = x0 + 3 * bw + 2 * gx + 40, zh = (3 * bh + 2 * gx - gx) / 2;
+    lv_obj_t *zu = btn(r, zx, y0, 260, zh, "Z+", 46, K_NORM, A_JOG, st, 'Z');
+    lv_obj_t *zd = btn(r, zx, y0 + zh + gx, 260, zh, "Z-", 46, K_NORM, A_JOG, -st, 'Z');
+    int ex = zx + 260 + 40, ew = 1236 - ex;
+    lv_obj_t *eu = btn(r, ex, y0, ew, zh, "Extrude", 40, K_NORM, A_EXT, paddy_extrude_mm(st), 0);
+    lv_obj_t *er = btn(r, ex, y0 + zh + gx, ew, zh, "Retract", 40, K_NORM, A_EXT, -paddy_extrude_mm(st), 0);
+    if (!ok) { disable(zu); disable(zd); disable(eu); disable(er); }
+    lab(r, "Step", 32, P.dim, PADX + 8, 612, 100, LV_TEXT_ALIGN_LEFT);
+    static const int steps[3] = {1, 10, 50};
+    for (int i = 0; i < 3; i++) {
+        char t[16];
+        snprintf(t, sizeof t, "%d mm", steps[i]);
+        btn(r, PADX + 130 + i * 200, 596, 184, 88, t, 34, G.jog == steps[i] ? K_SEL : K_NORM, A_JOGSTEP, steps[i], 0);
+    }
+    char hot[16], note[80];
+    degs(hot, sizeof hot, 170);
+    snprintf(note, sizeof note, "Extrude needs the nozzle at %s or hotter.", hot);
+    labw(r, note, 26, P.dim, PADX + 130 + 3 * 200 + 20, 606, 1236 - (PADX + 130 + 3 * 200 + 20));
+}
+
+/* ---------- History and Maintenance ---------- */
+
+static void loading_text(lv_obj_t *r, int state, const char *what) {
+    char t[80];
+    if (state == 3) snprintf(t, sizeof t, "Could not load %s. Check the server, then try again.", what);
+    else snprintf(t, sizeof t, "Loading...");
+    lab(r, t, 32, P.dim, 0, 320, 1280, LV_TEXT_ALIGN_CENTER);
+}
+
+static void stat_card(lv_obj_t *p, int x, int w, const char *label, const char *value) {
+    lv_obj_t *c = card(p, x, 128, w, 128);
+    lab(c, label, 28, P.dim, 0, 14, w, LV_TEXT_ALIGN_CENTER);
+    lab(c, value, 56, P.text, 0, 50, w, LV_TEXT_ALIGN_CENTER);
+}
+
+static void build_history(lv_obj_t *r) {
+    top_sub(r, "History", false);
+    if (G.hist_state != 2) { loading_text(r, G.hist_state, "history"); return; }
+    const paddy_hist_t *h = &G.hist;
+    char t[32];
+    int w = (1192 - 2 * 16) / 3;
+    snprintf(t, sizeof t, "%d", h->total_prints);
+    stat_card(r, PADX, w, "Prints", t);
+    paddy_hours_text(t, sizeof t, h->total_hours);
+    stat_card(r, PADX + w + 16, w, "Print time", t);
+    if (h->total_prints) snprintf(t, sizeof t, "%d%%", h->success_pct);
+    else snprintf(t, sizeof t, "-");
+    stat_card(r, PADX + 2 * (w + 16), w, "Succeeded", t);
+    if (h->print_count == 0) {
+        lab(r, "No prints yet. Finished prints show up here.", 32, P.dim, PADX + 8, 290, 1150, LV_TEXT_ALIGN_LEFT);
+        return;
+    }
+    int n = h->print_count > 4 ? 4 : h->print_count;
+    for (int i = 0; i < n; i++) {
+        const paddy_print_t *p = &h->prints[i];
+        int y = 274 + i * 100;
+        lv_obj_t *c = card(r, PADX, y, 1192, 88);
+        lab(c, p->name, 32, P.text, 26, 8, 860, LV_TEXT_ALIGN_LEFT);
+        char ago[32], dur[24], sub[80];
+        if (p->end > 0 && now_s() > 0) paddy_ago(ago, sizeof ago, p->end, now_s());
+        else ago[0] = 0;
+        paddy_dur_text(dur, sizeof dur, (p->seconds + 30) / 60);
+        snprintf(sub, sizeof sub, "%s%s%s", ago, ago[0] ? "  |  " : "", dur);
+        lab(c, sub, 26, P.dim, 26, 48, 860, LV_TEXT_ALIGN_LEFT);
+        bool done = !strcmp(p->result, "done");
+        lv_obj_t *pill = box(c, 1192 - 26 - 150, 20, 150, 48, done ? P.ok : P.warn, LV_RADIUS_CIRCLE);
+        lab(pill, done ? "Done" : !strcmp(p->result, "failed") ? "Failed" : "Stopped", 26, done ? hx(0x04230f) : hx(0x241800), 0, 8, 150, LV_TEXT_ALIGN_CENTER);
+    }
+}
+
+static void build_maint(lv_obj_t *r) {
+    top_sub(r, "Maintenance", false);
+    if (G.hist_state != 2) { loading_text(r, G.hist_state, "maintenance"); return; }
+    for (int i = 0; i < G.hist.maint_count; i++) {
+        const paddy_maint_t *m = &G.hist.maint[i];
+        int y = 124 + i * 100;
+        lv_obj_t *c = card(r, PADX, y, 1192, 90);
+        lab(c, m->name, 32, P.text, 26, 6, 800, LV_TEXT_ALIGN_LEFT);
+        lv_color_t col = m->due ? P.err : m->soon ? P.warn : P.acc;
+        lv_obj_t *bar = box(c, 26, 48, 600, 12, lv_color_mix(hx(0x808080), P.card, 90), 6);
+        box(bar, 0, 0, 600 * paddy_maint_pct(m) / 100, 12, col, 6);
+        char t[48];
+        paddy_maint_line(m, t, sizeof t);
+        lab(c, t, 26, m->due ? P.err : P.dim, 650, 40, 330, LV_TEXT_ALIGN_LEFT);
+        cbtn(c, 1192 - 26 - 170, 7, 170, 76, "Done", 32, m->due ? K_PRI : K_NORM, A_MDONE, i, 0);
+    }
+    lab(r, "Based on print hours. Intervals are suggestions: check Bambu's maintenance guide.", 26, P.dim, PADX + 8, 124 + G.hist.maint_count * 100 + 4, 1180, LV_TEXT_ALIGN_LEFT);
+}
+
+/* ---------- Printer notices and Activity ---------- */
+
+static void build_notices(lv_obj_t *r) {
+    top_sub(r, "Printer notices", false);
+    if (G.st.alert_count == 0) {
+        lab(r, "No notices.", 32, P.dim, PADX + 8, 140, 800, LV_TEXT_ALIGN_LEFT);
+        return;
+    }
+    int n = G.st.alert_count > 4 ? 4 : G.st.alert_count;
+    for (int i = 0; i < n; i++) {
+        const paddy_notice_t *a = &G.st.alerts[i];
+        int y = 128 + i * 142;
+        lv_obj_t *c = card(r, PADX, y, 1192, 130);
+        lab(c, LV_SYMBOL_WARNING, 40, P.warn, 26, 22, 56, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *t = labw(c, a->text, 30, P.text, 100, 12, 1060);
+        lv_obj_set_height(t, 80);
+        lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+        char code[32];
+        snprintf(code, sizeof code, "Code %s", a->code);
+        lab(c, code, 26, P.dim, 100, 94, 900, LV_TEXT_ALIGN_LEFT);
+    }
+    if (G.st.alert_count > n) {
+        char t[48];
+        snprintf(t, sizeof t, "and %d more", G.st.alert_count - n);
+        lab(r, t, 28, P.dim, PADX + 8, 128 + n * 142, 600, LV_TEXT_ALIGN_LEFT);
+    }
+}
+
+static void build_activity(lv_obj_t *r) {
+    top_sub(r, "Activity", false);
+    if (G.audit_state != 2) { loading_text(r, G.audit_state, "activity"); return; }
+    if (G.audit_n == 0) {
+        lab(r, "Nothing yet. Pauses, stops and other changes show up here.", 32, P.dim, PADX + 8, 140, 1150, LV_TEXT_ALIGN_LEFT);
+        return;
+    }
+    int n = G.audit_n > 5 ? 5 : G.audit_n;
+    for (int i = 0; i < n; i++) {
+        const paddy_audit_t *e = &G.audit[i];
+        int y = 128 + i * 112;
+        lv_obj_t *c = card(r, PADX, y, 1192, 100);
+        char t[128], ago[32];
+        snprintf(t, sizeof t, "%s %s", e->who, e->what);
+        lab(c, t, 32, P.text, 26, 12, 1140, LV_TEXT_ALIGN_LEFT);
+        if (e->at > 0 && now_s() > 0) paddy_ago(ago, sizeof ago, e->at, now_s());
+        else ago[0] = 0;
+        lab(c, ago, 26, P.dim, 26, 56, 600, LV_TEXT_ALIGN_LEFT);
+    }
+}
+
 static void build_page(void) {
     lv_obj_t *r = G.root;
     switch (G.screen) {
     case S_HOME:
-        if (G.v.mode == PADDY_MODE_LOWFIL || G.v.mode == PADDY_MODE_RUNOUT) build_alert(r);
+        if (G.v.mode == PADDY_MODE_LOWFIL || G.v.mode == PADDY_MODE_RUNOUT) build_alertcard(r);
         else if (G.v.mode == PADDY_MODE_DONE) build_done(r);
         else build_home(r);
         break;
@@ -840,17 +1153,25 @@ static void build_page(void) {
     case S_SETTINGS: build_settings(r); break;
     case S_DISPLAY: build_display(r); break;
     case S_NETWORK: build_network(r); break;
+    case S_MOVE: build_move(r); break;
+    case S_HISTORY: build_history(r); break;
+    case S_MAINT: build_maint(r); break;
+    case S_NOTICES: build_notices(r); break;
+    case S_ACTIVITY: build_activity(r); break;
+    case S_SOUNDS: build_sounds(r); break;
     default: build_home(r); break;
     }
 }
 
 /* ---------- overlays: confirm sheets ---------- */
 
-static const struct { const char *t, *b, *ok; bool dng; } CONF[4] = {
+static const struct { const char *t, *b, *ok; bool dng; } CONF[6] = {
     {"Pause the print?", "The toolhead parks and the heaters stay on. You can resume any time.", "Pause", false},
     {"Cancel this print?", "The print stops for good and cannot be resumed.", "Cancel print", true},
     {"Turn the heaters off?", "The print will fail if the nozzle or bed cools down.", "Turn off", true},
-    {"Sign out this screen?", "You will need the PIN to use Paddy here again.", "Sign out", true}};
+    {"Sign out this screen?", "You will need the PIN to use Paddy here again.", "Sign out", true},
+    {"Move toward the bed?", "Make sure the plate is clear. The nozzle can hit the plate.", "Move", true},
+    {"Home all axes?", "The toolhead and bed move to their start positions. Clear the plate first.", "Home", true}};
 
 static void hold_tick(lv_timer_t *t) {
     (void)t;
@@ -881,6 +1202,7 @@ static void hold_cb(lv_event_t *e) {
 
 static void build_sheet(void) {
     lv_obj_t *l = G.sheet_l;
+    use_pool(POOL_SHEET);
     lv_obj_clean(l);
     G.hold_bar = NULL;
     if (G.sheet == SH_NONE) {
@@ -1112,6 +1434,12 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)G.show);
     h = h32(h, (uint32_t)(G.cam != NULL));
     h = h32(h, (uint32_t)G.st.light);
+    h = h32(h, G.rev);
+    h = h32(h, (uint32_t)G.view);
+    h = h32(h, (uint32_t)G.jog);
+    h = h32(h, (uint32_t)(G.pf.units * 3 + G.pf.clock24 + G.pf.tz_min * 7 + G.pf.idle_min * 11));
+    h = h32(h, (uint32_t)(G.pf.quiet_on * 5 + G.pf.quiet_from * 31 + G.pf.quiet_to));
+    h = h32(h, (uint32_t)G.st.alert_count);
     h = h32(h, G.st.job[0] ? (uint32_t)(unsigned char)G.st.job[0] : 0);
     h = h32(h, (uint32_t)(G.st.name[0] ? (unsigned char)G.st.name[0] : 0));
     if (G.screen == S_FILAMENTS || G.screen == S_NETWORK || G.screen == S_HOME) {
@@ -1135,7 +1463,13 @@ static uint32_t root_key(void) {
     }
     if (G.v.mode == PADDY_MODE_LOWFIL || G.v.mode == PADDY_MODE_RUNOUT) {
         for (const char *c = G.st.error; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
+        for (const char *c = G.st.error_code; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
     }
+    if (G.screen == S_NOTICES) {
+        for (int i = 0; i < G.st.alert_count; i++)
+            for (const char *c = G.st.alerts[i].text; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
+    }
+    if (G.screen == S_MOVE || G.screen == S_HOME) h = h32(h, (uint32_t)(G.v.mode == PADDY_MODE_DONE || G.v.mode == PADDY_MODE_IDLE));
     return h;
 }
 
@@ -1164,7 +1498,7 @@ static void sync_camera(void) {
 }
 
 static void rebuild_root(void) {
-    pool_n = 0;
+    use_pool(POOL_ROOT);
     G.nbind = 0;
     G.cam_prev = G.cam_full = NULL;
     lv_obj_clean(G.root);
@@ -1208,6 +1542,7 @@ static void render(bool force) {
         G.pin_dot_n = 0;
         G.pin_err_l = G.found_btn = G.status_l = NULL;
         G.ta_ssid = G.ta_pass = G.ta_srv = NULL;
+        use_pool(POOL_FULL);
         if (!G.setup && G.show != PADDY_SHOW_SERVER_OFFLINE && G.show != PADDY_SHOW_WRONG_CODE &&
             G.show != PADDY_SHOW_PRINTER_OFFLINE && G.show != PADDY_SHOW_ENTER_PIN) {
             lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_HIDDEN);
@@ -1223,6 +1558,367 @@ static void render(bool force) {
     sync_camera();
 }
 
+
+/* ---------- the toast: the server's own words, for a few seconds ---------- */
+
+static void toast_hide(lv_timer_t *t) {
+    (void)t;
+    if (G.toast_l) lv_obj_add_flag(G.toast_l, LV_OBJ_FLAG_HIDDEN);
+    if (G.toast_timer) lv_timer_pause(G.toast_timer);
+}
+
+static void toast_init(void) {
+    G.toast_l = box(lv_layer_top(), 90, 720 - 24 - 104, 1100, 104, hx(0x2a2d33), 28);
+    lv_obj_remove_flag(G.toast_l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(G.toast_l, LV_OBJ_FLAG_HIDDEN);
+    G.toast_txt = lab(G.toast_l, "", 30, hx(0xffffff), 32, 14, 1036, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_height(G.toast_txt, 76);
+    lv_label_set_long_mode(G.toast_txt, LV_LABEL_LONG_MODE_WRAP);
+    G.toast_timer = lv_timer_create(toast_hide, 5000, NULL);
+    lv_timer_pause(G.toast_timer);
+}
+
+/* ---------- cleaning mode: touch is off for 30 seconds ---------- */
+
+#define CLEAN_MS 30000u
+
+static void clean_set_text(void) {
+    int32_t left = (int32_t)(G.clean_until - lv_tick_get());
+    char t[8];
+    snprintf(t, sizeof t, "%d", left <= 0 ? 0 : (int)((left + 999) / 1000));
+    lv_label_set_text(G.clean_count, t);
+}
+
+static void clean_start(void) {
+    G.clean_until = lv_tick_get() + CLEAN_MS;
+    if (!G.clean_until) G.clean_until = 1;
+    clean_set_text();
+    lv_obj_remove_flag(G.clean_l, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(G.clean_l);
+}
+
+static void clean_init(void) {
+    G.clean_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
+    lv_obj_add_flag(G.clean_l, LV_OBJ_FLAG_CLICKABLE); /* with no handler: it takes every touch */
+    lv_obj_set_style_bg_color(G.clean_l, hx(0x0c0d10), 0);
+    lv_obj_set_style_bg_opa(G.clean_l, LV_OPA_COVER, 0);
+    lab(G.clean_l, "Cleaning mode", 72, hx(0xf5f6f8), 0, 110, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    G.clean_count = lab(G.clean_l, "30", 240, hx(0xf5f6f8), 0, 220, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    lab(G.clean_l, "Touch is off. Wipe the screen.", 40, hx(0xa6adb8), 0, 560, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    lv_obj_add_flag(G.clean_l, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* ---------- the idle screen: a big clock, progress, and a dim backlight ---------- */
+
+static void saver_line_text(char *out, size_t n) {
+    if (G.show != PADDY_SHOW_NORMAL) snprintf(out, n, "Printer offline");
+    else if (busy()) {
+        char d[24];
+        fmt_min(d, sizeof d, rem_min());
+        snprintf(out, n, "%s  |  %d%%  |  %s left", G.st.job[0] ? G.st.job : "Print", G.st.percent, d);
+    } else if (G.v.mode == PADDY_MODE_DONE) snprintf(out, n, "Print complete");
+    else snprintf(out, n, "Ready");
+}
+
+static void saver_refresh(void) {
+    char t[24], ap[3], line[160];
+    paddy_clock_big(t, sizeof t, ap, now_s(), G.pf.tz_min, G.pf.clock24);
+    lv_label_set_text(G.saver_clock, t);
+    lv_label_set_text(G.saver_ap, ap);
+    lv_obj_update_layout(G.saver_clock);
+    int cw = lv_obj_get_width(G.saver_clock), aw = ap[0] ? 110 : 0;
+    int x = (PADDY_W - cw - aw) / 2;
+    lv_obj_set_x(G.saver_clock, x);
+    lv_obj_set_x(G.saver_ap, x + cw + 14);
+    saver_line_text(line, sizeof line);
+    lv_label_set_text(G.saver_line, line);
+    bool bar = busy() && G.show == PADDY_SHOW_NORMAL;
+    if (bar) lv_obj_remove_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
+    int pct = G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent;
+    lv_obj_set_width(G.saver_fill, 800 * pct / 100);
+}
+
+static void saver_show(void) {
+    G.idle.saver = true;
+    saver_refresh();
+    lv_obj_add_flag(G.root, LV_OBJ_FLAG_HIDDEN); /* nothing under it needs drawing, so its animations cost nothing */
+    lv_obj_remove_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(G.saver_l);
+    if (G.cb.backlight) G.cb.backlight(PADDY_IDLE_DIM_PCT, G.cb.user);
+}
+
+static void saver_hide(void) {
+    G.idle.saver = false;
+    G.saver_waking = false;
+    lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(G.root, LV_OBJ_FLAG_HIDDEN);
+    if (G.cb.backlight) G.cb.backlight(100, G.cb.user);
+}
+
+/* The first touch wakes the screen and is used up by it: the saver layer takes the press, so no button under it
+ * sees the touch, and the layer goes away only when the finger lifts. */
+static void saver_touch(lv_event_t *e) {
+    lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_PRESSED) {
+        if (G.cb.backlight) G.cb.backlight(100, G.cb.user);
+        G.saver_waking = true;
+    } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
+        if (G.saver_waking) {
+            paddy_idle_touch(&G.idle);
+            saver_hide();
+        }
+    }
+}
+
+static void saver_init(void) {
+    G.saver_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
+    lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(G.saver_l, hx(0x000000), 0);
+    lv_obj_set_style_bg_opa(G.saver_l, LV_OPA_COVER, 0);
+    lv_obj_add_event_cb(G.saver_l, saver_touch, LV_EVENT_ALL, NULL);
+    G.saver_clock = lab(G.saver_l, "", 230, hx(0xe9ebef), 0, 120, 0, LV_TEXT_ALIGN_LEFT);
+    G.saver_ap = lab(G.saver_l, "", 72, hx(0x8d939c), 0, 250, 0, LV_TEXT_ALIGN_LEFT);
+    G.saver_line = lab(G.saver_l, "", 44, hx(0xa6adb8), 0, 440, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    G.saver_bar = box(G.saver_l, (PADDY_W - 800) / 2, 520, 800, 14, hx(0x23262c), 7);
+    G.saver_fill = box(G.saver_bar, 0, 0, 0, 14, hx(0x1f74ff), 7);
+    lab(G.saver_l, "", 32, hx(0x6c727c), 0, 640, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* One second: the cleaning countdown, the idle clock, and the idle timeout. */
+static void tick_cb(lv_timer_t *t) {
+    (void)t;
+    if (G.clean_until) {
+        if ((int32_t)(G.clean_until - lv_tick_get()) <= 0) {
+            G.clean_until = 0;
+            lv_obj_add_flag(G.clean_l, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            clean_set_text();
+        }
+        return;
+    }
+    if (G.idle.saver) {
+        saver_refresh();
+        return;
+    }
+    bool blocked = G.show != PADDY_SHOW_NORMAL || G.setup || G.screen == S_CAMERA || G.sheet != SH_NONE || G.al.step != PADDY_AL_CLOSED;
+    if (paddy_idle_tick(&G.idle, G.pf.idle_min, lv_display_get_inactive_time(NULL), blocked)) saver_show();
+}
+
+/* ---------- the alert prompt ("Want alerts about this print?") ---------- */
+
+static void al_post(paddy_al_op_t op) {
+    char b[220];
+    paddy_al_body(&G.al, b, sizeof b);
+    int what = op == PADDY_AL_OP_CREATE ? PADDY_NET_CREATE : op == PADDY_AL_OP_METHOD ? PADDY_NET_METHOD : PADDY_NET_SUBSCRIBE;
+    if (G.cb.post) G.cb.post(what, b, G.cb.user);
+}
+
+static void build_alert(void);
+
+static void al_kb_ready(lv_event_t *e) {
+    (void)e;
+    act(A_AL, AL_NAME, 0);
+}
+
+static void pin_dots_row(lv_obj_t *p, int x, int y) {
+    int n = G.al.pin_len < 4 ? 4 : G.al.pin_len;
+    for (int i = 0; i < n; i++) dot(p, x + i * 56, y, 34, i < G.al.pin_len ? P.text : P.card2);
+}
+
+static void alert_pad(lv_obj_t *p, int x, int y) {
+    for (int i = 0; i < 12; i++) {
+        int col = i % 3, row = i / 3, bx = x + col * 194, by = y + row * 134;
+        char t[8];
+        if (i < 9) {
+            snprintf(t, sizeof t, "%d", i + 1);
+            btn(p, bx, by, 180, 120, t, 52, K_NORM, A_AL, AL_DIGIT, i + 1);
+        } else if (i == 10) {
+            btn(p, bx, by, 180, 120, "0", 52, K_NORM, A_AL, AL_DIGIT, 0);
+        } else if (i == 9) {
+            btn(p, bx, by, 180, 120, LV_SYMBOL_BACKSPACE, 38, K_NORM, A_AL, AL_DEL, 0);
+        }
+    }
+}
+
+static void build_alert(void) {
+    use_pool(POOL_ALERT);
+    lv_obj_t *l = G.al_l;
+    lv_obj_clean(l);
+    G.al_kb = G.al_ta = NULL;
+    const paddy_al_t *a = &G.al;
+    if (a->step == PADDY_AL_CLOSED) {
+        lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
+    char t[160];
+    switch (a->step) {
+    case PADDY_AL_ASK: {
+        lv_obj_t *c = box(l, 160, 150, 960, 420, P.card, 32);
+        snprintf(t, sizeof t, LV_SYMBOL_BELL "  %s started", G.st.job[0] ? G.st.job : "A print");
+        lab(c, t, 50, P.text, 48, 36, 860, LV_TEXT_ALIGN_LEFT);
+        labw(c, "Want alerts about this print? You will hear when it finishes or has a problem.", 34, P.dim, 48, 130, 860);
+        btn(c, 48, 290, 420, 100, "No thanks", 34, K_NORM, A_AL, AL_NO, 0);
+        btn(c, 492, 290, 420, 100, "Yes, alert me", 34, K_PRI, A_AL, AL_YES, 0);
+        break;
+    }
+    case PADDY_AL_PICK: {
+        lv_obj_t *c = box(l, 100, 90, 1080, 540, P.card, 32);
+        lab(c, "Who should get alerts?", 50, P.text, 48, 32, 960, LV_TEXT_ALIGN_LEFT);
+        if (G.people_state != 2) {
+            lab(c, G.people_state == 3 ? "Could not load the list. Check the server, then try again." : "Loading...", 34, P.dim, 48, 160, 960, LV_TEXT_ALIGN_LEFT);
+        } else {
+            int n = G.people_n > 8 ? 8 : G.people_n;
+            for (int i = 0; i < n; i++)
+                btn(c, 48 + (i % 3) * 336, 130 + (i / 3) * 104, 320, 92, G.people[i].name, 34, K_NORM, A_AL, AL_WHO, i);
+            int ni = n;
+            btn(c, 48 + (ni % 3) * 336, 130 + (ni / 3) * 104, 320, 92, LV_SYMBOL_PLUS "  Someone new", 32, K_OUT, A_AL, AL_NEW, 0);
+        }
+        btn(c, 48, 540 - 36 - 92, 280, 92, "No thanks", 34, K_NORM, A_AL, AL_NO, 0);
+        break;
+    }
+    case PADDY_AL_PIN: case PADDY_AL_NEWPIN: {
+        bool nw = a->step == PADDY_AL_NEWPIN;
+        lv_obj_t *c = box(l, 40, 24, 1200, 672, P.card, 32);
+        if (nw) snprintf(t, sizeof t, "Choose a PIN, %s", a->name);
+        else snprintf(t, sizeof t, "%s, enter your PIN", a->who);
+        lv_obj_t *h = labw(c, t, 44, P.text, 40, 30, 520);
+        (void)h;
+        labw(c, nw ? "4 to 8 digits. You type it to get alerts or change them." : "The PIN you chose for alerts.", 28, P.dim, 40, 140, 520);
+        pin_dots_row(c, 40, 230);
+        if (a->pending != PADDY_AL_OP_NONE) lab(c, "Sending...", 30, P.dim, 40, 290, 520, LV_TEXT_ALIGN_LEFT);
+        else if (a->err[0]) labw(c, a->err, 30, P.err, 40, 286, 520);
+        if (nw) {
+            lab(c, "Phone alerts", 28, P.dim, 40, 360, 300, LV_TEXT_ALIGN_LEFT);
+            btn(c, 40, 396, 250, 80, "ntfy app", 30, a->later ? K_NORM : K_SEL, A_AL, AL_LATER, 0);
+            btn(c, 304, 396, 250, 80, "Later", 30, a->later ? K_SEL : K_NORM, A_AL, AL_LATER, 1);
+        } else {
+            btn(c, 40, 380, 250, 80, "Every print", 30, a->always ? K_SEL : K_NORM, A_AL, AL_ALWAYS, 0);
+            btn(c, 304, 380, 250, 80, "Early alerts", 30, a->milestones ? K_SEL : K_NORM, A_AL, AL_MILE, 0);
+            lab(c, "Early alerts: first layer and almost done.", 24, P.dim, 40, 470, 540, LV_TEXT_ALIGN_LEFT);
+        }
+        btn(c, 40, 672 - 36 - 92, 200, 92, "Back", 34, K_NORM, A_AL, AL_BACK, 0);
+        lv_obj_t *go = btn(c, 262, 672 - 36 - 92, 300, 92, nw ? "Create" : "Alert me", 34, K_PRI, A_AL, AL_GO, 0);
+        if (!paddy_al_pin_ok(a) || a->pending != PADDY_AL_OP_NONE) disable(go);
+        alert_pad(c, 1200 - 40 - 568, 75);
+        break;
+    }
+    case PADDY_AL_NAME: {
+        lv_obj_t *c = box(l, 40, 16, 1200, 300, P.card, 32);
+        lab(c, "Someone new", 46, P.text, 40, 22, 700, LV_TEXT_ALIGN_LEFT);
+        lab(c, "Type your name, 1 to 24 characters.", 28, P.dim, 40, 84, 800, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *kb = lv_keyboard_create(l);
+        lv_obj_set_size(kb, 1280, 340);
+        lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_set_style_text_font(kb, F(30), LV_PART_ITEMS);
+        lv_obj_set_style_bg_color(kb, P.card, 0);
+        lv_obj_set_style_bg_color(kb, P.card2, LV_PART_ITEMS);
+        lv_obj_set_style_text_color(kb, P.text, LV_PART_ITEMS);
+        lv_obj_t *ta = lv_textarea_create(c);
+        lv_obj_set_pos(ta, 40, 124);
+        lv_obj_set_size(ta, 760, 76);
+        lv_textarea_set_one_line(ta, true);
+        lv_textarea_set_max_length(ta, 24);
+        lv_textarea_set_text(ta, a->name);
+        lv_obj_set_style_text_font(ta, F(38), 0);
+        lv_obj_set_style_text_color(ta, P.text, 0);
+        lv_obj_set_style_bg_color(ta, P.card2, 0);
+        lv_obj_set_style_border_color(ta, P.line, 0);
+        lv_obj_set_style_radius(ta, 16, 0);
+        lv_keyboard_set_textarea(kb, ta);
+        lv_obj_add_event_cb(kb, al_kb_ready, LV_EVENT_READY, NULL);
+        G.al_kb = kb;
+        G.al_ta = ta;
+        if (a->err[0]) labw(c, a->err, 28, P.err, 40, 214, 760);
+        btn(c, 860, 112, 300, 92, "Next", 34, K_PRI, A_AL, AL_NAME, 0);
+        btn(c, 860, 214, 300, 72, "Back", 30, K_NORM, A_AL, AL_BACK, 0);
+        break;
+    }
+    case PADDY_AL_METHOD: {
+        lv_obj_t *c = box(l, 160, 130, 960, 460, P.card, 32);
+        snprintf(t, sizeof t, "%s, how should we reach you?", a->who);
+        labw(c, t, 44, P.text, 48, 32, 860);
+        labw(c, "Install the free ntfy app on your phone. Paddy makes a private topic for you to subscribe to.", 32, P.dim, 48, 170, 860);
+        if (a->err[0]) labw(c, a->err, 28, P.err, 48, 280, 860);
+        btn(c, 48, 460 - 36 - 100, 420, 100, "Skip", 34, K_NORM, A_AL, AL_SKIP, 0);
+        lv_obj_t *go = btn(c, 492, 460 - 36 - 100, 420, 100, "Add ntfy app", 34, K_PRI, A_AL, AL_GO, 0);
+        if (a->pending != PADDY_AL_OP_NONE) disable(go);
+        break;
+    }
+    case PADDY_AL_MADE: {
+        lv_obj_t *c = box(l, 160, 90, 960, 540, P.card, 32);
+        snprintf(t, sizeof t, LV_SYMBOL_OK "  %s is set up", a->who);
+        lab(c, t, 48, P.ok, 48, 32, 860, LV_TEXT_ALIGN_LEFT);
+        if (a->topic[0]) {
+            labw(c, "Install the free ntfy app and subscribe to this topic:", 32, P.dim, 48, 120, 860);
+            lv_obj_t *tb = box(c, 48, 200, 864, 86, P.card2, 20);
+            lab(tb, a->topic, 40, P.text, 24, 20, 816, LV_TEXT_ALIGN_LEFT);
+            snprintf(t, sizeof t, "Server: %s. Open ntfy, tap +, type the topic. Keep it private.", a->topic_host);
+            labw(c, t, 26, P.dim, 48, 300, 860);
+        } else {
+            labw(c, "You will hear tones on screens. Add phone alerts any time in the web app.", 34, P.dim, 48, 120, 860);
+        }
+        btn(c, 48, 540 - 36 - 100, 864, 100, "Done", 34, K_PRI, A_AL, AL_DONE, 0);
+        break;
+    }
+    default: break;
+    }
+}
+
+static void al_close_now(void) {
+    G.al.step = PADDY_AL_CLOSED;
+    build_alert();
+}
+
+static void alert_action(int v, int k) {
+    paddy_al_t *a = &G.al;
+    paddy_al_op_t op;
+    switch (v) {
+    case AL_YES:
+        paddy_al_yes(a);
+        G.people_state = 1;
+        if (G.cb.fetch) G.cb.fetch(PADDY_NET_PEOPLE, G.cb.user);
+        break;
+    case AL_NO:
+        paddy_al_no(a);
+        if (G.cb.post) G.cb.post(PADDY_NET_DISMISS, "", G.cb.user);
+        break;
+    case AL_WHO:
+        if (k >= 0 && k < G.people_n) paddy_al_choose(a, k, G.people[k].name, G.people[k].id);
+        break;
+    case AL_NEW: paddy_al_someone_new(a); break;
+    case AL_BACK: paddy_al_back(a); break;
+    case AL_DIGIT: paddy_al_digit(a, k); break;
+    case AL_DEL: paddy_al_delete(a); break;
+    case AL_GO:
+        op = paddy_al_go(a);
+        if (op != PADDY_AL_OP_NONE) al_post(op);
+        break;
+    case AL_ALWAYS: a->always = !a->always; break;
+    case AL_MILE: a->milestones = !a->milestones; break;
+    case AL_LATER: a->later = k != 0; break;
+    case AL_NAME: {
+        const char *name = G.al_ta ? lv_textarea_get_text(G.al_ta) : a->name;
+        paddy_al_name_set(a, name);
+        break;
+    }
+    case AL_DONE: case AL_SKIP: a->step = PADDY_AL_CLOSED; break;
+    default: break;
+    }
+    build_alert();
+}
+
+static void alert_init(void) {
+    G.al_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
+    lv_obj_add_flag(G.al_l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(G.al_l, hx(0x000000), 0);
+    lv_obj_set_style_bg_opa(G.al_l, LV_OPA_60, 0);
+    lv_obj_add_flag(G.al_l, LV_OBJ_FLAG_HIDDEN);
+    paddy_al_init(&G.al);
+}
+
 /* ---------- actions ---------- */
 
 static void post(const char *action, const char *kind, int value, int on) {
@@ -1236,9 +1932,35 @@ static void go(int s) {
     G.screen = s;
     G.d.touched = false;
     if (s == S_CAMERA) G.overlays = true;
+    if (s == S_HISTORY || s == S_MAINT) { /* these two read the same answer; ask again each time they open */
+        G.hist_state = 1;
+        if (G.cb.fetch) G.cb.fetch(PADDY_NET_HISTORY, G.cb.user);
+    }
+    if (s == S_ACTIVITY) {
+        G.audit_state = 1;
+        if (G.cb.fetch) G.cb.fetch(PADDY_NET_AUDIT, G.cb.user);
+    }
 }
 
+/* What a view-only screen may not do: anything that moves, heats or stops the printer. */
+static bool is_control(int a, int v) {
+    switch (a) {
+    case A_LIGHT: case A_RESUME: case A_STOPASK: case A_STEP: case A_PRE: case A_SPD: case A_APPLY: case A_JOG: case A_EXT:
+    case A_MDONE:
+        return true;
+    case A_ASK: return v != C_SIGNOUT;
+    case A_OKCONF: return G.conf != C_SIGNOUT;
+    default: return false;
+    }
+}
+
+static int wrap24(int h) { return ((h % 24) + 24) % 24; }
+
 static void act(int a, int v, int k) {
+    if (G.view && is_control(a, v)) {
+        paddy_ui_notice("This screen is view only. Sign in with the full PIN to control the printer.", true);
+        return;
+    }
     switch (a) {
     case A_GO: go(v); break;
     case A_BACK: G.screen = G.sp ? G.stack[--G.sp] : S_HOME; G.sheet = SH_NONE; break;
@@ -1249,6 +1971,8 @@ static void act(int a, int v, int k) {
         if (G.conf == C_PAUSE) post("pause", NULL, 0, 0);
         else if (G.conf == C_CANCEL) post("stop", NULL, 0, 0);
         else if (G.conf == C_COOL) { post("heat", "nozzle", 0, 0); post("heat", "bed", 0, 0); G.d.n = G.d.b = 0; }
+        else if (G.conf == C_JOGZ) { char ax[2] = {G.pend_jog.axis, 0}; post("move", ax, G.pend_jog.mm, 0); }
+        else if (G.conf == C_HOME) post("home", NULL, 0, 0);
         else if (G.conf == C_SIGNOUT) {
             G.screen = S_HOME; G.sp = 0;
             if (G.cb.sign_out) G.cb.sign_out(G.cb.user);
@@ -1287,6 +2011,55 @@ static void act(int a, int v, int k) {
         if (G.d.s != G.st.speed) post("speed", NULL, G.d.s, 0);
         G.d.touched = false;
         break;
+    case A_JOG: {
+        if (!paddy_move_allowed(online_ok(), G.v.mode)) return;
+        char ax[2] = {(char)k, 0};
+        if (paddy_jog_needs_confirm((char)k, v)) {
+            G.pend_jog.axis = (char)k;
+            G.pend_jog.mm = v;
+            G.conf = C_JOGZ;
+            G.sheet = SH_CONFIRM;
+            break;
+        }
+        post("move", ax, v, 0);
+        return;
+    }
+    case A_EXT:
+        if (!paddy_move_allowed(online_ok(), G.v.mode)) return;
+        post("extrude", NULL, v, 0);
+        return;
+    case A_JOGSTEP: G.jog = paddy_step_clamp(v); break;
+    case A_MDONE:
+        if (v >= 0 && v < G.hist.maint_count && G.cb.post) {
+            char b[64];
+            paddy_body_maint(b, sizeof b, G.hist.maint[v].id);
+            G.cb.post(PADDY_NET_MAINT, b, G.cb.user);
+        }
+        return;
+    case A_QHOUR:
+        if (k) { G.pf.quiet_to = wrap24(G.pf.quiet_to + v); if (G.cb.save_pref) G.cb.save_pref("quiet_to", G.pf.quiet_to, G.cb.user); }
+        else { G.pf.quiet_from = wrap24(G.pf.quiet_from + v); if (G.cb.save_pref) G.cb.save_pref("quiet_from", G.pf.quiet_from, G.cb.user); }
+        break;
+    case A_UNITS:
+        G.pf.units = v;
+        if (G.cb.save_pref) G.cb.save_pref("units", v, G.cb.user);
+        break;
+    case A_CLOCK:
+        G.pf.clock24 = v != 0;
+        if (G.cb.save_pref) G.cb.save_pref("clock24", v, G.cb.user);
+        break;
+    case A_IDLE:
+        G.pf.idle_min = paddy_idle_clamp(v);
+        if (G.cb.save_pref) G.cb.save_pref("idle", G.pf.idle_min, G.cb.user);
+        break;
+    case A_TZ:
+        G.pf.tz_min += v;
+        if (G.pf.tz_min < -720) G.pf.tz_min = -720;
+        if (G.pf.tz_min > 840) G.pf.tz_min = 840;
+        if (G.cb.save_pref) G.cb.save_pref("tz", G.pf.tz_min, G.cb.user);
+        break;
+    case A_CLEAN: clean_start(); return;
+    case A_AL: alert_action(v, k); return;
     case A_THEME:
         G.pf.theme = v;
         if (G.cb.save_pref) G.cb.save_pref("theme", v, G.cb.user);
@@ -1370,7 +2143,10 @@ static void sw_cb(lv_event_t *e) {
     int which = (int)(intptr_t)lv_event_get_user_data(e);
     bool on = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
     play(PADDY_TONE_TAP);
-    if (which == 1) {
+    if (which == 3) {
+        G.pf.quiet_on = on;
+        if (G.cb.save_pref) G.cb.save_pref("quiet_on", on, G.cb.user);
+    } else if (which == 1) {
         G.pf.tint = on;
         if (G.cb.save_pref) G.cb.save_pref("tint", on, G.cb.user);
     } else {
@@ -1392,12 +2168,23 @@ static void clock_tick(lv_timer_t *t) {
 /* ---------- public API ---------- */
 
 void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
+    /* a second init (the simulator does this) drops the old timers; they point into the old screens */
+    if (G.clock_timer) lv_timer_delete(G.clock_timer);
+    if (G.tick_timer) lv_timer_delete(G.tick_timer);
+    if (G.toast_timer) lv_timer_delete(G.toast_timer);
+    if (G.hold_timer) lv_timer_delete(G.hold_timer);
     memset(&G, 0, sizeof G);
     G.cb = *cbs;
     G.pf = *prefs;
     G.link = PADDY_LINK_DOWN;
     G.show = PADDY_SHOW_SERVER_OFFLINE;
     G.overlays = true;
+    G.jog = PADDY_STEP_10;
+    G.pf.idle_min = paddy_idle_clamp(G.pf.idle_min);
+    if (G.pf.quiet_from < 0 || G.pf.quiet_from > 23) G.pf.quiet_from = 22;
+    if (G.pf.quiet_to < 0 || G.pf.quiet_to > 23) G.pf.quiet_to = 7;
+    paddy_cool_init(&G.cool);
+    paddy_al_init(&G.al);
     load_pal(G.pf.theme);
     lv_obj_t *scr = lv_screen_active();
     lv_obj_clean(lv_layer_top()); /* a second init (the simulator does this) starts from a clean screen */
@@ -1413,12 +2200,17 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     lv_obj_set_style_bg_color(G.sheet_l, hx(0x000000), 0);
     lv_obj_set_style_bg_opa(G.sheet_l, LV_OPA_60, 0);
     lv_obj_add_flag(G.sheet_l, LV_OBJ_FLAG_HIDDEN);
+    alert_init();
+    toast_init();
     G.full_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_HIDDEN);
+    saver_init(); /* the idle screen and cleaning mode sit above everything */
+    clean_init();
     /* the confirm sheet sits above the full-screen layer's own content only for the page; keep it under offline/PIN */
     lv_obj_move_background(G.sheet_l);
     G.clock_timer = lv_timer_create(clock_tick, 30000, NULL);
+    G.tick_timer = lv_timer_create(tick_cb, 1000, NULL);
     render(true);
 }
 
@@ -1430,14 +2222,116 @@ void paddy_ui_set_link(paddy_link_t link) {
         paddy_pair_init(&G.pair);
     }
     G.link = link;
+    if (link == PADDY_LINK_LIVE && G.cb.fetch) G.cb.fetch(PADDY_NET_HISTORY, G.cb.user); /* the learned finish-time ratio */
     render(false);
+}
+
+/* A clock that does not wrap at 49 days, for the plate-cooling samples. */
+static int64_t mono_ms(void) {
+    static uint32_t last;
+    static int64_t total;
+    uint32_t t = lv_tick_get();
+    total += (uint32_t)(t - last);
+    last = t;
+    return total;
 }
 
 void paddy_ui_set_state(const paddy_state_t *s) {
     G.st = *s;
     G.have_state = true;
     if (G.v.mode != PADDY_MODE_PRINTING) G.dismissed = G.dismissed && G.v.mode == PADDY_MODE_LOWFIL;
-    render(false);
+    paddy_view_derive(&G.st, G.dismissed, &G.v);
+    paddy_mode_t m = G.v.mode;
+    paddy_cool_feed(&G.cool, m, G.st.bed_now, mono_ms());
+    if (m != G.last_mode) {
+        /* a print started or ended: the finish-time ratio may have changed */
+        if ((m == PADDY_MODE_DONE || m == PADDY_MODE_PRINTING) && G.cb.fetch) G.cb.fetch(PADDY_NET_HISTORY, G.cb.user);
+        /* a screen that is dimmed must not hide a problem */
+        if (G.idle.saver && (m == PADDY_MODE_RUNOUT || m == PADDY_MODE_LOWFIL)) {
+            paddy_idle_touch(&G.idle);
+            saver_hide();
+        }
+        G.last_mode = m;
+    }
+    render(false); /* settles G.show before the prompt decides */
+    /* "Want alerts about this print?" for a print that just started */
+    if (paddy_al_should_close(&G.al, &G.st)) {
+        al_close_now();
+    } else if (G.show == PADDY_SHOW_NORMAL && paddy_al_should_open(&G.al, &G.st, now_s()) && G.sheet == SH_NONE && !G.setup &&
+               G.link == PADDY_LINK_LIVE) {
+        paddy_al_open(&G.al, &G.st);
+        G.people_state = 0;
+        build_alert();
+    }
+}
+
+void paddy_ui_set_role(bool view_only) {
+    if (G.view == view_only) return;
+    G.view = view_only;
+    G.rev++;
+    render(true);
+}
+
+void paddy_ui_notice(const char *msg, bool bad) {
+    if (!G.toast_l || !msg || !msg[0]) return;
+    char t[200];
+    paddy_trim_text(msg, t, sizeof t);
+    lv_label_set_text(G.toast_txt, t);
+    lv_obj_set_style_bg_color(G.toast_l, bad ? hx(0x7a2420) : hx(0x2a2d33), 0);
+    lv_obj_remove_flag(G.toast_l, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(G.toast_l);
+    lv_timer_reset(G.toast_timer);
+    lv_timer_resume(G.toast_timer);
+}
+
+void paddy_ui_on_http(int what, int status, const char *body, size_t len) {
+    char toast[100];
+    switch (what) {
+    case PADDY_NET_HISTORY:
+        if (status == 200 && paddy_hist_parse(body, len, &G.hist)) G.hist_state = 2;
+        else if (G.hist_state == 1) G.hist_state = 3;
+        G.rev++;
+        render(false);
+        break;
+    case PADDY_NET_AUDIT:
+        if (status == 200) {
+            int n = paddy_audit_parse(body, len, G.audit, PADDY_AUDIT_MAX);
+            if (n >= 0) { G.audit_n = n; G.audit_state = 2; }
+            else G.audit_state = 3;
+        } else {
+            G.audit_state = 3;
+        }
+        G.rev++;
+        render(false);
+        break;
+    case PADDY_NET_PEOPLE: {
+        int n = status == 200 ? paddy_people_parse(body, len, G.people, PADDY_PEOPLE_MAX) : -1;
+        G.people_n = n < 0 ? 0 : n;
+        G.people_state = n < 0 ? 3 : 2;
+        if (n >= 0) paddy_al_people_loaded(&G.al, n);
+        build_alert();
+        break;
+    }
+    case PADDY_NET_MAINT:
+        if (status == 204 || status == 200) {
+            if (G.cb.fetch) G.cb.fetch(PADDY_NET_HISTORY, G.cb.user); /* the bars start again from zero */
+        } else {
+            char t[120];
+            paddy_al_status_text(status, body, t, sizeof t);
+            paddy_ui_notice(t, true);
+            play(PADDY_TONE_ERROR);
+        }
+        break;
+    case PADDY_NET_SUBSCRIBE: case PADDY_NET_CREATE: case PADDY_NET_METHOD: {
+        paddy_al_op_t follow = paddy_al_result(&G.al, status, body, len, toast, sizeof toast);
+        if (toast[0]) paddy_ui_notice(toast, false);
+        if (follow != PADDY_AL_OP_NONE) al_post(follow);
+        if (status != 200 && G.al.step != PADDY_AL_MADE) play(PADDY_TONE_ERROR); /* a wrong PIN sounds like one */
+        build_alert();
+        break;
+    }
+    default: break;
+    }
 }
 
 void paddy_ui_set_login_error(const char *msg) {
@@ -1492,7 +2386,15 @@ void paddy_ui_set_server_label(const char *text) {
 }
 
 void paddy_ui_goto(const char *name) {
-    static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network"};
+    static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
+                                         "move", "history", "maint", "notices", "activity", "sounds"};
+    if (!strcmp(name, "clean")) { clean_start(); return; }
+    if (!strcmp(name, "saver")) { saver_show(); return; }
+    if (!strcmp(name, "awake")) {
+        if (G.idle.saver) saver_hide();
+        if (G.clean_until) { G.clean_until = 0; lv_obj_add_flag(G.clean_l, LV_OBJ_FLAG_HIDDEN); }
+        return;
+    }
     for (int i = 0; i < S_COUNT; i++) {
         if (!strcmp(name, names[i])) {
             G.sp = 0;
@@ -1510,5 +2412,47 @@ void paddy_ui_open_sheet(const char *which) {
     if (!strcmp(which, "stop")) G.sheet = SH_STOP;
     else if (!strcmp(which, "pause")) { G.sheet = SH_CONFIRM; G.conf = C_PAUSE; }
     else if (!strcmp(which, "cancel")) { G.sheet = SH_CONFIRM; G.conf = C_CANCEL; }
+    else if (!strcmp(which, "home")) { G.sheet = SH_CONFIRM; G.conf = C_HOME; }
+    else if (!strcmp(which, "zdown")) { G.sheet = SH_CONFIRM; G.conf = C_JOGZ; G.pend_jog.axis = 'Z'; G.pend_jog.mm = -10; }
     render(true);
+}
+
+void paddy_ui_open_alerts(const char *step) {
+    paddy_al_t *a = &G.al;
+    if (!strcmp(step, "close")) { al_close_now(); return; }
+    paddy_al_open(a, &G.st);
+    if (strcmp(step, "ask") != 0) {
+        paddy_al_yes(a);
+        G.people_state = G.people_n ? 2 : 1;
+        if (!strcmp(step, "pin") || !strcmp(step, "pinerr")) {
+            paddy_al_choose(a, 0, G.people_n ? G.people[0].name : "Quill", G.people_n ? G.people[0].id : "a1b2");
+            paddy_al_digit(a, 4);
+            paddy_al_digit(a, 2);
+            if (!strcmp(step, "pinerr")) {
+                paddy_al_digit(a, 1);
+                paddy_al_digit(a, 1);
+                paddy_al_go(a);
+                paddy_al_result(a, 403, "That PIN is not right.\n", 23, NULL, 0);
+            }
+        } else if (!strcmp(step, "name") || !strcmp(step, "newpin") || !strcmp(step, "made")) {
+            paddy_al_someone_new(a);
+            if (strcmp(step, "name") != 0) {
+                paddy_al_name_set(a, "Nova");
+                paddy_al_digit(a, 3);
+                paddy_al_digit(a, 1);
+                paddy_al_digit(a, 4);
+            }
+            if (!strcmp(step, "made")) {
+                const char *cr = "{\"person\":{\"id\":\"zz99\",\"name\":\"Nova\",\"methods\":[\"ntfy\"]},"
+                                 "\"method\":{\"type\":\"ntfy\",\"target\":\"https://ntfy.example.com/paddy-0a1b2c3d4e5f\"}}";
+                paddy_al_digit(a, 5);
+                paddy_al_go(a);
+                paddy_al_result(a, 200, cr, strlen(cr), NULL, 0);
+            }
+        } else if (!strcmp(step, "method")) {
+            paddy_al_choose(a, 1, "Rover", "c3d4");
+            a->step = PADDY_AL_METHOD;
+        }
+    }
+    build_alert();
 }

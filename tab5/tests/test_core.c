@@ -161,6 +161,8 @@ static void test_offline(void) {
     CHECK(!strcmp(b, "3 h ago"));
     paddy_ago(b, sizeof b, 0, 2 * 86400);
     CHECK(!strcmp(b, "2 days ago"));
+    paddy_ago(b, sizeof b, 1000, 1000 + 86400);
+    CHECK(!strcmp(b, "1 day ago"));
 }
 
 static void test_backoff(void) {

@@ -52,6 +52,24 @@ static void shot(const char *name) {
     printf("wrote %s\n", p);
 }
 
+/* a pointer the simulator can press, so the wake-up touch can be tried for real */
+static int PX, PY;
+static bool PD;
+static void ptr_read(lv_indev_t *i, lv_indev_data_t *d) {
+    (void)i;
+    d->point.x = PX;
+    d->point.y = PY;
+    d->state = PD ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+static void spin(int n) {
+    for (int i = 0; i < n; i++) {
+        lv_tick_inc(30);
+        lv_timer_handler();
+    }
+}
+static void tap_down(int x, int y) { PX = x; PY = y; PD = true; spin(6); }
+static void tap_up(void) { PD = false; spin(6); }
+
 static void cmd(const char *b, void *u) { (void)u; printf("  cmd -> %s\n", b); }
 static void login(const char *pin, void *u) { (void)u; printf("  login with %zu digits\n", strlen(pin)); }
 static void camera(bool on, void *u) { (void)u; printf("  camera stream %s\n", on ? "on" : "off"); }
@@ -61,6 +79,9 @@ static void signout(void *u) { (void)u; printf("  sign out\n"); }
 static int64_t now(void *u) { (void)u; return NOW; }
 static void sound(int t, void *u) { (void)u; printf("  sound %d\n", t); }
 static void pair(int c, void *u) { (void)u; printf("  pairing command %d\n", c); }
+static void fetch(int what, void *u) { (void)u; printf("  fetch %d\n", what); }
+static void post(int what, const char *b, void *u) { (void)u; printf("  post %d %s\n", what, b); }
+static void backlight(int pct, void *u) { (void)u; printf("  backlight %d%%\n", pct); }
 
 static const char *PRINTING =
     "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"printing\",\"job\":\"Benchy hull\",\"percent\":42,"
@@ -125,7 +146,11 @@ int main(int argc, char **argv) {
     lv_display_set_buffers(d, fb, NULL, (uint32_t)(W * H * 4), LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(d, flush);
     make_cam();
-    paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, NULL};
+    lv_indev_t *ptr = lv_indev_create();
+    lv_indev_set_type(ptr, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(ptr, ptr_read);
+    lv_indev_set_display(ptr, d);
+    paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, fetch, post, backlight, NULL};
     paddy_ui_prefs_t pf = {0, true, true, 1};
     paddy_ui_init(&cb, &pf);
 
@@ -247,5 +272,202 @@ int main(int argc, char **argv) {
     paddy_ui_show_setup("HomeWiFi", "", true);
     paddy_ui_set_wifi_status("Not connected yet");
     shot("setup");
+
+    /* ===== later batches ===== */
+    static const char *HIST =
+        "{\"ratio\":1.18,\"samples\":5,\"prints\":["
+        "{\"name\":\"Benchy hull\",\"start\":\"2023-11-14T20:00:00Z\",\"end\":\"2023-11-14T22:03:20Z\",\"seconds\":7380,\"result\":\"done\",\"layers\":300,\"est\":6800},"
+        "{\"name\":\"Gear train v3 with a very long file name that must be cut off\",\"start\":\"2023-11-14T10:00:00Z\",\"end\":\"2023-11-14T10:30:00Z\",\"seconds\":1800,\"result\":\"failed\",\"layers\":10},"
+        "{\"name\":\"Cable clip\",\"start\":\"2023-11-13T10:00:00Z\",\"end\":\"2023-11-13T11:00:00Z\",\"seconds\":3600,\"result\":\"stopped\",\"layers\":50},"
+        "{\"name\":\"Phone stand\",\"start\":\"2023-11-12T10:00:00Z\",\"end\":\"2023-11-12T14:20:00Z\",\"seconds\":15600,\"result\":\"done\",\"layers\":400}],"
+        "\"totals\":{\"hours\":23.4,\"prints\":9,\"done\":7,\"failed\":2,\"successPct\":78},"
+        "\"maintenance\":[{\"id\":\"plate\",\"name\":\"Wash the build plate\",\"hours\":20,\"sinceHours\":21.5,\"due\":true,\"soon\":true},"
+        "{\"id\":\"rods\",\"name\":\"Clean the carbon rods\",\"hours\":100,\"sinceHours\":93,\"due\":false,\"soon\":true},"
+        "{\"id\":\"screws\",\"name\":\"Lubricate the lead screws\",\"hours\":200,\"sinceHours\":42,\"due\":false,\"soon\":false},"
+        "{\"id\":\"nozzle\",\"name\":\"Check the nozzle for wear\",\"hours\":300,\"sinceHours\":42,\"due\":false,\"soon\":false},"
+        "{\"id\":\"filter\",\"name\":\"Replace the carbon filter\",\"hours\":500,\"sinceHours\":42,\"due\":false,\"soon\":false}]}";
+    static const char *AUDIT =
+        "[{\"at\":\"2023-11-14T22:10:20Z\",\"who\":\"Tab5\",\"what\":\"paused the print\"},"
+        "{\"at\":\"2023-11-14T21:50:00Z\",\"who\":\"Quill\",\"what\":\"moved X by 10 mm\"},"
+        "{\"at\":\"2023-11-14T20:01:00Z\",\"who\":\"Someone\",\"what\":\"set the nozzle to 215 degrees\"}]";
+    static const char *PEOPLE =
+        "[{\"id\":\"a1b2\",\"name\":\"Quill\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]},"
+        "{\"id\":\"c3d4\",\"name\":\"Rover\",\"always\":true,\"milestones\":false,\"methods\":[]},"
+        "{\"id\":\"e5f6\",\"name\":\"Sage\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]}]";
+    NOW = 1700000000;
+    paddy_ui_prefs_t lb = {0, true, true, 1, PADDY_UNITS_C, false, false, 22, 7, 0, -300};
+    paddy_ui_init(&cb, &lb);
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    paddy_ui_on_http(PADDY_NET_HISTORY, 200, HIST, strlen(HIST));
+    paddy_ui_on_http(PADDY_NET_AUDIT, 200, AUDIT, strlen(AUDIT));
+    paddy_ui_on_http(PADDY_NET_PEOPLE, 200, PEOPLE, strlen(PEOPLE));
+
+    /* 1. printer messages */
+#define NOTICES "\"alerts\":[{\"code\":\"0300 400C\",\"text\":\"The nozzle temperature is abnormal. The heater may be loose or damaged.\"}," \
+                "{\"code\":\"0500 0100\",\"text\":\"The door is open.\"}],"
+    {
+        char *runout = strdup(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"job\"",
+                            "\"error\":\"Filament ran out in slot 1. Load new filament, then resume.\",\"errorCode\":\"0700 2000\",\"job\""));
+        paddy_ui_goto("home");
+        feed(runout);
+        shot("b-runout-code");
+        char *rn = edit(runout, "\"job\"", "\"alerts\":[{\"code\":\"0700 2000\",\"text\":\"Slot 1 filament has run out.\"}],\"job\"");
+        feed(rn);
+        shot("b-runout-code-notices");
+        feed(edit(PRINTING, "\"job\"", NOTICES "\"job\""));
+        paddy_ui_goto("home");
+        shot("b-home-notice-chip");
+        paddy_ui_goto("notices");
+        shot("b-notices");
+    }
+
+    /* 2. move and extrude */
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+    paddy_ui_goto("move");
+    shot("b-move-idle");
+    paddy_ui_open_sheet("zdown");
+    shot("b-move-zdown-ask");
+    paddy_ui_open_sheet("home");
+    shot("b-move-home-ask");
+    paddy_ui_goto("move");
+    feed(PRINTING);
+    shot("b-move-printing-disabled");
+
+    /* 3. history and maintenance */
+    paddy_ui_goto("history");
+    shot("b-history");
+    paddy_ui_goto("maint");
+    shot("b-maint");
+    paddy_ui_goto("activity");
+    shot("b-activity");
+
+    /* 4. roles */
+    paddy_ui_set_role(true);
+    paddy_ui_goto("home");
+    shot("b-view-home-printing");
+    paddy_ui_goto("controls");
+    shot("b-view-controls");
+    paddy_ui_goto("move");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+    shot("b-view-move");
+    paddy_ui_goto("maint");
+    shot("b-view-maint");
+    paddy_ui_goto("settings");
+    shot("b-view-settings");
+    paddy_ui_set_role(false);
+
+    /* 5. units, clock, quiet hours, idle time */
+    paddy_ui_goto("sounds");
+    shot("b-sounds-off");
+    paddy_ui_prefs_t lq = {0, true, true, 1, PADDY_UNITS_F, true, true, 22, 7, 10, 570};
+    paddy_ui_init(&cb, &lq);
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    paddy_ui_on_http(PADDY_NET_HISTORY, 200, HIST, strlen(HIST));
+    feed(PRINTING);
+    paddy_ui_goto("sounds");
+    shot("b-sounds-quiet-F-24h");
+    paddy_ui_goto("display");
+    shot("b-display");
+    paddy_ui_goto("home");
+    shot("b-home-printing-F-24h");
+    paddy_ui_init(&cb, &lb);
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    paddy_ui_on_http(PADDY_NET_HISTORY, 200, HIST, strlen(HIST));
+
+    /* 6. idle screen and cleaning mode */
+    feed(PRINTING);
+    paddy_ui_goto("saver");
+    shot("b-saver-printing");
+    paddy_ui_goto("awake");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+    paddy_ui_goto("saver");
+    shot("b-saver-ready");
+    paddy_ui_goto("awake");
+    paddy_ui_goto("settings");
+    paddy_ui_goto("clean");
+    shot("b-clean");
+    paddy_ui_goto("awake");
+
+    /* 7. plate cooling and Done at */
+    feed(PRINTING);
+    paddy_ui_goto("home");
+    shot("b-home-done-at");
+    {
+        char *done = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+        for (int i = 0; i < 5; i++) {
+            char tb[40];
+            snprintf(tb, sizeof tb, "\"bed\":{\"now\":%d", 58 - i * 2);
+            feed(edit(done, "\"bed\":{\"now\":60", tb));
+            lv_tick_inc(30000);
+        }
+        paddy_ui_goto("home");
+        shot("b-home-done-cooling");
+        feed(edit(edit(done, "\"bed\":{\"now\":60", "\"bed\":{\"now\":34"), "\"nozzle\":{\"now\":214.6", "\"nozzle\":{\"now\":40"));
+        shot("b-home-done-cool");
+    }
+    {
+        char *idle = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        for (int i = 0; i < 5; i++) {
+            char tb[40];
+            snprintf(tb, sizeof tb, "\"bed\":{\"now\":%d", 58 - i * 2);
+            feed(edit(idle, "\"bed\":{\"now\":60", tb));
+            lv_tick_inc(30000);
+        }
+        paddy_ui_goto("home");
+        shot("b-home-idle-cooling");
+    }
+
+    /* 8. the alert prompt */
+    paddy_ui_init(&cb, &lb);
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    paddy_ui_on_http(PADDY_NET_PEOPLE, 200, PEOPLE, strlen(PEOPLE));
+    feed(edit(PRINTING, "\"job\"", "\"askAlerts\":true,\"printId\":\"1699999900\",\"job\""));
+    shot("b-alert-ask");
+    paddy_ui_open_alerts("pick");
+    shot("b-alert-pick");
+    paddy_ui_open_alerts("pin");
+    shot("b-alert-pin");
+    paddy_ui_open_alerts("pinerr");
+    shot("b-alert-pin-wrong");
+    paddy_ui_open_alerts("name");
+    shot("b-alert-name");
+    paddy_ui_open_alerts("newpin");
+    shot("b-alert-newpin");
+    paddy_ui_open_alerts("method");
+    shot("b-alert-method");
+    paddy_ui_open_alerts("made");
+    shot("b-alert-made");
+    paddy_ui_open_alerts("close");
+    paddy_ui_notice("This screen is view only. Sign in with the full PIN to control the printer.", true);
+    shot("b-toast");
+    paddy_ui_goto("settings");
+    shot("b-settings-after");
+
+    /* 9. the idle screen starts by itself, and the first touch only wakes it */
+    {
+        paddy_ui_prefs_t li = {0, true, true, 1, PADDY_UNITS_C, false, false, 22, 7, 2, -300};
+        paddy_ui_init(&cb, &li);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        paddy_ui_goto("home");
+        lv_display_trigger_activity(NULL);
+        spin(40);
+        printf("  --- 100 s untouched: no idle screen yet\n");
+        for (int i = 0; i < 100; i++) { lv_tick_inc(1000); lv_timer_handler(); }
+        shot("b-idle-not-yet");
+        printf("  --- 2 minutes untouched: the idle screen starts and the backlight dims\n");
+        for (int i = 0; i < 25; i++) { lv_tick_inc(1000); lv_timer_handler(); }
+        shot("b-idle-auto");
+        printf("  --- touching where the Settings button is: it must only wake the screen\n");
+        tap_down(1192, 68);
+        tap_up();
+        shot("b-idle-after-first-touch");
+        printf("  --- the second touch on the same spot is a normal press\n");
+        tap_down(1192, 68);
+        tap_up();
+        shot("b-idle-after-second-touch");
+    }
     return 0;
 }

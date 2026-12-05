@@ -23,11 +23,26 @@ static const char *TAG = "sound";
 static QueueHandle_t q;
 static volatile int s_mode = PADDY_SOUND_ALERTS;
 static int16_t buf[MAX_SAMPLES + TAIL_SAMPLES];
+static volatile bool s_quiet_on;
+static volatile int s_quiet_from = 22, s_quiet_to = 7, s_tz_min;
 
 void sound_set_mode(int mode) { s_mode = paddy_sound_mode_clamp(mode); }
 
+void sound_set_quiet(bool on, int from_hour, int to_hour, int tz_min) {
+    s_quiet_from = from_hour;
+    s_quiet_to = to_hour;
+    s_tz_min = tz_min;
+    s_quiet_on = on;
+}
+
+/* Is the clock inside the quiet window? Unknown clock (no server answer yet) counts as not quiet. */
+static bool quiet_now(void) {
+    paddy_quiet_t qh = {s_quiet_on, s_quiet_from, s_quiet_to};
+    return paddy_quiet_active(&qh, net_server_now(), s_tz_min);
+}
+
 void sound_play(int tone) {
-    if (!q || !paddy_sound_allowed(s_mode, (paddy_tone_t)tone)) return;
+    if (!q || !paddy_sound_allowed_quiet(s_mode, (paddy_tone_t)tone, quiet_now())) return;
     /* a tap that arrives while another tone is waiting is dropped, so a drumming finger cannot build a backlog */
     if (tone == PADDY_TONE_TAP && uxQueueMessagesWaiting(q) > 0) return;
     xQueueSend(q, &tone, 0);

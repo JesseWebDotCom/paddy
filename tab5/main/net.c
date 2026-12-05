@@ -5,6 +5,7 @@
 
 #include "bsp/m5stack_tab5.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_hosted.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
@@ -34,7 +35,9 @@ static QueueHandle_t reqq;
 static paddy_alerts_t AL; /* which tone a change calls for; touched under mu */
 static volatile int s_pair_cmd;
 
-typedef struct { enum { R_LOGIN, R_CMD, R_LOGOUT } kind; char body[160]; } req_t;
+typedef struct { enum { R_LOGIN, R_CMD, R_LOGOUT, R_NET } kind; int what; char body[200]; } req_t;
+#define BIG_BUF 32768 /* /api/history can run to about 12 KB; it lives in PSRAM and only the request task touches it */
+static char *s_big;
 
 #define UI_LOCK() bsp_display_lock(0)
 #define UI_UNLOCK() bsp_display_unlock()
@@ -233,6 +236,17 @@ void net_request_login(const char *pin) {
     enqueue(R_LOGIN, b);
 }
 void net_request_cmd(const char *json) { enqueue(R_CMD, json); }
+
+void net_fetch(int what) {
+    req_t r = {.kind = R_NET, .what = what};
+    xQueueSend(reqq, &r, 0);
+}
+
+void net_post(int what, const char *json_body) {
+    req_t r = {.kind = R_NET, .what = what};
+    snprintf(r.body, sizeof r.body, "%s", json_body ? json_body : "");
+    xQueueSend(reqq, &r, 0);
+}
 void net_request_signout(void) { enqueue(R_LOGOUT, NULL); }
 
 void net_apply_setup(const char *ssid, const char *pass, const char *server) {
@@ -270,11 +284,46 @@ static void req_task(void *arg) {
             } else if (s != 204 && s != 200) {
                 ESP_LOGW(TAG, "command failed: %d %s", s, resp);
                 sound_play(PADDY_TONE_ERROR); /* a command was refused or never arrived */
+                /* the server's own words (it says why: not idle, nozzle too cold, view only) */
+                char msg[160];
+                if (s < 0) snprintf(msg, sizeof msg, "Can't reach Paddy. Check the server is running.");
+                else paddy_trim_text(resp, msg, sizeof msg);
+                if (!msg[0]) snprintf(msg, sizeof msg, "That did not work. Try again.");
+                UI_LOCK();
+                if (s == 403 && strstr(resp, "view only")) paddy_ui_set_role(true);
+                paddy_ui_notice(msg, true);
+                UI_UNLOCK();
             }
         } else if (r.kind == R_LOGOUT) {
             http_small(HTTP_METHOD_POST, "/api/logout", "", resp, sizeof resp);
             clear_token();
             xEventGroupSetBits(ev, EV_RESTART);
+        } else if (r.kind == R_NET) {
+            static const struct { int what; esp_http_client_method_t m; const char *path; } routes[] = {
+                {PADDY_NET_HISTORY, HTTP_METHOD_GET, "/api/history"},
+                {PADDY_NET_AUDIT, HTTP_METHOD_GET, "/api/audit"},
+                {PADDY_NET_PEOPLE, HTTP_METHOD_GET, "/api/people"},
+                {PADDY_NET_MAINT, HTTP_METHOD_POST, "/api/maintenance/done"},
+                {PADDY_NET_SUBSCRIBE, HTTP_METHOD_POST, "/api/people/subscribe"},
+                {PADDY_NET_CREATE, HTTP_METHOD_POST, "/api/people/create"},
+                {PADDY_NET_METHOD, HTTP_METHOD_POST, "/api/people/method"},
+                {PADDY_NET_DISMISS, HTTP_METHOD_POST, "/api/alerts/dismiss"},
+            };
+            const char *path = NULL;
+            esp_http_client_method_t m = HTTP_METHOD_GET;
+            for (size_t i = 0; i < sizeof routes / sizeof routes[0]; i++)
+                if (routes[i].what == r.what) { path = routes[i].path; m = routes[i].m; }
+            if (!path || !s_big) continue;
+            int s = http_small(m, path, r.body, s_big, BIG_BUF);
+            if (s == 401) { /* the sign-in was lost: same as a command */
+                clear_token();
+                ui_link(PADDY_LINK_401);
+                xEventGroupSetBits(ev, EV_RESTART);
+                continue;
+            }
+            UI_LOCK();
+            paddy_ui_on_http(r.what, s, s_big, strlen(s_big));
+            UI_UNLOCK();
         } else {
             int s = http_small(HTTP_METHOD_POST, "/api/login", r.body, resp, sizeof resp);
             const char *k = strstr(resp, "\"token\":\"");
@@ -328,6 +377,8 @@ static void on_event(const char *data, size_t len, void *user) {
     else if (t != PADDY_TONE_NONE) sound_play(t); /* print finished, low filament, runout, failed, printer offline */
 }
 
+static int session_authed(void);
+
 /* Reads /api/events until it ends. Returns the HTTP status, or -1 on a connection problem. */
 static int stream_events(void) {
     char url[160], auth[100];
@@ -350,9 +401,14 @@ static int stream_events(void) {
             xSemaphoreTake(mu, portMAX_DELAY);
             paddy_alerts_new_stream(&AL); /* the first state of a new stream has nothing to compare with */
             xSemaphoreGive(mu);
-            int64_t last = esp_timer_get_time();
+            int64_t last = esp_timer_get_time(), last_role = last;
             for (;;) {
                 if (xEventGroupGetBits(ev) & EV_RESTART) break;
+                /* a person can change this screen's role on the server at any time: ask again once a minute */
+                if (esp_timer_get_time() - last_role > 60 * 1000000LL) {
+                    last_role = esp_timer_get_time();
+                    session_authed();
+                }
                 int n = esp_http_client_read(c, buf, sizeof buf);
                 if (n > 0) {
                     last = esp_timer_get_time();
@@ -371,12 +427,20 @@ static int stream_events(void) {
     return status;
 }
 
-/* Is this device signed in? Asks /api/session, which never needs a token. */
+/* Is this device signed in? Asks /api/session, which never needs a token. It also says whether this screen
+ * is view only, so the screens can hide the control buttons. */
 static int session_authed(void) {
-    char resp[96];
+    char resp[128];
     int s = http_small(HTTP_METHOD_GET, "/api/session", NULL, resp, sizeof resp);
     if (s != 200) return -1;
-    return strstr(resp, "\"authed\":true") != NULL;
+    paddy_session_t se;
+    if (!paddy_session_parse(resp, strlen(resp), &se)) return strstr(resp, "\"authed\":true") != NULL;
+    if (se.authed) {
+        UI_LOCK();
+        paddy_ui_set_role(se.view);
+        UI_UNLOCK();
+    }
+    return se.authed;
 }
 
 /* ---------- signing in: pairing by code, or the PIN pad ---------- */
@@ -559,6 +623,8 @@ void net_start(const paddy_cfg_t *cfg) {
     mu = xSemaphoreCreateMutex();
     ev = xEventGroupCreate();
     reqq = xQueueCreate(8, sizeof(req_t));
-    xTaskCreate(req_task, "paddy_req", 6144, NULL, 5, NULL);
+    s_big = heap_caps_malloc(BIG_BUF, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_big) ESP_LOGW(TAG, "No memory for the history buffer; History, Maintenance and Activity will not load.");
+    xTaskCreate(req_task, "paddy_req", 12288, NULL, 5, NULL); /* it builds screens when an answer arrives */
     xTaskCreate(net_task, "paddy_net", 10240, NULL, 5, NULL);
 }

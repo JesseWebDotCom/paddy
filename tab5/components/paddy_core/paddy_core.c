@@ -420,7 +420,10 @@ void paddy_ago(char *out, size_t n, int64_t then, int64_t now) {
     if (m < 1) snprintf(out, n, "just now");
     else if (m < 60) snprintf(out, n, "%d min ago", (int)m);
     else if (m < 1440) snprintf(out, n, "%d h ago", (int)((m + 30) / 60));
-    else snprintf(out, n, "%d days ago", (int)((m + 720) / 1440));
+    else {
+        int d = (int)((m + 720) / 1440);
+        snprintf(out, n, d == 1 ? "1 day ago" : "%d days ago", d);
+    }
 }
 
 bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now, char *head, size_t hn,

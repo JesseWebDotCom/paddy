@@ -19,6 +19,10 @@ void cfg_load(paddy_cfg_t *c) {
     c->anim = 1;
     c->tint = 1;
     c->sound = PADDY_SOUND_ALERTS;
+    c->units = PADDY_UNITS_C;
+    c->quiet_from = 22;
+    c->quiet_to = 7;
+    c->idle_min = 5;
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) {
         size_t n;
@@ -31,6 +35,13 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "anim", &v) == ESP_OK) c->anim = v;
         if (nvs_get_i32(h, "tint", &v) == ESP_OK) c->tint = v;
         if (nvs_get_i32(h, "sound", &v) == ESP_OK) c->sound = paddy_sound_mode_clamp(v);
+        if (nvs_get_i32(h, "units", &v) == ESP_OK) c->units = v == PADDY_UNITS_F ? PADDY_UNITS_F : PADDY_UNITS_C;
+        if (nvs_get_i32(h, "clock24", &v) == ESP_OK) c->clock24 = v != 0;
+        if (nvs_get_i32(h, "quiet_on", &v) == ESP_OK) c->quiet_on = v != 0;
+        if (nvs_get_i32(h, "quiet_from", &v) == ESP_OK && v >= 0 && v <= 23) c->quiet_from = v;
+        if (nvs_get_i32(h, "quiet_to", &v) == ESP_OK && v >= 0 && v <= 23) c->quiet_to = v;
+        if (nvs_get_i32(h, "idle", &v) == ESP_OK) c->idle_min = paddy_idle_clamp(v);
+        if (nvs_get_i32(h, "tz", &v) == ESP_OK && v >= -720 && v <= 840) c->tz_min = v;
         nvs_close(h);
     }
     /* Compile-time defaults fill what the person has not set on screen yet. */
@@ -64,6 +75,11 @@ static void ui_camera(bool want, void *u) { (void)u; net_camera_want(want); came
 static void ui_pref(const char *k, int v, void *u) {
     (void)u;
     if (!strcmp(k, "sound")) sound_set_mode(v);
+    else if (!strcmp(k, "quiet_on")) cfg.quiet_on = v;
+    else if (!strcmp(k, "quiet_from")) cfg.quiet_from = v;
+    else if (!strcmp(k, "quiet_to")) cfg.quiet_to = v;
+    else if (!strcmp(k, "tz")) cfg.tz_min = v;
+    if (!strncmp(k, "quiet", 5) || !strcmp(k, "tz")) sound_set_quiet(cfg.quiet_on != 0, cfg.quiet_from, cfg.quiet_to, cfg.tz_min);
     cfg_save_int(k, v);
 }
 static void ui_setup(const char *ssid, const char *pass, const char *server, void *u) { (void)u; net_apply_setup(ssid, pass, server); }
@@ -71,6 +87,9 @@ static void ui_signout(void *u) { (void)u; net_request_signout(); }
 static int64_t ui_now(void *u) { (void)u; return net_server_now(); }
 static void ui_sound(int tone, void *u) { (void)u; sound_play(tone); }
 static void ui_pair(int cmd, void *u) { (void)u; net_pair_command(cmd); }
+static void ui_fetch(int what, void *u) { (void)u; net_fetch(what); }
+static void ui_post(int what, const char *body, void *u) { (void)u; net_post(what, body); }
+static void ui_backlight(int pct, void *u) { (void)u; bsp_display_brightness_set(pct); } /* the idle screen dims it, a touch restores it */
 
 void app_main(void) {
     esp_err_t e = nvs_flash_init();
@@ -89,13 +108,16 @@ void app_main(void) {
     bsp_display_rotate(disp, LV_DISPLAY_ROTATION_90);
     bsp_display_backlight_on();
 
-    paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair, NULL};
-    paddy_ui_prefs_t pf = {cfg.theme, cfg.anim != 0, cfg.tint != 0, cfg.sound};
+    paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
+                         ui_fetch, ui_post, ui_backlight, NULL};
+    paddy_ui_prefs_t pf = {cfg.theme, cfg.anim != 0, cfg.tint != 0, cfg.sound, cfg.units, cfg.clock24 != 0, cfg.quiet_on != 0,
+                           cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min};
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
     bsp_display_unlock();
 
     sound_start(cfg.sound);
+    sound_set_quiet(cfg.quiet_on != 0, cfg.quiet_from, cfg.quiet_to, cfg.tz_min);
     camera_start();
     net_start(&cfg);
     ESP_LOGI(TAG, "Paddy started, free heap %u, free PSRAM %u", (unsigned)esp_get_free_heap_size(),

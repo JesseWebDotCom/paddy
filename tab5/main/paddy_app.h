@@ -18,6 +18,11 @@ typedef struct {
     char token[80];
     int theme, anim, tint;
     int sound; /* paddy_sound_mode_t: Off, Alerts (default), All taps */
+    int units;       /* PADDY_UNITS_C or PADDY_UNITS_F */
+    int clock24;     /* 0: 12 hour clock, 1: 24 hour clock */
+    int quiet_on, quiet_from, quiet_to; /* quiet hours: only error tones inside the window */
+    int idle_min;    /* idle screen after this many minutes untouched: 0, 2, 5 or 10 */
+    int tz_min;      /* minutes east of UTC; the server's clock is UTC and the Tab5 has no time zone of its own */
 } paddy_cfg_t;
 
 void cfg_load(paddy_cfg_t *c);
@@ -32,6 +37,8 @@ void net_request_signout(void);
 void net_apply_setup(const char *ssid, const char *pass, const char *server);
 void net_camera_want(bool want);
 void net_pair_command(int cmd); /* a PADDY_PAIRCMD_* from the pairing screen */
+void net_fetch(int what);                        /* a PADDY_NET_HISTORY, _AUDIT or _PEOPLE; the answer goes to paddy_ui_on_http */
+void net_post(int what, const char *json_body);  /* a PADDY_NET_MAINT, _SUBSCRIBE, _CREATE, _METHOD or _DISMISS */
 int64_t net_server_now(void);
 /* Current server and token for camera.c, copied under a lock. false when not ready. */
 bool net_snapshot(paddy_addr_t *addr, char *token, size_t token_n);
@@ -45,6 +52,7 @@ void camera_set_want(bool want);
 void sound_start(int mode);
 void sound_set_mode(int mode);
 void sound_play(int tone); /* a paddy_tone_t */
+void sound_set_quiet(bool on, int from_hour, int to_hour, int tz_min); /* in the window only the Error tone plays */
 
 #ifdef __cplusplus
 }

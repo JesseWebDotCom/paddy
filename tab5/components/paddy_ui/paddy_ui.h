@@ -24,14 +24,29 @@ typedef struct {
     int64_t (*now)(void *user);                       /* unix seconds on the server's clock */
     void (*sound)(int tone, void *user);              /* play a paddy_tone_t; the sound module applies the Sounds setting */
     void (*pair)(int cmd, void *user);                /* a PADDY_PAIRCMD_* from the pairing screen */
+    void (*fetch)(int what, void *user);              /* GET: a PADDY_NET_HISTORY, _AUDIT or _PEOPLE; the answer comes to paddy_ui_on_http */
+    void (*post)(int what, const char *body, void *user); /* POST: a PADDY_NET_MAINT, _SUBSCRIBE, _CREATE, _METHOD or _DISMISS */
+    void (*backlight)(int percent, void *user);       /* the idle screen dims it (PADDY_IDLE_DIM_PCT) and wakes it (100) */
     void *user;
 } paddy_ui_cbs_t;
+
+/* The calls above that go to the server, and how the answer is told apart. */
+enum {
+    PADDY_NET_HISTORY = 1, PADDY_NET_AUDIT, PADDY_NET_PEOPLE,
+    PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS
+};
 
 typedef struct {
     int theme;  /* 0 dark, 1 light */
     bool anim;  /* Animations switch */
     bool tint;  /* flat status tint */
     int sound;  /* paddy_sound_mode_t: Off, Alerts (default), All taps */
+    int units;  /* PADDY_UNITS_C or PADDY_UNITS_F */
+    bool clock24;
+    bool quiet_on;
+    int quiet_from, quiet_to; /* hours 0..23 */
+    int idle_min;             /* 0 (off), 2, 5 or 10 */
+    int tz_min;               /* minutes east of UTC; the server clock is UTC */
 } paddy_ui_prefs_t;
 
 /* What the pairing screen asks the network task to do. */
@@ -53,10 +68,16 @@ void paddy_ui_show_setup(const char *ssid, const char *server, bool first_boot);
 void paddy_ui_set_found_server(const char *host_port); /* offered by mDNS, shown as a button */
 void paddy_ui_set_wifi_status(const char *text);       /* "Connecting...", "Connected", an error */
 void paddy_ui_set_server_label(const char *text);      /* shown on the network page */
+void paddy_ui_set_role(bool view_only);                /* from GET /api/session: a view-only screen cannot control the printer */
+void paddy_ui_notice(const char *msg, bool bad);       /* a short message at the bottom for a few seconds (the server's own words) */
+/* The answer to a call the screens asked for (fetch or post). status is -1 when the server could not be reached. */
+void paddy_ui_on_http(int what, int status, const char *body, size_t len);
 
-/* Test hooks for the simulator. screen: home details camera controls filaments settings display network */
+/* Test hooks for the simulator. screen: home details camera controls filaments settings display network move
+ * history maint notices activity sounds clean saver (the last two are overlays) */
 void paddy_ui_goto(const char *screen);
-void paddy_ui_open_sheet(const char *which); /* stop pause cancel */
+void paddy_ui_open_sheet(const char *which); /* stop pause cancel home zdown (the confirm sheets) */
+void paddy_ui_open_alerts(const char *step);  /* ask pick pin name newpin method made: the alert prompt */
 void paddy_ui_set_pin_mode(bool pin);        /* choose the PIN pad (true) or the pairing screen (false) */
 
 /* Provided by font_idf.c (firmware) or the simulator: the embedded TTF. */
