@@ -44,3 +44,12 @@ touch, Wi-Fi or audio code.
 ## Pictures
 
 - The P4 has a hardware JPEG decoder. Ask for RGB565 with BGR element order to match LVGL on this panel. A full-size frame can decode straight into the display buffer. A smaller frame needs a slow CPU upscale, so ask the server for the size you will show.
+
+## Reusable from the old project (read-only copy at ~/Developer/github.com/loki-doki/firmware, mirrored on Gitea as github-mirrors/loki-doki)
+
+That project was an ESPHome voice satellite with a clock dashboard, so it is not code to copy wholesale. These parts are plain LVGL or C++ and are worth porting:
+
+- `tab5/weather_fx.h` (926 lines): animated background effects built only on `lv_anim`, with no per-frame callbacks. Rain, snow, lightning, drifting clouds, fog, twinkling stars, shooting stars, and small characters that cross the screen (balloon, kite, gulls, a banking airplane, a satellite, a UFO that abducts a cow, a comet, a blimp, a helicopter). Sprite art is in `tab5/spr/`. This is the best starting point for a cute idle screen.
+- `tab5/tab5.yaml`: a native analog clock (a circular track and three hand lines), a stream-deck style button grid built from a descriptor the server sends, and swipe between "decks" (dashboard, controller, analog clock). Paddy's quick-action deck (light, pause, speed) could use the same idea.
+- `components/st7123` (touch driver at I2C 0x55 with the enable-line pulse) and `components/hw_jpeg` (hardware JPEG decode into the display buffer, two output buffers, decode on core 0).
+- Its weather data came from the old server. Paddy must not call an outside service for this, so a Paddy idle screen would show the clock and the characters without live weather.
