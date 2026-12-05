@@ -1,0 +1,46 @@
+# Tab5 lessons
+
+Facts about the M5Stack Tab5 that cost time before. Most come from an earlier
+project that ran on the same unit (it used ESPHome on ESP-IDF 5.5.4), and the
+first flash of Paddy confirmed the rest. Read this before changing the display,
+touch, Wi-Fi or audio code.
+
+## This unit
+
+- The chip is an ESP32-P4 **revision 1.3** (before 3.0). Builds for revision 3 crash at boot. Keep `CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y` and `CONFIG_ESP32P4_REV_MIN_1=y`. The CPU runs at 360 MHz, not 400.
+- The board is a **V2 Tab5**: the display and the touch controller are one ST7123 part. The board package reports it as "board version 2 (LCD ST7123, Touch ST7123)". A V1 init sequence leaves the panel lit but blank.
+- Touch is at I2C address 0x55, not the GT911. The touch-enable line (IO expander 0x43, pin 5) must be pulsed low for 20 ms and then high, with a 50 ms wait. Without that the chip answers on I2C and reports no touches.
+- Flash is 16 MB. PSRAM is 32 MB in hex mode at 200 MHz.
+
+## ESP-IDF version (found on the first flash, 2026-12-05)
+
+- With **ESP-IDF 6.1.1** the firmware crashes in a loop right after the board package prints "Discovered board version 2". The fault is a store access fault inside `ledc_set_duty_with_hpoint` (`ledc_hal_clear_left_off_fade_param`), reached from the board package's backlight setup (`bsp_display_brightness_init`). That register write faults on revision 1.3 silicon.
+- The earlier project ran on **ESP-IDF 5.5.4** without this. Build the Tab5 firmware with 5.5.4 until 6.x handles revision 1.x again.
+
+## Display and LVGL
+
+- LVGL needs `byte_order: little_endian` style RGB565 output on this panel. Colors come out swapped otherwise.
+- Do not change the screen rotation at run time. It corrupted the background. Start already rotated.
+- Gradients band badly on the 16 bit path. The earlier project used small pre-dithered strips tiled at run time. Paddy uses a flat status color on the Tab5 for this reason and for speed.
+- Bake only the glyphs you need into fonts. It keeps them small.
+- Use `lv_anim` for motion, not per-frame callbacks. Many moving objects drop the frame rate, because everything under a moving object is redrawn. Layering gives depth without motion. No frame rate was ever measured on this unit. Measure before claiming one.
+- LVGL's built-in swipe detection wanted a very long flick. The earlier project wrote its own: more than 55 px of sideways movement cancels a tap, and a swipe needs at least 120 px with the sideways distance at least twice the vertical.
+
+## Memory and tasks
+
+- A boot loop came from the `esp_timer` task stack landing in the 8 KB TCM. Raising `CONFIG_ESP_TIMER_TASK_STACK_SIZE` and `CONFIG_ESP_MAIN_TASK_STACK_SIZE` to 12288 fixed it (ESP-IDF issue 15996).
+- A second TCP client scrambled the display when memory was tight. Keep large buffers in PSRAM and watch the heap.
+
+## Wi-Fi through the ESP32-C6
+
+- The Tab5's Wi-Fi is the C6 over SDIO (ESP-Hosted). The IO expander pin that powers the C6 must be on. Set Wi-Fi power save to none.
+- **Inbound TCP can stall on the ESP-Hosted SDIO bridge** (espressif/esp-hosted-mcu issue 184). The earlier project moved its camera frames to UDP and used short HTTP timeouts for pictures. Paddy reads a live event stream and the camera over TCP, so expect this problem and test long streams on the device.
+
+## Audio
+
+- The microphone and speaker share one I2S bus. Set the DAC output to LINE1 at boot and keep the speaker-enable line on.
+- Use a deep speaker buffer (the earlier project used 2 seconds at 16 kHz). A small one underran and cut sound off.
+
+## Pictures
+
+- The P4 has a hardware JPEG decoder. Ask for RGB565 with BGR element order to match LVGL on this panel. A full-size frame can decode straight into the display buffer. A smaller frame needs a slow CPU upscale, so ask the server for the size you will show.
