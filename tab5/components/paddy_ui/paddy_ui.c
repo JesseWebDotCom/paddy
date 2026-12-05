@@ -1417,9 +1417,14 @@ static lv_timer_t *s_blink;
 
 static void blink_cb(lv_timer_t *t) {
     (void)t;
-    if (!s_focus_ta || !lv_obj_is_valid(s_focus_ta)) return;
+    if (!s_focus_ta) return;
     if (lv_obj_has_state(s_focus_ta, LV_STATE_USER_1)) lv_obj_remove_state(s_focus_ta, LV_STATE_USER_1);
     else lv_obj_add_state(s_focus_ta, LV_STATE_USER_1);
+}
+
+/* A screen redraw deletes the box. Forget it then, so the blink timer never touches freed memory. */
+static void ta_delete_cb(lv_event_t *e) {
+    if (lv_event_get_target(e) == (void *)s_focus_ta) s_focus_ta = NULL;
 }
 
 static void ta_typed_cb(lv_event_t *e) {
@@ -1439,11 +1444,12 @@ static void style_cursor(lv_obj_t *ta) {
     lv_obj_set_style_border_color(ta, P.acc, LV_PART_CURSOR | LV_STATE_FOCUSED | LV_STATE_USER_1);
     lv_obj_set_style_border_color(ta, P.acc, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(ta, ta_typed_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(ta, ta_delete_cb, LV_EVENT_DELETE, NULL);
     if (!s_blink) s_blink = lv_timer_create(blink_cb, 530, NULL);
 }
 
 static void focus_ta(lv_obj_t *kb, lv_obj_t *ta) {
-    if (s_focus_ta && s_focus_ta != ta && lv_obj_is_valid(s_focus_ta)) {
+    if (s_focus_ta && s_focus_ta != ta) {
         lv_obj_remove_state(s_focus_ta, LV_STATE_FOCUSED | LV_STATE_USER_1);
     }
     lv_keyboard_set_textarea(kb, ta);

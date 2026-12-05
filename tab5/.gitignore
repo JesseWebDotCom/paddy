@@ -6,3 +6,5 @@
 /tests/*.dSYM/
 /sim/build/
 /tests/live_check
+/sim/shots/
+/sim/build*/
