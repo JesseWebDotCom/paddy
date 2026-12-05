@@ -442,3 +442,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .ct .ch{display:flex;align-items:center;gap:14px}.ct .cn{font-size:64px;font-weight:700;line-height:1.1;display:flex;align-items:center;gap:10px}
 .cs{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:10px 24px;height:112px}
 .cgrid{grid-template-rows:1fr 112px}.cs b{display:inline-flex;align-items:center;gap:10px}
+
+.hum{display:inline-flex;align-items:center;gap:12px;padding:10px 24px;border-radius:999px;background:var(--card);font-size:28px}.hum .ic{color:var(--ok)}
+.hum.wet{background:var(--warnbg);color:var(--warn)}.hum.wet .ic{color:var(--warn)}
+.badge.use{background:var(--acc)}
+.slot .badge{z-index:1}

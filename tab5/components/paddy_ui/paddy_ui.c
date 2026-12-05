@@ -1019,11 +1019,21 @@ static void build_camera(lv_obj_t *r) {
     btn(b, 1192 - 20 - 88, 12, 88, 88, LV_SYMBOL_EYE_CLOSE, 34, K_NORM, A_OVT, 0, 0);
 }
 
-static void spool(lv_obj_t *p, int x, int y, lv_color_t c) {
-    box(p, x, y + 26, 120, 58, c, 6);
-    box(p, x, y + 4, 120, 28, hx(0x1b1c20), 14);
-    box(p, x + 44, y + 12, 32, 10, hx(0x08080a), 5);
-    box(p, x, y + 70, 120, 18, c, 9);
+/* A spool seen from the front: the flange, the wound filament in its real color, the hub and the hole. Empty: just the outline. */
+static void spool(lv_obj_t *p, int x, int y, lv_color_t c, bool empty) {
+    lv_obj_t *fl = dot(p, x, y, 150, hx(0x2a2c31));
+    (void)fl;
+    if (empty) {
+        lv_obj_t *o = dot(p, x + 14, y + 14, 122, hx(0x2a2c31));
+        lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(o, 4, 0);
+        lv_obj_set_style_border_color(o, P.line, 0);
+    } else {
+        dot(p, x + 14, y + 14, 122, c);
+        dot(p, x + 32, y + 32, 86, lv_color_mix(hx(0x000000), c, 40)); /* a darker inner wind */
+    }
+    dot(p, x + 50, y + 50, 50, hx(0x15171a));
+    dot(p, x + 63, y + 63, 24, P.card);
 }
 
 static lv_color_t parse_color(const char *s) {
@@ -1039,42 +1049,65 @@ static lv_color_t parse_color(const char *s) {
     return hx(0x555555);
 }
 
+static void fil_card(lv_obj_t *r, int x, int y, int w, int h, const paddy_tray_t *t, const char *slot, int idx) {
+    bool empty = !t->type[0] || !strcmp(t->type, "Empty");
+    bool low = !empty && t->remain >= 0 && t->remain <= 12;
+    lv_obj_t *c = idx >= 0 ? btn(r, x, y, w, h, NULL, 0, K_ICON, A_SLOT, idx, 0) : box(r, x, y, w, h, P.card, 28);
+    if (idx >= 0 && G.v.sel_tray == idx) {
+        lv_obj_set_style_border_width(c, 4, 0);
+        lv_obj_set_style_border_color(c, P.acc, 0);
+    }
+    lv_obj_t *in = idx >= 0 ? holder(c, 0, 0, w, h) : c;
+    spool(in, w / 2 - 75, 22, parse_color(t->color), empty);
+    lab(in, slot, 26, P.dim, 20, 190, w - 40, LV_TEXT_ALIGN_LEFT);
+    lab(in, empty ? "Empty" : t->type, 36, empty ? P.dim : P.text, 20, 224, w - 40, LV_TEXT_ALIGN_LEFT);
+    if (!empty) {
+        lv_obj_t *bar = box(in, 20, 282, w - 40, 14, lv_color_mix(hx(0x808080), P.card, 90), 7);
+        box(bar, 0, 0, (w - 40) * (t->remain < 0 ? 0 : t->remain) / 100, 14, low ? P.err : P.acc, 7);
+        char s[40];
+        if (t->remain >= 0) snprintf(s, sizeof s, "%d%% left", t->remain);
+        else snprintf(s, sizeof s, "Unknown");
+        lab(in, s, 26, P.dim, 20, 308, w - 40, LV_TEXT_ALIGN_LEFT);
+    }
+    if (t->active && !empty) {
+        lv_obj_t *bd = box(in, w - 14 - 96, 14, 96, 40, P.acc, 12);
+        lab(bd, "In use", 26, hx(0xffffff), 0, 5, 96, LV_TEXT_ALIGN_CENTER);
+    } else if (low) {
+        lv_obj_t *bd = box(in, w - 14 - 70, 14, 70, 40, P.err, 12);
+        lab(bd, "Low", 26, hx(0xffffff), 0, 5, 70, LV_TEXT_ALIGN_CENTER);
+    }
+}
+
 static void build_filaments(lv_obj_t *r) {
     top_sub(r, "Filaments", true);
     int n = G.st.tray_count;
-    if (n == 0) {
+    if (n > 8) n = 8;
+    if (n == 0 && !G.st.has_ext) {
         lab(r, "No AMS found.", 32, P.dim, 0, 300, 1280, LV_TEXT_ALIGN_CENTER);
         lab(r, "Filament shows here when the printer reports one.", 32, P.dim, 0, 350, 1280, LV_TEXT_ALIGN_CENTER);
         return;
     }
-    if (n > 8) n = 8;
-    int w = (1192 - 24 * (n - 1)) / n;
-    for (int i = 0; i < n; i++) {
-        const paddy_tray_t *t = &G.st.trays[i];
-        int x = PADX + i * (w + 24);
-        bool low = t->remain >= 0 && t->remain <= 12;
-        lv_obj_t *c = btn(r, x, 132, w, 556, NULL, 0, K_ICON, A_SLOT, i, 0);
-        if (G.v.sel_tray == i || (G.v.sel_tray < 0 && i == 0 && false)) {
-            lv_obj_set_style_border_width(c, 4, 0);
-            lv_obj_set_style_border_color(c, P.acc, 0);
-        }
-        lv_obj_t *in = holder(c, 0, 0, w, 556);
-        lv_color_t col = parse_color(t->color);
-        spool(in, w / 2 - 60, 60, col);
-        char s[40];
-        snprintf(s, sizeof s, "Slot %d", i + 1);
-        lab(in, s, 28, P.dim, 20, 240, w - 40, LV_TEXT_ALIGN_LEFT);
-        lab(in, t->type[0] ? t->type : "Empty", 36, P.text, 20, 280, w - 40, LV_TEXT_ALIGN_LEFT);
-        lv_obj_t *bar = box(in, 20, 340, w - 40, 14, lv_color_mix(hx(0x808080), P.card, 90), 7);
-        box(bar, 0, 0, (w - 40) * (t->remain < 0 ? 0 : t->remain) / 100, 14, low ? P.err : P.acc, 7);
-        if (t->remain >= 0) snprintf(s, sizeof s, "%d%% left", t->remain);
-        else snprintf(s, sizeof s, "Unknown");
-        lab(in, s, 28, P.dim, 20, 366, w - 40, LV_TEXT_ALIGN_LEFT);
-        if (low) {
-            lv_obj_t *bd = box(in, w - 14 - 70, 14, 70, 44, P.err, 12);
-            lab(bd, "Low", 28, hx(0xffffff), 0, 5, 70, LV_TEXT_ALIGN_CENTER);
-        }
+    int hum = 0;
+    for (int i = 0; i < n; i++)
+        if (G.st.trays[i].humidity > 0) { hum = G.st.trays[i].humidity; break; }
+    int y = 132;
+    if (hum > 0) { /* the AMS dryness: 1 to 5, five is driest */
+        lv_obj_t *pill = box(r, PADX, y, 460, 56, hum <= 2 ? P.warnbg : P.card, LV_RADIUS_CIRCLE);
+        char t[56];
+        snprintf(t, sizeof t, "AMS humidity %d of 5", hum);
+        lab(pill, LV_SYMBOL_TINT, 30, hum <= 2 ? P.warn : P.ok, 22, 12, 0, LV_TEXT_ALIGN_LEFT);
+        lab(pill, t, 28, hum <= 2 ? P.warn : P.text, 70, 12, 380, LV_TEXT_ALIGN_LEFT);
+        lab(r, "5 is driest", 26, P.dim, PADX + 480, y + 14, 300, LV_TEXT_ALIGN_LEFT);
+        y += 72;
     }
+    int cols = n + (G.st.has_ext ? 1 : 0);
+    int gap = 20, w = (1192 - gap * (cols - 1)) / cols, h = 360;
+    for (int i = 0; i < n; i++) {
+        char s[24];
+        snprintf(s, sizeof s, "Slot %d", i + 1);
+        fil_card(r, PADX + i * (w + gap), y, w, h, &G.st.trays[i], s, i);
+    }
+    if (G.st.has_ext) fil_card(r, PADX + n * (w + gap), y, w, h, &G.st.ext, "External", -1);
 }
 
 /* One temperature tile on the control page: the picture, the live number with its arrow, the target, and - / + for the target. */

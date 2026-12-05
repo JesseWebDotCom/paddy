@@ -45,6 +45,7 @@ typedef struct {
     char color[10]; /* #rrggbb */
     int remain;     /* percent, -1 unknown */
     bool active;
+    int humidity;   /* the AMS unit's dryness, 1 to 5 (5 is driest), 0 unknown */
 } paddy_tray_t;
 
 typedef struct {
@@ -59,6 +60,8 @@ typedef struct {
     bool light;
     paddy_tray_t trays[PADDY_MAX_TRAYS];
     int tray_count;
+    paddy_tray_t ext; /* the external spool, when the printer reports one */
+    bool has_ext;
     char error[160];
     char firmware[24];
     char wifi[16];

@@ -1273,7 +1273,7 @@ static const help_card_t HL_s_filaments[] = {
     {"Your spools", "Each card is a spool in a slot. It shows the color, the type and how much is left.", 51},
     {"What % left means", "The bar shows how much filament is left, in percent. Full is 100. Unknown means the printer cannot tell.", 62},
     {"Low or empty", "Low is under about 15 percent. Change the spool soon. Empty is none: the print pauses.", 64},
-    {"Type and color", "The type, like PLA or PETG, and the color should match your file. A wrong type can spoil a print.", 34},
+    {"Humidity and external", "Humidity 1 to 5 shows how dry the AMS is; 5 is driest. External is the spool outside the AMS.", 34},
     {"In use", "The In use badge marks the spool the printer is using now.", 93},
     {"Changing a spool", "Wait until nothing is printing. Pick the slot, unload, then load the new spool.", 31},
 };

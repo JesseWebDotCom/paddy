@@ -48,6 +48,19 @@ func TestAMSAndActiveTray(t *testing.T) {
 	}
 }
 
+func TestAMSHumidityAndExternalSpool(t *testing.T) {
+	st := NewStore("P1S")
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":"0","ams":[{"id":"0","humidity":"4","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF","remain":80}]}]},"vt_tray":{"tray_type":"PETG","tray_color":"00AAFFFF","remain":-1}}}`))
+	s := st.Snapshot()
+	if s.Trays[0].Humidity != 4 || s.Ext == nil || s.Ext.Type != "PETG" || s.Ext.Color != "#00aaff" || s.Ext.Remain != -1 {
+		t.Fatalf("%+v %+v", s.Trays, s.Ext)
+	}
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":"0","ams":[{"id":"0","humidity":"9","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF","remain":80}]}]}}}`))
+	if st.Snapshot().Trays[0].Humidity != 0 {
+		t.Fatal("a humidity outside 1 to 5 must read as unknown")
+	}
+}
+
 func TestOfflineAndErrors(t *testing.T) {
 	st := NewStore("P1S")
 	st.SetOnline(true)

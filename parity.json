@@ -200,6 +200,13 @@
       "note": "Orange up arrow heating, blue down arrow cooling, white steady. paddy_temp_arrow in paddy_core; web tAr in app.js."
     },
     {
+      "id": "filament-spools",
+      "title": "Filaments drawn as spools in their real colors, with Empty, AMS humidity and the external spool",
+      "routes": [],
+      "tab5": "built",
+      "note": "Humidity is the AMS unit's 1 to 5 reading (5 is driest); ext is the external spool tray."
+    },
+    {
       "id": "light-button",
       "title": "Chamber light button on the home screen",
       "routes": [],
@@ -293,6 +300,7 @@
     "speed": "built",
     "light": "built",
     "trays": "built",
+    "ext": "built",
     "error": "built",
     "errorCode": "built",
     "alerts": "built",

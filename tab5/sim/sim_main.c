@@ -185,10 +185,10 @@ static const char *PRINTING =
     "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"printing\",\"job\":\"Benchy hull\",\"percent\":42,"
     "\"layer\":120,\"layers\":300,\"minutes\":95,\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60},"
     "\"chamber\":{\"now\":31,\"target\":0},\"fanPart\":70,\"fanAux\":0,\"fanExhaust\":10,\"speed\":2,\"light\":false,"
-    "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#ff8800\",\"remain\":80,\"active\":true},"
+    "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#ff8800\",\"remain\":80,\"active\":true,\"humidity\":4},"
     "{\"unit\":0,\"slot\":1,\"type\":\"PETG\",\"color\":\"#22aa66\",\"remain\":55,\"active\":false},"
     "{\"unit\":0,\"slot\":2,\"type\":\"PLA\",\"color\":\"#2266ff\",\"remain\":9,\"active\":false},"
-    "{\"unit\":0,\"slot\":3,\"type\":\"\",\"color\":\"#555555\",\"remain\":-1,\"active\":false}],"
+    "{\"unit\":0,\"slot\":3,\"type\":\"\",\"color\":\"#555555\",\"remain\":-1,\"active\":false}],\"ext\":{\"unit\":-1,\"slot\":0,\"type\":\"\",\"color\":\"#000000\",\"remain\":-1},"
     "\"firmware\":\"01.08.02.00\",\"wifi\":\"-48dBm\",\"lastSeen\":1700000000}";
 
 static void feed(const char *json) {

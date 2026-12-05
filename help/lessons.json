@@ -460,7 +460,7 @@
    {"title": "Your spools", "text": "Each card is a spool in a slot. It shows the color, the type and how much is left.", "scene": "filS"},
    {"title": "What % left means", "text": "The bar shows how much filament is left, in percent. Full is 100. Unknown means the printer cannot tell.", "scene": "pct"},
    {"title": "Low or empty", "text": "Low is under about 15 percent. Change the spool soon. Empty is none: the print pauses.", "scene": "emptyvs"},
-   {"title": "Type and color", "text": "The type, like PLA or PETG, and the color should match your file. A wrong type can spoil a print.", "scene": "color"},
+   {"title": "Humidity and external", "text": "Humidity 1 to 5 shows how dry the AMS is; 5 is driest. External is the spool outside the AMS.", "scene": "color"},
    {"title": "In use", "text": "The In use badge marks the spool the printer is using now.", "scene": "inuse"},
    {"title": "Changing a spool", "text": "Wait until nothing is printing. Pick the slot, unload, then load the new spool.", "scene": "unload"}
   ]},

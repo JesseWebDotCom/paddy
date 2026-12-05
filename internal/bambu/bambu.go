@@ -99,33 +99,37 @@ type Tray struct {
 	Color  string `json:"color"`  // #rrggbb
 	Remain int    `json:"remain"` // percent, -1 unknown
 	Active bool   `json:"active"`
+	// Humidity is the AMS unit's dryness reading, 1 to 5 as the printer reports it (5 is the driest); 0 when it did not say.
+	Humidity int `json:"humidity,omitempty"`
 }
 
 // State is everything the UI needs, and nothing it does not.
 type State struct {
-	Online    bool    `json:"online"`
-	Model     string  `json:"model"`
-	Name      string  `json:"name"` // what the owner calls it, defaults to the model
-	Caps      Caps    `json:"caps"`
-	PrintID   string  `json:"printId,omitempty"` // changes with each print
-	AskAlerts bool    `json:"askAlerts"`         // a print just started and nobody has answered "want alerts?"
-	Plate     int     `json:"plate,omitempty"`   // which plate is printing
-	Skipped   []int   `json:"skipped"`           // object ids already skipped
-	Phase     string  `json:"phase"`             // idle, prepare, printing, paused, done, failed, offline
-	Job       string  `json:"job"`
-	Percent   int     `json:"percent"`
-	Layer     int     `json:"layer"`
-	Layers    int     `json:"layers"`
-	Minutes   int     `json:"minutes"` // remaining
-	Nozzle    Temp    `json:"nozzle"`
-	Bed       Temp    `json:"bed"`
-	Chamber   Temp    `json:"chamber"`
-	Part      int     `json:"fanPart"` // percent
-	Aux       int     `json:"fanAux"`
-	Exhaust   int     `json:"fanExhaust"`
-	Speed     int     `json:"speed"` // 1 silent .. 4 ludicrous
-	Light     bool    `json:"light"`
-	Trays     []Tray  `json:"trays"`
+	Online    bool   `json:"online"`
+	Model     string `json:"model"`
+	Name      string `json:"name"` // what the owner calls it, defaults to the model
+	Caps      Caps   `json:"caps"`
+	PrintID   string `json:"printId,omitempty"` // changes with each print
+	AskAlerts bool   `json:"askAlerts"`         // a print just started and nobody has answered "want alerts?"
+	Plate     int    `json:"plate,omitempty"`   // which plate is printing
+	Skipped   []int  `json:"skipped"`           // object ids already skipped
+	Phase     string `json:"phase"`             // idle, prepare, printing, paused, done, failed, offline
+	Job       string `json:"job"`
+	Percent   int    `json:"percent"`
+	Layer     int    `json:"layer"`
+	Layers    int    `json:"layers"`
+	Minutes   int    `json:"minutes"` // remaining
+	Nozzle    Temp   `json:"nozzle"`
+	Bed       Temp   `json:"bed"`
+	Chamber   Temp   `json:"chamber"`
+	Part      int    `json:"fanPart"` // percent
+	Aux       int    `json:"fanAux"`
+	Exhaust   int    `json:"fanExhaust"`
+	Speed     int    `json:"speed"` // 1 silent .. 4 ludicrous
+	Light     bool   `json:"light"`
+	Trays     []Tray `json:"trays"`
+	// Ext is the external spool (the one that feeds without an AMS); nil when the printer does not report one.
+	Ext       *Tray   `json:"ext,omitempty"`
 	Error     string  `json:"error,omitempty"`
 	ErrorCode string  `json:"errorCode,omitempty"` // for searching, like 0300 400C
 	Alerts    []Alert `json:"alerts"`
@@ -398,6 +402,9 @@ func (st *Store) Apply(raw []byte) bool {
 	if b, ok := p["ams"]; ok {
 		st.applyAMS(b)
 	}
+	if b, ok := p["vt_tray"]; ok {
+		st.applyExt(b)
+	}
 	s.Phase = phase(st.state, st.errCode)
 	if !s.Online {
 		s.Phase = "offline"
@@ -409,8 +416,9 @@ func (st *Store) applyAMS(b json.RawMessage) {
 	var a struct {
 		TrayNow string `json:"tray_now"`
 		Units   []struct {
-			ID    string `json:"id"`
-			Trays []struct {
+			ID       string `json:"id"`
+			Humidity string `json:"humidity"`
+			Trays    []struct {
 				ID     string      `json:"id"`
 				Type   string      `json:"tray_type"`
 				Color  string      `json:"tray_color"`
@@ -424,8 +432,12 @@ func (st *Store) applyAMS(b json.RawMessage) {
 	var now = -1
 	fmt.Sscanf(a.TrayNow, "%d", &now)
 	for _, u := range a.Units {
-		var unit int
+		var unit, hum int
 		fmt.Sscanf(u.ID, "%d", &unit)
+		fmt.Sscanf(u.Humidity, "%d", &hum)
+		if hum < 1 || hum > 5 {
+			hum = 0
+		}
 		for _, t := range u.Trays {
 			var slot int
 			fmt.Sscanf(t.ID, "%d", &slot)
@@ -437,7 +449,7 @@ func (st *Store) applyAMS(b json.RawMessage) {
 			if len(t.Color) >= 6 {
 				col = "#" + strings.ToLower(t.Color[:6])
 			}
-			st.trays[unit*4+slot] = Tray{Unit: unit, Slot: slot, Type: t.Type, Color: col, Remain: int(rem)}
+			st.trays[unit*4+slot] = Tray{Unit: unit, Slot: slot, Type: t.Type, Color: col, Remain: int(rem), Humidity: hum}
 		}
 	}
 	out := make([]Tray, 0, len(st.trays))
@@ -448,6 +460,27 @@ func (st *Store) applyAMS(b json.RawMessage) {
 		}
 	}
 	st.s.Trays = out
+}
+
+// applyExt reads the external spool the printer reports next to the AMS.
+func (st *Store) applyExt(b json.RawMessage) {
+	var t struct {
+		Type   string      `json:"tray_type"`
+		Color  string      `json:"tray_color"`
+		Remain json.Number `json:"remain"`
+	}
+	if json.Unmarshal(b, &t) != nil {
+		return
+	}
+	rem, err := t.Remain.Int64()
+	if err != nil {
+		rem = -1
+	}
+	col := ""
+	if len(t.Color) >= 6 {
+		col = "#" + strings.ToLower(t.Color[:6])
+	}
+	st.s.Ext = &Tray{Unit: -1, Slot: 0, Type: t.Type, Color: col, Remain: int(rem)}
 }
 
 // ---- commands ----

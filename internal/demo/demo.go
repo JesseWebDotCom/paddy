@@ -147,7 +147,7 @@ func (s *Sim) report() {
 	var ams []any
 	for u := 0; u <= maxUnit; u++ {
 		if tr, ok := units[u]; ok {
-			ams = append(ams, map[string]any{"id": fmt.Sprint(u), "tray": tr})
+			ams = append(ams, map[string]any{"id": fmt.Sprint(u), "humidity": "4", "tray": tr})
 		}
 	}
 	now := fmt.Sprint(s.active)
@@ -182,7 +182,8 @@ func (s *Sim) report() {
 		"spd_lvl": s.speed, "lights_report": []map[string]string{{"node": "chamber_light", "mode": map[bool]string{true: "on", false: "off"}[s.light]}},
 		"print_error": s.printErr, "hms": hms, "home_flag": homeFlag, "upgrade_state": upgrade,
 		"sw_ver": "01.08.02.00", "wifi_signal": "-52dBm", "nozzle_diameter": "0.4",
-		"ams": map[string]any{"tray_now": now, "ams": ams},
+		"ams":     map[string]any{"tray_now": now, "ams": ams},
+		"vt_tray": map[string]any{"tray_type": "", "tray_color": "00000000", "remain": -1},
 	}}
 	b, _ := json.Marshal(r)
 	s.apply(b)

@@ -269,6 +269,7 @@ static bool tray_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "slot")) return js_int(j, &t->slot);
     if (!strcmp(k, "remain")) return js_int(j, &t->remain);
     if (!strcmp(k, "active")) return js_bool(j, &t->active);
+    if (!strcmp(k, "humidity")) return js_int(j, &t->humidity);
     if (!strcmp(k, "type")) return js_string(j, t->type, sizeof t->type);
     if (!strcmp(k, "color")) return js_string(j, t->color, sizeof t->color);
     return false;
@@ -362,6 +363,15 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
         return true;
     }
     if (!strcmp(k, "trays")) return trays_array(j, s);
+    if (!strcmp(k, "ext")) {
+        paddy_tray_t t;
+        memset(&t, 0, sizeof t);
+        t.remain = -1;
+        if (!js_object(j, tray_key, &t)) return false;
+        s->ext = t;
+        s->has_ext = true;
+        return true;
+    }
     if (!strcmp(k, "errorCode")) return js_string(j, s->error_code, sizeof s->error_code);
     if (!strcmp(k, "alerts")) return notices_array(j, s);
     if (!strcmp(k, "askAlerts")) return js_bool(j, &s->ask_alerts);

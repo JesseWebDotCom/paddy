@@ -62,8 +62,8 @@ static const char *PRINTING =
     "\"percent\":42,\"layer\":120,\"layers\":300,\"minutes\":95,"
     "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60},\"chamber\":{\"now\":31.2,\"target\":0},"
     "\"fanPart\":70,\"fanAux\":0,\"fanExhaust\":10,\"speed\":2,\"light\":true,"
-    "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#ff8800\",\"remain\":80,\"active\":true},"
-    "{\"unit\":0,\"slot\":1,\"type\":\"PETG\",\"color\":\"#00aa00\",\"remain\":-1,\"active\":false}],"
+    "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#ff8800\",\"remain\":80,\"active\":true,\"humidity\":4},"
+    "{\"unit\":0,\"slot\":1,\"type\":\"PETG\",\"color\":\"#00aa00\",\"remain\":-1,\"active\":false}],\"ext\":{\"unit\":-1,\"slot\":0,\"type\":\"PETG\",\"color\":\"#00aaff\",\"remain\":-1},"
     "\"firmware\":\"01.08\",\"wifi\":\"-50dBm\",\"lastSeen\":1700000000,\"extra\":{\"x\":[1,2,{\"y\":null}]}}";
 
 static void test_state(void) {
@@ -78,12 +78,13 @@ static void test_state(void) {
     CHECK(s.fan_part == 70 && s.fan_exhaust == 10 && s.speed == 2 && s.light);
     CHECK(s.tray_count == 2 && s.trays[0].active && !strcmp(s.trays[1].type, "PETG") && s.trays[1].remain == -1);
     CHECK(!strcmp(s.trays[0].color, "#ff8800"));
+    CHECK(s.trays[0].humidity == 4 && s.trays[1].humidity == 0 && s.has_ext && !strcmp(s.ext.type, "PETG") && s.ext.remain == -1);
     CHECK(s.last_seen == 1700000000);
 
     CHECK(!paddy_state_parse("[1,2]", 5, &s));
     CHECK(!paddy_state_parse("{\"online\":tru", 13, &s));
     CHECK(!paddy_state_parse("", 0, &s));
-    CHECK(paddy_state_parse("{}", 2, &s) && !s.online && s.tray_count == 0);
+    CHECK(paddy_state_parse("{}", 2, &s) && !s.online && s.tray_count == 0 && !s.has_ext);
     /* a truncated string must not overrun: long job name is cut, still terminated */
     char longjob[400];
     snprintf(longjob, sizeof longjob, "{\"job\":\"%0200d\"}", 7);
