@@ -46,8 +46,8 @@ static const lv_font_t *symfont(int px) {
 }
 
 static const lv_font_t *F(int px) {
-    static lv_font_t *cache[24];
-    static int cpx[24];
+    static lv_font_t *cache[40];
+    static int cpx[40];
     static int n;
     for (int i = 0; i < n; i++)
         if (cpx[i] == px) return cache[i];
@@ -56,7 +56,7 @@ static const lv_font_t *F(int px) {
     lv_font_t *f = lv_tiny_ttf_create_data(d, len, px);
     if (!f) return symfont(px);
     f->fallback = symfont(px);
-    if (n < 24) {
+    if (n < 40) {
         cache[n] = f;
         cpx[n] = px;
         n++;
@@ -1525,7 +1525,7 @@ static uint32_t full_key(void) {
 }
 
 static void sync_camera(void) {
-    bool want = G.show == PADDY_SHOW_NORMAL && !G.setup &&
+    bool want = G.show == PADDY_SHOW_NORMAL && !G.setup && !G.idle.saver &&
                 ((G.screen == S_HOME && busy() && G.v.mode != PADDY_MODE_LOWFIL && G.v.mode != PADDY_MODE_RUNOUT) || G.screen == S_CAMERA);
     if (want != G.want_cam) {
         G.want_cam = want;
@@ -1646,6 +1646,8 @@ static void clean_init(void) {
 
 /* ---------- the idle screen: a big clock, progress, and a dim backlight ---------- */
 
+static void sync_camera(void);
+
 static void saver_line_text(char *out, size_t n) {
     if (G.show != PADDY_SHOW_NORMAL) snprintf(out, n, "Printer offline");
     else if (busy()) {
@@ -1682,6 +1684,7 @@ static void saver_show(void) {
     lv_obj_remove_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(G.saver_l);
     if (G.cb.backlight) G.cb.backlight(PADDY_IDLE_DIM_PCT, G.cb.user);
+    sync_camera(); /* nobody is watching the picture: stop the stream */
 }
 
 static void saver_hide(void) {
@@ -1690,6 +1693,7 @@ static void saver_hide(void) {
     lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(G.root, LV_OBJ_FLAG_HIDDEN);
     if (G.cb.backlight) G.cb.backlight(100, G.cb.user);
+    sync_camera();
 }
 
 /* The first touch wakes the screen and is used up by it: the saver layer takes the press, so no button under it
@@ -2313,6 +2317,10 @@ void paddy_ui_set_link(paddy_link_t link) {
         paddy_pair_init(&G.pair);
     }
     G.link = link;
+    if (link == PADDY_LINK_401 && G.idle.saver) { /* a sign-in is needed: wake the screen */
+        paddy_idle_touch(&G.idle);
+        saver_hide();
+    }
     if (link == PADDY_LINK_LIVE && G.cb.fetch) G.cb.fetch(PADDY_NET_HISTORY, G.cb.user); /* the learned finish-time ratio */
     render(false);
 }
@@ -2474,6 +2482,10 @@ void paddy_ui_show_setup(const char *ssid, const char *server, bool first_boot) 
     snprintf(G.setup_server, sizeof G.setup_server, "%s", server ? server : "");
     G.setup = true;
     G.first_boot = first_boot;
+    if (G.idle.saver) {
+        paddy_idle_touch(&G.idle);
+        saver_hide();
+    }
     render(true);
 }
 

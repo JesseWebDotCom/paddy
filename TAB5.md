@@ -71,12 +71,17 @@ Where the code lives:
   choice, backoff (1 s doubling to 30 s), server address parsing, request bodies, the MJPEG splitter,
   the pairing state machine (idle, asking, waiting, approved, denied, expired, error) with its JSON
   parsing, the tone table and synthesis, and the rules that pick a tone from a change in the printer or the link.
-  Unit tests: `make -C tab5/tests`. Against the real server: `bash tab5/tests/live.sh`.
+  Since 0.3.0 also: printer messages, the session role, Celsius or Fahrenheit, the 12 or 24 hour clock and "Done at",
+  quiet hours, the idle screen rules, the history, maintenance, activity, people and photo parsers, the Move
+  and extrude rules, plate cooling, and the alert prompt as a state machine.
+  Unit tests (430 checks): `make -C tab5/tests`. Against the real server: `bash tab5/tests/live.sh`.
 - `tab5/components/paddy_ui`: every screen in LVGL (home, details, camera, controls, filaments,
-  settings, display with Animations and Sounds, printer and network, the pairing screens, PIN pad,
-  first-boot setup, the four offline screens, confirm sheets, hold-to-stop). The same file runs in `tab5/sim`, which draws each screen to a PNG on the Mac.
+  settings, display with Animations and the idle screen, sounds and units, printer and network, the pairing screens, PIN pad,
+  first-boot setup, the four offline screens, confirm sheets, hold-to-stop). Since 0.3.0 also: Move and extrude, History,
+  Maintenance, Printer notices, Activity, Photos, the alert prompt, the idle screen and Clean screen. The same file runs in `tab5/sim`,
+  which draws each screen to a PNG on the Mac and presses a simulated finger for the wake-up touch.
 - `tab5/main`: Wi-Fi, mDNS discovery, sign-in, the event stream, commands, the camera task (hardware
-  decode into PSRAM), sign-in by pairing (`net.c`), the four tones (`sound.c`), and settings in flash.
+  decode into PSRAM, and the saved photos), sign-in by pairing (`net.c`), the four tones and quiet hours (`sound.c`), and settings in flash.
 - `tab5/build.sh`: builds the firmware and writes the browser installer files to `docs/firmware`.
 
 Contract check:
@@ -90,15 +95,16 @@ Contract check:
 | Sign in by pairing: code from `POST /api/pair/request`, poll every 2 s, token to flash, PIN pad as the second way | State machine and JSON parsing unit tested. The same machine drives a full approve, deny and collect-once round against the real server on a computer (`tests/live.sh`). The screens (code at 144 px, asking, denied, expired, error, approved, PIN pad) are drawn in the simulator. The Wi-Fi, HTTP and screen wiring in `net.c` is written and compiled, never run on a Tab5. |
 | First boot asks for Wi-Fi and the server once | Done in code, drawn in the simulator. Compile-time defaults exist (`idf.py menuconfig`, Paddy). |
 | Camera frames decoded by the P4 hardware decoder | Written, untested. The red and blue order and the speed are unknown until it runs on a Tab5. |
-| Four tones (Success, Warning, Error, Tap) with the table's notes, and the Sounds setting (Off, Alerts, All taps) in Settings, Display | Tone table, synthesis, the Off/Alerts/All taps rule and the trigger rules are unit tested on a computer. The speaker task (`sound.c`) is written and compiled, never heard. Loudness, clicks and tap delay are unknown until it runs on a Tab5. |
+| Four tones (Success, Warning, Error, Tap) with the table's notes, and the Sounds setting (Off, Alerts, All taps) in Settings, Sounds and units | Tone table, synthesis, the Off/Alerts/All taps rule and the trigger rules are unit tested on a computer. The speaker task (`sound.c`) is written and compiled, never heard. Loudness, clicks and tap delay are unknown until it runs on a Tab5. |
 | Static by default, small-area motion only, Animations switch, no full-screen fade or slide | Done in code. The switch turns every moving item static. |
 | At least 30 frames per second while an animation runs | Not measured. No frame rate is claimed. The animations may need to ship off. |
+| Everything added in 0.3.0 (the table in "Features added after the first build") | Drawn in the simulator and judged there; the logic has host tests; the parsers and the alert prompt run against the real server. Never run on a Tab5. |
 
 Known gaps against `web/app.js`:
 
 - Pairing: if the server cannot be reached while a code is showing, the screen ends on "Could not pair" with a Try again button instead of retrying by itself. A Wi-Fi drop while waiting for approval is seen only as failed polls (five in a row end the wait).
 - The Success tone is now the table's two notes (659 Hz then 880 Hz). The first test build played 880 Hz and 1320 Hz.
-- No "Done at" clock time (the Tab5 does not know the time zone). It shows remaining time and layer.
+- The Tab5 knows the server's clock only in UTC, so "Done at", the big clock and quiet hours need the UTC offset set once (Settings, Sounds and units, Time zone). Until then they show UTC.
 - Theme is Dark or Light, no Auto. Icons are LVGL symbols, not the web app's drawn icons.
 - Plain http only. An `https` server address is not supported.
 - The home camera preview is scaled in software and the display rotation is done in software, so both
@@ -118,44 +124,58 @@ and a fast fade out.
 | Error | Filament runout. Print failed. A command was refused. Wrong PIN. | 330 at 0 for 220, then 247 at 200 for 400 |
 | Tap | Any button press, only when the setting is All taps | 1200 for 40 at low volume |
 
-Setting (Settings, Display): Off, Alerts (default), All taps. Alerts means
-Success, Warning and Error. The finished chime in `main/chime.c` is the
+Setting (Settings, Sounds and units): Off, Alerts (default), All taps. Alerts means
+Success, Warning and Error. Quiet hours (same page) let only the Error tone through
+inside the window. The finished chime in `main/chime.c` is the
 Success tone. Warning, Error and Tap are built too (`main/sound.c`, with the notes and
 synthesis in `paddy_core`): the tone plays on its own task, so a tap never blocks the screen. The
 loudness (`PADDY_CHIME_VOLUME`, Paddy menu in `idf.py menuconfig`) is a guess until it is heard on a
 Tab5. Each tone is rendered at 16 kHz with the 10 ms fade in and an exponential fade out over the
 rest of the note, as the web app does; Tap is a third as loud.
 
-## Features added to the web app after the Tab5 app was built
+## Features added to the web app after the first Tab5 build
 
-The Tab5 app does not have these yet. Port them in this order: Move and
-extrude, History, Maintenance, Idle screen (the Tab5 screen can dim and show
-the clock), Fahrenheit, 12 or 24 hour clock, quiet hours. Alerts (ntfy and
-webhook) are sent by the server, so the Tab5 needs nothing. The server routes
-are `GET /api/history`, `POST /api/maintenance/done`, and the `home`, `move`
-and `extrude` actions of `POST /api/cmd`. Moving is refused unless the printer
-is idle, and extruding unless the nozzle is at least 170 degrees. Show the
-server's message when it refuses.
+These came in three batches. Version 0.3.0 has them, except the items listed
+under "Not on the Tab5". The server routes are `GET /api/history`,
+`POST /api/maintenance/done`, the `home`, `move` and `extrude` actions of
+`POST /api/cmd`, `GET /api/people`, `POST /api/people/create`,
+`POST /api/people/subscribe`, `POST /api/people/method`, `POST /api/alerts/dismiss`,
+`GET /api/audit`, `GET /api/snapshots`, `GET /api/snapshots/get?name=` and
+`GET /api/session` (which returns `role`). Moving is refused unless the printer
+is idle, and extruding unless the nozzle is at least 170 degrees. The Tab5 shows
+the server's message when it refuses (a short message at the bottom for 5 seconds).
 
-## Added in the second batch
+| Feature | What the Tab5 does | State |
+|---|---|---|
+| Printer messages | The runout card shows `error` and `errorCode`; a "N notices" button on Home (and on the runout and low filament cards) opens Printer notices with each text and code. | Built, simulator |
+| Move and extrude | X, Y, Z jog with 1, 10 or 50 mm, home (asks first), extrude and retract (never more than 50 mm). Disabled with "Wait until the printer is idle to move it." unless idle or done. Moving toward the bed (Z minus) asks first. | Built, simulator, rules host tested |
+| History and Maintenance | Totals and the last four prints; five maintenance tasks with a bar, "Due now" or hours left, and Done (`POST /api/maintenance/done`). | Built, simulator, checked against the real server |
+| Roles | `role` from `GET /api/session`, read at sign-in and once a minute, and set to view only when the server answers 403 "view only". A view-only screen shows a "View only" tag and dims every control button; alerts and sign-out still work, as on the server. | Built, simulator, checked against the real server |
+| Units, clock, quiet hours | Celsius or Fahrenheit, 12 or 24 hour clock, quiet hours (only the Error tone inside the window), and a UTC offset. All kept in flash and set in Settings. | Built, host tested |
+| Idle screen | After 0, 2, 5 or 10 minutes untouched (default 5, as the web app) the backlight dims to 12 percent and a big clock with progress shows. The first touch only wakes it. It never starts on the camera, a sheet, a sign-in or offline screen, and a runout or low filament alert wakes it. | Built, simulator (wake-up touch tried with a simulated finger) |
+| Plate cooling and Done at | "Plate cooling: about N min until it is safe to take off" (the web app's fit), "The plate is cool. Ready to take off." and "Done at 7:05 PM", scaled by `ratio` only when `samples` is 3 or more. | Built, host tested |
+| Alert prompt | When `askAlerts` is true and `printId` is under 10 minutes old: "Want alerts about this print?", pick a person, type that person's PIN on a keypad, subscribe. A wrong PIN (403) shows "That PIN is not right." "Someone new": name on the LVGL on-screen keyboard, a PIN, ntfy app or Later, then signed up for the print. A person with no phone method is offered ntfy. | Built, host tested, run end to end against the real server |
+| Activity | The newest five entries of `GET /api/audit`. | Built, simulator, checked against the real server |
+| Clean screen | Touch is off for 30 seconds with a countdown. | Built, simulator |
+| Photos | The six newest photos of `GET /api/snapshots`; a tap fetches the JPEG, decodes it with the hardware decoder into its own PSRAM buffer and shows it full screen; a tap closes it. | List built and checked against the real server; the download and hardware decode are written and never run |
 
-Port these after the first batch. The server already provides everything.
-Printer messages: show `error` (plain sentence) and `errorCode`, and a notice
-button when `alerts` is not empty. Alert prompt: when state has
-`askAlerts: true` and `printId` is under 10 minutes old, ask "Want alerts about
-this print?"; the answers use `GET /api/people`, `POST /api/people/create`,
-`POST /api/people/subscribe` and `POST /api/alerts/dismiss`. A wrong person PIN
-returns 403 (not 401). Motion: the confetti burst, shaking error icon and
-pressed-button scale are small-area and allowed under the motion budget; skip
-them if they do not hold 30 frames per second.
+Motion budget: nothing new moves except small things. The confetti burst, the shaking
+error icon and the pressed-button scale were not built. The idle screen and Clean
+screen are static.
 
-## Added in the third batch
+### Not on the Tab5
 
-Not on the Tab5 yet. Server routes: `GET /api/audit`, `GET /api/snapshots` and
-`/api/snapshots/get?name=` (JPEG), `GET /api/session` (now returns `role`:
-`control` or `view`), `POST /api/devices/role`, `POST /api/pair/approve` with
-`role`, `GET /api/history` (now returns `ratio` and `samples`). A view-only
-Tab5 must not offer control buttons (the server returns 403 with a plain
-message). Show "Plate is cool" using the same rule as the web app: bed at or
-below 35 degrees after a print ends. Use `ratio` for "Done at" only when
-`samples` is 3 or more.
+- Alert people (adding a way, sending a test, removing a person) and Signed-in screens (approve, deny, roles): use the web app. The prompt covers alerts for the print that just started.
+- The web address (webhook) alert method: the keyboard path only offers the ntfy app or Later.
+- A sound for "The plate is cool".
+- The photo grid shows text rows, not thumbnails, and the first six photos only.
+
+## Added in the fourth batch
+
+Not on the Tab5. Server routes: `GET /api/library` (and `/thumb`), `POST
+/api/print/start`, `/api/print/check`, `GET/POST /api/queue*`, `GET
+/api/print/objects`, `POST /api/print/skip`, `GET /api/timelapse*`,
+`GET/POST /api/settings`. Port first: the queue prompt ("Print finished. Is the
+plate clear? Start next?") because it is a question a wall screen is placed to
+answer, then Skip objects, then the library. Starting a print is new and
+untested on real printers; label it as such on the screen.
