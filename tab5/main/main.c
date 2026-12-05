@@ -17,7 +17,7 @@ void cfg_load(paddy_cfg_t *c) {
     memset(c, 0, sizeof *c);
     c->theme = 0;
     c->anim = 1;
-    c->tint = 1;
+    c->tint = 0;
     c->sound = PADDY_SOUND_ALERTS;
     c->units = PADDY_UNITS_C;
     c->quiet_from = 22;

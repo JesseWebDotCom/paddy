@@ -186,6 +186,13 @@
       "note": "Toast 6 s, alerts prompt 60 s, done card 60 s, stop and confirm sheets 30 s. The table is web/saver.js and paddy_core; the tests compare them."
     },
     {
+      "id": "tab-bar",
+      "title": "Bottom tab bar: Models, Devices, Me; green accent",
+      "routes": [],
+      "tab5": "built",
+      "note": "Three root screens (front page, Find, Me) share one bar. Settings is now Me. Page glow by status is off by default."
+    },
+    {
       "id": "light-button",
       "title": "Chamber light button on the home screen",
       "routes": [],

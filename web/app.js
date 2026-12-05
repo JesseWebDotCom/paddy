@@ -27,6 +27,7 @@ P.up='<path d="M5 15l7-7 7 7"/>';P.down='<path d="M5 9l7 7 7-7"/>';P.home='<path
 P.bell='<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>';
 P.camera2='<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>';P.eye='<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';P.sparkle='<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>';
 P.upload='<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>';P.film='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>';P.coin='<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.500-1.500-2.500-1.500-1.500 0-2.500.8-2.500 2s1 1.600 2.500 2 2.500.8 2.500 2-1 2-2.500 2c-1.100 0-2-.5-2.500-1.500M12 6v2M12 16v2"/>';P.skip='<path d="M5 5l14 14M19 5L5 19"/>';P.print='<path d="M7 9V3h10v6M6 17H4V9h16v8h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>';P.clock2='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+P.dir='<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';P.home='<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>';
 P.help='<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 1-1 1.700M12 17v.5"/>';P.lock='<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ago=iso=>{const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
@@ -53,7 +54,7 @@ const store=(k,d)=>{try{return localStorage.getItem('paddy.'+k)??d}catch(e){retu
 const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[];
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
-let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','1')==='1',anim:store('anim','1')==='1',light:false,
+let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','0')==='1',anim:store('anim','1')==='1',light:false,
  nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,lib:null,libTab:'library',pf:null,fs:null,queue:null,cfg:{pricePerKg:0,kwhPrice:0,watts:100,currency:'$',timelapse:false},tls:null,objs:null,objSel:[],sch:null,qdismiss:false,role:'control',clean:0,cool:[],cooled:false,audit:null,snaps:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),vol:store('vol','2'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,hasState:false,sstage:'full',off:false,hop:0,hopAt:0,sx:0,sy:0,offMin:offClamp(+store('off','30')),dimLv:dimClamp(+store('dim','2')),fw:'',fwNew:'',door:false,ack:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
@@ -198,7 +199,7 @@ async function loadDevs(){try{const r=await fetch('/api/devices');if(r.ok){S.dev
 /* ---------- parts ---------- */
 const topbar=(right='')=>`<div class="top"><div class="stat"><span class="dot" style="background:${S.conn==='ok'?'var(--ok)':'var(--err)'}"></span>${S.conn==='ok'?'Online':S.hasState?'Offline':'Connecting'}${S.name?`<span class="pname">${esc(S.name)}</span>`:''}${S.role==='view'?'<span class="viewchip">View only</span>':''}</div><span class="sp"></span>${right}</div>`;
 const stale=()=>S.mode==='printing'&&S.conn==='ok'&&S.lastSeen&&Date.now()-S.lastSeen>45000;
-const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${lampBtn()}<button class="ibtn" data-act="go" data-v="settings">${ic('gear',44)}</button>${helpBtn()}`);
+const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${lampBtn()}${helpBtn()}`);
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}${t==='Help'?'':helpBtn()}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
 const tileB=(i,l,v,a)=>`<button class="tile" data-act="go" data-v="controls" aria-label="${l} ${deg(v)}">${tIc(i,56,a)}<div>${sr(l)}<b>${deg(v)}</b></div></button>`;
@@ -400,9 +401,15 @@ function cleanScr(){const left=Math.max(0,Math.ceil((S.clean-Date.now())/1000));
 function devices(){
  const pend=S.pend.map(p=>`<div class="li" style="height:auto;min-height:92px;padding:14px 30px;gap:18px;background:var(--warnbg)"><div class="grow"><b>${esc(p.name)} wants to join</b><div class="lbl">Code <b style="color:var(--text);font-size:38px;letter-spacing:4px">${esc(p.code)}</b> · from ${esc(p.ip)}</div></div><button class="btn sm" data-act="deny" data-v="${p.id}">Deny</button><button class="btn sm" data-act="approve" data-v="${p.id}" data-k="view">View only</button><button class="btn sm pri" data-act="approve" data-v="${p.id}" data-k="control">Approve</button></div>`).join('');
  return `<div class="scr">${sub('Signed-in screens')}<div class="list">${pend}${(S.devs||[]).map(d=>`<div class="li" style="height:auto;min-height:92px;padding:14px 30px;gap:18px"><div class="grow"><b>${esc(d.name)}</b>${d.current?' <span class="pill" style="margin:0 0 0 10px;font-size:24px;padding:4px 14px">This screen</span>':''}<div class="lbl">${d.role==='view'?'View only · ':''}Last used ${ago(d.lastSeen)}</div></div>${d.current||S.role!=='control'?'':`<button class="btn sm" data-act="setrole" data-v="${d.id}" data-k="${d.role==='view'?'control':'view'}">${d.role==='view'?'Give control':'View only'}</button>`}<button class="btn sm ${d.current?'':'dng'}" data-act="rmdev" data-v="${d.id}" data-k="${d.current?1:0}">${d.current?'Sign out':'Remove'}</button></div>`).join('')||'<div class="lbl">Loading...</div>'}</div></div>`}
+// The bottom tab bar on the three root screens: Models (find and print), Devices (home), Me (everything else). Same as the Tab5.
+function tabBar(){
+ const home=S.screen==='home'&&!['lowfil','runout','done','failed'].includes(S.mode);
+ if(S.authed===false||!(home||S.screen==='settings'||S.screen==='find'))return '';
+ const on=home?'home':S.screen;
+ return `<nav class="tabs">${[['find','dir','Models'],['home','home','Devices'],['settings','gear','Me']].map(t=>`<button class="${t[0]===on?'on':''}" data-act="tab" data-v="${t[0]}">${ic(t[1],34)}${t[2]}</button>`).join('')}</nav>`}
 function settings(){
  const rows=[['help','Help','help'],['download','Find something to print','find'],['net','Model sites','sites'],['printer','Printer controls','controls'],['move','Move & extrude','move'],['spool','Filaments','filaments'],['list','History','history'],['bell','Alert people','alertppl'],['print','Print','library'],['list','Queue','queue'],['film','Timelapse','timelapse'],['coin','Costs & timelapse','costs'],['pulse','Activity','activity'],['camera2','Photos','photos'],['sparkle','Clean screen','clean'],['wrench','Maintenance','maint'],['sound','Display','display'],['sound','Sounds & units','sounds'],['net','Printer & server'+(S.fwNew?' (update available)':''),'network']].concat(S.open?[]:[['lock','Signed-in screens'+(S.pend.length?' ('+S.pend.length+' waiting)':''),'devices']]);
- return `<div class="scr"><div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl" style="flex:1;text-align:center">Settings</div>${helpBtn()}</div><div class="list grid">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],44)}<span class="grow">${r[1]}</span>${ic('right',34)}</button>`).join('')}</div></div>`}
+ return `<div class="scr"><div class="top"><div class="ttl" style="flex:1">Me</div>${helpBtn()}</div><div class="list grid">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],44)}<span class="grow">${r[1]}</span>${ic('right',34)}</button>`).join('')}</div></div>`}
 const seg=(act,cur,opts)=>`<div class="seg">${opts.map(o=>`<button class="btn sm ${String(cur)===String(o[0])?'sel':''}" data-act="${act}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
 const card=(label,ctl,note)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">${label}</span>${ctl}</div>${note?`<div class="lbl" style="margin-top:10px">${note}</div>`:''}</div>`;
 const tog=(act,on)=>`<button class="tg ${on?'on':''}" data-act="${act}"></button>`;
@@ -506,7 +513,7 @@ function render(){
  const T=eff(),st=$('#stage');
  const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
  const tint=T==='light'?'#f4f6f9':'#101114',live=S.tint&&S.authed!==false&&S.conn==='ok',glow=live?(GLOW[S.mode]||GLOW.idle):'var(--bg)';
- const html0=S.authed===null?'':S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?offline():''));
+ const html0=S.authed===null?'':S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+tabBar()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?offline():''));
  const html=gWrap(html0);
  const key=T+glow+PT+S.anim+html;if(key===last)return;last=key;
  st.className=(T==='light'?'light':'')+(PT?' pt':'')+(S.anim?'':' calm');st.style.setProperty('--tint',tint);st.style.setProperty('--glow',glow);st.style.setProperty('--gmix',live?(S.mode==='idle'?(T==='light'?'9%':'12%'):(T==='light'?'16%':'24%')):'0%');
@@ -543,6 +550,7 @@ function act(a,v,k){
  if(S.role==='view'&&CTRL.has(a)){toast('This screen is view only. Sign in with the full PIN to control the printer.',true);return}
  switch(a){
   case 'go':go(v);break;
+  case 'tab':if(v!==S.screen||v==='home'){const sk=S.stack;go(v);S.stack=[];if(v==='home'){S.screen='home'}}S.sheet=null;break;
   case 'pg':PGS[k]=(PGS[k]||0)+ +v;break;
   case 'back':S.screen=S.stack.pop()||'home';S.sheet=null;break;
   case 'findgo':case 'sitesgo':case 'fetchopen':case 'fetchgo':case 'fetchview':case 'siteadd':case 'siterm':case 'sitereset':case 'ckopen':case 'ovr':fAct(a,v);break;

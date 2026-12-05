@@ -32,10 +32,10 @@ static lv_color_t hx(uint32_t v) { return lv_color_hex(v); }
 
 static void load_pal(int light) {
     if (!light) {
-        P = (pal_t){hx(0x101114), hx(0x1c1e23), hx(0x282b31), hx(0x33363e), hx(0xf5f6f8), hx(0xa6adb8), hx(0x1f74ff),
+        P = (pal_t){hx(0x101114), hx(0x1c1e23), hx(0x282b31), hx(0x33363e), hx(0xf5f6f8), hx(0xa6adb8), hx(0x00ae42),
                     hx(0x2fd27a), hx(0xf6b73c), hx(0xff5d52), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xffb3ad)};
     } else {
-        P = (pal_t){hx(0xf4f6f9), hx(0xe8ecf1), hx(0xdce1e8), hx(0xcfd5de), hx(0x0f1218), hx(0x566070), hx(0x1a6dff),
+        P = (pal_t){hx(0xf4f6f9), hx(0xe8ecf1), hx(0xdce1e8), hx(0xcfd5de), hx(0x0f1218), hx(0x566070), hx(0x008f37),
                     hx(0x17a65a), hx(0xc47f00), hx(0xd92d20), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f)};
     }
 }
@@ -78,7 +78,7 @@ enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -537,7 +537,6 @@ static void top_home(lv_obj_t *p) {
     }
     /* The chamber light: one tap toggles it; the bulb is lit when the light is on and an outline when off. */
     light_btn(p, 1036 - 24 - 88, 24, 88, 88);
-    btn(p, 1036, 24, 88, 88, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
     help_btn(p, 1148, 24); /* the ? is always the last button at the right, on every screen */
 }
 
@@ -552,6 +551,28 @@ static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
 }
 
 static lv_obj_t *card(lv_obj_t *p, int x, int y, int w, int h) { return box(p, x, y, w, h, P.card, 28); }
+
+/* The bottom tab bar on the three root screens: Models (find and print), Devices (home), Me (everything else). */
+#define TABH 80
+#define TABY (720 - TABH)
+static void tabbar(lv_obj_t *p, int active) {
+    static const struct { const char *sym, *name; int s; } tabs[3] = {
+        {LV_SYMBOL_DIRECTORY, "Models", S_FIND}, {LV_SYMBOL_HOME, "Devices", S_HOME}, {LV_SYMBOL_SETTINGS, "Me", S_SETTINGS}};
+    box(p, 0, TABY, 1280, TABH, P.card, 0);
+    box(p, 0, TABY, 1280, 2, P.line, 0);
+    for (int i = 0; i < 3; i++) {
+        int x = i * 1280 / 3, w = 1280 / 3;
+        lv_obj_t *b = btn(p, x, TABY + 2, w, TABH - 2, NULL, 0, K_ICON, A_TAB, tabs[i].s, 0);
+        lv_obj_set_style_radius(b, 0, 0);
+        bool on = tabs[i].s == active;
+        lv_color_t c = on ? P.acc : P.dim;
+        char t[48];
+        snprintf(t, sizeof t, "%s  %s", tabs[i].sym, tabs[i].name);
+        lab(b, t, 30, c, 0, 20, w, LV_TEXT_ALIGN_CENTER);
+        if (on) box(b, w / 2 - 50, 0, 100, 5, P.acc, 3);
+    }
+}
+
 
 /* The mascot, drawn from its const picture in flash (no decoding, no RAM copy). cx is the middle of the picture.
  * hop: a small hello bounce once every few seconds. It is one lv_anim with a long pause, so nothing runs between hops. */
@@ -763,10 +784,11 @@ static void build_home(lv_obj_t *r) {
         bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
         bound(lab(r, "", 26, P.dim, 304, wy, 900, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
         G.bind[G.nbind - 1].cache[0] = 0;
-        int y = 720 - 32 - 100, w = (1192 - 28 * 2) / 3;
-        btn(r, PADX, y, w, 100, LV_SYMBOL_LIST "  Filaments", 34, K_NORM, A_GO, S_FILAMENTS, 0);
-        btn(r, PADX + w + 28, y, w, 100, LV_SYMBOL_SETTINGS "  Controls", 34, K_NORM, A_GO, S_CONTROLS, 0);
-        btn(r, PADX + 2 * (w + 28), y, w, 100, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
+        int y = 552, w = (1192 - 28 * 2) / 3;
+        btn(r, PADX, y, w, 76, LV_SYMBOL_LIST "  Filaments", 32, K_NORM, A_GO, S_FILAMENTS, 0);
+        btn(r, PADX + w + 28, y, w, 76, LV_SYMBOL_SETTINGS "  Controls", 32, K_NORM, A_GO, S_CONTROLS, 0);
+        btn(r, PADX + 2 * (w + 28), y, w, 76, LV_SYMBOL_SHUFFLE "  Move", 32, K_NORM, A_GO, S_MOVE, 0);
+        tabbar(r, S_HOME);
         return;
     }
     bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
@@ -789,27 +811,28 @@ static void build_home(lv_obj_t *r) {
         lab(pill, paused ? "Paused" : "Printing", 30, paused ? hx(0x241800) : hx(0xffffff), 0, 6, paused ? 150 : 170, LV_TEXT_ALIGN_CENTER);
         fil_chip(r, 364 + (paused ? 150 : 170) + 14, midy + 203, 56, 856 - 8 - (364 + (paused ? 150 : 170) + 14));
     }
-    lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, 280, 28, &G.cam_prev);
+    lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, 252, 28, &G.cam_prev);
     lv_obj_add_flag(prev, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(prev, on_click, LV_EVENT_CLICKED, ab_new(A_GO, S_CAMERA, 0));
-    lv_obj_t *cm = box(prev, 380 - 14 - 64, 280 - 14 - 64, 64, 64, hx(0x000000), LV_RADIUS_CIRCLE);
+    lv_obj_t *cm = box(prev, 380 - 14 - 64, 252 - 14 - 64, 64, 64, hx(0x000000), LV_RADIUS_CIRCLE);
     lv_obj_set_style_bg_opa(cm, LV_OPA_60, 0);
     lab(cm, LV_SYMBOL_VIDEO, 34, hx(0xffffff), 12, 14, 0, LV_TEXT_ALIGN_LEFT);
     {
         paddy_guide_facts_t gf;
         guide_facts(&gf);
         help_sync();
-        if (!paddy_guide_ui_bar(r, midy + 280 + 20 + 18, &gf)) tiles(r, midy + 280 + 20);
+        if (!paddy_guide_ui_bar(r, midy + 252 + 20 + 6, &gf)) tiles(r, midy + 252 + 12);
     }
-    int y = 720 - 32 - 100;
+    int y = 524;
     int total = 1192 - 28 * 3;
     int wp = total * 13 / 33, ws = total * 10 / 33;
     if (!heat) {
-        if (paused) cbtn(r, PADX, y, wp, 100, LV_SYMBOL_PLAY "  Resume", 34, K_PRI, A_RESUME, 0, 0);
-        else cbtn(r, PADX, y, wp, 100, LV_SYMBOL_PAUSE "  Pause", 34, K_PRI, A_ASK, C_PAUSE, 0);
+        if (paused) cbtn(r, PADX, y, wp, 96, LV_SYMBOL_PLAY "  Resume", 34, K_PRI, A_RESUME, 0, 0);
+        else cbtn(r, PADX, y, wp, 96, LV_SYMBOL_PAUSE "  Pause", 34, K_PRI, A_ASK, C_PAUSE, 0);
     }
-    cbtn(r, PADX + wp + 28, y, ws, 100, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
-    btn(r, PADX + wp + ws + 28 * 3, y, ws, 100, "Details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
+    cbtn(r, PADX + wp + 28, y, ws, 96, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
+    btn(r, PADX + wp + ws + 28 * 3, y, ws, 96, "Details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
+    tabbar(r, S_HOME);
 }
 
 static void build_alertcard(lv_obj_t *r) {
@@ -1104,8 +1127,8 @@ static void build_alert(void);
 #include "paddy_features.inc"
 
 static void build_settings(lv_obj_t *r) {
-    btn(r, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
-    lab(r, "Settings", 46, P.text, 0, 44, 1280, LV_TEXT_ALIGN_CENTER);
+    lab(r, "Me", 46, P.text, PADX, 44, 600, LV_TEXT_ALIGN_LEFT);
+    tabbar(r, S_SETTINGS);
     help_btn(r, 1148, 24);
     if (G.view) view_tag(r, 1148 - 24 - 170, 24 + 21, 170);
     /* three columns, six rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
@@ -1121,12 +1144,12 @@ static void build_settings(lv_obj_t *r) {
         {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1}};
     int w = (1192 - 2 * 16) / 3;
     for (int i = 0; i < 18; i++) {
-        int x = PADX + (i % 3) * (w + 16), y = 126 + (i / 3) * 93;
-        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 84, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
-        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 84, NULL, 0, K_ICON, A_CLEAN, 0, 0);
-        else btn(r, x, y, w, 84, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
-        lab(r, rows[i].sym, 32, P.dim, x + 20, y + 24, 50, LV_TEXT_ALIGN_LEFT);
-        lab(r, rows[i].name, 30, P.text, x + 72, y + 24, w - 96, LV_TEXT_ALIGN_LEFT);
+        int x = PADX + (i % 3) * (w + 16), y = 120 + (i / 3) * 84;
+        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 76, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
+        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 76, NULL, 0, K_ICON, A_CLEAN, 0, 0);
+        else btn(r, x, y, w, 76, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
+        lab(r, rows[i].sym, 32, P.dim, x + 20, y + 20, 50, LV_TEXT_ALIGN_LEFT);
+        lab(r, rows[i].name, 30, P.text, x + 72, y + 20, w - 96, LV_TEXT_ALIGN_LEFT);
         if (rows[i].s == S_NETWORK && G.st.firmware_new[0]) { /* a newer printer firmware is waiting */
             lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
             (void)dd;
@@ -2768,6 +2791,7 @@ static void build_find(lv_obj_t *r) {
     find_send_url(url, sizeof url);
     help_sync();
     paddy_guide_ui_find(r, list, n, url);
+    tabbar(r, S_FIND);
 }
 
 static void guide_tick(void) {
@@ -2841,6 +2865,7 @@ static void act(int a, int v, int k) {
     }
     switch (a) {
     case A_GO: go(v); break;
+    case A_TAB: if (v != G.screen) { go(v); G.sp = 0; } G.sheet = SH_NONE; break;
     case A_BACK: G.screen = G.sp ? G.stack[--G.sp] : S_HOME; G.sheet = SH_NONE; break;
     case A_LIGHT: post("light", NULL, 0, !G.st.light); return;
     case A_ASK: G.conf = v; G.sheet = SH_CONFIRM; break;
