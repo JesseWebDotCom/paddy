@@ -2,6 +2,7 @@
  * Motion follows TAB5.md: a flat status tint, small-area motion only, an Animations switch. */
 #include "paddy_ui.h"
 #include "paddy_help.h"
+#include "paddy_mascot.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -484,6 +485,31 @@ static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
 
 static lv_obj_t *card(lv_obj_t *p, int x, int y, int w, int h) { return box(p, x, y, w, h, P.card, 28); }
 
+/* The mascot, drawn from its const picture in flash (no decoding, no RAM copy). cx is the middle of the picture.
+ * hop: a small hello bounce once every few seconds. It is one lv_anim with a long pause, so nothing runs between hops. */
+static void hop_exec(void *o, int32_t v) { lv_obj_set_style_translate_y((lv_obj_t *)o, -v, 0); }
+
+static lv_obj_t *mascot_img(lv_obj_t *p, const lv_image_dsc_t *d, int cx, int y, bool hop) {
+    lv_obj_t *im = lv_image_create(p);
+    lv_image_set_src(im, d);
+    lv_obj_remove_flag(im, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_pos(im, cx - (int)d->header.w / 2, y);
+    if (hop && G.pf.anim) {
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, im);
+        lv_anim_set_exec_cb(&a, hop_exec);
+        lv_anim_set_values(&a, 0, 22);
+        lv_anim_set_duration(&a, 280);
+        lv_anim_set_reverse_duration(&a, 360);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+        lv_anim_set_repeat_delay(&a, 2400);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_start(&a);
+    }
+    return im;
+}
+
 /* The printer drawing used on the idle, done and offline screens. */
 static void printer_art(lv_obj_t *p, int x, int y, int s) {
     lv_obj_t *a = holder(p, x, y, s, s);
@@ -743,7 +769,11 @@ static void build_done(lv_obj_t *r) {
     lab(r, LV_SYMBOL_OK, 48, P.ok, 400, 30, 0, LV_TEXT_ALIGN_LEFT);
     lab(r, "Print complete", 64, P.text, 470, 24, 700, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *art = box(r, 420, 118, 440, 360, hx(0x1a1c1f), 28);
-    printer_art(art, 60, 20, 320);
+    mascot_img(art, &paddy_mascot_big, 220, 110, true); /* celebrating: arms up, a happy hop, confetti */
+    static const struct { int x, y, d; uint32_t c; } conf[] = {
+        {40, 60, 16, 0xfc5b58}, {110, 26, 12, 0x9df6e1}, {200, 40, 18, 0x1f74ff}, {300, 24, 12, 0xfc5b58}, {380, 70, 16, 0x9df6e1},
+        {22, 170, 12, 0x1f74ff}, {410, 190, 14, 0xfc5b58}, {64, 300, 14, 0x9df6e1}, {370, 306, 16, 0x1f74ff}, {230, 322, 12, 0xfc5b58}};
+    for (size_t k = 0; k < sizeof conf / sizeof conf[0]; k++) dot(art, conf[k].x, conf[k].y, conf[k].d, hx(conf[k].c));
     lab(r, G.st.job[0] ? G.st.job : "Print", 38, P.dim, PADX, 488, 1192, LV_TEXT_ALIGN_CENTER);
     char cool[100];
     paddy_cool_text(&G.cool, G.v.mode, G.st.bed_now, G.pf.units, cool, sizeof cool);
@@ -1372,7 +1402,14 @@ static void build_sheet(void) {
 
 static void dots_blink_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
 
-/* A ring with a symbol in it. The ring pulses only when pulse is true (Animations on). */
+/* The start-up picture: Wi-Fi is still connecting, or the link is up and the first state has not arrived yet.
+ * A server that does not answer at all (link down after Wi-Fi was up) is the "Can't connect" screen instead. */
+static bool splash_now(void) {
+    return G.show == PADDY_SHOW_NO_WIFI || (G.show == PADDY_SHOW_SERVER_OFFLINE && !G.have_state && G.link != PADDY_LINK_DOWN);
+}
+
+/* The mascot in a tinted ring with a small symbol badge saying what is wrong (or what is happening). The art is
+ * never redrawn: the tone comes from the ring behind it. The ring pulses only when pulse is true (Animations on). */
 static void halo_art(lv_obj_t *l, const char *sym, lv_color_t tone, bool pulse) {
     lv_obj_t *halo = holder(l, 640 - 120, 30, 240, 240);
     lv_obj_set_style_radius(halo, LV_RADIUS_CIRCLE, 0);
@@ -1380,7 +1417,9 @@ static void halo_art(lv_obj_t *l, const char *sym, lv_color_t tone, bool pulse) 
     lv_obj_set_style_bg_opa(halo, LV_OPA_20, 0);
     lv_obj_set_style_border_width(halo, 4, 0);
     lv_obj_set_style_border_color(halo, tone, 0);
-    lab(halo, sym, 48, tone, 0, 74, 192, LV_TEXT_ALIGN_CENTER);
+    mascot_img(l, &paddy_mascot_big, 640, 30 + (240 - (int)paddy_mascot_big.header.h) / 2, false);
+    lv_obj_t *badge = box(l, 640 + 70, 30 + 240 - 84, 84, 84, tone, LV_RADIUS_CIRCLE);
+    lab(badge, sym, 40, hx(0xffffff), 0, 22, 84, LV_TEXT_ALIGN_CENTER);
     if (pulse) {
         lv_anim_t a;
         lv_anim_init(&a);
@@ -1415,6 +1454,15 @@ static void blink_dots(lv_obj_t *l, int y) {
 static void build_offline(lv_obj_t *l) {
     char head[64], sub[96];
     paddy_offline_text(G.show, G.have_state ? &G.st : NULL, now_s(), head, sizeof head, sub, sizeof sub);
+    if (splash_now()) { /* start-up: the mascot says hello while Wi-Fi connects and the first state arrives */
+        lv_obj_set_style_bg_color(l, P.bg, 0);
+        mascot_img(l, &paddy_mascot_big, 640, 60, true);
+        lab(l, "Paddy", 76, P.text, 0, 258, 1280, LV_TEXT_ALIGN_CENTER);
+        lab(l, head, OFFLINE_HEAD_PX, P.dim, 0, 350, 1280, LV_TEXT_ALIGN_CENTER);
+        G.off_sub = lab(l, sub, OFFLINE_SUB_PX, P.dim, 0, 462, 1280, LV_TEXT_ALIGN_CENTER);
+        blink_dots(l, 580);
+        return;
+    }
     bool warn = G.show == PADDY_SHOW_WRONG_CODE;
     lv_color_t tone = warn ? P.warn : P.err;
     lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 40), 0);
@@ -1686,6 +1734,7 @@ static void build_setup(lv_obj_t *l) {
     lv_obj_set_style_bg_color(l, P.bg, 0);
     lab(l, G.first_boot ? "Set up Paddy" : "Wi-Fi and server", 48, P.text, PADX, 10, 900, LV_TEXT_ALIGN_LEFT);
     lab(l, "Paddy talks only to the Paddy server in your home.", 26, P.dim, PADX, 70, 900, LV_TEXT_ALIGN_LEFT);
+    mascot_img(l, &paddy_mascot_small, 1280 - PADX - 64, 14, false);
     lv_obj_t *kb = kb_create(l, 300);
     G.ta_ssid = field(l, "Wi-Fi name", 108, G.setup_ssid, false, kb);
     G.ta_pass = field(l, "Wi-Fi password", 204, "", true, kb);
@@ -1763,6 +1812,7 @@ static uint32_t root_key(void) {
 static uint32_t full_key(void) {
     uint32_t h = 2166136261u;
     h = h32(h, (uint32_t)G.show);
+    h = h32(h, (uint32_t)splash_now());
     h = h32(h, (uint32_t)G.setup);
     h = h32(h, (uint32_t)G.first_boot);
     h = h32(h, (uint32_t)G.pf.theme);
@@ -1812,7 +1862,6 @@ static void render(bool force) {
     uint32_t fk = full_key();
     bool full_changed = force || !G.built_full || fk != G.key_full;
     uint32_t rk = root_key();
-    h = h32(h, (uint32_t)splash_now());
     uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + FT.sheet_rev * 131);
     if (force || !G.built_root || rk != G.key_root) {
         G.key_root = rk;
@@ -2044,6 +2093,9 @@ static void saver_init(void) {
     G.saver_bar = box(G.saver_blk, (SAVER_W - 600) / 2, 330, 600, 12, hx(0x1b1d22), 6);
     G.saver_fill = box(G.saver_bar, 0, 0, 0, 12, hx(0x17479c), 6); /* the accent, dimmed */
     G.saver_hint = lab(G.saver_blk, "Tap to wake", 30, hx(0x555b64), 0, 356, SAVER_W, LV_TEXT_ALIGN_CENTER);
+    /* the small mascot roams with the clock, dimmed like everything else on this screen (nothing bright stays lit) */
+    lv_obj_t *mi = mascot_img(G.saver_blk, &paddy_mascot_small, SAVER_W / 2, 424, false);
+    lv_obj_set_style_image_opa(mi, LV_OPA_40, 0);
     lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
 }
 

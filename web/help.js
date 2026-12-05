@@ -59,7 +59,7 @@ function helpAct(a,v){
 function helpWelcome(){
  if(HP.welc===null)HP.welc=hget('help')!=='done'&&(+hget('helpskips')||0)<3;
  if(!HP.welc||S.screen!=='home'||S.sheet||S.authed!==true||S.saver||S.conn!=='ok')return '';
- return `<div class="ovl"><div class="sheet wide welc"><div class="wq">?</div><h3>Welcome</h3><p>Here is how this works. A short tour shows what the printer does and what each button is for. It takes about two minutes.</p><div class="row" style="gap:18px;margin-top:22px;flex-wrap:nowrap"><button class="btn f1" data-act="wskip">Not now</button><button class="btn pri f2" data-act="wgo">Show me</button></div></div></div>`;
+ return `<div class="ovl"><div class="sheet wide welc"><img class="wq" src="icons/mascot.png" height="130" alt="" draggable="false"><h3>Welcome</h3><p>Here is how this works. A short tour shows what the printer does and what each button is for. It takes about two minutes.</p><div class="row" style="gap:18px;margin-top:22px;flex-wrap:nowrap"><button class="btn f1" data-act="wskip">Not now</button><button class="btn pri f2" data-act="wgo">Show me</button></div></div></div>`;
 }
 
 function helpList(){
@@ -98,7 +98,7 @@ const helpScreens={help:helpList,lesson:lessonScr};
 .li small{display:block;color:var(--dim);font-size:24px;font-weight:500;margin-top:4px}
 .li b{font-size:34px}
 .welc{text-align:center;align-items:center}
-.welc .wq{width:120px;height:120px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:84px;font-weight:800;margin:0 auto 12px;animation:icbeat 1.6s ease-in-out infinite}
+.welc .wq{width:auto;height:130px;margin:0 auto 12px;animation:icbeat 1.6s ease-in-out infinite}
 .welc h3{justify-content:center}
 .lsn .hcount{font-size:32px;font-weight:600;color:var(--dim);margin-right:12px}
 .hmid{flex:1;min-height:0;display:flex;gap:36px;align-items:stretch}

@@ -7,7 +7,7 @@ body{margin:0;color:var(--fg);font:18px/1.6 ui-sans-serif,system-ui,-apple-syste
 a{color:var(--acc)}
 header{padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;max-width:1000px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;letter-spacing:-.5px;color:var(--fg);text-decoration:none}
-.brand img{width:40px;height:40px;border:0;border-radius:0}
+.brand img{width:auto;height:40px;border:0;border-radius:0}
 nav{display:flex;flex-wrap:wrap;gap:6px;font-size:15px}
 nav a{text-decoration:none;color:var(--dim);padding:7px 14px;border-radius:999px}
 nav a:hover{background:var(--card)}nav a[aria-current]{background:var(--acc);color:#fff;font-weight:600}
@@ -26,7 +26,7 @@ figure{margin:1.4em 0}figcaption{font-size:15px;color:var(--dim);margin-top:8px}
 footer{max-width:1000px;margin:0 auto;padding:28px 20px;font-size:14px;color:var(--dim);text-align:center}
 .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.row figure{flex:1 1 220px;margin:0}
 ol li,ul li{margin:.35em 0}
-.hero{text-align:center;padding:30px 0 10px}.hero img{width:96px;height:96px;border:0;border-radius:0}
+.hero{text-align:center;padding:30px 0 10px}.hero img{width:auto;height:110px;border:0;border-radius:0}
 .hero h1{font-size:46px}.hero .lead{max-width:620px;margin:0 auto}
 @media (prefers-reduced-motion:no-preference){.hero img{animation:spin 1.2s cubic-bezier(.3,.7,.2,1) both}}
 @keyframes spin{from{transform:rotate(-120deg);opacity:0}to{transform:none;opacity:1}}
