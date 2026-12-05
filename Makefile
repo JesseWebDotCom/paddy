@@ -1,8 +1,8 @@
-.PHONY: build test demo dist icons release
+.PHONY: build test demo dist icons release parity
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
-	go vet ./... && go test ./...
+	go vet ./... && go test ./... && python3 tools/parity.py && $(MAKE) -C tab5/tests test
 demo: build
 	./paddy --demo
 icons:
@@ -17,3 +17,7 @@ dist:
 
 release:
 	scripts/release.sh $(V)
+
+# Fails when the web app, the Tab5 app and the server drift apart (see parity.json).
+parity:
+	python3 tools/parity.py

@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Keeps the web app, the Tab5 app and the server in step.
+
+parity.json lists every feature and printer state field with a decision for the
+Tab5 (built, planned or never). This script reads the real code and fails when:
+
+  * the server has an API route that parity.json does not mention;
+  * the web app uses a route or a state field that parity.json does not mention;
+  * parity.json says the Tab5 has something built that the Tab5 code does not use;
+  * the Tab5 code uses something parity.json says is not built.
+
+So adding a feature in one place forces a decision about the other. It also
+writes PARITY.md, a readable table (python3 tools/parity.py --write); --check
+fails if PARITY.md is out of date.
+
+    python3 tools/parity.py            check
+    python3 tools/parity.py --write    check, then rewrite PARITY.md
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+
+
+def read(*patterns):
+    out = ""
+    for pat in patterns:
+        for f in sorted(glob.glob(os.path.join(ROOT, pat), recursive=True)):
+            if os.path.isfile(f):
+                out += open(f, errors="ignore").read() + "\n"
+    return out
+
+
+def routes_in(text):
+    found = set(re.findall(r'["\'`](/api/[A-Za-z0-9/_-]*[A-Za-z0-9_])', text))
+    return found
+
+
+def main():
+    manifest = json.load(open(os.path.join(ROOT, "parity.json")))
+    problems = []
+
+    server_src = read("internal/server/*.go", "main.go")
+    web_src = read("web/app.js", "web/push.js")
+    tab5_src = read("tab5/main/*.c", "tab5/main/*.h", "tab5/components/paddy_ui/*.c", "tab5/components/paddy_core/*.c")
+
+    server_routes = routes_in(server_src) - {r for r in routes_in(server_src) if r.endswith("/")}
+    web_routes = routes_in(web_src)
+    tab5_routes = routes_in(tab5_src)
+
+    listed = {}
+    for f in manifest["features"]:
+        for r in f["routes"]:
+            if r in listed:
+                problems.append(f"route {r} is listed under both '{listed[r]}' and '{f['id']}'")
+            listed[r] = f["id"]
+        if f["tab5"] not in ("built", "planned", "never"):
+            problems.append(f"feature {f['id']}: tab5 must be built, planned or never")
+        if f["tab5"] == "never" and not f.get("why"):
+            problems.append(f"feature {f['id']} is 'never' on the Tab5 but gives no reason")
+    internal = manifest.get("internalRoutes", {})
+    known = set(listed) | set(internal)
+
+    for r in sorted(server_routes - known):
+        problems.append(f"server route {r} is not in parity.json. Add it to a feature and decide for the Tab5.")
+    for r in sorted(web_routes - known):
+        if any(r + "/" == x or x.startswith(r + "/") for x in known) and r not in server_routes:
+            continue  # a prefix the web app builds on (such as /api/pair/)
+        problems.append(f"the web app uses {r}, which is not in parity.json.")
+    for r in sorted(known - server_routes):
+        if r not in internal or r in server_routes:
+            problems.append(f"parity.json lists {r}, which the server no longer serves.")
+
+    for f in manifest["features"]:
+        for r in f["routes"]:
+            on_tab5 = r in tab5_routes
+            if f["tab5"] == "built" and not on_tab5 and r in web_routes:
+                problems.append(f"parity.json says '{f['id']}' is built on the Tab5, but the Tab5 code never uses {r}.")
+            if f["tab5"] != "built" and on_tab5:
+                problems.append(f"the Tab5 code uses {r} ('{f['id']}'), but parity.json says it is {f['tab5']}. Mark it built.")
+
+    # printer state fields: those the server sends, those the web app reads, those the Tab5 parses
+    bambu = read("internal/bambu/bambu.go")
+    block = re.search(r"type State struct \{(.*?)\n\}", bambu, re.S)
+    server_fields = set(re.findall(r'json:"([A-Za-z]+)', block.group(1))) if block else set()
+    sync_fn = re.search(r"function sync\(d\)\{(.*?)\n\}\n", web_src, re.S)
+    web_text = (sync_fn.group(1) if sync_fn else "") + web_src
+    web_fields = {k for k in server_fields if re.search(r"\bd\." + k + r"\b", web_text)}
+    core_src = read("tab5/components/paddy_core/paddy_core.c")
+    tab5_fields = {k for k in server_fields if '"' + k + '"' in core_src}
+    sf = manifest["stateFields"]
+    for k in sorted(server_fields - set(sf)):
+        problems.append(f"the server sends the state field '{k}', which is not in parity.json stateFields.")
+    for k in sorted(set(sf) - server_fields):
+        problems.append(f"parity.json lists the state field '{k}', which the server no longer sends.")
+    for k in sorted(set(sf) & server_fields):
+        if sf[k] == "built" and k not in tab5_fields:
+            problems.append(f"parity.json says the Tab5 reads the state field '{k}', but its parser never does.")
+        if sf[k] != "built" and k in tab5_fields:
+            problems.append(f"the Tab5 parser reads '{k}', but parity.json says it is {sf[k]}. Mark it built.")
+
+    # the readable table
+    lines = ["# Parity: web app, Tab5 app, server", "",
+             "Generated by `python3 tools/parity.py --write` from `parity.json` and the code. Do not edit by hand.", "",
+             "| Feature | Web | Tab5 | Routes |", "|---|---|---|---|"]
+    for f in manifest["features"]:
+        t = f["tab5"] + (f" ({f['why']})" if f["tab5"] == "never" else "")
+        lines.append(f"| {f['title']} | built | {t} | {', '.join('`'+r+'`' for r in f['routes'])} |")
+    lines += ["", "Printer state fields the Tab5 does not read yet: " + (", ".join(sorted(k for k, v in sf.items() if v != 'built')) or "none") + ".", ""]
+    table = "\n".join(lines)
+    path = os.path.join(ROOT, "PARITY.md")
+    if "--write" in sys.argv:
+        open(path, "w").write(table)
+    elif os.path.exists(path) and open(path).read() != table:
+        problems.append("PARITY.md is out of date. Run: python3 tools/parity.py --write")
+    elif not os.path.exists(path):
+        problems.append("PARITY.md is missing. Run: python3 tools/parity.py --write")
+
+    built = sum(1 for f in manifest["features"] if f["tab5"] == "built")
+    print(f"{len(manifest['features'])} features: {built} built on the Tab5, "
+          f"{sum(1 for f in manifest['features'] if f['tab5']=='planned')} planned, "
+          f"{sum(1 for f in manifest['features'] if f['tab5']=='never')} never. "
+          f"{len(server_routes)} server routes, {len(server_fields)} state fields.")
+    if problems:
+        print("\nOUT OF SYNC:")
+        for p in problems:
+            print("  -", p)
+        sys.exit(1)
+    print("In sync.")
+
+
+if __name__ == "__main__":
+    main()

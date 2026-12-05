@@ -1,0 +1,209 @@
+{
+  "about": "The single list that keeps the web app, the Tab5 app and the server in step. Every server route and every printer state field must appear here with a decision for each client. tools/parity.py checks this file against the code and fails when they disagree. tab5 is built, planned or never (with a reason).",
+  "features": [
+    {
+      "id": "live-state",
+      "title": "Live printer state and sign-in",
+      "routes": [
+        "/api/events",
+        "/api/session",
+        "/api/login",
+        "/api/logout"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "control",
+      "title": "Pause, resume, stop, light, speed, fan, temperatures, move, extrude",
+      "routes": [
+        "/api/cmd"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "camera",
+      "title": "Live camera",
+      "routes": [
+        "/api/camera"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "history",
+      "title": "Print history, statistics, maintenance",
+      "routes": [
+        "/api/history",
+        "/api/maintenance/done"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "activity",
+      "title": "Activity log",
+      "routes": [
+        "/api/audit"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "photos",
+      "title": "Photos taken when a print ends",
+      "routes": [
+        "/api/snapshots",
+        "/api/snapshots/get"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "pair-request",
+      "title": "Ask to join with a code",
+      "routes": [
+        "/api/pair/request",
+        "/api/pair/poll"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "pair-approve",
+      "title": "Approve a screen, list and manage signed-in screens, view-only role",
+      "routes": [
+        "/api/pair/pending",
+        "/api/pair/approve",
+        "/api/pair/deny",
+        "/api/devices",
+        "/api/devices/role"
+      ],
+      "tab5": "planned"
+    },
+    {
+      "id": "alert-prompt",
+      "title": "Want alerts about this print? and adding a person",
+      "routes": [
+        "/api/alerts/dismiss",
+        "/api/people",
+        "/api/people/create",
+        "/api/people/method",
+        "/api/people/subscribe"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "people-manage",
+      "title": "Test an alert, remove a person",
+      "routes": [
+        "/api/people/remove",
+        "/api/people/test"
+      ],
+      "tab5": "planned"
+    },
+    {
+      "id": "web-push",
+      "title": "Browser push alerts",
+      "routes": [
+        "/api/people/push",
+        "/api/push/key"
+      ],
+      "tab5": "never",
+      "why": "Browser push needs a web browser. The Tab5 hears alerts through its own tones and prompts."
+    },
+    {
+      "id": "library",
+      "title": "Print library, upload, start a print, files on the printer",
+      "routes": [
+        "/api/library",
+        "/api/library/delete",
+        "/api/library/thumb",
+        "/api/library/upload",
+        "/api/printer-files",
+        "/api/print/check",
+        "/api/print/start"
+      ],
+      "tab5": "planned"
+    },
+    {
+      "id": "queue",
+      "title": "Queue, schedule, and the plate-clear question",
+      "routes": [
+        "/api/queue",
+        "/api/queue/add",
+        "/api/queue/dismiss",
+        "/api/queue/remove",
+        "/api/queue/schedule",
+        "/api/queue/start"
+      ],
+      "tab5": "planned",
+      "note": "Build the plate-clear question first: a wall screen is the right place to answer it."
+    },
+    {
+      "id": "skip-objects",
+      "title": "Skip a failed object",
+      "routes": [
+        "/api/print/objects",
+        "/api/print/skip"
+      ],
+      "tab5": "planned"
+    },
+    {
+      "id": "timelapse",
+      "title": "Timelapse recordings",
+      "routes": [
+        "/api/timelapse",
+        "/api/timelapse/delete",
+        "/api/timelapse/play",
+        "/api/timelapse/thumb"
+      ],
+      "tab5": "planned"
+    },
+    {
+      "id": "settings",
+      "title": "Costs and timelapse settings",
+      "routes": [
+        "/api/settings"
+      ],
+      "tab5": "planned"
+    },
+    {
+      "id": "server-info",
+      "title": "Printer and server screen",
+      "routes": [
+        "/api/server"
+      ],
+      "tab5": "planned"
+    }
+  ],
+  "internalRoutes": {
+    "/api/state": "One-off read of the state. Both clients use the /api/events stream instead."
+  },
+  "stateFields": {
+    "online": "built",
+    "model": "built",
+    "name": "built",
+    "caps": "planned",
+    "printId": "built",
+    "askAlerts": "built",
+    "plate": "planned",
+    "skipped": "planned",
+    "phase": "built",
+    "job": "built",
+    "percent": "built",
+    "layer": "built",
+    "layers": "built",
+    "minutes": "built",
+    "nozzle": "built",
+    "bed": "built",
+    "chamber": "built",
+    "fanPart": "built",
+    "fanAux": "built",
+    "fanExhaust": "built",
+    "speed": "built",
+    "light": "built",
+    "trays": "built",
+    "error": "built",
+    "errorCode": "built",
+    "alerts": "built",
+    "firmware": "built",
+    "wifi": "built",
+    "lastSeen": "built",
+    "problem": "built"
+  }
+}

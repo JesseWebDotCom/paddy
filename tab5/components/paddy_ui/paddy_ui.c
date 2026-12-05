@@ -1407,26 +1407,48 @@ static void build_pin(lv_obj_t *l) {
     pin_refresh();
 }
 
-/* A text box shows a blinking bar cursor while it has the keyboard. The box must be told it is focused and given
- * a cursor style: without a focus group LVGL never focuses a box on its own, so the keyboard stayed on the first
- * box and no cursor showed. */
+/* Only the box that has the keyboard shows a cursor, and it blinks. LVGL starts its own blink only on a real focus
+ * event, which never comes without an input group, so the cursor is drawn by style: it is invisible in every state
+ * except FOCUSED + USER_1, and a timer toggles USER_1 on the focused box. Typing turns it solid for a moment. */
 static lv_obj_t *s_focus_ta;
+static lv_timer_t *s_blink;
+
+static void blink_cb(lv_timer_t *t) {
+    (void)t;
+    if (!s_focus_ta || !lv_obj_is_valid(s_focus_ta)) return;
+    if (lv_obj_has_state(s_focus_ta, LV_STATE_USER_1)) lv_obj_remove_state(s_focus_ta, LV_STATE_USER_1);
+    else lv_obj_add_state(s_focus_ta, LV_STATE_USER_1);
+}
+
+static void ta_typed_cb(lv_event_t *e) {
+    lv_obj_t *ta = lv_event_get_target_obj(e);
+    lv_obj_add_state(ta, LV_STATE_USER_1); /* solid while typing */
+    if (s_blink) lv_timer_reset(s_blink);
+}
 
 static void style_cursor(lv_obj_t *ta) {
-    lv_obj_set_style_border_width(ta, 4, LV_PART_CURSOR);
-    lv_obj_set_style_border_side(ta, LV_BORDER_SIDE_LEFT, LV_PART_CURSOR);
-    lv_obj_set_style_border_color(ta, P.acc, LV_PART_CURSOR);
+    /* hidden by default, in every state */
+    lv_obj_set_style_border_width(ta, 0, LV_PART_CURSOR);
     lv_obj_set_style_bg_opa(ta, LV_OPA_TRANSP, LV_PART_CURSOR);
-    lv_obj_set_style_anim_duration(ta, 530, LV_PART_CURSOR | LV_STATE_FOCUSED);
+    lv_obj_set_style_anim_duration(ta, 0, LV_PART_CURSOR);
+    /* a bar when focused and in the "on" half of the blink */
+    lv_obj_set_style_border_width(ta, 4, LV_PART_CURSOR | LV_STATE_FOCUSED | LV_STATE_USER_1);
+    lv_obj_set_style_border_side(ta, LV_BORDER_SIDE_LEFT, LV_PART_CURSOR | LV_STATE_FOCUSED | LV_STATE_USER_1);
+    lv_obj_set_style_border_color(ta, P.acc, LV_PART_CURSOR | LV_STATE_FOCUSED | LV_STATE_USER_1);
     lv_obj_set_style_border_color(ta, P.acc, LV_STATE_FOCUSED);
+    lv_obj_add_event_cb(ta, ta_typed_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    if (!s_blink) s_blink = lv_timer_create(blink_cb, 530, NULL);
 }
 
 static void focus_ta(lv_obj_t *kb, lv_obj_t *ta) {
-    if (s_focus_ta && s_focus_ta != ta && lv_obj_is_valid(s_focus_ta)) lv_obj_remove_state(s_focus_ta, LV_STATE_FOCUSED);
+    if (s_focus_ta && s_focus_ta != ta && lv_obj_is_valid(s_focus_ta)) {
+        lv_obj_remove_state(s_focus_ta, LV_STATE_FOCUSED | LV_STATE_USER_1);
+    }
     lv_keyboard_set_textarea(kb, ta);
-    lv_obj_add_state(ta, LV_STATE_FOCUSED);
+    lv_obj_add_state(ta, LV_STATE_FOCUSED | LV_STATE_USER_1);
     lv_textarea_set_cursor_pos(ta, LV_TEXTAREA_CURSOR_LAST);
     s_focus_ta = ta;
+    if (s_blink) lv_timer_reset(s_blink);
 }
 
 static void ta_focus_cb(lv_event_t *e) {
