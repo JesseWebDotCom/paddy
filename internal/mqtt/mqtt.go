@@ -57,9 +57,17 @@ type Will struct {
 	Retain  bool
 }
 
+// Message is a received message. Retained is true when the broker is handing
+// over a stored message rather than relaying a live one.
+type Message struct {
+	Topic    string
+	Payload  []byte
+	Retained bool
+}
+
 type handler struct {
 	filter string
-	fn     func(topic string, payload []byte)
+	fn     func(Message)
 }
 
 func (c *Client) dial() (net.Conn, error) {
@@ -147,6 +155,13 @@ func (c *Client) PublishRetain(topic string, payload []byte, retain bool) error 
 // as MQTT defines them), and subscribes to it now if connected and again after
 // every reconnect. It may be called before Run.
 func (c *Client) Handle(filter string, fn func(topic string, payload []byte)) {
+	c.HandleMessage(filter, func(m Message) { fn(m.Topic, m.Payload) })
+}
+
+// HandleMessage is Handle for a function that also wants to know whether the
+// message was retained, which matters for commands: a stored "stop" must not
+// run again every time the client reconnects.
+func (c *Client) HandleMessage(filter string, fn func(Message)) {
 	c.mu.Lock()
 	c.handlers = append(c.handlers, handler{filter, fn})
 	conn, up := c.conn, c.up
@@ -351,12 +366,13 @@ func (c *Client) handlePublish(conn net.Conn, flags byte, body []byte) {
 	if c.OnMessage != nil {
 		c.OnMessage(topic, rest)
 	}
+	msg := Message{Topic: topic, Payload: rest, Retained: flags&1 == 1}
 	c.mu.Lock()
 	hs := append([]handler(nil), c.handlers...)
 	c.mu.Unlock()
 	for _, h := range hs {
 		if TopicMatch(h.filter, topic) {
-			h.fn(topic, rest)
+			h.fn(msg)
 		}
 	}
 }
