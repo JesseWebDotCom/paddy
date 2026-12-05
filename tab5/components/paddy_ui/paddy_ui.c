@@ -72,7 +72,7 @@ enum { SH_NONE, SH_STOP, SH_CONFIRM };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
-       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
+       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
        A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
@@ -116,7 +116,7 @@ static struct {
     lv_obj_t *pin_dots[12];
     int pin_dot_n;
     lv_obj_t *pin_err_l, *found_btn, *status_l;
-    lv_obj_t *ta_ssid, *ta_pass, *ta_srv, *save_btn;
+    lv_obj_t *ta_ssid, *ta_pass, *ta_srv, *save_btn, *show_btn;
     lv_obj_t *hold_bar;
     uint32_t hold_t0;
     lv_timer_t *hold_timer, *clock_timer;
@@ -1583,6 +1583,7 @@ static void build_setup(lv_obj_t *l) {
     lv_obj_t *kb = kb_create(l, 300);
     G.ta_ssid = field(l, "Wi-Fi name", 108, G.setup_ssid, false, kb);
     G.ta_pass = field(l, "Wi-Fi password", 204, "", true, kb);
+    G.show_btn = btn(l, PADX + 668, 240, 128, 52, "Show", 26, K_NORM, A_SHOWPW, 0, 0);
     G.ta_srv = field(l, "Server address (for example 192.0.2.10:8080)", 300, G.setup_server, false, kb);
     focus_ta(kb, G.ta_ssid);
     G.save_btn = btn(l, 920, 150, 316, 92, "Save and connect", 32, K_PRI, A_SETUPSAVE, 0, 0);
@@ -1721,7 +1722,7 @@ static void render(bool force) {
         G.off_sub = NULL;
         G.pin_dot_n = 0;
         G.pin_err_l = G.found_btn = G.status_l = NULL;
-        G.ta_ssid = G.ta_pass = G.ta_srv = G.save_btn = NULL;
+        G.ta_ssid = G.ta_pass = G.ta_srv = G.save_btn = G.show_btn = NULL;
         use_pool(POOL_FULL);
         if (!G.setup && G.show != PADDY_SHOW_SERVER_OFFLINE && G.show != PADDY_SHOW_WRONG_CODE &&
             G.show != PADDY_SHOW_PRINTER_OFFLINE && G.show != PADDY_SHOW_ENTER_PIN) {
@@ -2328,6 +2329,13 @@ static void act(int a, int v, int k) {
     case A_OVT: G.overlays = !G.overlays; break;
     case A_SETUP: G.setup = true; G.first_boot = false; break;
     case A_SETUPCANCEL: G.setup = false; break;
+    case A_SHOWPW:
+        if (G.ta_pass && G.show_btn) {
+            bool hide = !lv_textarea_get_password_mode(G.ta_pass);
+            lv_textarea_set_password_mode(G.ta_pass, hide);
+            lv_label_set_text(lv_obj_get_child(G.show_btn, 0), hide ? "Show" : "Hide");
+        }
+        return;
     case A_USEFOUND:
         if (G.ta_srv) {
             lv_textarea_set_text(G.ta_srv, G.found);
