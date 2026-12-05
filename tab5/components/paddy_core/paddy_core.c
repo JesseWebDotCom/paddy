@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 /* ---------- server-sent events ---------- */
 
@@ -1774,4 +1775,615 @@ void paddy_snap_path(const char *name, char *out, size_t n) {
     }
     enc[o] = 0;
     snprintf(out, n, "/api/snapshots/get?name=%s", enc);
+}
+
+/* ======================================================================================================
+ * Planned features, built (see paddy_core.h)
+ * ====================================================================================================== */
+
+/* ---------- routes ---------- */
+
+static const struct { int what; const char *method, *path; } API_ROUTES[] = {
+    {PADDY_API_SERVER, "GET", "/api/server"},
+    {PADDY_API_COSTS_GET, "GET", "/api/settings"},
+    {PADDY_API_COSTS_SET, "POST", "/api/settings"},
+    {PADDY_API_QUEUE, "GET", "/api/queue"},
+    {PADDY_API_QADD, "POST", "/api/queue/add"},
+    {PADDY_API_QREMOVE, "POST", "/api/queue/remove"},
+    {PADDY_API_QSTART, "POST", "/api/queue/start"},
+    {PADDY_API_QDISMISS, "POST", "/api/queue/dismiss"},
+    {PADDY_API_LIBRARY, "GET", "/api/library"},
+    {PADDY_API_LIBDELETE, "POST", "/api/library/delete"},
+    {PADDY_API_PFILES, "GET", "/api/printer-files"},
+    {PADDY_API_CHECK, "POST", "/api/print/check"},
+    {PADDY_API_START, "POST", "/api/print/start"},
+    {PADDY_API_PSTART, "POST", "/api/print/start"},
+    {PADDY_API_OBJECTS, "GET", "/api/print/objects"},
+    {PADDY_API_SKIP, "POST", "/api/print/skip"},
+    {PADDY_API_TLIST, "GET", "/api/timelapse"},
+    {PADDY_API_TDELETE, "POST", "/api/timelapse/delete"},
+    {PADDY_API_PENDING, "GET", "/api/pair/pending"},
+    {PADDY_API_APPROVE, "POST", "/api/pair/approve"},
+    {PADDY_API_DENY, "POST", "/api/pair/deny"},
+    {PADDY_API_DEVICES, "GET", "/api/devices"},
+    {PADDY_API_ROLE, "POST", "/api/devices/role"},
+    {PADDY_API_DEVDEL, "DELETE", "/api/devices"},
+    {PADDY_API_PTEST, "POST", "/api/people/test"},
+    {PADDY_API_PREMOVE, "POST", "/api/people/remove"},
+};
+
+bool paddy_api_route(int what, const char *arg, const char **method, char *path, size_t path_n) {
+    for (size_t i = 0; i < sizeof API_ROUTES / sizeof API_ROUTES[0]; i++) {
+        if (API_ROUTES[i].what != what) continue;
+        *method = API_ROUTES[i].method;
+        if (what == PADDY_API_DEVDEL) { /* DELETE /api/devices?id=<id> */
+            char enc[120];
+            size_t o = 0;
+            for (const char *c = arg ? arg : ""; *c && o + 4 < sizeof enc; c++) {
+                unsigned char ch = (unsigned char)*c;
+                if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '-' || ch == '_' || ch == '.') enc[o++] = (char)ch;
+                else o += (size_t)snprintf(enc + o, 4, "%%%02X", ch);
+            }
+            enc[o] = 0;
+            snprintf(path, path_n, "%s?id=%s", API_ROUTES[i].path, enc);
+        } else {
+            snprintf(path, path_n, "%s", API_ROUTES[i].path);
+        }
+        return true;
+    }
+    return false;
+}
+
+/* ---------- server ---------- */
+
+static bool server_key(const char *k, js_t *j, void *ctx) {
+    paddy_server_t *s = ctx;
+    if (!strcmp(k, "version")) return js_string(j, s->version, sizeof s->version);
+    if (!strcmp(k, "uptime")) return js_int(j, &s->uptime);
+    if (!strcmp(k, "https")) return js_bool(j, &s->https);
+    if (!strcmp(k, "devices")) return js_int(j, &s->devices);
+    if (!strcmp(k, "urls")) {
+        ws(j);
+        if (j->p >= j->end || *j->p != '[') return false;
+        j->p++;
+        ws(j);
+        if (j->p < j->end && *j->p == '"') {
+            if (!js_string(j, s->url, sizeof s->url)) return false;
+            ws(j);
+        }
+        while (j->p < j->end && *j->p != ']') { /* the rest of the addresses are not shown */
+            if (!js_skip(j)) return false;
+            ws(j);
+            if (j->p < j->end && *j->p == ',') { j->p++; ws(j); }
+        }
+        if (j->p >= j->end) return false;
+        j->p++;
+        return true;
+    }
+    return false;
+}
+
+bool paddy_server_parse(const char *json, size_t len, paddy_server_t *out) {
+    paddy_server_t s;
+    memset(&s, 0, sizeof s);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, server_key, &s)) return false;
+    s.loaded = true;
+    if (!strncmp(s.url, "http://", 7)) memmove(s.url, s.url + 7, strlen(s.url + 7) + 1);
+    else if (!strncmp(s.url, "https://", 8)) memmove(s.url, s.url + 8, strlen(s.url + 8) + 1);
+    *out = s;
+    return true;
+}
+
+void paddy_uptime_text(char *out, size_t n, int seconds) {
+    int m = seconds / 60;
+    if (m < 60) snprintf(out, n, "%d min", m);
+    else if (m < 1440) snprintf(out, n, "%d h %d min", m / 60, m % 60);
+    else snprintf(out, n, "%d days", m / 1440);
+}
+
+/* ---------- costs ---------- */
+
+static bool costs_key(const char *k, js_t *j, void *ctx) {
+    paddy_costs_t *c = ctx;
+    if (!strcmp(k, "pricePerKg")) { ws(j); return js_number(j, &c->price_kg); }
+    if (!strcmp(k, "kwhPrice")) { ws(j); return js_number(j, &c->kwh); }
+    if (!strcmp(k, "watts")) { ws(j); return js_number(j, &c->watts); }
+    if (!strcmp(k, "currency")) return js_string(j, c->currency, sizeof c->currency);
+    if (!strcmp(k, "timelapse")) return js_bool(j, &c->timelapse);
+    return false;
+}
+
+bool paddy_costs_parse(const char *json, size_t len, paddy_costs_t *out) {
+    paddy_costs_t c;
+    memset(&c, 0, sizeof c);
+    snprintf(c.currency, sizeof c.currency, "$");
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, costs_key, &c)) return false;
+    c.loaded = true;
+    if (c.price_kg < 0) c.price_kg = 0;
+    if (c.kwh < 0) c.kwh = 0;
+    if (c.watts < 0) c.watts = 0;
+    *out = c;
+    return true;
+}
+
+void paddy_body_costs(char *out, size_t n, const paddy_costs_t *c) {
+    char cur[24];
+    esc2(c->currency, cur, sizeof cur);
+    snprintf(out, n, "{\"pricePerKg\":%.2f,\"kwhPrice\":%.2f,\"watts\":%.0f,\"currency\":\"%s\",\"timelapse\":%s}", c->price_kg, c->kwh,
+             c->watts, cur, c->timelapse ? "true" : "false");
+}
+
+void paddy_costs_step(paddy_costs_t *c, int field, int dir) {
+    double *v = field == 0 ? &c->price_kg : field == 1 ? &c->kwh : &c->watts;
+    double step = field == 0 ? 1.0 : field == 1 ? 0.01 : 10.0;
+    *v += dir * step;
+    if (*v < 0.0001) *v = 0;
+    *v = (double)(long)(*v * 100.0 + 0.5) / 100.0;
+    if (field == 0 && *v > 10000) *v = 10000;
+    if (field == 1 && *v > 100) *v = 100;
+    if (field == 2 && *v > 5000) *v = 5000;
+}
+
+void paddy_money_text(char *out, size_t n, const char *currency, double v) {
+    if (v <= 0) snprintf(out, n, "Off");
+    else snprintf(out, n, "%s%.2f", currency && currency[0] ? currency : "$", v);
+}
+
+/* ---------- names ---------- */
+
+void paddy_title_text(const char *file, char *out, size_t n) {
+    snprintf(out, n, "%s", file ? file : "");
+    size_t l = strlen(out);
+    static const char *ext[] = {".gcode.3mf", ".3mf", ".GCODE.3MF", ".3MF"};
+    for (int i = 0; i < 4; i++) {
+        size_t e = strlen(ext[i]);
+        if (l >= e && !strcmp(out + l - e, ext[i])) { out[l - e] = 0; return; }
+    }
+}
+
+static void dur_text(char *out, size_t n, int seconds) {
+    int m = (seconds + 30) / 60;
+    if (m < 60) snprintf(out, n, "%d min", m);
+    else snprintf(out, n, "%d h %02d m", m / 60, m % 60);
+}
+
+/* ---------- queue ---------- */
+
+static bool qreq_key(const char *k, js_t *j, void *ctx) {
+    char *name = ctx;
+    if (!strcmp(k, "name")) return js_string(j, name, 64);
+    return false;
+}
+
+static bool qitem_key(const char *k, js_t *j, void *ctx) {
+    paddy_qitem_t *q = ctx;
+    if (!strcmp(k, "id")) return js_string(j, q->id, sizeof q->id);
+    if (!strcmp(k, "addedBy")) return js_string(j, q->by, sizeof q->by);
+    if (!strcmp(k, "req")) return js_object(j, qreq_key, q->name);
+    if (!strcmp(k, "startAt")) { double d; ws(j); if (!js_number(j, &d)) return false; q->start_at = (int64_t)d; return true; }
+    return false;
+}
+
+static bool qitem(js_t *j, int i, void *ctx) {
+    paddy_queue_t *q = ctx;
+    paddy_qitem_t it;
+    memset(&it, 0, sizeof it);
+    if (!js_object(j, qitem_key, &it)) return false;
+    q->total = i + 1;
+    if (i < PADDY_QUEUE_MAX) { q->items[i] = it; q->count = i + 1; }
+    return true;
+}
+
+static bool queue_key(const char *k, js_t *j, void *ctx) {
+    paddy_queue_t *q = ctx;
+    if (!strcmp(k, "awaitingClear")) return js_bool(j, &q->awaiting_clear);
+    if (!strcmp(k, "items")) return js_array(j, qitem, q);
+    return false;
+}
+
+bool paddy_queue_parse(const char *json, size_t len, paddy_queue_t *out) {
+    static paddy_queue_t q;
+    memset(&q, 0, sizeof q);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, queue_key, &q)) return false;
+    q.loaded = true;
+    *out = q;
+    return true;
+}
+
+void paddy_body_id(char *out, size_t n, const char *id) {
+    char i[64];
+    esc2(id, i, sizeof i);
+    snprintf(out, n, "{\"id\":\"%s\"}", i);
+}
+
+void paddy_body_qstart(char *out, size_t n, const char *id, bool force) {
+    char i[64];
+    esc2(id, i, sizeof i);
+    snprintf(out, n, "{\"id\":\"%s\",\"force\":%s}", i, force ? "true" : "false");
+}
+
+bool paddy_plate_question(const paddy_queue_t *q, bool dismissed, bool view_only, paddy_mode_t mode) {
+    if (!q || !q->loaded || !q->awaiting_clear || q->count < 1 || dismissed || view_only) return false;
+    return mode == PADDY_MODE_IDLE || mode == PADDY_MODE_DONE || mode == PADDY_MODE_FAILED;
+}
+
+int paddy_queue_next(const paddy_queue_t *q) {
+    if (!q || q->count < 1) return -1;
+    for (int i = 0; i < q->count; i++)
+        if (!q->items[i].start_at) return i;
+    return 0;
+}
+
+/* ---------- library ---------- */
+
+static bool fil_key(const char *k, js_t *j, void *ctx) {
+    paddy_fil_t *f = ctx;
+    if (!strcmp(k, "id")) return js_int(j, &f->id);
+    if (!strcmp(k, "type")) return js_string(j, f->type, sizeof f->type);
+    if (!strcmp(k, "color")) return js_string(j, f->color, sizeof f->color);
+    if (!strcmp(k, "usedG")) { ws(j); return js_number(j, &f->used_g); }
+    return false;
+}
+
+static bool fil_item(js_t *j, int i, void *ctx) {
+    paddy_plate_t *p = ctx;
+    paddy_fil_t f;
+    memset(&f, 0, sizeof f);
+    if (!js_object(j, fil_key, &f)) return false;
+    if (i < PADDY_FIL_MAX) { p->fil[i] = f; p->fil_count = i + 1; }
+    return true;
+}
+
+static bool plate_key(const char *k, js_t *j, void *ctx) {
+    paddy_plate_t *p = ctx;
+    if (!strcmp(k, "index")) return js_int(j, &p->index);
+    if (!strcmp(k, "seconds")) return js_int(j, &p->seconds);
+    if (!strcmp(k, "grams")) { ws(j); return js_number(j, &p->grams); }
+    if (!strcmp(k, "hasGcode")) return js_bool(j, &p->has_gcode);
+    if (!strcmp(k, "filaments")) return js_array(j, fil_item, p);
+    return false;
+}
+
+static bool plate_item(js_t *j, int i, void *ctx) {
+    paddy_file_t *f = ctx;
+    paddy_plate_t p;
+    memset(&p, 0, sizeof p);
+    if (!js_object(j, plate_key, &p)) return false;
+    if (i < PADDY_PLATES_MAX) { f->plates[i] = p; f->plate_count = i + 1; }
+    return true;
+}
+
+static bool file_key(const char *k, js_t *j, void *ctx) {
+    paddy_file_t *f = ctx;
+    if (!strcmp(k, "name")) return js_string(j, f->name, sizeof f->name);
+    if (!strcmp(k, "error")) return js_string(j, f->error, sizeof f->error);
+    if (!strcmp(k, "plates")) {
+        ws(j);
+        if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }
+        return js_array(j, plate_item, f);
+    }
+    return false;
+}
+
+static bool file_item(js_t *j, int i, void *ctx) {
+    paddy_library_t *l = ctx;
+    paddy_file_t f;
+    memset(&f, 0, sizeof f);
+    if (!js_object(j, file_key, &f)) return false;
+    l->total = i + 1;
+    if (i < PADDY_LIB_MAX) { l->files[i] = f; l->count = i + 1; }
+    return true;
+}
+
+bool paddy_library_parse(const char *json, size_t len, paddy_library_t *out) {
+    static paddy_library_t l;
+    memset(&l, 0, sizeof l);
+    js_t j = {json, json + len, 0};
+    if (!js_array(&j, file_item, &l)) return false;
+    l.loaded = true;
+    *out = l;
+    return true;
+}
+
+typedef struct { paddy_pfile_t *out; int max, n; } pf_ctx_t;
+static bool pf_key(const char *k, js_t *j, void *ctx) {
+    paddy_pfile_t *f = ctx;
+    if (!strcmp(k, "name")) return js_string(j, f->name, sizeof f->name);
+    if (!strcmp(k, "path")) return js_string(j, f->path, sizeof f->path);
+    if (!strcmp(k, "size")) { double d; ws(j); if (!js_number(j, &d)) return false; f->size = (int64_t)d; return true; }
+    return false;
+}
+static bool pf_item(js_t *j, int i, void *ctx) {
+    pf_ctx_t *a = ctx;
+    paddy_pfile_t f;
+    memset(&f, 0, sizeof f);
+    if (!js_object(j, pf_key, &f)) return false;
+    if (i < a->max) { a->out[i] = f; a->n = i + 1; }
+    return true;
+}
+int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max) {
+    pf_ctx_t a = {out, max, 0};
+    js_t j = {json, json + len, 0};
+    if (!js_array(&j, pf_item, &a)) return -1;
+    return a.n;
+}
+
+void paddy_file_line(const paddy_file_t *f, double ratio, int samples, char *out, size_t n) {
+    out[0] = 0;
+    if (f->error[0] || f->plate_count < 1) { snprintf(out, n, "Not sliced"); return; }
+    const paddy_plate_t *p = &f->plates[0];
+    int secs = samples >= 3 ? rnd(p->seconds * ratio) : p->seconds;
+    char d[24];
+    dur_text(d, sizeof d, secs);
+    if (f->plate_count > 1) snprintf(out, n, "%s | %d g | %d plates", d, rnd(p->grams), f->plate_count);
+    else snprintf(out, n, "%s | %d g", d, rnd(p->grams));
+}
+
+void paddy_cost_text(const paddy_costs_t *c, const paddy_plate_t *p, double ratio, int samples, char *out, size_t n) {
+    out[0] = 0;
+    char a[32] = "", b[32] = "";
+    if (c->price_kg > 0 && p->grams > 0) snprintf(a, sizeof a, "%s%.2f filament", c->currency[0] ? c->currency : "$", p->grams * c->price_kg / 1000.0);
+    if (c->kwh > 0 && p->seconds > 0) {
+        double secs = samples >= 3 ? p->seconds * ratio : p->seconds;
+        snprintf(b, sizeof b, "%s%.2f power", c->currency[0] ? c->currency : "$", secs / 3600.0 * c->watts / 1000.0 * c->kwh);
+    }
+    if (a[0] && b[0]) snprintf(out, n, "%s, %s", a, b);
+    else snprintf(out, n, "%s%s", a, b);
+}
+
+/* ---------- starting a print ---------- */
+
+static int tray_slot(const paddy_tray_t *t) { return t->unit * 4 + t->slot; }
+
+void paddy_start_automap(paddy_start_t *s, const paddy_library_t *lib, const paddy_state_t *st) {
+    memset(s->ams, 0, sizeof s->ams);
+    s->use_ams = st->tray_count > 0;
+    if (s->file < 0 || s->file >= lib->count) return;
+    const paddy_file_t *f = &lib->files[s->file];
+    if (s->plate < 0 || s->plate >= f->plate_count) return;
+    const paddy_plate_t *p = &f->plates[s->plate];
+    bool used[PADDY_MAX_TRAYS] = {false};
+    for (int i = 0; i < p->fil_count && i < PADDY_FIL_MAX; i++) {
+        int k = -1;
+        for (int t = 0; t < st->tray_count && k < 0; t++)
+            if (!used[t] && !strcasecmp(st->trays[t].type, p->fil[i].type)) k = t;
+        for (int t = 0; t < st->tray_count && k < 0; t++)
+            if (!used[t] && st->trays[t].type[0] && strcmp(st->trays[t].type, "Empty")) k = t;
+        if (k < 0) k = 0;
+        used[k] = true;
+        s->ams[i] = st->tray_count ? tray_slot(&st->trays[k]) : 0;
+    }
+}
+
+void paddy_start_init(paddy_start_t *s, int file, const paddy_library_t *lib, const paddy_state_t *st) {
+    memset(s, 0, sizeof *s);
+    s->file = file;
+    s->level = s->flow = s->vibration = true;
+    paddy_start_automap(s, lib, st);
+}
+
+static void start_body(char *out, size_t n, const paddy_start_t *s, const paddy_library_t *lib, bool with_force, bool force) {
+    char nm[140] = "";
+    int plate = 1, colors = 1;
+    if (s->file >= 0 && s->file < lib->count) {
+        const paddy_file_t *f = &lib->files[s->file];
+        esc2(f->name, nm, sizeof nm);
+        if (s->plate >= 0 && s->plate < f->plate_count) { plate = f->plates[s->plate].index; colors = f->plates[s->plate].fil_count; }
+    }
+    char ams[48] = "";
+    size_t o = 0;
+    if (s->use_ams)
+        for (int i = 0; i < colors && i < PADDY_FIL_MAX && o + 8 < sizeof ams; i++) o += (size_t)snprintf(ams + o, sizeof ams - o, "%s%d", i ? "," : "", s->ams[i]);
+    snprintf(out, n, "{\"source\":\"library\",\"name\":\"%s\",\"plate\":%d,\"useAms\":%s,\"ams\":[%s],\"options\":{\"bedLeveling\":%s,\"flowCali\":%s,\"vibrationCali\":%s,\"timelapse\":%s}%s%s}", nm, plate,
+             s->use_ams ? "true" : "false", ams, s->level ? "true" : "false", s->flow ? "true" : "false", s->vibration ? "true" : "false",
+             s->timelapse ? "true" : "false", with_force ? ",\"force\":" : "", with_force ? (force ? "true" : "false") : "");
+}
+
+void paddy_body_check(char *out, size_t n, const paddy_start_t *s, const paddy_library_t *lib) { start_body(out, n, s, lib, false, false); }
+void paddy_body_start(char *out, size_t n, const paddy_start_t *s, const paddy_library_t *lib, bool force) { start_body(out, n, s, lib, true, force); }
+
+void paddy_body_pstart(char *out, size_t n, const char *path, bool use_ams, int slot) {
+    char p[180], ams[16] = "";
+    esc2(path, p, sizeof p);
+    if (use_ams) snprintf(ams, sizeof ams, "%d", slot);
+    snprintf(out, n, "{\"source\":\"printer\",\"name\":\"%s\",\"plate\":1,\"useAms\":%s,\"ams\":[%s],\"options\":{\"bedLeveling\":true,\"flowCali\":true,\"vibrationCali\":true}}", p,
+             use_ams ? "true" : "false", ams);
+}
+
+static bool strlist_item(js_t *j, int i, void *ctx) {
+    struct { char (*dst)[140]; int *count; } *a = ctx;
+    char tmp[140];
+    if (!js_string(j, tmp, sizeof tmp)) return false;
+    if (i < 3) { snprintf(a->dst[i], 140, "%s", tmp); *a->count = i + 1; }
+    return true;
+}
+
+static bool check_key(const char *k, js_t *j, void *ctx) {
+    paddy_check_t *c = ctx;
+    if (!strcmp(k, "problems")) { struct { char (*dst)[140]; int *count; } a = {c->problem, &c->problems}; return js_array(j, strlist_item, &a); }
+    if (!strcmp(k, "warnings")) { struct { char (*dst)[140]; int *count; } a = {c->warning, &c->warnings}; return js_array(j, strlist_item, &a); }
+    return false;
+}
+
+bool paddy_check_parse(const char *json, size_t len, paddy_check_t *out) {
+    static paddy_check_t c;
+    memset(&c, 0, sizeof c);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, check_key, &c)) return false;
+    c.ok = c.problems == 0;
+    *out = c;
+    return true;
+}
+
+/* ---------- objects ---------- */
+
+static bool box_item(js_t *j, int i, void *ctx) {
+    double *b = ctx, d;
+    ws(j);
+    if (!js_number(j, &d)) return false;
+    if (i < 4) b[i] = d;
+    return true;
+}
+
+static bool obj_key(const char *k, js_t *j, void *ctx) {
+    paddy_obj_t *o = ctx;
+    if (!strcmp(k, "id")) return js_int(j, &o->id);
+    if (!strcmp(k, "name")) return js_string(j, o->name, sizeof o->name);
+    if (!strcmp(k, "skipped")) return js_bool(j, &o->skipped);
+    if (!strcmp(k, "bbox")) {
+        if (!js_array(j, box_item, o->box)) return false;
+        o->has_box = true;
+        return true;
+    }
+    return false;
+}
+
+static bool obj_item(js_t *j, int i, void *ctx) {
+    paddy_objects_t *a = ctx;
+    paddy_obj_t o;
+    memset(&o, 0, sizeof o);
+    if (!js_object(j, obj_key, &o)) return false;
+    if (i < PADDY_OBJ_MAX) { a->objs[i] = o; a->count = i + 1; }
+    return true;
+}
+
+static bool objects_key(const char *k, js_t *j, void *ctx) {
+    paddy_objects_t *a = ctx;
+    if (!strcmp(k, "found")) return js_bool(j, &a->found);
+    if (!strcmp(k, "name")) return js_string(j, a->name, sizeof a->name);
+    if (!strcmp(k, "plate")) return js_int(j, &a->plate);
+    if (!strcmp(k, "imageW")) return js_int(j, &a->image_w);
+    if (!strcmp(k, "imageH")) return js_int(j, &a->image_h);
+    if (!strcmp(k, "objects")) {
+        ws(j);
+        if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }
+        return js_array(j, obj_item, a);
+    }
+    return false;
+}
+
+bool paddy_objects_parse(const char *json, size_t len, paddy_objects_t *out) {
+    static paddy_objects_t o;
+    memset(&o, 0, sizeof o);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, objects_key, &o)) return false;
+    o.loaded = true;
+    if (o.image_w <= 0) o.image_w = 512;
+    if (o.image_h <= 0) o.image_h = 384;
+    *out = o;
+    return true;
+}
+
+void paddy_body_skip(char *out, size_t n, const int *ids, int count) {
+    size_t o = (size_t)snprintf(out, n, "{\"ids\":[");
+    for (int i = 0; i < count && o + 12 < n; i++) o += (size_t)snprintf(out + o, n - o, "%s%d", i ? "," : "", ids[i]);
+    snprintf(out + o, n - o, "]}");
+}
+
+bool paddy_skip_would_stop_all(const paddy_objects_t *o, const bool *selected) {
+    int left = 0;
+    for (int i = 0; i < o->count; i++)
+        if (!o->objs[i].skipped && !selected[i]) left++;
+    return o->count > 0 && left == 0;
+}
+
+/* ---------- timelapse ---------- */
+
+typedef struct { paddy_tl_t *out; int max, n; } tl_ctx_t;
+static bool tl_key(const char *k, js_t *j, void *ctx) {
+    paddy_tl_t *t = ctx;
+    if (!strcmp(k, "id")) return js_string(j, t->id, sizeof t->id);
+    if (!strcmp(k, "name")) return js_string(j, t->name, sizeof t->name);
+    if (!strcmp(k, "when")) return js_string(j, t->when, sizeof t->when);
+    if (!strcmp(k, "frames")) return js_int(j, &t->frames);
+    if (!strcmp(k, "live")) return js_bool(j, &t->live);
+    return false;
+}
+static bool tl_item(js_t *j, int i, void *ctx) {
+    tl_ctx_t *a = ctx;
+    paddy_tl_t t;
+    memset(&t, 0, sizeof t);
+    if (!js_object(j, tl_key, &t)) return false;
+    if (i < a->max) { a->out[i] = t; a->n = i + 1; }
+    return true;
+}
+int paddy_tl_parse(const char *json, size_t len, paddy_tl_t *out, int max) {
+    tl_ctx_t a = {out, max, 0};
+    js_t j = {json, json + len, 0};
+    ws(&j);
+    if (j.p + 4 <= j.end && !strncmp(j.p, "null", 4)) return 0; /* the server sends null for an empty list */
+    if (!js_array(&j, tl_item, &a)) return -1;
+    return a.n;
+}
+
+/* ---------- screens that may sign in ---------- */
+
+typedef struct { paddy_pending_t *out; int max, n; } pend_ctx_t;
+static bool pend_key(const char *k, js_t *j, void *ctx) {
+    paddy_pending_t *p = ctx;
+    if (!strcmp(k, "id")) return js_string(j, p->id, sizeof p->id);
+    if (!strcmp(k, "name")) return js_string(j, p->name, sizeof p->name);
+    if (!strcmp(k, "code")) return js_string(j, p->code, sizeof p->code);
+    if (!strcmp(k, "ip")) return js_string(j, p->ip, sizeof p->ip);
+    return false;
+}
+static bool pend_item(js_t *j, int i, void *ctx) {
+    pend_ctx_t *a = ctx;
+    paddy_pending_t p;
+    memset(&p, 0, sizeof p);
+    if (!js_object(j, pend_key, &p)) return false;
+    if (i < a->max) { a->out[i] = p; a->n = i + 1; }
+    return true;
+}
+int paddy_pending_parse(const char *json, size_t len, paddy_pending_t *out, int max) {
+    pend_ctx_t a = {out, max, 0};
+    js_t j = {json, json + len, 0};
+    ws(&j);
+    if (j.p + 4 <= j.end && !strncmp(j.p, "null", 4)) return 0;
+    if (!js_array(&j, pend_item, &a)) return -1;
+    return a.n;
+}
+
+typedef struct { paddy_dev_t *out; int max, n; } dev_ctx_t;
+static bool dev_key(const char *k, js_t *j, void *ctx) {
+    paddy_dev_t *d = ctx;
+    if (!strcmp(k, "id")) return js_string(j, d->id, sizeof d->id);
+    if (!strcmp(k, "name")) return js_string(j, d->name, sizeof d->name);
+    if (!strcmp(k, "current")) return js_bool(j, &d->current);
+    if (!strcmp(k, "role")) { char r[12]; if (!js_string(j, r, sizeof r)) return false; d->view = !strcmp(r, "view"); return true; }
+    if (!strcmp(k, "lastSeen")) { char t[48]; if (!js_string(j, t, sizeof t)) return false; d->last_seen = paddy_rfc3339(t); return true; }
+    return false;
+}
+static bool dev_item(js_t *j, int i, void *ctx) {
+    dev_ctx_t *a = ctx;
+    paddy_dev_t d;
+    memset(&d, 0, sizeof d);
+    if (!js_object(j, dev_key, &d)) return false;
+    if (i < a->max) { a->out[i] = d; a->n = i + 1; }
+    return true;
+}
+int paddy_devices_parse(const char *json, size_t len, paddy_dev_t *out, int max) {
+    dev_ctx_t a = {out, max, 0};
+    js_t j = {json, json + len, 0};
+    ws(&j);
+    if (j.p + 4 <= j.end && !strncmp(j.p, "null", 4)) return 0;
+    if (!js_array(&j, dev_item, &a)) return -1;
+    return a.n;
+}
+
+void paddy_body_decide(char *out, size_t n, const char *id, bool view_only) {
+    char i[96];
+    esc2(id, i, sizeof i);
+    snprintf(out, n, "{\"id\":\"%s\",\"role\":\"%s\"}", i, view_only ? "view" : "control");
+}
+void paddy_body_role(char *out, size_t n, const char *id, bool view_only) { paddy_body_decide(out, n, id, view_only); }
+
+void paddy_body_person_pin(char *out, size_t n, const char *id, const char *pin) {
+    char i[96], p[32];
+    esc2(id, i, sizeof i);
+    esc2(pin, p, sizeof p);
+    snprintf(out, n, "{\"id\":\"%s\",\"pin\":\"%s\"}", i, p);
 }

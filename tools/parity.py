@@ -90,7 +90,10 @@ def main():
     web_text = (sync_fn.group(1) if sync_fn else "") + web_src
     web_fields = {k for k in server_fields if re.search(r"\bd\." + k + r"\b", web_text)}
     core_src = read("tab5/components/paddy_core/paddy_core.c")
-    tab5_fields = {k for k in server_fields if '"' + k + '"' in core_src}
+    # only the state parser counts: other answers (the objects list, for instance) have their own fields of the same names
+    m = re.search(r"static bool state_key\(.*?\n}\n", core_src, re.S)
+    state_src = m.group(0) if m else core_src
+    tab5_fields = {k for k in server_fields if '"' + k + '"' in state_src}
     sf = manifest["stateFields"]
     for k in sorted(server_fields - set(sf)):
         problems.append(f"the server sends the state field '{k}', which is not in parity.json stateFields.")

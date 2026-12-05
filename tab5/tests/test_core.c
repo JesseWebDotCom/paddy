@@ -747,6 +747,183 @@ static void test_saver(void) {
     CHECK(v.mode == PADDY_MODE_FAILED);
 }
 
+/* ---- the planned features, now built ---- */
+static void test_features(void) {
+    const char *m; char path[160];
+    /* routes */
+    for (int w = PADDY_API_SERVER; w < PADDY_API_LAST; w++) CHECK(paddy_api_route(w, "x", &m, path, sizeof path));
+    CHECK(!paddy_api_route(PADDY_API_LAST, "", &m, path, sizeof path) && !paddy_api_route(5, "", &m, path, sizeof path));
+    CHECK(paddy_api_route(PADDY_API_DEVDEL, "a b/1", &m, path, sizeof path) && !strcmp(m, "DELETE") && !strcmp(path, "/api/devices?id=a%20b%2F1"));
+    CHECK(paddy_api_route(PADDY_API_QSTART, NULL, &m, path, sizeof path) && !strcmp(m, "POST") && !strcmp(path, "/api/queue/start"));
+
+    /* server */
+    paddy_server_t sv;
+    const char *sj = "{\"version\":\"0.4.1\",\"uptime\":7500,\"urls\":[\"http://192.0.2.10:8080\",\"http://192.0.2.11:8080\"],\"https\":false,\"devices\":3,\"camera\":true,\"signin\":true}";
+    CHECK(paddy_server_parse(sj, strlen(sj), &sv) && !strcmp(sv.version, "0.4.1") && sv.uptime == 7500 && !strcmp(sv.url, "192.0.2.10:8080") && !sv.https && sv.devices == 3);
+    CHECK(!paddy_server_parse("[]", 2, &sv) && !paddy_server_parse("", 0, &sv) && !paddy_server_parse("{\"urls\":[", 9, &sv));
+    CHECK(paddy_server_parse("{\"urls\":[]}", 11, &sv) && !sv.url[0]);
+    char t[64];
+    paddy_uptime_text(t, sizeof t, 300); CHECK(!strcmp(t, "5 min"));
+    paddy_uptime_text(t, sizeof t, 12000); CHECK(!strcmp(t, "3 h 20 min"));
+    paddy_uptime_text(t, sizeof t, 3 * 86400); CHECK(!strcmp(t, "3 days"));
+
+    /* costs */
+    paddy_costs_t c;
+    const char *cj = "{\"pricePerKg\":22,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"\xE2\x82\xAC\",\"timelapse\":true}";
+    CHECK(paddy_costs_parse(cj, strlen(cj), &c) && c.price_kg == 22 && c.kwh == 0.15 && c.watts == 110 && c.timelapse && !strcmp(c.currency, "\xE2\x82\xAC"));
+    paddy_costs_step(&c, 0, -1); CHECK(c.price_kg == 21);
+    paddy_costs_step(&c, 1, 1); CHECK(c.kwh > 0.159 && c.kwh < 0.161);
+    paddy_costs_step(&c, 2, -1); CHECK(c.watts == 100);
+    for (int i = 0; i < 30; i++) paddy_costs_step(&c, 0, -1);
+    CHECK(c.price_kg == 0);
+    paddy_money_text(t, sizeof t, "$", 0); CHECK(!strcmp(t, "Off"));
+    paddy_money_text(t, sizeof t, "$", 21.5); CHECK(!strcmp(t, "$21.50"));
+    char body[300];
+    c.price_kg = 22; c.kwh = 0.15; c.watts = 110; snprintf(c.currency, sizeof c.currency, "$");
+    paddy_body_costs(body, sizeof body, &c);
+    CHECK(!strcmp(body, "{\"pricePerKg\":22.00,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"$\",\"timelapse\":true}"));
+    CHECK(!paddy_costs_parse("nope", 4, &c));
+    CHECK(paddy_costs_parse("{\"pricePerKg\":-5}", 17, &c) && c.price_kg == 0);
+
+    /* names */
+    paddy_title_text("Benchy.gcode.3mf", t, sizeof t); CHECK(!strcmp(t, "Benchy"));
+    paddy_title_text("a.3mf", t, sizeof t); CHECK(!strcmp(t, "a"));
+    paddy_title_text("plain", t, sizeof t); CHECK(!strcmp(t, "plain"));
+    paddy_title_text(NULL, t, sizeof t); CHECK(!t[0]);
+
+    /* queue and the plate-clear question */
+    paddy_queue_t q;
+    const char *qj = "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"},"
+                     "{\"id\":\"cd34\",\"req\":{\"name\":\"Cable clip.gcode.3mf\"},\"addedBy\":\"Quill\",\"startAt\":1700003600}],\"awaitingClear\":true}";
+    CHECK(paddy_queue_parse(qj, strlen(qj), &q) && q.count == 2 && !strcmp(q.items[0].id, "ab12") && !strcmp(q.items[1].name, "Cable clip.gcode.3mf") &&
+          q.items[1].start_at == 1700003600 && q.awaiting_clear && !strcmp(q.items[0].by, "Sage"));
+    CHECK(paddy_queue_next(&q) == 0);
+    q.items[0].start_at = 5;
+    q.items[1].start_at = 0;
+    CHECK(paddy_queue_next(&q) == 1); /* the one nobody scheduled comes first */
+    q.items[1].start_at = 1700003600;
+    CHECK(paddy_queue_next(&q) == 0);
+    CHECK(paddy_plate_question(&q, false, false, PADDY_MODE_DONE) && paddy_plate_question(&q, false, false, PADDY_MODE_IDLE) &&
+          paddy_plate_question(&q, false, false, PADDY_MODE_FAILED));
+    CHECK(!paddy_plate_question(&q, true, false, PADDY_MODE_DONE));      /* "not yet" was said */
+    CHECK(!paddy_plate_question(&q, false, true, PADDY_MODE_DONE));      /* a view-only screen cannot answer */
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_PRINTING)); /* a print is running */
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_PAUSED));
+    q.awaiting_clear = false;
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_DONE));
+    const char *qe = "{\"items\":null,\"awaitingClear\":false}";
+    CHECK(!paddy_queue_parse(qe, strlen(qe), &q) || (q.count == 0 && paddy_queue_next(&q) == -1));
+    CHECK(paddy_queue_parse("{\"items\":[],\"awaitingClear\":false}", 34, &q) && q.count == 0 && paddy_queue_next(&q) == -1);
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_DONE));
+    CHECK(!paddy_queue_parse("{\"items\":[{", 11, &q) && !paddy_queue_parse("", 0, &q));
+    paddy_body_id(body, sizeof body, "ab12"); CHECK(!strcmp(body, "{\"id\":\"ab12\"}"));
+    paddy_body_qstart(body, sizeof body, "ab\"12", true); CHECK(!strcmp(body, "{\"id\":\"ab\\\"12\",\"force\":true}"));
+
+    /* library, start sheet and check */
+    paddy_library_t lib;
+    const char *lj = "[{\"name\":\"Cable clip set.gcode.3mf\",\"size\":9,\"plates\":[{\"index\":1,\"seconds\":3100,\"grams\":21,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e24b4b\",\"usedM\":7,\"usedG\":21}],\"objects\":[],\"hasThumb\":true,\"hasGcode\":true},"
+                     "{\"index\":2,\"seconds\":900,\"grams\":4,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"usedG\":4}],\"hasGcode\":true}]},"
+                     "{\"name\":\"Two colors.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":9400,\"grams\":52.5,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":40},{\"id\":2,\"type\":\"PETG\",\"color\":\"#f5c542\",\"usedG\":12.5}],\"hasGcode\":true}]},"
+                     "{\"name\":\"Not sliced yet.3mf\",\"plates\":null,\"error\":\"This file has no print information.\"}]";
+    CHECK(paddy_library_parse(lj, strlen(lj), &lib) && lib.count == 3 && lib.files[0].plate_count == 2 && lib.files[1].plates[0].fil_count == 2 &&
+          !strcmp(lib.files[1].plates[0].fil[1].type, "PETG") && lib.files[2].error[0] && lib.files[2].plate_count == 0 && lib.files[0].plates[0].has_gcode);
+    paddy_file_line(&lib.files[0], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "52 min | 21 g | 2 plates"));
+    paddy_file_line(&lib.files[1], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "2 h 37 m | 53 g"));
+    paddy_file_line(&lib.files[1], 2.0, 5, t, sizeof t); CHECK(!strcmp(t, "5 h 13 m | 53 g")); /* learned ratio applies after 3 prints */
+    paddy_file_line(&lib.files[2], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "Not sliced"));
+    paddy_costs_t price = {true, 22, 0.15, 110, "$", false};
+    paddy_cost_text(&price, &lib.files[0].plates[0], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "$0.46 filament, $0.01 power"));
+    price.kwh = 0; paddy_cost_text(&price, &lib.files[0].plates[0], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "$0.46 filament"));
+    price.price_kg = 0; paddy_cost_text(&price, &lib.files[0].plates[0], 1.0, 0, t, sizeof t); CHECK(!t[0]);
+    CHECK(!paddy_library_parse("{}", 2, &lib) && !paddy_library_parse("[{", 2, &lib));
+    CHECK(paddy_library_parse("[]", 2, &lib) && lib.count == 0 && lib.loaded);
+
+    paddy_state_t st;
+    memset(&st, 0, sizeof st);
+    st.tray_count = 4;
+    const char *types[4] = {"PLA", "PETG", "", "PLA"};
+    for (int i = 0; i < 4; i++) { st.trays[i].unit = 0; st.trays[i].slot = i; snprintf(st.trays[i].type, sizeof st.trays[i].type, "%s", types[i]); }
+    paddy_library_parse(lj, strlen(lj), &lib);
+    paddy_start_t s;
+    paddy_start_init(&s, 1, &lib, &st);
+    CHECK(s.use_ams && s.ams[0] == 0 && s.ams[1] == 1 && s.level && s.flow && s.vibration && !s.timelapse); /* PLA to slot 1, PETG to slot 2 */
+    paddy_start_init(&s, 0, &lib, &st);
+    CHECK(s.ams[0] == 0);
+    paddy_body_check(body, sizeof body, &s, &lib);
+    CHECK(strstr(body, "\"name\":\"Cable clip set.gcode.3mf\"") && strstr(body, "\"plate\":1") && strstr(body, "\"ams\":[0]") && strstr(body, "\"bedLeveling\":true") && !strstr(body, "force"));
+    s.plate = 1;
+    paddy_body_start(body, sizeof body, &s, &lib, true);
+    CHECK(strstr(body, "\"plate\":2") && strstr(body, "\"force\":true"));
+    s.use_ams = false;
+    paddy_body_start(body, sizeof body, &s, &lib, false);
+    CHECK(strstr(body, "\"useAms\":false") && strstr(body, "\"ams\":[]") && strstr(body, "\"force\":false"));
+    st.tray_count = 0; /* no AMS at all: the spool holder */
+    paddy_start_init(&s, 0, &lib, &st);
+    CHECK(!s.use_ams);
+    paddy_body_pstart(body, sizeof body, "cache/a b.3mf", true, 3);
+    CHECK(strstr(body, "\"source\":\"printer\"") && strstr(body, "\"ams\":[3]") && strstr(body, "cache/a b.3mf"));
+    paddy_body_pstart(body, sizeof body, "x.3mf", false, 0); CHECK(strstr(body, "\"useAms\":false") && strstr(body, "\"ams\":[]"));
+    paddy_pfile_t pf[PADDY_PF_MAX];
+    const char *pj = "[{\"name\":\"Benchy.gcode.3mf\",\"path\":\"Benchy.gcode.3mf\",\"size\":3145728},{\"name\":\"b.3mf\",\"path\":\"cache/b.3mf\",\"size\":10}]";
+    CHECK(paddy_pfiles_parse(pj, strlen(pj), pf, PADDY_PF_MAX) == 2 && !strcmp(pf[1].path, "cache/b.3mf") && pf[0].size == 3145728);
+    CHECK(paddy_pfiles_parse("[]", 2, pf, PADDY_PF_MAX) == 0 && paddy_pfiles_parse("{}", 2, pf, PADDY_PF_MAX) == -1);
+
+    paddy_check_t ck;
+    const char *kj = "{\"problems\":[\"Slot 2 is empty. Load PETG or pick another slot.\"],\"warnings\":[\"Color 1 needs PLA but slot 1 holds PETG.\",\"b\",\"c\",\"d\"]}";
+    CHECK(paddy_check_parse(kj, strlen(kj), &ck) && !ck.ok && ck.problems == 1 && ck.warnings == 3 && !strcmp(ck.warning[1], "b"));
+    CHECK(paddy_check_parse("{\"problems\":[],\"warnings\":[]}", 29, &ck) && ck.ok && !ck.problems && !ck.warnings);
+    CHECK(!paddy_check_parse("[1]", 3, &ck));
+
+    /* objects */
+    paddy_objects_t ob;
+    const char *oj = "{\"found\":true,\"name\":\"Cable clip set.gcode.3mf\",\"plate\":1,\"imageW\":512,\"imageH\":384,\"objects\":["
+                     "{\"id\":301,\"name\":\"Clip A\",\"skipped\":false,\"bbox\":[60,90,150,170]},{\"id\":302,\"name\":\"Clip B\",\"skipped\":true,\"bbox\":[200,90,290,170]},{\"id\":303,\"name\":\"No box\",\"skipped\":false}]}";
+    CHECK(paddy_objects_parse(oj, strlen(oj), &ob) && ob.found && ob.count == 3 && ob.objs[0].has_box && ob.objs[0].box[2] == 150 && ob.objs[1].skipped && !ob.objs[2].has_box && ob.image_w == 512);
+    bool sel[PADDY_OBJ_MAX] = {false};
+    sel[0] = true;
+    CHECK(!paddy_skip_would_stop_all(&ob, sel));
+    sel[2] = true;
+    CHECK(paddy_skip_would_stop_all(&ob, sel));
+    int ids[2] = {301, 303};
+    paddy_body_skip(body, sizeof body, ids, 2); CHECK(!strcmp(body, "{\"ids\":[301,303]}"));
+    paddy_body_skip(body, sizeof body, ids, 0); CHECK(!strcmp(body, "{\"ids\":[]}"));
+    const char *nf = "{\"found\":false,\"name\":\"\",\"plate\":0,\"imageW\":0,\"imageH\":0,\"objects\":null}";
+    CHECK(paddy_objects_parse(nf, strlen(nf), &ob) && !ob.found && ob.count == 0 && ob.image_w == 512);
+    CHECK(paddy_objects_parse("{}", 2, &ob) && !ob.found);
+    CHECK(!paddy_objects_parse("[", 1, &ob));
+
+    /* timelapse */
+    paddy_tl_t tl[PADDY_TL_MAX];
+    const char *tj = "[{\"id\":\"20261205-010203_Benchy\",\"name\":\"Benchy\",\"when\":\"20261205-010203\",\"frames\":14,\"live\":false},{\"id\":\"x\",\"name\":\"Live one\",\"frames\":3,\"live\":true}]";
+    CHECK(paddy_tl_parse(tj, strlen(tj), tl, PADDY_TL_MAX) == 2 && tl[0].frames == 14 && tl[1].live && !strcmp(tl[0].name, "Benchy"));
+    CHECK(paddy_tl_parse("null", 4, tl, PADDY_TL_MAX) == 0 && paddy_tl_parse("[]", 2, tl, PADDY_TL_MAX) == 0 && paddy_tl_parse("{}", 2, tl, PADDY_TL_MAX) == -1);
+
+    /* screens that want to join, and the signed-in list */
+    paddy_pending_t pd[PADDY_PEND_MAX];
+    const char *dj = "[{\"id\":\"0123456789abcdef\",\"code\":\"4729\",\"name\":\"iPhone\",\"ip\":\"192.0.2.44\",\"age\":12}]";
+    CHECK(paddy_pending_parse(dj, strlen(dj), pd, PADDY_PEND_MAX) == 1 && !strcmp(pd[0].code, "4729") && !strcmp(pd[0].name, "iPhone") && !strcmp(pd[0].ip, "192.0.2.44"));
+    CHECK(paddy_pending_parse("null", 4, pd, PADDY_PEND_MAX) == 0 && paddy_pending_parse("[]", 2, pd, PADDY_PEND_MAX) == 0 && paddy_pending_parse("x", 1, pd, PADDY_PEND_MAX) == -1);
+    paddy_dev_t dv[PADDY_DEV_MAX];
+    const char *vj = "[{\"id\":\"d1\",\"name\":\"Tab5\",\"created\":\"2026-12-05T01:00:00Z\",\"lastSeen\":\"2026-12-05T01:02:03Z\",\"role\":\"control\",\"current\":true},"
+                     "{\"id\":\"d2\",\"name\":\"Mac\",\"lastSeen\":\"2026-12-04T01:02:03Z\",\"role\":\"view\",\"current\":false}]";
+    CHECK(paddy_devices_parse(vj, strlen(vj), dv, PADDY_DEV_MAX) == 2 && dv[0].current && !dv[0].view && dv[1].view && dv[0].last_seen > dv[1].last_seen && dv[1].last_seen > 0);
+    CHECK(paddy_devices_parse("null", 4, dv, PADDY_DEV_MAX) == 0 && paddy_devices_parse("{}", 2, dv, PADDY_DEV_MAX) == -1);
+    paddy_body_decide(body, sizeof body, "0123", false); CHECK(!strcmp(body, "{\"id\":\"0123\",\"role\":\"control\"}"));
+    paddy_body_decide(body, sizeof body, "0123", true); CHECK(!strcmp(body, "{\"id\":\"0123\",\"role\":\"view\"}"));
+    paddy_body_role(body, sizeof body, "d2", true); CHECK(!strcmp(body, "{\"id\":\"d2\",\"role\":\"view\"}"));
+    paddy_body_person_pin(body, sizeof body, "a1b2", "2468"); CHECK(!strcmp(body, "{\"id\":\"a1b2\",\"pin\":\"2468\"}"));
+
+    /* damaged input never crashes any of the parsers */
+    static const char *bad[] = {"", "{", "[", "{\"items\":[{\"id\":", "[{\"name\":\"x\",\"plates\":[{\"filaments\":[{", "null", "\"s\"", "[1,2,3]", "{\"a\":{\"b\":{\"c\":{\"d\":{\"e\":{\"f\":{\"g\":{\"h\":{\"i\":{\"j\":{\"k\":{\"l\":{\"m\":1}}}}}}}}}}}}}"};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        size_t l = strlen(bad[i]);
+        paddy_server_parse(bad[i], l, &sv); paddy_costs_parse(bad[i], l, &c); paddy_queue_parse(bad[i], l, &q);
+        paddy_library_parse(bad[i], l, &lib); paddy_check_parse(bad[i], l, &ck); paddy_objects_parse(bad[i], l, &ob);
+        paddy_tl_parse(bad[i], l, tl, PADDY_TL_MAX); paddy_pending_parse(bad[i], l, pd, PADDY_PEND_MAX);
+        paddy_devices_parse(bad[i], l, dv, PADDY_DEV_MAX); paddy_pfiles_parse(bad[i], l, pf, PADDY_PF_MAX);
+    }
+}
+
 /* ======== later batches ======== */
 
 static void test_state_more(void) {
@@ -1209,6 +1386,7 @@ int main(void) {
     test_tone_table();
     test_door_and_firmware();
     test_saver();
+    test_features();
     test_state_more();
     test_session();
     test_units_clock();

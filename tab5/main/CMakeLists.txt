@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "main.c" "net.c" "camera.c" "sound.c" "c6_ota.c"
+    SRCS "main.c" "net.c" "api.c" "camera.c" "sound.c" "c6_ota.c"
     INCLUDE_DIRS "."
     EMBED_FILES "c6/network_adapter_esp32c6.bin"
     REQUIRES paddy_core paddy_ui

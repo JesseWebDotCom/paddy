@@ -493,6 +493,118 @@ paddy_al_op_t paddy_al_result(paddy_al_t *a, int http_status, const char *body, 
 /* The text for a wrong PIN and friends. 403 is a wrong person PIN (not a sign-in problem). */
 const char *paddy_al_status_text(int http_status, const char *body, char *out, size_t n);
 
+
+/* ======================================================================================================
+ * The features that were planned for the Tab5 and are built now (parity.json): the printer and server screen,
+ * costs and timelapse settings, the queue and its plate-clear question, the print library with a start sheet
+ * and its check, skipping objects, timelapse recordings, approving other screens, and testing or removing
+ * people. Each has its request, the parser for the answer, and the small rules the screens need. No sockets.
+ * ====================================================================================================== */
+
+/* ---------- which request is which (the number goes through paddy_ui's fetch and post callbacks) ---------- */
+enum {
+    PADDY_API_SERVER = 20, PADDY_API_COSTS_GET, PADDY_API_COSTS_SET,
+    PADDY_API_QUEUE, PADDY_API_QADD, PADDY_API_QREMOVE, PADDY_API_QSTART, PADDY_API_QDISMISS,
+    PADDY_API_LIBRARY, PADDY_API_LIBDELETE, PADDY_API_PFILES, PADDY_API_CHECK, PADDY_API_START,
+    PADDY_API_OBJECTS, PADDY_API_SKIP, PADDY_API_TLIST, PADDY_API_TDELETE,
+    PADDY_API_PENDING, PADDY_API_APPROVE, PADDY_API_DENY, PADDY_API_DEVICES, PADDY_API_ROLE, PADDY_API_DEVDEL,
+    PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_LAST
+};
+/* The HTTP method ("GET", "POST" or "DELETE") and path for a request. arg is added to the path for the ones that take
+ * one (a screen to remove). false for a number that is not one of the above. */
+bool paddy_api_route(int what, const char *arg, const char **method, char *path, size_t path_n);
+
+/* ---------- GET /api/server ---------- */
+typedef struct { bool loaded; char version[24]; int uptime; char url[64]; bool https; int devices; } paddy_server_t;
+bool paddy_server_parse(const char *json, size_t len, paddy_server_t *out);
+/* "5 min", "3 h 20 min", "2 days" */
+void paddy_uptime_text(char *out, size_t n, int seconds);
+
+/* ---------- GET and POST /api/settings ---------- */
+typedef struct { bool loaded; double price_kg, kwh, watts; char currency[6]; bool timelapse; } paddy_costs_t;
+bool paddy_costs_parse(const char *json, size_t len, paddy_costs_t *out);
+void paddy_body_costs(char *out, size_t n, const paddy_costs_t *c);
+/* One step of a stepper: field 0 filament price per kg (step 1), 1 power price per kWh (0.01), 2 watts (10). Never below 0. */
+void paddy_costs_step(paddy_costs_t *c, int field, int dir);
+/* "$0.46", or "Off" for 0 */
+void paddy_money_text(char *out, size_t n, const char *currency, double v);
+
+/* ---------- the file name shown to people ---------- */
+void paddy_title_text(const char *file, char *out, size_t n); /* "Benchy.gcode.3mf" -> "Benchy" */
+
+/* ---------- GET /api/queue ---------- */
+#define PADDY_QUEUE_MAX 8
+typedef struct { char id[16]; char name[64]; char by[24]; int64_t start_at; } paddy_qitem_t;
+typedef struct { bool loaded, awaiting_clear; paddy_qitem_t items[PADDY_QUEUE_MAX]; int count, total; } paddy_queue_t;
+bool paddy_queue_parse(const char *json, size_t len, paddy_queue_t *out);
+void paddy_body_id(char *out, size_t n, const char *id);                  /* {"id":"..."} */
+void paddy_body_qstart(char *out, size_t n, const char *id, bool force);  /* {"id":"...","force":false} */
+/* Should "Is the plate clear?" be asked now: the server says a print ended with files waiting, nobody has said "not yet" for
+ * this question, the screen is not view only, and the printer is idle or done or failed. */
+bool paddy_plate_question(const paddy_queue_t *q, bool dismissed, bool view_only, paddy_mode_t mode);
+/* The first item without a schedule, or the first item; -1 when the queue is empty. */
+int paddy_queue_next(const paddy_queue_t *q);
+
+/* ---------- GET /api/library, GET /api/printer-files ---------- */
+#define PADDY_LIB_MAX 12
+#define PADDY_PLATES_MAX 4
+#define PADDY_FIL_MAX 4
+#define PADDY_PF_MAX 9
+typedef struct { int id; char type[12]; char color[10]; double used_g; } paddy_fil_t;
+typedef struct { int index, seconds; double grams; bool has_gcode; paddy_fil_t fil[PADDY_FIL_MAX]; int fil_count; } paddy_plate_t;
+typedef struct { char name[64]; char error[72]; paddy_plate_t plates[PADDY_PLATES_MAX]; int plate_count; } paddy_file_t;
+typedef struct { bool loaded; paddy_file_t files[PADDY_LIB_MAX]; int count, total; } paddy_library_t;
+bool paddy_library_parse(const char *json, size_t len, paddy_library_t *out);
+typedef struct { char name[64]; char path[80]; int64_t size; } paddy_pfile_t;
+int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max); /* -1 when not a list */
+/* "57 min · 21 g" or "2 h 54 m · 53 g · 2 plates" for a library card. ratio and samples as paddy_minutes_left. */
+void paddy_file_line(const paddy_file_t *f, double ratio, int samples, char *out, size_t n);
+/* "$0.46 filament, $0.02 power" for a plate, or "" when both prices are off. */
+void paddy_cost_text(const paddy_costs_t *c, const paddy_plate_t *p, double ratio, int samples, char *out, size_t n);
+
+/* ---------- starting a print: the choices, the request, and the check ---------- */
+typedef struct {
+    int file, plate;         /* indexes into the library; plate is the position in file->plates */
+    bool use_ams;            /* false: the spool holder */
+    int ams[PADDY_FIL_MAX];  /* slot (unit * 4 + slot) for each color, in slicer order */
+    bool level, flow, vibration, timelapse;
+} paddy_start_t;
+/* Defaults for a file: bed leveling, flow and vibration calibration on, and each color matched to a slot that holds the
+ * same material, else the next loaded slot (as the web app does). */
+void paddy_start_init(paddy_start_t *s, int file, const paddy_library_t *lib, const paddy_state_t *st);
+void paddy_start_automap(paddy_start_t *s, const paddy_library_t *lib, const paddy_state_t *st);
+void paddy_body_check(char *out, size_t n, const paddy_start_t *s, const paddy_library_t *lib); /* POST /api/print/check */
+void paddy_body_start(char *out, size_t n, const paddy_start_t *s, const paddy_library_t *lib, bool force); /* POST /api/print/start and /api/queue/add use the same body without force */
+void paddy_body_pstart(char *out, size_t n, const char *path, bool use_ams, int slot); /* a file that is only on the printer */
+typedef struct { bool ok; char problem[3][140]; int problems; char warning[3][140]; int warnings; } paddy_check_t;
+bool paddy_check_parse(const char *json, size_t len, paddy_check_t *out);
+
+/* ---------- GET /api/print/objects, POST /api/print/skip ---------- */
+#define PADDY_OBJ_MAX 24
+typedef struct { int id; char name[28]; bool skipped, has_box; double box[4]; } paddy_obj_t;
+typedef struct { bool loaded, found; char name[64]; int plate, image_w, image_h; paddy_obj_t objs[PADDY_OBJ_MAX]; int count; } paddy_objects_t;
+bool paddy_objects_parse(const char *json, size_t len, paddy_objects_t *out);
+void paddy_body_skip(char *out, size_t n, const int *ids, int count);
+/* Skipping the last object that is still printing is refused by the server; the screen says so first. */
+bool paddy_skip_would_stop_all(const paddy_objects_t *o, const bool *selected);
+
+/* ---------- GET /api/timelapse ---------- */
+#define PADDY_TL_MAX 6
+typedef struct { char id[48]; char name[40]; char when[20]; int frames; bool live; } paddy_tl_t;
+int paddy_tl_parse(const char *json, size_t len, paddy_tl_t *out, int max); /* -1 when not a list */
+
+/* ---------- signed-in screens: GET /api/pair/pending, GET /api/devices ---------- */
+#define PADDY_PEND_MAX 4
+#define PADDY_DEV_MAX 8
+typedef struct { char id[48]; char name[32]; char code[8]; char ip[24]; } paddy_pending_t;
+typedef struct { char id[48]; char name[32]; bool view, current; int64_t last_seen; } paddy_dev_t;
+int paddy_pending_parse(const char *json, size_t len, paddy_pending_t *out, int max);
+int paddy_devices_parse(const char *json, size_t len, paddy_dev_t *out, int max);
+void paddy_body_decide(char *out, size_t n, const char *id, bool view_only); /* approve or deny: {"id":"...","role":"control"|"view"} */
+void paddy_body_role(char *out, size_t n, const char *id, bool view_only);
+/* POST /api/people/test and /api/people/remove: {"id":"...","pin":"..."} */
+void paddy_body_person_pin(char *out, size_t n, const char *id, const char *pin);
+
 #ifdef __cplusplus
 }
 #endif

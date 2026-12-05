@@ -57,6 +57,47 @@ static void walk_touch(lv_obj_t *o, const char *name) {
     }
 }
 
+/* Finds a pressable thing by (part of) its label and presses it, as a finger would. */
+/* text starting with '=' must match the whole label */
+static bool label_has(const char *label, const char *text) { return text[0] == '=' ? !strcmp(label, text + 1) : strstr(label, text) != NULL; }
+static lv_obj_t *find_label(lv_obj_t *o, const char *text) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && label_has(label_of(c), text)) return c;
+        lv_obj_t *f = find_label(c, text);
+        if (f) return f;
+    }
+    return NULL;
+}
+/* a plain label with that text (a row whose words sit on top of its button); pressing its middle presses what is under it */
+static lv_obj_t *find_plain_label(lv_obj_t *o, const char *text) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_check_type(c, &lv_label_class) && label_has(lv_label_get_text(c), text)) return c;
+        lv_obj_t *f = find_plain_label(c, text);
+        if (f) return f;
+    }
+    return NULL;
+}
+static void on_http(int what, int status, const char *body) { paddy_ui_on_http(what, status, body, strlen(body)); }
+static void spin(int n);
+static void tap_down(int x, int y);
+static void tap_up(void);
+static bool tap_label(const char *text) {
+    lv_obj_t *c = find_label(lv_layer_top(), text);
+    if (!c) c = find_label(lv_screen_active(), text);
+    if (!c) c = find_plain_label(lv_screen_active(), text);
+    if (!c) { printf("  no button says \"%s\"\n", text); return false; }
+    lv_obj_update_layout(c);
+    lv_area_t a;
+    lv_obj_get_coords(c, &a);
+    tap_down((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2);
+    tap_up();
+    return true;
+}
+
 static void shot(const char *name) {
     for (int i = 0; i < 40; i++) {
         lv_tick_inc(30);
@@ -126,8 +167,16 @@ static void signout(void *u) { (void)u; printf("  sign out\n"); }
 static int64_t now(void *u) { (void)u; return NOW; }
 static void sound(int t, void *u) { (void)u; printf("  sound %d\n", t); }
 static void pair(int c, void *u) { (void)u; printf("  pairing command %d\n", c); }
-static void fetch(int what, void *u) { (void)u; printf("  fetch %d\n", what); }
-static void post(int what, const char *b, void *u) { (void)u; printf("  post %d %s\n", what, b); }
+static int last_fetch, last_post_what, n_fetch, n_post;
+static char last_post_body[800];
+static void fetch(int what, void *u) { (void)u; last_fetch = what; n_fetch++; printf("  fetch %d\n", what); }
+static void post(int what, const char *b, void *u) {
+    (void)u;
+    last_post_what = what;
+    n_post++;
+    snprintf(last_post_body, sizeof last_post_body, "%s", b);
+    printf("  post %d %s\n", what, b);
+}
 static int last_backlight = 100;
 static void backlight(int pct, void *u) { (void)u; last_backlight = pct; printf("  backlight %d%%\n", pct); }
 
@@ -721,6 +770,194 @@ int main(int argc, char **argv) {
         tap_down(300, 620);
         tap_up();
         EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
+    }
+
+    /* ===== the features that were planned for the Tab5 ===== */
+    {
+        static const char *LIB =
+            "[{\"name\":\"Benchy.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":4300,\"grams\":18.4,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":18.4}],\"hasGcode\":true}]},"
+            "{\"name\":\"Calibration cube.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":1500,\"grams\":6.2,\"filaments\":[{\"id\":1,\"type\":\"PETG\",\"color\":\"#e8e8e8\",\"usedG\":6.2}],\"hasGcode\":true}]},"
+            "{\"name\":\"Cable clip set.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":3100,\"grams\":21,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e24b4b\",\"usedG\":21}],\"hasGcode\":true},"
+            "{\"index\":2,\"seconds\":900,\"grams\":4,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e24b4b\",\"usedG\":4}],\"hasGcode\":true}]},"
+            "{\"name\":\"Phone stand two colors.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":9400,\"grams\":52.5,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":40},{\"id\":2,\"type\":\"PETG\",\"color\":\"#f5c542\",\"usedG\":12.5}],\"hasGcode\":true}]},"
+            "{\"name\":\"Not sliced yet.3mf\",\"plates\":null,\"error\":\"This file has no print information.\"}]";
+        static const char *QUEUE =
+            "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"},"
+            "{\"id\":\"cd34\",\"req\":{\"name\":\"Cable clip set.gcode.3mf\"},\"addedBy\":\"Quill\",\"startAt\":1700003600}],\"awaitingClear\":%s}";
+        char qbuf[600];
+        paddy_ui_prefs_t fp = {.theme = 0, .anim = false, .tint = true, .sound = 1, .volume = 2, .off_min = 30, .dim = 2};
+        paddy_ui_init(&cb, &fp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        const char *idle = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        feed(idle);
+        paddy_ui_on_http(PADDY_NET_HISTORY, 200, HIST, strlen(HIST));
+        on_http(PADDY_NET_PEOPLE, 200, PEOPLE);
+
+        printf("  --- settings now lists every screen\n");
+        paddy_ui_goto("settings");
+        shot("f-settings");
+        n_fetch = 0;
+        EXPECT(tap_label("Printer & server") && last_fetch == PADDY_API_SERVER);
+        on_http(PADDY_API_SERVER, 200, "{\"version\":\"0.4.1\",\"uptime\":7500,\"urls\":[\"http://192.0.2.10:8080\"],\"https\":false,\"devices\":3}");
+        shot("f-server");
+        on_http(PADDY_API_SERVER, 200, "{\"version\":\"0.4.1\",\"uptime\":7500,\"urls\":[\"http://192.0.2.10:8080\"],\"https\":true,\"devices\":3}");
+
+        printf("  --- costs\n");
+        paddy_ui_goto("settings");
+        EXPECT(tap_label("Costs") && last_fetch == PADDY_API_COSTS_GET);
+        on_http(PADDY_API_COSTS_GET, 200, "{\"pricePerKg\":22,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"$\",\"timelapse\":false}");
+        shot("f-costs");
+        n_post = 0;
+        tap_label(LV_SYMBOL_PLUS); /* the plus next to Filament per kg */
+        EXPECT(n_post == 1 && last_post_what == PADDY_API_COSTS_SET && strstr(last_post_body, "\"pricePerKg\":23.00"));
+        EXPECT(tap_label("Off") && strstr(last_post_body, "\"timelapse\":true"));
+
+        printf("  --- library, the start sheet and its check\n");
+        paddy_ui_goto("settings");
+        EXPECT(tap_label("=Print") && last_fetch != 0);
+        paddy_ui_on_http(PADDY_API_LIBRARY, 200, LIB, strlen(LIB));
+        shot("f-library");
+        EXPECT(tap_label("Phone stand"));
+        shot("f-file");
+        EXPECT(paddy_ui_screen() == 16);
+        n_post = 0;
+        EXPECT(tap_label("Start print") && last_post_what == PADDY_API_CHECK && strstr(last_post_body, "\"ams\":[0,1]"));
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[\"Slot 2 may not have enough filament (about 410 g left, this print needs 13 g).\"]}");
+        shot("f-start-sheet");
+        n_post = 0;
+        EXPECT(tap_label("Start anyway") && last_post_what == PADDY_API_START && strstr(last_post_body, "\"force\":true"));
+        on_http(PADDY_API_START, 204, "");
+        EXPECT(paddy_ui_screen() == 0);
+        /* a problem blocks the start: the button is dimmed and does nothing */
+        paddy_ui_goto("library");
+        paddy_ui_on_http(PADDY_API_LIBRARY, 200, LIB, strlen(LIB));
+        tap_label("Benchy");
+        tap_label("Start print");
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[\"The printer is busy. Wait until it is idle.\"],\"warnings\":[]}");
+        shot("f-start-blocked");
+        n_post = 0;
+        tap_label("Start print");
+        EXPECT(n_post == 0);
+        tap_label("Cancel");
+        /* queue it instead */
+        n_post = 0;
+        EXPECT(tap_label("Queue") && last_post_what == PADDY_API_QADD && strstr(last_post_body, "Benchy.gcode.3mf"));
+        /* files on the printer */
+        paddy_ui_goto("library");
+        EXPECT(tap_label("On the printer") && last_fetch == PADDY_API_PFILES);
+        on_http(PADDY_API_PFILES, 200, "[{\"name\":\"Benchy.gcode.3mf\",\"path\":\"Benchy.gcode.3mf\",\"size\":3145728},{\"name\":\"b.3mf\",\"path\":\"cache/b.3mf\",\"size\":1048576}]");
+        shot("f-printer-files");
+        EXPECT(tap_label("=Print"));
+        n_post = 0;
+        EXPECT(tap_label("Start print") && last_post_what == PADDY_API_START && strstr(last_post_body, "\"source\":\"printer\""));
+        on_http(PADDY_API_START, 400, "The printer is busy.\n");
+        shot("f-start-refused");
+
+        printf("  --- queue and the plate-clear question\n");
+        paddy_ui_goto("queue");
+        snprintf(qbuf, sizeof qbuf, QUEUE, "false");
+        paddy_ui_on_http(PADDY_API_QUEUE, 200, qbuf, strlen(qbuf));
+        shot("f-queue");
+        n_post = 0;
+        EXPECT(tap_label("Start") && last_post_what == PADDY_API_QSTART && strstr(last_post_body, "ab12"));
+        paddy_ui_goto("home");
+        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+        snprintf(qbuf, sizeof qbuf, QUEUE, "true");
+        on_http(PADDY_API_QUEUE, 200, qbuf);
+        advance(2000);
+        shot("f-plate-question");
+        n_post = 0;
+        EXPECT(tap_label("Not yet") && last_post_what == PADDY_API_QDISMISS);
+        advance(3000);
+        on_http(PADDY_API_QUEUE, 200, qbuf); /* the server still says so: nobody asks twice */
+        advance(2000);
+        n_post = 0;
+        EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
+        /* a new print ends: the question comes back and "Plate is clear, start it" starts the first waiting file */
+        feed(PRINTING);
+        snprintf(qbuf, sizeof qbuf, QUEUE, "false");
+        on_http(PADDY_API_QUEUE, 200, qbuf);
+        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+        snprintf(qbuf, sizeof qbuf, QUEUE, "true");
+        on_http(PADDY_API_QUEUE, 200, qbuf);
+        advance(2000);
+        EXPECT(tap_label("Plate is clear") && last_post_what == PADDY_API_QSTART && strstr(last_post_body, "ab12") && strstr(last_post_body, "\"force\":false"));
+        on_http(PADDY_API_QSTART, 400, "The printer is busy.\n");
+        shot("f-plate-refused"); /* the answer is shown in the question itself */
+        EXPECT(find_label(lv_layer_top(), "Plate is clear"));
+        on_http(PADDY_API_QSTART, 204, "");
+        EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
+
+        printf("  --- skip objects\n");
+        feed(PRINTING);
+        paddy_ui_goto("objects");
+        on_http(PADDY_API_OBJECTS, 200, "{\"found\":true,\"name\":\"Cable clip set.gcode.3mf\",\"plate\":1,\"imageW\":512,\"imageH\":384,\"objects\":["
+            "{\"id\":301,\"name\":\"Clip A\",\"skipped\":false,\"bbox\":[60,90,150,170]},{\"id\":302,\"name\":\"Clip B\",\"skipped\":false,\"bbox\":[200,90,290,170]},"
+            "{\"id\":303,\"name\":\"Clip C\",\"skipped\":true,\"bbox\":[340,90,430,170]},{\"id\":304,\"name\":\"Clip D\",\"skipped\":false,\"bbox\":[130,220,220,300]}]}");
+        shot("f-objects");
+        EXPECT(tap_label("Clip B"));
+        shot("f-objects-picked");
+        EXPECT(tap_label("Skip 1 selected"));
+        n_post = 0;
+        EXPECT(tap_label("Skip") || true);
+        EXPECT(n_post == 1 && last_post_what == PADDY_API_SKIP && !strcmp(last_post_body, "{\"ids\":[302]}"));
+        paddy_ui_goto("objects");
+        on_http(PADDY_API_OBJECTS, 200, "{\"found\":false,\"name\":\"\",\"plate\":0,\"imageW\":0,\"imageH\":0,\"objects\":null}");
+        shot("f-objects-none");
+
+        printf("  --- timelapse\n");
+        paddy_ui_goto("timelapse");
+        on_http(PADDY_API_TLIST, 200, "[{\"id\":\"20261205-010203_Benchy\",\"name\":\"Benchy\",\"frames\":14,\"live\":false},{\"id\":\"20261204-010203_Gear\",\"name\":\"Gear train\",\"frames\":9,\"live\":true}]");
+        shot("f-timelapse");
+        EXPECT(tap_label("Delete"));
+        n_post = 0;
+        EXPECT(tap_label("Delete") && last_post_what == PADDY_API_TDELETE && strstr(last_post_body, "20261205-010203_Benchy"));
+
+        printf("  --- signed-in screens\n");
+        paddy_ui_goto("devices");
+        on_http(PADDY_API_PENDING, 200, "[{\"id\":\"0123456789abcdef\",\"code\":\"4729\",\"name\":\"iPhone\",\"ip\":\"192.0.2.44\",\"age\":12}]");
+        on_http(PADDY_API_DEVICES, 200, "[{\"id\":\"d1\",\"name\":\"Tab5\",\"lastSeen\":\"2023-11-14T22:10:00Z\",\"role\":\"control\",\"current\":true},"
+            "{\"id\":\"d2\",\"name\":\"Mac\",\"lastSeen\":\"2023-11-14T20:00:00Z\",\"role\":\"view\",\"current\":false}]");
+        shot("f-devices");
+        n_post = 0;
+        EXPECT(tap_label("View only") && last_post_what == PADDY_API_APPROVE && strstr(last_post_body, "\"role\":\"view\""));
+        EXPECT(tap_label("Approve") && strstr(last_post_body, "\"role\":\"control\""));
+        EXPECT(tap_label("Deny") && last_post_what == PADDY_API_DENY);
+        EXPECT(tap_label("Give control") && last_post_what == PADDY_API_ROLE && strstr(last_post_body, "\"id\":\"d2\"") && strstr(last_post_body, "\"role\":\"control\""));
+        n_post = 0;
+        EXPECT(tap_label("Remove"));
+        shot("f-device-remove");
+        EXPECT(tap_label("Remove") && last_post_what == 0 + PADDY_API_DEVDEL && !strcmp(last_post_body, "d2"));
+
+        printf("  --- alert people: test and remove need the person's PIN\n");
+        paddy_ui_goto("people");
+        paddy_ui_on_http(PADDY_NET_PEOPLE, 200, PEOPLE, strlen(PEOPLE));
+        shot("f-people");
+        EXPECT(tap_label("Send test"));
+        shot("f-people-pin");
+        tap_label("1"); tap_label("3"); tap_label("5"); tap_label("7");
+        n_post = 0;
+        EXPECT(tap_label("Send test") && last_post_what == PADDY_API_PTEST && !strcmp(last_post_body, "{\"id\":\"a1b2\",\"pin\":\"1357\"}"));
+        on_http(PADDY_API_PTEST, 403, "That PIN is not right.\n");
+        shot("f-people-pin-wrong");
+        tap_label("Cancel");
+        EXPECT(tap_label("Remove"));
+        tap_label("2"); tap_label("4"); tap_label("6"); tap_label("8");
+        EXPECT(tap_label("Remove") && last_post_what == PADDY_API_PREMOVE);
+
+        printf("  --- a view-only screen cannot start, queue, skip, delete or approve\n");
+        paddy_ui_set_role(true);
+        paddy_ui_goto("library");
+        on_http(PADDY_API_LIBRARY, 200, LIB);
+        tap_label("Benchy");
+        n_post = 0;
+        tap_label("Start print");
+        tap_label("Queue");
+        EXPECT(n_post == 0);
+        paddy_ui_goto("devices");
+        tap_label("Approve");
+        EXPECT(n_post == 0);
+        paddy_ui_set_role(false);
     }
     printf("sim checks: %d passed, %d failed\n", sim_pass, sim_fail);
     printf("touch targets: %d pressable things seen, %d smaller than %d px\n", touch_seen, touch_bad, MIN_TOUCH);

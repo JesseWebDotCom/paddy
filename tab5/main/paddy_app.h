@@ -46,6 +46,10 @@ int64_t net_server_now(void);
 bool net_snapshot(paddy_addr_t *addr, char *token, size_t token_n);
 bool net_link_live(void);
 
+/* api.c: the requests for the screens added after the first firmware (paddy_core's PADDY_API_* numbers) */
+void api_start(void);
+void api_request(int what, const char *body);
+
 /* camera.c */
 void camera_prepare(void);
 void camera_start(void);

@@ -4,6 +4,7 @@
 #include "paddy_help.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* ---------- constants from TAB5.md ---------- */
@@ -68,13 +69,14 @@ static const lv_font_t *F(int px) {
 /* ---------- state ---------- */
 
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
-       S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS, S_COUNT };
+       S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
+       S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_HELP, A_HELPLIST };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -922,28 +924,43 @@ static void build_controls(lv_obj_t *r) {
     if (!chg) disable(ap);
 }
 
+static void saver_wake_for_event(void);
+static void go(int s);
+static void build_alert(void);
+#include "paddy_features.inc"
+
 static void build_settings(lv_obj_t *r) {
     btn(r, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(r, "Settings", 46, P.text, 0, 44, 1280, LV_TEXT_ALIGN_CENTER);
     help_btn(r, 1148, 24);
     if (G.view) view_tag(r, 1148 - 24 - 170, 24 + 21, 170);
-    /* two columns, five rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
-    static const struct { const char *sym, *name; int s; } rows[12] = {
+    /* three columns, six rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
+    static const struct { const char *sym, *name; int s; } rows[18] = {
         {LV_SYMBOL_SETTINGS, "Printer controls", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
-        {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},           {LV_SYMBOL_FILE, "History", S_HISTORY},
-        {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},             {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},
-        {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},                {LV_SYMBOL_TINT, "Clean screen", S_COUNT},
+        {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},           {LV_SYMBOL_DIRECTORY, "Print", S_LIBRARY},
+        {LV_SYMBOL_LIST, "Queue", S_QUEUE},                   {LV_SYMBOL_VIDEO, "Timelapse", S_TIMELAPSE},
+        {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},
+        {LV_SYMBOL_BELL, "Alert people", S_PEOPLE},           {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},
+        {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},                {LV_SYMBOL_DOWNLOAD, "Costs", S_COSTS},
         {LV_SYMBOL_EYE_OPEN, "Display", S_DISPLAY},           {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},
-        {LV_SYMBOL_WIFI, "Printer & network", S_NETWORK},   {"?", "Help", S_COUNT + 1}};
-    int w = (1192 - 24) / 2;
-    for (int i = 0; i < 12; i++) {
-        int x = PADX + (i % 2) * (w + 24), y = 128 + (i / 2) * 96;
-        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 88, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
-        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 88, NULL, 0, K_ICON, A_CLEAN, 0, 0);
-        else btn(r, x, y, w, 88, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
-        lab(r, rows[i].sym, 36, P.dim, x + 26, y + 22, 56, LV_TEXT_ALIGN_LEFT);
-        lab(r, rows[i].name, 34, P.text, x + 90, y + 24, w - 150, LV_TEXT_ALIGN_LEFT);
-        lab(r, LV_SYMBOL_RIGHT, 30, P.dim, x + w - 56, y + 26, 40, LV_TEXT_ALIGN_LEFT);
+        {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},      {LV_SYMBOL_OK, "Signed-in screens", S_DEVICES},
+        {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1}};
+    int w = (1192 - 2 * 16) / 3;
+    for (int i = 0; i < 18; i++) {
+        int x = PADX + (i % 3) * (w + 16), y = 126 + (i / 3) * 93;
+        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 84, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
+        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 84, NULL, 0, K_ICON, A_CLEAN, 0, 0);
+        else btn(r, x, y, w, 84, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
+        lab(r, rows[i].sym, 32, P.dim, x + 20, y + 24, 50, LV_TEXT_ALIGN_LEFT);
+        lab(r, rows[i].name, 30, P.text, x + 72, y + 24, w - 96, LV_TEXT_ALIGN_LEFT);
+        if (rows[i].s == S_NETWORK && G.st.firmware_new[0]) { /* a newer printer firmware is waiting */
+            lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
+            (void)dd;
+        }
+        if (rows[i].s == S_DEVICES && FT.pend_n > 0) {
+            lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
+            (void)dd;
+        }
     }
 }
 
@@ -1073,26 +1090,6 @@ static void build_sounds(lv_obj_t *r) {
 static void kv(lv_obj_t *c, int i, const char *k, const char *v, lv_color_t vc) {
     lab(c, k, 32, P.dim, 28, 18 + i * 66, 400, LV_TEXT_ALIGN_LEFT);
     lab(c, v, 32, vc, 428, 18 + i * 66, 740, LV_TEXT_ALIGN_RIGHT);
-}
-
-static void build_network(lv_obj_t *r) {
-    top_sub(r, "Printer & network", false);
-    lv_obj_t *c = card(r, PADX, 132, 1192, 5 * 66 + 30);
-    char nm[96];
-    if (G.st.name[0] && strcmp(G.st.name, G.st.model) != 0) snprintf(nm, sizeof nm, "%s (%s)", G.st.name, G.st.model);
-    else snprintf(nm, sizeof nm, "%s", G.st.name[0] ? G.st.name : "-");
-    kv(c, 0, "Printer", nm, P.text);
-    kv(c, 1, "Status", online_ok() ? "Connected" : "Not connected", online_ok() ? P.ok : P.err);
-    if (G.st.firmware_new[0]) { /* a newer printer firmware is available: say which, in the warning color */
-        char fw[80];
-        snprintf(fw, sizeof fw, "%s  (update %s)", G.st.firmware[0] ? G.st.firmware : "-", G.st.firmware_new);
-        kv(c, 2, "Firmware", fw, P.warn);
-    } else kv(c, 2, "Firmware", G.st.firmware[0] ? G.st.firmware : "-", P.text);
-    kv(c, 3, "Printer Wi-Fi signal", G.st.wifi[0] ? G.st.wifi : "-", P.text);
-    kv(c, 4, "This server", G.server_label[0] ? G.server_label : "-", P.text);
-    int y = 132 + 5 * 66 + 30 + 28;
-    btn(r, PADX, y, 580, 96, "Change Wi-Fi or server", 32, K_NORM, A_SETUP, 0, 0);
-    btn(r, PADX + 580 + 32, y, 580, 96, "Sign out this screen", 32, K_DNG, A_ASK, C_SIGNOUT, 0);
 }
 
 /* ---------- Move and extrude ---------- */
@@ -1288,7 +1285,7 @@ static void build_page(void) {
     case S_FILAMENTS: build_filaments(r); break;
     case S_SETTINGS: build_settings(r); break;
     case S_DISPLAY: build_display(r); break;
-    case S_NETWORK: build_network(r); break;
+    case S_NETWORK: feat_build_network(r); break;
     case S_MOVE: build_move(r); break;
     case S_HISTORY: build_history(r); break;
     case S_MAINT: build_maint(r); break;
@@ -1296,6 +1293,14 @@ static void build_page(void) {
     case S_ACTIVITY: build_activity(r); break;
     case S_SOUNDS: build_sounds(r); break;
     case S_PHOTOS: build_photos(r); break;
+    case S_LIBRARY: feat_build_library(r); break;
+    case S_FILE: feat_build_file(r); break;
+    case S_QUEUE: feat_build_queue(r); break;
+    case S_OBJECTS: feat_build_objects(r); break;
+    case S_TIMELAPSE: feat_build_timelapse(r); break;
+    case S_COSTS: feat_build_costs(r); break;
+    case S_DEVICES: feat_build_devices(r); break;
+    case S_PEOPLE: feat_build_people(r); break;
     default: build_home(r); break;
     }
 }
@@ -1347,6 +1352,7 @@ static void build_sheet(void) {
         return;
     }
     lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
+    if (G.sheet == SH_FEAT) { feat_build_sheet(l); return; }
     lv_obj_t *card_ = box(l, 160, 150, 960, 420, P.card, 32);
     const char *t, *b;
     char buf[240];
@@ -1818,7 +1824,7 @@ static void render(bool force) {
     uint32_t fk = full_key();
     bool full_changed = force || !G.built_full || fk != G.key_full;
     uint32_t rk = root_key();
-    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0));
+    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + FT.sheet_rev * 131);
     if (force || !G.built_root || rk != G.key_root) {
         G.key_root = rk;
         rebuild_root();
@@ -2070,6 +2076,7 @@ static void tick_cb(lv_timer_t *t) {
         }
         return;
     }
+    feat_tick();
     bool blocked = G.show != PADDY_SHOW_NORMAL || G.setup || G.screen == S_CAMERA || G.sheet != SH_NONE || G.al.step != PADDY_AL_CLOSED || G.photo_open;
     int stage = (int)paddy_idle_stage(G.pf.idle_min, G.pf.off_min, lv_display_get_inactive_time(NULL), blocked && !G.idle.saver, saver_keep_dim());
     if (G.idle.saver) {
@@ -2361,6 +2368,7 @@ static void go(int s) {
         G.audit_state = 1;
         if (G.cb.fetch) G.cb.fetch(PADDY_NET_AUDIT, G.cb.user);
     }
+    if (s >= S_LIBRARY || s == S_NETWORK) f_refresh_lists(s);
     if (s == S_PHOTOS) {
         G.snap_state = 1;
         if (G.cb.fetch) G.cb.fetch(PADDY_NET_SNAPS, G.cb.user);
@@ -2409,7 +2417,8 @@ static void help_init(void) {
 /* The lesson for the screen in front: the printer state on the front page, the screen name elsewhere. */
 static void help_open_here(void) {
     static const char *const names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
-                                               "move", "history", "maint", "notices", "activity", "sounds", "photos"};
+                                               "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue", "objects",
+                                         "timelapse", "costs", "devices", "people"};
     static const char *const modes[] = {"idle", "heating", "printing", "paused", "done", "lowfil", "runout", "failed"};
     const char *key = "default";
     if (G.show == PADDY_SHOW_ENTER_PIN) key = G.use_pin ? "pin" : "pair";
@@ -2457,6 +2466,7 @@ static void act(int a, int v, int k) {
     case A_STOPASK: G.sheet = SH_STOP; break;
     case A_RESUME: post("resume", NULL, 0, 0); return;
     case A_DISMISS: G.dismissed = true; break;
+    case A_F: feat_act(v, k); break;
     case A_DONE: G.screen = S_HOME; G.sp = 0; G.dismissed = false; G.end_ack = end_key(); derive_view(); break;
     case A_SLOT: G.v.sel_tray = v; break;
     case A_STEP: {
@@ -2825,6 +2835,7 @@ void paddy_ui_notice(const char *msg, bool bad) {
 
 void paddy_ui_on_http(int what, int status, const char *body, size_t len) {
     char toast[100];
+    if (what >= PADDY_API_SERVER && what < PADDY_API_LAST) { feat_http(what, status, body, len); return; }
     switch (what) {
     case PADDY_NET_HISTORY:
         if (status == 200 && paddy_hist_parse(body, len, &G.hist)) G.hist_state = 2;
@@ -2948,7 +2959,8 @@ void paddy_ui_set_server_label(const char *text) {
 
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
-                                         "move", "history", "maint", "notices", "activity", "sounds", "photos"};
+                                         "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
+                                         "objects", "timelapse", "costs", "devices", "people"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {

@@ -375,3 +375,18 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .fd>.col{overflow-y:auto;min-height:0;max-height:100%}
 .objlist{overflow-y:auto;min-height:0;max-height:100%}
 .alert .btn.sm{height:72px}
+
+/* tight pages: a lot of settings on one screen */
+.tight .card{padding:10px 22px}
+.tight .btn.sm{height:76px;font-size:30px;padding:0 22px}
+.tight .tg{transform:none}
+.slots.many .nm{font-size:28px;overflow-wrap:anywhere}.slots.many .slot{padding:14px 10px}.slots.many .lbl{font-size:24px}
+.offl h3{line-height:1.2;padding-bottom:6px}
+/* phone and tablet portrait: the stage is scaled down, so controls get taller to stay thumb size */
+.pt .tight .btn.sm{height:92px;padding:0 20px}
+.pt .ibtn.sm{width:92px;height:92px}
+.pt .alert .btn.sm{height:96px}
+.pt .objlist .btn{height:96px!important}
+.tg::after{content:"";position:absolute;inset:-18px -10px}
+.pt .objrow{flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important}
+.pt .objrow .objlist{max-height:none;flex:1}

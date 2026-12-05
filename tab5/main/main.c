@@ -91,8 +91,16 @@ static void ui_signout(void *u) { (void)u; net_request_signout(); }
 static int64_t ui_now(void *u) { (void)u; return net_server_now(); }
 static void ui_sound(int tone, void *u) { (void)u; sound_play(tone); }
 static void ui_pair(int cmd, void *u) { (void)u; net_pair_command(cmd); }
-static void ui_fetch(int what, void *u) { (void)u; net_fetch(what); }
-static void ui_post(int what, const char *body, void *u) { (void)u; net_post(what, body); }
+static void ui_fetch(int what, void *u) {
+    (void)u;
+    if (what >= PADDY_API_SERVER && what < PADDY_API_LAST) api_request(what, "");
+    else net_fetch(what);
+}
+static void ui_post(int what, const char *body, void *u) {
+    (void)u;
+    if (what >= PADDY_API_SERVER && what < PADDY_API_LAST) api_request(what, body);
+    else net_post(what, body);
+}
 static void ui_backlight(int pct, void *u) { (void)u; bsp_display_brightness_set(pct); } /* the idle screen dims it, a touch restores it */
 
 void app_main(void) {
@@ -135,6 +143,7 @@ void app_main(void) {
     sound_set_volume(cfg.volume);
     sound_set_quiet(cfg.quiet_on != 0, cfg.quiet_from, cfg.quiet_to, cfg.tz_min);
     camera_start();
+    api_start();
     net_start(&cfg);
     ESP_LOGI(TAG, "Paddy started, free heap %u, free PSRAM %u", (unsigned)esp_get_free_heap_size(),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));

@@ -73,7 +73,7 @@
         "/api/devices",
         "/api/devices/role"
       ],
-      "tab5": "planned"
+      "tab5": "built"
     },
     {
       "id": "alert-prompt",
@@ -94,7 +94,7 @@
         "/api/people/remove",
         "/api/people/test"
       ],
-      "tab5": "planned"
+      "tab5": "built"
     },
     {
       "id": "web-push",
@@ -108,31 +108,27 @@
     },
     {
       "id": "library",
-      "title": "Print library, upload, start a print, files on the printer",
+      "title": "Print library, start a print with its check sheet, files on the printer",
       "routes": [
         "/api/library",
         "/api/library/delete",
-        "/api/library/thumb",
-        "/api/library/upload",
         "/api/printer-files",
         "/api/print/check",
         "/api/print/start"
       ],
-      "tab5": "planned"
+      "tab5": "built"
     },
     {
       "id": "queue",
-      "title": "Queue, schedule, and the plate-clear question",
+      "title": "Queue and the plate-clear question (asked first, before anything starts)",
       "routes": [
         "/api/queue",
         "/api/queue/add",
         "/api/queue/dismiss",
         "/api/queue/remove",
-        "/api/queue/schedule",
         "/api/queue/start"
       ],
-      "tab5": "planned",
-      "note": "Build the plate-clear question first: a wall screen is the right place to answer it."
+      "tab5": "built"
     },
     {
       "id": "skip-objects",
@@ -141,18 +137,16 @@
         "/api/print/objects",
         "/api/print/skip"
       ],
-      "tab5": "planned"
+      "tab5": "built"
     },
     {
       "id": "timelapse",
-      "title": "Timelapse recordings",
+      "title": "Timelapse recordings: list and delete",
       "routes": [
         "/api/timelapse",
-        "/api/timelapse/delete",
-        "/api/timelapse/play",
-        "/api/timelapse/thumb"
+        "/api/timelapse/delete"
       ],
-      "tab5": "planned"
+      "tab5": "built"
     },
     {
       "id": "settings",
@@ -160,7 +154,7 @@
       "routes": [
         "/api/settings"
       ],
-      "tab5": "planned"
+      "tab5": "built"
     },
     {
       "id": "server-info",
@@ -168,7 +162,7 @@
       "routes": [
         "/api/server"
       ],
-      "tab5": "planned"
+      "tab5": "built"
     },
     {
       "id": "tones",
@@ -195,6 +189,43 @@
       "title": "Failed print screen with the printer's error and a Dismiss that sticks",
       "routes": [],
       "tab5": "built"
+    },
+    {
+      "id": "library-upload",
+      "title": "Upload a sliced file to the library",
+      "routes": [
+        "/api/library/upload"
+      ],
+      "tab5": "never",
+      "why": "The Tab5 has no files of its own to upload. Upload from a web browser (or Bambu Studio); the file then shows on the Tab5."
+    },
+    {
+      "id": "library-pictures",
+      "title": "Plate preview pictures in the library",
+      "routes": [
+        "/api/library/thumb"
+      ],
+      "tab5": "planned",
+      "note": "The previews are PNG files and the Tab5 build does not decode PNG yet. The library and the start sheet show the filament colors instead."
+    },
+    {
+      "id": "queue-schedule",
+      "title": "Schedule a queued print for a time",
+      "routes": [
+        "/api/queue/schedule"
+      ],
+      "tab5": "planned",
+      "note": "Needs a time picker and the plate-is-clear confirmation. The Tab5 can still start any queued print by hand."
+    },
+    {
+      "id": "timelapse-play",
+      "title": "Play a timelapse",
+      "routes": [
+        "/api/timelapse/play",
+        "/api/timelapse/thumb"
+      ],
+      "tab5": "planned",
+      "note": "Playback is a Motion JPEG stream; the Tab5 shows the list and can delete a recording."
     }
   ],
   "internalRoutes": {
