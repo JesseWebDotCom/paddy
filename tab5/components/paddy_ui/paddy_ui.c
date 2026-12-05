@@ -1195,6 +1195,12 @@ static void build_history(lv_obj_t *r) {
     if (h->total_prints) snprintf(t, sizeof t, "%d%%", h->success_pct);
     else snprintf(t, sizeof t, "-");
     stat_card(r, PADX + 2 * (w + 16), w, "Succeeded", t);
+    char wk[24], mo[24], line[120];
+    paddy_hours_text(wk, sizeof wk, h->week_hours);
+    paddy_hours_text(mo, sizeof mo, h->month_hours);
+    snprintf(line, sizeof line, "Last 7 days: %d %s, %s   |   Last 30 days: %d %s, %s", h->week_prints, h->week_prints == 1 ? "print" : "prints", wk,
+             h->month_prints, h->month_prints == 1 ? "print" : "prints", mo);
+    lab(r, line, 26, P.dim, PADX + 8, 262, 1180, LV_TEXT_ALIGN_LEFT);
     if (h->print_count == 0) {
         lab(r, "No prints yet. Finished prints show up here.", 32, P.dim, PADX + 8, 320, 1150, LV_TEXT_ALIGN_LEFT);
         return;
@@ -1225,12 +1231,6 @@ static void build_maint(lv_obj_t *r) {
         int y = 124 + i * 100;
         lv_obj_t *c = card(r, PADX, y, 1192, 90);
         lab(c, m->name, 32, P.text, 26, 6, 800, LV_TEXT_ALIGN_LEFT);
-    char wk[24], mo[24], line[120];
-    paddy_hours_text(wk, sizeof wk, h->week_hours);
-    paddy_hours_text(mo, sizeof mo, h->month_hours);
-    snprintf(line, sizeof line, "Last 7 days: %d %s, %s   |   Last 30 days: %d %s, %s", h->week_prints, h->week_prints == 1 ? "print" : "prints", wk,
-             h->month_prints, h->month_prints == 1 ? "print" : "prints", mo);
-    lab(r, line, 26, P.dim, PADX + 8, 262, 1180, LV_TEXT_ALIGN_LEFT);
         lv_color_t col = m->due ? P.err : m->soon ? P.warn : P.acc;
         lv_obj_t *bar = box(c, 26, 48, 600, 12, lv_color_mix(hx(0x808080), P.card, 90), 6);
         box(bar, 0, 0, 600 * paddy_maint_pct(m) / 100, 12, col, 6);
