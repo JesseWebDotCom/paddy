@@ -243,7 +243,7 @@ function saverScr(){
  return `<div class="scr saver" style="align-items:center;justify-content:center"><div class="sclock">${hm}<small>${ap}</small></div><div class="sline">${line}</div>${bar}<div class="sname">${esc(S.name)}</div></div>`}
 function loginScr(){
  if(S.join)return joinScr();
- const dots=Array.from({length:Math.max(6,S.pin.length)},(_,i)=>`<i class="${i<S.pin.length?'on':''}"></i>`).join('');
+ const dots=Array.from({length:Math.max(6,S.pin.length)},(_,i)=>`<i class="${i<S.pin.length?'on':i===S.pin.length?'cur':''}"></i>`).join('');
  const keys=[1,2,3,4,5,6,7,8,9].map(n=>`<button class="btn" data-act="pin" data-v="${n}">${n}</button>`).join('')+`<button class="btn" data-act="pinx">${ic('left',40)}</button><button class="btn" data-act="pin" data-v="0">0</button><button class="btn pri" data-act="pingo" ${S.pin.length<6?'disabled':''}>${ic('check',40)}</button>`;
  return `<div class="scr" style="align-items:center;justify-content:center"><div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Enter your PIN</div><div class="dim" style="font-size:30px;margin-top:8px">The PIN you were shown when Paddy first started.</div><div class="pdots">${dots}</div><div class="pinerr">${esc(S.pinErr)}</div><button class="btn out" style="margin-top:6px" data-act="askjoin">Ask a signed-in screen</button></div><div class="pad">${keys}</div></div></div>`}
 function notices(){return `<div class="scr">${sub('Printer notices')}<div class="list">${S.alerts.map(a=>`<div class="li" style="height:auto;min-height:92px;padding:14px 26px;gap:18px;align-items:flex-start"><span style="color:var(--warn);margin-top:4px">${ic('warn',40)}</span><div class="grow"><div style="font-size:32px;line-height:1.3">${esc(a.text)}</div><div class="lbl">Code ${esc(a.code)}</div></div></div>`).join('')||'<div class="lbl">No notices.</div>'}</div></div>`}
@@ -361,6 +361,7 @@ function startSheets(s){
  return null}
 function nextAt(h,m){const d=new Date();d.setHours(h,m,0,0);if(d.getTime()<Date.now()+60000)d.setDate(d.getDate()+1);return d.getTime()}
 function autoMap(){const f=S.fs;if(!f||!S.lib)return;const item=S.lib.find(x=>x.name===f.name);if(!item||!item.plates)return;const plate=item.plates.find(p=>p.index===f.plate)||item.plates[0];const used=new Set();f.ams=plate.filaments.map(fl=>{let k=AMS.findIndex((t,i)=>!used.has(i)&&String(t.t).toLowerCase()===String(fl.type).toLowerCase());if(k<0)k=AMS.findIndex((t,i)=>!used.has(i)&&t.t!=='Empty');if(k<0)k=0;used.add(k);return k});f.useAms=AMS.length>0}
+const formOk=(f,needName)=>{f=f||{};if(needName&&!(String(f.name||'').trim()&&/^[0-9]{4,8}$/.test(f.pin||'')))return false;if(f.type==='webhook'&&!/^https?:\/\/\S+/.test(f.target||''))return false;return true};
 function alertSheet(){
  const a=S.al,err=a.err?`<div class="alerr">${esc(a.err)}</div>`:'';
  const wrap=(h,body,btns)=>`<div class="ovl"><div class="sheet wide">${h}${body}${err}<div class="row" style="gap:18px;margin-top:20px;flex-wrap:nowrap">${btns}</div></div></div>`;
@@ -371,12 +372,12 @@ function alertSheet(){
  switch(a.step){
   case 'ask':return wrap(`<h3>${ic('bell',44)} ${esc(S.job)} started</h3>`,`<p>Want alerts about this print? You will hear when it finishes or has a problem.</p>`,b('No thanks','no','')+b('Yes, alert me','pick','pri'));
   case 'pick':return wrap(`<h3>Who should get alerts?</h3>`,`<div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px">${S.people.map(p=>`<button class="btn" data-act="al" data-v="who" data-k="${p.id}">${esc(p.name)}</button>`).join('')}<button class="btn out" data-act="al" data-v="new">${ic('plus',34)}Someone new</button></div>`,b(a.intent==='print'?'No thanks':'Close',a.intent==='print'?'no':'cancel'));
-  case 'pin':{const dots=Array.from({length:Math.max(4,(a.pin||'').length)},(_,i)=>`<i class="${i<(a.pin||'').length?'on':''}"></i>`).join('');
+  case 'pin':{const dots=Array.from({length:Math.max(4,(a.pin||'').length)},(_,i)=>`<i class="${i<(a.pin||'').length?'on':i===(a.pin||'').length?'cur':''}"></i>`).join('');
    const label={subscribe:'Alert me',test:'Send test',remove:'Remove',addway:'Continue'}[a.next]||'Continue';
    const keys=[1,2,3,4,5,6,7,8,9,0].map(n=>`<button class="btn" data-act="al" data-v="d" data-k="${n}">${n}</button>`).join('')+`<button class="btn" data-act="al" data-v="del">${ic('left',36)}</button>`;
    return wrap(`<h3>${esc(a.person.name)}, enter your PIN</h3>`,`<div class="pdots" style="margin:10px 0 14px">${dots}</div><div class="padh">${keys}</div>${a.next==='subscribe'?`<div class="row" style="margin-top:14px"><button class="btn sm ${a.always?'sel':''}" data-act="al" data-v="always">Every print</button><button class="btn sm ${a.mile?'sel':''}" data-act="al" data-v="mile" style="margin-left:12px">Also first layer and almost done</button></div>`:''}`,b('Back','back')+b(label,'go','pri','',(a.pin||'').length<4?'disabled':''))}
-  case 'new':return wrap(`<h3>Someone new</h3>`,`<div class="col" style="gap:12px;margin-top:6px"><input class="fld" data-f="name" placeholder="Name" maxlength="24" value="${esc(f.name||'')}" autocomplete="off"><input class="fld" data-f="pin" placeholder="Choose a PIN (4 to 8 digits)" type="password" inputmode="numeric" maxlength="8" value="${esc(f.pin||'')}" autocomplete="off"><div class="lbl">How should we reach you?</div>${seg3(f.type||'ntfy',[['push','This device'],['ntfy','ntfy app'],['webhook','Web address'],['none','Later']])}${urlBox}</div>`,b('Cancel','cancel')+b('Create','mk','pri'));
-  case 'method':return wrap(`<h3>${esc(a.person.name)}, how should we reach you?</h3>`,`<div class="col" style="gap:12px;margin-top:6px">${seg3(f.type||'ntfy',[['push','This device'],['ntfy','ntfy app'],['webhook','Web address']])}${urlBox}</div>`,b('Skip','done')+b('Add','addm','pri'));
+  case 'new':return wrap(`<h3>Someone new</h3>`,`<div class="col" style="gap:12px;margin-top:6px"><input class="fld" data-f="name" placeholder="Name" maxlength="24" value="${esc(f.name||'')}" autocomplete="off"><input class="fld" data-f="pin" placeholder="Choose a PIN (4 to 8 digits)" type="password" inputmode="numeric" maxlength="8" value="${esc(f.pin||'')}" autocomplete="off"><div class="lbl">How should we reach you?</div>${seg3(f.type||'ntfy',[['push','This device'],['ntfy','ntfy app'],['webhook','Web address'],['none','Later']])}${urlBox}</div>`,b('Cancel','cancel')+b('Create','mk','pri','',formOk(f,true)?'':'disabled'));
+  case 'method':return wrap(`<h3>${esc(a.person.name)}, how should we reach you?</h3>`,`<div class="col" style="gap:12px;margin-top:6px">${seg3(f.type||'ntfy',[['push','This device'],['ntfy','ntfy app'],['webhook','Web address']])}${urlBox}</div>`,b('Skip','done')+b('Add','addm','pri','',formOk(f,false)?'':'disabled'));
   case 'made':{const m=a.made,t=m&&m.type==='ntfy'?alTopic(m.target):null;
    const link=t?'ntfy://'+t.host+'/'+t.topic:'';
    const body=a.pushErr?`<p>${esc(a.pushErr)}</p><p class="dim" style="font-size:26px">You can try again later with Add way.</p>`:t?`<div class="row" style="gap:22px;flex-wrap:nowrap;align-items:center"><div class="qr">${typeof qrSvg==='function'?qrSvg(link,200):''}</div><div class="grow" style="min-width:0"><p>Scan this with your phone, or open the free <b>ntfy</b> app, tap +, and type this topic:</p><div class="topic">${esc(t.topic)}</div><p class="dim" style="font-size:24px">${t.host!=='ntfy.sh'?'Server: '+esc(t.host)+'. ':''}Keep it private.</p></div></div>`:m&&m.type==='push'?`<p>Alerts will pop up on this device, even when Paddy is closed.</p>`:m?`<p>Alerts will be sent to your web address.</p>`:`<p>You will hear tones on screens. Add phone alerts any time in Settings, Alert people.</p>`;
@@ -408,6 +409,8 @@ function render(){
  st.innerHTML=html;
  const sk=[S.screen,S.mode,S.sheet,S.authed,S.conn,S.srv,S.problem,S.saver].join('|');
  if(sk!==lastSk){lastSk=sk;st.querySelector('.scr,.cam')?.classList.add('enter');st.querySelector('.sheet')?.classList.add('pop');st.querySelector('.offl')?.classList.add('enter')}
+
+ if(S.sheet==='alerts'){const fld=st.querySelector('.fld');if(fld&&document.activeElement!==fld)try{fld.focus({preventScroll:true})}catch(e){}}
  st.querySelectorAll('.arc').forEach(a=>setTimeout(()=>{a.style.strokeDashoffset=a.dataset.off},40));shownPct=S.pct;
  const ph=st.querySelector('[data-cam]');
  if(ph&&S.cam){camEl.style.borderRadius='';ph.replaceWith(camEl);if(!camEl.getAttribute('src'))camEl.src='/api/camera?'+Date.now()}
@@ -531,7 +534,7 @@ document.addEventListener('pointerdown',()=>{S.lastTouch=Date.now();if(S.saver){
 setInterval(()=>{if(S.authed&&!S.saver&&S.idleMin>0&&S.screen!=='camera'&&!S.sheet&&Date.now()-S.lastTouch>S.idleMin*60000){S.saver=true;render()}else if(S.saver)render()},10000);
 document.addEventListener('pointerdown',()=>audio(),{once:true});
 document.addEventListener('click',e=>{if(swallow){swallow=false;return}if(S.clean>Date.now())return;const a=e.target.closest('[data-act]');if(a&&!a.hasAttribute('data-hold')){play('tap');act(a.dataset.act,a.dataset.v,a.dataset.k)}});
-document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.f&&S.al){S.al.form=S.al.form||{};S.al.form[e.target.dataset.f]=e.target.value;return}if('fan' in e.target.dataset){S.draftTouched=true;S.draft.f=+e.target.value;const l=document.querySelector('[data-fl]');if(l)l.textContent=e.target.value+'%'}});
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.f&&S.al){S.al.form=S.al.form||{};S.al.form[e.target.dataset.f]=e.target.value;const mk=document.querySelector('[data-act=al][data-v=mk]');if(mk)mk.disabled=!formOk(S.al.form,true);const ad=document.querySelector('[data-act=al][data-v=addm]');if(ad)ad.disabled=!formOk(S.al.form,false);return}if('fan' in e.target.dataset){S.draftTouched=true;S.draft.f=+e.target.value;const l=document.querySelector('[data-fl]');if(l)l.textContent=e.target.value+'%'}});
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))dragging=true});
 document.addEventListener('pointerup',()=>{if(dragging){dragging=false;render()}});
 let hold=null;

@@ -116,7 +116,7 @@ static struct {
     lv_obj_t *pin_dots[12];
     int pin_dot_n;
     lv_obj_t *pin_err_l, *found_btn, *status_l;
-    lv_obj_t *ta_ssid, *ta_pass, *ta_srv;
+    lv_obj_t *ta_ssid, *ta_pass, *ta_srv, *save_btn;
     lv_obj_t *hold_bar;
     uint32_t hold_t0;
     lv_timer_t *hold_timer, *clock_timer;
@@ -262,6 +262,8 @@ static lv_obj_t *btn(lv_obj_t *p, int x, int y, int w, int h, const char *text, 
         lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(o, lv_color_mix(hx(0x000000), bg, 40), LV_STATE_PRESSED);
     }
+    /* a disabled button is greyed out and cannot be pressed */
+    lv_obj_set_style_opa(o, LV_OPA_30, LV_STATE_DISABLED);
     if (text && text[0]) {
         lv_obj_t *l = lv_label_create(o);
         lv_label_set_text(l, text);
@@ -1474,6 +1476,24 @@ static lv_obj_t *field(lv_obj_t *l, const char *name, int y, const char *init, b
     return ta;
 }
 
+static bool ta_filled(lv_obj_t *ta) {
+    const char *t = ta ? lv_textarea_get_text(ta) : "";
+    while (*t == ' ') t++;
+    return *t != 0;
+}
+
+/* "Save and connect" stays greyed out until all three boxes have something in them. */
+static void setup_check(void) {
+    if (!G.save_btn || !G.ta_ssid || !G.ta_pass || !G.ta_srv) return;
+    if (ta_filled(G.ta_ssid) && ta_filled(G.ta_pass) && ta_filled(G.ta_srv)) lv_obj_remove_state(G.save_btn, LV_STATE_DISABLED);
+    else lv_obj_add_state(G.save_btn, LV_STATE_DISABLED);
+}
+
+static void setup_changed_cb(lv_event_t *e) {
+    (void)e;
+    setup_check();
+}
+
 static void build_setup(lv_obj_t *l) {
     lv_obj_set_style_bg_color(l, P.bg, 0);
     lab(l, G.first_boot ? "Set up Paddy" : "Wi-Fi and server", 48, P.text, PADX, 10, 900, LV_TEXT_ALIGN_LEFT);
@@ -1489,7 +1509,11 @@ static void build_setup(lv_obj_t *l) {
     G.ta_pass = field(l, "Wi-Fi password", 204, "", true, kb);
     G.ta_srv = field(l, "Server address (for example 192.0.2.10:8080)", 300, G.setup_server, false, kb);
     focus_ta(kb, G.ta_ssid);
-    btn(l, 920, 150, 316, 92, "Save and connect", 32, K_PRI, A_SETUPSAVE, 0, 0);
+    G.save_btn = btn(l, 920, 150, 316, 92, "Save and connect", 32, K_PRI, A_SETUPSAVE, 0, 0);
+    lv_obj_add_event_cb(G.ta_ssid, setup_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(G.ta_pass, setup_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(G.ta_srv, setup_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    setup_check();
     G.found_btn = btn(l, 920, 256, 316, 92, "Use found server", 30, K_NORM, A_USEFOUND, 0, 0);
     if (!G.found[0]) lv_obj_add_flag(G.found_btn, LV_OBJ_FLAG_HIDDEN);
     if (!G.first_boot) btn(l, 920, 362, 316, 56, "Cancel", 30, K_OUT, A_SETUPCANCEL, 0, 0);
@@ -1621,7 +1645,7 @@ static void render(bool force) {
         G.off_sub = NULL;
         G.pin_dot_n = 0;
         G.pin_err_l = G.found_btn = G.status_l = NULL;
-        G.ta_ssid = G.ta_pass = G.ta_srv = NULL;
+        G.ta_ssid = G.ta_pass = G.ta_srv = G.save_btn = NULL;
         use_pool(POOL_FULL);
         if (!G.setup && G.show != PADDY_SHOW_SERVER_OFFLINE && G.show != PADDY_SHOW_WRONG_CODE &&
             G.show != PADDY_SHOW_PRINTER_OFFLINE && G.show != PADDY_SHOW_ENTER_PIN) {
@@ -2241,7 +2265,10 @@ static void act(int a, int v, int k) {
     case A_SETUP: G.setup = true; G.first_boot = false; break;
     case A_SETUPCANCEL: G.setup = false; break;
     case A_USEFOUND:
-        if (G.ta_srv) lv_textarea_set_text(G.ta_srv, G.found);
+        if (G.ta_srv) {
+            lv_textarea_set_text(G.ta_srv, G.found);
+            setup_check();
+        }
         return;
     case A_SETUPSAVE:
         if (G.cb.save_setup && G.ta_ssid && G.ta_pass && G.ta_srv)
@@ -2259,6 +2286,7 @@ static void act(int a, int v, int k) {
 }
 
 static void on_click(lv_event_t *e) {
+    if (lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_DISABLED)) return;
     ab_t *a = lv_event_get_user_data(e);
     if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) {
         /* the fan slider */
