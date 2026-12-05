@@ -537,13 +537,16 @@ void paddy_title_text(const char *file, char *out, size_t n); /* "Benchy.gcode.3
 /* ---------- GET /api/queue ---------- */
 #define PADDY_QUEUE_MAX 8
 typedef struct { char id[16]; char name[64]; char by[24]; int64_t start_at; } paddy_qitem_t;
-typedef struct { bool loaded, awaiting_clear; paddy_qitem_t items[PADDY_QUEUE_MAX]; int count, total; } paddy_queue_t;
+typedef struct { bool loaded, awaiting_clear, printer_free; paddy_qitem_t items[PADDY_QUEUE_MAX]; int count, total; } paddy_queue_t;
 bool paddy_queue_parse(const char *json, size_t len, paddy_queue_t *out);
 void paddy_body_id(char *out, size_t n, const char *id);                  /* {"id":"..."} */
 void paddy_body_qstart(char *out, size_t n, const char *id, bool force);  /* {"id":"...","force":false} */
 /* Should "Is the plate clear?" be asked now: the server says a print ended with files waiting, nobody has said "not yet" for
  * this question, the screen is not view only, and the printer is idle or done or failed. */
-bool paddy_plate_question(const paddy_queue_t *q, bool dismissed, bool view_only, paddy_mode_t mode);
+/* The plate question is asked only while the printer is online and free (idle, done or failed). The "holds" form
+ * ignores "not yet": an open question closes itself the moment it stops holding. */
+bool paddy_plate_question(const paddy_queue_t *q, bool dismissed, bool view_only, paddy_mode_t mode, bool online);
+bool paddy_plate_question_holds(const paddy_queue_t *q, bool view_only, paddy_mode_t mode, bool online);
 /* The first item without a schedule, or the first item; -1 when the queue is empty. */
 int paddy_queue_next(const paddy_queue_t *q);
 

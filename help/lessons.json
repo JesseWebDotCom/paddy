@@ -403,7 +403,7 @@
    {"title": "Ready or not", "text": "Ready means on and connected. Not ready yet means something needs you first.", "scene": "traffic"},
    {"title": "The checks", "text": "Each card checks one thing. A yellow card needs a fix. Tap it to see how.", "scene": "checks"},
    {"title": "The big button", "text": "It names the next step. It changes with what the printer needs.", "scene": "start"},
-   {"title": "Light and settings", "text": "The light button turns the chamber light on. The gear opens Settings.", "scene": "settingsS"}
+   {"title": "Light and settings", "text": "The bulb is lit when the chamber light is on. Tap it to switch. The gear opens Settings.", "scene": "settingsS"}
   ]},
   {"id": "s-printing", "title": "While it prints", "blurb": "Ring, time, layers, heat", "cards": [
    {"title": "The ring", "text": "The ring shows how much of the print is done. The number is the percent.", "scene": "ring"},
@@ -514,7 +514,7 @@
   {"id": "s-camera", "title": "Live camera", "blurb": "Watch inside the printer", "cards": [
    {"title": "The live camera", "text": "This shows the inside of the printer right now.", "scene": "camera"},
    {"title": "Hide the buttons", "text": "Tap the picture to hide or show the buttons.", "scene": "camera"},
-   {"title": "The light", "text": "The light button turns on the chamber light, so you can see better.", "scene": "bulb"},
+   {"title": "The light", "text": "Tap the bulb to turn the chamber light on or off. A lit bulb means the light is on.", "scene": "bulb"},
    {"title": "Many can watch", "text": "Several screens can watch at once. It does not slow the print.", "scene": "camera"}
   ]},
   {"id": "s-details", "title": "Print details", "blurb": "The print in numbers", "cards": [

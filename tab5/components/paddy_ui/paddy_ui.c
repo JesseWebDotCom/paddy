@@ -311,6 +311,48 @@ static lv_obj_t *btn(lv_obj_t *p, int x, int y, int w, int h, const char *text, 
     return o;
 }
 
+static void disable(lv_obj_t *o);
+
+/* The chamber light as a bulb icon: filled with a warm glow when on, an outline when off. No text; the shape and the
+ * glow say it. Drawn from shapes so it needs no icon font. */
+static void bulb_icon(lv_obj_t *btn_o, int w, int h, bool on) {
+    lv_color_t warm = hx(0xffd23f), edge = hx(0xffb300);
+    int cx = w / 2, top = h / 2 - 34;
+    lv_obj_t *g = box(btn_o, cx - 22, top, 44, 44, on ? warm : P.card, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_border_width(g, on ? 3 : 4, 0);
+    lv_obj_set_style_border_color(g, on ? edge : P.dim, 0);
+    if (!on) lv_obj_set_style_bg_opa(g, LV_OPA_TRANSP, 0);
+    if (on) {
+        lv_obj_set_style_shadow_width(g, 36, 0);
+        lv_obj_set_style_shadow_spread(g, 6, 0);
+        lv_obj_set_style_shadow_color(g, warm, 0);
+        lv_obj_set_style_shadow_opa(g, LV_OPA_70, 0);
+    }
+    lv_obj_t *neck = box(btn_o, cx - 14, top + 38, 28, 14, on ? warm : P.card, 6);
+    lv_obj_set_style_border_width(neck, on ? 3 : 4, 0);
+    lv_obj_set_style_border_color(neck, on ? edge : P.dim, 0);
+    if (!on) lv_obj_set_style_bg_opa(neck, LV_OPA_TRANSP, 0);
+    box(btn_o, cx - 12, top + 58, 24, 5, on ? edge : P.dim, 3);
+    if (on) { /* a few rays */
+        box(btn_o, cx - 2, top - 14, 4, 10, warm, 2);
+        box(btn_o, cx - 40, top + 18, 10, 4, warm, 2);
+        box(btn_o, cx + 30, top + 18, 10, 4, warm, 2);
+    }
+}
+
+static lv_obj_t *light_btn(lv_obj_t *p, int x, int y, int w, int h) {
+    bool on = G.st.light;
+    lv_obj_t *o = btn(p, x, y, w, h, "", 28, K_ICON, A_LIGHT, 0, 0);
+    if (on) {
+        lv_obj_set_style_bg_color(o, hx(0x3d3008), 0);
+        lv_obj_set_style_border_width(o, 3, 0);
+        lv_obj_set_style_border_color(o, hx(0xffb300), 0);
+    }
+    bulb_icon(o, w, h, on);
+    if (G.view) disable(o);
+    return o;
+}
+
 static void disable(lv_obj_t *o) {
     lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_opa(o, LV_OPA_40, 0);
@@ -474,8 +516,8 @@ static void top_home(lv_obj_t *p) {
         lv_obj_t *nb = btn(p, 704, 24 + 4, 150, 80, t, 24, K_NORM, A_GO, S_NOTICES, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
     }
-    /* The chamber light: one tap toggles it, the label and the fill say whether it is on. */
-    cbtn(p, 1036 - 24 - 150, 24, 150, 88, G.st.light ? "Light on" : "Light off", 28, G.st.light ? K_SEL : K_ICON, A_LIGHT, 0, 0);
+    /* The chamber light: one tap toggles it; the bulb is lit when the light is on and an outline when off. */
+    light_btn(p, 1036 - 24 - 88, 24, 88, 88);
     btn(p, 1036, 24, 88, 88, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
     help_btn(p, 1148, 24); /* the ? is always the last button at the right, on every screen */
 }
@@ -868,7 +910,7 @@ static void build_camera(lv_obj_t *r) {
     btn(g, 6, 4, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_BACK, 0, 0);
     lab(g, "Live camera", 40, hx(0xffffff), 112, 22, 500, LV_TEXT_ALIGN_LEFT);
     status_dot(g, 1192 - 112 - 112 - 190, 30, 30);
-    cbtn(r, 1280 - PADX - 88 - 24 - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_NORM, A_LIGHT, 0, 0);
+    light_btn(r, 1280 - PADX - 88 - 24 - 88, 24, 88, 88);
     help_btn(r, 1148, 24);
     bool run = G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_RUNOUT;
     lv_obj_t *b = glass(r, PADX, 720 - 24 - 112, 1192, 112);

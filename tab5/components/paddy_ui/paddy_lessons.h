@@ -1216,7 +1216,7 @@ static const help_card_t HL_s_ready[] = {
     {"Ready or not", "Ready means on and connected. Not ready yet means something needs you first.", 92},
     {"The checks", "Each card checks one thing. A yellow card needs a fix. Tap it to see how.", 91},
     {"The big button", "It names the next step. It changes with what the printer needs.", 11},
-    {"Light and settings", "The light button turns the chamber light on. The gear opens Settings.", 52},
+    {"Light and settings", "The bulb is lit when the chamber light is on. Tap it to switch. The gear opens Settings.", 52},
 };
 static const help_card_t HL_s_printing[] = {
     {"The ring", "The ring shows how much of the print is done. The number is the percent.", 61},
@@ -1327,7 +1327,7 @@ static const help_card_t HL_s_timelapse[] = {
 static const help_card_t HL_s_camera[] = {
     {"The live camera", "This shows the inside of the printer right now.", 18},
     {"Hide the buttons", "Tap the picture to hide or show the buttons.", 18},
-    {"The light", "The light button turns on the chamber light, so you can see better.", 90},
+    {"The light", "Tap the bulb to turn the chamber light on or off. A lit bulb means the light is on.", 90},
     {"Many can watch", "Several screens can watch at once. It does not slow the print.", 18},
 };
 static const help_card_t HL_s_details[] = {

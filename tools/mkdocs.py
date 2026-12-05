@@ -518,7 +518,7 @@ P['using-paddy'] = ('Using Paddy', """
 <ul>
 <li>The ring shows how far along the print is. Next to it are the job name and the time left.</li>
 <li>Tap the camera picture for the live camera. Tap a temperature for the controls.</li>
-<li>The bulb turns the printer's light on or off. The gear opens settings.</li>
+<li>The bulb turns the printer's light on or off. It is lit when the light is on. The gear opens settings.</li>
 <li><b>Pause</b> and <b>Stop</b> are on the left. <b>Details</b> is on the right, far from Stop.</li>
 </ul>
 <h2>Help for beginners</h2>

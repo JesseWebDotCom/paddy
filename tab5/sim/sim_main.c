@@ -871,6 +871,14 @@ int main(int argc, char **argv) {
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":false}"));
             shot(i == 0 ? "light-on-printing" : i == 1 ? "light-on-idle" : "light-on-paused");
         }
+        feed(edit(PRINTING, "\"light\":false", "\"light\":true"));
+        paddy_ui_goto("camera");
+        spin(20);
+        shot("light-on-camera");
+        feed(PRINTING);
+        spin(20);
+        shot("light-off-camera");
+        paddy_ui_goto("home");
     }
 
     /* ===== burn-in care: the saver stages, the roaming clock, and a touch that only wakes ===== */
@@ -1085,11 +1093,48 @@ int main(int argc, char **argv) {
         on_http(PADDY_API_QUEUE, 200, qbuf);
         advance(2000);
         EXPECT(tap_label("Plate is clear") && last_post_what == PADDY_API_QSTART && strstr(last_post_body, "ab12") && strstr(last_post_body, "\"force\":false"));
-        on_http(PADDY_API_QSTART, 400, "The printer is busy.\n");
-        shot("f-plate-refused"); /* the answer is shown in the question itself */
+        on_http(PADDY_API_QSTART, 500, "The upload to the printer failed.\n");
+        shot("f-plate-refused"); /* another failure is shown in the question itself */
         EXPECT(find_label(lv_layer_top(), "Plate is clear"));
         on_http(PADDY_API_QSTART, 204, "");
         EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
+
+        /* the question only lives while the printer is free: every other state takes it away by itself */
+        {
+            static const char *busy_phase[] = {"printing", "prepare", "paused"};
+            for (int k = 0; k < 3; k++) {
+                feed(PRINTING);
+                snprintf(qbuf, sizeof qbuf, QUEUE, "false");
+                on_http(PADDY_API_QUEUE, 200, qbuf);
+                feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+                snprintf(qbuf, sizeof qbuf, QUEUE, "true");
+                on_http(PADDY_API_QUEUE, 200, qbuf);
+                advance(2000);
+                EXPECT(find_label(lv_layer_top(), "Plate is clear"));
+                char rep[64];
+                snprintf(rep, sizeof rep, "\"phase\":\"%s\"", busy_phase[k]);
+                feed(edit(PRINTING, "\"phase\":\"printing\"", rep));
+                advance(2000);
+                printf("    plate question closes when the printer is %s\n", busy_phase[k]);
+                EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
+                advance(3000); /* and does not come back while it is busy, even if the server's old answer says so */
+                EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
+            }
+            /* the server says the printer is not free (a print began another way) */
+            feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+            on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1}}],\"awaitingClear\":true,\"printerFree\":false}");
+            advance(2000);
+            EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
+            /* a race: the question is up, the click lands on a printer that just began a print */
+            snprintf(qbuf, sizeof qbuf, QUEUE, "true");
+            on_http(PADDY_API_QUEUE, 200, qbuf);
+            advance(2000);
+            EXPECT(tap_label("Plate is clear") && last_post_what == PADDY_API_QSTART);
+            on_http(PADDY_API_QSTART, 409, "The printer is busy. Wait until it is idle.\n");
+            EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
+            advance(3000);
+            EXPECT(!find_label(lv_layer_top(), "Plate is clear")); /* it does not nag again until a print ends */
+        }
 
         printf("  --- skip objects\n");
         feed(PRINTING);

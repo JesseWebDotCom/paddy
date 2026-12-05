@@ -1989,6 +1989,7 @@ static bool qitem(js_t *j, int i, void *ctx) {
 static bool queue_key(const char *k, js_t *j, void *ctx) {
     paddy_queue_t *q = ctx;
     if (!strcmp(k, "awaitingClear")) return js_bool(j, &q->awaiting_clear);
+    if (!strcmp(k, "printerFree")) return js_bool(j, &q->printer_free);
     if (!strcmp(k, "items")) return js_array(j, qitem, q);
     return false;
 }
@@ -1996,6 +1997,7 @@ static bool queue_key(const char *k, js_t *j, void *ctx) {
 bool paddy_queue_parse(const char *json, size_t len, paddy_queue_t *out) {
     static paddy_queue_t q;
     memset(&q, 0, sizeof q);
+    q.printer_free = true; /* an older server does not say; the mode decides then */
     js_t j = {json, json + len, 0};
     if (!js_object(&j, queue_key, &q)) return false;
     q.loaded = true;
@@ -2015,9 +2017,13 @@ void paddy_body_qstart(char *out, size_t n, const char *id, bool force) {
     snprintf(out, n, "{\"id\":\"%s\",\"force\":%s}", i, force ? "true" : "false");
 }
 
-bool paddy_plate_question(const paddy_queue_t *q, bool dismissed, bool view_only, paddy_mode_t mode) {
-    if (!q || !q->loaded || !q->awaiting_clear || q->count < 1 || dismissed || view_only) return false;
+bool paddy_plate_question_holds(const paddy_queue_t *q, bool view_only, paddy_mode_t mode, bool online) {
+    if (!q || !q->loaded || !q->awaiting_clear || q->count < 1 || view_only || !online || !q->printer_free) return false;
     return mode == PADDY_MODE_IDLE || mode == PADDY_MODE_DONE || mode == PADDY_MODE_FAILED;
+}
+
+bool paddy_plate_question(const paddy_queue_t *q, bool dismissed, bool view_only, paddy_mode_t mode, bool online) {
+    return !dismissed && paddy_plate_question_holds(q, view_only, mode, online);
 }
 
 int paddy_queue_next(const paddy_queue_t *q) {

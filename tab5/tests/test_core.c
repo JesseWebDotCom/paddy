@@ -812,18 +812,32 @@ static void test_features(void) {
     CHECK(paddy_queue_next(&q) == 1); /* the one nobody scheduled comes first */
     q.items[1].start_at = 1700003600;
     CHECK(paddy_queue_next(&q) == 0);
-    CHECK(paddy_plate_question(&q, false, false, PADDY_MODE_DONE) && paddy_plate_question(&q, false, false, PADDY_MODE_IDLE) &&
-          paddy_plate_question(&q, false, false, PADDY_MODE_FAILED));
-    CHECK(!paddy_plate_question(&q, true, false, PADDY_MODE_DONE));      /* "not yet" was said */
-    CHECK(!paddy_plate_question(&q, false, true, PADDY_MODE_DONE));      /* a view-only screen cannot answer */
-    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_PRINTING)); /* a print is running */
-    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_PAUSED));
+    CHECK(paddy_plate_question(&q, false, false, PADDY_MODE_DONE, true) && paddy_plate_question(&q, false, false, PADDY_MODE_IDLE, true) &&
+          paddy_plate_question(&q, false, false, PADDY_MODE_FAILED, true));
+    CHECK(!paddy_plate_question(&q, true, false, PADDY_MODE_DONE, true));      /* "not yet" was said */
+    CHECK(!paddy_plate_question(&q, false, true, PADDY_MODE_DONE, true));      /* a view-only screen cannot answer */
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_PRINTING, true)); /* a print is running */
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_PAUSED, true));
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_DONE, false));    /* offline */
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_HEATING, true));  /* preparing: the printer is not free */
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_RUNOUT, true) && !paddy_plate_question(&q, false, false, PADDY_MODE_LOWFIL, true));
+    CHECK(paddy_plate_question_holds(&q, false, PADDY_MODE_DONE, true) && paddy_plate_question_holds(&q, false, PADDY_MODE_IDLE, true));
+    CHECK(paddy_plate_question_holds(&q, false, PADDY_MODE_DONE, true) && !paddy_plate_question(&q, true, false, PADDY_MODE_DONE, true));
+    {
+        paddy_queue_t b = q; /* the server says the printer is not free (a print began another way) */
+        b.printer_free = false;
+        CHECK(!paddy_plate_question(&b, false, false, PADDY_MODE_IDLE, true) && !paddy_plate_question_holds(&b, false, PADDY_MODE_IDLE, true));
+        const char *qb = "{\"items\":[{\"id\":\"a\",\"req\":{\"name\":\"x.gcode.3mf\"}}],\"awaitingClear\":true,\"printerFree\":false}";
+        CHECK(paddy_queue_parse(qb, strlen(qb), &b) && !b.printer_free && !paddy_plate_question(&b, false, false, PADDY_MODE_DONE, true));
+        const char *qo = "{\"items\":[{\"id\":\"a\",\"req\":{\"name\":\"x.gcode.3mf\"}}],\"awaitingClear\":true}";
+        CHECK(paddy_queue_parse(qo, strlen(qo), &b) && b.printer_free && paddy_plate_question(&b, false, false, PADDY_MODE_DONE, true));
+    }
     q.awaiting_clear = false;
-    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_DONE));
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_DONE, true));
     const char *qe = "{\"items\":null,\"awaitingClear\":false}";
     CHECK(!paddy_queue_parse(qe, strlen(qe), &q) || (q.count == 0 && paddy_queue_next(&q) == -1));
     CHECK(paddy_queue_parse("{\"items\":[],\"awaitingClear\":false}", 34, &q) && q.count == 0 && paddy_queue_next(&q) == -1);
-    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_DONE));
+    CHECK(!paddy_plate_question(&q, false, false, PADDY_MODE_DONE, true));
     CHECK(!paddy_queue_parse("{\"items\":[{", 11, &q) && !paddy_queue_parse("", 0, &q));
     paddy_body_id(body, sizeof body, "ab12"); CHECK(!strcmp(body, "{\"id\":\"ab12\"}"));
     paddy_body_qstart(body, sizeof body, "ab\"12", true); CHECK(!strcmp(body, "{\"id\":\"ab\\\"12\",\"force\":true}"));

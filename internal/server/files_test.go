@@ -269,3 +269,50 @@ func TestQueuePromptAfterAPrintEnds(t *testing.T) {
 		t.Fatalf("still asking: %s", w.Body)
 	}
 }
+
+// The "Is the plate clear?" question is only asked while the printer is online and free. In any other state the
+// server says it is not waiting, so no screen shows a button that can only fail.
+func TestPlateQuestionOnlyWhenThePrinterIsFree(t *testing.T) {
+	cases := []struct {
+		gcode  string
+		online bool
+		want   bool
+	}{
+		{"IDLE", true, true}, {"FINISH", true, true}, {"FAILED", true, true},
+		{"PREPARE", true, false}, {"SLICING", true, false}, {"RUNNING", true, false}, {"PAUSE", true, false},
+		{"FINISH", false, false}, {"IDLE", false, false},
+	}
+	for _, c := range cases {
+		e := newEnv(t)
+		e.upload(t, "a.gcode.3mf", sliced3mf())
+		e.post("/api/queue/add", `{"source":"library","name":"a.gcode.3mf","useAms":true,"ams":[0]}`)
+		e.s.PrintEvent(events.Event{Type: events.Done}, bambu.State{})
+		e.st.Apply([]byte(`{"print":{"gcode_state":"` + c.gcode + `"}}`))
+		e.st.SetOnline(c.online)
+		w := httptest.NewRecorder()
+		e.h.ServeHTTP(w, httptest.NewRequest("GET", "/api/queue", nil))
+		got := strings.Contains(w.Body.String(), `"awaitingClear":true`)
+		if got != c.want {
+			t.Errorf("%s online=%v: awaitingClear=%v, want %v (%s)", c.gcode, c.online, got, c.want, w.Body)
+		}
+		free := strings.Contains(w.Body.String(), `"printerFree":true`)
+		if free != (c.want) {
+			t.Errorf("%s online=%v: printerFree=%v", c.gcode, c.online, free)
+		}
+	}
+	// A race: the question was shown, then a print began. The start is refused with a plain sentence and the
+	// item stays in the queue.
+	e := newEnv(t)
+	e.upload(t, "a.gcode.3mf", sliced3mf())
+	e.post("/api/queue/add", `{"source":"library","name":"a.gcode.3mf","useAms":true,"ams":[0]}`)
+	e.s.PrintEvent(events.Event{Type: events.Done}, bambu.State{})
+	e.st.Apply([]byte(`{"print":{"gcode_state":"RUNNING"}}`))
+	id := e.s.jobs.Queue.List()[0].ID
+	code, msg := e.post("/api/queue/start", `{"id":"`+id+`"}`)
+	if code < 400 || !strings.Contains(msg, "busy") {
+		t.Fatalf("a busy start was not refused plainly: %d %s", code, msg)
+	}
+	if len(e.s.jobs.Queue.List()) != 1 || sawProjectFile(e) {
+		t.Fatal("the busy start changed the queue or reached the printer")
+	}
+}

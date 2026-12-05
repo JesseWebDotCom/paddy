@@ -354,10 +354,17 @@ func (s *Server) printStart(w http.ResponseWriter, r *http.Request) {
 type queueView struct {
 	Items         []queue.Item `json:"items"`
 	AwaitingClear bool         `json:"awaitingClear"`
+	PrinterFree   bool         `json:"printerFree"`
 }
 
 func (s *Server) queueList(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, queueView{s.jobs.Queue.List(), s.jobs.awaitingClear})
+	// The question "is the plate clear?" only makes sense when the printer is
+	// online and free. A print that began some other way, a printer that is
+	// preparing, or one that dropped off the network, takes it away.
+	items := s.jobs.Queue.List()
+	st := s.Store.Snapshot()
+	free := st.Online && (st.Phase == "idle" || st.Phase == "done" || st.Phase == "failed")
+	writeJSON(w, queueView{items, s.jobs.awaitingClear && free && len(items) > 0, free})
 }
 
 func (s *Server) queueAdd(w http.ResponseWriter, r *http.Request) {

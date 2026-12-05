@@ -16,6 +16,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .sp{flex:1}
 .ibtn{width:88px;height:88px;border-radius:26px;background:var(--card);display:grid;place-items:center;flex:none}
 .ibtn.sel{background:var(--acc);color:#fff}
+.ibtn.lamp.off{color:var(--dim);opacity:.85}
+.ibtn.lamp.on{background:radial-gradient(circle at 50% 40%,rgba(255,210,63,.38),rgba(255,210,63,.12) 70%);box-shadow:0 0 22px rgba(255,200,40,.55),inset 0 0 0 2px rgba(255,200,40,.6)}
+.ibtn.lamp.on svg{filter:drop-shadow(0 0 6px rgba(255,200,40,.9))}
+.cam .ibtn.lamp.off{color:#cfd3da}
+.cam .ibtn.lamp.on{background:rgba(60,48,10,.72)}
 .ttl{font-size:46px;font-weight:700;letter-spacing:-.5px}
 .ic{display:block}
 .btn{height:100px;border-radius:26px;font-size:34px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:14px;background:var(--card2);padding:0 32px;position:relative;overflow:hidden;min-width:100px;text-align:center}

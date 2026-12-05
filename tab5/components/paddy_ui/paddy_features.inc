@@ -15,6 +15,9 @@ enum {
     F_PTEST, F_PREMOVE, F_PADD, F_CONF_OK, F_SHEET_CLOSE, F_PPIN_DIGIT, F_PPIN_DEL, F_PPIN_GO
 };
 
+#ifndef EXT_RAM_BSS_ATTR
+#define EXT_RAM_BSS_ATTR /* the simulator and host tests have no PSRAM */
+#endif
 static struct {
     paddy_server_t server;
     paddy_site_t sites[PADDY_SITE_MAX]; /* the model sites on the Find something to print screen */
@@ -531,7 +534,12 @@ static void f_plate_sheet(lv_obj_t *c) {
     }
     if (FT.err[0]) lab(c, FT.err, 26, P.err, 48, 266, 864, LV_TEXT_ALIGN_LEFT);
     btn(c, 48, 300, 420, 100, "Not yet", 34, K_NORM, A_F, F_PLATE_NO, 0);
-    btn(c, 492, 300, 420, 100, "Plate is clear, start it", 30, K_PRI, A_F, F_PLATE_YES, 0);
+    lv_obj_t *yes = btn(c, 492, 300, 420, 100, "Plate is clear, start it", 30, K_PRI, A_F, F_PLATE_YES, 0);
+    if (!paddy_plate_question_holds(&FT.queue, G.view, G.v.mode, online_ok() && G.have_state && G.st.online)) {
+        disable(yes); /* the printer stopped being free while this was open: say why, it closes by itself */
+        if (!FT.err[0]) lab(c, online_ok() && G.have_state && G.st.online ? "A print is already running. This will wait in the queue." : "The printer is offline. This will wait in the queue.",
+                            26, P.dim, 48, 266, 864, LV_TEXT_ALIGN_LEFT);
+    }
 }
 
 static void f_ppin_sheet(lv_obj_t *c) {
@@ -909,6 +917,14 @@ static void feat_http(int what, int status, const char *body, size_t len) {
             if (FT.sheet) f_close();
             G.screen = S_HOME; G.sp = 0;
             f_get(PADDY_API_QUEUE);
+        } else if (FT.sheet == F_SHEET_PLATE && (status == 409 || status == 503 || status == 400 || status == 422) &&
+                   body && (strstr(body, "busy") || strstr(body, "offline") || strstr(body, "already"))) {
+            /* The click raced a print that began another way: say it plainly, close, and keep the item in the queue. */
+            FT.plate_dismissed = true;
+            f_close();
+            paddy_ui_notice(strstr(body, "offline") ? "The printer is offline. This will wait in the queue."
+                                                   : "A print is already running. This will wait in the queue.", false);
+            f_get(PADDY_API_QUEUE);
         } else if (FT.sheet == F_SHEET_PLATE) { /* say why in the question itself */
             char tmp[200];
             size_t n = len < sizeof tmp - 1 ? len : sizeof tmp - 1;
@@ -1022,8 +1038,14 @@ static void feat_http(int what, int status, const char *body, size_t len) {
 
 /* The plate-clear question comes first: it opens by itself when a print ended with files waiting. */
 static void feat_check_plate(void) {
+    /* An open question goes away by itself when the printer is no longer free, or the item left the queue. */
+    if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_PLATE &&
+        !paddy_plate_question_holds(&FT.queue, G.view, G.v.mode, online_ok() && G.have_state && G.st.online)) {
+        f_close();
+        return;
+    }
     if (G.sheet != SH_NONE || G.screen == S_CAMERA) return;
-    if (!paddy_plate_question(&FT.queue, FT.plate_dismissed, G.view, G.v.mode)) return;
+    if (!paddy_plate_question(&FT.queue, FT.plate_dismissed, G.view, G.v.mode, online_ok() && G.have_state && G.st.online)) return;
     FT.err[0] = 0;
     play(PADDY_TONE_ASK);
     saver_wake_for_event();
