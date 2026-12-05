@@ -30,15 +30,36 @@ type Client struct {
 
 	// Dial overrides the default TLS dial (used by tests).
 	Dial func() (net.Conn, error)
+	// Plain connects without TLS (a home broker on port 1883).
+	Plain bool
+	// TLSConfig is used for the TLS dial when set. The default skips
+	// verification, which suits a printer's self-signed certificate.
+	TLSConfig *tls.Config
+	// Will is sent by the broker if this client drops without saying goodbye.
+	Will *Will
 
 	OnMessage func(topic string, payload []byte)
 	OnConnect func()
 	OnState   func(up bool, err error)
 
-	mu   sync.Mutex // guards conn and pid
-	wmu  sync.Mutex // serializes writes
-	conn net.Conn
-	pid  uint16
+	mu       sync.Mutex // guards conn, up, pid and handlers
+	wmu      sync.Mutex // serializes writes
+	conn     net.Conn
+	up       bool // the broker accepted the connection
+	pid      uint16
+	handlers []handler
+}
+
+// Will is the last-will message of a connection.
+type Will struct {
+	Topic   string
+	Payload []byte
+	Retain  bool
+}
+
+type handler struct {
+	filter string
+	fn     func(topic string, payload []byte)
 }
 
 func (c *Client) dial() (net.Conn, error) {
@@ -47,8 +68,14 @@ func (c *Client) dial() (net.Conn, error) {
 	}
 	// Printers present a self-signed certificate and sit on your own network,
 	// so there is nothing to verify against.
-	return tls.DialWithDialer(&net.Dialer{Timeout: 10 * time.Second}, "tcp", c.Addr,
-		&tls.Config{InsecureSkipVerify: true}) //nolint:gosec
+	if c.Plain {
+		return net.DialTimeout("tcp", c.Addr, 10*time.Second)
+	}
+	cfg := c.TLSConfig
+	if cfg == nil {
+		cfg = &tls.Config{InsecureSkipVerify: true} //nolint:gosec
+	}
+	return tls.DialWithDialer(&net.Dialer{Timeout: 10 * time.Second}, "tcp", c.Addr, cfg)
 }
 
 // Run connects, serves and reconnects until ctx is done.
@@ -86,8 +113,17 @@ func (c *Client) Drop() {
 
 // Publish sends a message at QoS 1 without waiting for the acknowledgement.
 func (c *Client) Publish(topic string, payload []byte) error {
+	return c.PublishRetain(topic, payload, false)
+}
+
+// PublishRetain is Publish with the retain flag, so the broker keeps the
+// message and hands it to anyone who subscribes later.
+func (c *Client) PublishRetain(topic string, payload []byte, retain bool) error {
 	c.mu.Lock()
 	conn := c.conn
+	if !c.up {
+		conn = nil
+	}
 	c.pid++
 	if c.pid == 0 {
 		c.pid = 1
@@ -100,7 +136,61 @@ func (c *Client) Publish(topic string, payload []byte) error {
 	body := putStr(nil, topic)
 	body = append(body, byte(id>>8), byte(id))
 	body = append(body, payload...)
-	return c.write(conn, 0x32, body)
+	first := byte(0x32)
+	if retain {
+		first |= 1
+	}
+	return c.write(conn, first, body)
+}
+
+// Handle calls fn for every message whose topic matches filter (+ and # work
+// as MQTT defines them), and subscribes to it now if connected and again after
+// every reconnect. It may be called before Run.
+func (c *Client) Handle(filter string, fn func(topic string, payload []byte)) {
+	c.mu.Lock()
+	c.handlers = append(c.handlers, handler{filter, fn})
+	conn, up := c.conn, c.up
+	c.mu.Unlock()
+	if conn != nil && up {
+		c.sendSubscribe(conn, filter)
+	}
+}
+
+func (c *Client) sendSubscribe(conn net.Conn, filter string) error {
+	id := c.nextPID()
+	sub := []byte{byte(id >> 8), byte(id)}
+	sub = putStr(sub, filter)
+	sub = append(sub, 0) // QoS 0
+	return c.write(conn, 0x82, sub)
+}
+
+// TopicMatch reports whether an MQTT topic filter matches a topic name.
+func TopicMatch(filter, topic string) bool {
+	f, t := splitTopic(filter), splitTopic(topic)
+	for i, part := range f {
+		if part == "#" {
+			return true
+		}
+		if i >= len(t) {
+			return false
+		}
+		if part != "+" && part != t[i] {
+			return false
+		}
+	}
+	return len(f) == len(t)
+}
+
+func splitTopic(s string) []string {
+	var out []string
+	start := 0
+	for i := 0; i <= len(s); i++ {
+		if i == len(s) || s[i] == '/' {
+			out = append(out, s[start:i])
+			start = i + 1
+		}
+	}
+	return out
 }
 
 func (c *Client) nextPID() uint16 {
@@ -128,10 +218,12 @@ func (c *Client) session(ctx context.Context) error {
 	defer conn.Close()
 	c.mu.Lock()
 	c.conn = conn
+	c.up = false
 	c.mu.Unlock()
 	defer func() {
 		c.mu.Lock()
 		c.conn = nil
+		c.up = false
 		c.mu.Unlock()
 	}()
 
@@ -158,12 +250,15 @@ func (c *Client) session(ctx context.Context) error {
 	default:
 		return fmt.Errorf("mqtt: connection refused (code %d)", body[1])
 	}
-	for _, t := range c.Subscribe {
-		sub := []byte{byte(c.nextPID() >> 8), 0}
-		sub[1] = byte(c.pid)
-		sub = putStr(sub, t)
-		sub = append(sub, 0) // QoS 0
-		if err := c.write(conn, 0x82, sub); err != nil {
+	filters := append([]string(nil), c.Subscribe...)
+	c.mu.Lock()
+	for _, h := range c.handlers {
+		filters = append(filters, h.filter)
+	}
+	c.up = true
+	c.mu.Unlock()
+	for _, t := range filters {
+		if err := c.sendSubscribe(conn, t); err != nil {
 			return err
 		}
 	}
@@ -208,6 +303,12 @@ func (c *Client) session(ctx context.Context) error {
 func (c *Client) connectBody(ka time.Duration) []byte {
 	b := putStr(nil, "MQTT")
 	flags := byte(0x02) // clean session
+	if c.Will != nil {
+		flags |= 0x04 // will flag, QoS 0
+		if c.Will.Retain {
+			flags |= 0x20
+		}
+	}
 	if c.Username != "" {
 		flags |= 0x80
 	}
@@ -216,6 +317,11 @@ func (c *Client) connectBody(ka time.Duration) []byte {
 	}
 	b = append(b, 4, flags, byte(int(ka.Seconds())>>8), byte(int(ka.Seconds())))
 	b = putStr(b, c.ClientID)
+	if w := c.Will; w != nil {
+		b = putStr(b, w.Topic)
+		b = append(b, byte(len(w.Payload)>>8), byte(len(w.Payload)))
+		b = append(b, w.Payload...)
+	}
 	if c.Username != "" {
 		b = putStr(b, c.Username)
 	}
@@ -244,6 +350,14 @@ func (c *Client) handlePublish(conn net.Conn, flags byte, body []byte) {
 	}
 	if c.OnMessage != nil {
 		c.OnMessage(topic, rest)
+	}
+	c.mu.Lock()
+	hs := append([]handler(nil), c.handlers...)
+	c.mu.Unlock()
+	for _, h := range hs {
+		if TopicMatch(h.filter, topic) {
+			h.fn(topic, rest)
+		}
 	}
 }
 
