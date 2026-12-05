@@ -20,8 +20,11 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/demo"
+	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/history"
 	"github.com/JesseWebDotCom/paddy/internal/mdns"
 	"github.com/JesseWebDotCom/paddy/internal/mqtt"
+	"github.com/JesseWebDotCom/paddy/internal/notify"
 	"github.com/JesseWebDotCom/paddy/internal/server"
 	"github.com/JesseWebDotCom/paddy/internal/tlsgen"
 	"github.com/JesseWebDotCom/paddy/internal/version"
@@ -52,6 +55,8 @@ func main() {
 	name := flag.String("name", env("PADDY_NAME", ""), "what to call the printer on screen (default: the model)")
 	noMDNS := flag.Bool("no-mdns", false, "do not advertise this server as _paddy._tcp on the local network (the Tab5 app finds the server that way)")
 	mdnsName := flag.String("mdns-name", env("PADDY_MDNS_NAME", "Paddy"), "name to advertise on the local network")
+	ntfy := flag.String("ntfy", env("PADDY_NTFY_URL", ""), "send alerts (done, failed, runout, low filament, offline) to this ntfy topic URL")
+	webhook := flag.String("webhook", env("PADDY_WEBHOOK_URL", ""), "send the same alerts as JSON to this URL")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
@@ -71,8 +76,23 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 
+	det := events.New()
+	hist, herr := history.Open(*data)
+	if herr != nil {
+		log.Fatalf("Could not open the data folder %s: %v", *data, herr)
+	}
+	nt := notify.New(*ntfy, *webhook, store.Snapshot().Name)
+	if nt.Enabled() {
+		log.Print("Alerts are on: done, failed, runout, low filament and offline will be sent.")
+	}
 	var srv *server.Server
-	notify := func() {
+	// changed runs whenever the printer's state changes: it records history,
+	// sends alerts and wakes the open screens.
+	changed := func() {
+		for _, e := range det.Observe(store.Snapshot()) {
+			hist.Handle(e)
+			nt.Handle(e)
+		}
 		if srv != nil {
 			srv.Notify()
 		}
@@ -81,7 +101,7 @@ func main() {
 	var cam server.Camera
 	if *demoMode {
 		store.SetOnline(true)
-		sim := demo.New(func(b []byte) { store.Apply(b); notify() })
+		sim := demo.New(func(b []byte) { store.Apply(b); changed() })
 		go sim.Run(ctx.Done())
 		printer = sim
 		cam = demo.Camera
@@ -99,7 +119,7 @@ func main() {
 		c.OnConnect = func() { c.Publish(req, bambu.PushAll()) }
 		c.OnMessage = func(_ string, p []byte) {
 			if store.Apply(p) {
-				notify()
+				changed()
 			}
 		}
 		c.OnState = func(up bool, err error) {
@@ -111,7 +131,7 @@ func main() {
 			default:
 				store.SetProblem("network")
 			}
-			notify()
+			changed()
 			if err == mqtt.ErrAuth {
 				log.Print("The printer refused the access code. Check it on the printer: Settings, WLAN. LAN Only mode and Developer Mode must be on.")
 			} else if err != nil {
@@ -154,6 +174,7 @@ func main() {
 	}
 	srv = server.New(store, printer, cam, web)
 	srv.Auth = a
+	srv.History = hist
 	_, port, _ := net.SplitHostPort(*listen)
 	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now()}
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler()}

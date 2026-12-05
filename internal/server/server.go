@@ -13,6 +13,7 @@ import (
 
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/history"
 	"github.com/JesseWebDotCom/paddy/internal/version"
 )
 
@@ -41,6 +42,7 @@ type Server struct {
 	Web     fs.FS
 	Auth    *auth.Auth // nil means no sign-in (tests only)
 	Info    Info
+	History *history.Store // nil: no history
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -94,6 +96,10 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("/api/pair/pending", guard(http.HandlerFunc(s.Auth.PairPending)))
 		mux.Handle("/api/pair/approve", guard(s.Auth.PairDecide(true)))
 		mux.Handle("/api/pair/deny", guard(s.Auth.PairDecide(false)))
+	}
+	if s.History != nil {
+		mux.Handle("/api/history", guard(http.HandlerFunc(s.History.HandleView)))
+		mux.Handle("/api/maintenance/done", guard(http.HandlerFunc(s.History.HandleDone)))
 	}
 	mux.HandleFunc("/healthz", s.healthz)
 	mux.Handle("/api/server", guard(http.HandlerFunc(s.serverInfo)))
@@ -156,7 +162,7 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not read that command. Reload the page and try again.", 400)
 		return
 	}
-	b, err := Build(q)
+	b, err := s.build(q)
 	if err != nil {
 		http.Error(w, err.Error(), 400)
 		return
@@ -168,8 +174,30 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(204)
 }
 
-// Build maps a UI action to a printer command.
-func Build(q cmdReq) ([]byte, error) {
+// build maps a UI action to a printer command. Moving and extruding are
+// refused unless the printer is idle (and, for the extruder, hot).
+func (s *Server) build(q cmdReq) ([]byte, error) {
+	switch q.Action {
+	case "home", "move", "extrude":
+		st := s.Store.Snapshot()
+		if !st.Online {
+			return nil, fmt.Errorf("The printer is offline.")
+		}
+		if st.Phase != "idle" && st.Phase != "done" && st.Phase != "failed" {
+			return nil, fmt.Errorf("Wait until the printer is idle to move it.")
+		}
+		switch q.Action {
+		case "home":
+			return bambu.Home(), nil
+		case "move":
+			return bambu.Move(q.Kind, q.Value)
+		default:
+			if st.Nozzle.Now < 170 {
+				return nil, fmt.Errorf("Heat the nozzle to at least 170 degrees first.")
+			}
+			return bambu.Extrude(q.Value)
+		}
+	}
 	switch q.Action {
 	case "pause":
 		return bambu.Pause(), nil

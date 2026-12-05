@@ -125,3 +125,14 @@ synthesis in `paddy_core`): the tone plays on its own task, so a tap never block
 loudness (`PADDY_CHIME_VOLUME`, Paddy menu in `idf.py menuconfig`) is a guess until it is heard on a
 Tab5. Each tone is rendered at 16 kHz with the 10 ms fade in and an exponential fade out over the
 rest of the note, as the web app does; Tap is a third as loud.
+
+## Features added to the web app after the Tab5 app was built
+
+The Tab5 app does not have these yet. Port them in this order: Move and
+extrude, History, Maintenance, Idle screen (the Tab5 screen can dim and show
+the clock), Fahrenheit, 12 or 24 hour clock, quiet hours. Alerts (ntfy and
+webhook) are sent by the server, so the Tab5 needs nothing. The server routes
+are `GET /api/history`, `POST /api/maintenance/done`, and the `home`, `move`
+and `extrude` actions of `POST /api/cmd`. Moving is refused unless the printer
+is idle, and extruding unless the nozzle is at least 170 degrees. Show the
+server's message when it refuses.

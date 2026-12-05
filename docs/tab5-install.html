@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tab5 install | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html" aria-current=page>Tab5 install</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html" aria-current=page>Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html">Alerts</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>Install Paddy on the M5Stack Tab5</h1>
 <p class="lead">Plug the Tab5 into your computer with USB, press <b>Install</b> in Chrome or Edge, and wait a few minutes. Then give it your Wi-Fi and the PIN.</p>
 <div class="note warn"><b>This is a test build.</b> It compiles and its logic passes tests on a computer, but it has never run on a real Tab5. The Wi-Fi, screen, touch, camera and speaker code is untested on the device. If something fails, you can put the factory firmware back with M5Stack's own tools.</div>
@@ -27,7 +27,7 @@
 </esp-web-install-button>
 </p>
 <script type="module" src="firmware/ewt/install-button.js"></script>
-<p>The installer files are part of this site, so the page loads nothing from other sites. The firmware is one file, <a href="firmware/paddy-tab5.bin">paddy-tab5.bin</a> (about 2.1 MB). Its SHA-256 is in <a href="firmware/paddy-tab5.sha256">paddy-tab5.sha256</a>. The installer's "erase" box wipes the Tab5's flash, including M5Stack's demo app and any saved Wi-Fi. Leave it off to keep your settings when you update.</p>
+<p>The installer files are part of this site, so the page loads nothing from other sites. The firmware is one file, <a href="firmware/paddy-tab5.bin">paddy-tab5.bin</a> (about 2.2 MB). Its SHA-256 is in <a href="firmware/paddy-tab5.sha256">paddy-tab5.sha256</a>. The installer's "erase" box wipes the Tab5's flash, including M5Stack's demo app and any saved Wi-Fi. Leave it off to keep your settings when you update.</p>
 <h2>First start</h2>
 <figure><img src="img/tab5-setup.jpg" alt="The first-start page with fields for the Wi-Fi name, the Wi-Fi password and the server address, and an on-screen keyboard"><figcaption>First start, drawn by the simulator (not a photo of a Tab5).</figcaption></figure>
 <ol>

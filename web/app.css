@@ -253,3 +253,26 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .pt .row.sv{flex-direction:column}
 .kv span:last-child{text-align:right;overflow-wrap:anywhere;margin-left:16px}
 .pt .row.sv{flex-wrap:nowrap}
+
+/* ---------- settings grid, move pad, history, idle screen ---------- */
+.list.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.list.grid .li{height:96px;font-size:34px}
+.pt .list.grid{grid-template-columns:1fr}
+.jog{height:112px;font-size:40px;min-width:0;padding:0}
+.mv{display:flex;gap:28px;align-items:stretch;flex:1;min-height:0}
+.pad3{display:grid;grid-template-columns:repeat(3,160px);grid-template-rows:repeat(3,112px);gap:14px;align-content:start}
+.zcol{display:flex;flex-direction:column;gap:14px;flex:1}.zcol .jog{flex:1;height:auto;min-height:112px}
+.pt .mv{flex-direction:column;flex:none}.pt .pad3{grid-template-columns:repeat(3,1fr)}
+.pt .zcol{flex-direction:row}
+.hrs{font-size:40px;min-width:120px;text-align:center}
+.pill.ok{background:var(--ok);color:#fff}
+.saver{background:#000!important;text-align:center}
+.sclock{font-size:260px;font-weight:700;letter-spacing:-8px;line-height:1;opacity:.92}
+.sclock small{font-size:72px;letter-spacing:0;margin-left:18px;color:var(--dim);font-weight:600}
+.sline{font-size:52px;margin-top:26px;color:var(--text)}
+.sname{font-size:34px;color:var(--dim);margin-top:18px}
+.saverbar{width:640px;max-width:80%;height:16px;border-radius:8px;background:var(--card2);margin-top:30px;overflow:hidden}.saverbar i{display:block;height:100%;background:var(--acc)}
+.pt .sclock{font-size:190px;letter-spacing:-6px}.pt .sline{font-size:40px}
+.pt .hr{flex-wrap:wrap!important;justify-content:center!important}
+.pt .hv{flex-wrap:wrap!important}.pt .hv .card{flex:1 1 100%}
+.btn{white-space:nowrap}

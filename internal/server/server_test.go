@@ -106,3 +106,43 @@ func TestServerInfoNeedsSignIn(t *testing.T) {
 		t.Fatalf("server info open to strangers: %d", w.Code)
 	}
 }
+
+func TestMovingNeedsAnIdleHotPrinter(t *testing.T) {
+	st := bambu.NewStore("P1S")
+	p := &rec{}
+	s := New(st, p, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	h := s.Handler()
+	post := func(body string) int {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/api/cmd", strings.NewReader(body)))
+		return w.Code
+	}
+	if c := post(`{"action":"move","kind":"X","value":10}`); c != 400 {
+		t.Fatalf("offline printer was moved: %d", c)
+	}
+	st.SetOnline(true)
+	st.Apply([]byte(`{"print":{"gcode_state":"RUNNING"}}`))
+	if c := post(`{"action":"move","kind":"X","value":10}`); c != 400 {
+		t.Fatalf("moved during a print: %d", c)
+	}
+	st.Apply([]byte(`{"print":{"gcode_state":"IDLE","nozzle_temper":30}}`))
+	if c := post(`{"action":"move","kind":"X","value":10}`); c != 204 {
+		t.Fatalf("idle move refused: %d", c)
+	}
+	if c := post(`{"action":"extrude","value":10}`); c != 400 {
+		t.Fatalf("cold extrude allowed: %d", c)
+	}
+	st.Apply([]byte(`{"print":{"nozzle_temper":220}}`))
+	if c := post(`{"action":"extrude","value":10}`); c != 204 {
+		t.Fatalf("hot extrude refused: %d", c)
+	}
+	if c := post(`{"action":"home"}`); c != 204 {
+		t.Fatalf("home: %d", c)
+	}
+	if c := post(`{"action":"move","kind":"Z","value":500}`); c != 400 {
+		t.Fatalf("huge move allowed: %d", c)
+	}
+	if len(p.got) != 3 {
+		t.Fatalf("sent %d commands, want 3", len(p.got))
+	}
+}

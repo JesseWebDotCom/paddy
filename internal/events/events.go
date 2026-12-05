@@ -1,0 +1,105 @@
+// Package events turns a stream of printer states into things that happened:
+// a print started, finished, failed, ran out of filament, and so on. History
+// and alerts both listen to these, so they always agree.
+package events
+
+import (
+	"sync"
+	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
+)
+
+type Type string
+
+const (
+	Started Type = "started"
+	Done    Type = "done"
+	Failed  Type = "failed"
+	Stopped Type = "stopped" // went from printing or paused back to idle
+	Runout  Type = "runout"  // paused with an error
+	LowFil  Type = "lowfil"
+	Offline Type = "offline"
+	Online  Type = "online"
+)
+
+type Event struct {
+	Type    Type
+	Job     string
+	Layers  int
+	Resumed bool // Paddy started while a print was already running
+	At      time.Time
+}
+
+type Detector struct {
+	mu      sync.Mutex
+	seen    bool
+	prev    bambu.State // last state seen
+	last    bambu.State // last state seen while online
+	lowSent bool
+	Now     func() time.Time
+}
+
+func New() *Detector { return &Detector{Now: time.Now} }
+
+func active(p string) bool { return p == "printing" || p == "prepare" || p == "paused" }
+
+// Observe compares a new state with the last one and returns what changed.
+func (d *Detector) Observe(s bambu.State) []Event {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := d.Now()
+	ev := func(t Type) Event { return Event{Type: t, Job: s.Job, Layers: s.Layers, At: now} }
+	var out []Event
+	if !d.seen {
+		d.seen, d.prev = true, s
+		if s.Online {
+			d.last = s
+		}
+		if s.Online && active(s.Phase) {
+			e := ev(Started)
+			e.Resumed = true
+			out = append(out, e)
+		}
+		return out
+	}
+	p := d.prev
+	d.prev = s
+	l := d.last // a blip offline must not look like a new print
+	if s.Online {
+		d.last = s
+	}
+	if p.Online && !s.Online {
+		return append(out, ev(Offline))
+	}
+	if !p.Online && s.Online {
+		out = append(out, ev(Online))
+	}
+	if !s.Online {
+		return out
+	}
+	switch {
+	case !active(l.Phase) && (s.Phase == "printing" || s.Phase == "prepare"):
+		d.lowSent = false
+		out = append(out, ev(Started))
+	case active(l.Phase) && s.Phase == "done":
+		out = append(out, ev(Done))
+	case active(l.Phase) && s.Phase == "failed":
+		out = append(out, ev(Failed))
+	case active(l.Phase) && s.Phase == "idle":
+		out = append(out, ev(Stopped))
+	}
+	if s.Phase == "paused" && s.Error != "" && (l.Phase != "paused" || l.Error == "") {
+		out = append(out, ev(Runout))
+	}
+	if s.Phase == "printing" && !d.lowSent {
+		for _, t := range s.Trays {
+			if t.Active && t.Remain >= 0 && t.Remain <= 12 {
+				d.lowSent = true
+				out = append(out, ev(LowFil))
+				break
+			}
+		}
+	}
+	return out
+}

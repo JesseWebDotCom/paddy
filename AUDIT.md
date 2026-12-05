@@ -49,6 +49,7 @@ real. Nothing here has run against a real printer or a real Tab5.
 
 ## 6. Fixed during this audit
 
+- Batch 1 of the roadmap: print history and stats, usage-based maintenance, move and extrude controls, ntfy and webhook alerts, idle screen, Celsius or Fahrenheit, 12 or 24 hour clock, quiet hours. Tested with the demo printer only.
 - Lockout is per person behind a local proxy (Tailscale), and a remote caller can't fake the header.
 - `/healthz`, `--version`, a Content-Security-Policy and other security headers, and caps on open event streams (64) and camera viewers (8).
 - `deploy/install.sh` (Linux, systemd) and `scripts/release.sh` (`make release`). Tested by installing into a staging folder, not on a real systemd machine.

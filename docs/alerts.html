@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alerts | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html" aria-current=page>Alerts</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>Alerts</h1>
+<p class="lead">Get a message on your phone when a print finishes, fails, runs out of filament or the printer goes offline. It is off until you give Paddy an address to send to.</p>
+<h2>What you get</h2>
+<table><tr><th>When</th><th>Message</th></tr>
+<tr><td>A print finishes</td><td>"Benchy is finished."</td></tr>
+<tr><td>A print fails</td><td>"Benchy failed."</td></tr>
+<tr><td>Filament runs out</td><td>"Filament ran out. Benchy is paused."</td></tr>
+<tr><td>Filament is low (once per print)</td><td>"Filament is running low."</td></tr>
+<tr><td>The printer stays offline for 2 minutes</td><td>"The printer is offline."</td></tr>
+</table>
+<p>A short Wi-Fi blip does not send anything.</p>
+<h2>Send to your phone with ntfy (about 5 minutes)</h2>
+<ol>
+<li>Install the ntfy app on your phone and subscribe to a topic with a hard-to-guess name, for example <code>paddy-garage-7h2k9</code>.</li>
+<li>Start Paddy with the topic address: <code>PADDY_NTFY_URL=https://ntfy.sh/paddy-garage-7h2k9</code>, or <code>--ntfy</code>.</li>
+</ol>
+<div class="note warn"><b>Privacy.</b> The public ntfy.sh server sees the message text and your topic name, so the message leaves your home. Anyone who knows the topic can read it. To keep it private, run your own ntfy server on your network and use its address instead.</div>
+<h2>Send to anything else with a webhook</h2>
+<p>Set <code>PADDY_WEBHOOK_URL</code> (or <code>--webhook</code>) and Paddy sends a JSON message for each alert:</p>
+<pre><code>{"event":"failed","printer":"Garage printer","job":"Benchy","message":"Benchy failed.","time":"2026-12-05T05:11:21Z"}</code></pre>
+<p>Use it with Home Assistant, a smart plug, Slack-style tools or your own script. The event is one of <code>done</code>, <code>failed</code>, <code>runout</code>, <code>lowfil</code>, <code>offline</code>.</p>
+<h2>If nothing arrives</h2>
+<p>Look at Paddy's log. It says "Alerts are on" at start, and "Alert not sent" with the reason when a message fails. Check the address, and that the machine running Paddy can reach it.</p></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>

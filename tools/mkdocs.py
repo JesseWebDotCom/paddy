@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'docs')
 SITE = 'Paddy'
 NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Connect your printer'),
        ('server', '1. Set up the server'), ('clients', '2. Set up a screen'), ('tab5-install', 'Tab5 install'), ('remote-access', 'Away from home'),
-       ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
+       ('alerts', 'Alerts'), ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
 
 CSS = """
 :root{--bg:#f4f6f9;--fg:#0f1218;--dim:#566070;--card:#e8ecf1;--card2:#dce1e8;--line:#cfd5de;--acc:#1a6dff;--code:#e8ecf1;--glow:#1a6dff;--gm:12%}
@@ -178,6 +178,8 @@ docker run -d --name paddy --restart unless-stopped --network host \\
 <tr><td><code>PADDY_PRINTER_IP</code></td><td><code>--printer</code></td><td>The printer's address.</td></tr>
 <tr><td><code>PADDY_SERIAL</code></td><td><code>--serial</code></td><td>The printer's serial number.</td></tr>
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
+<tr><td><code>PADDY_NTFY_URL</code></td><td><code>--ntfy</code></td><td>Send alerts to this <a href="https://ntfy.sh">ntfy</a> topic URL. See <a href="alerts.html">Alerts</a>.</td></tr>
+<tr><td><code>PADDY_WEBHOOK_URL</code></td><td><code>--webhook</code></td><td>Send the same alerts as JSON to this URL.</td></tr>
 <tr><td><code>PADDY_NAME</code></td><td><code>--name</code></td><td>What to call the printer on screen, for example <code>Garage printer</code>. Default: the model.</td></tr>
 <tr><td><code>PADDY_MODEL</code></td><td><code>--model</code></td><td>P1S, P1P, A1, A1M, X1C, X1E or H2D. Default P1S.</td></tr>
 <tr><td><code>PADDY_LISTEN</code></td><td><code>--listen</code></td><td>Where Paddy serves. Default <code>:8080</code>.</td></tr>
@@ -256,7 +258,7 @@ P['tab5-install'] = ('Tab5 install', """
 </esp-web-install-button>
 </p>
 <script type="module" src="firmware/ewt/install-button.js"></script>
-<p>The installer files are part of this site, so the page loads nothing from other sites. The firmware is one file, <a href="firmware/paddy-tab5.bin">paddy-tab5.bin</a> (about 2.1 MB). Its SHA-256 is in <a href="firmware/paddy-tab5.sha256">paddy-tab5.sha256</a>. The installer's "erase" box wipes the Tab5's flash, including M5Stack's demo app and any saved Wi-Fi. Leave it off to keep your settings when you update.</p>
+<p>The installer files are part of this site, so the page loads nothing from other sites. The firmware is one file, <a href="firmware/paddy-tab5.bin">paddy-tab5.bin</a> (about 2.2 MB). Its SHA-256 is in <a href="firmware/paddy-tab5.sha256">paddy-tab5.sha256</a>. The installer's "erase" box wipes the Tab5's flash, including M5Stack's demo app and any saved Wi-Fi. Leave it off to keep your settings when you update.</p>
 <h2>First start</h2>
 <figure><img src="img/tab5-setup.jpg" alt="The first-start page with fields for the Wi-Fi name, the Wi-Fi password and the server address, and an on-screen keyboard"><figcaption>First start, drawn by the simulator (not a photo of a Tab5).</figcaption></figure>
 <ol>
@@ -308,6 +310,32 @@ P['remote-access'] = ('Away from home', """
 </ol>
 <p>You'll know it worked when the page loads away from your home Wi-Fi. This address uses https, so you can also install Paddy as an app on Android and keep the screen awake.</p>
 <p>Check Tailscale's own <a href="https://tailscale.com/kb/1242/tailscale-serve">Serve documentation</a> if the command differs on your version.</p>
+""")
+
+P['alerts'] = ('Alerts', """
+<h1>Alerts</h1>
+<p class="lead">Get a message on your phone when a print finishes, fails, runs out of filament or the printer goes offline. It is off until you give Paddy an address to send to.</p>
+<h2>What you get</h2>
+<table><tr><th>When</th><th>Message</th></tr>
+<tr><td>A print finishes</td><td>"Benchy is finished."</td></tr>
+<tr><td>A print fails</td><td>"Benchy failed."</td></tr>
+<tr><td>Filament runs out</td><td>"Filament ran out. Benchy is paused."</td></tr>
+<tr><td>Filament is low (once per print)</td><td>"Filament is running low."</td></tr>
+<tr><td>The printer stays offline for 2 minutes</td><td>"The printer is offline."</td></tr>
+</table>
+<p>A short Wi-Fi blip does not send anything.</p>
+<h2>Send to your phone with ntfy (about 5 minutes)</h2>
+<ol>
+<li>Install the ntfy app on your phone and subscribe to a topic with a hard-to-guess name, for example <code>paddy-garage-7h2k9</code>.</li>
+<li>Start Paddy with the topic address: <code>PADDY_NTFY_URL=https://ntfy.sh/paddy-garage-7h2k9</code>, or <code>--ntfy</code>.</li>
+</ol>
+<div class="note warn"><b>Privacy.</b> The public ntfy.sh server sees the message text and your topic name, so the message leaves your home. Anyone who knows the topic can read it. To keep it private, run your own ntfy server on your network and use its address instead.</div>
+<h2>Send to anything else with a webhook</h2>
+<p>Set <code>PADDY_WEBHOOK_URL</code> (or <code>--webhook</code>) and Paddy sends a JSON message for each alert:</p>
+<pre><code>{"event":"failed","printer":"Garage printer","job":"Benchy","message":"Benchy failed.","time":"2026-12-05T05:11:21Z"}</code></pre>
+<p>Use it with Home Assistant, a smart plug, Slack-style tools or your own script. The event is one of <code>done</code>, <code>failed</code>, <code>runout</code>, <code>lowfil</code>, <code>offline</code>.</p>
+<h2>If nothing arrives</h2>
+<p>Look at Paddy's log. It says "Alerts are on" at start, and "Alert not sent" with the reason when a message fails. Check the address, and that the machine running Paddy can reach it.</p>
 """)
 
 P['security'] = ('Security and sign-in', """
@@ -384,8 +412,14 @@ P['using-paddy'] = ('Using Paddy', """
 <p>Use <b>PLA</b> or <b>PETG</b> for quick temperature presets. <b>Cooldown</b> turns the heaters off and asks first if a print is running.</p>
 <h2>Filaments</h2>
 <figure><img src="img/filaments.jpg" alt="Filaments screen showing four AMS slots with colors and percent left"><figcaption>Each slot shows its color, type and how much is left. Low spools get a badge.</figcaption></figure>
+<h2>Move and extrude</h2>
+<p>Open <b>Settings, Move & extrude</b> (or tap <b>Move</b> on the Home screen when idle). Pick a step of 1, 10 or 50 mm, then tap an arrow. The center button homes all axes. <b>Extrude</b> and <b>Retract</b> move filament by the same step. Moving is only allowed when the printer is idle, and the nozzle must be at least 170 degrees to extrude. Moving down toward the bed and homing both ask first.</p>
+<h2>History and maintenance</h2>
+<p><b>Settings, History</b> lists your last prints with how long they took and whether they finished, plus your total print hours and success rate. <b>Maintenance</b> counts print hours since you last did each job (cleaning the rods, lubricating the lead screws and so on) and marks what is due. Tap <b>Done</b> after you do one. The intervals are suggestions: check Bambu's maintenance guide.</p>
+<h2>Idle screen</h2>
+<p>After the screen sits untouched (5 minutes by default), Paddy shows a big clock and the print's progress, readable across the room. Tap anywhere to wake it. Change the time or turn it off in <b>Settings, Display</b>. It never starts while you watch the camera.</p>
 <h2>Sounds</h2>
-<p>Paddy plays short tones: two rising notes when a print finishes, two short beeps for a warning such as low filament or a printer that went offline, and two falling notes for an error such as a runout or a refused command. In <b>Settings, Display</b>, choose <b>Off</b>, <b>Alerts</b> or <b>All taps</b>, which adds a soft tick on every button. A browser only allows sound after you have tapped the page once.</p>
+<p>Paddy plays short tones: two rising notes when a print finishes, two short beeps for a warning such as low filament or a printer that went offline, and two falling notes for an error such as a runout or a refused command. In <b>Settings, Sounds & units</b>, choose <b>Off</b>, <b>Alerts</b> or <b>All taps</b>, which adds a soft tick on every button. A browser only allows sound after you have tapped the page once. <b>Quiet hours</b> in the same place silence everything except error tones overnight. You can also pick Celsius or Fahrenheit and a 12 or 24 hour clock there.</p>
 <h2>Themes</h2>
 <p>In <b>Settings, Display</b>, choose Dark (the default), Light, or Auto, which follows your device.</p>
 <h2>What is not here yet</h2>

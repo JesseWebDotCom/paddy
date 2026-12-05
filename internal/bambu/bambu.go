@@ -399,3 +399,30 @@ func Heat(kind string, c int) ([]byte, error) {
 	}
 	return nil, fmt.Errorf("unknown heater %q", kind)
 }
+
+// Home sends all axes home.
+func Home() []byte { return GCode("G28") }
+
+// Move jogs one axis by a relative distance in millimetres.
+func Move(axis string, mm int) ([]byte, error) {
+	limit, feed := 100, 3000
+	switch axis {
+	case "X", "Y":
+	case "Z":
+		limit, feed = 50, 600
+	default:
+		return nil, fmt.Errorf("unknown axis %q", axis)
+	}
+	if mm == 0 || mm > limit || mm < -limit {
+		return nil, fmt.Errorf("move %s by 1 to %d mm", axis, limit)
+	}
+	return GCode(fmt.Sprintf("G91\nG1 %s%d F%d\nG90", axis, mm, feed)), nil
+}
+
+// Extrude pushes (positive) or pulls (negative) filament by millimetres.
+func Extrude(mm int) ([]byte, error) {
+	if mm == 0 || mm > 100 || mm < -100 {
+		return nil, fmt.Errorf("extrude 1 to 100 mm")
+	}
+	return GCode(fmt.Sprintf("M83\nG1 E%d F300", mm)), nil
+}

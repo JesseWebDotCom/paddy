@@ -2,6 +2,7 @@ package bambu
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -123,5 +124,28 @@ func TestCapsFollowModel(t *testing.T) {
 	st.SetModel(Models["X1C"])
 	if c := st.Snapshot().Caps; !c.Chamber || !c.Door {
 		t.Fatalf("X1C caps: %+v", c)
+	}
+}
+
+func TestMoveAndExtrudeLimits(t *testing.T) {
+	if b, err := Move("X", 10); err != nil || string(b) != `{"print":{"command":"gcode_line","param":"G91\nG1 X10 F3000\nG90\n","sequence_id":"0"}}` {
+		t.Fatalf("move: %s %v", b, err)
+	}
+	for _, c := range []struct {
+		axis string
+		mm   int
+	}{{"Z", 51}, {"X", 101}, {"Y", 0}, {"Q", 5}, {"Z", -51}} {
+		if _, err := Move(c.axis, c.mm); err == nil {
+			t.Fatalf("accepted %s %d", c.axis, c.mm)
+		}
+	}
+	if _, err := Extrude(101); err == nil {
+		t.Fatal("accepted a huge extrude")
+	}
+	if b, err := Extrude(-10); err != nil || !strings.Contains(string(b), "E-10") {
+		t.Fatalf("retract: %s %v", b, err)
+	}
+	if !strings.Contains(string(Home()), "G28") {
+		t.Fatal("home")
 	}
 }
