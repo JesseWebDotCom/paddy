@@ -24,6 +24,7 @@ const P={
 };
 P.wifioff='<path d="M2 9a15 15 0 0 1 20 0M5 12.500a10 10 0 0 1 14 0M8.500 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.500" r="1" fill="currentColor"/><path d="M3 3l18 18"/>';
 P.up='<path d="M5 15l7-7 7 7"/>';P.down='<path d="M5 9l7 7 7-7"/>';P.home='<path d="M4 11l8-7 8 7M6 10v10h12V10"/>';P.wrench='<path d="M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/>';P.list='<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>';P.move='<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>';
+P.bell='<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>';
 P.lock='<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ago=iso=>{const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
@@ -42,7 +43,7 @@ const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[];
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
 let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','1')==='1',anim:store('anim','1')==='1',light:false,
- nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,fw:'',wifi:'',err:'',cam:true};
+ nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,fw:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
 const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode);
@@ -55,7 +56,10 @@ const isQuiet=()=>{const q=S.quiet;if(!q.on)return false;const h=new Date().getH
 
 function sync(d){
  S.srv=true;S.problem=d.problem||'';S.lastSeen=(d.lastSeen||0)*1000;S.conn=d.online?'ok':'offline';
- S.caps=d.caps||{chamber:true};S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';
+ S.caps=d.caps||{chamber:true};S.askOn=!!d.askAlerts;S.printId=d.printId||'';
+ if(d.askAlerts&&S.authed&&!S.sheet&&(Date.now()/1000-(+d.printId||0))<600){S.sheet='alerts';S.al={step:'ask',intent:'print'}}
+ else if(!d.askAlerts&&S.sheet==='alerts'&&S.al&&S.al.intent==='print'&&(S.al.step==='ask'||S.al.step==='pick'))S.sheet=null;
+ S.errCode=d.errorCode||'';S.alerts=d.alerts||[];S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';
  let m={printing:'printing',prepare:'heating',paused:'paused',done:'done'}[d.phase]||'idle';
  AMS=(d.trays||[]).map(t=>({t:t.type||'Empty',n:'',c:t.color||'#555',r:t.remain,low:t.remain>=0&&t.remain<=12,act:t.active}));
  const low=AMS.findIndex(a=>a.act&&a.low);
@@ -100,13 +104,44 @@ async function pollJoin(){const j=S.join;if(!j)return;try{const r=await (await f
 async function loadPend(){if(!S.authed||S.open)return;try{const r=await fetch('/api/pair/pending');if(!r.ok)return;const l=await r.json();if(l.length>S.pend.length){toast('A screen wants to join. Open Settings, then Signed-in screens.',true);play('warn')}S.pend=l;render()}catch(e){}}
 setInterval(loadPend,4000);
 async function decide(id,yes){await fetch('/api/pair/'+(yes?'approve':'deny'),{method:'POST',headers:H,body:JSON.stringify({id})});loadPend();loadDevs()}
+async function post(path,body){const r=await fetch(path,{method:'POST',headers:H,body:JSON.stringify(body||{})});if(r.status===401){S.authed=false;render();throw new Error('Signed out. Sign in again.')}const t=await r.text();if(!r.ok)throw new Error(t.trim());return t?JSON.parse(t):null}
+async function loadPeople(){try{const r=await fetch('/api/people');if(r.ok)S.people=await r.json()}catch(e){}}
+const blur=()=>{try{document.activeElement&&document.activeElement.blur()}catch(e){}};
+const alTopic=u=>{try{const x=new URL(u);return {host:x.host,topic:x.pathname.replace(/^\//,'')}}catch(e){return {host:'',topic:u}}};
+async function alAct(v,k){
+ const a=S.al||(S.al={step:'new',intent:'manage'});a.err='';blur();
+ try{switch(v){
+  case 'no':post('/api/alerts/dismiss').catch(()=>{});S.sheet=null;break;
+  case 'cancel':case 'done':S.sheet=null;loadPeople().then(render);break;
+  case 'pick':a.step='pick';await loadPeople();if(!S.people.length){a.step='new';a.form={name:'',pin:'',type:'ntfy',target:''}}break;
+  case 'who':a.person=S.people.find(p=>p.id===k);a.pin='';a.step='pin';a.next=a.next||'subscribe';break;
+  case 'new':a.step='new';a.form={name:'',pin:'',type:'ntfy',target:''};break;
+  case 'back':a.step=a.intent==='print'?'pick':'pick';a.next=a.intent==='print'?'subscribe':a.next;break;
+  case 'd':if((a.pin||'').length<8)a.pin=(a.pin||'')+k;break;
+  case 'del':a.pin=(a.pin||'').slice(0,-1);break;
+  case 'always':a.always=!a.always;break;
+  case 'type':a.form=a.form||{};a.form.type=k;break;
+  case 'go':{
+   if(a.next==='subscribe'){const p=await post('/api/people/subscribe',{id:a.person.id,pin:a.pin,always:!!a.always});a.person=p;if(!p.methods.length){a.step='method';a.form={type:'ntfy',target:''}}else{S.sheet=null;toast("You'll get alerts about "+S.job+'.',true)}}
+   else if(a.next==='test'){await post('/api/people/test',{id:a.person.id,pin:a.pin});S.sheet=null;toast('Test sent. Check your phone.',true)}
+   else if(a.next==='remove'){await post('/api/people/remove',{id:a.person.id,pin:a.pin});S.sheet=null;await loadPeople();toast('Removed '+a.person.name+'.',true)}
+   else if(a.next==='addway'){a.step='method';a.form={type:'ntfy',target:''}}
+   break}
+  case 'mk':{const f=a.form||{};const r=await post('/api/people/create',{name:f.name||'',pin:f.pin||'',type:f.type==='none'?'':f.type,target:f.target||''});a.person=r.person;a.pin=f.pin;a.made=r.method;a.step='made';
+   if(a.intent==='print'){await post('/api/people/subscribe',{id:r.person.id,pin:f.pin,always:false})}
+   await loadPeople();break}
+  case 'addm':{const f=a.form||{};const r=await post('/api/people/method',{id:a.person.id,pin:a.pin,type:f.type,target:f.target||''});a.made=r.method;a.step='made';await loadPeople();break}
+  case 'test2':await post('/api/people/test',{id:a.person.id,pin:a.pin});toast('Test sent. Check your phone.',true);break;
+ }}catch(e){a.err=e.message}
+ render();
+}
 async function loadHist(){try{const r=await fetch('/api/history');if(r.ok){S.hist=await r.json();render()}}catch(e){}}
 async function loadInfo(){try{const r=await fetch('/api/server');if(r.ok){S.sinfo=await r.json();render()}}catch(e){}}
 async function loadDevs(){try{const r=await fetch('/api/devices');if(r.ok){S.devs=await r.json();render()}}catch(e){}}
 
 /* ---------- parts ---------- */
 const topbar=(right='')=>`<div class="top"><div class="stat"><span class="dot" style="background:${S.conn==='ok'?'var(--ok)':'var(--err)'}"></span>${S.conn==='ok'?'Online':'Offline'}${S.name?`<span class="pname">${esc(S.name)}</span>`:''}</div><span class="sp"></span>${right}</div>`;
-const homeTop=()=>topbar(`<button class="ibtn ${S.light?'sel':''}" data-act="light">${ic('bulb',44)}</button><button class="ibtn" data-act="go" data-v="settings">${ic('gear',44)}</button>`);
+const homeTop=()=>topbar(`${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}<button class="ibtn ${S.light?'sel':''}" data-act="light">${ic('bulb',44)}</button><button class="ibtn" data-act="go" data-v="settings">${ic('gear',44)}</button>`);
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
 const tileB=(i,l,v)=>`<button class="tile" data-act="go" data-v="controls"><span class="dim">${ic(i,48)}</span><div><span class="lbl">${l}</span><b>${deg(v)}</b></div></button>`;
@@ -129,8 +164,9 @@ function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?a.r+'% left on this spool.':'Check the spool.';
  const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${S.job} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;
  const btns=low?`<button class="btn pri f1" data-act="dismiss">Continue</button><button class="btn f1" data-act="go" data-v="filaments">Filaments</button>`:`<button class="btn pri f1" data-act="resume">Resume print</button><button class="btn f1" data-act="ask" data-v="cancel">Cancel print</button>`;
- return `<div class="scr"><div class="alert ${c}"><h1>${ic(low?'warn':'alert',64)}${low?'Filament is running low':'Print paused'}</h1>${low?`<p>${rem}</p>`:`<p>${S.err||'The printer needs attention.'}</p><p class="s">The print is paused safely. Fix the problem, then resume.</p>`}<span class="sp"></span>${jr}<div class="row" style="gap:28px;margin-top:6px">${btns}</div></div></div>`}
-function doneScr(){return `<div class="scr" style="align-items:stretch"><div style="display:flex;align-items:center;justify-content:center;gap:24px;height:96px;flex:none;color:var(--ok)"><span class="okpulse">${ic('check',84)}</span><div class="big2" style="color:var(--text)">Print complete</div></div><div style="flex:1;min-height:0;display:flex;justify-content:center"><div style="width:440px;height:100%;border-radius:28px;overflow:hidden">${org()}</div></div><div class="dim" style="text-align:center;font-size:38px">${S.job}</div><div class="acts"><button class="btn pri f1" data-act="done">Done</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
+ return `<div class="scr"><div class="alert ${c}"><h1>${ic(low?'warn':'alert',64)}${low?'Filament is running low':'Print paused'}</h1>${low?`<p>${rem}</p>`:`<p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer needs attention.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}The print is paused safely. Fix the problem, then resume.</p>`}<span class="sp"></span>${jr}<div class="row" style="gap:28px;margin-top:6px">${btns}</div></div></div>`}
+const confetti=()=>Array.from({length:10},(_,i)=>{const a=i*36*Math.PI/180,c=['var(--acc)','var(--ok)','var(--warn)','var(--err)'][i%4];return `<i class="cf" style="--x:${Math.round(Math.cos(a)*118)}px;--y:${Math.round(Math.sin(a)*118)}px;background:${c}"></i>`}).join('');
+function doneScr(){return `<div class="scr" style="align-items:stretch"><div style="display:flex;align-items:center;justify-content:center;gap:24px;height:96px;flex:none;color:var(--ok)"><span class="okpulse">${ic('check',84)}${confetti()}</span><div class="big2" style="color:var(--text)">Print complete</div></div><div style="flex:1;min-height:0;display:flex;justify-content:center"><div style="width:440px;height:100%;border-radius:28px;overflow:hidden">${org()}</div></div><div class="dim" style="text-align:center;font-size:38px">${S.job}</div><div class="acts"><button class="btn pri f1" data-act="done">Done</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
 function details(){
  const done=S.mode==='done',el=S.pct>0&&S.pct<100?Math.round(S.remain*S.pct/(100-S.pct)):0;
  const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;
@@ -151,7 +187,7 @@ function controls(){
  return `<div class="scr" style="gap:22px">${sub('Printer controls',`<button class="btn sm" data-act="go" data-v="move">${ic('move',34)}Move</button>`)}<div class="row" style="align-items:stretch;gap:24px">${pn('n','Nozzle','nozzle',S.nozzle[0])}${pn('b','Bed','heat',S.bed[0])}</div>
  <div class="row" style="gap:20px"><button class="btn sm ${d.n===215&&d.b===60?'sel':''}" data-act="pre" data-v="pla">PLA</button><button class="btn sm ${d.n===250&&d.b===70?'sel':''}" data-act="pre" data-v="petg">PETG</button><button class="btn sm" data-act="pre" data-v="cool">Cooldown</button><div class="card row grow" style="height:92px;padding:0 24px;gap:20px">${ic('fan',40)}<span style="font-size:32px">Fan <b data-fl>${d.f}%</b></span><input type="range" min="0" max="100" step="10" value="${d.f}" data-fan></div></div>
  <div class="row" style="gap:16px">${SPEEDS.map((n,i)=>`<button class="btn sm ${d.s===i+1?'sel':''}" data-act="spd" data-v="${i+1}" style="padding:0 22px">${n}</button>`).join('')}<span class="sp"></span><button class="btn sm pri" data-act="apply" ${chg?'':'disabled'}>Apply update</button></div></div>`}
-function joinScr(){return `<div class="scr" style="align-items:center;justify-content:center"><div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Approve this screen</div><div class="dim" style="font-size:30px;margin-top:8px;line-height:1.35">On a screen that is already signed in, open Settings, then Signed-in screens, and tap Approve.</div><div class="pcode">${esc(S.join.code)}</div><div class="dim" style="font-size:28px">Check that the code matches.</div></div><div style="display:flex;flex-direction:column;gap:20px;min-width:300px"><button class="btn" data-act="canceljoin">Cancel</button></div></div></div>`}
+function joinScr(){return `<div class="scr" style="align-items:center;justify-content:center"><div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Approve this screen</div><div class="dim" style="font-size:30px;margin-top:8px;line-height:1.35">On a screen that is already signed in, open Settings, then Signed-in screens, and tap Approve.</div><div class="pcode">${esc(S.join.code)}</div><div class="dim" style="font-size:28px">Check that the code matches.</div><div class="retry" style="margin-top:22px">Waiting<span class="dots"><i></i><i></i><i></i></span></div></div><div style="display:flex;flex-direction:column;gap:20px;min-width:300px"><button class="btn" data-act="canceljoin">Cancel</button></div></div></div>`}
 function saverScr(){
  const d=new Date(),hm=S.clock24?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s?[AP]M/i,'');
  const ap=S.clock24?'':(d.getHours()<12?'AM':'PM');
@@ -167,11 +203,12 @@ function loginScr(){
  const dots=Array.from({length:Math.max(6,S.pin.length)},(_,i)=>`<i class="${i<S.pin.length?'on':''}"></i>`).join('');
  const keys=[1,2,3,4,5,6,7,8,9].map(n=>`<button class="btn" data-act="pin" data-v="${n}">${n}</button>`).join('')+`<button class="btn" data-act="pinx">${ic('left',40)}</button><button class="btn" data-act="pin" data-v="0">0</button><button class="btn pri" data-act="pingo" ${S.pin.length<6?'disabled':''}>${ic('check',40)}</button>`;
  return `<div class="scr" style="align-items:center;justify-content:center"><div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Enter your PIN</div><div class="dim" style="font-size:30px;margin-top:8px">The PIN you were shown when Paddy first started.</div><div class="pdots">${dots}</div><div class="pinerr">${esc(S.pinErr)}</div><button class="btn out" style="margin-top:6px" data-act="askjoin">Ask a signed-in screen</button></div><div class="pad">${keys}</div></div></div>`}
+function notices(){return `<div class="scr">${sub('Printer notices')}<div class="list">${S.alerts.map(a=>`<div class="li" style="height:auto;min-height:92px;padding:14px 26px;gap:18px;align-items:flex-start"><span style="color:var(--warn);margin-top:4px">${ic('warn',40)}</span><div class="grow"><div style="font-size:32px;line-height:1.3">${esc(a.text)}</div><div class="lbl">Code ${esc(a.code)}</div></div></div>`).join('')||'<div class="lbl">No notices.</div>'}</div></div>`}
 function devices(){
  const pend=S.pend.map(p=>`<div class="li" style="height:auto;min-height:92px;padding:14px 30px;gap:18px;background:var(--warnbg)"><div class="grow"><b>${esc(p.name)} wants to join</b><div class="lbl">Code <b style="color:var(--text);font-size:38px;letter-spacing:4px">${esc(p.code)}</b> · from ${esc(p.ip)}</div></div><button class="btn sm" data-act="deny" data-v="${p.id}">Deny</button><button class="btn sm pri" data-act="approve" data-v="${p.id}">Approve</button></div>`).join('');
  return `<div class="scr">${sub('Signed-in screens')}<div class="list">${pend}${(S.devs||[]).map(d=>`<div class="li" style="height:auto;min-height:92px;padding:14px 30px;gap:18px"><div class="grow"><b>${esc(d.name)}</b>${d.current?' <span class="pill" style="margin:0 0 0 10px;font-size:24px;padding:4px 14px">This screen</span>':''}<div class="lbl">Last used ${ago(d.lastSeen)}</div></div><button class="btn sm ${d.current?'':'dng'}" data-act="rmdev" data-v="${d.id}" data-k="${d.current?1:0}">${d.current?'Sign out':'Remove'}</button></div>`).join('')||'<div class="lbl">Loading...</div>'}</div></div>`}
 function settings(){
- const rows=[['printer','Printer controls','controls'],['move','Move & extrude','move'],['spool','Filaments','filaments'],['list','History','history'],['wrench','Maintenance','maint'],['sound','Display','display'],['sound','Sounds & units','sounds'],['net','Printer & server','network']].concat(S.open?[]:[['lock','Signed-in screens'+(S.pend.length?' ('+S.pend.length+' waiting)':''),'devices']]);
+ const rows=[['printer','Printer controls','controls'],['move','Move & extrude','move'],['spool','Filaments','filaments'],['list','History','history'],['bell','Alert people','alertppl'],['wrench','Maintenance','maint'],['sound','Display','display'],['sound','Sounds & units','sounds'],['net','Printer & server','network']].concat(S.open?[]:[['lock','Signed-in screens'+(S.pend.length?' ('+S.pend.length+' waiting)':''),'devices']]);
  return `<div class="scr"><div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl" style="flex:1;text-align:center;margin-right:88px">Settings</div></div><div class="list grid">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],44)}<span class="grow">${r[1]}</span>${ic('right',34)}</button>`).join('')}</div></div>`}
 const seg=(act,cur,opts)=>`<div class="seg">${opts.map(o=>`<button class="btn sm ${String(cur)===String(o[0])?'sel':''}" data-act="${act}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
 const card=(label,ctl,note)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">${label}</span>${ctl}</div>${note?`<div class="lbl" style="margin-top:10px">${note}</div>`:''}</div>`;
@@ -210,9 +247,31 @@ const CONF={pause:{t:'Pause the print?',b:'The toolhead parks and the heaters st
  cool:{t:'Turn the heaters off?',b:'The print will fail if the nozzle or bed cools down.',ok:'Turn off',a:'docool',d:1}};
 function sheet(){
  const s=S.sheet;if(!s)return '';
+ if(s==='alerts'&&S.al)return alertSheet();
  if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${S.job} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i></button></div></div></div>`;
  if(s==='confirm'){const c=S.confirm;return `<div class="ovl"><div class="sheet"><h3>${c.t}</h3><p>${c.b}</p><div class="row" style="gap:64px"><button class="btn" data-act="close">Not now</button><button class="btn ${c.d?'dng':'pri'}" data-act="okconf">${c.ok}</button></div></div></div>`}
  return ''}
+function alertSheet(){
+ const a=S.al,err=a.err?`<div class="alerr">${esc(a.err)}</div>`:'';
+ const wrap=(h,body,btns)=>`<div class="ovl"><div class="sheet wide">${h}${body}${err}<div class="row" style="gap:18px;margin-top:20px;flex-wrap:nowrap">${btns}</div></div></div>`;
+ const b=(label,v,cls='',k='',dis='')=>`<button class="btn ${cls}" data-act="al" data-v="${v}" data-k="${k}" ${dis}>${label}</button>`;
+ const seg3=(cur,opts)=>`<div class="seg" style="gap:12px;flex-wrap:wrap">${opts.map(o=>`<button class="btn sm ${cur===o[0]?'sel':''}" data-act="al" data-v="type" data-k="${o[0]}">${o[1]}</button>`).join('')}</div>`;
+ const f=a.form||{type:'ntfy'};
+ const urlBox=f.type==='webhook'?`<input class="fld" data-f="target" placeholder="https://..." value="${esc(f.target||'')}" autocapitalize="off" autocorrect="off" spellcheck="false">`:'';
+ switch(a.step){
+  case 'ask':return wrap(`<h3>${ic('bell',44)} ${esc(S.job)} started</h3>`,`<p>Want alerts about this print? You will hear when it finishes or has a problem.</p>`,b('No thanks','no','')+b('Yes, alert me','pick','pri'));
+  case 'pick':return wrap(`<h3>Who should get alerts?</h3>`,`<div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px">${S.people.map(p=>`<button class="btn" data-act="al" data-v="who" data-k="${p.id}">${esc(p.name)}</button>`).join('')}<button class="btn out" data-act="al" data-v="new">${ic('plus',34)}Someone new</button></div>`,b(a.intent==='print'?'No thanks':'Close',a.intent==='print'?'no':'cancel'));
+  case 'pin':{const dots=Array.from({length:Math.max(4,(a.pin||'').length)},(_,i)=>`<i class="${i<(a.pin||'').length?'on':''}"></i>`).join('');
+   const label={subscribe:'Alert me',test:'Send test',remove:'Remove',addway:'Continue'}[a.next]||'Continue';
+   const keys=[1,2,3,4,5,6,7,8,9,0].map(n=>`<button class="btn" data-act="al" data-v="d" data-k="${n}">${n}</button>`).join('')+`<button class="btn" data-act="al" data-v="del">${ic('left',36)}</button>`;
+   return wrap(`<h3>${esc(a.person.name)}, enter your PIN</h3>`,`<div class="pdots" style="margin:10px 0 14px">${dots}</div><div class="padh">${keys}</div>${a.next==='subscribe'?`<div class="row" style="margin-top:14px"><button class="btn sm ${a.always?'sel':''}" data-act="al" data-v="always">Alert me for every print</button></div>`:''}`,b('Back','back')+b(label,'go','pri','',(a.pin||'').length<4?'disabled':''))}
+  case 'new':return wrap(`<h3>Someone new</h3>`,`<div class="col" style="gap:12px;margin-top:6px"><input class="fld" data-f="name" placeholder="Name" maxlength="24" value="${esc(f.name||'')}" autocomplete="off"><input class="fld" data-f="pin" placeholder="Choose a PIN (4 to 8 digits)" type="password" inputmode="numeric" maxlength="8" value="${esc(f.pin||'')}" autocomplete="off"><div class="lbl">How should we reach you?</div>${seg3(f.type||'ntfy',[['ntfy','ntfy app'],['webhook','Web address'],['none','Later']])}${urlBox}</div>`,b('Cancel','cancel')+b('Create','mk','pri'));
+  case 'method':return wrap(`<h3>${esc(a.person.name)}, how should we reach you?</h3>`,`<div class="col" style="gap:12px;margin-top:6px">${seg3(f.type||'ntfy',[['ntfy','ntfy app'],['webhook','Web address']])}${urlBox}</div>`,b('Skip','done')+b('Add','addm','pri'));
+  case 'made':{const m=a.made,t=m&&m.type==='ntfy'?alTopic(m.target):null;
+   const body=t?`<p>Install the free <b>ntfy</b> app and subscribe to this topic:</p><div class="topic">${esc(t.topic)}</div><p class="dim" style="font-size:26px">${t.host!=='ntfy.sh'?'Server: '+esc(t.host)+'. ':''}Open ntfy, tap +, type the topic. Keep it private.</p>`:m?`<p>Alerts will be sent to your web address.</p>`:`<p>You will hear tones on screens. Add phone alerts any time in Settings, Alert people.</p>`;
+   return wrap(`<h3>${ic('check',44)} ${esc(a.person.name)} is set up</h3>`,body,(m?b('Send a test','test2'):'')+b('Done','done','pri'))}
+ }return ''}
+function alertppl(){return `<div class="scr">${sub('Alert people')}<div class="list">${S.people.map(p=>`<div class="li" style="height:auto;min-height:92px;padding:12px 26px;gap:12px"><div class="grow" style="min-width:0"><b>${esc(p.name)}</b>${p.always?' <span class="pill" style="margin:0 0 0 8px;font-size:24px;padding:2px 12px">every print</span>':''}<div class="lbl">${p.methods.length?esc(p.methods.join(', ')):'No phone alerts yet'}</div></div><button class="btn sm" data-act="alp" data-v="test" data-k="${p.id}">Test</button><button class="btn sm" data-act="alp" data-v="addway" data-k="${p.id}">Add way</button><button class="btn sm dng" data-act="alp" data-v="remove" data-k="${p.id}">Remove</button></div>`).join('')||'<div class="lbl">Nobody yet. Add a person to get alerts about prints.</div>'}</div><button class="btn pri" style="flex:none" data-act="alp" data-v="new">${ic('plus',36)}Add a person</button></div>`}
 function offline(){
  const nm=esc(S.name||'Printer');
  let h,p,art,tone='err',busyDots=true;
@@ -228,8 +287,9 @@ camEl.onerror=()=>{if(S.cam){S.cam=false;camEl.removeAttribute('src');render()}}
 let last='',dragging=false,lastSk='';
 function render(){
  if(dragging)return;
+ {const ae=document.activeElement;if(S.sheet==='alerts'&&ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName))return}
  const T=eff(),st=$('#stage');
- const fn=(S.authed===false?loginScr:{home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,network,devices}[S.screen])||home;
+ const fn=(S.authed===false?loginScr:{home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,network,devices}[S.screen])||home;
  const tint=T==='light'?'#f4f6f9':'#101114',live=S.tint&&S.authed!==false&&S.conn==='ok',glow=live?(GLOW[S.mode]||GLOW.idle):'var(--bg)';
  const html=S.authed===null?'':S.saver&&S.authed?saverScr():fn()+(S.authed===false?'':sheet()+(S.conn==='offline'?offline():''));
  const key=T+glow+PT+S.anim+html;if(key===last)return;last=key;
@@ -259,7 +319,7 @@ function fit(){
 let lastPT=null;
 
 /* ---------- actions ---------- */
-function go(s){S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}}
+function go(s){S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}if(s==='alertppl')loadPeople().then(render)}
 function act(a,v,k){
  switch(a){
   case 'go':go(v);break;
@@ -305,6 +365,10 @@ function act(a,v,k){
   case 'clock':S.clock24=v==='24';keep('clock24',S.clock24?'1':'0');break;
   case 'quiet':S.quiet.on=!S.quiet.on;keep('quiet',JSON.stringify(S.quiet));break;
   case 'qh':S.quiet[k]=((S.quiet[k]+ +v)%24+24)%24;keep('quiet',JSON.stringify(S.quiet));break;
+  case 'al':alAct(v,k);return;
+  case 'alp':{const who=S.people.find(p=>p.id===k);S.sheet='alerts';
+   if(v==='new')S.al={step:'new',intent:'manage',form:{name:'',pin:'',type:'ntfy',target:''}};
+   else S.al={step:'pin',intent:'manage',person:who,pin:'',next:v};break}
   case 'askjoin':askJoin();return;
   case 'canceljoin':S.join=null;break;
   case 'approve':decide(v,true);return;
@@ -321,7 +385,7 @@ document.addEventListener('pointerdown',()=>{S.lastTouch=Date.now();if(S.saver){
 setInterval(()=>{if(S.authed&&!S.saver&&S.idleMin>0&&S.screen!=='camera'&&!S.sheet&&Date.now()-S.lastTouch>S.idleMin*60000){S.saver=true;render()}else if(S.saver)render()},10000);
 document.addEventListener('pointerdown',()=>audio(),{once:true});
 document.addEventListener('click',e=>{if(swallow){swallow=false;return}const a=e.target.closest('[data-act]');if(a&&!a.hasAttribute('data-hold')){play('tap');act(a.dataset.act,a.dataset.v,a.dataset.k)}});
-document.addEventListener('input',e=>{if('fan' in e.target.dataset){S.draftTouched=true;S.draft.f=+e.target.value;const l=document.querySelector('[data-fl]');if(l)l.textContent=e.target.value+'%'}});
+document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.f&&S.al){S.al.form=S.al.form||{};S.al.form[e.target.dataset.f]=e.target.value;return}if('fan' in e.target.dataset){S.draftTouched=true;S.draft.f=+e.target.value;const l=document.querySelector('[data-fl]');if(l)l.textContent=e.target.value+'%'}});
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))dragging=true});
 document.addEventListener('pointerup',()=>{if(dragging){dragging=false;render()}});
 let hold=null;

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/hms"
 )
 
 // Model describes what a printer family can do. Only the P1S is tested.
@@ -30,6 +32,12 @@ var Models = map[string]Model{
 	"X1C": {Name: "X1 Carbon", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322"},
 	"X1E": {Name: "X1E", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322"},
 	"H2D": {Name: "H2D", Chamber: true, Door: true, Lights: 2, Camera: "rtsp322"},
+}
+
+// Alert is a printer notice (an HMS entry) in plain words.
+type Alert struct {
+	Code string `json:"code"`
+	Text string `json:"text"`
 }
 
 // Caps is what this model can show, so the screens hide what it doesn't have.
@@ -65,30 +73,34 @@ type Tray struct {
 
 // State is everything the UI needs, and nothing it does not.
 type State struct {
-	Online   bool   `json:"online"`
-	Model    string `json:"model"`
-	Name     string `json:"name"` // what the owner calls it, defaults to the model
-	Caps     Caps   `json:"caps"`
-	Phase    string `json:"phase"` // idle, prepare, printing, paused, done, failed, offline
-	Job      string `json:"job"`
-	Percent  int    `json:"percent"`
-	Layer    int    `json:"layer"`
-	Layers   int    `json:"layers"`
-	Minutes  int    `json:"minutes"` // remaining
-	Nozzle   Temp   `json:"nozzle"`
-	Bed      Temp   `json:"bed"`
-	Chamber  Temp   `json:"chamber"`
-	Part     int    `json:"fanPart"` // percent
-	Aux      int    `json:"fanAux"`
-	Exhaust  int    `json:"fanExhaust"`
-	Speed    int    `json:"speed"` // 1 silent .. 4 ludicrous
-	Light    bool   `json:"light"`
-	Trays    []Tray `json:"trays"`
-	Error    string `json:"error,omitempty"`
-	Firmware string `json:"firmware,omitempty"`
-	Wifi     string `json:"wifi,omitempty"`
-	LastSeen int64  `json:"lastSeen"`          // unix seconds of the last report, 0 if never
-	Problem  string `json:"problem,omitempty"` // when offline: "network" or "code"
+	Online    bool    `json:"online"`
+	Model     string  `json:"model"`
+	Name      string  `json:"name"` // what the owner calls it, defaults to the model
+	Caps      Caps    `json:"caps"`
+	PrintID   string  `json:"printId,omitempty"` // changes with each print
+	AskAlerts bool    `json:"askAlerts"`         // a print just started and nobody has answered "want alerts?"
+	Phase     string  `json:"phase"`             // idle, prepare, printing, paused, done, failed, offline
+	Job       string  `json:"job"`
+	Percent   int     `json:"percent"`
+	Layer     int     `json:"layer"`
+	Layers    int     `json:"layers"`
+	Minutes   int     `json:"minutes"` // remaining
+	Nozzle    Temp    `json:"nozzle"`
+	Bed       Temp    `json:"bed"`
+	Chamber   Temp    `json:"chamber"`
+	Part      int     `json:"fanPart"` // percent
+	Aux       int     `json:"fanAux"`
+	Exhaust   int     `json:"fanExhaust"`
+	Speed     int     `json:"speed"` // 1 silent .. 4 ludicrous
+	Light     bool    `json:"light"`
+	Trays     []Tray  `json:"trays"`
+	Error     string  `json:"error,omitempty"`
+	ErrorCode string  `json:"errorCode,omitempty"` // for searching, like 0300 400C
+	Alerts    []Alert `json:"alerts"`
+	Firmware  string  `json:"firmware,omitempty"`
+	Wifi      string  `json:"wifi,omitempty"`
+	LastSeen  int64   `json:"lastSeen"`          // unix seconds of the last report, 0 if never
+	Problem   string  `json:"problem,omitempty"` // when offline: "network" or "code"
 }
 
 // Store holds the latest State and merges reports into it.
@@ -117,6 +129,20 @@ func (st *Store) SetName(n string) {
 	if n = strings.TrimSpace(n); n != "" {
 		st.s.Name = n
 	}
+}
+
+// SetPrint records a new print and whether to ask about alerts.
+func (st *Store) SetPrint(id string, ask bool) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.s.PrintID, st.s.AskAlerts = id, ask
+}
+
+// ClearAsk stops asking about alerts for the current print.
+func (st *Store) ClearAsk() {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.s.AskAlerts = false
 }
 
 // SetProblem says why the printer is unreachable: "network" or "code" (bad access code).
@@ -209,9 +235,23 @@ func (st *Store) Apply(raw []byte) bool {
 	if v, ok := num("print_error"); ok {
 		st.errCode = int(v)
 		if st.errCode != 0 {
-			s.Error = fmt.Sprintf("Printer error %08X", st.errCode)
+			c := hms.ErrorCode(st.errCode)
+			s.Error, s.ErrorCode = hms.Text(c), hms.Spaced(c)
 		} else {
-			s.Error = ""
+			s.Error, s.ErrorCode = "", ""
+		}
+	}
+	if b, ok := p["hms"]; ok {
+		var hs []struct{ Attr, Code uint32 }
+		if json.Unmarshal(b, &hs) == nil {
+			s.Alerts = []Alert{}
+			for _, h := range hs {
+				if len(s.Alerts) == 5 {
+					break
+				}
+				c := hms.HMSCode(h.Attr, h.Code)
+				s.Alerts = append(s.Alerts, Alert{Code: hms.Spaced(c), Text: hms.Text(c)})
+			}
 		}
 	}
 	if v, ok := str("subtask_name"); ok && v != "" {

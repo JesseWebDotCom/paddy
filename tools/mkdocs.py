@@ -178,7 +178,8 @@ docker run -d --name paddy --restart unless-stopped --network host \\
 <tr><td><code>PADDY_PRINTER_IP</code></td><td><code>--printer</code></td><td>The printer's address.</td></tr>
 <tr><td><code>PADDY_SERIAL</code></td><td><code>--serial</code></td><td>The printer's serial number.</td></tr>
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
-<tr><td><code>PADDY_NTFY_URL</code></td><td><code>--ntfy</code></td><td>Send alerts to this <a href="https://ntfy.sh">ntfy</a> topic URL. See <a href="alerts.html">Alerts</a>.</td></tr>
+<tr><td><code>PADDY_NTFY_URL</code></td><td><code>--ntfy</code></td><td>One shared <a href="https://ntfy.sh">ntfy</a> topic that gets every alert. See <a href="alerts.html">Alerts</a>.</td></tr>
+<tr><td><code>PADDY_NTFY_SERVER</code></td><td><code>--ntfy-server</code></td><td>The ntfy server new people get a topic on. Default <code>https://ntfy.sh</code>. Run your own to keep alerts private.</td></tr>
 <tr><td><code>PADDY_WEBHOOK_URL</code></td><td><code>--webhook</code></td><td>Send the same alerts as JSON to this URL.</td></tr>
 <tr><td><code>PADDY_NAME</code></td><td><code>--name</code></td><td>What to call the printer on screen, for example <code>Garage printer</code>. Default: the model.</td></tr>
 <tr><td><code>PADDY_MODEL</code></td><td><code>--model</code></td><td>P1S, P1P, A1, A1M, X1C, X1E or H2D. Default P1S.</td></tr>
@@ -314,7 +315,23 @@ P['remote-access'] = ('Away from home', """
 
 P['alerts'] = ('Alerts', """
 <h1>Alerts</h1>
-<p class="lead">Get a message on your phone when a print finishes, fails, runs out of filament or the printer goes offline. It is off until you give Paddy an address to send to.</p>
+<p class="lead">When a print starts, Paddy asks if you want alerts. Say yes, pick your name, type your PIN, and you'll hear about it when it finishes, fails, runs out of filament or the printer goes offline.</p>
+<h2>How it works for the people in your house</h2>
+<ol>
+<li>A print starts. Every open screen shows <b>Want alerts about this print?</b></li>
+<li>Tap <b>Yes, alert me</b>. Pick your name, or tap <b>Someone new</b>.</li>
+<li>Type your own PIN (4 to 8 digits). This is not the Paddy sign-in PIN. It just stops someone else from changing your alerts.</li>
+<li>Done. You get alerts for this print. Tap <b>Alert me for every print</b> if you want them every time.</li>
+</ol>
+<p>The first person to answer closes the question on every screen. Tap <b>No thanks</b> to stop being asked about that print.</p>
+<h2>Add yourself the first time</h2>
+<p>Tap <b>Someone new</b>, type a name and a PIN, and choose how to be reached:</p>
+<table><tr><th>Choice</th><th>What happens</th><th>Good for</th></tr>
+<tr><td><b>ntfy app</b></td><td>Paddy makes a private topic name. Install the free <a href="https://ntfy.sh">ntfy</a> app on your phone, tap +, and type the topic. Alerts then pop up like any notification.</td><td>Phones. The easiest way today.</td></tr>
+<tr><td><b>Web address</b></td><td>Paddy sends a JSON message to an address you give it.</td><td>Home Assistant, a smart plug, your own script.</td></tr>
+<tr><td><b>Later</b></td><td>No phone alerts yet. Screens still play tones.</td><td>Trying it out.</td></tr>
+</table>
+<p>Use <b>Settings, Alert people</b> to test, add a way to reach someone, or remove them. <b>Test</b> sends a sample alert so you know it works before a print needs it.</p>
 <h2>What you get</h2>
 <table><tr><th>When</th><th>Message</th></tr>
 <tr><td>A print finishes</td><td>"Benchy is finished."</td></tr>
@@ -324,18 +341,19 @@ P['alerts'] = ('Alerts', """
 <tr><td>The printer stays offline for 2 minutes</td><td>"The printer is offline."</td></tr>
 </table>
 <p>A short Wi-Fi blip does not send anything.</p>
-<h2>Send to your phone with ntfy (about 5 minutes)</h2>
-<ol>
-<li>Install the ntfy app on your phone and subscribe to a topic with a hard-to-guess name, for example <code>paddy-garage-7h2k9</code>.</li>
-<li>Start Paddy with the topic address: <code>PADDY_NTFY_URL=https://ntfy.sh/paddy-garage-7h2k9</code>, or <code>--ntfy</code>.</li>
-</ol>
-<div class="note warn"><b>Privacy.</b> The public ntfy.sh server sees the message text and your topic name, so the message leaves your home. Anyone who knows the topic can read it. To keep it private, run your own ntfy server on your network and use its address instead.</div>
-<h2>Send to anything else with a webhook</h2>
-<p>Set <code>PADDY_WEBHOOK_URL</code> (or <code>--webhook</code>) and Paddy sends a JSON message for each alert:</p>
+<div class="note warn"><b>Privacy.</b> By default, ntfy topics live on the public ntfy.sh server. That server sees the message text and the topic name, so the message leaves your home, and anyone who learns the topic can read it. Run your own ntfy server and start Paddy with <code>PADDY_NTFY_SERVER=https://ntfy.example.com</code> (or <code>--ntfy-server</code>) to keep alerts on your network. A web address you give Paddy gets the message too, so only use addresses you trust.</div>
+<h2>One alert for the whole house</h2>
+<p>If you want one shared destination that always gets every alert, no questions asked, set <code>PADDY_NTFY_URL</code> to a topic address or <code>PADDY_WEBHOOK_URL</code> to a web address. The JSON looks like this:</p>
 <pre><code>{"event":"failed","printer":"Garage printer","job":"Benchy","message":"Benchy failed.","time":"2026-12-05T05:11:21Z"}</code></pre>
-<p>Use it with Home Assistant, a smart plug, Slack-style tools or your own script. The event is one of <code>done</code>, <code>failed</code>, <code>runout</code>, <code>lowfil</code>, <code>offline</code>.</p>
+<p>The event is one of <code>done</code>, <code>failed</code>, <code>runout</code>, <code>lowfil</code> or <code>offline</code>.</p>
 <h2>If nothing arrives</h2>
-<p>Look at Paddy's log. It says "Alerts are on" at start, and "Alert not sent" with the reason when a message fails. Check the address, and that the machine running Paddy can reach it.</p>
+<ol>
+<li>Open <b>Settings, Alert people</b> and tap <b>Test</b> next to your name. It says if the address can't be reached.</li>
+<li>Check that you subscribed to the right topic in the ntfy app.</li>
+<li>Check that the machine running Paddy can reach the internet (or your own ntfy server).</li>
+<li>Look at Paddy's log for "Alert not sent" and the reason.</li>
+</ol>
+<p>Phone alerts without any extra app (web push) are planned. They need https and are not built yet.</p>
 """)
 
 P['security'] = ('Security and sign-in', """
@@ -412,6 +430,8 @@ P['using-paddy'] = ('Using Paddy', """
 <p>Use <b>PLA</b> or <b>PETG</b> for quick temperature presets. <b>Cooldown</b> turns the heaters off and asks first if a print is running.</p>
 <h2>Filaments</h2>
 <figure><img src="img/filaments.jpg" alt="Filaments screen showing four AMS slots with colors and percent left"><figcaption>Each slot shows its color, type and how much is left. Low spools get a badge.</figcaption></figure>
+<h2>Printer messages in plain words</h2>
+<p>When the printer reports a problem, Paddy shows Bambu Lab's own message in plain English with the code underneath, so you can search for it. A runout or a stop shows as a full-screen card with Resume and Cancel. Smaller notices, such as an AMS fan being blocked, show as a yellow <b>notice</b> button at the top of the Home screen. Tap it to read them all.</p>
 <h2>Move and extrude</h2>
 <p>Open <b>Settings, Move & extrude</b> (or tap <b>Move</b> on the Home screen when idle). Pick a step of 1, 10 or 50 mm, then tap an arrow. The center button homes all axes. <b>Extrude</b> and <b>Retract</b> move filament by the same step. Moving is only allowed when the printer is idle, and the nozzle must be at least 170 degrees to extrude. Moving down toward the bed and homing both ask first.</p>
 <h2>History and maintenance</h2>

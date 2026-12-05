@@ -16,7 +16,6 @@ real. Nothing here has run against a real printer or a real Tab5.
 
 - Start a print, browse files (needs FTPS on port 990), skip objects.
 - AMS load, unload and edit a spool.
-- Printer error text. `print_error` shows as a hex code. HMS messages are not read or translated.
 - Push notifications (finished, error) when no screen is open. Needs HTTPS and a push key.
 - Reading the printer's own name. Today it is a setting (`PADDY_NAME`).
 - **Tab5 pairing in firmware.** The server supports pairing (added after the audit); the Tab5 app still uses the PIN pad.
@@ -49,6 +48,7 @@ real. Nothing here has run against a real printer or a real Tab5.
 
 ## 6. Fixed during this audit
 
+- Batch 2: plain-language printer errors and notices (Bambu's own text), the alert prompt with people, PINs and ntfy or web-address alerts, a test button, and small animations. Tested with unit tests and the demo printer. The ntfy delivery to a real phone was not tried; one test message went to a random topic on the public ntfy.sh server.
 - Batch 1 of the roadmap: print history and stats, usage-based maintenance, move and extrude controls, ntfy and webhook alerts, idle screen, Celsius or Fahrenheit, 12 or 24 hour clock, quiet hours. Tested with the demo printer only.
 - Lockout is per person behind a local proxy (Tailscale), and a remote caller can't fake the header.
 - `/healthz`, `--version`, a Content-Security-Policy and other security headers, and caps on open event streams (64) and camera viewers (8).

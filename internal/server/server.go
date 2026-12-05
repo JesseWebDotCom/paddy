@@ -14,6 +14,8 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/history"
+	"github.com/JesseWebDotCom/paddy/internal/notify"
+	"github.com/JesseWebDotCom/paddy/internal/people"
 	"github.com/JesseWebDotCom/paddy/internal/version"
 )
 
@@ -43,6 +45,8 @@ type Server struct {
 	Auth    *auth.Auth // nil means no sign-in (tests only)
 	Info    Info
 	History *history.Store // nil: no history
+	People  *people.Store  // nil: no alert recipients
+	Alerts  *notify.Notifier
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -100,6 +104,9 @@ func (s *Server) Handler() http.Handler {
 	if s.History != nil {
 		mux.Handle("/api/history", guard(http.HandlerFunc(s.History.HandleView)))
 		mux.Handle("/api/maintenance/done", guard(http.HandlerFunc(s.History.HandleDone)))
+	}
+	if s.People != nil {
+		s.peopleRoutes(mux, guard)
 	}
 	mux.HandleFunc("/healthz", s.healthz)
 	mux.Handle("/api/server", guard(http.HandlerFunc(s.serverInfo)))

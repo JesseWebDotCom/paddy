@@ -1,6 +1,9 @@
 package server
 
 import (
+	"encoding/json"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -8,6 +11,8 @@ import (
 
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/notify"
+	"github.com/JesseWebDotCom/paddy/internal/people"
 )
 
 type rec struct{ got [][]byte }
@@ -144,5 +149,95 @@ func TestMovingNeedsAnIdleHotPrinter(t *testing.T) {
 	}
 	if len(p.got) != 3 {
 		t.Fatalf("sent %d commands, want 3", len(p.got))
+	}
+}
+
+func TestAlertPromptAndSubscribeFlow(t *testing.T) {
+	st := bambu.NewStore("P1S")
+	ps, _ := people.Open(t.TempDir(), "")
+	s := New(st, &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.People = ps
+	h := s.Handler()
+	post := func(path, body string) (int, string) {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", path, strings.NewReader(body)))
+		return w.Code, w.Body.String()
+	}
+	st.SetPrint("1000", true)
+	if !st.Snapshot().AskAlerts {
+		t.Fatal("not asking")
+	}
+	code, body := post("/api/people/create", `{"name":"Sage","pin":"1234","type":"ntfy"}`)
+	if code != 200 || !strings.Contains(body, "paddy-") {
+		t.Fatalf("create: %d %s", code, body)
+	}
+	var made struct{ Person struct{ ID string } }
+	json.Unmarshal([]byte(body), &made)
+	if code, _ := post("/api/people/subscribe", `{"id":"`+made.Person.ID+`","pin":"0000"}`); code != 403 {
+		t.Fatalf("wrong pin should be 403, got %d", code)
+	}
+	if !st.Snapshot().AskAlerts {
+		t.Fatal("a wrong pin stopped the question")
+	}
+	if code, _ := post("/api/people/subscribe", `{"id":"`+made.Person.ID+`","pin":"1234"}`); code != 200 {
+		t.Fatalf("subscribe: %d", code)
+	}
+	if st.Snapshot().AskAlerts {
+		t.Fatal("still asking after someone said yes")
+	}
+	if len(ps.Targets()) != 1 {
+		t.Fatalf("targets: %v", ps.Targets())
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/people", nil))
+	if strings.Contains(w.Body.String(), "paddy-") || strings.Contains(w.Body.String(), "hash") {
+		t.Fatalf("secrets in the list: %s", w.Body)
+	}
+	st.SetPrint("1001", true)
+	if code, _ := post("/api/alerts/dismiss", `{}`); code != 204 || st.Snapshot().AskAlerts {
+		t.Fatalf("dismiss: %d", code)
+	}
+}
+
+func TestPeopleRoutesNeedSignIn(t *testing.T) {
+	a, _, _ := auth.New(t.TempDir(), "123456", false)
+	ps, _ := people.Open(t.TempDir(), "")
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.Auth, s.People = a, ps
+	for _, p := range []string{"/api/people", "/api/people/create", "/api/people/subscribe", "/api/alerts/dismiss"} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("POST", p, strings.NewReader("{}"))
+		r.Header.Set("X-Paddy", "1")
+		s.Handler().ServeHTTP(w, r)
+		if w.Code != 401 {
+			t.Fatalf("%s open to strangers: %d", p, w.Code)
+		}
+	}
+}
+
+func TestTestAlertReachesThePersonsMethod(t *testing.T) {
+	got := make(chan string, 2)
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got <- string(b)
+	}))
+	defer hook.Close()
+	ps, _ := people.Open(t.TempDir(), "")
+	p, _, _ := ps.Create("Sage", "1234", "webhook", hook.URL)
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.People, s.Alerts = ps, notify.New("", "", "Garage printer")
+	post := func(body string) int {
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/api/people/test", strings.NewReader(body)))
+		return w.Code
+	}
+	if c := post(`{"id":"` + p.ID + `","pin":"0000"}`); c != 403 {
+		t.Fatalf("test without the pin: %d", c)
+	}
+	if c := post(`{"id":"` + p.ID + `","pin":"1234"}`); c != 204 {
+		t.Fatalf("test alert: %d", c)
+	}
+	if b := <-got; !strings.Contains(b, "test") {
+		t.Fatalf("webhook body: %s", b)
 	}
 }

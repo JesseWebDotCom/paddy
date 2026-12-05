@@ -136,3 +136,15 @@ are `GET /api/history`, `POST /api/maintenance/done`, and the `home`, `move`
 and `extrude` actions of `POST /api/cmd`. Moving is refused unless the printer
 is idle, and extruding unless the nozzle is at least 170 degrees. Show the
 server's message when it refuses.
+
+## Added in the second batch
+
+Port these after the first batch. The server already provides everything.
+Printer messages: show `error` (plain sentence) and `errorCode`, and a notice
+button when `alerts` is not empty. Alert prompt: when state has
+`askAlerts: true` and `printId` is under 10 minutes old, ask "Want alerts about
+this print?"; the answers use `GET /api/people`, `POST /api/people/create`,
+`POST /api/people/subscribe` and `POST /api/alerts/dismiss`. A wrong person PIN
+returns 403 (not 401). Motion: the confetti burst, shaking error icon and
+pressed-button scale are small-area and allowed under the motion budget; skip
+them if they do not hold 30 frames per second.

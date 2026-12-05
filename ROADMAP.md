@@ -23,9 +23,15 @@ These needed only the MQTT connection and storage on the server. They pass tests
 4. **Alerts to your phone.** Send done, failed, runout, low filament and offline to an ntfy topic or any webhook. This is opt-in. A public ntfy server means the message leaves your home; run your own to keep it private.
 5. **Idle screen and screen niceties.** Big clock and progress after a few minutes idle, Celsius or Fahrenheit, 12 or 24 hour time, quiet hours that mute non-critical tones.
 
+## Built in batch 2 (2026-12-05)
+
+- **Plain-language printer errors.** Bambu Lab's public English error text (2,400 messages) is built in, so a runout or stop shows a sentence and its code, and smaller notices show on a notice button. The table comes from `tools/mkhms.py`; nothing is downloaded at run time.
+- **Alert prompt and people.** After a print starts, every screen asks "Want alerts?". People have a name and their own PIN, and reach you by ntfy or a web address. Settings, Alert people has Test, Add way and Remove.
+- **Small animations.** Confetti burst on a finished print, a wobbling selected spool, a shaking error icon, a beating low-filament badge, a spinner on the current preparing step, and buttons that press in.
+
 ## Next (needs a little more)
 
-- **Plain-language errors with fix steps.** Needs a table of the printer's error codes. Source and license of that table to be checked.
+- **Web push alerts.** Phone alerts with no extra app, using the PWA. Needs https, a push key, and testing on a real phone. The alert prompt, people and PINs already exist; this adds a third way to reach someone. A QR code for the ntfy topic would help too.
 - **Milestone alerts.** First layer done, nearly done, a chosen layer.
 - **Ready-to-remove countdown.** Estimate bed cool-down from live bed temperature.
 - **View-only screens and idle re-lock** (a second, read-only role).

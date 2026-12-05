@@ -6,6 +6,7 @@ package notify
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -15,11 +16,15 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/events"
 )
 
+// Target is one place to send an alert.
+type Target struct{ Type, URL string }
+
 type Notifier struct {
 	NtfyURL, WebhookURL string
 	Printer             string
 	OfflineAfter        time.Duration // how long offline before alerting
 	Client              *http.Client
+	Extra               func() []Target // people's own alert methods, asked at send time
 
 	mu      sync.Mutex
 	offline *time.Timer
@@ -31,7 +36,7 @@ func New(ntfy, webhook, printer string) *Notifier {
 }
 
 // Enabled says whether anything will be sent.
-func (n *Notifier) Enabled() bool { return n.NtfyURL != "" || n.WebhookURL != "" }
+func (n *Notifier) Enabled() bool { return n.NtfyURL != "" || n.WebhookURL != "" || n.Extra != nil }
 
 type msg struct{ text, tags, priority string }
 
@@ -70,31 +75,49 @@ func (n *Notifier) Handle(e events.Event) {
 		if n.offline != nil {
 			n.offline.Stop()
 		}
-		n.offline = time.AfterFunc(n.OfflineAfter, func() { n.send(e) })
+		t := n.targets()
+		n.offline = time.AfterFunc(n.OfflineAfter, func() { n.send(e, t) })
 		n.mu.Unlock()
 		return
 	}
 	n.mu.Unlock()
-	n.send(e)
+	t := n.targets() // chosen now, so a print that just ended still reaches who asked
+	go n.send(e, t)
 }
 
-func (n *Notifier) send(e events.Event) {
+func (n *Notifier) targets() []Target {
+	var t []Target
+	if n.NtfyURL != "" {
+		t = append(t, Target{"ntfy", n.NtfyURL})
+	}
+	if n.WebhookURL != "" {
+		t = append(t, Target{"webhook", n.WebhookURL})
+	}
+	if n.Extra != nil {
+		t = append(t, n.Extra()...)
+	}
+	return t
+}
+
+func (n *Notifier) send(e events.Event, targets []Target) {
 	m, ok := describe(e)
 	if !ok {
 		return
 	}
-	if n.NtfyURL != "" {
-		req, _ := http.NewRequest("POST", n.NtfyURL, strings.NewReader(m.text))
-		req.Header.Set("Title", "Paddy: "+n.Printer)
-		req.Header.Set("Tags", m.tags)
-		req.Header.Set("Priority", m.priority)
-		n.do(req)
-	}
-	if n.WebhookURL != "" {
-		b, _ := json.Marshal(map[string]any{"event": string(e.Type), "printer": n.Printer, "job": e.Job, "message": m.text, "time": e.At.UTC().Format(time.RFC3339)})
-		req, _ := http.NewRequest("POST", n.WebhookURL, bytes.NewReader(b))
-		req.Header.Set("Content-Type", "application/json")
-		n.do(req)
+	for _, t := range targets {
+		switch t.Type {
+		case "ntfy":
+			req, _ := http.NewRequest("POST", t.URL, strings.NewReader(m.text))
+			req.Header.Set("Title", "Paddy: "+n.Printer)
+			req.Header.Set("Tags", m.tags)
+			req.Header.Set("Priority", m.priority)
+			n.do(req)
+		case "webhook":
+			b, _ := json.Marshal(map[string]any{"event": string(e.Type), "printer": n.Printer, "job": e.Job, "message": m.text, "time": e.At.UTC().Format(time.RFC3339)})
+			req, _ := http.NewRequest("POST", t.URL, bytes.NewReader(b))
+			req.Header.Set("Content-Type", "application/json")
+			n.do(req)
+		}
 	}
 }
 
@@ -108,4 +131,36 @@ func (n *Notifier) do(req *http.Request) {
 	if resp.StatusCode >= 300 {
 		log.Printf("Alert not accepted: %s", resp.Status)
 	}
+}
+
+// Test sends a sample alert to the given targets and says what went wrong.
+func (n *Notifier) Test(targets []Target) error {
+	if len(targets) == 0 {
+		return errors.New("This person has no alert method yet.")
+	}
+	var first error
+	for _, t := range targets {
+		var req *http.Request
+		switch t.Type {
+		case "ntfy":
+			req, _ = http.NewRequest("POST", t.URL, strings.NewReader("This is a test from Paddy. Alerts are working."))
+			req.Header.Set("Title", "Paddy: "+n.Printer)
+			req.Header.Set("Tags", "bell")
+		default:
+			b, _ := json.Marshal(map[string]any{"event": "test", "printer": n.Printer, "message": "This is a test from Paddy. Alerts are working.", "time": time.Now().UTC().Format(time.RFC3339)})
+			req, _ = http.NewRequest("POST", t.URL, bytes.NewReader(b))
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := n.Client.Do(req)
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode >= 300 {
+				err = errors.New("the address answered " + resp.Status)
+			}
+		}
+		if err != nil && first == nil {
+			first = errors.New("Could not reach " + t.Type + ": " + err.Error())
+		}
+	}
+	return first
 }

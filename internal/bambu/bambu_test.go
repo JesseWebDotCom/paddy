@@ -52,7 +52,7 @@ func TestOfflineAndErrors(t *testing.T) {
 	st := NewStore("P1S")
 	st.SetOnline(true)
 	st.Apply([]byte(`{"print":{"gcode_state":"PAUSE","print_error":50348044}}`))
-	if s := st.Snapshot(); s.Phase != "paused" || s.Error == "" {
+	if s := st.Snapshot(); s.Phase != "paused" || s.Error == "" || s.ErrorCode != "0300 400C" || s.Error != "The task was canceled." {
 		t.Fatalf("%+v", s)
 	}
 	st.SetOnline(false)
@@ -147,5 +147,21 @@ func TestMoveAndExtrudeLimits(t *testing.T) {
 	}
 	if !strings.Contains(string(Home()), "G28") {
 		t.Fatal("home")
+	}
+}
+
+func TestHMSNoticesBecomeSentences(t *testing.T) {
+	st := NewStore("P1S")
+	st.Apply([]byte(`{"print":{"hms":[{"attr":117609984,"code":131074},{"attr":1,"code":2}]}}`))
+	a := st.Snapshot().Alerts
+	if len(a) != 2 || a[0].Code != "0702 9600 0002 0002" || !strings.Contains(a[0].Text, "AMS C") {
+		t.Fatalf("alerts: %+v", a)
+	}
+	if !strings.Contains(a[1].Text, "printer's screen") {
+		t.Fatalf("unknown notice fallback: %+v", a[1])
+	}
+	st.Apply([]byte(`{"print":{"hms":[]}}`))
+	if len(st.Snapshot().Alerts) != 0 {
+		t.Fatal("cleared notices stayed")
 	}
 }

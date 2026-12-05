@@ -1,0 +1,119 @@
+package people
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func open(t *testing.T) *Store {
+	s, err := Open(t.TempDir(), "https://ntfy.example.com/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestCreateWithNtfyMakesATopicAndHidesIt(t *testing.T) {
+	s := open(t)
+	p, m, err := s.Create("Sage", "1234", "ntfy", "")
+	if err != nil || m == nil || !strings.HasPrefix(m.Target, "https://ntfy.example.com/paddy-") || len(m.Target) < 40 {
+		t.Fatalf("create: %+v %+v %v", p, m, err)
+	}
+	for _, pub := range s.List() {
+		for _, label := range pub.Methods {
+			if strings.Contains(label, "paddy-") {
+				t.Fatalf("the secret topic leaked into the list: %q", label)
+			}
+		}
+	}
+}
+
+func TestValidation(t *testing.T) {
+	s := open(t)
+	for _, c := range []struct{ name, pin, typ, target string }{
+		{"", "1234", "", ""}, {"Sage", "12", "", ""}, {"Sage", "abcd", "", ""}, {"Sage", "1234", "webhook", "not a url"},
+		{"Sage", "1234", "webhook", "ftp://x"}, {"Sage", "1234", "carrier-pigeon", ""},
+	} {
+		if _, _, err := s.Create(c.name, c.pin, c.typ, c.target); err == nil {
+			t.Fatalf("accepted %+v", c)
+		}
+	}
+	s.Create("Sage", "1234", "", "")
+	if _, _, err := s.Create("sage", "5678", "", ""); err == nil {
+		t.Fatal("duplicate name accepted")
+	}
+}
+
+func TestSubscribeNeedsThePersonsPIN(t *testing.T) {
+	s := open(t)
+	p, _, _ := s.Create("Sage", "1234", "webhook", "http://192.0.2.9/hook")
+	if _, err := s.Subscribe(p.ID, "0000", false); err != ErrPIN {
+		t.Fatalf("wrong pin: %v", err)
+	}
+	if len(s.Targets()) != 0 {
+		t.Fatal("alerts went to someone who did not subscribe")
+	}
+	if _, err := s.Subscribe(p.ID, "1234", false); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Targets(); len(got) != 1 || got[0].Type != "webhook" || got[0].URL != "http://192.0.2.9/hook" {
+		t.Fatalf("targets: %+v", got)
+	}
+	s.NewPrint() // the next print starts fresh
+	if len(s.Targets()) != 0 {
+		t.Fatal("the last print's subscription carried over")
+	}
+}
+
+func TestAlwaysStaysAcrossPrintsAndPersists(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir, "")
+	p, _, _ := s.Create("Sage", "1234", "webhook", "http://192.0.2.9/hook")
+	s.Subscribe(p.ID, "1234", true)
+	s.NewPrint()
+	if len(s.Targets()) != 1 {
+		t.Fatal("always did not survive a new print")
+	}
+	s2, _ := Open(dir, "")
+	if len(s2.Targets()) != 1 {
+		t.Fatal("always lost after a restart")
+	}
+	if _, err := s2.Subscribe(p.ID, "1234", false); err != nil {
+		t.Fatalf("pin lost after restart: %v", err)
+	}
+}
+
+func TestLockoutAfterFiveWrongPINs(t *testing.T) {
+	s := open(t)
+	now := time.Unix(1000, 0)
+	s.Now = func() time.Time { return now }
+	p, _, _ := s.Create("Sage", "1234", "", "")
+	for i := 0; i < 5; i++ {
+		s.Subscribe(p.ID, "0000", false)
+	}
+	if _, err := s.Subscribe(p.ID, "1234", false); err != ErrLocked {
+		t.Fatalf("not locked: %v", err)
+	}
+	now = now.Add(61 * time.Second)
+	if _, err := s.Subscribe(p.ID, "1234", false); err != nil {
+		t.Fatalf("still locked after a minute: %v", err)
+	}
+}
+
+func TestRemoveAndAddMethodNeedPIN(t *testing.T) {
+	s := open(t)
+	p, _, _ := s.Create("Sage", "1234", "", "")
+	if _, err := s.AddMethod(p.ID, "9999", "ntfy", ""); err != ErrPIN {
+		t.Fatalf("add method without pin: %v", err)
+	}
+	if _, err := s.AddMethod(p.ID, "1234", "ntfy", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Remove(p.ID, "9999"); err != ErrPIN {
+		t.Fatalf("remove without pin: %v", err)
+	}
+	if err := s.Remove(p.ID, "1234"); err != nil || len(s.List()) != 0 {
+		t.Fatalf("remove: %v %v", err, s.List())
+	}
+}

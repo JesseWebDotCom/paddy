@@ -50,7 +50,8 @@ docker run -d --name paddy --restart unless-stopped --network host \
 <tr><td><code>PADDY_PRINTER_IP</code></td><td><code>--printer</code></td><td>The printer's address.</td></tr>
 <tr><td><code>PADDY_SERIAL</code></td><td><code>--serial</code></td><td>The printer's serial number.</td></tr>
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
-<tr><td><code>PADDY_NTFY_URL</code></td><td><code>--ntfy</code></td><td>Send alerts to this <a href="https://ntfy.sh">ntfy</a> topic URL. See <a href="alerts.html">Alerts</a>.</td></tr>
+<tr><td><code>PADDY_NTFY_URL</code></td><td><code>--ntfy</code></td><td>One shared <a href="https://ntfy.sh">ntfy</a> topic that gets every alert. See <a href="alerts.html">Alerts</a>.</td></tr>
+<tr><td><code>PADDY_NTFY_SERVER</code></td><td><code>--ntfy-server</code></td><td>The ntfy server new people get a topic on. Default <code>https://ntfy.sh</code>. Run your own to keep alerts private.</td></tr>
 <tr><td><code>PADDY_WEBHOOK_URL</code></td><td><code>--webhook</code></td><td>Send the same alerts as JSON to this URL.</td></tr>
 <tr><td><code>PADDY_NAME</code></td><td><code>--name</code></td><td>What to call the printer on screen, for example <code>Garage printer</code>. Default: the model.</td></tr>
 <tr><td><code>PADDY_MODEL</code></td><td><code>--model</code></td><td>P1S, P1P, A1, A1M, X1C, X1E or H2D. Default P1S.</td></tr>

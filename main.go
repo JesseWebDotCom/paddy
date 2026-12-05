@@ -25,6 +25,7 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/mdns"
 	"github.com/JesseWebDotCom/paddy/internal/mqtt"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
+	"github.com/JesseWebDotCom/paddy/internal/people"
 	"github.com/JesseWebDotCom/paddy/internal/server"
 	"github.com/JesseWebDotCom/paddy/internal/tlsgen"
 	"github.com/JesseWebDotCom/paddy/internal/version"
@@ -57,6 +58,7 @@ func main() {
 	mdnsName := flag.String("mdns-name", env("PADDY_MDNS_NAME", "Paddy"), "name to advertise on the local network")
 	ntfy := flag.String("ntfy", env("PADDY_NTFY_URL", ""), "send alerts (done, failed, runout, low filament, offline) to this ntfy topic URL")
 	webhook := flag.String("webhook", env("PADDY_WEBHOOK_URL", ""), "send the same alerts as JSON to this URL")
+	ntfyBase := flag.String("ntfy-server", env("PADDY_NTFY_SERVER", "https://ntfy.sh"), "ntfy server for people who choose the ntfy alert method (run your own to keep alerts private)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
@@ -81,10 +83,12 @@ func main() {
 	if herr != nil {
 		log.Fatalf("Could not open the data folder %s: %v", *data, herr)
 	}
-	nt := notify.New(*ntfy, *webhook, store.Snapshot().Name)
-	if nt.Enabled() {
-		log.Print("Alerts are on: done, failed, runout, low filament and offline will be sent.")
+	pp, perr := people.Open(*data, *ntfyBase)
+	if perr != nil {
+		log.Fatalf("Could not open the data folder %s: %v", *data, perr)
 	}
+	nt := notify.New(*ntfy, *webhook, store.Snapshot().Name)
+	nt.Extra = pp.Targets
 	var srv *server.Server
 	// changed runs whenever the printer's state changes: it records history,
 	// sends alerts and wakes the open screens.
@@ -92,6 +96,10 @@ func main() {
 		for _, e := range det.Observe(store.Snapshot()) {
 			hist.Handle(e)
 			nt.Handle(e)
+			if e.Type == events.Started && !e.Resumed {
+				pp.NewPrint() // a new print: nobody has asked for alerts yet
+				store.SetPrint(strconv.FormatInt(e.At.Unix(), 10), true)
+			}
 		}
 		if srv != nil {
 			srv.Notify()
@@ -175,6 +183,8 @@ func main() {
 	srv = server.New(store, printer, cam, web)
 	srv.Auth = a
 	srv.History = hist
+	srv.People = pp
+	srv.Alerts = nt
 	_, port, _ := net.SplitHostPort(*listen)
 	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now()}
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler()}
