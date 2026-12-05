@@ -370,7 +370,6 @@ static void req_task(void *arg) {
                     continue;
                 }
             }
-            if (s >= 0) sound_play(PADDY_TONE_ERROR); /* wrong PIN, or the server's lockout wait */
             UI_LOCK();
             if (s < 0) paddy_ui_set_login_error("Can't reach Paddy. Check the server is running.");
             else if (resp[0]) paddy_ui_set_login_error(resp); /* the server's own words, for example the lockout wait */
