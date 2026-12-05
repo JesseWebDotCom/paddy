@@ -239,3 +239,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .btn.pri{box-shadow:0 8px 28px -10px var(--acc)}
 @media (prefers-reduced-motion:reduce){.ring::before,.okpulse::before,.okpulse::after,.alert h1 .ic,.breathe svg,.enter,.sheet.pop,.arc{animation:none!important;transition:none!important}}
 #stage.calm *,#stage.calm *::before,#stage.calm *::after{animation:none!important;transition:none!important}
+.pcode{font-size:140px;font-weight:800;letter-spacing:18px;margin:26px 0 8px;color:var(--acc);line-height:1}
+.pt .pcode{font-size:110px;letter-spacing:12px}
+.toast.info{background:var(--card2);color:var(--text)}

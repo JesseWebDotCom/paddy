@@ -74,6 +74,11 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("/api/session", s.Auth.Session)
 		mux.HandleFunc("/api/logout", s.Auth.Logout)
 		mux.Handle("/api/devices", guard(http.HandlerFunc(s.Auth.Devices)))
+		mux.HandleFunc("/api/pair/request", s.Auth.PairRequest)
+		mux.HandleFunc("/api/pair/poll", s.Auth.PairPoll)
+		mux.Handle("/api/pair/pending", guard(http.HandlerFunc(s.Auth.PairPending)))
+		mux.Handle("/api/pair/approve", guard(s.Auth.PairDecide(true)))
+		mux.Handle("/api/pair/deny", guard(s.Auth.PairDecide(false)))
 	}
 	return mux
 }

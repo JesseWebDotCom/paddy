@@ -186,7 +186,7 @@ P['clients'] = ('Set up a screen', """
 <h2 id="browser">Any device with a web browser</h2>
 <p>Paddy fits itself to the screen and turns when you turn the device. The camera is a normal picture stream, so it works in every browser.</p>
 <h3>Open it and sign in</h3>
-<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network. Type the server's PIN once. The device remembers it. See <a href="security.html">Security</a> for how to find the PIN and remove a screen.</p>
+<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network. Type the server's PIN once, or tap <b>Ask a signed-in screen</b> and approve it from a screen that is already signed in. The device remembers it. See <a href="security.html">Security</a> for how to find the PIN and remove a screen.</p>
 <h2>Install it as an app</h2>
 <p>Installing gives Paddy its own icon and a full screen with no browser bars.</p>
 <table><tr><th>Device</th><th>Steps</th></tr>
@@ -304,6 +304,14 @@ P['security'] = ('Security and sign-in', """
 <li>Each screen types the PIN once. The server gives that screen its own long random key and remembers it. You don't type the PIN again on that screen.</li>
 <li>Strangers who open the address see only a PIN pad. They get nothing else: no status, no camera, no controls.</li>
 </ol>
+<h2>Join without typing the PIN</h2>
+<p>A new screen can ask a screen that is already signed in to let it join, the way a TV app signs in:</p>
+<ol>
+<li>On the new screen, tap <b>Ask a signed-in screen</b>. It shows a 4-digit code.</li>
+<li>On a screen that is already signed in, you hear a tone and see a message. Open <b>Settings, Signed-in screens</b>.</li>
+<li>Check that the code matches, then tap <b>Approve</b>. The new screen signs in by itself.</li>
+</ol>
+<p>This is the easiest way to set up a Tab5, which has no keyboard. A request expires after 5 minutes, and a stranger can't approve their own request. Only signed-in screens can approve.</p>
 <h2>Find your PIN</h2>
 <table><tr><th>How you run it</th><th>Where to look</th></tr>
 <tr><td>In a terminal</td><td>It is printed when Paddy starts, and saved in <code>paddy-data/pin</code>.</td></tr>
@@ -336,7 +344,8 @@ P['security'] = ('Security and sign-in', """
 <li>Turning sign-in off with <code>--no-auth</code> lets anyone on your network control the printer. Only use it on a network you fully trust.</li>
 </ul>
 <h2>For app and Tab5 developers</h2>
-<p>A native client signs in with <code>POST /api/login</code> and the body <code>{"pin":"12345678","name":"Tab5"}</code>, with the header <code>X-Paddy: 1</code>. The answer holds a <code>token</code>. Send it as <code>Authorization: Bearer &lt;token&gt;</code> on every call, and keep it in the device's flash.</p>
+<p>A native client can also pair: <code>POST /api/pair/request</code> with <code>{"name":"Tab5"}</code> and the header <code>X-Paddy: 1</code> returns an <code>id</code> and a <code>code</code>. Show the code, then poll <code>GET /api/pair/poll?id=...</code> every 2 seconds until it returns <code>approved</code> with a <code>token</code> (once only), <code>denied</code> or <code>expired</code>.</p>
+<p>Or it signs in with <code>POST /api/login</code> and the body <code>{"pin":"12345678","name":"Tab5"}</code>, with the header <code>X-Paddy: 1</code>. The answer holds a <code>token</code>. Send it as <code>Authorization: Bearer &lt;token&gt;</code> on every call, and keep it in the device's flash.</p>
 <p>The server announces itself with multicast DNS as <code>_paddy._tcp</code>, with the web port in the SRV record, so a client on the same network can find it without an address. Use <code>--no-mdns</code> to turn that off.</p>
 """)
 

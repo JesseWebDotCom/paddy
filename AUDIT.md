@@ -19,6 +19,8 @@ real. Nothing here has run against a real printer or a real Tab5.
 - Printer error text. `print_error` shows as a hex code. HMS messages are not read or translated.
 - Push notifications (finished, error) when no screen is open. Needs HTTPS and a push key.
 - Reading the printer's own name. Today it is a setting (`PADDY_NAME`).
+- **Server installer.** There is only a build-it-yourself `make dist` and a hand-copied systemd unit. Missing: tagged release binaries and a one-line install script that sets up the service and prints the PIN.
+- **Tab5 pairing in firmware.** The server supports pairing (added after the audit); the Tab5 app still uses the PIN pad.
 - A setup screen. All settings are environment variables or flags.
 - Change the PIN from a screen. Today: delete the `pin` file.
 - Print history and diagnostics.
@@ -50,6 +52,8 @@ real. Nothing here has run against a real printer or a real Tab5.
 - **Docs.** Screenshots come from the demo, not a real printer. No SECURITY.md, CONTRIBUTING or issue templates.
 
 ## 6. Fixed during this audit
+
+- Pairing: a new screen can join by showing a code that a signed-in screen approves (no PIN typing).
 
 - The Chamber tile showed a meaningless 0 degrees on the P1S. The server now sends what each model can show, and screens hide what it lacks.
 

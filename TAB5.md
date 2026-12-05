@@ -35,7 +35,7 @@ the message without a reboot.
 ## Other requirements
 
 - Same screens, spacing (88 px targets) and hold-to-stop as `web/app.js`.
-- First boot: ask for Wi-Fi and the server address once, then start Paddy by itself.
+- First boot: ask for Wi-Fi and the server address once (or find the server with mDNS), then sign in by pairing: show the 4-digit code from `POST /api/pair/request`, poll `GET /api/pair/poll`, and store the token. Offer the PIN pad as a second way. No typing of the PIN is needed on the Tab5. Then start Paddy by itself.
 - Decode camera frames with the P4 hardware JPEG decoder.
 - A chime on print finished through the speaker (not built in the server or web app yet).
 

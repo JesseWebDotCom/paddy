@@ -50,8 +50,9 @@ type Auth struct {
 	open bool // no sign-in at all (explicit opt-out)
 
 	mu      sync.Mutex
-	devices map[string]*Device // by token hash
-	fails   map[string]*fail   // by client IP
+	devices map[string]*Device  // by token hash
+	pairs   map[string]*pairing // by pairing id
+	fails   map[string]*fail    // by client IP
 	Now     func() time.Time
 }
 
@@ -64,7 +65,7 @@ func New(dir, pin string, open bool) (a *Auth, generated string, err error) {
 	if err = os.MkdirAll(dir, 0o700); err != nil {
 		return nil, "", err
 	}
-	a = &Auth{dir: dir, open: open, devices: map[string]*Device{}, fails: map[string]*fail{}, Now: time.Now}
+	a = &Auth{dir: dir, open: open, devices: map[string]*Device{}, pairs: map[string]*pairing{}, fails: map[string]*fail{}, Now: time.Now}
 	if pin == "" {
 		if b, e := os.ReadFile(filepath.Join(dir, "pin")); e == nil {
 			pin = strings.TrimSpace(string(b))
@@ -224,21 +225,31 @@ func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delete(a.fails, ip)
+	tok := a.issue(q.Name) // caller holds a.mu; issue saves and unlocks nothing
+	a.mu.Unlock()
+	setCookie(w, r, tok)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"token": tok})
+}
+
+// issue makes a device and returns its token. The caller holds a.mu.
+func (a *Auth) issue(name string) string {
 	raw := make([]byte, 32)
 	rand.Read(raw)
 	tok := hex.EncodeToString(raw)
-	name := strings.TrimSpace(q.Name)
+	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 40 {
 		name = "Screen"
 	}
 	h := hashOf(tok)
 	a.devices[h] = &Device{ID: h[:8], Name: name, Created: a.Now(), LastSeen: a.Now(), hash: h}
 	a.save()
-	a.mu.Unlock()
+	return tok
+}
+
+func setCookie(w http.ResponseWriter, r *http.Request, tok string) {
 	http.SetCookie(w, &http.Cookie{Name: "paddy", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode,
 		Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", MaxAge: 365 * 24 * 3600})
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"token": tok})
 }
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
