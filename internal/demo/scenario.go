@@ -65,6 +65,14 @@ var scenarios = map[string]scenario{
 			{1, 0, "ABS", "202020", 66}, {1, 1, "PLA", "F5C542", 33}, {1, 2, "", "", -1}, {1, 3, "PLA-CF", "7A5C3B", -1},
 		}
 	}},
+	"short-spool": {"Printing a big file; the active spool has less filament than the print needs.", func(s *Sim) {
+		s.state, s.percent, s.job = "RUNNING", 8, "Big vase (needs 900 g)"
+		s.trays = []Tray{{0, 0, "PLA", "E8E8E8", 60}, {0, 1, "PETG", "E8E8E8", 41}, {0, 2, "PLA", "E24B4B", 55}, {0, 3, "TPU", "2EBF6B", 95}}
+	}},
+	"external-spool": {"Printing from the spool holder: the printer does not say what is on it.", func(s *Sim) {
+		s.state, s.percent = "RUNNING", 33
+		s.active = -1
+	}},
 	"no-ams": {"A printer with no AMS: no slots at all.", func(s *Sim) {
 		s.state, s.percent = "RUNNING", 40
 		s.trays = []Tray{}

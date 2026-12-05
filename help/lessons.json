@@ -407,9 +407,9 @@
   ]},
   {"id": "s-printing", "title": "While it prints", "blurb": "Ring, time, layers, heat", "cards": [
    {"title": "The ring", "text": "The ring shows how much of the print is done. The number is the percent.", "scene": "ring"},
-   {"title": "Time left", "text": "Time left is a guess that gets better as the print goes. Done at is the clock time.", "scene": "clock"},
-   {"title": "Layers", "text": "Layers count up as the print grows. A tall print has many layers.", "scene": "layers"},
-   {"title": "Nozzle and bed", "text": "These are the heat numbers. The nozzle is the hot tip and the bed is the plate.", "scene": "temps"},
+   {"title": "Time left", "text": "Time left is a guess that gets better as the print goes. Layers count up as the print grows.", "scene": "clock"},
+   {"title": "Nozzle and bed", "text": "Icons sit beside the heat numbers: nozzle, bed, and chamber if there is one. Green is at target, amber is heating.", "scene": "temps"},
+   {"title": "The filament chip", "text": "The chip shows the spool in use: color, type, percent left. Red is low, amber may run out. Tap it for Filaments.", "scene": "inuse"},
    {"title": "Pause and Stop", "text": "Pause holds the print so it can restart. Stop ends it for good.", "scene": "buttons"},
    {"title": "The camera picture", "text": "Tap the small picture to watch the print big.", "scene": "camera"}
   ]},

@@ -405,3 +405,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .alert{gap:10px;padding-top:24px;padding-bottom:24px}
 .alert .btn.sm{height:60px;font-size:28px;padding:0 24px}
 .alert p{font-size:34px}.alert p.s{font-size:28px}
+
+/* temperature icons and the filament chip */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tic{display:inline-flex;flex:none}
+.tic.t-cold{color:var(--dim)}.tic.t-heat{color:var(--warn)}.tic.t-at{color:var(--ok)}.tic.t-hot{color:var(--warn);opacity:.7}
+.fchip{display:inline-flex;align-items:center;gap:12px;height:56px;padding:0 18px 0 14px;border-radius:28px;background:var(--card);font-size:26px;font-weight:600;max-width:100%;white-space:nowrap}
+.fchip .sw{width:30px;height:30px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--text) 25%,transparent)}
+.fchip span{color:var(--dim);font-weight:500}
+.fchip.low{background:var(--errbg);color:var(--err)}.fchip.low span{color:var(--err)}
+.fchip.warn{background:var(--warnbg);color:var(--warn)}.fchip.warn span{color:var(--warn)}
+.fchip .ic{flex:none}

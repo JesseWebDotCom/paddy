@@ -421,7 +421,16 @@ static void live_text(const bind_t *b, char *out, size_t n) {
         case 0: if (elapsed_min()) fmt_min(out, n, elapsed_min()); else snprintf(out, n, "-"); break;
         case 1: snprintf(out, n, "%d%%", s->percent); break;
         case 2: snprintf(out, n, "%d / %d", s->layer, s->layers); break;
-        case 3: degs(out, n, v->chamber_now); break;
+        case 3:
+            if (s->caps_chamber) { degs(out, n, v->chamber_now); break; }
+            out[0] = 0; /* no chamber sensor: the materials loaded instead, as on the web */
+            for (int i = 0; i < s->tray_count; i++) {
+                if (strlen(out) + strlen(s->trays[i].type) + 2 >= n) break;
+                strcat(out, out[0] ? " " : "");
+                strcat(out, s->trays[i].type[0] ? s->trays[i].type : "Empty");
+            }
+            if (!out[0]) snprintf(out, n, "-");
+            break;
         case 4: degs(out, n, v->nozzle_now); break;
         default: degs(out, n, v->bed_now); break;
         }
@@ -609,17 +618,52 @@ static lv_obj_t *cam_box(lv_obj_t *p, int x, int y, int w, int h, int radius, lv
 
 /* ---------- screens ---------- */
 
-static void tile(lv_obj_t *p, int x, int y, int w, const char *name, int kind) {
+/* Temperature icons, drawn from shapes in a 48 px square: a nozzle, a heated bed and a chamber box. The tint says cold,
+ * heating or at target (the same tokens as the web app). */
+static lv_color_t temp_color(int now, int target) {
+    switch (paddy_temp_state(now, target)) {
+    case PADDY_TEMP_HEATING: return P.warn;
+    case PADDY_TEMP_AT: return P.ok;
+    case PADDY_TEMP_HOT: return lv_color_mix(P.warn, P.card, 170);
+    default: return P.dim;
+    }
+}
+
+static void temp_icon(lv_obj_t *p, int x, int y, int kind, lv_color_t c) {
+    if (kind == 0) { /* nozzle: a stepped funnel with a tip */
+        box(p, x + 6, y + 4, 36, 12, c, 4);
+        box(p, x + 12, y + 16, 24, 10, c, 3);
+        box(p, x + 18, y + 26, 12, 10, c, 3);
+        box(p, x + 22, y + 36, 4, 9, c, 2);
+    } else if (kind == 1) { /* heated bed: heat rising off a plate */
+        box(p, x + 2, y + 36, 44, 8, c, 4);
+        box(p, x + 9, y + 6, 6, 24, c, 3);
+        box(p, x + 21, y + 10, 6, 20, c, 3);
+        box(p, x + 33, y + 6, 6, 24, c, 3);
+    } else { /* chamber: a box with heat inside */
+        lv_obj_t *b = box(p, x + 3, y + 3, 42, 42, c, 10);
+        lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(b, 4, 0);
+        lv_obj_set_style_border_color(b, c, 0);
+        box(p, x + 13, y + 14, 5, 20, c, 3);
+        box(p, x + 22, y + 18, 5, 16, c, 3);
+        box(p, x + 31, y + 14, 5, 20, c, 3);
+    }
+}
+
+/* one tile: the icon and the number. The name is not drawn; it is only for people who use a screen reader on the web. */
+static void tile(lv_obj_t *p, int x, int y, int w, int kind, int bkind, int now, int target) {
     btn(p, x, y, w, 120, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0);
-    lab(p, name, 28, P.dim, x + 28, y + 14, w - 56, LV_TEXT_ALIGN_LEFT);
-    bound(lab(p, "0", 56, P.text, x + 28, y + 44, w - 56, LV_TEXT_ALIGN_LEFT), kind, 0);
+    temp_icon(p, x + 28, y + 36, kind, temp_color(now, target));
+    bound(lab(p, "0", 56, P.text, x + 28 + 48 + 20, y + 30, w - 56 - 68, LV_TEXT_ALIGN_LEFT), bkind, 0);
 }
 
 static void tiles(lv_obj_t *p, int y) {
-    int w = (1192 - 40) / 3;
-    tile(p, PADX, y, w, "Nozzle", B_TILE_N);
-    tile(p, PADX + w + 20, y, w, "Bed", B_TILE_B);
-    tile(p, PADX + 2 * (w + 20), y, w, "Chamber", B_TILE_C);
+    int n = G.st.caps_chamber ? 3 : 2;
+    int w = (1192 - 20 * (n - 1)) / n;
+    tile(p, PADX, y, w, 0, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target);
+    tile(p, PADX + w + 20, y, w, 1, B_TILE_B, G.v.bed_now, G.v.bed_target);
+    if (n == 3) tile(p, PADX + 2 * (w + 20), y, w, 2, B_TILE_C, G.v.chamber_now, (int)(G.st.chamber_target + 0.5));
 }
 
 static void pulse_exec(void *o, int32_t v) {
@@ -692,6 +736,8 @@ static void spinner_step(lv_obj_t *p, int x, int y, int state) {
     }
 }
 
+static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw); /* paddy_features.inc */
+
 static void build_home(lv_obj_t *r) {
     top_home(r);
     int midy = 24 + 88 + 20;
@@ -723,6 +769,7 @@ static void build_home(lv_obj_t *r) {
             spinner_step(r, 364, midy + 18 + i * 62, st);
             lab(r, steps[i], 30, st ? P.text : P.dim, 364 + 42 + 18, midy + 18 + i * 62 + 5, 416, LV_TEXT_ALIGN_LEFT);
         }
+        fil_chip(r, 364, midy + 252, 46, 856 - 20 - 364);
     } else {
         ring(r, PADX, midy, paused ? P.warn : P.acc);
         lab(r, G.st.job[0] ? G.st.job : "Print", 56, P.text, 364, midy - 4, 470, LV_TEXT_ALIGN_LEFT);
@@ -730,6 +777,7 @@ static void build_home(lv_obj_t *r) {
         bound(lab(r, "", 30, P.dim, 368, midy + 156, 470, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 0);
         lv_obj_t *pill = box(r, 364, midy + 206, paused ? 150 : 170, 50, paused ? P.warn : P.acc, LV_RADIUS_CIRCLE);
         lab(pill, paused ? "Paused" : "Printing", 30, paused ? hx(0x241800) : hx(0xffffff), 0, 6, paused ? 150 : 170, LV_TEXT_ALIGN_CENTER);
+        fil_chip(r, 364 + (paused ? 150 : 170) + 14, midy + 203, 56, 856 - 20 - (364 + (paused ? 150 : 170) + 14));
     }
     lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, 280, 28, &G.cam_prev);
     lv_obj_add_flag(prev, LV_OBJ_FLAG_CLICKABLE);
@@ -782,6 +830,7 @@ static void build_alertcard(lv_obj_t *r) {
         help_sync();
         paddy_guide_ui_how(a, 900, low ? 126 : 236, 250, 90, &gf); /* what to do about it, as a short card */
     }
+    if (low || strlen(G.st.error[0] ? G.st.error : "The printer needs attention.") <= 75) fil_chip(a, 56, low ? 204 : 284, 52, 800);
     lv_obj_t *jr = box(a, 40, 340, 1112, 144, lv_color_mix(hx(0x808080), low ? P.warnbg : P.errbg, 36), 24);
     lv_obj_t *th = box(jr, 22, 17, 110, 110, hx(0x15171a), 18);
     printer_art(th, 8, 8, 94);
@@ -877,7 +926,13 @@ static void build_details(lv_obj_t *r) {
     for (int i = 0; i < 6; i++) {
         int col = i % 2, row = i / 2;
         int x = 28 + col * (540 + 52), y = 6 + row * 88;
-        lab(g, names[i], 30, P.dim, x, y + 26, 300, LV_TEXT_ALIGN_LEFT);
+        if (i == 3 && !G.st.caps_chamber) lab(g, "Filament", 30, P.dim, x, y + 26, 300, LV_TEXT_ALIGN_LEFT);
+        else if (i >= 3) {
+            static const int kind[3] = {2, 0, 1};
+            int now = i == 3 ? G.v.chamber_now : i == 4 ? G.v.nozzle_now : G.v.bed_now;
+            int tgt = i == 3 ? (int)(G.st.chamber_target + 0.5) : i == 4 ? G.v.nozzle_target : G.v.bed_target;
+            temp_icon(g, x, y + 20, kind[i - 3], temp_color(now, tgt));
+        } else lab(g, names[i], 30, P.dim, x, y + 26, 300, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *v = lab(g, "", 40, P.text, x + 240, y + 20, 300, LV_TEXT_ALIGN_RIGHT);
         bound(v, B_CELL, i);
         if (row < 2) box(g, x, y + 87, 540, 1, P.line, 0);
@@ -992,7 +1047,8 @@ static void build_controls(lv_obj_t *r) {
     for (int i = 0; i < 2; i++) {
         int x = PADX + i * (584 + 24);
         lv_obj_t *c = card(r, x, 130, 584, 300);
-        lab(c, names[i], 36, P.text, 28, 16, 500, LV_TEXT_ALIGN_LEFT);
+        temp_icon(c, 28, 8, i ? 1 : 0, temp_color(i ? G.v.bed_now : G.v.nozzle_now, i ? G.v.bed_target : G.v.nozzle_target));
+        lab(c, names[i], 36, P.text, 28 + 48 + 16, 16, 440, LV_TEXT_ALIGN_LEFT); /* the title stays here: this card edits the target */
         lab(c, "Current", 28, P.dim, 28, 70, 250, LV_TEXT_ALIGN_LEFT);
         bound(lab(c, "", 68, P.text, 28, 98, 250, LV_TEXT_ALIGN_LEFT), i ? B_CUR_B : B_CUR_N, 0);
         box(c, 292, 74, 2, 90, P.line, 0);
@@ -1856,6 +1912,13 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)G.show);
     h = h32(h, (uint32_t)(G.cam != NULL));
     h = h32(h, (uint32_t)G.st.light);
+    {
+        paddy_chip_t cc; /* the filament chip redraws when what it says changes */
+        chip_model(&cc);
+        h = h32(h, (uint32_t)(cc.shown + cc.external * 2 + cc.known * 4 + cc.low * 8 + cc.short_ * 16 + (cc.slot + 1) * 32 + cc.remain * 512 + cc.need_g * 65536));
+    }
+    h = h32(h, (uint32_t)(paddy_temp_state(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_state(G.v.bed_now, G.v.bed_target) * 16 +
+                          paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
     h = h32(h, G.rev);
     h = h32(h, (uint32_t)G.view);
     h = h32(h, (uint32_t)G.jog);

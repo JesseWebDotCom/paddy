@@ -881,6 +881,38 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
     }
 
+    /* ===== temperature icons and the filament chip ===== */
+    {
+        paddy_ui_prefs_t cp = {0, false, true, 1};
+        paddy_ui_init(&cb, &cp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        const char *p1s = strdup(edit(PRINTING, "\"online\":true,", "\"online\":true,\"caps\":{\"chamber\":false,\"door\":false},\"plate\":1,"));
+        const char *x1 = strdup(edit(PRINTING, "\"online\":true,", "\"online\":true,\"caps\":{\"chamber\":true,\"door\":true},\"plate\":1,"));
+        printf("  --- temperature icons: a P1S has no chamber tile, an X1 does\n");
+        with(p1s, "home", "chip-home-p1s");
+        with(x1, "home", "chip-home-x1");
+        with(edit(x1, "\"chamber\":{\"now\":31,\"target\":0}", "\"chamber\":{\"now\":45,\"target\":50}"), "details", "chip-details-x1");
+        with(p1s, "details", "chip-details-p1s");
+        with(edit(PRINTING, "\"nozzle\":{\"now\":214.6,\"target\":215}", "\"nozzle\":{\"now\":120,\"target\":215}"), "controls", "chip-controls-heating");
+        printf("  --- the filament chip: ok, short, low, spool holder, heating, paused\n");
+        with(p1s, "home", "chip-printing-ok");
+        EXPECT(find_plain_label(lv_screen_active(), "Slot 1") != NULL);
+        static const char *LIB =
+            "[{\"name\":\"Big vase.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":30000,\"grams\":900,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"usedG\":900}],\"hasGcode\":true}]}]";
+        paddy_ui_goto("library");
+        on_http(PADDY_API_LIBRARY, 200, LIB);
+        paddy_ui_goto("home");
+        with(edit(p1s, "\"job\":\"Benchy hull\"", "\"job\":\"Big vase\""), "home", "chip-printing-short");
+        with(edit(edit(p1s, "\"remain\":80,\"active\":true", "\"remain\":8,\"active\":true"), "\"phase\":\"printing\"", "\"phase\":\"printing\""), "home", "chip-low-alert");
+        with(edit(p1s, "\"remain\":80,\"active\":true", "\"remain\":-1,\"active\":true"), "home", "chip-printing-unknown");
+        with(edit(p1s, "\"active\":true", "\"active\":false"), "home", "chip-printing-holder");
+        EXPECT(find_plain_label(lv_screen_active(), "Spool holder") != NULL);
+        with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "home", "chip-heating");
+        with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "home", "chip-paused");
+        with(edit(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\",\"error\":\"Filament ran out.\""), "\"remain\":80,\"active\":true", "\"remain\":0,\"active\":true"), "home", "chip-runout");
+        with(x1, "home", "chip-end");
+    }
+
     /* ===== burn-in care: the saver stages, the roaming clock, and a touch that only wakes ===== */
     {
         paddy_ui_prefs_t bp = {.theme = 0, .anim = false, .tint = true, .sound = 1, .idle_min = 2, .volume = 2, .off_min = 10, .dim = 2};

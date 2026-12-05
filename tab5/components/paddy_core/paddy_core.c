@@ -257,7 +257,9 @@ static bool temp_key(const char *k, js_t *j, void *ctx) {
 }
 
 static bool caps_key(const char *k, js_t *j, void *ctx) {
-    if (!strcmp(k, "door")) return js_bool(j, (bool *)ctx);
+    paddy_state_t *s = ctx;
+    if (!strcmp(k, "door")) return js_bool(j, &s->caps_door);
+    if (!strcmp(k, "chamber")) return js_bool(j, &s->caps_chamber);
     return false;
 }
 
@@ -334,7 +336,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "firmware")) return js_string(j, s->firmware, sizeof s->firmware);
     if (!strcmp(k, "wifi")) return js_string(j, s->wifi, sizeof s->wifi);
     if (!strcmp(k, "door")) return js_bool(j, &s->door);
-    if (!strcmp(k, "caps")) return js_object(j, caps_key, &s->caps_door);
+    if (!strcmp(k, "caps")) return js_object(j, caps_key, s);
     if (!strcmp(k, "firmwareNew")) return js_string(j, s->firmware_new, sizeof s->firmware_new);
     if (!strcmp(k, "problem")) return js_string(j, s->problem, sizeof s->problem);
     if (!strcmp(k, "percent")) return js_int(j, &s->percent);
@@ -363,6 +365,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "errorCode")) return js_string(j, s->error_code, sizeof s->error_code);
     if (!strcmp(k, "alerts")) return notices_array(j, s);
     if (!strcmp(k, "askAlerts")) return js_bool(j, &s->ask_alerts);
+    if (!strcmp(k, "plate")) return js_int(j, &s->plate);
     if (!strcmp(k, "printId")) { /* a string of unix seconds; a bare number is accepted too */
         char tmp[24];
         const char *before = j->p;
@@ -378,6 +381,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
 bool paddy_state_parse(const char *json, size_t len, paddy_state_t *out) {
     paddy_state_t s;
     memset(&s, 0, sizeof s);
+    s.caps_chamber = true; /* an older server does not say: show it, as the web app does */
     js_t j = {json, json + len, 0};
     if (!js_object(&j, state_key, &s)) return false;
     *out = s;
@@ -2429,4 +2433,52 @@ void paddy_body_person_pin(char *out, size_t n, const char *id, const char *pin)
     esc2(id, i, sizeof i);
     esc2(pin, p, sizeof p);
     snprintf(out, n, "{\"id\":\"%s\",\"pin\":\"%s\"}", i, p);
+}
+
+/* ---------- temperature icons and the filament chip ---------- */
+
+paddy_temp_state_t paddy_temp_state(int now, int target) {
+    if (target > 0) return now >= target - 3 ? PADDY_TEMP_AT : PADDY_TEMP_HEATING;
+    return now > 45 ? PADDY_TEMP_HOT : PADDY_TEMP_COLD;
+}
+
+void paddy_chip(const paddy_state_t *s, double plate_g, paddy_chip_t *o) {
+    memset(o, 0, sizeof *o);
+    o->tray = -1;
+    o->shown = true;
+    for (int i = 0; i < s->tray_count; i++)
+        if (s->trays[i].active) { o->tray = i; break; }
+    if (s->tray_count == 0 || o->tray < 0) { o->external = true; return; }
+    const paddy_tray_t *t = &s->trays[o->tray];
+    o->slot = o->tray;
+    o->remain = t->remain;
+    snprintf(o->type, sizeof o->type, "%s", t->type);
+    snprintf(o->color, sizeof o->color, "%s", t->color);
+    o->known = t->remain >= 0;
+    o->low = o->known && t->remain <= 12;
+    o->show_slot = s->tray_count > 1 || o->tray > 0;
+    if (o->known) {
+        o->left_g = t->remain * 10; /* percent of 1000 g */
+        o->need_g = (int)(plate_g + 0.5);
+        o->short_ = plate_g > 0 && plate_g > o->left_g;
+    }
+}
+
+double paddy_plate_grams(const paddy_library_t *lib, const char *job, int plate, const char *type) {
+    if (!lib || !lib->loaded || !job || !job[0]) return 0;
+    for (int i = 0; i < lib->count; i++) {
+        char t[64];
+        paddy_title_text(lib->files[i].name, t, sizeof t);
+        if (strcmp(t, job)) continue;
+        const paddy_file_t *f = &lib->files[i];
+        if (f->plate_count < 1) return 0;
+        const paddy_plate_t *p = &f->plates[0];
+        for (int k = 0; k < f->plate_count; k++)
+            if (f->plates[k].index == plate) { p = &f->plates[k]; break; }
+        double same = 0;
+        for (int k = 0; k < p->fil_count; k++)
+            if (type && !strcasecmp(p->fil[k].type, type)) same += p->fil[k].used_g;
+        return same > 0 ? same : p->grams;
+    }
+    return 0;
 }

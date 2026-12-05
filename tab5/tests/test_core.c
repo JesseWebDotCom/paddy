@@ -1401,7 +1401,53 @@ static void test_photos(void) {
     CHECK(!strcmp(t, "/api/snapshots/get?name=a%20b%26c.jpg"));
 }
 
+static void test_chip_and_temps(void) {
+    CHECK(paddy_temp_state(25, 0) == PADDY_TEMP_COLD && paddy_temp_state(120, 0) == PADDY_TEMP_HOT);
+    CHECK(paddy_temp_state(100, 220) == PADDY_TEMP_HEATING && paddy_temp_state(217, 220) == PADDY_TEMP_AT && paddy_temp_state(220, 220) == PADDY_TEMP_AT);
+    CHECK(paddy_temp_state(216, 220) == PADDY_TEMP_HEATING);
+    /* caps: the P1S has no chamber sensor; an old server that says nothing keeps it */
+    paddy_state_t s;
+    const char *p1s = "{\"online\":true,\"caps\":{\"chamber\":false,\"door\":false},\"phase\":\"printing\",\"plate\":2,"
+                      "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"remain\":60,\"active\":true},"
+                      "{\"unit\":0,\"slot\":1,\"type\":\"PETG\",\"color\":\"#1f74ff\",\"remain\":9,\"active\":false}]}";
+    CHECK(paddy_state_parse(p1s, strlen(p1s), &s) && !s.caps_chamber && s.plate == 2);
+    const char *old = "{\"online\":true,\"phase\":\"printing\"}";
+    CHECK(paddy_state_parse(old, strlen(old), &s) && s.caps_chamber);
+    const char *x1 = "{\"caps\":{\"chamber\":true,\"door\":true}}";
+    CHECK(paddy_state_parse(x1, strlen(x1), &s) && s.caps_chamber && s.caps_door);
+    /* the chip */
+    paddy_chip_t c;
+    CHECK(paddy_state_parse(p1s, strlen(p1s), &s));
+    paddy_chip(&s, 0, &c);
+    CHECK(c.shown && !c.external && c.known && !c.low && !c.short_ && c.slot == 0 && c.remain == 60 && !strcmp(c.type, "PLA") && c.show_slot);
+    paddy_chip(&s, 900, &c); /* 900 g needed, 600 g left */
+    CHECK(c.short_ && c.need_g == 900 && c.left_g == 600 && !c.low);
+    paddy_chip(&s, 300, &c);
+    CHECK(!c.short_);
+    s.trays[0].remain = 8; /* low */
+    paddy_chip(&s, 0, &c);
+    CHECK(c.low && c.known);
+    s.trays[0].remain = -1; /* the printer does not say */
+    paddy_chip(&s, 900, &c);
+    CHECK(c.shown && !c.known && !c.low && !c.short_ && !c.external);
+    s.trays[0].active = false; /* the spool holder is in use */
+    paddy_chip(&s, 900, &c);
+    CHECK(c.shown && c.external);
+    s.tray_count = 0; /* no AMS */
+    paddy_chip(&s, 0, &c);
+    CHECK(c.shown && c.external);
+    /* plate grams from the library: same material, else the plate total, matched by the job name */
+    paddy_library_t lib;
+    const char *lj = "[{\"name\":\"Two colors.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":9400,\"grams\":52.5,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"usedG\":40},{\"id\":2,\"type\":\"PETG\",\"usedG\":12.5}],\"hasGcode\":true},"
+                     "{\"index\":2,\"seconds\":900,\"grams\":4,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"usedG\":4}],\"hasGcode\":true}]}]";
+    CHECK(paddy_library_parse(lj, strlen(lj), &lib));
+    CHECK(paddy_plate_grams(&lib, "Two colors", 1, "PLA") == 40 && paddy_plate_grams(&lib, "Two colors", 1, "PETG") == 12.5);
+    CHECK(paddy_plate_grams(&lib, "Two colors", 2, "pla") == 4 && paddy_plate_grams(&lib, "Two colors", 1, "TPU") == 52.5);
+    CHECK(paddy_plate_grams(&lib, "Nope", 1, "PLA") == 0 && paddy_plate_grams(NULL, "Two colors", 1, "PLA") == 0);
+}
+
 int main(void) {
+    test_chip_and_temps();
     test_sse();
     test_state();
     test_view();

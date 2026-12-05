@@ -29,7 +29,7 @@ func TestEveryScenarioReachesTheRightPhase(t *testing.T) {
 		"idle": "idle", "preparing": "prepare", "printing": "printing", "paused": "paused", "finished": "done",
 		"failed": "failed", "unknown-error": "failed", "long-error": "paused", "runout": "paused", "lowfilament": "printing",
 		"ams-many": "printing", "no-ams": "printing", "door-open": "paused", "plate-clear": "printing", "queue-running": "printing",
-		"firmware-update": "idle", "offline": "offline", "offline-code": "offline",
+		"firmware-update": "idle", "offline": "offline", "offline-code": "offline", "short-spool": "printing", "external-spool": "printing",
 	}
 	if len(want) != len(scenarios) {
 		t.Fatalf("test lists %d scenarios, code has %d", len(want), len(scenarios))
@@ -56,6 +56,22 @@ func TestScenarioDetails(t *testing.T) {
 			t.Errorf("%s: %s: %+v", n, why, st.Snapshot())
 		}
 	}
+	check("short-spool", func(x bambu.State) bool {
+		for _, t := range x.Trays {
+			if t.Active && t.Remain == 60 && t.Type == "PLA" {
+				return x.Job == "Big vase (needs 900 g)"
+			}
+		}
+		return false
+	}, "the active spool has 60% and the print needs 900 g")
+	check("external-spool", func(x bambu.State) bool {
+		for _, t := range x.Trays {
+			if t.Active {
+				return false
+			}
+		}
+		return len(x.Trays) > 0
+	}, "an AMS is present but no slot is active (the spool holder)")
 	check("failed", func(x bambu.State) bool { return x.ErrorCode == "0300 4006" && strings.Contains(x.Error, "clogged") }, "failed print needs its error")
 	check("unknown-error", func(x bambu.State) bool { return strings.Contains(x.Error, "1234 5678") }, "unknown code is still shown")
 	check("runout", func(x bambu.State) bool {

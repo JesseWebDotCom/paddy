@@ -67,6 +67,8 @@ typedef struct {
     char error_code[24];                /* for searching, like "0300 400C" */
     bool door;                          /* the door sensor says open (X1 and H2 models) */
     bool caps_door;                     /* this model has a door sensor, so door means something */
+    bool caps_chamber;                  /* this model has a chamber sensor (the P1S has none) */
+    int plate;                          /* which plate is printing, 0 if unknown */
     char firmware_new[24];              /* a newer printer firmware is available, "" for none */
     paddy_notice_t alerts[PADDY_MAX_NOTICES]; /* printer notices (HMS entries in plain words) */
     int alert_count;
@@ -614,6 +616,26 @@ void paddy_body_decide(char *out, size_t n, const char *id, bool view_only); /* 
 void paddy_body_role(char *out, size_t n, const char *id, bool view_only);
 /* POST /api/people/test and /api/people/remove: {"id":"...","pin":"..."} */
 void paddy_body_person_pin(char *out, size_t n, const char *id, const char *pin);
+
+
+/* ---------- temperature icons and the filament chip (same rules as web/app.js) ---------- */
+
+typedef enum { PADDY_TEMP_COLD, PADDY_TEMP_HEATING, PADDY_TEMP_AT, PADDY_TEMP_HOT } paddy_temp_state_t;
+/* cold; heating (a target is set and not reached); at target (within 3 degrees); hot with no target (cooling down) */
+paddy_temp_state_t paddy_temp_state(int now, int target);
+
+/* What the print screen's filament chip shows for the spool in use. shown is false when there is nothing to say. */
+typedef struct {
+    bool shown, external;  /* external: no AMS, or the spool holder is in use: the printer does not report the amount */
+    bool known, low, short_;
+    int tray, slot, remain; /* slot is the position in the list, 0 based */
+    char type[16], color[10];
+    int need_g, left_g;     /* what the print needs and what is left (a 1 kg spool is assumed, as in the start check) */
+    bool show_slot;         /* more than one slot, or not the first: say which */
+} paddy_chip_t;
+void paddy_chip(const paddy_state_t *s, double plate_g, paddy_chip_t *out);
+/* Grams the printing plate needs of a material, from the library (0 if unknown). Falls back to the plate total. */
+double paddy_plate_grams(const paddy_library_t *lib, const char *job, int plate, const char *type);
 
 #ifdef __cplusplus
 }

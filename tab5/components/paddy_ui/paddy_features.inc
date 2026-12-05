@@ -52,6 +52,7 @@ static struct {
     char ppin[10];
     int ppin_len, ppin_op, ppin_person;
     int poll;                  /* seconds since the queue and the waiting screens were asked about */
+    bool lib_tried;            /* the library was asked for once while printing, for the filament chip */
     int last_pend;
 } FT EXT_RAM_BSS_ATTR; /* PSRAM: internal RAM is scarce, see LESSONS.md */
 
@@ -576,6 +577,58 @@ static void feat_build_sheet(lv_obj_t *l) {
     if (FT.sheet != F_SHEET_PPIN) help_btn(c, 960 - 88 - 20, 16); /* the ? in the corner of every sheet (the PIN pad uses the corner for digits) */
 }
 
+/* ---------- the filament chip on the print screen ---------- */
+
+/* The spool in use: swatch, material, slot and percent left. Red when low, amber when the print needs more than is
+ * left; it opens Filaments. A printer with no AMS, or the spool holder in use, shows "unknown": the printer does not say. */
+static void chip_model(paddy_chip_t *c) {
+    char type[16] = "";
+    for (int i = 0; i < G.st.tray_count; i++)
+        if (G.st.trays[i].active) snprintf(type, sizeof type, "%s", G.st.trays[i].type);
+    paddy_chip(&G.st, paddy_plate_grams(&FT.lib, G.st.job, G.st.plate, type), c);
+}
+
+static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw) {
+    paddy_chip_t c;
+    chip_model(&c);
+    if (!c.shown || maxw < 120) return;
+    bool alarm = c.low || c.short_;
+    lv_obj_t *b = btn(p, x, y, 240, h, NULL, 0, K_ICON, A_GO, S_FILAMENTS, 0);
+    lv_obj_set_style_radius(b, h / 2, 0);
+    if (c.low) lv_obj_set_style_bg_color(b, P.errbg, 0);
+    else if (c.short_) lv_obj_set_style_bg_color(b, P.warnbg, 0);
+    lv_color_t tc = c.low ? P.err : c.short_ ? P.warn : P.text, dc = c.low ? P.err : c.short_ ? P.warn : P.dim;
+    int cx = 14;
+    if (alarm) {
+        lv_obj_t *w = lab(b, LV_SYMBOL_WARNING, 24, tc, cx, (h - 30) / 2, 0, LV_TEXT_ALIGN_LEFT);
+        lv_obj_update_layout(w);
+        cx += lv_obj_get_width(w) + 8;
+    }
+    int sw = h - 28;
+    if (c.external) {
+        lv_obj_t *d = dot(b, cx, 14, sw, P.line);
+        lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
+    } else {
+        unsigned rgb = 0x555555;
+        if (c.color[0] == '#' && strlen(c.color) >= 7) rgb = (unsigned)strtoul(c.color + 1, NULL, 16);
+        lv_obj_t *d = dot(b, cx, 14, sw, hx(rgb));
+        lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
+    }
+    cx += sw + 8;
+    char t1[24], t2[48];
+    snprintf(t1, sizeof t1, "%s", c.external ? "Spool holder" : c.type[0] ? c.type : "Spool");
+    if (c.external || !c.known) snprintf(t2, sizeof t2, "unknown");
+    else if (c.show_slot) snprintf(t2, sizeof t2, "Slot %d  %d%%", c.slot + 1, c.remain);
+    else snprintf(t2, sizeof t2, "%d%%", c.remain);
+    lv_obj_t *l1 = lab(b, t1, 24, tc, cx, (h - 30) / 2, 0, LV_TEXT_ALIGN_LEFT);
+    lv_obj_update_layout(l1);
+    cx += lv_obj_get_width(l1) + 8;
+    lv_obj_t *l2 = lab(b, t2, 24, dc, cx, (h - 30) / 2, 0, LV_TEXT_ALIGN_LEFT);
+    lv_obj_update_layout(l2);
+    cx += lv_obj_get_width(l2) + 16;
+    lv_obj_set_width(b, cx < maxw ? cx : maxw);
+}
+
 /* ---------- actions ---------- */
 
 /* What a view-only screen may not do. */
@@ -1056,6 +1109,11 @@ static void feat_check_plate(void) {
 static void feat_tick(void) {
     if (G.show != PADDY_SHOW_NORMAL || G.setup) return;
     FT.poll++;
+    if (!FT.lib_tried && !FT.lib.loaded && (G.v.mode == PADDY_MODE_PRINTING || G.v.mode == PADDY_MODE_HEATING || G.v.mode == PADDY_MODE_PAUSED ||
+                                          G.v.mode == PADDY_MODE_LOWFIL || G.v.mode == PADDY_MODE_RUNOUT)) {
+        FT.lib_tried = true; /* the plate's grams for the filament chip */
+        f_get(PADDY_API_LIBRARY);
+    }
     if (FT.poll % 10 == 0 && !G.view) f_get(PADDY_API_QUEUE);
     if (FT.poll % 5 == 0 && !G.view) f_get(PADDY_API_PENDING);
     feat_check_plate();

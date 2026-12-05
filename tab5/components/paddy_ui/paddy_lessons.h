@@ -1220,9 +1220,9 @@ static const help_card_t HL_s_ready[] = {
 };
 static const help_card_t HL_s_printing[] = {
     {"The ring", "The ring shows how much of the print is done. The number is the percent.", 61},
-    {"Time left", "Time left is a guess that gets better as the print goes. Done at is the clock time.", 13},
-    {"Layers", "Layers count up as the print grows. A tall print has many layers.", 0},
-    {"Nozzle and bed", "These are the heat numbers. The nozzle is the hot tip and the bed is the plate.", 65},
+    {"Time left", "Time left is a guess that gets better as the print goes. Layers count up as the print grows.", 13},
+    {"Nozzle and bed", "Icons sit beside the heat numbers: nozzle, bed, and chamber if there is one. Green is at target, amber is heating.", 65},
+    {"The filament chip", "The chip shows the spool in use: color, type, percent left. Red is low, amber may run out. Tap it for Filaments.", 93},
     {"Pause and Stop", "Pause holds the print so it can restart. Stop ends it for good.", 17},
     {"The camera picture", "Tap the small picture to watch the print big.", 18},
 };

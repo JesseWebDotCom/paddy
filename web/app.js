@@ -37,6 +37,11 @@ const brand=()=>`<div class="brand">${mascot(96)}<div><b>Paddy</b><span>for Bamb
 const ic=(n,s=40)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`;
 // The chamber light as a bulb: filled with a warm glow when on, an outline when off. The label is for screen readers.
 const lampBtn=()=>`<button class="ibtn lamp ${S.light?'on':'off'}" data-act="light" aria-label="Chamber light, ${S.light?'on':'off'}" aria-pressed="${S.light?'true':'false'}"><svg class="ic" width="52" height="52" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">${S.light?'<path d="M12 2v1.5M4.2 5.2l1 1M19.8 5.2l-1 1M2.5 12h1.5M20 12h1.5" stroke="#ffd23f" stroke-width="1.8" fill="none"/><path d="M9 18h6M10 21h4M12 4.5a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 4.5z" fill="#ffd23f" stroke="#ffb300" stroke-width="1.6"/>':'<path d="M9 18h6M10 21h4M12 4.5a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 4.5z" fill="none" stroke="currentColor" stroke-width="1.8"/>'}</svg></button>`;
+// Temperature icons: nozzle, bed and chamber with the number beside them. The tint says cold, heating or at target; the words are for screen readers.
+const tst=a=>a[1]>0?(a[0]>=a[1]-3?'at':'heat'):(a[0]>45?'hot':'cold');
+const tIc=(i,sz,a)=>`<span class="tic t-${tst(a)}">${ic(i,sz)}</span>`;
+const sr=t=>`<span class="sr">${t}</span>`;
+const chA=()=>[S.chamber,S.chT||0];
 function org(w='100%'){return `<svg width="${w}" height="${w==='100%'?'100%':w}" viewBox="0 0 200 160" preserveAspectRatio="xMidYMid meet"><rect width="200" height="160" fill="#1a1c1f"/><polygon points="34,86 100,120 100,146 34,112" fill="#8b8e94"/><polygon points="100,120 166,86 166,112 100,146" fill="#6c6f75"/><polygon points="34,86 100,120 166,86 100,52" fill="#aeb1b7"/><polygon points="52,86 100,110 148,86 100,62" fill="#5a5d63"/><polygon points="34,86 34,60 100,26 166,60 166,86 100,52" fill="#9a9da3"/><polygon points="34,60 100,94 100,120 34,86" fill="#8b8e94" opacity="0"/><polygon points="52,62 100,38 148,62 100,86" fill="#55585e"/><line x1="76" y1="74" x2="124" y2="98" stroke="#aeb1b7" stroke-width="6"/><line x1="100" y1="62" x2="100" y2="110" stroke="#aeb1b7" stroke-width="6"/></svg>`}
 function spoolSvg(c){return `<svg width="160" height="112" viewBox="0 0 160 112" style="display:block;margin:0 auto"><ellipse cx="80" cy="100" rx="64" ry="10" fill="#0005"/><rect x="20" y="36" width="120" height="58" rx="4" fill="${c}"/><ellipse cx="80" cy="94" rx="60" ry="14" fill="${c}"/><ellipse cx="80" cy="36" rx="60" ry="14" fill="${c}" stroke="#0004"/><path d="M26 50c20 8 88 8 108 0M26 66c20 8 88 8 108 0M26 82c20 8 88 8 108 0" stroke="#0003" stroke-width="3" fill="none"/><ellipse cx="80" cy="28" rx="64" ry="15" fill="#1b1c20"/><ellipse cx="80" cy="28" rx="24" ry="6.500" fill="#3c3f46"/><ellipse cx="80" cy="28" rx="13" ry="3.500" fill="#08080a"/></svg>`}
 function printerArt(){return `<svg width="280" height="280" viewBox="0 0 300 300"><rect x="30" y="40" width="240" height="230" rx="18" fill="var(--card2)" stroke="var(--line)" stroke-width="4"/><rect x="50" y="62" width="200" height="170" rx="10" fill="#15171a"/><rect x="62" y="68" width="176" height="6" rx="3" fill="${S.light?'#cfe6ff':'#3b3e44'}"/><rect x="84" y="86" width="132" height="10" rx="3" fill="#43474e"/><rect x="132" y="96" width="36" height="26" rx="5" fill="#575b63"/><path d="M62 218h176l10 14H52z" fill="#8b9097"/><rect x="88" y="14" width="124" height="30" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="3"/>${AMS.map((a,i)=>`<circle cx="${112+i*28}" cy="29" r="8" fill="${a.c}" stroke="#7777" stroke-width="1.500"/>`).join('')}</svg>`}
@@ -103,8 +108,9 @@ function sync(d){
  else if((m==='done'||m==='idle'||m==='failed')&&d.bed.now>35){const t=Date.now(),c=S.cool;if(!c.length||t-c[c.length-1].t>15000){c.push({t,b:d.bed.now});if(c.length>12)c.shift()}}
  else if(d.bed.now>0&&d.bed.now<=35&&S.cool.length){S.cool=[];S.cooled=true}
  if(S.saver&&(((m==='runout'||m==='failed'||m==='lowfil')&&S.mode!==m)||(d.door&&!wasDoor)))wakeScreen();
+ if(!S.lib&&!S.libTried&&S.authed&&['printing','paused','lowfil','runout'].includes(m)){S.libTried=true;loadLib()} // plate grams for the filament chip
  gWatch(m);S.mode=m;S.light=d.light;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
- S.chamber=R(d.chamber.now);S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
+ S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  const bedOk=S.bed[1]>0&&S.bed[0]>=S.bed[1]-3,nzOk=S.nozzle[1]>0&&S.nozzle[0]>=S.nozzle[1]-3;
  S.stage=bedOk?(nzOk?3:2):0;
@@ -195,11 +201,34 @@ const stale=()=>S.mode==='printing'&&S.conn==='ok'&&S.lastSeen&&Date.now()-S.las
 const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${lampBtn()}<button class="ibtn" data-act="go" data-v="settings">${ic('gear',44)}</button>${helpBtn()}`);
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}${t==='Help'?'':helpBtn()}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
-const tileB=(i,l,v)=>`<button class="tile" data-act="go" data-v="controls"><span class="dim">${ic(i,48)}</span><div><span class="lbl">${l}</span><b>${deg(v)}</b></div></button>`;
-const tilesRow=()=>`<div class="tiles">${tileB('nozzle','Nozzle',S.nozzle[0])}${tileB('heat','Bed',S.bed[0])}${S.caps.chamber?tileB('chamber','Chamber',S.chamber):''}</div>`;
+const tileB=(i,l,v,a)=>`<button class="tile" data-act="go" data-v="controls" aria-label="${l} ${deg(v)}">${tIc(i,56,a)}<div>${sr(l)}<b>${deg(v)}</b></div></button>`;
+const tilesRow=()=>`<div class="tiles">${tileB('nozzle','Nozzle',S.nozzle[0],S.nozzle)}${tileB('heat','Bed',S.bed[0],S.bed)}${S.caps.chamber?tileB('chamber','Chamber',S.chamber,chA()):''}</div>`;
 const camBox=cls=>S.cam?`<span data-cam="${cls}"></span>`:`<div class="nocam">Camera not available</div>`;
 
 /* ---------- screens ---------- */
+// The filament chip on the print screen: the spool in use (swatch, material, slot and % left). Red when low, amber when the print needs more than is left; it opens Filaments.
+function plateGrams(t){
+ if(!S.lib||!S.job)return 0;
+ const it=S.lib.find(x=>x.name.replace(/\.gcode\.3mf$|\.3mf$/i,'')===S.job);
+ if(!it||!it.plates||!it.plates.length)return 0;
+ const p=it.plates.find(q=>q.index===S.plate)||it.plates[0];
+ const same=(p.filaments||[]).filter(f=>String(f.type).toLowerCase()===String(t).toLowerCase()).reduce((a,f)=>a+(f.usedG||0),0);
+ return same||p.grams||0;
+}
+function fChip(){
+ if(S.authed===false)return '';
+ const k=AMS.findIndex(a=>a.act),a=AMS[k];
+ if(!AMS.length||!a){ // no AMS, or the spool holder is in use: the printer does not say what is on it or how much is left
+  return `<button class="fchip" data-act="go" data-v="filaments" aria-label="Filament: spool holder, amount not reported"><i class="sw" style="background:repeating-linear-gradient(45deg,var(--line) 0 6px,var(--card2) 6px 12px)"></i>Spool holder<span>unknown</span></button>`;
+ }
+ const known=a.r>=0,need=plateGrams(a.t),left=known?a.r/100*1000:-1;
+ const low=known&&a.low,short=known&&need>0&&need>left;
+ const cls=low?'low':short?'warn':'';
+ const slot=AMS.length>1||k>0?`Slot ${k+1} · `:'';
+ const amt=known?a.r+'% left':'amount unknown',amtS=known?a.r+'%':'unknown';
+ const note=short?` · needs about ${Math.round(need)} g, about ${Math.round(left)} g left`:'';
+ return `<button class="fchip ${cls}" data-act="go" data-v="filaments" aria-label="Filament: ${esc(a.t)}, ${slot}${amt}${note}">${low||short?ic('warn',30):''}<i class="sw" style="background:${a.c}"></i>${esc(a.t)}<span>${slot}${amtS}</span></button>`;
+}
 function home(){
  if(S.mode==='lowfil'||S.mode==='runout')return alertScr();
  if(S.mode==='done')return doneScr();
@@ -207,8 +236,8 @@ function home(){
  if(S.mode==='idle')return gIdle();
  const heat=S.mode==='heating',paused=S.mode==='paused';
  const steps=['Warming the build plate','Checking the bed is level','Cleaning the nozzle','Warming the nozzle'];
- const left=heat?`<div class="steps grow">${steps.map((s,i)=>`<div class="st ${i<S.stage?'done':i===S.stage?'now':''}"><span class="o">${i<S.stage?ic('check',26):''}</span>${s}</div>`).join('')}</div>`:
-  `${ring()}<div class="grow"><div class="jn">${S.job}</div><div class="big">${fmt(rem())}<small>remaining · ${eta()}</small></div><span class="pill ${paused?'warn':''}">${paused?'Paused':'Printing'}</span></div>`;
+ const left=heat?`<div class="steps grow">${steps.map((s,i)=>`<div class="st ${i<S.stage?'done':i===S.stage?'now':''}"><span class="o">${i<S.stage?ic('check',26):''}</span>${s}</div>`).join('')}<div style="margin-top:10px">${fChip()}</div></div>`:
+  `${ring()}<div class="grow"><div class="jn">${S.job}</div><div class="big">${fmt(rem())}<small>remaining · ${eta()}</small></div><div class="row" style="gap:14px;flex-wrap:wrap;align-items:center"><span class="pill ${paused?'warn':''}">${paused?'Paused':'Printing'}</span>${fChip()}</div></div>`;
  const cam=`<button class="prev" data-act="go" data-v="camera">${camBox('sq')}<span class="cm">${ic('camera',34)}</span></button>`;
  const acts=`<div class="acts">${heat?'':paused?`<button class="btn pri f2" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f2" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1" data-act="stopask">${ic('stop',34)}Stop</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`;
  return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${gBar()||tilesRow()}${acts}</div>`}
@@ -216,7 +245,7 @@ function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?`Slot ${S.sel+1} (${esc(a.t)}) has ${a.r}% left.`:'Check the spool.';
  const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${S.job} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;
  const btns=low?`<button class="btn pri f1" data-act="dismiss">Continue</button><button class="btn f1" data-act="go" data-v="filaments">Filaments</button>`:`<button class="btn pri f1" data-act="resume">Resume print</button><button class="btn f1" data-act="ask" data-v="cancel">Cancel print</button>`;
- return `<div class="scr">${helpFab()}<div class="alert ${c}"><h1>${ic(low?'warn':'alert',64)}${low?'Filament is running low':'Print paused'}</h1>${low?`<p>${rem}</p>`:`<p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer needs attention.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}${S.door?'Close the door, then resume.':'The print is paused safely. Fix the problem, then resume.'}</p>${S.alerts.length?`<button class="btn sm out" style="align-self:flex-start" data-act="go" data-v="notices">${ic('warn',34)}${S.alerts.length} printer ${S.alerts.length>1?'notices':'notice'}</button>`:''}`}${gHow()}<span class="sp"></span>${jr}<div class="row" style="gap:28px;margin-top:6px">${btns}</div></div></div>`}
+ return `<div class="scr">${helpFab()}<div class="alert ${c}"><h1>${ic(low?'warn':'alert',64)}${low?'Filament is running low':'Print paused'}</h1>${low?`<p>${rem}</p>`:`<p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer needs attention.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}${S.door?'Close the door, then resume.':'The print is paused safely. Fix the problem, then resume.'}</p>${S.alerts.length?`<button class="btn sm out" style="align-self:flex-start" data-act="go" data-v="notices">${ic('warn',34)}${S.alerts.length} printer ${S.alerts.length>1?'notices':'notice'}</button>`:''}`}<div style="align-self:flex-start">${fChip()}</div>${gHow()}<span class="sp"></span>${jr}<div class="row" style="gap:28px;margin-top:6px">${btns}</div></div></div>`}
 const confetti=()=>Array.from({length:10},(_,i)=>{const a=i*36*Math.PI/180,c=['var(--acc)','var(--ok)','var(--warn)','var(--err)'][i%4];return `<i class="cf" style="--x:${Math.round(Math.cos(a)*118)}px;--y:${Math.round(Math.sin(a)*118)}px;background:${c}"></i>`}).join('');
 function doneScr(){return `<div class="scr" style="align-items:stretch">${helpFab()}<div style="display:flex;align-items:center;justify-content:center;gap:24px;height:96px;flex:none;color:var(--ok)"><span class="okpulse">${ic('check',84)}${confetti()}</span><div class="big2" style="color:var(--text)">Print complete</div></div><div style="flex:1;min-height:0;display:flex;justify-content:center"><div style="width:440px;height:100%;border-radius:28px;overflow:hidden">${org()}</div></div><div class="dim" style="text-align:center;font-size:38px">${S.job}</div><div class="dim" style="text-align:center;font-size:32px;min-height:40px">${esc(coolText())}</div>${gBar()}<div class="acts"><button class="btn pri f1" data-act="done">Done</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
 function failScr(){
@@ -224,9 +253,9 @@ function failScr(){
  return `<div class="scr" style="align-items:stretch">${helpFab()}<div class="failhd">${ic('alert',84)}<div class="big2">Print failed</div></div><div class="failbody"><div class="jn">${esc(S.job)}${S.pct?` <span class="dim">· stopped at ${S.pct}%</span>`:''}</div><p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer stopped this print.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}${esc(cool||'Check the plate and the nozzle before you print again.')}</p>${gHow()}${S.alerts.length?`<button class="btn sm out" data-act="go" data-v="notices">${ic('warn',34)}${S.alerts.length} printer ${S.alerts.length>1?'notices':'notice'}</button>`:''}</div>${gBar()}<div class="acts"><button class="btn pri f1" data-act="done">Dismiss</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
 function details(){
  const done=S.mode==='done',failed=S.mode==='failed',el=S.pct>0&&S.pct<100?Math.round(S.remain*S.pct/(100-S.pct)):0;
- const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;
+ const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;const tcell=(i,l,a)=>`<div class="dc">${tIc(i,40,a)}${sr(l)}<b>${deg(a[0])}</b></div>`;
  return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none">${org()}</div><div class="grow"><div class="jn" style="font-size:46px">${S.job}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(S.remain)+' remaining'}</span></div></div></div>
- <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?cell('chamber','Chamber',deg(S.chamber)):cell('spool','Filament',AMS.length?AMS.map(a=>a.t).join(' '):'-')}${cell('nozzle','Nozzle',deg(S.nozzle[0]))}${cell('heat','Bed',deg(S.bed[0]))}</div>
+ <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?tcell('chamber','Chamber',chA()):cell('spool','Filament',AMS.length?AMS.map(a=>a.t).join(' '):'-')}${tcell('nozzle','Nozzle',S.nozzle)}${tcell('heat','Bed',S.bed)}</div>
  <div class="row" style="gap:16px;flex-wrap:nowrap;margin-top:auto;flex:none"><button class="btn out f1" style="height:96px" data-act="go" data-v="camera">${ic('camera',40)}View camera</button>${S.mode==='printing'||S.mode==='paused'?`<button class="btn out f1" style="height:96px" data-act="go" data-v="objects">${ic('skip',40)}Skip objects</button>`:''}</div></div>`}
 function camera(){
  const o=S.overlays,run=S.mode==='paused'||S.mode==='runout';
@@ -238,7 +267,7 @@ function filaments(){
 function controls(){
  const d=S.draft||{n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};
  const chg=d.n!==S.nozzle[1]||d.b!==S.bed[1]||d.f!==S.fan||d.s!==S.speed;
- const pn=(k,t,i,cur)=>`<div class="card pn"><h3>${ic(i,40)}${t}</h3><div class="cv"><div><span class="lbl">Current</span><div class="n">${deg(cur)}</div></div><div><span class="lbl">Target</span><div class="n">${deg(d[k])}</div></div></div><div class="row" style="gap:20px"><button class="btn f1" data-act="step" data-k="${k}" data-v="-5">${ic('minus',44)}</button><button class="btn pri f1" data-act="step" data-k="${k}" data-v="5">${ic('plus',44)}</button></div></div>`;
+ const pn=(k,t,i,cur)=>`<div class="card pn"><h3>${tIc(i,40,k==='n'?S.nozzle:S.bed)}${t}</h3><div class="cv"><div><span class="lbl">Current</span><div class="n">${deg(cur)}</div></div><div><span class="lbl">Target</span><div class="n">${deg(d[k])}</div></div></div><div class="row" style="gap:20px"><button class="btn f1" data-act="step" data-k="${k}" data-v="-5">${ic('minus',44)}</button><button class="btn pri f1" data-act="step" data-k="${k}" data-v="5">${ic('plus',44)}</button></div></div>`;
  return `<div class="scr" style="gap:22px">${sub('Printer controls',`<button class="btn sm" data-act="go" data-v="move">${ic('move',34)}Move</button>`)}<div class="row" style="align-items:stretch;gap:24px">${pn('n','Nozzle','nozzle',S.nozzle[0])}${pn('b','Bed','heat',S.bed[0])}</div>
  <div class="row" style="gap:20px"><button class="btn sm ${d.n===215&&d.b===60?'sel':''}" data-act="pre" data-v="pla">PLA</button><button class="btn sm ${d.n===250&&d.b===70?'sel':''}" data-act="pre" data-v="petg">PETG</button><button class="btn sm" data-act="pre" data-v="cool">Cooldown</button><div class="card row grow" style="height:92px;padding:0 24px;gap:20px">${ic('fan',40)}<span style="font-size:32px">Fan <b data-fl>${d.f}%</b></span><input type="range" min="0" max="100" step="10" value="${d.f}" data-fan></div></div>
  <div class="row" style="gap:16px">${SPEEDS.map((n,i)=>`<button class="btn sm ${d.s===i+1?'sel':''}" data-act="spd" data-v="${i+1}" style="padding:0 22px">${n}</button>`).join('')}<span class="sp"></span><button class="btn sm pri" data-act="apply" ${chg?'':'disabled'}>Apply update</button></div></div>`}
