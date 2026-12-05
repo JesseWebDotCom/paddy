@@ -8,6 +8,7 @@
 #include "lvgl.h"
 #include "paddy_core.h"
 #include "paddy_ui.h"
+#include "paddy_help.h"
 
 #define W 1280
 #define H 720
@@ -183,6 +184,56 @@ static char *edit(const char *base, const char *from, const char *to) {
     return o;
 }
 
+/* make -C tab5/sim HELP=1: every lesson card, the list, the welcome offer, the ? buttons and the swipe */
+static void help_shots(void) {
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    feed(PRINTING);
+    spin(40);
+    shot("help-welcome");
+    tap_down(640, 650); tap_up(); /* the offer is modal: a press outside the buttons does nothing */
+    EXPECT(paddy_help_is_open());
+    tap_down(190 + 40 + 170, 120 + 372 + 50); tap_up(); /* Not now */
+    EXPECT(!paddy_help_is_open());
+    shot("help-after-skip");
+    tap_down(862 + 44, 24 + 44); tap_up(); /* the ? on the front page while printing */
+    EXPECT(paddy_help_is_open());
+    shot("help-from-printing");
+    tap_down(PADDY_W - 44 - 44, 24 + 44); tap_up(); /* close */
+    EXPECT(!paddy_help_is_open());
+    for (int l = 0; l < paddy_help_lesson_count(); l++)
+        for (int c = 0; c < paddy_help_card_count(l); c++) {
+            char n[64];
+            paddy_help_open_lesson(l, c, false);
+            spin(100); /* the longest picture needs about 3 s */
+            snprintf(n, sizeof n, "help-l%02d-c%d", l, c + 1);
+            shot(n);
+        }
+    paddy_help_open_list();
+    shot("help-list");
+    tap_down(44 + 300, 128 + 108 * 2 + 48); tap_up(); /* the Start a print lesson is first in the left column of row 3 */
+    EXPECT(paddy_help_is_open());
+    paddy_help_open_lesson(1, 0, false);
+    spin(10);
+    tap_down(900, 400); PX = 700; spin(6); tap_up(); /* a swipe left: next card */
+    EXPECT(paddy_help_card() == 1);
+    tap_down(700, 400); PX = 900; spin(6); tap_up(); /* a swipe right: back */
+    EXPECT(paddy_help_card() == 0);
+    tap_down(900, 400); PX = 840; PY = 480; spin(6); tap_up(); /* too short: stays */
+    EXPECT(paddy_help_card() == 0);
+    tap_down(900, 400); PX = 700; PY = 560; spin(6); tap_up(); /* too steep: stays */
+    EXPECT(paddy_help_card() == 0);
+    tap_down(PADDY_W - 44 - 44, 24 + 44); tap_up();
+    EXPECT(!paddy_help_is_open());
+    /* the ? on other screens opens the lesson for that screen */
+    paddy_ui_goto("filaments");
+    spin(10);
+    tap_down(1148 + 44, 24 + 44); tap_up();
+    EXPECT(paddy_help_is_open());
+    shot("help-from-filaments");
+    paddy_help_close();
+    printf("help checks: %d passed, %d failed\n", sim_pass, sim_fail);
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc > 1) outdir = argv[1];
@@ -200,7 +251,9 @@ int main(int argc, char **argv) {
     lv_indev_set_display(ptr, d);
     paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, fetch, post, backlight, NULL};
     paddy_ui_prefs_t pf = {0, true, true, 1};
+    pf.help = (argc > 2 && !strcmp(argv[2], "help")) ? 0 : 100; /* the welcome offer only shows in the help run */
     paddy_ui_init(&cb, &pf);
+    if (argc > 2 && !strcmp(argv[2], "help")) { help_shots(); return sim_fail ? 1 : 0; }
 
     shot("offline-server");
     paddy_ui_set_link(PADDY_LINK_401);

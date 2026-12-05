@@ -233,5 +233,23 @@
     "problem": "built",
     "door": "built",
     "firmwareNew": "built"
+  },
+  "help": {
+    "about": "Guided help. The lessons are written once in help/lessons.json; tools/genhelp.py makes web/lessons.js and tab5/components/paddy_ui/paddy_lessons.h from it. Every lesson listed here must exist on the web app and on the Tab5, with the same cards.",
+    "source": "help/lessons.json",
+    "web": "built",
+    "tab5": "built",
+    "lessons": [
+      "meet",
+      "start",
+      "printing",
+      "finished",
+      "problems",
+      "filament",
+      "pairing",
+      "safety",
+      "signals",
+      "screens"
+    ]
   }
 }

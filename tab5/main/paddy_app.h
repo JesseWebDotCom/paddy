@@ -24,6 +24,7 @@ typedef struct {
     int idle_min;    /* idle screen after this many minutes untouched: 0, 2, 5 or 10 */
     int tz_min;      /* minutes east of UTC; the server's clock is UTC and the Tab5 has no time zone of its own */
     int volume;      /* 1 Low, 2 Medium, 3 High */
+    int help;        /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
 } paddy_cfg_t;
 
 void cfg_load(paddy_cfg_t *c);

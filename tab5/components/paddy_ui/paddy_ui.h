@@ -52,6 +52,7 @@ typedef struct {
     int volume;               /* 1 Low, 2 Medium, 3 High; 0 means the default (Medium) */
     int off_min;              /* minutes after the saver starts before the screen turns off: 0 never, 10, 30, 60 */
     int dim;                  /* saver brightness: 1 Low, 2 Medium, 3 High; 0 means Medium */
+    int help;                 /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
 } paddy_ui_prefs_t;
 
 /* What the pairing screen asks the network task to do. */

@@ -1,0 +1,572 @@
+{
+ "about": "The one definition of Paddy's guided help. The web app (web/lessons.js) and the Tab5 (tab5/components/paddy_ui/paddy_lessons.h) are generated from this file by tools/genhelp.py. Scenes are drawn on a 320 by 200 canvas.",
+ "limits": {"title": 28, "text": 120, "cards": 8, "minCards": 3},
+ "context": {"idle": "start", "heating": "printing", "printing": "printing", "paused": "printing", "done": "finished", "failed": "problems", "lowfil": "problems", "runout": "problems", "camera": "printing", "details": "printing", "filaments": "filament", "controls": "screens:3", "settings": "screens:5", "library": "start", "filedetail": "start", "pair": "pairing", "pin": "pairing", "login": "pairing", "devices": "pairing", "sounds": "signals:4", "default": "screens"},
+ "lessons": [
+  {"id": "meet", "title": "Meet your printer", "blurb": "What the parts are called", "cards": [
+   {"title": "A 3D printer", "text": "It builds small objects out of melted plastic. It lays the plastic down in thin layers, like stacking paper.", "scene": "layers"},
+   {"title": "The plate", "text": "The flat sheet at the bottom is called the plate. Your object grows on top of it.", "scene": "plate"},
+   {"title": "The filament", "text": "The plastic comes on a spool. It is called filament. The printer melts it as it goes.", "scene": "spool"},
+   {"title": "The nozzle", "text": "Melted plastic comes out of the nozzle. It is very hot. Never touch it.", "scene": "nozzle"},
+   {"title": "This screen", "text": "Paddy is the screen for your printer. Tap the ? button on any screen to get help for that screen.", "scene": "help"}
+  ]},
+  {"id": "start", "title": "Start a print", "blurb": "Pick a model, press Start", "cards": [
+   {"title": "Pick a model", "text": "On the front page tap Print. Then tap a picture in the library to choose what to make.", "scene": "pick"},
+   {"title": "Is the plate clear?", "text": "Look inside the printer. The plate must be empty. Take out anything left from before.", "scene": "clear"},
+   {"title": "Is the plate clean?", "text": "Wipe the plate with a soft dry cloth. Dust and finger grease can make a print come loose.", "scene": "wipe"},
+   {"title": "Is there filament?", "text": "Check the filament on the Filaments screen. A small spool may run out in a long print.", "scene": "filcheck"},
+   {"title": "Press Start", "text": "Check the choices on the screen, then press Start. The printer begins to warm up.", "scene": "start"},
+   {"title": "The first layer", "text": "The first layer sticks the print to the plate. Watch it. If it looks wrong, press Stop and try again.", "scene": "firstlayer"},
+   {"title": "How long?", "text": "A small model takes about 20 minutes. A big one can take many hours. The screen shows the time left.", "scene": "clock"}
+  ]},
+  {"id": "printing", "title": "While it prints", "blurb": "What to do, and what not to do", "cards": [
+   {"title": "Warming up", "text": "First the plate and nozzle warm up. This takes a few minutes. Nothing is wrong. It is getting ready.", "scene": "heating"},
+   {"title": "Watch the start", "text": "The first few layers matter most. Look at the camera. Lines should be flat and neat.", "scene": "watch"},
+   {"title": "Keep the door shut", "text": "Do not open the door. Do not touch the nozzle. Hot parts and moving parts can hurt you.", "scene": "door"},
+   {"title": "Pause and Stop", "text": "Pause holds the print so you can start it again. Stop ends it for good. It cannot be started again.", "scene": "buttons"},
+   {"title": "Look from afar", "text": "Tap the camera picture to watch the print. You do not have to stand next to the printer.", "scene": "camera"}
+  ]},
+  {"id": "finished", "title": "When it finishes", "blurb": "Cool, remove, clear the plate", "cards": [
+   {"title": "It is done", "text": "You will hear a tone and see a green check. The print is finished, but it is still hot.", "scene": "done"},
+   {"title": "Wait for it to cool", "text": "Wait until the screen says the plate is cool. A hot plate can burn you. This takes about ten minutes.", "scene": "cool"},
+   {"title": "Take out the part", "text": "Take the plate out and bend it a little. The part pops off. Lift it with care.", "scene": "remove"},
+   {"title": "Clear the plate", "text": "Take off every bit of plastic. Put the plate back in the printer.", "scene": "clearafter"},
+   {"title": "Answer the question", "text": "Paddy asks if the plate is clear. Tap Yes only when it is empty. Then you can print again.", "scene": "question"}
+  ]},
+  {"id": "problems", "title": "When things go wrong", "blurb": "Errors, clogs, failed prints", "cards": [
+   {"title": "A notice", "text": "A notice means the printer wants your attention. Tap it and read it. It says what to do.", "scene": "alert"},
+   {"title": "Filament ran out", "text": "The spool is empty. The print waits. Put in a new spool, then tap Resume.", "scene": "runout"},
+   {"title": "A clog", "text": "If no plastic comes out, the nozzle may be blocked. Stop the print. Ask a grown-up to clear it when it is cool.", "scene": "clog"},
+   {"title": "A failed print", "text": "If the print came loose or broke, tap Stop. Wait until it cools. Take out the mess. Then try again.", "scene": "failed"},
+   {"title": "The door is open", "text": "Close the door. The printer waits for it. Then tap Resume if you see the button.", "scene": "doorwarn"},
+   {"title": "When you are not sure", "text": "Tap Stop and ask a grown-up. If you smell smoke or see sparks, stop and keep away.", "scene": "stopnow"}
+  ]},
+  {"id": "filament", "title": "Change the filament", "blurb": "Swap a spool or choose a color", "cards": [
+   {"title": "Where it lives", "text": "The AMS holds up to four spools. Each spool sits in a numbered slot. The Filaments screen shows them.", "scene": "ams"},
+   {"title": "Take the old one out", "text": "Wait until the printer is not printing. Choose the slot on the Filaments screen and pick Unload.", "scene": "unload"},
+   {"title": "Get the new spool", "text": "Pull a short tail of plastic out of the new spool. Cut the end at a slant so it is pointy.", "scene": "newspool"},
+   {"title": "Feed it in", "text": "Push the end into the slot until the printer grabs it and pulls it in. Then it loads itself.", "scene": "feed"},
+   {"title": "Check the color", "text": "Open the Filaments screen. Make sure the type and color are right before you print.", "scene": "color"}
+  ]},
+  {"id": "pairing", "title": "Sign in and the PIN", "blurb": "How a new screen joins", "cards": [
+   {"title": "Why a PIN?", "text": "The PIN keeps visitors from using your printer. Each screen needs to be signed in once.", "scene": "pin"},
+   {"title": "Ask to join", "text": "A new screen shows a code with four digits. It asks a screen that is signed in to let it join.", "scene": "join"},
+   {"title": "Approve it", "text": "On a screen that is already signed in, open Settings, then Signed-in screens. Check the code. Tap Approve.", "scene": "join"},
+   {"title": "View only", "text": "Some screens can only look. They cannot pause or stop. Sign in with the full PIN to control the printer.", "scene": "viewonly"}
+  ]},
+  {"id": "safety", "title": "Stay safe", "blurb": "Hot parts, moving parts, fresh air", "cards": [
+   {"title": "The nozzle is hot", "text": "The nozzle gets as hot as 250 degrees. That is hotter than a kitchen oven. Never touch it.", "scene": "hot"},
+   {"title": "The plate is hot", "text": "The plate can reach 100 degrees. Wait for it to cool before you touch it.", "scene": "hotbed"},
+   {"title": "Parts move fast", "text": "The print head and the plate move quickly. Never reach in while the printer works.", "scene": "moving"},
+   {"title": "Hands and hair", "text": "Keep fingers, long hair, scarves and loose sleeves away from the printer. Tie hair back.", "scene": "fingers"},
+   {"title": "Fresh air", "text": "Melting plastic makes a little smell. Print in a room with fresh air, and open a window.", "scene": "air"}
+  ]},
+  {"id": "signals", "title": "Colors and tones", "blurb": "What the colors and sounds mean", "cards": [
+   {"title": "Green", "text": "Green means ready, online or done. All is well.", "scene": "green"},
+   {"title": "Blue", "text": "Blue means the printer is busy. It is printing or getting ready.", "scene": "blue"},
+   {"title": "Orange", "text": "Orange means look soon. A spool is low, or the print is paused.", "scene": "orange"},
+   {"title": "Red", "text": "Red means the printer needs you now. Read the screen. It says what to do.", "scene": "red"},
+   {"title": "Tones", "text": "The screen plays a tone when something happens. A happy tone means done. A sharp tone means look at it.", "scene": "sound"}
+  ]},
+  {"id": "screens", "title": "What the screens mean", "blurb": "A tour of every screen", "cards": [
+   {"title": "Home", "text": "Home shows what the printer is doing right now. Tap Print to start something new.", "scene": "homeS"},
+   {"title": "Details", "text": "Details shows the model, the time left and the layer. It is the print in numbers.", "scene": "detailsS"},
+   {"title": "Camera", "text": "The camera shows the inside of the printer. Tap the screen to hide or show the buttons.", "scene": "camera"},
+   {"title": "Controls", "text": "Controls changes how hot, how fast and how loud the fans are. Leave them alone unless you know why.", "scene": "controlsS"},
+   {"title": "Filaments", "text": "Filaments shows each spool: its color, type and how much is left.", "scene": "filS"},
+   {"title": "Settings", "text": "Settings holds the other screens, such as History and Sounds. Help is here too.", "scene": "settingsS"}
+  ]}
+ ],
+ "scenes": {
+  "layers": [
+   {"k":"r","x":90,"y":30,"w":140,"h":140,"c":"body","rx":10},
+   {"k":"r","x":102,"y":42,"w":116,"h":96,"c":"glass","rx":6},
+   {"k":"r","x":108,"y":118,"w":104,"h":6,"c":"steel","rx":2},
+   {"k":"r","x":102,"y":64,"w":116,"h":4,"c":"rail","rx":2},
+   {"k":"r","x":90,"y":144,"w":140,"h":26,"c":"body2","rx":8},
+   {"k":"r","x":142,"y":150,"w":36,"h":14,"c":"acc","rx":3},
+   {"k":"r","x":120,"y":112,"w":80,"h":6,"c":"pla","rx":2,"a":{"t":"fade","from":0,"to":100,"ms":500,"d":0,"loop":0}},
+   {"k":"r","x":120,"y":106,"w":80,"h":6,"c":"pla","rx":2,"a":{"t":"fade","from":0,"to":100,"ms":500,"d":700,"loop":0}},
+   {"k":"r","x":120,"y":100,"w":80,"h":6,"c":"pla","rx":2,"a":{"t":"fade","from":0,"to":100,"ms":500,"d":1400,"loop":0}},
+   {"k":"r","x":120,"y":94,"w":80,"h":6,"c":"pla","rx":2,"a":{"t":"fade","from":0,"to":100,"ms":500,"d":2100,"loop":0}},
+   {"k":"r","x":150,"y":60,"w":20,"h":14,"c":"acc","rx":3,"a":{"t":"move","dx":0,"dy":28,"ms":2100,"d":0,"loop":0}},
+   {"k":"r","x":157,"y":74,"w":6,"h":8,"c":"warn","rx":1,"a":{"t":"move","dx":0,"dy":28,"ms":2100,"d":0,"loop":0}}
+  ],
+  "printer": [
+   {"k":"r","x":90,"y":30,"w":140,"h":140,"c":"body","rx":10},
+   {"k":"r","x":102,"y":42,"w":116,"h":96,"c":"glass","rx":6},
+   {"k":"r","x":108,"y":118,"w":104,"h":6,"c":"steel","rx":2},
+   {"k":"r","x":102,"y":64,"w":116,"h":4,"c":"rail","rx":2},
+   {"k":"r","x":150,"y":58,"w":20,"h":14,"c":"acc","rx":3,"a":{"t":"move","dx":26,"dy":0,"ms":1800,"d":0,"loop":1}},
+   {"k":"r","x":157,"y":72,"w":6,"h":8,"c":"warn","rx":1,"a":{"t":"move","dx":26,"dy":0,"ms":1800,"d":0,"loop":1}},
+   {"k":"r","x":90,"y":144,"w":140,"h":26,"c":"body2","rx":8},
+   {"k":"r","x":142,"y":150,"w":36,"h":14,"c":"acc","rx":3},
+   {"k":"t","x":160,"y":16,"s":"3D printer","c":"dim","fs":14}
+  ],
+  "plate": [
+   {"k":"r","x":90,"y":30,"w":140,"h":140,"c":"body","rx":10},
+   {"k":"r","x":102,"y":42,"w":116,"h":96,"c":"glass","rx":6},
+   {"k":"r","x":108,"y":118,"w":104,"h":6,"c":"steel","rx":2},
+   {"k":"r","x":102,"y":64,"w":116,"h":4,"c":"rail","rx":2},
+   {"k":"r","x":150,"y":58,"w":20,"h":14,"c":"acc","rx":3,"a":{"t":"move","dx":26,"dy":0,"ms":1800,"d":0,"loop":1}},
+   {"k":"r","x":157,"y":72,"w":6,"h":8,"c":"warn","rx":1,"a":{"t":"move","dx":26,"dy":0,"ms":1800,"d":0,"loop":1}},
+   {"k":"r","x":90,"y":144,"w":140,"h":26,"c":"body2","rx":8},
+   {"k":"r","x":142,"y":150,"w":36,"h":14,"c":"acc","rx":3},
+   {"k":"r","x":104,"y":114,"w":112,"h":14,"c":"acc","rx":4,"o":35,"a":{"t":"fade","from":10,"to":60,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":172,"s":"the plate","c":"text","fs":16},
+   {"k":"r","x":138,"y":98,"w":44,"h":20,"c":"pla","rx":3,"a":{"t":"fade","from":0,"to":100,"ms":600,"d":300,"loop":0}}
+  ],
+  "spool": [
+   {"k":"c","x":110,"y":100,"r":42,"c":"pla"},
+   {"k":"c","x":110,"y":100,"r":26,"c":"card"},
+   {"k":"c","x":110,"y":100,"r":9,"c":"dim"},
+   {"k":"r","x":150,"y":92,"w":130,"h":6,"c":"pla","rx":3},
+   {"k":"t","x":215,"y":130,"s":"filament","c":"text","fs":16},
+   {"k":"r","x":150,"y":92,"w":130,"h":6,"c":"pla","rx":3,"a":{"t":"move","dx":10,"dy":0,"ms":1000,"d":0,"loop":1}}
+  ],
+  "nozzle": [
+   {"k":"r","x":130,"y":30,"w":60,"h":36,"c":"acc","rx":8},
+   {"k":"r","x":145,"y":66,"w":30,"h":26,"c":"body","rx":4},
+   {"k":"r","x":154,"y":92,"w":12,"h":16,"c":"warn","rx":3},
+   {"k":"c","x":160,"y":116,"r":5,"c":"pla","a":{"t":"move","dx":0,"dy":40,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":116,"r":5,"c":"pla","a":{"t":"move","dx":0,"dy":40,"ms":900,"d":450,"loop":1}},
+   {"k":"r","x":70,"y":150,"w":180,"h":8,"c":"steel","rx":3},
+   {"k":"t","x":250,"y":100,"s":"nozzle","c":"text","fs":16},
+   {"k":"c","x":200,"y":70,"r":5,"c":"err","a":{"t":"fade","from":100,"to":20,"ms":500,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":178,"s":"hot: do not touch","c":"err","fs":16}
+  ],
+  "tap": [
+   {"k":"r","x":70,"y":30,"w":180,"h":130,"c":"body","rx":14},
+   {"k":"r","x":82,"y":42,"w":156,"h":106,"c":"glass","rx":8},
+   {"k":"r","x":96,"y":56,"w":60,"h":34,"c":"acc","rx":8},
+   {"k":"r","x":166,"y":56,"w":60,"h":34,"c":"card2","rx":8},
+   {"k":"r","x":96,"y":100,"w":130,"h":34,"c":"card2","rx":8},
+   {"k":"c","x":200,"y":120,"r":20,"c":"white","o":30,"a":{"t":"scale","to":150,"ms":800,"d":0,"loop":1}},
+   {"k":"r","x":194,"y":124,"w":18,"h":26,"c":"skin","rx":8,"a":{"t":"move","dx":-60,"dy":-62,"ms":1400,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":180,"s":"Tap  ?  for help","c":"dim","fs":14}
+  ],
+  "help": [
+   {"k":"c","x":160,"y":90,"r":60,"c":"acc","o":25,"a":{"t":"scale","to":130,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":90,"r":48,"c":"acc"},
+   {"k":"t","x":160,"y":66,"s":"?","c":"white","fs":56},
+   {"k":"t","x":160,"y":176,"s":"Tap ? on any screen","c":"dim","fs":16}
+  ],
+  "pick": [
+   {"k":"r","x":40,"y":30,"w":70,"h":56,"c":"card2","rx":8},
+   {"k":"r","x":125,"y":30,"w":70,"h":56,"c":"card2","rx":8},
+   {"k":"r","x":210,"y":30,"w":70,"h":56,"c":"card2","rx":8},
+   {"k":"r","x":40,"y":100,"w":70,"h":56,"c":"card2","rx":8},
+   {"k":"r","x":125,"y":100,"w":70,"h":56,"c":"card2","rx":8},
+   {"k":"r","x":210,"y":100,"w":70,"h":56,"c":"card2","rx":8},
+   {"k":"r","x":50,"y":40,"w":50,"h":28,"c":"pla","rx":5},
+   {"k":"r","x":135,"y":40,"w":50,"h":28,"c":"ok","rx":5},
+   {"k":"r","x":220,"y":40,"w":50,"h":28,"c":"acc","rx":5},
+   {"k":"r","x":50,"y":110,"w":50,"h":28,"c":"err","rx":5},
+   {"k":"r","x":135,"y":110,"w":50,"h":28,"c":"warn","rx":5},
+   {"k":"r","x":220,"y":110,"w":50,"h":28,"c":"steel","rx":5},
+   {"k":"r","x":125,"y":100,"w":70,"h":56,"c":"acc","rx":8,"o":45,"a":{"t":"fade","from":0,"to":60,"ms":600,"d":0,"loop":1}},
+   {"k":"r","x":150,"y":130,"w":16,"h":26,"c":"skin","rx":7,"a":{"t":"move","dx":-6,"dy":-14,"ms":900,"d":500,"loop":1}},
+   {"k":"t","x":160,"y":178,"s":"Pick a model","c":"dim","fs":16}
+  ],
+  "clear": [
+   {"k":"r","x":40,"y":120,"w":240,"h":10,"c":"steel","rx":3},
+   {"k":"r","x":120,"y":104,"w":60,"h":16,"c":"pla","rx":3,"a":{"t":"fade","from":100,"to":0,"ms":700,"d":900,"loop":0}},
+   {"k":"r","x":60,"y":100,"w":30,"h":20,"c":"err","rx":3,"a":{"t":"fade","from":100,"to":0,"ms":700,"d":900,"loop":0}},
+   {"k":"r","x":210,"y":108,"w":26,"h":12,"c":"err","rx":3,"a":{"t":"fade","from":100,"to":0,"ms":700,"d":900,"loop":0}},
+   {"k":"r","x":130,"y":90,"w":60,"h":26,"c":"skin","rx":12,"a":{"t":"move","dx":-60,"dy":0,"ms":1400,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":170,"s":"Plate: clear and clean","c":"text","fs":16}
+  ],
+  "wipe": [
+   {"k":"r","x":40,"y":120,"w":240,"h":10,"c":"steel","rx":3},
+   {"k":"r","x":70,"y":96,"w":70,"h":22,"c":"white","rx":6,"o":85,"a":{"t":"move","dx":120,"dy":0,"ms":1100,"d":0,"loop":1}},
+   {"k":"c","x":250,"y":98,"r":5,"c":"dim","o":60,"a":{"t":"fade","from":70,"to":0,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":170,"s":"Dust and grease can spoil a print","c":"dim","fs":14}
+  ],
+  "filcheck": [
+   {"k":"c","x":100,"y":95,"r":42,"c":"pla"},
+   {"k":"c","x":100,"y":95,"r":26,"c":"card"},
+   {"k":"c","x":100,"y":95,"r":9,"c":"dim"},
+   {"k":"c","x":220,"y":95,"r":42,"c":"ok"},
+   {"k":"c","x":220,"y":95,"r":26,"c":"card"},
+   {"k":"c","x":220,"y":95,"r":9,"c":"dim"},
+   {"k":"c","x":100,"y":95,"r":22,"c":"ok","a":{"t":"fade","from":0,"to":100,"ms":500,"d":400,"loop":0}},
+   {"k":"t","x":100,"y":85,"s":"OK","c":"white","fs":20,"a":{"t":"fade","from":0,"to":100,"ms":500,"d":400,"loop":0}},
+   {"k":"c","x":220,"y":95,"r":22,"c":"ok","a":{"t":"fade","from":0,"to":100,"ms":500,"d":900,"loop":0}},
+   {"k":"t","x":220,"y":85,"s":"OK","c":"white","fs":20,"a":{"t":"fade","from":0,"to":100,"ms":500,"d":900,"loop":0}},
+   {"k":"t","x":160,"y":176,"s":"Is there enough filament?","c":"dim","fs":14}
+  ],
+  "start": [
+   {"k":"c","x":160,"y":78,"r":60,"c":"ok","o":25,"a":{"t":"scale","to":118,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":78,"r":46,"c":"ok"},
+   {"k":"t","x":160,"y":170,"s":"Press Start","c":"text","fs":18},
+   {"k":"r","x":150,"y":56,"w":14,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":58,"w":16,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":60,"w":18,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":62,"w":19,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":64,"w":21,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":66,"w":23,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":68,"w":25,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":70,"w":27,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":72,"w":28,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":74,"w":27,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":76,"w":25,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":78,"w":23,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":80,"w":21,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":82,"w":19,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":84,"w":18,"h":2,"c":"white"},
+   {"k":"r","x":150,"y":86,"w":16,"h":2,"c":"white"}
+  ],
+  "firstlayer": [
+   {"k":"r","x":40,"y":130,"w":240,"h":10,"c":"steel","rx":3},
+   {"k":"r","x":60,"y":122,"w":200,"h":8,"c":"pla","rx":3,"a":{"t":"growx","to":100,"ms":2400,"d":0,"loop":0}},
+   {"k":"t","x":160,"y":168,"s":"First layer: it sticks the print","c":"text","fs":15}
+  ],
+  "clock": [
+   {"k":"c","x":160,"y":88,"r":62,"c":"card2"},
+   {"k":"c","x":160,"y":88,"r":56,"c":"card"},
+   {"k":"r","x":158,"y":42,"w":4,"h":46,"c":"text","rx":2},
+   {"k":"r","x":160,"y":86,"w":34,"h":4,"c":"acc","rx":2},
+   {"k":"t","x":160,"y":166,"s":"Small: 20 min. Big: many hours","c":"dim","fs":14},
+   {"k":"c","x":160,"y":88,"r":6,"c":"acc"},
+   {"k":"c","x":160,"y":50,"r":4,"c":"acc","a":{"t":"fade","from":100,"to":20,"ms":800,"d":0,"loop":1}}
+  ],
+  "heating": [
+   {"k":"r","x":90,"y":30,"w":140,"h":140,"c":"body","rx":10},
+   {"k":"r","x":102,"y":42,"w":116,"h":96,"c":"glass","rx":6},
+   {"k":"r","x":108,"y":118,"w":104,"h":6,"c":"steel","rx":2},
+   {"k":"r","x":102,"y":64,"w":116,"h":4,"c":"rail","rx":2},
+   {"k":"r","x":90,"y":144,"w":140,"h":26,"c":"body2","rx":8},
+   {"k":"r","x":142,"y":150,"w":36,"h":14,"c":"acc","rx":3},
+   {"k":"r","x":104,"y":120,"w":112,"h":6,"c":"err","rx":2,"a":{"t":"fade","from":30,"to":100,"ms":900,"d":0,"loop":1}},
+   {"k":"r","x":150,"y":62,"w":20,"h":14,"c":"acc","rx":3},
+   {"k":"r","x":157,"y":76,"w":6,"h":8,"c":"err","rx":1,"a":{"t":"fade","from":30,"to":100,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":178,"s":"Warming up first","c":"text","fs":16},
+   {"k":"t","x":262,"y":60,"s":"250°","c":"err","fs":16,"a":{"t":"fade","from":30,"to":100,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":262,"y":40,"s":"nozzle","c":"dim","fs":14},
+   {"k":"t","x":48,"y":106,"s":"plate","c":"dim","fs":14}
+  ],
+  "watch": [
+   {"k":"r","x":90,"y":30,"w":140,"h":140,"c":"body","rx":10},
+   {"k":"r","x":102,"y":42,"w":116,"h":96,"c":"glass","rx":6},
+   {"k":"r","x":108,"y":118,"w":104,"h":6,"c":"steel","rx":2},
+   {"k":"r","x":102,"y":64,"w":116,"h":4,"c":"rail","rx":2},
+   {"k":"r","x":150,"y":58,"w":20,"h":14,"c":"acc","rx":3,"a":{"t":"move","dx":26,"dy":0,"ms":1800,"d":0,"loop":1}},
+   {"k":"r","x":157,"y":72,"w":6,"h":8,"c":"warn","rx":1,"a":{"t":"move","dx":26,"dy":0,"ms":1800,"d":0,"loop":1}},
+   {"k":"r","x":90,"y":144,"w":140,"h":26,"c":"body2","rx":8},
+   {"k":"r","x":142,"y":150,"w":36,"h":14,"c":"acc","rx":3},
+   {"k":"r","x":140,"y":102,"w":40,"h":16,"c":"pla","rx":3},
+   {"k":"r","x":140,"y":102,"w":40,"h":4,"c":"pla","rx":2,"a":{"t":"fade","from":0,"to":100,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":180,"s":"Look at the first layers","c":"dim","fs":14}
+  ],
+  "door": [
+   {"k":"r","x":80,"y":30,"w":160,"h":120,"c":"body","rx":12},
+   {"k":"r","x":92,"y":42,"w":136,"h":96,"c":"glass","rx":8},
+   {"k":"r","x":92,"y":42,"w":68,"h":96,"c":"white","o":12},
+   {"k":"c","x":250,"y":60,"r":26,"c":"err","a":{"t":"scale","to":112,"ms":800,"d":0,"loop":1}},
+   {"k":"r","x":236,"y":57,"w":28,"h":6,"c":"white","rx":2},
+   {"k":"t","x":160,"y":176,"s":"Keep the door shut","c":"err","fs":16}
+  ],
+  "buttons": [
+   {"k":"r","x":50,"y":50,"w":100,"h":80,"c":"card2","rx":16},
+   {"k":"r","x":70,"y":66,"w":10,"h":48,"c":"text","rx":2},
+   {"k":"r","x":92,"y":66,"w":10,"h":48,"c":"text","rx":2},
+   {"k":"t","x":100,"y":148,"s":"Pause","c":"text","fs":16},
+   {"k":"r","x":170,"y":50,"w":100,"h":80,"c":"dngbg","rx":16},
+   {"k":"r","x":196,"y":70,"w":48,"h":40,"c":"err","rx":5},
+   {"k":"t","x":220,"y":148,"s":"Stop","c":"err","fs":16},
+   {"k":"r","x":50,"y":50,"w":100,"h":80,"c":"acc","rx":16,"o":30,"a":{"t":"fade","from":0,"to":40,"ms":800,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":180,"s":"Pause can restart. Stop cannot.","c":"dim","fs":14}
+  ],
+  "camera": [
+   {"k":"r","x":60,"y":30,"w":200,"h":120,"c":"body","rx":14},
+   {"k":"r","x":70,"y":40,"w":180,"h":100,"c":"glass","rx":8},
+   {"k":"c","x":160,"y":90,"r":22,"c":"card2"},
+   {"k":"c","x":160,"y":90,"r":10,"c":"acc","a":{"t":"scale","to":130,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":236,"y":52,"r":5,"c":"err","a":{"t":"fade","from":100,"to":10,"ms":600,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":176,"s":"Watch from anywhere","c":"dim","fs":16}
+  ],
+  "done": [
+   {"k":"c","x":160,"y":76,"r":22,"c":"ok","a":{"t":"scale","to":115,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":66,"s":"OK","c":"white","fs":20,"a":{"t":"scale","to":115,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":76,"r":40,"c":"ok","o":25,"a":{"t":"scale","to":150,"ms":1000,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":130,"s":"Print complete","c":"text","fs":20},
+   {"k":"c","x":90,"y":50,"r":4,"c":"warn","a":{"t":"move","dx":-10,"dy":-14,"ms":800,"d":0,"loop":1}},
+   {"k":"c","x":230,"y":50,"r":4,"c":"acc","a":{"t":"move","dx":10,"dy":-14,"ms":800,"d":200,"loop":1}},
+   {"k":"c","x":110,"y":120,"r":4,"c":"err","a":{"t":"move","dx":-8,"dy":8,"ms":800,"d":400,"loop":1}}
+  ],
+  "cool": [
+   {"k":"r","x":90,"y":30,"w":140,"h":140,"c":"body","rx":10},
+   {"k":"r","x":102,"y":42,"w":116,"h":96,"c":"glass","rx":6},
+   {"k":"r","x":108,"y":118,"w":104,"h":6,"c":"steel","rx":2},
+   {"k":"r","x":102,"y":64,"w":116,"h":4,"c":"rail","rx":2},
+   {"k":"r","x":90,"y":144,"w":140,"h":26,"c":"body2","rx":8},
+   {"k":"r","x":142,"y":150,"w":36,"h":14,"c":"acc","rx":3},
+   {"k":"r","x":140,"y":102,"w":40,"h":16,"c":"pla","rx":3},
+   {"k":"r","x":104,"y":120,"w":112,"h":6,"c":"err","rx":2,"a":{"t":"fade","from":100,"to":10,"ms":2800,"d":0,"loop":0}},
+   {"k":"t","x":160,"y":179,"s":"Wait for the plate to cool","c":"text","fs":15},
+   {"k":"t","x":260,"y":100,"s":"hot","c":"err","fs":14},
+   {"k":"c","x":260,"y":60,"r":16,"c":"acc","o":50,"a":{"t":"fade","from":100,"to":30,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":260,"y":52,"s":"*","c":"white","fs":30}
+  ],
+  "remove": [
+   {"k":"r","x":125,"y":96,"w":70,"h":24,"c":"pla","rx":4,"a":{"t":"move","dx":0,"dy":-34,"ms":900,"d":500,"loop":0}},
+   {"k":"r","x":70,"y":122,"w":180,"h":8,"c":"steel","rx":3},
+   {"k":"r","x":110,"y":128,"w":100,"h":6,"c":"body","rx":3},
+   {"k":"r","x":236,"y":92,"w":26,"h":34,"c":"skin","rx":10,"a":{"t":"move","dx":-40,"dy":-14,"ms":900,"d":500,"loop":0}},
+   {"k":"t","x":160,"y":176,"s":"Bend the plate. The part pops off.","c":"dim","fs":14}
+  ],
+  "clearafter": [
+   {"k":"r","x":40,"y":120,"w":240,"h":10,"c":"steel","rx":3},
+   {"k":"r","x":100,"y":92,"w":40,"h":28,"c":"pla","rx":4,"a":{"t":"fade","from":100,"to":0,"ms":700,"d":500,"loop":0}},
+   {"k":"r","x":180,"y":100,"w":30,"h":20,"c":"pla","rx":4,"a":{"t":"fade","from":100,"to":0,"ms":700,"d":900,"loop":0}},
+   {"k":"c","x":160,"y":60,"r":22,"c":"ok","a":{"t":"fade","from":0,"to":100,"ms":500,"d":1500,"loop":0}},
+   {"k":"t","x":160,"y":50,"s":"OK","c":"white","fs":20,"a":{"t":"fade","from":0,"to":100,"ms":500,"d":1500,"loop":0}},
+   {"k":"t","x":160,"y":170,"s":"Plate is empty and clear","c":"text","fs":16}
+  ],
+  "question": [
+   {"k":"r","x":40,"y":30,"w":240,"h":100,"c":"card2","rx":16},
+   {"k":"t","x":160,"y":52,"s":"Is the plate clear?","c":"text","fs":18},
+   {"k":"r","x":60,"y":86,"w":90,"h":34,"c":"ok","rx":10},
+   {"k":"t","x":105,"y":92,"s":"Yes","c":"white","fs":16},
+   {"k":"r","x":170,"y":86,"w":90,"h":34,"c":"card","rx":10},
+   {"k":"t","x":215,"y":92,"s":"Not yet","c":"text","fs":16},
+   {"k":"r","x":60,"y":86,"w":90,"h":34,"c":"ok","rx":10,"o":35,"a":{"t":"fade","from":0,"to":50,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":160,"s":"Say Yes only when it is empty","c":"dim","fs":14}
+  ],
+  "alert": [
+   {"k":"c","x":160,"y":80,"r":24,"c":"warn","a":{"t":"scale","to":112,"ms":800,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":67,"s":"!","c":"white","fs":30},
+   {"k":"c","x":160,"y":80,"r":40,"c":"warn","o":25,"a":{"t":"scale","to":150,"ms":1000,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":136,"s":"A notice came in","c":"text","fs":18},
+   {"k":"t","x":160,"y":164,"s":"Read it. It says what to do.","c":"dim","fs":14}
+  ],
+  "runout": [
+   {"k":"c","x":110,"y":90,"r":42,"c":"pla"},
+   {"k":"c","x":110,"y":90,"r":26,"c":"card"},
+   {"k":"c","x":110,"y":90,"r":9,"c":"dim"},
+   {"k":"r","x":150,"y":86,"w":120,"h":6,"c":"pla","rx":3,"a":{"t":"fade","from":100,"to":0,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":210,"y":130,"s":"empty","c":"err","fs":18},
+   {"k":"t","x":160,"y":176,"s":"The filament ran out","c":"text","fs":16}
+  ],
+  "clog": [
+   {"k":"r","x":130,"y":24,"w":60,"h":36,"c":"acc","rx":8},
+   {"k":"r","x":145,"y":60,"w":30,"h":26,"c":"body","rx":4},
+   {"k":"r","x":154,"y":86,"w":12,"h":16,"c":"warn","rx":3},
+   {"k":"c","x":160,"y":56,"r":6,"c":"err","a":{"t":"fade","from":100,"to":30,"ms":500,"d":0,"loop":1}},
+   {"k":"r","x":155,"y":104,"w":10,"h":8,"c":"pla","rx":2,"o":60},
+   {"k":"t","x":160,"y":150,"s":"Plastic cannot come out","c":"err","fs":16},
+   {"k":"t","x":160,"y":174,"s":"Gaps, or clicking sounds","c":"dim","fs":14}
+  ],
+  "failed": [
+   {"k":"r","x":60,"y":130,"w":200,"h":8,"c":"steel","rx":3},
+   {"k":"r","x":110,"y":100,"w":30,"h":30,"c":"pla","rx":4},
+   {"k":"r","x":150,"y":70,"w":6,"h":60,"c":"pla","rx":3,"a":{"t":"move","dx":8,"dy":0,"ms":900,"d":0,"loop":1}},
+   {"k":"r","x":160,"y":60,"w":6,"h":70,"c":"pla","rx":3,"a":{"t":"move","dx":-10,"dy":0,"ms":1100,"d":0,"loop":1}},
+   {"k":"r","x":176,"y":80,"w":6,"h":50,"c":"pla","rx":3,"a":{"t":"move","dx":6,"dy":0,"ms":700,"d":0,"loop":1}},
+   {"k":"r","x":190,"y":96,"w":28,"h":34,"c":"pla","rx":3,"o":50,"a":{"t":"move","dx":14,"dy":0,"ms":1000,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":168,"s":"The print came loose or broke","c":"text","fs":15}
+  ],
+  "stopnow": [
+   {"k":"r","x":60,"y":50,"w":100,"h":80,"c":"dngbg","rx":16},
+   {"k":"r","x":86,"y":70,"w":48,"h":40,"c":"err","rx":5},
+   {"k":"t","x":110,"y":148,"s":"Stop","c":"err","fs":16},
+   {"k":"r","x":60,"y":50,"w":100,"h":80,"c":"err","rx":16,"o":25,"a":{"t":"fade","from":0,"to":45,"ms":700,"d":0,"loop":1}},
+   {"k":"r","x":190,"y":70,"w":70,"h":60,"c":"card2","rx":12},
+   {"k":"t","x":225,"y":86,"s":"Ask","c":"text","fs":16},
+   {"k":"t","x":225,"y":108,"s":"someone","c":"dim","fs":12},
+   {"k":"t","x":160,"y":180,"s":"If it smells or smokes, stop it","c":"err","fs":14}
+  ],
+  "doorwarn": [
+   {"k":"r","x":80,"y":30,"w":160,"h":120,"c":"body","rx":12},
+   {"k":"r","x":92,"y":42,"w":136,"h":96,"c":"glass","rx":8},
+   {"k":"r","x":160,"y":42,"w":68,"h":96,"c":"warn","o":60,"a":{"t":"move","dx":-6,"dy":0,"ms":800,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":176,"s":"Door open: close it","c":"warn","fs":16}
+  ],
+  "ams": [
+   {"k":"r","x":30,"y":50,"w":130,"h":90,"c":"body","rx":10},
+   {"k":"r","x":24,"y":44,"w":142,"h":102,"c":"acc","rx":14,"o":20,"a":{"t":"fade","from":0,"to":40,"ms":800,"d":0,"loop":1}},
+   {"k":"r","x":30,"y":50,"w":130,"h":90,"c":"body","rx":10},
+   {"k":"c","x":70,"y":95,"r":26,"c":"pla"},
+   {"k":"c","x":120,"y":95,"r":26,"c":"ok"},
+   {"k":"r","x":180,"y":50,"w":110,"h":90,"c":"card2","rx":10},
+   {"k":"c","x":235,"y":95,"r":30,"c":"acc"},
+   {"k":"t","x":95,"y":160,"s":"AMS","c":"text","fs":16},
+   {"k":"t","x":235,"y":160,"s":"spool","c":"text","fs":16}
+  ],
+  "unload": [
+   {"k":"c","x":130,"y":90,"r":42,"c":"pla"},
+   {"k":"c","x":130,"y":90,"r":26,"c":"card"},
+   {"k":"c","x":130,"y":90,"r":9,"c":"dim"},
+   {"k":"r","x":170,"y":86,"w":100,"h":6,"c":"pla","rx":3,"a":{"t":"move","dx":-60,"dy":0,"ms":1500,"d":0,"loop":0}},
+   {"k":"t","x":160,"y":168,"s":"Take the old spool off","c":"text","fs":16},
+   {"k":"r","x":160,"y":60,"w":60,"h":10,"c":"acc","rx":5,"a":{"t":"fade","from":0,"to":100,"ms":500,"d":0,"loop":0}}
+  ],
+  "newspool": [
+   {"k":"c","x":110,"y":100,"r":42,"c":"ok"},
+   {"k":"c","x":110,"y":100,"r":26,"c":"card"},
+   {"k":"c","x":110,"y":100,"r":9,"c":"dim"},
+   {"k":"r","x":150,"y":96,"w":110,"h":6,"c":"ok","rx":3,"a":{"t":"move","dx":24,"dy":0,"ms":1500,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":172,"s":"Pull a little tail out","c":"text","fs":15},
+   {"k":"r","x":40,"y":92,"w":10,"h":16,"c":"skin","rx":4,"a":{"t":"move","dx":40,"dy":0,"ms":1400,"d":0,"loop":1}}
+  ],
+  "feed": [
+   {"k":"r","x":30,"y":92,"w":260,"h":8,"c":"steel","rx":3,"o":40},
+   {"k":"r","x":30,"y":92,"w":40,"h":8,"c":"ok","rx":3,"a":{"t":"move","dx":190,"dy":0,"ms":2200,"d":0,"loop":0}},
+   {"k":"r","x":260,"y":70,"w":40,"h":60,"c":"body","rx":8},
+   {"k":"t","x":160,"y":150,"s":"Push in until it pulls itself","c":"text","fs":15},
+   {"k":"t","x":160,"y":176,"s":"The printer takes it from here","c":"dim","fs":14}
+  ],
+  "color": [
+   {"k":"c","x":80,"y":90,"r":30,"c":"ok"},
+   {"k":"c","x":160,"y":90,"r":30,"c":"warn"},
+   {"k":"c","x":240,"y":90,"r":30,"c":"acc"},
+   {"k":"t","x":160,"y":150,"s":"Check the type and color","c":"text","fs":15},
+   {"k":"c","x":160,"y":90,"r":36,"c":"white","o":0,"a":{"t":"fade","from":0,"to":40,"ms":700,"d":0,"loop":1}}
+  ],
+  "pin": [
+   {"k":"r","x":100,"y":24,"w":120,"h":150,"c":"body","rx":14},
+   {"k":"r","x":110,"y":36,"w":100,"h":100,"c":"glass","rx":8},
+   {"k":"t","x":160,"y":50,"s":"* * * * * *","c":"white","fs":22},
+   {"k":"c","x":130,"y":100,"r":10,"c":"card2"},
+   {"k":"c","x":160,"y":100,"r":10,"c":"card2"},
+   {"k":"c","x":190,"y":100,"r":10,"c":"card2"},
+   {"k":"c","x":160,"y":100,"r":10,"c":"acc","a":{"t":"fade","from":100,"to":30,"ms":500,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":180,"s":"Enter the PIN","c":"dim","fs":14}
+  ],
+  "join": [
+   {"k":"r","x":30,"y":40,"w":100,"h":100,"c":"body","rx":12},
+   {"k":"r","x":40,"y":52,"w":80,"h":70,"c":"glass","rx":6},
+   {"k":"t","x":80,"y":70,"s":"4821","c":"white","fs":24},
+   {"k":"r","x":190,"y":40,"w":100,"h":100,"c":"body","rx":12},
+   {"k":"r","x":200,"y":52,"w":80,"h":70,"c":"glass","rx":6},
+   {"k":"t","x":240,"y":70,"s":"4821","c":"white","fs":24},
+   {"k":"c","x":160,"y":90,"r":6,"c":"acc","a":{"t":"move","dx":-20,"dy":0,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":90,"r":6,"c":"acc","a":{"t":"move","dx":20,"dy":0,"ms":900,"d":300,"loop":1}},
+   {"k":"t","x":160,"y":170,"s":"Same code on both screens","c":"dim","fs":14}
+  ],
+  "viewonly": [
+   {"k":"c","x":160,"y":80,"r":50,"c":"card2"},
+   {"k":"c","x":160,"y":80,"r":30,"c":"white"},
+   {"k":"c","x":160,"y":80,"r":14,"c":"acc","a":{"t":"move","dx":18,"dy":0,"ms":1200,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":80,"r":6,"c":"body","a":{"t":"move","dx":18,"dy":0,"ms":1200,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"View only: look, do not change","c":"text","fs":15},
+   {"k":"r","x":120,"y":126,"w":80,"h":6,"c":"warn","rx":3,"a":{"t":"fade","from":20,"to":100,"ms":700,"d":0,"loop":1}}
+  ],
+  "hot": [
+   {"k":"r","x":130,"y":30,"w":60,"h":36,"c":"acc","rx":8},
+   {"k":"r","x":145,"y":66,"w":30,"h":26,"c":"body","rx":4},
+   {"k":"r","x":154,"y":92,"w":12,"h":16,"c":"err","rx":3,"a":{"t":"fade","from":60,"to":100,"ms":500,"d":0,"loop":1}},
+   {"k":"c","x":100,"y":70,"r":7,"c":"err","o":60,"a":{"t":"move","dx":0,"dy":-24,"ms":1100,"d":0,"loop":1}},
+   {"k":"c","x":220,"y":70,"r":7,"c":"err","o":60,"a":{"t":"move","dx":0,"dy":-24,"ms":1100,"d":400,"loop":1}},
+   {"k":"t","x":160,"y":134,"s":"250°","c":"err","fs":36},
+   {"k":"t","x":160,"y":174,"s":"Nozzle: hot as an oven","c":"text","fs":15}
+  ],
+  "hotbed": [
+   {"k":"r","x":50,"y":100,"w":220,"h":14,"c":"err","rx":4,"a":{"t":"fade","from":60,"to":100,"ms":700,"d":0,"loop":1}},
+   {"k":"r","x":80,"y":130,"w":160,"h":10,"c":"body","rx":4},
+   {"k":"c","x":110,"y":84,"r":7,"c":"err","o":60,"a":{"t":"move","dx":0,"dy":-26,"ms":1100,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":84,"r":7,"c":"err","o":60,"a":{"t":"move","dx":0,"dy":-26,"ms":1100,"d":350,"loop":1}},
+   {"k":"c","x":210,"y":84,"r":7,"c":"err","o":60,"a":{"t":"move","dx":0,"dy":-26,"ms":1100,"d":700,"loop":1}},
+   {"k":"t","x":160,"y":30,"s":"100°","c":"err","fs":32},
+   {"k":"t","x":160,"y":174,"s":"The plate can burn you","c":"text","fs":15}
+  ],
+  "moving": [
+   {"k":"r","x":60,"y":100,"w":200,"h":8,"c":"steel","rx":3},
+   {"k":"r","x":60,"y":70,"w":40,"h":30,"c":"acc","rx":6,"a":{"t":"move","dx":160,"dy":0,"ms":1500,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":156,"s":"The parts move fast","c":"text","fs":16},
+   {"k":"c","x":160,"y":40,"r":24,"c":"warn"},
+   {"k":"t","x":160,"y":27,"s":"!","c":"white","fs":30}
+  ],
+  "fingers": [
+   {"k":"r","x":130,"y":70,"w":26,"h":34,"c":"skin","rx":10},
+   {"k":"r","x":132,"y":56,"w":5,"h":18,"c":"skin","rx":3},
+   {"k":"r","x":139,"y":52,"w":5,"h":22,"c":"skin","rx":3},
+   {"k":"r","x":146,"y":54,"w":5,"h":20,"c":"skin","rx":3},
+   {"k":"r","x":180,"y":70,"w":70,"h":50,"c":"acc","rx":8,"o":70,"a":{"t":"move","dx":-60,"dy":0,"ms":1200,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":176,"s":"Hands, hair, sleeves: keep away","c":"err","fs":15}
+  ],
+  "air": [
+   {"k":"r","x":60,"y":50,"w":100,"h":100,"c":"card2","rx":10},
+   {"k":"r","x":70,"y":60,"w":80,"h":80,"c":"glass","rx":6},
+   {"k":"r","x":180,"y":60,"w":70,"h":6,"c":"acc","rx":3,"o":60,"a":{"t":"move","dx":40,"dy":0,"ms":1300,"d":0,"loop":1}},
+   {"k":"r","x":180,"y":82,"w":70,"h":6,"c":"acc","rx":3,"o":60,"a":{"t":"move","dx":40,"dy":0,"ms":1300,"d":300,"loop":1}},
+   {"k":"r","x":180,"y":104,"w":70,"h":6,"c":"acc","rx":3,"o":60,"a":{"t":"move","dx":40,"dy":0,"ms":1300,"d":600,"loop":1}},
+   {"k":"t","x":160,"y":176,"s":"Fresh air: open a window","c":"text","fs":15}
+  ],
+  "green": [
+   {"k":"c","x":160,"y":80,"r":40,"c":"ok","a":{"t":"scale","to":112,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"Green: ready or fine","c":"text","fs":16}
+  ],
+  "blue": [
+   {"k":"c","x":160,"y":80,"r":40,"c":"acc","a":{"t":"scale","to":112,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"Blue: printing","c":"text","fs":16}
+  ],
+  "orange": [
+   {"k":"c","x":160,"y":80,"r":40,"c":"warn","a":{"t":"scale","to":112,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"Orange: look soon","c":"text","fs":16}
+  ],
+  "red": [
+   {"k":"c","x":160,"y":80,"r":40,"c":"err","a":{"t":"scale","to":112,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"Red: needs you now","c":"text","fs":16}
+  ],
+  "sound": [
+   {"k":"r","x":100,"y":64,"w":26,"h":52,"c":"text","rx":4},
+   {"k":"r","x":116,"y":50,"w":30,"h":80,"c":"text","rx":6},
+   {"k":"c","x":170,"y":90,"r":18,"c":"acc","o":40,"a":{"t":"fade","from":100,"to":0,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":190,"y":90,"r":32,"c":"acc","o":25,"a":{"t":"fade","from":100,"to":0,"ms":900,"d":300,"loop":1}},
+   {"k":"t","x":160,"y":160,"s":"A tone says it before you look","c":"dim","fs":14}
+  ],
+  "homeS": [
+   {"k":"r","x":30,"y":20,"w":260,"h":150,"c":"body","rx":14},
+   {"k":"r","x":40,"y":30,"w":240,"h":130,"c":"glass","rx":8},
+   {"k":"t","x":110,"y":50,"s":"Ready","c":"white","fs":26},
+   {"k":"r","x":50,"y":100,"w":70,"h":34,"c":"acc","rx":8},
+   {"k":"r","x":130,"y":100,"w":70,"h":34,"c":"card2","rx":8},
+   {"k":"r","x":210,"y":100,"w":60,"h":34,"c":"card2","rx":8},
+   {"k":"r","x":50,"y":100,"w":70,"h":34,"c":"white","rx":8,"o":0,"a":{"t":"fade","from":0,"to":35,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":180,"s":"Home: the printer at a glance","c":"dim","fs":14}
+  ],
+  "detailsS": [
+   {"k":"r","x":30,"y":24,"w":260,"h":140,"c":"card2","rx":14},
+   {"k":"r","x":44,"y":38,"w":60,"h":60,"c":"pla","rx":6},
+   {"k":"r","x":120,"y":42,"w":140,"h":10,"c":"white","rx":5},
+   {"k":"r","x":120,"y":64,"w":100,"h":8,"c":"dim","rx":4},
+   {"k":"r","x":44,"y":116,"w":232,"h":8,"c":"body","rx":4},
+   {"k":"r","x":44,"y":116,"w":130,"h":8,"c":"acc","rx":4,"a":{"t":"growx","to":140,"ms":1800,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":180,"s":"Details: how far along","c":"dim","fs":14}
+  ],
+  "controlsS": [
+   {"k":"r","x":30,"y":30,"w":120,"h":130,"c":"card2","rx":14},
+   {"k":"r","x":170,"y":30,"w":120,"h":130,"c":"card2","rx":14},
+   {"k":"t","x":90,"y":50,"s":"Nozzle","c":"text","fs":16},
+   {"k":"t","x":230,"y":50,"s":"Bed","c":"text","fs":16},
+   {"k":"t","x":90,"y":96,"s":"215°","c":"err","fs":24},
+   {"k":"t","x":230,"y":96,"s":"60°","c":"err","fs":24},
+   {"k":"r","x":48,"y":130,"w":40,"h":22,"c":"acc","rx":6},
+   {"k":"r","x":100,"y":130,"w":40,"h":22,"c":"card","rx":6,"o":60},
+   {"k":"r","x":188,"y":130,"w":40,"h":22,"c":"acc","rx":6},
+   {"k":"r","x":240,"y":130,"w":40,"h":22,"c":"card","rx":6,"o":60},
+   {"k":"r","x":48,"y":130,"w":40,"h":22,"c":"white","rx":6,"o":0,"a":{"t":"fade","from":0,"to":40,"ms":700,"d":0,"loop":1}}
+  ],
+  "filS": [
+   {"k":"c","x":70,"y":90,"r":28,"c":"pla"},
+   {"k":"c","x":150,"y":90,"r":28,"c":"ok"},
+   {"k":"c","x":230,"y":90,"r":28,"c":"acc"},
+   {"k":"t","x":70,"y":140,"s":"1","c":"text","fs":18},
+   {"k":"t","x":150,"y":140,"s":"2","c":"text","fs":18},
+   {"k":"t","x":230,"y":140,"s":"3","c":"text","fs":18},
+   {"k":"t","x":160,"y":176,"s":"Slots hold your spools","c":"dim","fs":14},
+   {"k":"c","x":150,"y":90,"r":36,"c":"white","o":0,"a":{"t":"fade","from":0,"to":30,"ms":800,"d":0,"loop":1}}
+  ],
+  "settingsS": [
+   {"k":"c","x":160,"y":84,"r":50,"c":"card2"},
+   {"k":"c","x":160,"y":84,"r":16,"c":"dim"},
+   {"k":"r","x":154,"y":26,"w":12,"h":18,"c":"dim","rx":3},
+   {"k":"r","x":154,"y":124,"w":12,"h":18,"c":"dim","rx":3},
+   {"k":"r","x":104,"y":78,"w":18,"h":12,"c":"dim","rx":3},
+   {"k":"r","x":198,"y":78,"w":18,"h":12,"c":"dim","rx":3},
+   {"k":"c","x":160,"y":84,"r":8,"c":"card","a":{"t":"scale","to":130,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":160,"s":"Settings and Help live here","c":"dim","fs":14}
+  ]
+ }
+}

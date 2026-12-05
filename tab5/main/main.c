@@ -44,6 +44,7 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "idle", &v) == ESP_OK) c->idle_min = paddy_idle_clamp(v);
         if (nvs_get_i32(h, "tz", &v) == ESP_OK && v >= -720 && v <= 840) c->tz_min = v;
         if (nvs_get_i32(h, "volume", &v) == ESP_OK) c->volume = paddy_volume_clamp(v);
+        if (nvs_get_i32(h, "help", &v) == ESP_OK && v >= 0 && v <= 100) c->help = v;
         nvs_close(h);
     }
     /* Compile-time defaults fill what the person has not set on screen yet. */
@@ -125,6 +126,7 @@ void app_main(void) {
                          ui_fetch, ui_post, ui_backlight, NULL};
     paddy_ui_prefs_t pf = {cfg.theme, cfg.anim != 0, cfg.tint != 0, cfg.sound, cfg.units, cfg.clock24 != 0, cfg.quiet_on != 0,
                            cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min, cfg.volume};
+    pf.help = cfg.help;
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
     bsp_display_unlock();

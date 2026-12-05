@@ -1,6 +1,7 @@
 /* Paddy Tab5 screens. Layout numbers follow web/app.css (1280x720, 88 px targets).
  * Motion follows TAB5.md: a flat status tint, small-area motion only, an Animations switch. */
 #include "paddy_ui.h"
+#include "paddy_help.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -73,7 +74,7 @@ enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_HELP, A_HELPLIST };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -208,6 +209,7 @@ static bool busy(void) {
 }
 
 static void render(bool force);
+static void help_maybe_welcome(void);
 static void rebuild_root(void);
 
 /* ---------- widgets ---------- */
@@ -441,10 +443,16 @@ static void view_tag(lv_obj_t *p, int x, int y, int w) {
     lab(t, "View only", 26, P.warn, 0, 8, w, LV_TEXT_ALIGN_CENTER);
 }
 
+/* The ? button: opens the help lesson for the screen in front (paddy_help.c). */
+static void help_btn(lv_obj_t *p, int x, int y) {
+    lv_obj_t *b = btn(p, x, y, 88, 88, "?", 46, K_ICON, A_HELP, 0, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(b, 0), P.acc, 0);
+}
+
 static void top_home(lv_obj_t *p) {
     status_dot(p, PADX, 24 + 22, 32);
-    if (G.st.name[0]) lab(p, G.st.name, 30, P.dim, PADX + 176, 24 + 24, 420, LV_TEXT_ALIGN_LEFT);
-    if (G.view) view_tag(p, 632, 24 + 21, 140);
+    if (G.st.name[0]) lab(p, G.st.name, 30, P.dim, PADX + 176, 24 + 24, 330, LV_TEXT_ALIGN_LEFT);
+    if (G.view) view_tag(p, 556, 24 + 21, 140);
     if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
         lv_obj_t *dc = box(p, 640, 24 + 12, 140, 64, P.errbg, LV_RADIUS_CIRCLE);
         lab(dc, "Door open", 26, P.err, 0, 16, 140, LV_TEXT_ALIGN_CENTER);
@@ -452,11 +460,12 @@ static void top_home(lv_obj_t *p) {
     if (G.st.alert_count > 0) {
         char t[40];
         snprintf(t, sizeof t, LV_SYMBOL_WARNING "  %d %s", G.st.alert_count, G.st.alert_count > 1 ? "notices" : "notice");
-        lv_obj_t *nb = btn(p, 786, 24 + 4, 180, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
+        lv_obj_t *nb = btn(p, 704, 24 + 4, 150, 80, t, 24, K_NORM, A_GO, S_NOTICES, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
     }
     /* The chamber light: one tap toggles it, the label and the fill say whether it is on. */
     cbtn(p, 1148 - 24 - 150, 24, 150, 88, G.st.light ? "Light on" : "Light off", 28, G.st.light ? K_SEL : K_ICON, A_LIGHT, 0, 0);
+    help_btn(p, 862, 24);
     btn(p, 1148, 24, 88, 88, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
 }
 
@@ -465,8 +474,10 @@ static int s_tag_x; /* a screen with its own button at the right moves the View 
 static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
     btn(p, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(p, title, 46, P.text, PADX + 88 + 24, 24 + 20, 700, LV_TEXT_ALIGN_LEFT);
-    if (G.view) view_tag(p, s_tag_x ? s_tag_x : show_online ? 1236 - 150 - 190 : 1236 - 170, 24 + 21, 170);
-    if (show_online) status_dot(p, 1236 - 150, 24 + 28, 30);
+    int hx_ = s_tag_x ? 894 : 1148; /* the ? button; a screen with its own button at the right puts it further left */
+    help_btn(p, hx_, 24);
+    if (G.view) view_tag(p, s_tag_x ? s_tag_x : show_online ? hx_ - 24 - 150 - 24 - 170 : hx_ - 24 - 170, 24 + 21, 170);
+    if (show_online) status_dot(p, hx_ - 24 - 150, 24 + 28, 30);
 }
 
 static lv_obj_t *card(lv_obj_t *p, int x, int y, int w, int h) { return box(p, x, y, w, h, P.card, 28); }
@@ -663,7 +674,8 @@ static void build_alertcard(lv_obj_t *r) {
     lv_obj_t *a = box(r, PADX, 24, 1192, 664, low ? P.warnbg : P.errbg, 32);
     lv_obj_set_style_clip_corner(a, true, 0);
     box(a, 0, 0, 16, 664, c, 0);
-    lab(a, low ? LV_SYMBOL_WARNING "  Filament is running low" : LV_SYMBOL_WARNING "  Print paused", 64, c, 56, 34, 1100, LV_TEXT_ALIGN_LEFT);
+    lab(a, low ? LV_SYMBOL_WARNING "  Filament is running low" : LV_SYMBOL_WARNING "  Print paused", 64, c, 56, 34, 1000, LV_TEXT_ALIGN_LEFT);
+    help_btn(a, 1192 - 88 - 28, 28);
     char t[160];
     if (low) {
         int rem = G.v.sel_tray >= 0 ? G.st.trays[G.v.sel_tray].remain : -1;
@@ -703,6 +715,7 @@ static void build_alertcard(lv_obj_t *r) {
 static void build_done(lv_obj_t *r) {
     bool failed = G.v.mode == PADDY_MODE_FAILED;
     int y = 720 - 32 - 100, w = (1192 - 28) / 2;
+    help_btn(r, 1148, 24);
     if (failed) { /* a failed print: what the printer said, in its words, and a way to dismiss it */
         lab(r, LV_SYMBOL_WARNING, 56, P.err, 380, 22, 0, LV_TEXT_ALIGN_LEFT);
         lab(r, "Print failed", 64, P.text, 460, 24, 700, LV_TEXT_ALIGN_LEFT);
@@ -784,11 +797,12 @@ static void build_camera(lv_obj_t *r) {
         lab(t, "Camera not available", 32, hx(0x8d939c), 0, 330, 1280, LV_TEXT_ALIGN_CENTER);
     }
     if (!G.overlays) return;
-    lv_obj_t *g = glass(r, PADX, 24, 1192 - 112, 96);
+    lv_obj_t *g = glass(r, PADX, 24, 1192 - 112 - 112, 96);
     btn(g, 6, 4, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_BACK, 0, 0);
     lab(g, "Live camera", 40, hx(0xffffff), 112, 22, 500, LV_TEXT_ALIGN_LEFT);
-    status_dot(g, 1192 - 112 - 190, 30, 30);
+    status_dot(g, 1192 - 112 - 112 - 190, 30, 30);
     cbtn(r, 1280 - PADX - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_NORM, A_LIGHT, 0, 0);
+    help_btn(r, 1280 - PADX - 88 - 24 - 88, 24);
     bool run = G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_RUNOUT;
     lv_obj_t *b = glass(r, PADX, 720 - 24 - 112, 1192, 112);
     if (busy()) {
@@ -861,7 +875,7 @@ static void build_filaments(lv_obj_t *r) {
 }
 
 static void build_controls(lv_obj_t *r) {
-    s_tag_x = 1280 - PADX - 230 - 190;
+    s_tag_x = 640;
     top_sub(r, "Printer controls", false);
     s_tag_x = 0;
     btn(r, 1280 - PADX - 230, 24, 230, 88, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
@@ -911,19 +925,21 @@ static void build_controls(lv_obj_t *r) {
 static void build_settings(lv_obj_t *r) {
     btn(r, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(r, "Settings", 46, P.text, 0, 44, 1280, LV_TEXT_ALIGN_CENTER);
-    if (G.view) view_tag(r, 1236 - 170, 24 + 21, 170);
+    help_btn(r, 1148, 24);
+    if (G.view) view_tag(r, 1148 - 24 - 170, 24 + 21, 170);
     /* two columns, five rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
-    static const struct { const char *sym, *name; int s; } rows[11] = {
+    static const struct { const char *sym, *name; int s; } rows[12] = {
         {LV_SYMBOL_SETTINGS, "Printer controls", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
         {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},           {LV_SYMBOL_FILE, "History", S_HISTORY},
         {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},             {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},
         {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},                {LV_SYMBOL_TINT, "Clean screen", S_COUNT},
         {LV_SYMBOL_EYE_OPEN, "Display", S_DISPLAY},           {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},
-        {LV_SYMBOL_WIFI, "Printer & network", S_NETWORK}};
+        {LV_SYMBOL_WIFI, "Printer & network", S_NETWORK},   {"?", "Help", S_COUNT + 1}};
     int w = (1192 - 24) / 2;
-    for (int i = 0; i < 11; i++) {
+    for (int i = 0; i < 12; i++) {
         int x = PADX + (i % 2) * (w + 24), y = 128 + (i / 2) * 96;
-        if (rows[i].s == S_COUNT) btn(r, x, y, w, 88, NULL, 0, K_ICON, A_CLEAN, 0, 0);
+        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 88, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
+        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 88, NULL, 0, K_ICON, A_CLEAN, 0, 0);
         else btn(r, x, y, w, 88, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
         lab(r, rows[i].sym, 36, P.dim, x + 26, y + 22, 56, LV_TEXT_ALIGN_LEFT);
         lab(r, rows[i].name, 34, P.text, x + 90, y + 24, w - 150, LV_TEXT_ALIGN_LEFT);
@@ -1421,6 +1437,7 @@ static void build_pair(lv_obj_t *l) {
     char head[64], sub[160];
     paddy_pair_text(p, head, sizeof head, sub, sizeof sub);
     lv_obj_set_style_bg_color(l, P.bg, 0);
+    help_btn(l, 1148, 24);
     if (p->state == PADDY_PAIR_WAITING) {
         lab(l, head, 64, P.text, 0, 36, 1280, LV_TEXT_ALIGN_CENTER);
         int w = 200, gap = 28, x0 = (1280 - (4 * w + 3 * gap)) / 2;
@@ -1467,6 +1484,7 @@ static void build_pin(lv_obj_t *l) {
     (void)sub;
     paddy_offline_text(PADDY_SHOW_ENTER_PIN, NULL, 0, head, sizeof head, sub, sizeof sub);
     lv_obj_set_style_bg_color(l, P.bg, 0);
+    help_btn(l, 1148, 24);
     lab(l, head, 72, P.text, 64, 150, 600, LV_TEXT_ALIGN_LEFT);
     labw(l, "The PIN shown when Paddy first started.", 40, P.dim, 64, 250, 600);
     G.pin_dot_n = 8;
@@ -1833,6 +1851,7 @@ static void render(bool force) {
         G.built_full = true;
     }
     sync_camera();
+    help_maybe_welcome();
 }
 
 
@@ -2360,6 +2379,56 @@ static bool is_control(int a, int v) {
     }
 }
 
+/* ---------- guided help (paddy_help.c; the lessons are help/lessons.json) ---------- */
+
+static paddy_help_env_t HE;
+
+static void help_closed(int how, void *u) {
+    (void)u;
+    if (how == 1) G.pf.help = 100;
+    else if (how == 2 && G.pf.help < 100) G.pf.help++;
+    else return;
+    if (G.cb.save_pref) G.cb.save_pref("help", G.pf.help, G.cb.user);
+}
+
+static void help_sound(int what, void *u) { (void)what; (void)u; play(PADDY_TONE_TAP); }
+
+static void help_sync(void) {
+    HE.pal = (paddy_help_pal_t){P.bg, P.card, P.card2, P.line, P.text, P.dim, P.acc, P.ok, P.warn, P.err, P.warnbg, P.errbg, P.dngbg};
+    HE.animate = G.pf.anim;
+}
+
+static void help_init(void) {
+    HE.font = F;
+    HE.closed = help_closed;
+    HE.sound = help_sound;
+    help_sync();
+    paddy_help_init(&HE);
+}
+
+/* The lesson for the screen in front: the printer state on the front page, the screen name elsewhere. */
+static void help_open_here(void) {
+    static const char *const names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
+                                               "move", "history", "maint", "notices", "activity", "sounds", "photos"};
+    static const char *const modes[] = {"idle", "heating", "printing", "paused", "done", "lowfil", "runout", "failed"};
+    const char *key = "default";
+    if (G.show == PADDY_SHOW_ENTER_PIN) key = G.use_pin ? "pin" : "pair";
+    else if (G.screen == S_HOME) key = modes[G.v.mode];
+    else if (G.screen >= 0 && G.screen < S_COUNT) key = names[G.screen];
+    help_sync();
+    paddy_help_open_for(key);
+}
+
+/* The first-run offer: once, on the front page, when the screen is signed in and the printer answers. */
+static void help_maybe_welcome(void) {
+    static bool asked;
+    if (asked || G.pf.help >= 100 || G.pf.help >= 3) return;
+    if (G.screen != S_HOME || G.show != PADDY_SHOW_NORMAL || G.sheet != SH_NONE || G.photo_open || paddy_help_is_open()) return;
+    asked = true;
+    help_sync();
+    paddy_help_welcome();
+}
+
 static int wrap24(int h) { return ((h % 24) + 24) % 24; }
 
 static void act(int a, int v, int k) {
@@ -2483,6 +2552,8 @@ static void act(int a, int v, int k) {
             G.cb.post(PADDY_NET_PHOTO, G.snaps[v].name, G.cb.user);
         }
         return;
+    case A_HELP: help_open_here(); return;
+    case A_HELPLIST: help_sync(); paddy_help_open_list(); return;
     case A_PHOTOX:
         G.photo_open = false;
         G.photo = NULL;
@@ -2658,6 +2729,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     G.full_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_HIDDEN);
+    help_init(); /* the lessons sit above the pages and the sign-in screens, under the idle screen */
     saver_init(); /* the idle screen and cleaning mode sit above everything */
     clean_init();
     /* the confirm sheet sits above the full-screen layer's own content only for the page; keep it under offline/PIN */

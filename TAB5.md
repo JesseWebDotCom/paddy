@@ -170,6 +170,10 @@ screen are static.
 - A sound for "The plate is cool".
 - The photo grid shows text rows, not thumbnails, and the first six photos only.
 
+## Guided help (built, checked in the simulator only)
+
+A `?` button on the front page, the print screens, camera, filaments, controls, settings and the pairing screens opens an animated lesson for that screen (`paddy_help.c`). Lessons come from `help/lessons.json` through `paddy_lessons.h`, the same source as the web app, so the text cannot drift (`python3 tools/genhelp.py` makes both; `tools/parity.py` and `go test ./help/` check them). Each card is one picture drawn from shapes with `lv_anim` (no per-frame callbacks), two short sentences, and Back, Next, Show me again and Close buttons that are at least 80 px. A swipe moves between cards with the rules from LESSONS.md: more than 55 px sideways cancels a tap, 120 px with twice as much sideways as vertical is a swipe. First run offers a skippable tour; finishing it is saved in the `help` setting (100 means finished, a smaller number counts skips, three skips stop the offer). Settings has a Help row that lists every lesson. Render every card with `make -C tab5/sim BUILD=buildH buildH/sim && tab5/sim/buildH/sim /tmp/shots help`. Not yet run on the real unit.
+
 ## Added in the fourth batch
 
 Not on the Tab5. Server routes: `GET /api/library` (and `/thumb`), `POST

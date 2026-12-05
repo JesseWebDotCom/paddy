@@ -52,6 +52,10 @@ Built and tested with unit tests and pretend printers (a fake printer file serve
 - **Home Assistant discovery** over MQTT.
 - **Tab5:** see TAB5.md for what has been ported.
 
+## Built in batch 5 (2026-12-05)
+
+- **Guided help** on the web app and the Tab5: a `?` button on every main screen, 10 lessons (53 cards) with moving pictures, a skippable first-run tour, and a Help list in settings. One source (`help/lessons.json`) for both clients. Checked in the browser and the Tab5 simulator, not on a real Tab5 or a real family yet.
+
 ## Not built, and why
 
 - **Live 3D progress view.** Needs a G-code toolpath renderer.

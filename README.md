@@ -54,6 +54,7 @@ Then open the server's address on any screen. The full steps for the server
 - Controls: pause, resume, stop (hold to confirm), light, temperatures, fan and speed.
 - Camera on P1 and A1 printers, shared so the printer sees one viewer.
 - Sign-in: a PIN, one key per screen, lockout after wrong tries, and a list where you remove a lost screen. Use `--https` or Tailscale. See [Security](https://jessewebdotcom.github.io/paddy/security.html).
+- Built-in help for beginners: a **?** button on every main screen opens short lessons with moving pictures (parts of the printer, starting a print, what to do when it ends or goes wrong, changing filament, safety). The lessons live in `help/lessons.json` and are the same on the web app and the Tab5.
 - Dark, light and auto themes. Big buttons with spacing and confirmations to prevent misclicks.
 - A real app: install it from the browser. Over https it also keeps the screen on.
 
