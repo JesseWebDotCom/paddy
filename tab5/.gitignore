@@ -5,3 +5,4 @@
 /tests/test_core
 /tests/*.dSYM/
 /sim/build/
+/tests/live_check
