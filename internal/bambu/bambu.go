@@ -104,9 +104,13 @@ type State struct {
 	ErrorCode string  `json:"errorCode,omitempty"` // for searching, like 0300 400C
 	Alerts    []Alert `json:"alerts"`
 	Firmware  string  `json:"firmware,omitempty"`
-	Wifi      string  `json:"wifi,omitempty"`
-	LastSeen  int64   `json:"lastSeen"`          // unix seconds of the last report, 0 if never
-	Problem   string  `json:"problem,omitempty"` // when offline: "network" or "code"
+	// FirmwareNew is the newer printer firmware the printer says it can install, if any.
+	FirmwareNew string `json:"firmwareNew,omitempty"`
+	// Door is true while the door sensor (X1 and H2 models) reports the door open.
+	Door     bool   `json:"door"`
+	Wifi     string `json:"wifi,omitempty"`
+	LastSeen int64  `json:"lastSeen"`          // unix seconds of the last report, 0 if never
+	Problem  string `json:"problem,omitempty"` // when offline: "network" or "code"
 }
 
 // Store holds the latest State and merges reports into it.
@@ -170,6 +174,14 @@ func (st *Store) SetOnline(on bool) {
 	} else {
 		st.s.Phase = phase(st.state, st.errCode)
 	}
+}
+
+// ResetTrays forgets every filament slot, so the next report starts the list over.
+func (st *Store) ResetTrays() {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.trays = map[int]Tray{}
+	st.s.Trays = []Tray{}
 }
 
 // Temp values: new firmware packs current in the low 16 bits and target in the
@@ -336,6 +348,21 @@ func (st *Store) Apply(raw []byte) bool {
 	}
 	if v, ok := str("sw_ver"); ok {
 		s.Firmware = v
+	}
+	if v, ok := num("home_flag"); ok && v >= 0 && v < 1<<32 {
+		s.Door = int64(v)>>23&1 == 1
+	}
+	if b, ok := p["upgrade_state"]; ok {
+		var u struct {
+			State   int    `json:"new_version_state"`
+			Version string `json:"ota_new_version_number"`
+		}
+		if json.Unmarshal(b, &u) == nil {
+			s.FirmwareNew = ""
+			if u.State == 1 && u.Version != "" && u.Version != s.Firmware {
+				s.FirmwareNew = u.Version
+			}
+		}
 	}
 	if b, ok := p["ams"]; ok {
 		st.applyAMS(b)

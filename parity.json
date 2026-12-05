@@ -204,6 +204,8 @@
     "firmware": "built",
     "wifi": "built",
     "lastSeen": "built",
-    "problem": "built"
+    "problem": "built",
+    "door": "planned",
+    "firmwareNew": "planned"
   }
 }

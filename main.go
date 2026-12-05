@@ -73,6 +73,7 @@ func main() {
 	haUser := flag.String("ha-user", env("PADDY_HA_USER", ""), "Home Assistant: broker user name (the password is read from PADDY_HA_PASSWORD only)")
 	haTLS := flag.Bool("ha-tls", false, "Home Assistant: connect to the broker with TLS")
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	webDir := flag.String("web-dir", env("PADDY_WEB_DIR", ""), "serve the web app from this folder instead of the copy built in (for developing Paddy)")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
 	if *showVersion {
@@ -85,6 +86,9 @@ func main() {
 		log.Fatalf("Unknown model %q. Use one of: %s", *model, strings.Join(modelKeys(), ", "))
 	}
 	web, _ := fs.Sub(webFS, "web")
+	if *webDir != "" {
+		web = os.DirFS(*webDir)
+	}
 	store := bambu.NewStore(m.Name)
 	store.SetName(*name)
 	store.SetModel(m)
@@ -92,6 +96,9 @@ func main() {
 	defer cancel()
 
 	det := events.New()
+	if *demoMode {
+		demo.SeedHistory(*data)
+	}
 	hist, herr := history.Open(*data)
 	if herr != nil {
 		log.Fatalf("Could not open the data folder %s: %v", *data, herr)
@@ -155,13 +162,29 @@ func main() {
 	}
 	var printer server.Printer
 	var cam server.Camera
+	var demoSim *demo.Sim
 	if *demoMode {
 		store.SetOnline(true)
 		sim := demo.New(func(b []byte) { store.Apply(b); changed() })
+		demoSim = sim
+		sim.Reset = store.ResetTrays
+		sim.Online = func(on bool, problem string) {
+			store.SetOnline(on)
+			if !on {
+				store.SetProblem(problem)
+			}
+			changed()
+		}
+		sim.OnScenario = func(name string) {
+			if name == "plate-clear" || name == "queue-running" {
+				demo.EnsureQueue(qu)
+			}
+		}
 		go sim.Run(ctx.Done())
 		printer = sim
 		demoFiles := demo.NewFiles()
 		openFiles = func() (server.PrinterFiles, error) { return demoFiles, nil }
+		demo.Seed(demo.Stores{Dir: *data, Library: lib, Queue: qu, Snap: sn, Timelapse: tl, Audit: alog, People: pp, Settings: set, Files: demoFiles})
 		cam = demo.Camera
 		log.Print("Demo mode: simulated printer, no hardware.")
 	} else {
@@ -275,7 +298,11 @@ func main() {
 	}
 	_, port, _ := net.SplitHostPort(*listen)
 	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now()}
-	hs := &http.Server{Addr: *listen, Handler: srv.Handler()}
+	handler := srv.Handler()
+	if demoSim != nil {
+		handler = demo.Handler(demoSim, handler) // only in demo mode: pick a scenario for the fake printer
+	}
+	hs := &http.Server{Addr: *listen, Handler: handler}
 	go func() { <-ctx.Done(); hs.Close() }()
 	banner(srv.Info, store.Snapshot().Name, m.Name, *demoMode, *noAuth, fresh, *data)
 	if *cert != "" && *key != "" {
