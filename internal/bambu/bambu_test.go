@@ -81,3 +81,23 @@ func TestCommandsAreValidJSON(t *testing.T) {
 		t.Fatalf("fan: %s", Fan(1, 47))
 	}
 }
+
+func TestOfflineKeepsLastSeenAndReason(t *testing.T) {
+	st := NewStore("P1S")
+	st.SetOnline(true)
+	st.Apply([]byte(`{"print":{"mc_percent":5}}`))
+	seen := st.Snapshot().LastSeen
+	if seen == 0 {
+		t.Fatal("lastSeen not set by a report")
+	}
+	st.SetOnline(false)
+	st.SetProblem("code")
+	s := st.Snapshot()
+	if s.Phase != "offline" || s.Problem != "code" || s.LastSeen != seen {
+		t.Fatalf("%+v", s)
+	}
+	st.SetOnline(true)
+	if st.Snapshot().Problem != "" {
+		t.Fatal("problem should clear when back online")
+	}
+}

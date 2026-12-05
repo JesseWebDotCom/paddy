@@ -37,7 +37,7 @@ const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[];
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
 let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','1')==='1',light:false,
- nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,open:false,pin:'',pinErr:'',devs:null,model:'',fw:'',wifi:'',err:'',cam:true};
+ nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',fw:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
 const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode);
@@ -46,7 +46,7 @@ const fmt=m=>{const h=Math.floor(m/60),mm=m%60;return h?`${h} h ${mm} m`:`${mm} 
 const eta=()=>S.remain?'Done at '+new Date(Date.now()+S.remain*60000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
 
 function sync(d){
- S.conn=d.online?'ok':'offline';
+ S.srv=true;S.problem=d.problem||'';S.lastSeen=(d.lastSeen||0)*1000;S.conn=d.online?'ok':'offline';
  S.model=d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';
  let m={printing:'printing',prepare:'heating',paused:'paused',done:'done'}[d.phase]||'idle';
  AMS=(d.trays||[]).map(t=>({t:t.type||'Empty',n:'',c:t.color||'#555',r:t.remain,low:t.remain>=0&&t.remain<=12,act:t.active}));
@@ -138,7 +138,12 @@ function sheet(){
  if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${S.job} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i></button></div></div></div>`;
  if(s==='confirm'){const c=S.confirm;return `<div class="ovl"><div class="sheet"><h3>${c.t}</h3><p>${c.b}</p><div class="row" style="gap:64px"><button class="btn" data-act="close">Not now</button><button class="btn ${c.d?'dng':'pri'}" data-act="okconf">${c.ok}</button></div></div></div>`}
  return ''}
-function offline(){return `<div class="ovl"><div class="offl"><span style="color:var(--err)">${ic('wifi',120)}</span><h3>Can't reach the printer</h3><p>Check that the printer is on, on the same network, and that LAN Only and Developer Mode are on. Paddy keeps trying.</p></div></div>`}
+function offline(){
+ let h,p;
+ if(!S.srv){h="Can't reach Paddy";p='This screen lost the connection to the Paddy server. Check that the server is on and on your network. This screen keeps trying and comes back by itself.'}
+ else if(S.problem==='code'){h='The printer refused the access code';p='The access code in the Paddy server is wrong or has changed. Read the code on the printer screen, update the server settings and restart Paddy. Check that LAN Only and Developer Mode are on.'}
+ else{h="Can't reach the printer";p=(S.lastSeen?'Last heard from it '+ago(new Date(S.lastSeen))+'. ':'')+'Check that the printer is on and on your Wi-Fi, and that LAN Only and Developer Mode are on. Paddy keeps trying and comes back by itself.'}
+ return `<div class="ovl"><div class="offl"><span style="color:var(--err)">${ic('wifi',120)}</span><h3>${h}</h3><p>${p}</p></div></div>`}
 
 /* ---------- render ---------- */
 const TINT={dark:{printing:'#0c1524',heating:'#0c1524',paused:'#1c1606',lowfil:'#1a1405',runout:'#1f0d0d',done:'#0b1a14',idle:'#101114'},light:{printing:'#eaf1ff',heating:'#eaf1ff',paused:'#fff6e0',lowfil:'#fff6e0',runout:'#ffeceb',done:'#e6f8ee',idle:'#f4f6f9'}};
@@ -224,11 +229,12 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold
 addEventListener('resize',fit);addEventListener('orientationchange',fit);dark.addEventListener&&dark.addEventListener('change',render);
 fit();render();
 let es=null;
+setInterval(()=>{if(S.conn==='offline')render()},30000);
 function start(){
  if(es)es.close();
  es=new EventSource('/api/events');
  es.onmessage=e=>sync(JSON.parse(e.data));
- es.onerror=async()=>{S.conn='offline';try{const r=await (await fetch('/api/session')).json();if(!r.authed){S.authed=false;es.close()}}catch(e){}render()};
+ es.onerror=async()=>{try{const r=await (await fetch('/api/session')).json();S.srv=true;if(!r.authed){S.authed=false;es.close()}}catch(e){S.srv=false;S.conn='offline'}render()};
 }
 (async()=>{try{const r=await (await fetch('/api/session')).json();S.open=r.open;S.authed=r.authed}catch(e){S.authed=true}render();if(S.authed)start()})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

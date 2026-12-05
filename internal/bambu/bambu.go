@@ -9,6 +9,7 @@ import (
 	"math"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Model describes what a printer family can do. Only the P1S is tested.
@@ -68,6 +69,8 @@ type State struct {
 	Error    string `json:"error,omitempty"`
 	Firmware string `json:"firmware,omitempty"`
 	Wifi     string `json:"wifi,omitempty"`
+	LastSeen int64  `json:"lastSeen"`          // unix seconds of the last report, 0 if never
+	Problem  string `json:"problem,omitempty"` // when offline: "network" or "code"
 }
 
 // Store holds the latest State and merges reports into it.
@@ -89,10 +92,20 @@ func (st *Store) Snapshot() State {
 	return st.s
 }
 
+// SetProblem says why the printer is unreachable: "network" or "code" (bad access code).
+func (st *Store) SetProblem(p string) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.s.Problem = p
+}
+
 func (st *Store) SetOnline(on bool) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	st.s.Online = on
+	if on {
+		st.s.Problem = ""
+	}
 	if !on {
 		st.s.Phase = "offline"
 	} else {
@@ -162,6 +175,7 @@ func (st *Store) Apply(raw []byte) bool {
 		return s, ok && json.Unmarshal(b, &s) == nil
 	}
 	s := &st.s
+	s.LastSeen = time.Now().Unix()
 	if v, ok := str("gcode_state"); ok {
 		st.state = v
 	}

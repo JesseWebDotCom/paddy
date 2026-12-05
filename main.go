@@ -89,6 +89,13 @@ func main() {
 		}
 		c.OnState = func(up bool, err error) {
 			store.SetOnline(up)
+			switch {
+			case up:
+			case err == mqtt.ErrAuth:
+				store.SetProblem("code")
+			default:
+				store.SetProblem("network")
+			}
 			notify()
 			if err == mqtt.ErrAuth {
 				log.Print("The printer refused the access code. Check it on the printer: Settings, WLAN. LAN Only mode and Developer Mode must be on.")
