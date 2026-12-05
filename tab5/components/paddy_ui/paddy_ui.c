@@ -473,8 +473,9 @@ static void top_home(lv_obj_t *p) {
         lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
     }
     /* The chamber light: one tap toggles it, the label and the fill say whether it is on. */
-    cbtn(p, 1148 - 24 - 150, 24, 150, 88, G.st.light ? "Light on" : "Light off", 28, G.st.light ? K_SEL : K_ICON, A_LIGHT, 0, 0);
-    btn(p, 1148, 24, 88, 88, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
+    cbtn(p, 1036 - 24 - 150, 24, 150, 88, G.st.light ? "Light on" : "Light off", 28, G.st.light ? K_SEL : K_ICON, A_LIGHT, 0, 0);
+    btn(p, 1036, 24, 88, 88, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
+    help_btn(p, 1148, 24); /* the ? is always the last button at the right, on every screen */
 }
 
 static int s_tag_x; /* a screen with its own button at the right moves the View only tag over (0: the usual place) */
@@ -482,8 +483,9 @@ static int s_tag_x; /* a screen with its own button at the right moves the View 
 static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
     btn(p, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(p, title, 46, P.text, PADX + 88 + 24, 24 + 20, 700, LV_TEXT_ALIGN_LEFT);
-    if (G.view) view_tag(p, s_tag_x ? s_tag_x : show_online ? 1236 - 150 - 190 : 1236 - 170, 24 + 21, 170);
-    if (show_online) status_dot(p, 1236 - 150, 24 + 28, 30);
+    help_btn(p, 1148, 24);
+    if (G.view) view_tag(p, s_tag_x ? s_tag_x : show_online ? 1236 - 150 - 190 - 112 : 1236 - 170 - 112, 24 + 21, 170);
+    if (show_online) status_dot(p, 1236 - 150 - 112, 24 + 28, 30);
 }
 
 static lv_obj_t *card(lv_obj_t *p, int x, int y, int w, int h) { return box(p, x, y, w, h, P.card, 28); }
@@ -714,7 +716,8 @@ static void build_alertcard(lv_obj_t *r) {
     lv_obj_t *a = box(r, PADX, 24, 1192, 664, low ? P.warnbg : P.errbg, 32);
     lv_obj_set_style_clip_corner(a, true, 0);
     box(a, 0, 0, 16, 664, c, 0);
-    lab(a, low ? LV_SYMBOL_WARNING "  Filament is running low" : LV_SYMBOL_WARNING "  Print paused", 64, c, 56, 34, 1100, LV_TEXT_ALIGN_LEFT);
+    lab(a, low ? LV_SYMBOL_WARNING "  Filament is running low" : LV_SYMBOL_WARNING "  Print paused", 64, c, 56, 34, 1000, LV_TEXT_ALIGN_LEFT);
+    help_btn(a, 1192 - 88 - 28, 28);
     char t[160];
     if (low) {
         int rem = G.v.sel_tray >= 0 ? G.st.trays[G.v.sel_tray].remain : -1;
@@ -760,6 +763,7 @@ static void build_alertcard(lv_obj_t *r) {
 static void build_done(lv_obj_t *r) {
     bool failed = G.v.mode == PADDY_MODE_FAILED;
     int y = 720 - 32 - 100, w = (1192 - 28) / 2;
+    help_btn(r, 1148, 24);
     if (failed) { /* a failed print: what the printer said, in its words, and a way to dismiss it */
         lab(r, LV_SYMBOL_WARNING, 56, P.err, 380, 22, 0, LV_TEXT_ALIGN_LEFT);
         lab(r, "Print failed", 64, P.text, 460, 24, 700, LV_TEXT_ALIGN_LEFT);
@@ -858,11 +862,12 @@ static void build_camera(lv_obj_t *r) {
         lab(t, "Camera not available", 32, hx(0x8d939c), 0, 330, 1280, LV_TEXT_ALIGN_CENTER);
     }
     if (!G.overlays) return;
-    lv_obj_t *g = glass(r, PADX, 24, 1192 - 112, 96);
+    lv_obj_t *g = glass(r, PADX, 24, 1192 - 112 - 112, 96);
     btn(g, 6, 4, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_BACK, 0, 0);
     lab(g, "Live camera", 40, hx(0xffffff), 112, 22, 500, LV_TEXT_ALIGN_LEFT);
-    status_dot(g, 1192 - 112 - 190, 30, 30);
-    cbtn(r, 1280 - PADX - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_NORM, A_LIGHT, 0, 0);
+    status_dot(g, 1192 - 112 - 112 - 190, 30, 30);
+    cbtn(r, 1280 - PADX - 88 - 24 - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_NORM, A_LIGHT, 0, 0);
+    help_btn(r, 1148, 24);
     bool run = G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_RUNOUT;
     lv_obj_t *b = glass(r, PADX, 720 - 24 - 112, 1192, 112);
     if (busy()) {
@@ -935,10 +940,10 @@ static void build_filaments(lv_obj_t *r) {
 }
 
 static void build_controls(lv_obj_t *r) {
-    s_tag_x = 1280 - PADX - 230 - 190;
+    s_tag_x = 1280 - PADX - 230 - 190 - 112;
     top_sub(r, "Printer controls", false);
     s_tag_x = 0;
-    btn(r, 1280 - PADX - 230, 24, 230, 88, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
+    btn(r, 1280 - PADX - 230 - 112, 24, 230, 88, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
     static const char *names[2] = {"Nozzle", "Bed"};
     for (int i = 0; i < 2; i++) {
         int x = PADX + i * (584 + 24);
@@ -990,7 +995,8 @@ static void build_alert(void);
 static void build_settings(lv_obj_t *r) {
     btn(r, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(r, "Settings", 46, P.text, 0, 44, 1280, LV_TEXT_ALIGN_CENTER);
-    if (G.view) view_tag(r, 1236 - 170, 24 + 21, 170);
+    help_btn(r, 1148, 24);
+    if (G.view) view_tag(r, 1148 - 24 - 170, 24 + 21, 170);
     /* three columns, six rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
     static const struct { const char *sym, *name; int s; } rows[18] = {
         {LV_SYMBOL_SETTINGS, "Printer controls", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
@@ -1409,7 +1415,8 @@ static void build_sheet(void) {
         t = CONF[G.conf].t;
         b = CONF[G.conf].b;
     }
-    lab(card_, t, 54, P.text, 48, 36, 860, LV_TEXT_ALIGN_LEFT);
+    lab(card_, t, 54, P.text, 48, 36, 780, LV_TEXT_ALIGN_LEFT);
+    help_btn(card_, 960 - 88 - 28, 24);
     labw(card_, b, 34, P.dim, 48, 120, 860);
     if (G.sheet == SH_STOP) {
         btn(card_, 48, 290, 420, 100, "Keep printing", 34, K_PRI, A_CLOSE, 0, 0);
@@ -1490,6 +1497,7 @@ static void build_offline(lv_obj_t *l) {
         blink_dots(l, 580);
         return;
     }
+    help_btn(l, 1148, 24);
     bool warn = G.show == PADDY_SHOW_WRONG_CODE;
     lv_color_t tone = warn ? P.warn : P.err;
     lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 40), 0);
@@ -2232,6 +2240,7 @@ static void build_alert(void) {
         return;
     }
     lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
+    help_btn(l, 1148, 24);
     char t[160];
     switch (a->step) {
     case PADDY_AL_ASK: {
@@ -2412,9 +2421,11 @@ static void build_photo(void) {
         lab(cap, G.photo_title, 34, hx(0xffffff), 28, 20, 1130, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *x = btn(l, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_PHOTOX, 0, 0);
         lv_obj_set_style_bg_opa(x, LV_OPA_80, 0);
+        help_btn(l, 1148, 24);
     } else {
         lab(l, "Loading photo...", 40, hx(0xa6adb8), 0, 320, PADDY_W, LV_TEXT_ALIGN_CENTER);
         btn(l, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_PHOTOX, 0, 0);
+        help_btn(l, 1148, 24);
     }
     /* a tap anywhere else closes it too */
     lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
@@ -2598,6 +2609,15 @@ static void help_open_here(void) {
     static const char *const modes[] = {"idle", "heating", "printing", "paused", "done", "lowfil", "runout", "failed"};
     const char *key = "default";
     if (G.show == PADDY_SHOW_ENTER_PIN) key = G.use_pin ? "pin" : "pair";
+    else if (G.show == PADDY_SHOW_PRINTER_OFFLINE) key = "offline";
+    else if (G.show == PADDY_SHOW_NO_WIFI || G.show == PADDY_SHOW_SERVER_OFFLINE || G.show == PADDY_SHOW_WRONG_CODE) key = "cantconnect";
+    else if (G.photo_open) key = "sheet:photo";
+    else if (G.al.step != PADDY_AL_CLOSED) key = "sheet:alerts";
+    else if (G.sheet == SH_STOP) key = "sheet:stop";
+    else if (G.sheet == SH_CONFIRM) key = "sheet:confirm";
+    else if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_PLATE) key = "sheet:plate";
+    else if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_START) key = "sheet:startconfirm";
+    else if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_CONFIRM) key = "sheet:confirm";
     else if (G.screen == S_HOME) key = modes[G.v.mode];
     else if (G.screen >= 0 && G.screen < S_COUNT) key = SCREEN_NAMES[G.screen];
     help_sync();

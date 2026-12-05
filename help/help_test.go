@@ -28,6 +28,8 @@ type doc struct {
 		Cards    int `json:"cards"`
 		MinCards int `json:"minCards"`
 	} `json:"limits"`
+	Screens []string                    `json:"screens"`
+	Context map[string]string           `json:"context"`
 	Lessons []lesson                    `json:"lessons"`
 	Scenes  map[string][]map[string]any `json:"scenes"`
 }
@@ -175,4 +177,37 @@ func cIdent(id string) string {
 		}
 		return '_'
 	}, id)
+}
+
+// Every screen and sheet has a ? button, and the button opens a lesson of 3 to 6 cards about that screen.
+func TestEveryScreenHasItsLesson(t *testing.T) {
+	d := load(t)
+	if len(d.Screens) < 40 {
+		t.Fatalf("only %d screens listed", len(d.Screens))
+	}
+	by := map[string]lesson{}
+	for _, l := range d.Lessons {
+		by[l.ID] = l
+	}
+	for _, sc := range d.Screens {
+		v, ok := d.Context[sc]
+		if !ok {
+			t.Errorf("screen %q has no lesson in context", sc)
+			continue
+		}
+		id := strings.SplitN(v, ":", 2)[0]
+		l, ok := by[id]
+		if !ok {
+			t.Errorf("screen %q points at the missing lesson %q", sc, id)
+			continue
+		}
+		if len(l.Cards) < 3 || len(l.Cards) > 6 {
+			t.Errorf("screen %q: lesson %q has %d cards, it needs 3 to 6", sc, id, len(l.Cards))
+		}
+	}
+	for _, must := range []string{"idle", "printing", "paused", "runout", "lowfil", "done", "failed", "controls", "move", "filaments", "library", "filedetail", "queue", "history", "maint", "activity", "photos", "timelapse", "camera", "people", "settings", "network", "pair", "offline", "cantconnect", "sheet:stop", "sheet:plate"} {
+		if _, ok := d.Context[must]; !ok {
+			t.Errorf("context has no %q", must)
+		}
+	}
 }

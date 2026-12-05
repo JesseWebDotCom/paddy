@@ -130,6 +130,20 @@ def main():
                     problems.append(f"help lesson '{l['id']}', card '{c['title']}': the text is not the same on the web app and the Tab5. Run python3 tools/genhelp.py.")
         if "helpScreens" not in read("web/app.js") or "A_HELP" not in tab5_src:
             problems.append("the help button is not wired into the web app or the Tab5 screens.")
+        # every screen both clients can show has a lesson behind its ? button
+        ctx = json.load(open(os.path.join(ROOT, hp["source"])))["context"]
+        web_map = re.search(r"\{\.\.\.helpScreens,([^}]*)\}\[S\.screen\]", read("web/app.js"))
+        web_screens = [x.split(":")[0] for x in web_map.group(1).split(",")] if web_map else []
+        tab5_names = re.search(r"SCREEN_NAMES\[S_COUNT\] = \{(.*?)\};", read("tab5/components/paddy_ui/paddy_ui.c"), re.S)
+        tab5_screens = re.findall(r'"([a-z]+)"', tab5_names.group(1)) if tab5_names else []
+        if not web_screens or not tab5_screens:
+            problems.append("parity.py could not read the screen lists from web/app.js and paddy_ui.c.")
+        for sc in web_screens:
+            if sc not in ctx:
+                problems.append(f"the web screen '{sc}' has no lesson in help/lessons.json context, so its ? button has nothing to open.")
+        for sc in tab5_screens:
+            if sc not in ctx:
+                problems.append(f"the Tab5 screen '{sc}' has no lesson in help/lessons.json context, so its ? button has nothing to open.")
         guide_src = read("web/guide.js")
         for need in ("gIdle", "gBar", "gTip", "gHow", "gMatch"):
             if need not in read("web/guide.js"):

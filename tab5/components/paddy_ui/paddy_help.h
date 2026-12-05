@@ -32,6 +32,7 @@ void paddy_help_open_list(void);               /* every lesson, as a list */
 void paddy_help_welcome(void);                 /* the first-run offer */
 void paddy_help_close(void);
 bool paddy_help_is_open(void);
+const char *paddy_help_lesson_id(void); /* the lesson on show (for tests) */
 int paddy_help_card(void);   /* the card on show (for tests) */
 int paddy_help_lesson_count(void);
 int paddy_help_card_count(int lesson);

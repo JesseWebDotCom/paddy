@@ -114,6 +114,14 @@ function gEmpty(){
  return `<div class="gempty"><div class="gh">Nothing to print yet</div><div class="gs">There are three ways to add a file. Tap one to see how.</div><div class="gways"><button class="gway" data-act="pickfile"><span>${ic('upload',56)}</span><b>Upload in Paddy</b><small>From this screen</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:1"><span>${ic('print',56)}</span><b>From Bambu Studio</b><small>Or Orca</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:2"><span>${ic('file',56)}</span><b>Copy to the SD card</b><small>Into the printer</small></button></div></div>`;
 }
 
+/* The ? button on overlays: inside a sheet (top right corner), or in the corner of a full-screen overlay (offline, photo, video). */
+function gWrap(html){
+ if(S.authed===false||html.indexOf('class="welc')>=0)return html;
+ const b=`<button class="ibtn helpb sheethelp" data-act="help" aria-label="Help"><span>?</span></button>`;
+ if(html.indexOf('<div class="ovl"><div class="sheet')>=0||html.indexOf('<div class="ovl"><div class="sheet wide')>=0)return html.replace(/(<div class="sheet[^"]*">)/,'$1'+b);
+ return html.replace(/(<div class="ovl"[^>]*>)/,'$1'+helpFab());
+}
+
 function gAct(a,v){
  switch(a){
   case 'ggo':go(v);if(v==='library'){S.libTab='library'}break;
@@ -136,6 +144,9 @@ function gAct(a,v){
 .ghow span{font-size:30px;font-weight:600;flex:1;min-width:300px}
 .offl .ghow{margin-top:6px;gap:16px;flex-wrap:nowrap;justify-content:center}
 .offl .ghow span{min-width:0;flex:none;font-size:26px}
+.sheet{position:relative}
+.sheet h3{padding-right:96px}
+.sheethelp{position:absolute;right:20px;top:20px;width:80px;height:80px;border-radius:24px;background:var(--card2)}
 .ghint{font-size:26px;color:var(--dim);margin-top:10px}
 .ghint b{color:var(--text)}
 .gmid{height:auto;flex:1;min-height:0;align-items:center}

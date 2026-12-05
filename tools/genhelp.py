@@ -123,6 +123,16 @@ def problems(d):
             out.append(f"tip {t['id']}: card {t['card']} does not exist")
         if not t["text"] or len(t["text"]) > 90:
             out.append(f"tip {t['id']}: text is empty or longer than 90 characters")
+    for sid in d.get("screens", []):
+        v = d["context"].get(sid)
+        if not v:
+            out.append(f"screen {sid} has no lesson in context")
+            continue
+        les = next((l for l in d["lessons"] if l["id"] == v.split(":")[0]), None)
+        if les is None or not 3 <= len(les["cards"]) <= 6:
+            out.append(f"screen {sid}: its lesson {v} needs 3 to 6 cards")
+    if not d.get("screens"):
+        out.append("lessons.json needs a screens list (every screen and sheet that has a ? button)")
     if "default" not in d["context"]:
         out.append("context needs a default")
     return out

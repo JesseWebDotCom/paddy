@@ -179,7 +179,8 @@ The screens teach (design note: `docs/design/guided-help.md`). `paddy_guide.c` h
 - **Show me how:** runout, low filament and printer offline carry a button that opens a one or two card lesson.
 - **Empty library:** says what to do and gives three ways to add a file, each a short card.
 - **Tips:** at most one, for 15 seconds, dismissible with a large button, never over a notice, a sheet or the help. A tip retires when dismissed, when a print starts or finishes (the ones that teach those), or after three showings. Saved in the settings keys `tips` and `tipn`.
-- **First run and Help:** a skippable welcome tour (saved in `help`), and Settings, Help lists every lesson (the list scrolls). The sign-in and pairing screens keep a small `?` because they have no room for anything else.
+- **The ? button:** the last button at the top right of every screen (front page, print, controls, filaments, library, file, queue, history, maintenance, activity, photos, timelapse, camera, people, settings, server, sign-in, done, failed, paused, runout, offline, can't connect), and in the corner of every sheet (stop, confirm, plate question, start check, alert prompt, photo). It opens the lesson for that screen (`SCREEN_NAMES` in `paddy_ui.c` is the screen-to-lesson key list; `tools/parity.py` fails when a screen has no lesson). Render all of them with `tab5/sim/buildH/sim /tmp/out qmark`: it checks that each `?` exists, is at least 80 px, collides with nothing and opens the right lesson.
+- **First run and Help:** a skippable welcome tour (saved in `help`), and Settings, Help lists every lesson (the list scrolls).
 - Rendering: `tab5/sim/buildH/sim /tmp/out guide` draws every guided state, `... help` draws every lesson card and runs the interaction checks.
 
 ## Added in the fourth batch

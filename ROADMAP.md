@@ -54,7 +54,7 @@ Built and tested with unit tests and pretend printers (a fake printer file serve
 
 ## Built in batch 5 (2026-12-05)
 
-- **Guided help** on the web app and the Tab5, built into the screens: the front page's next step and a row of checks, a print-flow step bar, "Show me how" on runout, low filament and offline, tips that retire, an empty-library page with three ways to add a file, 16 lessons with moving pictures, a skippable first-run tour and a Help list in settings. One source (`help/lessons.json`, `help/states.json`) for both clients; 22 mocked states are tested against the web rules (node) and the Tab5 rules (C). Design note: `docs/design/guided-help.md`. Checked in the browser and the Tab5 simulator, not on a real Tab5.
+- **Guided help** on the web app and the Tab5: next-step guidance built into the front page (checks, step bar, Show me how, tips) and a **?** button on every screen and sheet, in the same top right spot, that opens a 3 to 6 card animated lesson about that screen (52 lessons, 202 cards, one source `help/lessons.json`). A screen with no lesson fails `go test ./help/` and `tools/parity.py`. 22 mocked guidance states and the ? on 34 Tab5 screens, sheets and states are tested. Checked in the browser (desktop and phone) and the Tab5 simulator, not on a real Tab5.
 
 ## Built in batch 5 (2026-12-05)
 

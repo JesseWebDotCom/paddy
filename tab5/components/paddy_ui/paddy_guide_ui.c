@@ -249,7 +249,7 @@ static void tip_show(int tip, bool top) {
     lv_obj_clean(G.tip);
     tip_mode = true;
     tip_n = 0;
-    int x = top ? 392 : PADX, y = top ? 24 : 476, w = top ? 566 : W - 2 * PADX, h = top ? 88 : 92;
+    int x = top ? 388 : PADX, y = top ? 24 : 476, w = top ? 458 : W - 2 * PADX, h = top ? 88 : 92;
     lv_obj_set_pos(G.tip, 0, 0);
     lv_obj_t *body = box(G.tip, x, y, w - 100, h, p->card2, 28);
     lv_obj_set_style_border_width(body, 3, 0);

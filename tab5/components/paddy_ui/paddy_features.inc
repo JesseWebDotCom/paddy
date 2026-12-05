@@ -543,6 +543,7 @@ static void feat_build_sheet(lv_obj_t *l) {
     } else if (FT.sheet == F_SHEET_START) f_start_sheet(c);
     else if (FT.sheet == F_SHEET_PLATE) f_plate_sheet(c);
     else if (FT.sheet == F_SHEET_PPIN) f_ppin_sheet(c);
+    if (FT.sheet != F_SHEET_PPIN) help_btn(c, 960 - 88 - 20, 16); /* the ? in the corner of every sheet (the PIN pad uses the corner for digits) */
 }
 
 /* ---------- actions ---------- */

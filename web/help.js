@@ -32,11 +32,19 @@ function hScene(name,r){
 const helpBtn=()=>`<button class="ibtn helpb" data-act="help" aria-label="Help"><span>?</span></button>`;
 const helpFab=()=>`<button class="ibtn helpb helpfab" data-act="help" aria-label="Help"><span>?</span></button>`;
 
+/* Which lesson the ? opens: the sheet if one is up, then offline or can't connect, sign-in, then the screen (or the printer state on the front page). */
 function hFor(){
- const k=S.screen==='home'?S.mode:S.screen,v=LESSONS.context[k]||LESSONS.context.default,p=v.split(':');
+ const C=LESSONS.context,keys=[];
+ if(S.sheet)keys.push('sheet:'+S.sheet);
+ if(S.authed===false)keys.push(S.join?'pair':'pin');
+ else if(S.conn==='offline'&&S.hasState)keys.push(S.problem==='code'?'cantconnect':'offline');
+ else if(!S.srv||navigator.onLine===false)keys.push('cantconnect');
+ keys.push(S.screen==='home'?S.mode:S.screen);
+ const v=C[keys.find(k=>C[k])]||C.default,p=v.split(':');
  return {id:p[0],card:+p[1]||0};
 }
-function hOpen(id,card,tour){HP.id=id;HP.i=card||0;HP.r++;HP.tour=!!tour;S.stack.push(S.screen);S.screen='lesson';S.sheet=null}
+function hOpen(id,card,tour){HP.id=id;HP.i=card||0;HP.r++;HP.tour=!!tour;HP.sheet=S.sheet||null;S.stack.push(S.screen);S.screen='lesson';S.sheet=null}
+function hBack(){S.screen=S.stack.pop()||'home';if(HP.sheet){S.sheet=HP.sheet;HP.sheet=null}}
 function hDone(){ /* the last card of the first tour was reached */
  if(HP.tour){hput('help','done');HP.welc=false}
 }
@@ -46,10 +54,10 @@ function helpAct(a,v){
  switch(a){
   case 'help':{const f=hFor();hOpen(f.id,f.card,false);break}
   case 'lesson':hOpen(v,0,false);break;
-  case 'hnext':if(l&&HP.i<l.cards.length-1){HP.i++;HP.r++}else{hDone();S.screen=S.stack.pop()||'home'}break;
+  case 'hnext':if(l&&HP.i<l.cards.length-1){HP.i++;HP.r++}else{hDone();hBack()}break;
   case 'hprev':if(HP.i>0){HP.i--;HP.r++}break;
   case 'hagain':HP.r++;break;
-  case 'hclose':{if(l&&HP.i===l.cards.length-1)hDone();S.screen=S.stack.pop()||'home';break}
+  case 'hclose':{if(l&&HP.i===l.cards.length-1)hDone();hBack();break}
   case 'wgo':HP.welc=false;hOpen('meet',0,true);break;
   case 'wskip':HP.welc=false;hput('helpskips',String((+hget('helpskips')||0)+1));break;
  }
@@ -63,7 +71,7 @@ function helpWelcome(){
 }
 
 function helpList(){
- return `<div class="scr">${sub('Help')}<div class="list hlist">${LESSONS.lessons.map(l=>`<button class="li" data-act="lesson" data-v="${l.id}"><span class="lq">?</span><span class="grow"><b>${esc(l.title)}</b><small>${esc(l.blurb)} · ${l.cards.length} cards</small></span>${ic('right',34)}</button>`).join('')}</div></div>`;
+ return `<div class="scr">${sub('Help')}<div class="list hlist">${[['',LESSONS.lessons.filter(l=>l.group!=='screen')],['What each screen means',LESSONS.lessons.filter(l=>l.group==='screen')]].map(g=>(g[0]?`<div class="hhead">${g[0]}</div>`:'')+g[1].map(l=>`<button class="li" data-act="lesson" data-v="${l.id}"><span class="lq">?</span><span class="grow"><b>${esc(l.title)}</b><small>${esc(l.blurb)} · ${l.cards.length} cards</small></span>${ic('right',34)}</button>`).join('')).join('')}</div></div>`;
 }
 
 function lessonScr(){
@@ -97,6 +105,7 @@ const helpScreens={help:helpList,lesson:lessonScr};
 .lq{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:800;flex:none}
 .hlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start;padding-bottom:20px}
 .pt .hlist{grid-template-columns:1fr}
+.hhead{grid-column:1/-1;font-size:30px;font-weight:700;color:var(--dim);margin:14px 0 0}
 .hlist .li{height:auto;min-height:96px;padding:12px 22px;gap:18px;text-align:left}
 .hlist .li .grow{min-width:0}
 .hlist .li b,.hlist .li small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -1,6 +1,6 @@
 # Guided help: design note
 
-Decision: the screens teach. Paddy shows the next step on the front page, checks what it can sense and says it in plain words, shows where you are in a print, and offers a tiny tip when something is new or wrong. There is no help icon in the top bar and no tour you must sit through. A quiet Help list stays in Settings, and a short welcome stays, because it can be skipped.
+Decision: the screens teach. Paddy shows the next step on the front page, checks what it can sense and says it in plain words, shows where you are in a print, and offers a tiny tip when something is new or wrong. There is no tour you must sit through. (Jesse then decided a `?` button belongs on every screen, in the same spot, as a complement to the guidance: see the end of this note.) A quiet Help list stays in Settings, and a short welcome stays, because it can be skipped.
 
 ## What the research says
 
@@ -84,3 +84,12 @@ The before pictures are the first help build (a `?` button on each screen) or, f
 | Low filament | none | `after-tab5-low-filament.png` |
 | Printer offline (web) | `before-web-offline.jpg` | `after-web-offline.jpg` |
 | Printer offline (Tab5) | `before-tab5-offline.png` | `after-tab5-offline.png` |
+
+## Update: a ? on every screen
+
+Decision from Jesse: every screen and sheet has a `?` button in the same place, quiet and large (88 px), the last button at the top right, so a person can always ask "what is this screen". It opens a 3 to 6 card animated lesson about that screen (`s-...` lessons in `help/lessons.json`: front page, printing, paused, runout, low filament, done, failed, controls, move, filaments, library, check and start, queue, history, maintenance, activity, photos, timelapse, camera, details, notices, alert people, settings, printer and server, display, sounds, costs, skip objects, signed-in screens, offline, can't connect, and the stop, confirm, plate and alert sheets). The guidance stays; the `?` complements it.
+
+- Where: top right of every screen; in the top right corner of a sheet; the corner of a full-screen overlay. Buttons that used to sit there moved left by one button.
+- A screen with no lesson fails `go test ./help/` and `tools/parity.py` (`screens` and `context` in `help/lessons.json` are checked against the web screen map and the Tab5 `SCREEN_NAMES`).
+- Checked: every web screen at desktop and phone width and every Tab5 screen, sheet and state (34) for a `?` that exists, is at least 80 px, collides with nothing and opens the right lesson.
+- Pictures: `docs/design/img/qmark-web-*.jpg` (web) and `qmark-tab5-sheet-1.png` to `-3.png` (every Tab5 screen, sheet and state in the simulator).

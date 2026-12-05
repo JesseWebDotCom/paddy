@@ -564,6 +564,341 @@ static const help_el_t HS_tipcheck[] = {
     {2, HC_WHITE, 100, 0, 0, 0, 160, 62, 0, 40, 0, 0, 0, 0, "i"},
     {2, HC_DIM, 100, 0, 0, 0, 160, 150, 0, 15, 0, 0, 0, 0, "A tip appears when it helps"},
 };
+static const help_el_t HS_colors[] = {
+    {1, HC_OK, 100, 0, 0, 0, 70, 80, 26, 0, 0, 0, 0, 0, 0},
+    {1, HC_ACC, 100, 0, 0, 0, 140, 80, 26, 0, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 100, 0, 0, 0, 210, 80, 26, 0, 0, 0, 0, 0, 0},
+    {1, HC_ERR, 100, 0, 0, 0, 270, 80, 26, 0, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 130, 0, 16, 0, 0, 0, 0, "The glow shows the state"},
+};
+static const help_el_t HS_ring[] = {
+    {1, HC_CARD2, 100, 0, 0, 0, 160, 86, 64, 0, 0, 0, 0, 0, 0},
+    {1, HC_CARD, 100, 0, 0, 0, 160, 86, 50, 0, 0, 0, 0, 0, 0},
+    {1, HC_ACC, 30, 0, 3, 1, 160, 86, 64, 0, 104, 0, 1200, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 66, 0, 34, 0, 0, 0, 0, "42%"},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 160, 0, 15, 0, 0, 0, 0, "Done so far"},
+    {0, HC_ACC, 100, 4, 1, 1, 150, 16, 20, 8, 8, 0, 1500, 0, 0},
+};
+static const help_el_t HS_pct[] = {
+    {1, HC_PLA, 100, 0, 0, 0, 70, 90, 36, 0, 0, 0, 0, 0, 0},
+    {1, HC_CARD, 100, 0, 0, 0, 70, 90, 22, 0, 0, 0, 0, 0, 0},
+    {1, HC_DIM, 100, 0, 0, 0, 70, 90, 7, 0, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 13, 0, 0, 130, 70, 150, 26, 0, 0, 0, 0, 0},
+    {0, HC_OK, 100, 13, 4, 0, 130, 70, 150, 26, 40, 0, 2400, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 205, 110, 0, 18, 0, 0, 0, 0, "% left"},
+    {2, HC_DIM, 100, 0, 0, 0, 205, 138, 0, 14, 0, 0, 0, 0, "full is 100"},
+};
+static const help_el_t HS_low[] = {
+    {1, HC_PLA, 100, 0, 0, 0, 70, 90, 36, 0, 0, 0, 0, 0, 0},
+    {1, HC_CARD, 100, 0, 0, 0, 70, 90, 22, 0, 0, 0, 0, 0, 0},
+    {1, HC_DIM, 100, 0, 0, 0, 70, 90, 7, 0, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 13, 0, 0, 130, 70, 150, 26, 0, 0, 0, 0, 0},
+    {0, HC_ERR, 100, 13, 4, 0, 130, 70, 150, 26, 9, 0, 1800, 0, 0},
+    {2, HC_ERR, 100, 0, 0, 0, 205, 110, 0, 20, 0, 0, 0, 0, "9% left"},
+    {2, HC_DIM, 100, 0, 0, 0, 205, 138, 0, 14, 0, 0, 0, 0, "low: change soon"},
+};
+static const help_el_t HS_emptyvs[] = {
+    {0, HC_CARD2, 100, 11, 0, 0, 40, 40, 240, 22, 0, 0, 0, 0, 0},
+    {0, HC_WARN, 100, 11, 4, 0, 40, 40, 240, 22, 12, 0, 1400, 0, 0},
+    {2, HC_WARN, 100, 0, 0, 0, 160, 68, 0, 15, 0, 0, 0, 0, "Low: a little is left"},
+    {0, HC_CARD2, 100, 11, 0, 0, 40, 110, 240, 22, 0, 0, 0, 0, 0},
+    {2, HC_ERR, 100, 0, 0, 0, 160, 138, 0, 15, 0, 0, 0, 0, "Empty: nothing left"},
+};
+static const help_el_t HS_temps[] = {
+    {0, HC_CARD2, 100, 16, 0, 0, 40, 40, 110, 100, 0, 0, 0, 0, 0},
+    {2, HC_DIM, 100, 0, 0, 0, 95, 52, 0, 14, 0, 0, 0, 0, "Nozzle"},
+    {2, HC_ERR, 100, 0, 2, 1, 95, 84, 0, 32, 60, 100, 800, 0, "220°"},
+    {0, HC_CARD2, 100, 16, 0, 0, 170, 40, 110, 100, 0, 0, 0, 0, 0},
+    {2, HC_DIM, 100, 0, 0, 0, 225, 52, 0, 14, 0, 0, 0, 0, "Bed"},
+    {2, HC_ERR, 100, 0, 2, 1, 225, 84, 0, 32, 60, 100, 800, 300, "60°"},
+    {2, HC_ERR, 100, 0, 0, 0, 160, 160, 0, 15, 0, 0, 0, 0, "Both get very hot"},
+};
+static const help_el_t HS_target[] = {
+    {2, HC_DIM, 100, 0, 0, 0, 95, 40, 0, 16, 0, 0, 0, 0, "Now"},
+    {2, HC_TEXT, 100, 0, 0, 0, 95, 66, 0, 36, 0, 0, 0, 0, "184°"},
+    {2, HC_DIM, 100, 0, 0, 0, 225, 40, 0, 16, 0, 0, 0, 0, "Target"},
+    {2, HC_ACC, 100, 0, 0, 0, 225, 66, 0, 36, 0, 0, 0, 0, "220°"},
+    {0, HC_LINE, 100, 3, 0, 0, 140, 82, 40, 6, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 3, 4, 0, 140, 82, 40, 6, 100, 0, 1800, 0, 0},
+    {0, HC_CARD2, 100, 4, 0, 0, 60, 118, 200, 8, 0, 0, 0, 0, 0},
+    {0, HC_ERR, 100, 4, 4, 0, 60, 118, 200, 8, 100, 0, 2200, 0, 0},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 150, 0, 15, 0, 0, 0, 0, "Now climbs to the target"},
+};
+static const help_el_t HS_speed[] = {
+    {0, HC_CARD2, 100, 5, 0, 0, 50, 110, 40, 20, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 5, 0, 0, 100, 90, 40, 40, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 5, 0, 0, 150, 68, 40, 62, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 5, 0, 0, 200, 44, 40, 86, 0, 0, 0, 0, 0},
+    {2, HC_DIM, 100, 0, 0, 0, 70, 138, 0, 12, 0, 0, 0, 0, "Silent"},
+    {2, HC_DIM, 100, 0, 0, 0, 120, 138, 0, 12, 0, 0, 0, 0, "Std"},
+    {2, HC_TEXT, 100, 0, 0, 0, 170, 138, 0, 12, 0, 0, 0, 0, "Sport"},
+    {2, HC_DIM, 100, 0, 0, 0, 220, 138, 0, 12, 0, 0, 0, 0, "Max"},
+    {0, HC_WHITE, 0, 5, 2, 1, 150, 68, 40, 62, 0, 30, 800, 0, 0},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 166, 0, 15, 0, 0, 0, 0, "Faster is louder"},
+};
+static const help_el_t HS_fan[] = {
+    {1, HC_CARD2, 100, 0, 0, 0, 160, 80, 50, 0, 0, 0, 0, 0, 0},
+    {1, HC_ACC, 100, 0, 0, 0, 160, 80, 8, 0, 0, 0, 0, 0, 0},
+    {0, HC_STEEL, 100, 4, 3, 1, 156, 36, 8, 34, 112, 0, 700, 0, 0},
+    {0, HC_STEEL, 100, 4, 3, 1, 156, 90, 8, 34, 112, 0, 700, 0, 0},
+    {0, HC_STEEL, 100, 4, 3, 1, 116, 76, 34, 8, 112, 0, 700, 0, 0},
+    {0, HC_STEEL, 100, 4, 3, 1, 170, 76, 34, 8, 112, 0, 700, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 146, 0, 15, 0, 0, 0, 0, "Fans cool the plastic"},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 168, 0, 14, 0, 0, 0, 0, "Leave them if unsure"},
+};
+static const help_el_t HS_apply[] = {
+    {0, HC_ACC, 100, 20, 0, 0, 40, 50, 240, 70, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 160, 68, 0, 24, 0, 0, 0, 0, "Apply update"},
+    {0, HC_WHITE, 0, 20, 2, 1, 40, 50, 240, 70, 0, 25, 800, 0, 0},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 140, 0, 14, 0, 0, 0, 0, "Nothing changes until you tap"},
+};
+static const help_el_t HS_jog[] = {
+    {0, HC_CARD2, 100, 8, 0, 0, 60, 100, 40, 40, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 8, 0, 0, 110, 100, 40, 40, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 8, 0, 0, 160, 100, 40, 40, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 8, 0, 0, 110, 50, 40, 40, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 8, 0, 0, 110, 150, 40, 36, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 130, 58, 0, 18, 0, 0, 0, 0, "Y+"},
+    {2, HC_TEXT, 100, 0, 0, 0, 80, 108, 0, 18, 0, 0, 0, 0, "X-"},
+    {2, HC_TEXT, 100, 0, 0, 0, 180, 108, 0, 18, 0, 0, 0, 0, "X+"},
+    {2, HC_TEXT, 100, 0, 0, 0, 130, 108, 0, 18, 0, 0, 0, 0, "H"},
+    {0, HC_CARD2, 100, 8, 0, 0, 220, 50, 50, 40, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 245, 56, 0, 18, 0, 0, 0, 0, "Z+"},
+    {0, HC_CARD2, 100, 8, 0, 0, 220, 100, 50, 40, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 245, 106, 0, 18, 0, 0, 0, 0, "Z-"},
+    {0, HC_WHITE, 0, 8, 2, 1, 110, 50, 40, 40, 0, 30, 700, 0, 0},
+};
+static const help_el_t HS_step[] = {
+    {0, HC_CARD2, 100, 14, 0, 0, 40, 60, 70, 60, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 75, 74, 0, 30, 0, 0, 0, 0, "1"},
+    {0, HC_ACC, 100, 14, 0, 0, 125, 60, 70, 60, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 160, 74, 0, 30, 0, 0, 0, 0, "10"},
+    {0, HC_CARD2, 100, 14, 0, 0, 210, 60, 70, 60, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 245, 74, 0, 30, 0, 0, 0, 0, "50"},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 140, 0, 15, 0, 0, 0, 0, "Millimeters per tap"},
+};
+static const help_el_t HS_homeall[] = {
+    {0, HC_CARD2, 100, 10, 0, 0, 110, 60, 100, 70, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 6, 0, 0, 100, 50, 120, 16, 0, 0, 0, 0, 0},
+    {0, HC_BODY, 100, 4, 0, 0, 150, 90, 20, 40, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 140, 0, 15, 0, 0, 0, 0, "Home: go to the start place"},
+    {0, HC_STEEL, 100, 3, 0, 0, 60, 150, 200, 6, 0, 0, 0, 0, 0},
+};
+static const help_el_t HS_hist[] = {
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 30, 260, 32, 0, 0, 0, 0, 0},
+    {0, HC_OK, 100, 8, 0, 0, 220, 38, 60, 16, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 80, 38, 0, 14, 0, 0, 0, 0, "Phone stand"},
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 72, 260, 32, 0, 0, 0, 0, 0},
+    {0, HC_ERR, 100, 8, 0, 0, 220, 80, 60, 16, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 80, 80, 0, 14, 0, 0, 0, 0, "Gear train"},
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 114, 260, 32, 0, 0, 0, 0, 0},
+    {0, HC_WARN, 100, 8, 0, 0, 220, 122, 60, 16, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 80, 122, 0, 14, 0, 0, 0, 0, "Cable clip"},
+    {0, HC_ACC, 0, 10, 2, 1, 30, 30, 260, 32, 0, 25, 700, 0, 0},
+};
+static const help_el_t HS_chart[] = {
+    {0, HC_ACC, 100, 4, 0, 0, 60, 120, 26, 0, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 4, 4, 0, 60, 70, 26, 50, 100, 0, 10, 0, 0},
+    {0, HC_ACC, 100, 4, 2, 0, 110, 50, 26, 70, 0, 100, 600, 300, 0},
+    {0, HC_ACC, 100, 4, 2, 0, 160, 90, 26, 30, 0, 100, 600, 600, 0},
+    {0, HC_OK, 100, 4, 2, 0, 210, 40, 26, 80, 0, 100, 600, 900, 0},
+    {0, HC_LINE, 100, 2, 0, 0, 40, 122, 240, 5, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 140, 0, 14, 0, 0, 0, 0, "Totals: prints, hours, success"},
+};
+static const help_el_t HS_wrench[] = {
+    {1, HC_CARD2, 100, 0, 0, 0, 130, 80, 40, 0, 0, 0, 0, 0, 0},
+    {1, HC_CARD, 100, 0, 0, 0, 130, 80, 18, 0, 0, 0, 0, 0, 0},
+    {0, HC_STEEL, 100, 8, 1, 1, 150, 72, 100, 16, 0, -10, 900, 0, 0},
+    {0, HC_CARD2, 100, 6, 0, 0, 236, 66, 28, 28, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 16, 0, 0, 0, 0, "Care for the printer"},
+};
+static const help_el_t HS_bar[] = {
+    {0, HC_CARD2, 100, 13, 0, 0, 40, 60, 240, 26, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 13, 4, 0, 40, 60, 240, 26, 70, 0, 2400, 0, 0},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 100, 0, 15, 0, 0, 0, 0, "Fills as print hours add up"},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 130, 0, 15, 0, 0, 0, 0, "Full: the job is due"},
+};
+static const help_el_t HS_log[] = {
+    {0, HC_CARD2, 100, 8, 0, 0, 30, 30, 260, 30, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 8, 0, 0, 30, 70, 260, 30, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 8, 0, 0, 30, 110, 260, 30, 0, 0, 0, 0, 0},
+    {1, HC_ACC, 100, 0, 0, 0, 46, 45, 6, 0, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 100, 0, 0, 0, 46, 85, 6, 0, 0, 0, 0, 0, 0},
+    {1, HC_OK, 100, 0, 0, 0, 46, 125, 6, 0, 0, 0, 0, 0, 0},
+    {0, HC_DIM, 60, 4, 0, 0, 64, 41, 150, 8, 0, 0, 0, 0, 0},
+    {0, HC_DIM, 60, 4, 0, 0, 64, 81, 120, 8, 0, 0, 0, 0, 0},
+    {0, HC_DIM, 60, 4, 0, 0, 64, 121, 170, 8, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 2, 1, 160, 152, 0, 15, 40, 100, 900, 0, "Who did what, and when"},
+};
+static const help_el_t HS_photo[] = {
+    {0, HC_CARD2, 100, 14, 0, 0, 60, 24, 200, 130, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 8, 0, 0, 70, 34, 180, 110, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 100, 0, 0, 0, 210, 62, 12, 0, 0, 0, 0, 0, 0},
+    {0, HC_STEEL, 100, 4, 0, 0, 80, 100, 60, 44, 0, 0, 0, 0, 0},
+    {0, HC_PLA, 100, 4, 0, 0, 130, 86, 70, 58, 0, 0, 0, 0, 0},
+    {0, HC_WHITE, 0, 14, 2, 0, 60, 24, 200, 130, 60, 0, 600, 300, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 164, 0, 15, 0, 0, 0, 0, "A picture at the end"},
+};
+static const help_el_t HS_film[] = {
+    {0, HC_BODY, 100, 6, 0, 0, 40, 40, 60, 100, 0, 0, 0, 0, 0},
+    {0, HC_BODY, 100, 6, 0, 0, 130, 40, 60, 100, 0, 0, 0, 0, 0},
+    {0, HC_BODY, 100, 6, 0, 0, 220, 40, 60, 100, 0, 0, 0, 0, 0},
+    {0, HC_PLA, 100, 3, 2, 1, 48, 50, 44, 24, 20, 100, 500, 0, 0},
+    {0, HC_PLA, 100, 3, 2, 1, 138, 70, 44, 44, 20, 100, 500, 300, 0},
+    {0, HC_PLA, 100, 3, 2, 1, 228, 90, 44, 50, 20, 100, 500, 600, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 152, 0, 15, 0, 0, 0, 0, "Many pictures, one video"},
+};
+static const help_el_t HS_queue[] = {
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 30, 260, 36, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 76, 260, 36, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 122, 260, 36, 0, 0, 0, 0, 0},
+    {2, HC_ACC, 100, 0, 0, 0, 50, 36, 0, 20, 0, 0, 0, 0, "1"},
+    {2, HC_DIM, 100, 0, 0, 0, 50, 82, 0, 20, 0, 0, 0, 0, "2"},
+    {2, HC_DIM, 100, 0, 0, 0, 50, 128, 0, 20, 0, 0, 0, 0, "3"},
+    {0, HC_ACC, 100, 8, 0, 0, 210, 34, 62, 28, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 241, 38, 0, 14, 0, 0, 0, 0, "Start"},
+    {0, HC_ACC, 0, 10, 2, 1, 30, 30, 260, 36, 0, 25, 700, 0, 0},
+};
+static const help_el_t HS_people[] = {
+    {1, HC_SKIN, 100, 0, 0, 0, 100, 70, 22, 0, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 18, 0, 0, 74, 94, 52, 50, 0, 0, 0, 0, 0},
+    {1, HC_SKIN, 100, 0, 0, 0, 200, 70, 22, 0, 0, 0, 0, 0, 0},
+    {0, HC_OK, 100, 18, 0, 0, 174, 94, 52, 50, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 50, 0, 3, 1, 250, 40, 14, 0, 130, 0, 900, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 156, 0, 15, 0, 0, 0, 0, "Who hears about prints"},
+};
+static const help_el_t HS_server[] = {
+    {0, HC_BODY, 100, 10, 0, 0, 120, 30, 80, 60, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 160, 50, 0, 18, 0, 0, 0, 0, "Paddy"},
+    {0, HC_BODY, 100, 8, 0, 0, 40, 120, 70, 46, 0, 0, 0, 0, 0},
+    {0, HC_BODY, 100, 8, 0, 0, 210, 120, 70, 46, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 2, 0, 0, 78, 92, 4, 28, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 2, 0, 0, 238, 92, 4, 28, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 2, 0, 0, 80, 92, 80, 4, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 2, 0, 0, 160, 92, 80, 4, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 75, 144, 0, 12, 0, 0, 0, 0, "Printer"},
+    {2, HC_WHITE, 100, 0, 0, 0, 245, 144, 0, 12, 0, 0, 0, 0, "Screen"},
+};
+static const help_el_t HS_signal[] = {
+    {0, HC_OK, 100, 4, 0, 0, 90, 110, 24, 20, 0, 0, 0, 0, 0},
+    {0, HC_OK, 100, 4, 0, 0, 124, 90, 24, 40, 0, 0, 0, 0, 0},
+    {0, HC_OK, 100, 4, 0, 0, 158, 70, 24, 60, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 4, 2, 1, 192, 50, 24, 80, 30, 100, 700, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 146, 0, 14, 0, 0, 0, 0, "Wi-Fi signal: more bars, better"},
+};
+static const help_el_t HS_skip[] = {
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 40, 260, 110, 0, 0, 0, 0, 0},
+    {0, HC_PLA, 100, 6, 0, 0, 50, 60, 50, 50, 0, 0, 0, 0, 0},
+    {0, HC_PLA, 100, 6, 0, 0, 130, 60, 50, 50, 0, 0, 0, 0, 0},
+    {0, HC_PLA, 100, 6, 0, 0, 210, 60, 50, 50, 0, 0, 0, 0, 0},
+    {0, HC_ERR, 50, 6, 2, 1, 130, 60, 50, 50, 0, 60, 700, 0, 0},
+    {2, HC_WHITE, 100, 0, 2, 0, 155, 70, 0, 34, 0, 100, 700, 200, "X"},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 160, 0, 15, 0, 0, 0, 0, "Skip one object"},
+};
+static const help_el_t HS_money[] = {
+    {1, HC_WARN, 100, 0, 0, 0, 120, 80, 40, 0, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 120, 56, 0, 52, 0, 0, 0, 0, "$"},
+    {1, HC_WARN, 70, 0, 0, 0, 190, 90, 30, 0, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 50, 0, 0, 0, 240, 100, 22, 0, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 16, 0, 0, 0, 0, "What a print costs"},
+};
+static const help_el_t HS_theme[] = {
+    {0, HC_WHITE, 100, 16, 0, 0, 40, 40, 110, 100, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 16, 0, 0, 170, 40, 110, 100, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 100, 0, 0, 0, 95, 90, 20, 0, 0, 0, 0, 0, 0},
+    {1, HC_WHITE, 100, 0, 0, 0, 225, 90, 18, 0, 0, 0, 0, 0, 0},
+    {1, HC_GLASS, 100, 0, 0, 0, 236, 84, 18, 0, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 152, 0, 15, 0, 0, 0, 0, "Light, dark or auto"},
+};
+static const help_el_t HS_devices[] = {
+    {0, HC_BODY, 100, 12, 0, 0, 40, 40, 90, 110, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 6, 0, 0, 50, 52, 70, 80, 0, 0, 0, 0, 0},
+    {0, HC_BODY, 100, 12, 0, 0, 190, 50, 100, 80, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 6, 0, 0, 198, 58, 84, 64, 0, 0, 0, 0, 0},
+    {1, HC_OK, 100, 0, 3, 1, 70, 92, 14, 0, 120, 0, 800, 0, 0},
+    {1, HC_WARN, 100, 0, 3, 1, 240, 90, 14, 0, 120, 0, 800, 300, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 160, 0, 14, 0, 0, 0, 0, "Screens that may use Paddy"},
+};
+static const help_el_t HS_hold[] = {
+    {0, HC_DNGBG, 100, 20, 0, 0, 60, 50, 200, 90, 0, 0, 0, 0, 0},
+    {0, HC_ERR, 60, 20, 4, 0, 60, 50, 200, 90, 100, 0, 1800, 0, 0},
+    {2, HC_ERR, 100, 0, 0, 0, 160, 78, 0, 26, 0, 0, 0, 0, "Hold to stop"},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 156, 0, 15, 0, 0, 0, 0, "Press and keep pressing"},
+};
+static const help_el_t HS_sure[] = {
+    {0, HC_CARD2, 100, 18, 0, 0, 40, 30, 240, 100, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 44, 0, 24, 0, 0, 0, 0, "Are you sure?"},
+    {0, HC_CARD, 100, 10, 0, 0, 56, 86, 100, 32, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 106, 90, 0, 16, 0, 0, 0, 0, "Cancel"},
+    {0, HC_ACC, 100, 10, 0, 0, 164, 86, 100, 32, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 214, 90, 0, 16, 0, 0, 0, 0, "Yes"},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 150, 0, 15, 0, 0, 0, 0, "Read it before you tap"},
+};
+static const help_el_t HS_bulb[] = {
+    {1, HC_WARN, 30, 0, 3, 1, 160, 70, 36, 0, 130, 0, 900, 0, 0},
+    {1, HC_WARN, 100, 0, 0, 0, 160, 70, 26, 0, 0, 0, 0, 0, 0},
+    {0, HC_STEEL, 100, 4, 0, 0, 148, 98, 24, 16, 0, 0, 0, 0, 0},
+    {0, HC_STEEL, 100, 3, 0, 0, 150, 116, 20, 8, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 16, 0, 0, 0, 0, "The chamber light"},
+};
+static const help_el_t HS_checks[] = {
+    {0, HC_CARD2, 100, 14, 0, 0, 30, 50, 80, 70, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 14, 0, 0, 120, 50, 80, 70, 0, 0, 0, 0, 0},
+    {0, HC_WARN, 40, 14, 0, 0, 210, 50, 80, 70, 0, 0, 0, 0, 0},
+    {2, HC_OK, 100, 0, 0, 0, 70, 64, 0, 22, 0, 0, 0, 0, "OK"},
+    {2, HC_OK, 100, 0, 0, 0, 160, 64, 0, 22, 0, 0, 0, 0, "OK"},
+    {2, HC_WARN, 100, 0, 0, 0, 250, 64, 0, 30, 0, 0, 0, 0, "!"},
+    {2, HC_DIM, 100, 0, 0, 0, 70, 98, 0, 11, 0, 0, 0, 0, "Printer"},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 98, 0, 11, 0, 0, 0, 0, "Filament"},
+    {2, HC_DIM, 100, 0, 0, 0, 250, 98, 0, 11, 0, 0, 0, 0, "Door"},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 140, 0, 15, 0, 0, 0, 0, "A yellow card needs a fix"},
+};
+static const help_el_t HS_traffic[] = {
+    {1, HC_OK, 100, 0, 0, 0, 100, 80, 36, 0, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 100, 0, 0, 0, 220, 80, 36, 0, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 100, 70, 0, 26, 0, 0, 0, 0, "OK"},
+    {2, HC_WHITE, 100, 0, 0, 0, 220, 64, 0, 40, 0, 0, 0, 0, "!"},
+    {2, HC_TEXT, 100, 0, 0, 0, 100, 130, 0, 16, 0, 0, 0, 0, "Ready"},
+    {2, HC_TEXT, 100, 0, 0, 0, 220, 130, 0, 16, 0, 0, 0, 0, "Not ready yet"},
+};
+static const help_el_t HS_inuse[] = {
+    {0, HC_CARD2, 100, 18, 0, 0, 80, 40, 160, 90, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 12, 0, 0, 180, 30, 50, 24, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 205, 34, 0, 13, 0, 0, 0, 0, "In use"},
+    {1, HC_PLA, 100, 0, 0, 0, 120, 90, 30, 0, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 148, 0, 15, 0, 0, 0, 0, "The spool being used now"},
+};
+static const help_el_t HS_msg[] = {
+    {0, HC_ERRBG, 100, 16, 0, 0, 30, 30, 260, 100, 0, 0, 0, 0, 0},
+    {0, HC_ERR, 100, 0, 0, 0, 30, 30, 10, 100, 0, 0, 0, 0, 0},
+    {0, HC_TEXT, 80, 6, 0, 0, 54, 50, 180, 12, 0, 0, 0, 0, 0},
+    {0, HC_DIM, 100, 4, 0, 0, 54, 74, 220, 8, 0, 0, 0, 0, 0},
+    {0, HC_DIM, 100, 4, 0, 0, 54, 92, 160, 8, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 146, 0, 15, 0, 0, 0, 0, "The message says why"},
+};
+static const help_el_t HS_pager[] = {
+    {0, HC_CARD2, 100, 8, 0, 0, 40, 40, 240, 24, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 8, 0, 0, 40, 76, 240, 24, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 8, 0, 0, 40, 112, 240, 24, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 8, 0, 0, 180, 150, 40, 30, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 8, 0, 0, 230, 150, 40, 30, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 152, 0, 14, 0, 0, 0, 0, "1/3"},
+};
+static const help_el_t HS_opts[] = {
+    {0, HC_ACC, 100, 12, 0, 0, 30, 60, 110, 40, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 85, 68, 0, 14, 0, 0, 0, 0, "Level bed"},
+    {0, HC_CARD2, 100, 12, 0, 0, 150, 60, 110, 40, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 205, 68, 0, 14, 0, 0, 0, 0, "Timelapse"},
+    {0, HC_ACC, 100, 12, 0, 0, 30, 110, 110, 40, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 85, 118, 0, 14, 0, 0, 0, 0, "Flow cal."},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 164, 0, 14, 0, 0, 0, 0, "Switches you can leave as they are"},
+};
+static const help_el_t HS_wait[] = {
+    {1, HC_CARD2, 100, 0, 0, 0, 160, 80, 50, 0, 0, 0, 0, 0, 0},
+    {0, HC_TEXT, 100, 2, 0, 0, 158, 40, 4, 40, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 2, 0, 0, 160, 78, 30, 4, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 16, 0, 0, 0, 0, "Paddy keeps trying"},
+};
 
 static const help_scene_t HELP_SCENES[] = {
     {"layers", HS_layers, (int)(sizeof HS_layers / sizeof HS_layers[0])},
@@ -626,6 +961,44 @@ static const help_scene_t HELP_SCENES[] = {
     {"sd", HS_sd, (int)(sizeof HS_sd / sizeof HS_sd[0])},
     {"slicer", HS_slicer, (int)(sizeof HS_slicer / sizeof HS_slicer[0])},
     {"tipcheck", HS_tipcheck, (int)(sizeof HS_tipcheck / sizeof HS_tipcheck[0])},
+    {"colors", HS_colors, (int)(sizeof HS_colors / sizeof HS_colors[0])},
+    {"ring", HS_ring, (int)(sizeof HS_ring / sizeof HS_ring[0])},
+    {"pct", HS_pct, (int)(sizeof HS_pct / sizeof HS_pct[0])},
+    {"low", HS_low, (int)(sizeof HS_low / sizeof HS_low[0])},
+    {"emptyvs", HS_emptyvs, (int)(sizeof HS_emptyvs / sizeof HS_emptyvs[0])},
+    {"temps", HS_temps, (int)(sizeof HS_temps / sizeof HS_temps[0])},
+    {"target", HS_target, (int)(sizeof HS_target / sizeof HS_target[0])},
+    {"speed", HS_speed, (int)(sizeof HS_speed / sizeof HS_speed[0])},
+    {"fan", HS_fan, (int)(sizeof HS_fan / sizeof HS_fan[0])},
+    {"apply", HS_apply, (int)(sizeof HS_apply / sizeof HS_apply[0])},
+    {"jog", HS_jog, (int)(sizeof HS_jog / sizeof HS_jog[0])},
+    {"step", HS_step, (int)(sizeof HS_step / sizeof HS_step[0])},
+    {"homeall", HS_homeall, (int)(sizeof HS_homeall / sizeof HS_homeall[0])},
+    {"hist", HS_hist, (int)(sizeof HS_hist / sizeof HS_hist[0])},
+    {"chart", HS_chart, (int)(sizeof HS_chart / sizeof HS_chart[0])},
+    {"wrench", HS_wrench, (int)(sizeof HS_wrench / sizeof HS_wrench[0])},
+    {"bar", HS_bar, (int)(sizeof HS_bar / sizeof HS_bar[0])},
+    {"log", HS_log, (int)(sizeof HS_log / sizeof HS_log[0])},
+    {"photo", HS_photo, (int)(sizeof HS_photo / sizeof HS_photo[0])},
+    {"film", HS_film, (int)(sizeof HS_film / sizeof HS_film[0])},
+    {"queue", HS_queue, (int)(sizeof HS_queue / sizeof HS_queue[0])},
+    {"people", HS_people, (int)(sizeof HS_people / sizeof HS_people[0])},
+    {"server", HS_server, (int)(sizeof HS_server / sizeof HS_server[0])},
+    {"signal", HS_signal, (int)(sizeof HS_signal / sizeof HS_signal[0])},
+    {"skip", HS_skip, (int)(sizeof HS_skip / sizeof HS_skip[0])},
+    {"money", HS_money, (int)(sizeof HS_money / sizeof HS_money[0])},
+    {"theme", HS_theme, (int)(sizeof HS_theme / sizeof HS_theme[0])},
+    {"devices", HS_devices, (int)(sizeof HS_devices / sizeof HS_devices[0])},
+    {"hold", HS_hold, (int)(sizeof HS_hold / sizeof HS_hold[0])},
+    {"sure", HS_sure, (int)(sizeof HS_sure / sizeof HS_sure[0])},
+    {"bulb", HS_bulb, (int)(sizeof HS_bulb / sizeof HS_bulb[0])},
+    {"checks", HS_checks, (int)(sizeof HS_checks / sizeof HS_checks[0])},
+    {"traffic", HS_traffic, (int)(sizeof HS_traffic / sizeof HS_traffic[0])},
+    {"inuse", HS_inuse, (int)(sizeof HS_inuse / sizeof HS_inuse[0])},
+    {"msg", HS_msg, (int)(sizeof HS_msg / sizeof HS_msg[0])},
+    {"pager", HS_pager, (int)(sizeof HS_pager / sizeof HS_pager[0])},
+    {"opts", HS_opts, (int)(sizeof HS_opts / sizeof HS_opts[0])},
+    {"wait", HS_wait, (int)(sizeof HS_wait / sizeof HS_wait[0])},
 };
 #define HELP_SCENE_N ((int)(sizeof HELP_SCENES / sizeof HELP_SCENES[0]))
 
@@ -725,6 +1098,216 @@ static const help_card_t HL_fix_nofiles[] = {
     {"Send from Bambu Studio", "In Bambu Studio or Orca, slice the model, then send it to the printer. It shows under On the printer.", 56},
     {"Copy to the SD card", "Save the file on the printer's SD card. The printer lists it under On the printer.", 57},
 };
+static const help_card_t HL_s_ready[] = {
+    {"The front page", "This page shows what the printer is doing. Right now it is waiting for you.", 48},
+    {"Ready or not", "Ready means on and connected. Not ready yet means something needs you first.", 92},
+    {"The checks", "Each card checks one thing. A yellow card needs a fix. Tap it to see how.", 91},
+    {"The big button", "It names the next step. It changes with what the printer needs.", 11},
+    {"Light and settings", "The light button turns the chamber light on. The gear opens Settings.", 52},
+};
+static const help_card_t HL_s_printing[] = {
+    {"The ring", "The ring shows how much of the print is done. The number is the percent.", 61},
+    {"Time left", "Time left is a guess that gets better as the print goes. Done at is the clock time.", 13},
+    {"Layers", "Layers count up as the print grows. A tall print has many layers.", 0},
+    {"Nozzle and bed", "These are the heat numbers. The nozzle is the hot tip and the bed is the plate.", 65},
+    {"Pause and Stop", "Pause holds the print so it can restart. Stop ends it for good.", 17},
+    {"The camera picture", "Tap the small picture to watch the print big.", 18},
+};
+static const help_card_t HL_s_paused[] = {
+    {"It is on hold", "The printer stopped safely and keeps its place. Nothing is lost.", 24},
+    {"Find out why", "Read the message on the screen. It says what the printer needs.", 94},
+    {"Resume or cancel", "Fix the problem, then tap Resume. Cancel ends the print for good.", 17},
+};
+static const help_card_t HL_s_runout[] = {
+    {"Out of filament", "The spool is empty, so the printer paused the print.", 25},
+    {"Which slot", "The message names the slot. Open Filaments to see which spool it is.", 51},
+    {"Put in a new spool", "Pull a little tail out of the new spool. Push it into the slot.", 32},
+    {"Then resume", "When the new filament is in, tap Resume print. The print carries on.", 11},
+};
+static const help_card_t HL_s_lowfil[] = {
+    {"Running low", "The spool in use is nearly empty. The print has not stopped yet.", 63},
+    {"Low or empty", "Low means a little is left. Empty means none, and the print pauses.", 64},
+    {"Change it", "Tap Continue to keep going for now. Change the spool soon.", 31},
+};
+static const help_card_t HL_s_done[] = {
+    {"It is finished", "The print is done and the plate is still hot.", 19},
+    {"Plate cooling", "The number is how hot the plate is. Wait until it cools before you touch it.", 20},
+    {"Take the part off", "Bend the plate a little. The part pops off.", 21},
+    {"Done", "Tap Done when the plate is clear. The page goes back to Ready.", 11},
+};
+static const help_card_t HL_s_failed[] = {
+    {"The print failed", "It came loose or broke, so the printer stopped.", 27},
+    {"What the printer says", "The words say what went wrong. The code helps if you look it up.", 94},
+    {"Clean up", "Wait until the plate is cool. Take out the mess.", 22},
+    {"Dismiss", "Tap Dismiss when the plate is clear. Then you can try again.", 11},
+};
+static const help_card_t HL_s_controls[] = {
+    {"Controls", "This screen changes the heat, the fans and the speed.", 50},
+    {"Now and target", "Now is the real heat. Target is what you ask for. Now climbs to the target.", 66},
+    {"How hot is safe", "PLA likes about 215 degrees. Do not pick a number you do not know.", 38},
+    {"Speed", "Faster prints finish sooner but are louder and less neat.", 67},
+    {"Fans", "Fans cool the plastic. Leave them alone if you are not sure.", 68},
+    {"Apply", "Nothing changes until you tap Apply update. Cooldown turns the heat off.", 69},
+};
+static const help_card_t HL_s_move[] = {
+    {"Move and extrude", "Use this to move the print head by hand. Only when the printer is idle.", 40},
+    {"The arrows", "X and Y move the head sideways. Z moves the plate up or down.", 70},
+    {"Step size", "Pick 1, 10 or 50. It is how many millimeters one tap moves.", 71},
+    {"Home", "The house button sends everything to its start place. Clear the plate first.", 72},
+    {"Extrude and retract", "Extrude pushes filament out. Retract pulls it back. The nozzle must be hot.", 4},
+};
+static const help_card_t HL_s_filaments[] = {
+    {"Your spools", "Each card is a spool in a slot. It shows the color, the type and how much is left.", 51},
+    {"What % left means", "The bar shows how much filament is left, in percent. Full is 100. Unknown means the printer cannot tell.", 62},
+    {"Low or empty", "Low is under about 15 percent. Change the spool soon. Empty is none: the print pauses.", 64},
+    {"Type and color", "The type, like PLA or PETG, and the color should match your file. A wrong type can spoil a print.", 34},
+    {"In use", "The In use badge marks the spool the printer is using now.", 93},
+    {"Changing a spool", "Wait until nothing is printing. Pick the slot, unload, then load the new spool.", 31},
+};
+static const help_card_t HL_s_library[] = {
+    {"The library", "Each card is a file you can print. It shows the time and the plastic it needs.", 7},
+    {"Upload", "Tap Upload to add a file that ends in .gcode.3mf.", 55},
+    {"On the printer", "This tab lists files kept on the printer or its SD card.", 57},
+    {"Not sliced", "A file marked Not sliced cannot print yet. Slice it in Bambu Studio first.", 58},
+};
+static const help_card_t HL_s_filedetail[] = {
+    {"Before you print", "This page shows the time, the weight and the plastic. Look it over first.", 49},
+    {"Plates", "Some files hold more than one plate. Pick the plate you want.", 2},
+    {"Match the spools", "Each color needs a slot. Pick the slot that holds that color.", 30},
+    {"Options", "Level bed and the others are extras. The usual choices are fine to start.", 96},
+    {"Check, then Start", "Paddy checks for problems first. Fix them, then press Start.", 11},
+    {"Queue or Schedule", "Queue adds it to a list. Schedule starts it at a time you pick.", 80},
+};
+static const help_card_t HL_s_queue[] = {
+    {"The queue", "Prints wait here in order. The printer never starts one by itself.", 80},
+    {"Start and remove", "Start runs one now. The X takes it off the list.", 17},
+    {"The plate question", "After a print Paddy asks if the plate is clear.", 23},
+    {"Say yes carefully", "Yes starts the next print. Say yes only when the plate is empty.", 22},
+};
+static const help_card_t HL_s_history[] = {
+    {"History", "Every print is listed here with how it ended.", 73},
+    {"The totals", "The top shows prints, hours and how many worked.", 74},
+    {"Done, Failed, Stopped", "Green means done. Red or orange means it did not finish.", 73},
+    {"Why it matters", "Many failed prints can mean a dirty plate or a worn nozzle.", 9},
+};
+static const help_card_t HL_s_maint[] = {
+    {"Maintenance", "These are jobs the printer needs now and then, like cleaning.", 75},
+    {"The bar", "The bar fills as print hours add up. Full means the job is due.", 76},
+    {"Due now", "Red means do it now. Orange means soon.", 24},
+    {"Done", "After you do the job, tap Done. The bar starts again.", 11},
+};
+static const help_card_t HL_s_activity[] = {
+    {"Activity", "Pauses, stops and other changes are listed here.", 77},
+    {"Who and when", "Each line says who did it and when. It helps when a print stops by surprise.", 77},
+    {"Older lines", "Use the arrows to see older lines.", 95},
+};
+static const help_card_t HL_s_photos[] = {
+    {"Photos", "Paddy takes a picture when a print ends, fails or runs out.", 78},
+    {"Why", "A picture shows how the plate looked at that moment.", 78},
+    {"Tap to enlarge", "Tap a picture to see it big. Tap again to close it.", 78},
+};
+static const help_card_t HL_s_timelapse[] = {
+    {"Timelapse", "A timelapse is many pictures played fast, as a short video.", 79},
+    {"Tap to play", "Tap one to watch how the print grew.", 79},
+    {"Turn it on", "If the list is empty, turn on Record timelapses in Costs and timelapse.", 69},
+};
+static const help_card_t HL_s_camera[] = {
+    {"The live camera", "This shows the inside of the printer right now.", 18},
+    {"Hide the buttons", "Tap the picture to hide or show the buttons.", 18},
+    {"The light", "The light button turns on the chamber light, so you can see better.", 90},
+    {"Many can watch", "Several screens can watch at once. It does not slow the print.", 18},
+};
+static const help_card_t HL_s_details[] = {
+    {"Print details", "This page shows the print in numbers.", 49},
+    {"Elapsed and progress", "Elapsed is how long it has run. Progress is the percent done.", 61},
+    {"Layers and heat", "Layers show how far up the print is. Nozzle and bed show the heat.", 65},
+    {"View camera", "The button at the bottom opens the live camera.", 18},
+};
+static const help_card_t HL_s_notices[] = {
+    {"Printer notices", "A notice is a message the printer sent. Read it first.", 24},
+    {"The code", "The code helps you look the problem up on Bambu's site.", 77},
+    {"They clear", "A notice goes away when the printer says it is fixed.", 11},
+};
+static const help_card_t HL_s_people[] = {
+    {"Alert people", "Each person here can get alerts on a phone when a print ends or has a problem.", 81},
+    {"Add a way", "A way is how alerts reach a phone, like an ntfy topic or a web address.", 47},
+    {"Test", "Tap Test to send a pretend alert and check that it arrives.", 47},
+    {"Every print", "Every print means that person hears about all prints, not only some.", 81},
+};
+static const help_card_t HL_s_settings[] = {
+    {"Settings", "This page opens the other screens, like History and Sounds.", 52},
+    {"Print and queue", "Print opens the library. Queue lists prints waiting their turn.", 80},
+    {"Clean screen", "Clean screen locks the touch for 30 seconds so you can wipe it.", 9},
+    {"Help", "Help lists every lesson. Open it any time.", 6},
+};
+static const help_card_t HL_s_server[] = {
+    {"Printer and server", "This page shows how Paddy is linked to the printer.", 82},
+    {"Printer card", "Status says if the printer is connected. Wi-Fi signal says how strong.", 83},
+    {"Firmware update", "A yellow note means newer printer software is out. Update it on the printer.", 24},
+    {"The server", "This is the computer that runs Paddy. It shows its address and how many screens use it.", 82},
+};
+static const help_card_t HL_s_display[] = {
+    {"Display", "These choices change how this screen looks.", 86},
+    {"Light, dark or auto", "Auto follows the time of day. Pick what is easiest on your eyes.", 86},
+    {"The glow", "The soft color behind the page shows what the printer is doing.", 60},
+    {"Calm", "Calm turns off most of the motion.", 97},
+};
+static const help_card_t HL_s_sounds[] = {
+    {"Sounds", "Tones say that something happened before you look.", 47},
+    {"Quiet hours", "Quiet hours keep the tones off at night, except for problems.", 97},
+    {"Volume and units", "Pick how loud it is. Pick Celsius or Fahrenheit for the heat.", 65},
+};
+static const help_card_t HL_s_costs[] = {
+    {"Costs", "Enter the price of filament and power. Paddy then guesses the cost of a print.", 85},
+    {"Watts", "Watts is how much power the printer uses. The default is a fair guess.", 85},
+    {"Timelapse switch", "Turn on Record timelapses to save a video of each print.", 79},
+};
+static const help_card_t HL_s_objects[] = {
+    {"Skip objects", "If one object is going wrong, you can skip it and keep the rest.", 84},
+    {"Tap an object", "Tap the object on the picture, then press Skip.", 84},
+    {"Cannot undo", "A skipped object stays skipped for this print.", 24},
+};
+static const help_card_t HL_s_devices[] = {
+    {"Signed-in screens", "These are the phones and screens that may use Paddy.", 87},
+    {"Approve", "A new screen asks to join. Check the code, then Approve.", 36},
+    {"View only", "View only lets a screen look but not change anything.", 37},
+    {"Remove", "Remove a screen you no longer use or lost.", 87},
+};
+static const help_card_t HL_s_offline[] = {
+    {"Printer offline", "Paddy cannot reach the printer right now.", 53},
+    {"Wait a minute", "Paddy keeps trying. Last seen says when it last answered.", 97},
+    {"Check the printer", "Is it on? Is it on the same Wi-Fi as Paddy?", 54},
+};
+static const help_card_t HL_s_cantconnect[] = {
+    {"Can't connect", "This screen cannot reach the Paddy server.", 54},
+    {"Same Wi-Fi", "The screen and the server must be on the same network.", 54},
+    {"Is the server on?", "The Paddy server has to be running. Ask the person who set it up.", 82},
+};
+static const help_card_t HL_s_sheet_stop[] = {
+    {"Stop or keep going", "Stop ends the print for good. You cannot start it again.", 17},
+    {"Hold to stop", "Press and hold the red button until it fills. A quick tap does nothing.", 88},
+    {"Use Pause instead", "Pause holds the print so you can start it again.", 17},
+};
+static const help_card_t HL_s_sheet_confirm[] = {
+    {"A question", "Some buttons ask first because they can cause harm.", 89},
+    {"Read it", "Read the words. They say what will happen.", 94},
+    {"Cancel is safe", "If you are not sure, tap Cancel. Nothing changes.", 89},
+};
+static const help_card_t HL_s_sheet_plate[] = {
+    {"Print finished", "The next print in the queue is ready to go.", 23},
+    {"Look inside", "Check the plate. Is it empty? A part left there can crash the next print.", 8},
+    {"Yes or not yet", "Say yes only when the plate is empty. Not yet waits for you.", 22},
+};
+static const help_card_t HL_s_sheet_pick[] = {
+    {"A file on the printer", "You picked a file kept on the printer.", 57},
+    {"Which spool", "Pick the slot that holds the right color.", 30},
+    {"Plate clear", "Make sure the plate is empty. Then start.", 8},
+};
+static const help_card_t HL_s_sheet_alerts[] = {
+    {"Phone alerts", "Paddy can tell your phone when a print ends or has a problem.", 81},
+    {"Pick a way", "Choose how: an ntfy topic, or another way someone set up.", 47},
+    {"Name and PIN", "Give a name. A PIN keeps your alerts yours.", 35},
+};
 
 static const help_lesson_t HELP_LESSONS[] = {
     {"meet", "Meet your printer", "What the parts are called", HL_meet, (int)(sizeof HL_meet / sizeof HL_meet[0])},
@@ -743,31 +1326,94 @@ static const help_lesson_t HELP_LESSONS[] = {
     {"fix-notices", "A notice is waiting", "The printer has news", HL_fix_notices, (int)(sizeof HL_fix_notices / sizeof HL_fix_notices[0])},
     {"fix-slicer", "Start a print", "From your computer or phone", HL_fix_slicer, (int)(sizeof HL_fix_slicer / sizeof HL_fix_slicer[0])},
     {"fix-nofiles", "Add something to print", "Three ways to get a file", HL_fix_nofiles, (int)(sizeof HL_fix_nofiles / sizeof HL_fix_nofiles[0])},
+    {"s-ready", "The front page", "What you see when idle", HL_s_ready, (int)(sizeof HL_s_ready / sizeof HL_s_ready[0])},
+    {"s-printing", "While it prints", "Ring, time, layers, heat", HL_s_printing, (int)(sizeof HL_s_printing / sizeof HL_s_printing[0])},
+    {"s-paused", "Paused", "The printer is waiting", HL_s_paused, (int)(sizeof HL_s_paused / sizeof HL_s_paused[0])},
+    {"s-runout", "Filament ran out", "The spool is empty", HL_s_runout, (int)(sizeof HL_s_runout / sizeof HL_s_runout[0])},
+    {"s-lowfil", "Filament is running low", "The spool is nearly empty", HL_s_lowfil, (int)(sizeof HL_s_lowfil / sizeof HL_s_lowfil[0])},
+    {"s-done", "Print complete", "What to do now", HL_s_done, (int)(sizeof HL_s_done / sizeof HL_s_done[0])},
+    {"s-failed", "Print failed", "What went wrong", HL_s_failed, (int)(sizeof HL_s_failed / sizeof HL_s_failed[0])},
+    {"s-controls", "Controls", "Heat, speed and fans", HL_s_controls, (int)(sizeof HL_s_controls / sizeof HL_s_controls[0])},
+    {"s-move", "Move and extrude", "Move the printer by hand", HL_s_move, (int)(sizeof HL_s_move / sizeof HL_s_move[0])},
+    {"s-filaments", "Filaments", "How to read your spools", HL_s_filaments, (int)(sizeof HL_s_filaments / sizeof HL_s_filaments[0])},
+    {"s-library", "Print library", "Pick what to print", HL_s_library, (int)(sizeof HL_s_library / sizeof HL_s_library[0])},
+    {"s-filedetail", "Check and start", "Before you press Start", HL_s_filedetail, (int)(sizeof HL_s_filedetail / sizeof HL_s_filedetail[0])},
+    {"s-queue", "Queue", "Prints waiting their turn", HL_s_queue, (int)(sizeof HL_s_queue / sizeof HL_s_queue[0])},
+    {"s-history", "History", "Past prints", HL_s_history, (int)(sizeof HL_s_history / sizeof HL_s_history[0])},
+    {"s-maint", "Maintenance", "Care for the printer", HL_s_maint, (int)(sizeof HL_s_maint / sizeof HL_s_maint[0])},
+    {"s-activity", "Activity", "Who did what", HL_s_activity, (int)(sizeof HL_s_activity / sizeof HL_s_activity[0])},
+    {"s-photos", "Photos", "Pictures of finished prints", HL_s_photos, (int)(sizeof HL_s_photos / sizeof HL_s_photos[0])},
+    {"s-timelapse", "Timelapse", "Videos of prints", HL_s_timelapse, (int)(sizeof HL_s_timelapse / sizeof HL_s_timelapse[0])},
+    {"s-camera", "Live camera", "Watch inside the printer", HL_s_camera, (int)(sizeof HL_s_camera / sizeof HL_s_camera[0])},
+    {"s-details", "Print details", "The print in numbers", HL_s_details, (int)(sizeof HL_s_details / sizeof HL_s_details[0])},
+    {"s-notices", "Printer notices", "News from the printer", HL_s_notices, (int)(sizeof HL_s_notices / sizeof HL_s_notices[0])},
+    {"s-people", "Alert people", "Who hears about prints", HL_s_people, (int)(sizeof HL_s_people / sizeof HL_s_people[0])},
+    {"s-settings", "Settings", "Everything else", HL_s_settings, (int)(sizeof HL_s_settings / sizeof HL_s_settings[0])},
+    {"s-server", "Printer and server", "Is everything linked", HL_s_server, (int)(sizeof HL_s_server / sizeof HL_s_server[0])},
+    {"s-display", "Display", "How the screen looks", HL_s_display, (int)(sizeof HL_s_display / sizeof HL_s_display[0])},
+    {"s-sounds", "Sounds and units", "Tones, volume, degrees", HL_s_sounds, (int)(sizeof HL_s_sounds / sizeof HL_s_sounds[0])},
+    {"s-costs", "Costs and timelapse", "What a print costs", HL_s_costs, (int)(sizeof HL_s_costs / sizeof HL_s_costs[0])},
+    {"s-objects", "Skip objects", "Leave one thing out", HL_s_objects, (int)(sizeof HL_s_objects / sizeof HL_s_objects[0])},
+    {"s-devices", "Signed-in screens", "Who may use Paddy", HL_s_devices, (int)(sizeof HL_s_devices / sizeof HL_s_devices[0])},
+    {"s-offline", "Printer offline", "No answer from the printer", HL_s_offline, (int)(sizeof HL_s_offline / sizeof HL_s_offline[0])},
+    {"s-cantconnect", "Can't connect", "This screen cannot find Paddy", HL_s_cantconnect, (int)(sizeof HL_s_cantconnect / sizeof HL_s_cantconnect[0])},
+    {"s-sheet-stop", "Stop the print?", "Ends it for good", HL_s_sheet_stop, (int)(sizeof HL_s_sheet_stop / sizeof HL_s_sheet_stop[0])},
+    {"s-sheet-confirm", "Are you sure?", "A button that asks first", HL_s_sheet_confirm, (int)(sizeof HL_s_sheet_confirm / sizeof HL_s_sheet_confirm[0])},
+    {"s-sheet-plate", "The plate question", "Is the plate clear?", HL_s_sheet_plate, (int)(sizeof HL_s_sheet_plate / sizeof HL_s_sheet_plate[0])},
+    {"s-sheet-pick", "Start from the printer", "Pick a spool and go", HL_s_sheet_pick, (int)(sizeof HL_s_sheet_pick / sizeof HL_s_sheet_pick[0])},
+    {"s-sheet-alerts", "Phone alerts", "Who should hear about this?", HL_s_sheet_alerts, (int)(sizeof HL_s_sheet_alerts / sizeof HL_s_sheet_alerts[0])},
 };
 #define HELP_LESSON_N ((int)(sizeof HELP_LESSONS / sizeof HELP_LESSONS[0]))
 
 /* Which lesson (and card) opens from each place. "default" is used for any other screen. */
 static const help_ctx_t HELP_CTX[] = {
-    {"idle", 1, 0},
-    {"heating", 2, 0},
-    {"printing", 2, 0},
-    {"paused", 2, 0},
-    {"done", 3, 0},
-    {"failed", 4, 0},
-    {"lowfil", 4, 0},
-    {"runout", 4, 0},
-    {"camera", 2, 0},
-    {"details", 2, 0},
-    {"filaments", 5, 0},
-    {"controls", 9, 3},
-    {"settings", 9, 5},
-    {"library", 1, 0},
-    {"filedetail", 1, 0},
+    {"idle", 16, 0},
+    {"heating", 17, 0},
+    {"printing", 17, 0},
+    {"paused", 18, 0},
+    {"done", 21, 0},
+    {"failed", 22, 0},
+    {"lowfil", 20, 0},
+    {"runout", 19, 0},
+    {"details", 35, 0},
+    {"camera", 34, 0},
+    {"controls", 23, 0},
+    {"move", 24, 0},
+    {"filaments", 25, 0},
+    {"settings", 38, 0},
+    {"display", 40, 0},
+    {"network", 39, 0},
+    {"history", 29, 0},
+    {"maint", 30, 0},
+    {"notices", 36, 0},
+    {"activity", 31, 0},
+    {"sounds", 41, 0},
+    {"photos", 32, 0},
+    {"library", 26, 0},
+    {"filedetail", 27, 0},
+    {"queue", 28, 0},
+    {"objects", 43, 0},
+    {"timelapse", 33, 0},
+    {"costs", 42, 0},
+    {"devices", 44, 0},
+    {"people", 37, 0},
+    {"alertppl", 37, 0},
     {"pair", 6, 0},
     {"pin", 6, 0},
     {"login", 6, 0},
-    {"devices", 6, 0},
-    {"sounds", 8, 4},
+    {"offline", 45, 0},
+    {"cantconnect", 46, 0},
+    {"home", 16, 0},
+    {"sheet:stop", 47, 0},
+    {"sheet:confirm", 48, 0},
+    {"sheet:plate", 49, 0},
+    {"sheet:qprompt", 49, 0},
+    {"sheet:pfpick", 50, 0},
+    {"sheet:alerts", 51, 0},
+    {"sheet:tlplay", 33, 1},
+    {"sheet:sched", 27, 5},
+    {"sheet:startconfirm", 27, 4},
+    {"sheet:photo", 32, 2},
     {"default", 9, 0},
 };
 #define HELP_CTX_N ((int)(sizeof HELP_CTX / sizeof HELP_CTX[0]))

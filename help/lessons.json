@@ -1,7 +1,8 @@
 {
  "about": "The one definition of Paddy's guided help. The web app (web/lessons.js) and the Tab5 (tab5/components/paddy_ui/paddy_lessons.h) are generated from this file by tools/genhelp.py. Scenes are drawn on a 320 by 200 canvas.",
  "limits": {"title": 28, "text": 120, "cards": 8, "minCards": 1},
- "context": {"idle": "start", "heating": "printing", "printing": "printing", "paused": "printing", "done": "finished", "failed": "problems", "lowfil": "problems", "runout": "problems", "camera": "printing", "details": "printing", "filaments": "filament", "controls": "screens:3", "settings": "screens:5", "library": "start", "filedetail": "start", "pair": "pairing", "pin": "pairing", "login": "pairing", "devices": "pairing", "sounds": "signals:4", "default": "screens"},
+ "context": {"idle": "s-ready", "heating": "s-printing", "printing": "s-printing", "paused": "s-paused", "done": "s-done", "failed": "s-failed", "lowfil": "s-lowfil", "runout": "s-runout", "details": "s-details", "camera": "s-camera", "controls": "s-controls", "move": "s-move", "filaments": "s-filaments", "settings": "s-settings", "display": "s-display", "network": "s-server", "history": "s-history", "maint": "s-maint", "notices": "s-notices", "activity": "s-activity", "sounds": "s-sounds", "photos": "s-photos", "library": "s-library", "filedetail": "s-filedetail", "queue": "s-queue", "objects": "s-objects", "timelapse": "s-timelapse", "costs": "s-costs", "devices": "s-devices", "people": "s-people", "alertppl": "s-people", "pair": "pairing", "pin": "pairing", "login": "pairing", "offline": "s-offline", "cantconnect": "s-cantconnect", "home": "s-ready", "sheet:stop": "s-sheet-stop", "sheet:confirm": "s-sheet-confirm", "sheet:plate": "s-sheet-plate", "sheet:qprompt": "s-sheet-plate", "sheet:pfpick": "s-sheet-pick", "sheet:alerts": "s-sheet-alerts", "sheet:tlplay": "s-timelapse:1", "sheet:sched": "s-filedetail:5", "sheet:startconfirm": "s-filedetail:4", "sheet:photo": "s-photos:2", "default": "screens"},
+ "screens": ["idle", "heating", "printing", "paused", "done", "failed", "lowfil", "runout", "details", "camera", "controls", "move", "filaments", "settings", "display", "network", "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue", "objects", "timelapse", "costs", "devices", "people", "alertppl", "pair", "pin", "login", "offline", "cantconnect", "sheet:stop", "sheet:confirm", "sheet:plate", "sheet:qprompt", "sheet:pfpick", "sheet:alerts", "sheet:tlplay", "sheet:sched", "sheet:startconfirm", "sheet:photo"],
  "guide": {
   "what": "Ready means the printer is on, connected and waiting for you.",
   "ready": [
@@ -250,7 +251,7 @@
      "screen=home",
      "online=1"
     ],
-    "text": "Green is fine. Blue is busy. Orange, look soon. Red, act now.",
+    "text": "Green fine. Blue busy. Orange look soon. Red act now.",
     "lesson": "signals",
     "card": 0,
     "retire": "finished"
@@ -353,6 +354,216 @@
    {"title": "Upload in Paddy", "text": "On the web app, tap Print, then Upload. Choose a file that ends in .gcode.3mf.", "scene": "upload"},
    {"title": "Send from Bambu Studio", "text": "In Bambu Studio or Orca, slice the model, then send it to the printer. It shows under On the printer.", "scene": "send"},
    {"title": "Copy to the SD card", "text": "Save the file on the printer's SD card. The printer lists it under On the printer.", "scene": "sd"}
+  ]},
+  {"id": "s-ready", "title": "The front page", "blurb": "What you see when idle", "cards": [
+   {"title": "The front page", "text": "This page shows what the printer is doing. Right now it is waiting for you.", "scene": "homeS"},
+   {"title": "Ready or not", "text": "Ready means on and connected. Not ready yet means something needs you first.", "scene": "traffic"},
+   {"title": "The checks", "text": "Each card checks one thing. A yellow card needs a fix. Tap it to see how.", "scene": "checks"},
+   {"title": "The big button", "text": "It names the next step. It changes with what the printer needs.", "scene": "start"},
+   {"title": "Light and settings", "text": "The light button turns the chamber light on. The gear opens Settings.", "scene": "settingsS"}
+  ]},
+  {"id": "s-printing", "title": "While it prints", "blurb": "Ring, time, layers, heat", "cards": [
+   {"title": "The ring", "text": "The ring shows how much of the print is done. The number is the percent.", "scene": "ring"},
+   {"title": "Time left", "text": "Time left is a guess that gets better as the print goes. Done at is the clock time.", "scene": "clock"},
+   {"title": "Layers", "text": "Layers count up as the print grows. A tall print has many layers.", "scene": "layers"},
+   {"title": "Nozzle and bed", "text": "These are the heat numbers. The nozzle is the hot tip and the bed is the plate.", "scene": "temps"},
+   {"title": "Pause and Stop", "text": "Pause holds the print so it can restart. Stop ends it for good.", "scene": "buttons"},
+   {"title": "The camera picture", "text": "Tap the small picture to watch the print big.", "scene": "camera"}
+  ]},
+  {"id": "s-paused", "title": "Paused", "blurb": "The printer is waiting", "cards": [
+   {"title": "It is on hold", "text": "The printer stopped safely and keeps its place. Nothing is lost.", "scene": "alert"},
+   {"title": "Find out why", "text": "Read the message on the screen. It says what the printer needs.", "scene": "msg"},
+   {"title": "Resume or cancel", "text": "Fix the problem, then tap Resume. Cancel ends the print for good.", "scene": "buttons"}
+  ]},
+  {"id": "s-runout", "title": "Filament ran out", "blurb": "The spool is empty", "cards": [
+   {"title": "Out of filament", "text": "The spool is empty, so the printer paused the print.", "scene": "runout"},
+   {"title": "Which slot", "text": "The message names the slot. Open Filaments to see which spool it is.", "scene": "filS"},
+   {"title": "Put in a new spool", "text": "Pull a little tail out of the new spool. Push it into the slot.", "scene": "newspool"},
+   {"title": "Then resume", "text": "When the new filament is in, tap Resume print. The print carries on.", "scene": "start"}
+  ]},
+  {"id": "s-lowfil", "title": "Filament is running low", "blurb": "The spool is nearly empty", "cards": [
+   {"title": "Running low", "text": "The spool in use is nearly empty. The print has not stopped yet.", "scene": "low"},
+   {"title": "Low or empty", "text": "Low means a little is left. Empty means none, and the print pauses.", "scene": "emptyvs"},
+   {"title": "Change it", "text": "Tap Continue to keep going for now. Change the spool soon.", "scene": "unload"}
+  ]},
+  {"id": "s-done", "title": "Print complete", "blurb": "What to do now", "cards": [
+   {"title": "It is finished", "text": "The print is done and the plate is still hot.", "scene": "done"},
+   {"title": "Plate cooling", "text": "The number is how hot the plate is. Wait until it cools before you touch it.", "scene": "cool"},
+   {"title": "Take the part off", "text": "Bend the plate a little. The part pops off.", "scene": "remove"},
+   {"title": "Done", "text": "Tap Done when the plate is clear. The page goes back to Ready.", "scene": "start"}
+  ]},
+  {"id": "s-failed", "title": "Print failed", "blurb": "What went wrong", "cards": [
+   {"title": "The print failed", "text": "It came loose or broke, so the printer stopped.", "scene": "failed"},
+   {"title": "What the printer says", "text": "The words say what went wrong. The code helps if you look it up.", "scene": "msg"},
+   {"title": "Clean up", "text": "Wait until the plate is cool. Take out the mess.", "scene": "clearafter"},
+   {"title": "Dismiss", "text": "Tap Dismiss when the plate is clear. Then you can try again.", "scene": "start"}
+  ]},
+  {"id": "s-controls", "title": "Controls", "blurb": "Heat, speed and fans", "cards": [
+   {"title": "Controls", "text": "This screen changes the heat, the fans and the speed.", "scene": "controlsS"},
+   {"title": "Now and target", "text": "Now is the real heat. Target is what you ask for. Now climbs to the target.", "scene": "target"},
+   {"title": "How hot is safe", "text": "PLA likes about 215 degrees. Do not pick a number you do not know.", "scene": "hot"},
+   {"title": "Speed", "text": "Faster prints finish sooner but are louder and less neat.", "scene": "speed"},
+   {"title": "Fans", "text": "Fans cool the plastic. Leave them alone if you are not sure.", "scene": "fan"},
+   {"title": "Apply", "text": "Nothing changes until you tap Apply update. Cooldown turns the heat off.", "scene": "apply"}
+  ]},
+  {"id": "s-move", "title": "Move and extrude", "blurb": "Move the printer by hand", "cards": [
+   {"title": "Move and extrude", "text": "Use this to move the print head by hand. Only when the printer is idle.", "scene": "moving"},
+   {"title": "The arrows", "text": "X and Y move the head sideways. Z moves the plate up or down.", "scene": "jog"},
+   {"title": "Step size", "text": "Pick 1, 10 or 50. It is how many millimeters one tap moves.", "scene": "step"},
+   {"title": "Home", "text": "The house button sends everything to its start place. Clear the plate first.", "scene": "homeall"},
+   {"title": "Extrude and retract", "text": "Extrude pushes filament out. Retract pulls it back. The nozzle must be hot.", "scene": "nozzle"}
+  ]},
+  {"id": "s-filaments", "title": "Filaments", "blurb": "How to read your spools", "cards": [
+   {"title": "Your spools", "text": "Each card is a spool in a slot. It shows the color, the type and how much is left.", "scene": "filS"},
+   {"title": "What % left means", "text": "The bar shows how much filament is left, in percent. Full is 100. Unknown means the printer cannot tell.", "scene": "pct"},
+   {"title": "Low or empty", "text": "Low is under about 15 percent. Change the spool soon. Empty is none: the print pauses.", "scene": "emptyvs"},
+   {"title": "Type and color", "text": "The type, like PLA or PETG, and the color should match your file. A wrong type can spoil a print.", "scene": "color"},
+   {"title": "In use", "text": "The In use badge marks the spool the printer is using now.", "scene": "inuse"},
+   {"title": "Changing a spool", "text": "Wait until nothing is printing. Pick the slot, unload, then load the new spool.", "scene": "unload"}
+  ]},
+  {"id": "s-library", "title": "Print library", "blurb": "Pick what to print", "cards": [
+   {"title": "The library", "text": "Each card is a file you can print. It shows the time and the plastic it needs.", "scene": "pick"},
+   {"title": "Upload", "text": "Tap Upload to add a file that ends in .gcode.3mf.", "scene": "upload"},
+   {"title": "On the printer", "text": "This tab lists files kept on the printer or its SD card.", "scene": "sd"},
+   {"title": "Not sliced", "text": "A file marked Not sliced cannot print yet. Slice it in Bambu Studio first.", "scene": "slicer"}
+  ]},
+  {"id": "s-filedetail", "title": "Check and start", "blurb": "Before you press Start", "cards": [
+   {"title": "Before you print", "text": "This page shows the time, the weight and the plastic. Look it over first.", "scene": "detailsS"},
+   {"title": "Plates", "text": "Some files hold more than one plate. Pick the plate you want.", "scene": "plate"},
+   {"title": "Match the spools", "text": "Each color needs a slot. Pick the slot that holds that color.", "scene": "ams"},
+   {"title": "Options", "text": "Level bed and the others are extras. The usual choices are fine to start.", "scene": "opts"},
+   {"title": "Check, then Start", "text": "Paddy checks for problems first. Fix them, then press Start.", "scene": "start"},
+   {"title": "Queue or Schedule", "text": "Queue adds it to a list. Schedule starts it at a time you pick.", "scene": "queue"}
+  ]},
+  {"id": "s-queue", "title": "Queue", "blurb": "Prints waiting their turn", "cards": [
+   {"title": "The queue", "text": "Prints wait here in order. The printer never starts one by itself.", "scene": "queue"},
+   {"title": "Start and remove", "text": "Start runs one now. The X takes it off the list.", "scene": "buttons"},
+   {"title": "The plate question", "text": "After a print Paddy asks if the plate is clear.", "scene": "question"},
+   {"title": "Say yes carefully", "text": "Yes starts the next print. Say yes only when the plate is empty.", "scene": "clearafter"}
+  ]},
+  {"id": "s-history", "title": "History", "blurb": "Past prints", "cards": [
+   {"title": "History", "text": "Every print is listed here with how it ended.", "scene": "hist"},
+   {"title": "The totals", "text": "The top shows prints, hours and how many worked.", "scene": "chart"},
+   {"title": "Done, Failed, Stopped", "text": "Green means done. Red or orange means it did not finish.", "scene": "hist"},
+   {"title": "Why it matters", "text": "Many failed prints can mean a dirty plate or a worn nozzle.", "scene": "wipe"}
+  ]},
+  {"id": "s-maint", "title": "Maintenance", "blurb": "Care for the printer", "cards": [
+   {"title": "Maintenance", "text": "These are jobs the printer needs now and then, like cleaning.", "scene": "wrench"},
+   {"title": "The bar", "text": "The bar fills as print hours add up. Full means the job is due.", "scene": "bar"},
+   {"title": "Due now", "text": "Red means do it now. Orange means soon.", "scene": "alert"},
+   {"title": "Done", "text": "After you do the job, tap Done. The bar starts again.", "scene": "start"}
+  ]},
+  {"id": "s-activity", "title": "Activity", "blurb": "Who did what", "cards": [
+   {"title": "Activity", "text": "Pauses, stops and other changes are listed here.", "scene": "log"},
+   {"title": "Who and when", "text": "Each line says who did it and when. It helps when a print stops by surprise.", "scene": "log"},
+   {"title": "Older lines", "text": "Use the arrows to see older lines.", "scene": "pager"}
+  ]},
+  {"id": "s-photos", "title": "Photos", "blurb": "Pictures of finished prints", "cards": [
+   {"title": "Photos", "text": "Paddy takes a picture when a print ends, fails or runs out.", "scene": "photo"},
+   {"title": "Why", "text": "A picture shows how the plate looked at that moment.", "scene": "photo"},
+   {"title": "Tap to enlarge", "text": "Tap a picture to see it big. Tap again to close it.", "scene": "photo"}
+  ]},
+  {"id": "s-timelapse", "title": "Timelapse", "blurb": "Videos of prints", "cards": [
+   {"title": "Timelapse", "text": "A timelapse is many pictures played fast, as a short video.", "scene": "film"},
+   {"title": "Tap to play", "text": "Tap one to watch how the print grew.", "scene": "film"},
+   {"title": "Turn it on", "text": "If the list is empty, turn on Record timelapses in Costs and timelapse.", "scene": "apply"}
+  ]},
+  {"id": "s-camera", "title": "Live camera", "blurb": "Watch inside the printer", "cards": [
+   {"title": "The live camera", "text": "This shows the inside of the printer right now.", "scene": "camera"},
+   {"title": "Hide the buttons", "text": "Tap the picture to hide or show the buttons.", "scene": "camera"},
+   {"title": "The light", "text": "The light button turns on the chamber light, so you can see better.", "scene": "bulb"},
+   {"title": "Many can watch", "text": "Several screens can watch at once. It does not slow the print.", "scene": "camera"}
+  ]},
+  {"id": "s-details", "title": "Print details", "blurb": "The print in numbers", "cards": [
+   {"title": "Print details", "text": "This page shows the print in numbers.", "scene": "detailsS"},
+   {"title": "Elapsed and progress", "text": "Elapsed is how long it has run. Progress is the percent done.", "scene": "ring"},
+   {"title": "Layers and heat", "text": "Layers show how far up the print is. Nozzle and bed show the heat.", "scene": "temps"},
+   {"title": "View camera", "text": "The button at the bottom opens the live camera.", "scene": "camera"}
+  ]},
+  {"id": "s-notices", "title": "Printer notices", "blurb": "News from the printer", "cards": [
+   {"title": "Printer notices", "text": "A notice is a message the printer sent. Read it first.", "scene": "alert"},
+   {"title": "The code", "text": "The code helps you look the problem up on Bambu's site.", "scene": "log"},
+   {"title": "They clear", "text": "A notice goes away when the printer says it is fixed.", "scene": "start"}
+  ]},
+  {"id": "s-people", "title": "Alert people", "blurb": "Who hears about prints", "cards": [
+   {"title": "Alert people", "text": "Each person here can get alerts on a phone when a print ends or has a problem.", "scene": "people"},
+   {"title": "Add a way", "text": "A way is how alerts reach a phone, like an ntfy topic or a web address.", "scene": "sound"},
+   {"title": "Test", "text": "Tap Test to send a pretend alert and check that it arrives.", "scene": "sound"},
+   {"title": "Every print", "text": "Every print means that person hears about all prints, not only some.", "scene": "people"}
+  ]},
+  {"id": "s-settings", "title": "Settings", "blurb": "Everything else", "cards": [
+   {"title": "Settings", "text": "This page opens the other screens, like History and Sounds.", "scene": "settingsS"},
+   {"title": "Print and queue", "text": "Print opens the library. Queue lists prints waiting their turn.", "scene": "queue"},
+   {"title": "Clean screen", "text": "Clean screen locks the touch for 30 seconds so you can wipe it.", "scene": "wipe"},
+   {"title": "Help", "text": "Help lists every lesson. Open it any time.", "scene": "help"}
+  ]},
+  {"id": "s-server", "title": "Printer and server", "blurb": "Is everything linked", "cards": [
+   {"title": "Printer and server", "text": "This page shows how Paddy is linked to the printer.", "scene": "server"},
+   {"title": "Printer card", "text": "Status says if the printer is connected. Wi-Fi signal says how strong.", "scene": "signal"},
+   {"title": "Firmware update", "text": "A yellow note means newer printer software is out. Update it on the printer.", "scene": "alert"},
+   {"title": "The server", "text": "This is the computer that runs Paddy. It shows its address and how many screens use it.", "scene": "server"}
+  ]},
+  {"id": "s-display", "title": "Display", "blurb": "How the screen looks", "cards": [
+   {"title": "Display", "text": "These choices change how this screen looks.", "scene": "theme"},
+   {"title": "Light, dark or auto", "text": "Auto follows the time of day. Pick what is easiest on your eyes.", "scene": "theme"},
+   {"title": "The glow", "text": "The soft color behind the page shows what the printer is doing.", "scene": "colors"},
+   {"title": "Calm", "text": "Calm turns off most of the motion.", "scene": "wait"}
+  ]},
+  {"id": "s-sounds", "title": "Sounds and units", "blurb": "Tones, volume, degrees", "cards": [
+   {"title": "Sounds", "text": "Tones say that something happened before you look.", "scene": "sound"},
+   {"title": "Quiet hours", "text": "Quiet hours keep the tones off at night, except for problems.", "scene": "wait"},
+   {"title": "Volume and units", "text": "Pick how loud it is. Pick Celsius or Fahrenheit for the heat.", "scene": "temps"}
+  ]},
+  {"id": "s-costs", "title": "Costs and timelapse", "blurb": "What a print costs", "cards": [
+   {"title": "Costs", "text": "Enter the price of filament and power. Paddy then guesses the cost of a print.", "scene": "money"},
+   {"title": "Watts", "text": "Watts is how much power the printer uses. The default is a fair guess.", "scene": "money"},
+   {"title": "Timelapse switch", "text": "Turn on Record timelapses to save a video of each print.", "scene": "film"}
+  ]},
+  {"id": "s-objects", "title": "Skip objects", "blurb": "Leave one thing out", "cards": [
+   {"title": "Skip objects", "text": "If one object is going wrong, you can skip it and keep the rest.", "scene": "skip"},
+   {"title": "Tap an object", "text": "Tap the object on the picture, then press Skip.", "scene": "skip"},
+   {"title": "Cannot undo", "text": "A skipped object stays skipped for this print.", "scene": "alert"}
+  ]},
+  {"id": "s-devices", "title": "Signed-in screens", "blurb": "Who may use Paddy", "cards": [
+   {"title": "Signed-in screens", "text": "These are the phones and screens that may use Paddy.", "scene": "devices"},
+   {"title": "Approve", "text": "A new screen asks to join. Check the code, then Approve.", "scene": "join"},
+   {"title": "View only", "text": "View only lets a screen look but not change anything.", "scene": "viewonly"},
+   {"title": "Remove", "text": "Remove a screen you no longer use or lost.", "scene": "devices"}
+  ]},
+  {"id": "s-offline", "title": "Printer offline", "blurb": "No answer from the printer", "cards": [
+   {"title": "Printer offline", "text": "Paddy cannot reach the printer right now.", "scene": "offline"},
+   {"title": "Wait a minute", "text": "Paddy keeps trying. Last seen says when it last answered.", "scene": "wait"},
+   {"title": "Check the printer", "text": "Is it on? Is it on the same Wi-Fi as Paddy?", "scene": "wifi"}
+  ]},
+  {"id": "s-cantconnect", "title": "Can't connect", "blurb": "This screen cannot find Paddy", "cards": [
+   {"title": "Can't connect", "text": "This screen cannot reach the Paddy server.", "scene": "wifi"},
+   {"title": "Same Wi-Fi", "text": "The screen and the server must be on the same network.", "scene": "wifi"},
+   {"title": "Is the server on?", "text": "The Paddy server has to be running. Ask the person who set it up.", "scene": "server"}
+  ]},
+  {"id": "s-sheet-stop", "title": "Stop the print?", "blurb": "Ends it for good", "cards": [
+   {"title": "Stop or keep going", "text": "Stop ends the print for good. You cannot start it again.", "scene": "buttons"},
+   {"title": "Hold to stop", "text": "Press and hold the red button until it fills. A quick tap does nothing.", "scene": "hold"},
+   {"title": "Use Pause instead", "text": "Pause holds the print so you can start it again.", "scene": "buttons"}
+  ]},
+  {"id": "s-sheet-confirm", "title": "Are you sure?", "blurb": "A button that asks first", "cards": [
+   {"title": "A question", "text": "Some buttons ask first because they can cause harm.", "scene": "sure"},
+   {"title": "Read it", "text": "Read the words. They say what will happen.", "scene": "msg"},
+   {"title": "Cancel is safe", "text": "If you are not sure, tap Cancel. Nothing changes.", "scene": "sure"}
+  ]},
+  {"id": "s-sheet-plate", "title": "The plate question", "blurb": "Is the plate clear?", "cards": [
+   {"title": "Print finished", "text": "The next print in the queue is ready to go.", "scene": "question"},
+   {"title": "Look inside", "text": "Check the plate. Is it empty? A part left there can crash the next print.", "scene": "clear"},
+   {"title": "Yes or not yet", "text": "Say yes only when the plate is empty. Not yet waits for you.", "scene": "clearafter"}
+  ]},
+  {"id": "s-sheet-pick", "title": "Start from the printer", "blurb": "Pick a spool and go", "cards": [
+   {"title": "A file on the printer", "text": "You picked a file kept on the printer.", "scene": "sd"},
+   {"title": "Which spool", "text": "Pick the slot that holds the right color.", "scene": "ams"},
+   {"title": "Plate clear", "text": "Make sure the plate is empty. Then start.", "scene": "clear"}
+  ]},
+  {"id": "s-sheet-alerts", "title": "Phone alerts", "blurb": "Who should hear about this?", "cards": [
+   {"title": "Phone alerts", "text": "Paddy can tell your phone when a print ends or has a problem.", "scene": "people"},
+   {"title": "Pick a way", "text": "Choose how: an ntfy topic, or another way someone set up.", "scene": "sound"},
+   {"title": "Name and PIN", "text": "Give a name. A PIN keeps your alerts yours.", "scene": "pin"}
   ]}
  ],
  "scenes": {
@@ -905,6 +1116,341 @@
    {"k":"c","x":160,"y":80,"r":34,"c":"acc"},
    {"k":"t","x":160,"y":62,"s":"i","c":"white","fs":40},
    {"k":"t","x":160,"y":150,"s":"A tip appears when it helps","c":"dim","fs":15}
+  ],
+  "colors": [
+   {"k":"c","x":70,"y":80,"r":26,"c":"ok"},
+   {"k":"c","x":140,"y":80,"r":26,"c":"acc"},
+   {"k":"c","x":210,"y":80,"r":26,"c":"warn"},
+   {"k":"c","x":270,"y":80,"r":26,"c":"err"},
+   {"k":"t","x":160,"y":130,"s":"The glow shows the state","c":"text","fs":16}
+  ],
+  "ring": [
+   {"k":"c","x":160,"y":86,"r":64,"c":"card2"},
+   {"k":"c","x":160,"y":86,"r":50,"c":"card"},
+   {"k":"c","x":160,"y":86,"r":64,"c":"acc","o":30,"a":{"t":"scale","to":104,"ms":1200,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":66,"s":"42%","c":"text","fs":34},
+   {"k":"t","x":160,"y":160,"s":"Done so far","c":"dim","fs":15},
+   {"k":"r","x":150,"y":16,"w":20,"h":8,"c":"acc","rx":4,"a":{"t":"move","dx":8,"dy":0,"ms":1500,"d":0,"loop":1}}
+  ],
+  "pct": [
+   {"k":"c","x":70,"y":90,"r":36,"c":"pla"},
+   {"k":"c","x":70,"y":90,"r":22,"c":"card"},
+   {"k":"c","x":70,"y":90,"r":7,"c":"dim"},
+   {"k":"r","x":130,"y":70,"w":150,"h":26,"c":"card2","rx":13},
+   {"k":"r","x":130,"y":70,"w":150,"h":26,"c":"ok","rx":13,"a":{"t":"growx","to":40,"ms":2400,"d":0,"loop":0}},
+   {"k":"t","x":205,"y":110,"s":"% left","c":"text","fs":18},
+   {"k":"t","x":205,"y":138,"s":"full is 100","c":"dim","fs":14}
+  ],
+  "low": [
+   {"k":"c","x":70,"y":90,"r":36,"c":"pla"},
+   {"k":"c","x":70,"y":90,"r":22,"c":"card"},
+   {"k":"c","x":70,"y":90,"r":7,"c":"dim"},
+   {"k":"r","x":130,"y":70,"w":150,"h":26,"c":"card2","rx":13},
+   {"k":"r","x":130,"y":70,"w":150,"h":26,"c":"err","rx":13,"a":{"t":"growx","to":9,"ms":1800,"d":0,"loop":0}},
+   {"k":"t","x":205,"y":110,"s":"9% left","c":"err","fs":20},
+   {"k":"t","x":205,"y":138,"s":"low: change soon","c":"dim","fs":14}
+  ],
+  "emptyvs": [
+   {"k":"r","x":40,"y":40,"w":240,"h":22,"c":"card2","rx":11},
+   {"k":"r","x":40,"y":40,"w":240,"h":22,"c":"warn","rx":11,"a":{"t":"growx","to":12,"ms":1400,"d":0,"loop":0}},
+   {"k":"t","x":160,"y":68,"s":"Low: a little is left","c":"warn","fs":15},
+   {"k":"r","x":40,"y":110,"w":240,"h":22,"c":"card2","rx":11},
+   {"k":"t","x":160,"y":138,"s":"Empty: nothing left","c":"err","fs":15}
+  ],
+  "temps": [
+   {"k":"r","x":40,"y":40,"w":110,"h":100,"c":"card2","rx":16},
+   {"k":"t","x":95,"y":52,"s":"Nozzle","c":"dim","fs":14},
+   {"k":"t","x":95,"y":84,"s":"220°","c":"err","fs":32,"a":{"t":"fade","from":60,"to":100,"ms":800,"d":0,"loop":1}},
+   {"k":"r","x":170,"y":40,"w":110,"h":100,"c":"card2","rx":16},
+   {"k":"t","x":225,"y":52,"s":"Bed","c":"dim","fs":14},
+   {"k":"t","x":225,"y":84,"s":"60°","c":"err","fs":32,"a":{"t":"fade","from":60,"to":100,"ms":800,"d":300,"loop":1}},
+   {"k":"t","x":160,"y":160,"s":"Both get very hot","c":"err","fs":15}
+  ],
+  "target": [
+   {"k":"t","x":95,"y":40,"s":"Now","c":"dim","fs":16},
+   {"k":"t","x":95,"y":66,"s":"184°","c":"text","fs":36},
+   {"k":"t","x":225,"y":40,"s":"Target","c":"dim","fs":16},
+   {"k":"t","x":225,"y":66,"s":"220°","c":"acc","fs":36},
+   {"k":"r","x":140,"y":82,"w":40,"h":6,"c":"line","rx":3},
+   {"k":"r","x":140,"y":82,"w":40,"h":6,"c":"acc","rx":3,"a":{"t":"growx","to":100,"ms":1800,"d":0,"loop":0}},
+   {"k":"r","x":60,"y":118,"w":200,"h":8,"c":"card2","rx":4},
+   {"k":"r","x":60,"y":118,"w":200,"h":8,"c":"err","rx":4,"a":{"t":"growx","to":100,"ms":2200,"d":0,"loop":0}},
+   {"k":"t","x":160,"y":150,"s":"Now climbs to the target","c":"dim","fs":15}
+  ],
+  "speed": [
+   {"k":"r","x":50,"y":110,"w":40,"h":20,"c":"card2","rx":5},
+   {"k":"r","x":100,"y":90,"w":40,"h":40,"c":"card2","rx":5},
+   {"k":"r","x":150,"y":68,"w":40,"h":62,"c":"acc","rx":5},
+   {"k":"r","x":200,"y":44,"w":40,"h":86,"c":"card2","rx":5},
+   {"k":"t","x":70,"y":138,"s":"Silent","c":"dim","fs":12},
+   {"k":"t","x":120,"y":138,"s":"Std","c":"dim","fs":12},
+   {"k":"t","x":170,"y":138,"s":"Sport","c":"text","fs":12},
+   {"k":"t","x":220,"y":138,"s":"Max","c":"dim","fs":12},
+   {"k":"r","x":150,"y":68,"w":40,"h":62,"c":"white","rx":5,"o":0,"a":{"t":"fade","from":0,"to":30,"ms":800,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":166,"s":"Faster is louder","c":"dim","fs":15}
+  ],
+  "fan": [
+   {"k":"c","x":160,"y":80,"r":50,"c":"card2"},
+   {"k":"c","x":160,"y":80,"r":8,"c":"acc"},
+   {"k":"r","x":156,"y":36,"w":8,"h":34,"c":"steel","rx":4,"a":{"t":"scale","to":112,"ms":700,"d":0,"loop":1}},
+   {"k":"r","x":156,"y":90,"w":8,"h":34,"c":"steel","rx":4,"a":{"t":"scale","to":112,"ms":700,"d":0,"loop":1}},
+   {"k":"r","x":116,"y":76,"w":34,"h":8,"c":"steel","rx":4,"a":{"t":"scale","to":112,"ms":700,"d":0,"loop":1}},
+   {"k":"r","x":170,"y":76,"w":34,"h":8,"c":"steel","rx":4,"a":{"t":"scale","to":112,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":146,"s":"Fans cool the plastic","c":"text","fs":15},
+   {"k":"t","x":160,"y":168,"s":"Leave them if unsure","c":"dim","fs":14}
+  ],
+  "apply": [
+   {"k":"r","x":40,"y":50,"w":240,"h":70,"c":"acc","rx":20},
+   {"k":"t","x":160,"y":68,"s":"Apply update","c":"white","fs":24},
+   {"k":"r","x":40,"y":50,"w":240,"h":70,"c":"white","rx":20,"o":0,"a":{"t":"fade","from":0,"to":25,"ms":800,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":140,"s":"Nothing changes until you tap","c":"dim","fs":14}
+  ],
+  "jog": [
+   {"k":"r","x":60,"y":100,"w":40,"h":40,"c":"card2","rx":8},
+   {"k":"r","x":110,"y":100,"w":40,"h":40,"c":"card2","rx":8},
+   {"k":"r","x":160,"y":100,"w":40,"h":40,"c":"card2","rx":8},
+   {"k":"r","x":110,"y":50,"w":40,"h":40,"c":"acc","rx":8},
+   {"k":"r","x":110,"y":150,"w":40,"h":36,"c":"card2","rx":8},
+   {"k":"t","x":130,"y":58,"s":"Y+","c":"white","fs":18},
+   {"k":"t","x":80,"y":108,"s":"X-","c":"text","fs":18},
+   {"k":"t","x":180,"y":108,"s":"X+","c":"text","fs":18},
+   {"k":"t","x":130,"y":108,"s":"H","c":"text","fs":18},
+   {"k":"r","x":220,"y":50,"w":50,"h":40,"c":"card2","rx":8},
+   {"k":"t","x":245,"y":56,"s":"Z+","c":"text","fs":18},
+   {"k":"r","x":220,"y":100,"w":50,"h":40,"c":"card2","rx":8},
+   {"k":"t","x":245,"y":106,"s":"Z-","c":"text","fs":18},
+   {"k":"r","x":110,"y":50,"w":40,"h":40,"c":"white","rx":8,"o":0,"a":{"t":"fade","from":0,"to":30,"ms":700,"d":0,"loop":1}}
+  ],
+  "step": [
+   {"k":"r","x":40,"y":60,"w":70,"h":60,"c":"card2","rx":14},
+   {"k":"t","x":75,"y":74,"s":"1","c":"text","fs":30},
+   {"k":"r","x":125,"y":60,"w":70,"h":60,"c":"acc","rx":14},
+   {"k":"t","x":160,"y":74,"s":"10","c":"white","fs":30},
+   {"k":"r","x":210,"y":60,"w":70,"h":60,"c":"card2","rx":14},
+   {"k":"t","x":245,"y":74,"s":"50","c":"text","fs":30},
+   {"k":"t","x":160,"y":140,"s":"Millimeters per tap","c":"dim","fs":15}
+  ],
+  "homeall": [
+   {"k":"r","x":110,"y":60,"w":100,"h":70,"c":"card2","rx":10},
+   {"k":"r","x":100,"y":50,"w":120,"h":16,"c":"acc","rx":6},
+   {"k":"r","x":150,"y":90,"w":20,"h":40,"c":"body","rx":4},
+   {"k":"t","x":160,"y":140,"s":"Home: go to the start place","c":"text","fs":15},
+   {"k":"r","x":60,"y":150,"w":200,"h":6,"c":"steel","rx":3}
+  ],
+  "hist": [
+   {"k":"r","x":30,"y":30,"w":260,"h":32,"c":"card2","rx":10},
+   {"k":"r","x":220,"y":38,"w":60,"h":16,"c":"ok","rx":8},
+   {"k":"t","x":80,"y":38,"s":"Phone stand","c":"text","fs":14},
+   {"k":"r","x":30,"y":72,"w":260,"h":32,"c":"card2","rx":10},
+   {"k":"r","x":220,"y":80,"w":60,"h":16,"c":"err","rx":8},
+   {"k":"t","x":80,"y":80,"s":"Gear train","c":"text","fs":14},
+   {"k":"r","x":30,"y":114,"w":260,"h":32,"c":"card2","rx":10},
+   {"k":"r","x":220,"y":122,"w":60,"h":16,"c":"warn","rx":8},
+   {"k":"t","x":80,"y":122,"s":"Cable clip","c":"text","fs":14},
+   {"k":"r","x":30,"y":30,"w":260,"h":32,"c":"acc","rx":10,"o":0,"a":{"t":"fade","from":0,"to":25,"ms":700,"d":0,"loop":1}}
+  ],
+  "chart": [
+   {"k":"r","x":60,"y":120,"w":26,"h":0,"c":"acc","rx":4},
+   {"k":"r","x":60,"y":70,"w":26,"h":50,"c":"acc","rx":4,"a":{"t":"growx","to":100,"ms":10,"d":0,"loop":0}},
+   {"k":"r","x":110,"y":50,"w":26,"h":70,"c":"acc","rx":4,"a":{"t":"fade","from":0,"to":100,"ms":600,"d":300,"loop":0}},
+   {"k":"r","x":160,"y":90,"w":26,"h":30,"c":"acc","rx":4,"a":{"t":"fade","from":0,"to":100,"ms":600,"d":600,"loop":0}},
+   {"k":"r","x":210,"y":40,"w":26,"h":80,"c":"ok","rx":4,"a":{"t":"fade","from":0,"to":100,"ms":600,"d":900,"loop":0}},
+   {"k":"r","x":40,"y":122,"w":240,"h":5,"c":"line","rx":2},
+   {"k":"t","x":160,"y":140,"s":"Totals: prints, hours, success","c":"text","fs":14}
+  ],
+  "wrench": [
+   {"k":"c","x":130,"y":80,"r":40,"c":"card2"},
+   {"k":"c","x":130,"y":80,"r":18,"c":"card"},
+   {"k":"r","x":150,"y":72,"w":100,"h":16,"c":"steel","rx":8,"a":{"t":"move","dx":0,"dy":-10,"ms":900,"d":0,"loop":1}},
+   {"k":"r","x":236,"y":66,"w":28,"h":28,"c":"card2","rx":6},
+   {"k":"t","x":160,"y":150,"s":"Care for the printer","c":"text","fs":16}
+  ],
+  "bar": [
+   {"k":"r","x":40,"y":60,"w":240,"h":26,"c":"card2","rx":13},
+   {"k":"r","x":40,"y":60,"w":240,"h":26,"c":"acc","rx":13,"a":{"t":"growx","to":70,"ms":2400,"d":0,"loop":0}},
+   {"k":"t","x":160,"y":100,"s":"Fills as print hours add up","c":"dim","fs":15},
+   {"k":"t","x":160,"y":130,"s":"Full: the job is due","c":"text","fs":15}
+  ],
+  "log": [
+   {"k":"r","x":30,"y":30,"w":260,"h":30,"c":"card2","rx":8},
+   {"k":"r","x":30,"y":70,"w":260,"h":30,"c":"card2","rx":8},
+   {"k":"r","x":30,"y":110,"w":260,"h":30,"c":"card2","rx":8},
+   {"k":"c","x":46,"y":45,"r":6,"c":"acc"},
+   {"k":"c","x":46,"y":85,"r":6,"c":"warn"},
+   {"k":"c","x":46,"y":125,"r":6,"c":"ok"},
+   {"k":"r","x":64,"y":41,"w":150,"h":8,"c":"dim","rx":4,"o":60},
+   {"k":"r","x":64,"y":81,"w":120,"h":8,"c":"dim","rx":4,"o":60},
+   {"k":"r","x":64,"y":121,"w":170,"h":8,"c":"dim","rx":4,"o":60},
+   {"k":"t","x":160,"y":152,"s":"Who did what, and when","c":"text","fs":15,"a":{"t":"fade","from":40,"to":100,"ms":900,"d":0,"loop":1}}
+  ],
+  "photo": [
+   {"k":"r","x":60,"y":24,"w":200,"h":130,"c":"card2","rx":14},
+   {"k":"r","x":70,"y":34,"w":180,"h":110,"c":"glass","rx":8},
+   {"k":"c","x":210,"y":62,"r":12,"c":"warn"},
+   {"k":"r","x":80,"y":100,"w":60,"h":44,"c":"steel","rx":4},
+   {"k":"r","x":130,"y":86,"w":70,"h":58,"c":"pla","rx":4},
+   {"k":"r","x":60,"y":24,"w":200,"h":130,"c":"white","rx":14,"o":0,"a":{"t":"fade","from":60,"to":0,"ms":600,"d":300,"loop":0}},
+   {"k":"t","x":160,"y":164,"s":"A picture at the end","c":"text","fs":15}
+  ],
+  "film": [
+   {"k":"r","x":40,"y":40,"w":60,"h":100,"c":"body","rx":6},
+   {"k":"r","x":130,"y":40,"w":60,"h":100,"c":"body","rx":6},
+   {"k":"r","x":220,"y":40,"w":60,"h":100,"c":"body","rx":6},
+   {"k":"r","x":48,"y":50,"w":44,"h":24,"c":"pla","rx":3,"a":{"t":"fade","from":20,"to":100,"ms":500,"d":0,"loop":1}},
+   {"k":"r","x":138,"y":70,"w":44,"h":44,"c":"pla","rx":3,"a":{"t":"fade","from":20,"to":100,"ms":500,"d":300,"loop":1}},
+   {"k":"r","x":228,"y":90,"w":44,"h":50,"c":"pla","rx":3,"a":{"t":"fade","from":20,"to":100,"ms":500,"d":600,"loop":1}},
+   {"k":"t","x":160,"y":152,"s":"Many pictures, one video","c":"text","fs":15}
+  ],
+  "queue": [
+   {"k":"r","x":30,"y":30,"w":260,"h":36,"c":"card2","rx":10},
+   {"k":"r","x":30,"y":76,"w":260,"h":36,"c":"card2","rx":10},
+   {"k":"r","x":30,"y":122,"w":260,"h":36,"c":"card2","rx":10},
+   {"k":"t","x":50,"y":36,"s":"1","c":"acc","fs":20},
+   {"k":"t","x":50,"y":82,"s":"2","c":"dim","fs":20},
+   {"k":"t","x":50,"y":128,"s":"3","c":"dim","fs":20},
+   {"k":"r","x":210,"y":34,"w":62,"h":28,"c":"acc","rx":8},
+   {"k":"t","x":241,"y":38,"s":"Start","c":"white","fs":14},
+   {"k":"r","x":30,"y":30,"w":260,"h":36,"c":"acc","rx":10,"o":0,"a":{"t":"fade","from":0,"to":25,"ms":700,"d":0,"loop":1}}
+  ],
+  "people": [
+   {"k":"c","x":100,"y":70,"r":22,"c":"skin"},
+   {"k":"r","x":74,"y":94,"w":52,"h":50,"c":"acc","rx":18},
+   {"k":"c","x":200,"y":70,"r":22,"c":"skin"},
+   {"k":"r","x":174,"y":94,"w":52,"h":50,"c":"ok","rx":18},
+   {"k":"c","x":250,"y":40,"r":14,"c":"warn","o":50,"a":{"t":"scale","to":130,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":156,"s":"Who hears about prints","c":"text","fs":15}
+  ],
+  "server": [
+   {"k":"r","x":120,"y":30,"w":80,"h":60,"c":"body","rx":10},
+   {"k":"t","x":160,"y":50,"s":"Paddy","c":"white","fs":18},
+   {"k":"r","x":40,"y":120,"w":70,"h":46,"c":"body","rx":8},
+   {"k":"r","x":210,"y":120,"w":70,"h":46,"c":"body","rx":8},
+   {"k":"r","x":78,"y":92,"w":4,"h":28,"c":"acc","rx":2},
+   {"k":"r","x":238,"y":92,"w":4,"h":28,"c":"acc","rx":2},
+   {"k":"r","x":80,"y":92,"w":80,"h":4,"c":"acc","rx":2},
+   {"k":"r","x":160,"y":92,"w":80,"h":4,"c":"acc","rx":2},
+   {"k":"t","x":75,"y":144,"s":"Printer","c":"white","fs":12},
+   {"k":"t","x":245,"y":144,"s":"Screen","c":"white","fs":12}
+  ],
+  "signal": [
+   {"k":"r","x":90,"y":110,"w":24,"h":20,"c":"ok","rx":4},
+   {"k":"r","x":124,"y":90,"w":24,"h":40,"c":"ok","rx":4},
+   {"k":"r","x":158,"y":70,"w":24,"h":60,"c":"ok","rx":4},
+   {"k":"r","x":192,"y":50,"w":24,"h":80,"c":"card2","rx":4,"a":{"t":"fade","from":30,"to":100,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":146,"s":"Wi-Fi signal: more bars, better","c":"text","fs":14}
+  ],
+  "skip": [
+   {"k":"r","x":30,"y":40,"w":260,"h":110,"c":"card2","rx":10},
+   {"k":"r","x":50,"y":60,"w":50,"h":50,"c":"pla","rx":6},
+   {"k":"r","x":130,"y":60,"w":50,"h":50,"c":"pla","rx":6},
+   {"k":"r","x":210,"y":60,"w":50,"h":50,"c":"pla","rx":6},
+   {"k":"r","x":130,"y":60,"w":50,"h":50,"c":"err","rx":6,"o":50,"a":{"t":"fade","from":0,"to":60,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":155,"y":70,"s":"X","c":"white","fs":34,"a":{"t":"fade","from":0,"to":100,"ms":700,"d":200,"loop":0}},
+   {"k":"t","x":160,"y":160,"s":"Skip one object","c":"text","fs":15}
+  ],
+  "money": [
+   {"k":"c","x":120,"y":80,"r":40,"c":"warn"},
+   {"k":"t","x":120,"y":56,"s":"$","c":"white","fs":52},
+   {"k":"c","x":190,"y":90,"r":30,"c":"warn","o":70},
+   {"k":"c","x":240,"y":100,"r":22,"c":"warn","o":50},
+   {"k":"t","x":160,"y":150,"s":"What a print costs","c":"text","fs":16}
+  ],
+  "theme": [
+   {"k":"r","x":40,"y":40,"w":110,"h":100,"c":"white","rx":16},
+   {"k":"r","x":170,"y":40,"w":110,"h":100,"c":"glass","rx":16},
+   {"k":"c","x":95,"y":90,"r":20,"c":"warn"},
+   {"k":"c","x":225,"y":90,"r":18,"c":"white"},
+   {"k":"c","x":236,"y":84,"r":18,"c":"glass"},
+   {"k":"t","x":160,"y":152,"s":"Light, dark or auto","c":"text","fs":15}
+  ],
+  "devices": [
+   {"k":"r","x":40,"y":40,"w":90,"h":110,"c":"body","rx":12},
+   {"k":"r","x":50,"y":52,"w":70,"h":80,"c":"glass","rx":6},
+   {"k":"r","x":190,"y":50,"w":100,"h":80,"c":"body","rx":12},
+   {"k":"r","x":198,"y":58,"w":84,"h":64,"c":"glass","rx":6},
+   {"k":"c","x":70,"y":92,"r":14,"c":"ok","a":{"t":"scale","to":120,"ms":800,"d":0,"loop":1}},
+   {"k":"c","x":240,"y":90,"r":14,"c":"warn","a":{"t":"scale","to":120,"ms":800,"d":300,"loop":1}},
+   {"k":"t","x":160,"y":160,"s":"Screens that may use Paddy","c":"text","fs":14}
+  ],
+  "hold": [
+   {"k":"r","x":60,"y":50,"w":200,"h":90,"c":"dngbg","rx":20},
+   {"k":"r","x":60,"y":50,"w":200,"h":90,"c":"err","rx":20,"o":60,"a":{"t":"growx","to":100,"ms":1800,"d":0,"loop":0}},
+   {"k":"t","x":160,"y":78,"s":"Hold to stop","c":"err","fs":26},
+   {"k":"t","x":160,"y":156,"s":"Press and keep pressing","c":"dim","fs":15}
+  ],
+  "sure": [
+   {"k":"r","x":40,"y":30,"w":240,"h":100,"c":"card2","rx":18},
+   {"k":"t","x":160,"y":44,"s":"Are you sure?","c":"text","fs":24},
+   {"k":"r","x":56,"y":86,"w":100,"h":32,"c":"card","rx":10},
+   {"k":"t","x":106,"y":90,"s":"Cancel","c":"text","fs":16},
+   {"k":"r","x":164,"y":86,"w":100,"h":32,"c":"acc","rx":10},
+   {"k":"t","x":214,"y":90,"s":"Yes","c":"white","fs":16},
+   {"k":"t","x":160,"y":150,"s":"Read it before you tap","c":"dim","fs":15}
+  ],
+  "bulb": [
+   {"k":"c","x":160,"y":70,"r":36,"c":"warn","o":30,"a":{"t":"scale","to":130,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":70,"r":26,"c":"warn"},
+   {"k":"r","x":148,"y":98,"w":24,"h":16,"c":"steel","rx":4},
+   {"k":"r","x":150,"y":116,"w":20,"h":8,"c":"steel","rx":3},
+   {"k":"t","x":160,"y":150,"s":"The chamber light","c":"text","fs":16}
+  ],
+  "checks": [
+   {"k":"r","x":30,"y":50,"w":80,"h":70,"c":"card2","rx":14},
+   {"k":"r","x":120,"y":50,"w":80,"h":70,"c":"card2","rx":14},
+   {"k":"r","x":210,"y":50,"w":80,"h":70,"c":"warn","rx":14,"o":40},
+   {"k":"t","x":70,"y":64,"s":"OK","c":"ok","fs":22},
+   {"k":"t","x":160,"y":64,"s":"OK","c":"ok","fs":22},
+   {"k":"t","x":250,"y":64,"s":"!","c":"warn","fs":30},
+   {"k":"t","x":70,"y":98,"s":"Printer","c":"dim","fs":11},
+   {"k":"t","x":160,"y":98,"s":"Filament","c":"dim","fs":11},
+   {"k":"t","x":250,"y":98,"s":"Door","c":"dim","fs":11},
+   {"k":"t","x":160,"y":140,"s":"A yellow card needs a fix","c":"text","fs":15}
+  ],
+  "traffic": [
+   {"k":"c","x":100,"y":80,"r":36,"c":"ok"},
+   {"k":"c","x":220,"y":80,"r":36,"c":"warn"},
+   {"k":"t","x":100,"y":70,"s":"OK","c":"white","fs":26},
+   {"k":"t","x":220,"y":64,"s":"!","c":"white","fs":40},
+   {"k":"t","x":100,"y":130,"s":"Ready","c":"text","fs":16},
+   {"k":"t","x":220,"y":130,"s":"Not ready yet","c":"text","fs":16}
+  ],
+  "inuse": [
+   {"k":"r","x":80,"y":40,"w":160,"h":90,"c":"card2","rx":18},
+   {"k":"r","x":180,"y":30,"w":50,"h":24,"c":"acc","rx":12},
+   {"k":"t","x":205,"y":34,"s":"In use","c":"white","fs":13},
+   {"k":"c","x":120,"y":90,"r":30,"c":"pla"},
+   {"k":"t","x":160,"y":148,"s":"The spool being used now","c":"text","fs":15}
+  ],
+  "msg": [
+   {"k":"r","x":30,"y":30,"w":260,"h":100,"c":"errbg","rx":16},
+   {"k":"r","x":30,"y":30,"w":10,"h":100,"c":"err"},
+   {"k":"r","x":54,"y":50,"w":180,"h":12,"c":"text","rx":6,"o":80},
+   {"k":"r","x":54,"y":74,"w":220,"h":8,"c":"dim","rx":4},
+   {"k":"r","x":54,"y":92,"w":160,"h":8,"c":"dim","rx":4},
+   {"k":"t","x":160,"y":146,"s":"The message says why","c":"text","fs":15}
+  ],
+  "pager": [
+   {"k":"r","x":40,"y":40,"w":240,"h":24,"c":"card2","rx":8},
+   {"k":"r","x":40,"y":76,"w":240,"h":24,"c":"card2","rx":8},
+   {"k":"r","x":40,"y":112,"w":240,"h":24,"c":"card2","rx":8},
+   {"k":"r","x":180,"y":150,"w":40,"h":30,"c":"card2","rx":8},
+   {"k":"r","x":230,"y":150,"w":40,"h":30,"c":"acc","rx":8},
+   {"k":"t","x":160,"y":152,"s":"1/3","c":"text","fs":14}
+  ],
+  "opts": [
+   {"k":"r","x":30,"y":60,"w":110,"h":40,"c":"acc","rx":12},
+   {"k":"t","x":85,"y":68,"s":"Level bed","c":"white","fs":14},
+   {"k":"r","x":150,"y":60,"w":110,"h":40,"c":"card2","rx":12},
+   {"k":"t","x":205,"y":68,"s":"Timelapse","c":"text","fs":14},
+   {"k":"r","x":30,"y":110,"w":110,"h":40,"c":"acc","rx":12},
+   {"k":"t","x":85,"y":118,"s":"Flow cal.","c":"white","fs":14},
+   {"k":"t","x":160,"y":164,"s":"Switches you can leave as they are","c":"dim","fs":14}
+  ],
+  "wait": [
+   {"k":"c","x":160,"y":80,"r":50,"c":"card2"},
+   {"k":"r","x":158,"y":40,"w":4,"h":40,"c":"text","rx":2},
+   {"k":"r","x":160,"y":78,"w":30,"h":4,"c":"acc","rx":2},
+   {"k":"t","x":160,"y":150,"s":"Paddy keeps trying","c":"text","fs":16}
   ]
  }
 }

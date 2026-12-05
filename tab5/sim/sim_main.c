@@ -355,6 +355,107 @@ static void guide_shots(void) {
     printf("guide shots done: %d passed, %d failed\n", sim_pass, sim_fail);
 }
 
+/* The ? button on every screen and sheet: it is there, it sits at the top right (or in the sheet's corner), nothing else
+ * collides with it, and it opens the lesson for that screen. make -C tab5/sim ... buildH/sim /tmp/out qmark */
+static lv_obj_t *qm_find(lv_obj_t *o) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && lv_obj_get_child_count(c) == 1 && !strcmp(label_of(c), "?")) return c;
+        lv_obj_t *r = qm_find(c);
+        if (r) return r;
+    }
+    return NULL;
+}
+static int qm_collisions(lv_obj_t *o, lv_obj_t *q, lv_area_t *qa) {
+    int n = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_obj_update_layout(c);
+        if (c != q && lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && lv_obj_get_width(c) < PADDY_W / 2 && lv_obj_get_width(c) > 0 && strcmp(label_of(c), "?")) {
+            lv_area_t a;
+            lv_obj_get_coords(c, &a);
+            if (a.x1 < qa->x2 - 1 && qa->x1 < a.x2 - 1 && a.y1 < qa->y2 - 1 && qa->y1 < a.y2 - 1) {
+                printf("    ? collides with \"%s\" at (%d,%d)\n", label_of(c), (int)a.x1, (int)a.y1);
+                n++;
+            }
+        }
+        n += qm_collisions(c, q, qa);
+    }
+    return n;
+}
+static void qm_check(const char *name, const char *lesson) {
+    spin(40);
+    lv_obj_t *q = qm_find(lv_layer_top());
+    bool on_top = q != NULL; /* a sheet or an overlay: what is under it does not count */
+    if (!q) q = qm_find(lv_screen_active());
+    EXPECT(q != NULL);
+    if (!q) { printf("    no ? on %s\n", name); shot(name); return; }
+    lv_area_t qa;
+    lv_obj_update_layout(q);
+    lv_obj_get_coords(q, &qa);
+    EXPECT(lv_obj_get_width(q) >= 80 && lv_obj_get_height(q) >= 80);
+    int bad = qm_collisions(lv_layer_top(), q, &qa) + (on_top ? 0 : qm_collisions(lv_screen_active(), q, &qa));
+    if (bad) printf("    (on %s)\n", name);
+    EXPECT(bad == 0);
+    char n[80];
+    snprintf(n, sizeof n, "qmark-%s", name);
+    shot(n);
+    tap_down((qa.x1 + qa.x2) / 2, (qa.y1 + qa.y2) / 2);
+    tap_up();
+    EXPECT(paddy_help_is_open());
+    if (paddy_help_is_open()) {
+        EXPECT(!strcmp(paddy_help_lesson_id(), lesson));
+        if (strcmp(paddy_help_lesson_id(), lesson)) printf("    %s opened %s, wanted %s\n", name, paddy_help_lesson_id(), lesson);
+    }
+    paddy_help_close();
+}
+static void qmark_shots(void) {
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    const char *idle = strdup(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
+    feed(idle); paddy_ui_goto("home"); qm_check("home-idle", "s-ready");
+    feed(PRINTING); paddy_ui_goto("home"); qm_check("home-printing", "s-printing");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\"")); qm_check("home-heating", "s-printing");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\"")); qm_check("home-paused", "s-paused");
+    feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"job\"", "\"error\":\"Filament ran out in slot 1.\",\"job\"")); qm_check("home-runout", "s-runout");
+    feed(edit(PRINTING, "\"remain\":80", "\"remain\":9")); qm_check("home-lowfil", "s-lowfil");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100")); qm_check("home-done", "s-done");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\"")); qm_check("home-failed", "s-failed");
+    feed(PRINTING);
+    static const struct { const char *go, *lesson; } sc[] = {
+        {"details", "s-details"}, {"camera", "s-camera"}, {"controls", "s-controls"}, {"move", "s-move"}, {"filaments", "s-filaments"},
+        {"settings", "s-settings"}, {"display", "s-display"}, {"network", "s-server"}, {"history", "s-history"}, {"maint", "s-maint"},
+        {"notices", "s-notices"}, {"activity", "s-activity"}, {"sounds", "s-sounds"}, {"photos", "s-photos"}, {"library", "s-library"},
+        {"file", "s-filedetail"}, {"queue", "s-queue"}, {"objects", "s-objects"}, {"timelapse", "s-timelapse"}, {"costs", "s-costs"},
+        {"devices", "s-devices"}, {"people", "s-people"}};
+    for (unsigned i = 0; i < sizeof sc / sizeof sc[0]; i++) {
+        paddy_ui_goto(sc[i].go);
+        qm_check(sc[i].go, sc[i].lesson);
+    }
+    /* sheets */
+    paddy_ui_goto("home");
+    EXPECT(tap_label("Stop"));
+    qm_check("sheet-stop", "s-sheet-stop");
+    EXPECT(tap_label("Keep printing"));
+    EXPECT(tap_label("Pause"));
+    qm_check("sheet-confirm", "s-sheet-confirm");
+    EXPECT(tap_label("Not now"));
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
+    on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"}],\"awaitingClear\":true}");
+    qm_check("sheet-plate", "s-sheet-plate");
+    /* offline and cannot connect */
+    on_http(PADDY_API_QUEUE, 200, "{\"items\":[],\"awaitingClear\":false}");
+    paddy_ui_goto("home");
+    feed(edit(idle, "\"online\":true", "\"online\":false"));
+    qm_check("printer-offline", "s-offline");
+    paddy_ui_set_link(PADDY_LINK_DOWN);
+    qm_check("cant-connect", "s-cantconnect");
+    paddy_ui_set_link(PADDY_LINK_401);
+    qm_check("pairing", "pairing");
+    printf("? checks: %d passed, %d failed\n", sim_pass, sim_fail);
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc > 1) outdir = argv[1];
@@ -376,6 +477,7 @@ int main(int argc, char **argv) {
     paddy_ui_init(&cb, &pf);
     if (argc > 2 && !strcmp(argv[2], "help")) { help_shots(); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "guide")) { guide_shots(); return sim_fail ? 1 : 0; }
+    if (argc > 2 && !strcmp(argv[2], "qmark")) { qmark_shots(); return sim_fail ? 1 : 0; }
 
     shot("offline-server"); /* before this screen's own Wi-Fi is up: nothing about the server */
     paddy_ui_set_wifi_status("Wi-Fi connected");
@@ -731,14 +833,14 @@ int main(int argc, char **argv) {
             paddy_ui_goto("home");
             printf("  --- light button, %s, light off\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(1049, 68);
+            tap_down(937, 68); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}"));
             shot(i == 0 ? "light-off-printing" : i == 1 ? "light-off-idle" : "light-off-paused");
             feed(edit(states[i], "\"light\":false", "\"light\":true"));
             printf("  --- light button, %s, light on\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(1049, 68);
+            tap_down(937, 68); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":false}"));
             shot(i == 0 ? "light-on-printing" : i == 1 ? "light-on-idle" : "light-on-paused");
@@ -784,17 +886,17 @@ int main(int argc, char **argv) {
         shot("saver-off");
         /* a touch only wakes: the light button is under the finger and must not fire */
         last_cmd[0] = 0;
-        tap_down(1049, 68);
+        tap_down(937, 68); /* the Light button */
         tap_up();
         EXPECT(last_cmd[0] == 0);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100);
-        tap_down(1049, 68);
+        tap_down(937, 68); /* the Light button */
         tap_up();
         EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}")); /* the second touch is a normal press */
         /* the gear under a touch while dim: it wakes, it does not open Settings */
         advance(125000);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
-        tap_down(1192, 68);
+        tap_down(1080, 68); /* the gear */
         tap_up();
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && paddy_ui_screen() == 0);
         /* a running print keeps the dim saver (never black), and the clock still roams */
