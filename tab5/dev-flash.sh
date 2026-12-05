@@ -23,7 +23,7 @@ idf.py -B "$build" -D SDKCONFIG="$build/../sdkconfig55" -D DEPENDENCIES_LOCK="$b
 
 port=""
 for p in /dev/cu.usbmodem*; do
-  if python -m esptool --port "$p" --connect-attempts 2 chip-id 2>&1 | grep -q "ESP32-P4"; then port=$p; break; fi
+  if python -m esptool --port "$p" --connect-attempts 2 chip_id 2>&1 | grep -q "ESP32-P4"; then port=$p; break; fi
 done
 [ -n "$port" ] || { echo "No Tab5 found. Connect it with USB and try again." >&2; exit 1; }
 echo "Flashing the Tab5 on $port"
