@@ -67,13 +67,13 @@ static const lv_font_t *F(int px) {
 /* ---------- state ---------- */
 
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
-       S_NOTICES, S_ACTIVITY, S_SOUNDS, S_COUNT };
+       S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -131,6 +131,12 @@ static struct {
     int audit_n, audit_state;
     paddy_person_t people[PADDY_PEOPLE_MAX];
     int people_n, people_state;
+    paddy_snap_t snaps[PADDY_SNAP_MAX];
+    int snap_n, snap_state;
+    const lv_image_dsc_t *photo;
+    bool photo_open;                /* the viewer is showing (or waiting for) a photo */
+    char photo_title[96];
+    lv_obj_t *photo_l;
     paddy_cool_t cool;
     paddy_al_t al;
     paddy_idle_t idle;
@@ -145,9 +151,9 @@ static struct {
 } G;
 
 /* Each layer keeps its own button table, so rebuilding the page never overwrites what a sheet's buttons point to. */
-enum { POOL_ROOT, POOL_SHEET, POOL_FULL, POOL_ALERT };
-static ab_t pool_root[220], pool_sheet[64], pool_full[96], pool_alert[96];
-static int n_root, n_sheet, n_full, n_alert;
+enum { POOL_ROOT, POOL_SHEET, POOL_FULL, POOL_ALERT, POOL_PHOTO };
+static ab_t pool_root[220], pool_sheet[64], pool_full[96], pool_alert[96], pool_photo[8];
+static int n_root, n_sheet, n_full, n_alert, n_photo;
 static ab_t *cur_pool = pool_root;
 static int *cur_n = &n_root;
 static int cur_max = (int)(sizeof pool_root / sizeof pool_root[0]);
@@ -157,6 +163,7 @@ static void use_pool(int w) {
     case POOL_SHEET: cur_pool = pool_sheet; cur_n = &n_sheet; cur_max = (int)(sizeof pool_sheet / sizeof pool_sheet[0]); break;
     case POOL_FULL: cur_pool = pool_full; cur_n = &n_full; cur_max = (int)(sizeof pool_full / sizeof pool_full[0]); break;
     case POOL_ALERT: cur_pool = pool_alert; cur_n = &n_alert; cur_max = (int)(sizeof pool_alert / sizeof pool_alert[0]); break;
+    case POOL_PHOTO: cur_pool = pool_photo; cur_n = &n_photo; cur_max = (int)(sizeof pool_photo / sizeof pool_photo[0]); break;
     default: cur_pool = pool_root; cur_n = &n_root; cur_max = (int)(sizeof pool_root / sizeof pool_root[0]); break;
     }
     *cur_n = 0;
@@ -454,18 +461,20 @@ static void printer_art(lv_obj_t *p, int x, int y, int s) {
 
 /* ---------- camera pictures ---------- */
 
-static void place_cam(lv_obj_t *img, int bw, int bh, bool cover) {
-    if (!G.cam) return;
-    int w = (int)G.cam->header.w, h = (int)G.cam->header.h;
+static void place_img(lv_obj_t *img, const lv_image_dsc_t *dsc, int bw, int bh, bool cover) {
+    if (!dsc) return;
+    int w = (int)dsc->header.w, h = (int)dsc->header.h;
     if (w <= 0 || h <= 0) return;
     int sx = bw * 256 / w, sy = bh * 256 / h;
     int sc = cover ? (sx > sy ? sx : sy) : (sx < sy ? sx : sy);
-    lv_image_set_src(img, G.cam);
+    lv_image_set_src(img, dsc);
     lv_image_set_pivot(img, 0, 0);
     lv_image_set_scale(img, sc);
     lv_image_set_antialias(img, false);
     lv_obj_set_pos(img, (bw - w * sc / 256) / 2, (bh - h * sc / 256) / 2);
 }
+
+static void place_cam(lv_obj_t *img, int bw, int bh, bool cover) { place_img(img, G.cam, bw, bh, cover); }
 
 static lv_obj_t *cam_box(lv_obj_t *p, int x, int y, int w, int h, int radius, lv_obj_t **slot) {
     lv_obj_t *c = box(p, x, y, w, h, hx(0x15171a), radius);
@@ -854,20 +863,21 @@ static void build_settings(lv_obj_t *r) {
     lab(r, "Settings", 46, P.text, 0, 44, 1280, LV_TEXT_ALIGN_CENTER);
     if (G.view) view_tag(r, 1236 - 170, 24 + 21, 170);
     /* two columns, five rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
-    static const struct { const char *sym, *name; int s; } rows[10] = {
+    static const struct { const char *sym, *name; int s; } rows[11] = {
         {LV_SYMBOL_SETTINGS, "Printer controls", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
         {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},           {LV_SYMBOL_FILE, "History", S_HISTORY},
         {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},             {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},
-        {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {LV_SYMBOL_IMAGE, "Display", S_DISPLAY},
-        {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},   {LV_SYMBOL_WIFI, "Printer & network", S_NETWORK}};
+        {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},                {LV_SYMBOL_TINT, "Clean screen", S_COUNT},
+        {LV_SYMBOL_EYE_OPEN, "Display", S_DISPLAY},           {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},
+        {LV_SYMBOL_WIFI, "Printer & network", S_NETWORK}};
     int w = (1192 - 24) / 2;
-    for (int i = 0; i < 10; i++) {
-        int x = PADX + (i % 2) * (w + 24), y = 136 + (i / 2) * 110;
-        if (rows[i].s == S_COUNT) btn(r, x, y, w, 96, NULL, 0, K_ICON, A_CLEAN, 0, 0);
-        else btn(r, x, y, w, 96, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
-        lab(r, rows[i].sym, 36, P.dim, x + 26, y + 26, 56, LV_TEXT_ALIGN_LEFT);
-        lab(r, rows[i].name, 34, P.text, x + 90, y + 28, w - 150, LV_TEXT_ALIGN_LEFT);
-        lab(r, LV_SYMBOL_RIGHT, 30, P.dim, x + w - 56, y + 30, 40, LV_TEXT_ALIGN_LEFT);
+    for (int i = 0; i < 11; i++) {
+        int x = PADX + (i % 2) * (w + 24), y = 128 + (i / 2) * 96;
+        if (rows[i].s == S_COUNT) btn(r, x, y, w, 88, NULL, 0, K_ICON, A_CLEAN, 0, 0);
+        else btn(r, x, y, w, 88, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
+        lab(r, rows[i].sym, 36, P.dim, x + 26, y + 22, 56, LV_TEXT_ALIGN_LEFT);
+        lab(r, rows[i].name, 34, P.text, x + 90, y + 24, w - 150, LV_TEXT_ALIGN_LEFT);
+        lab(r, LV_SYMBOL_RIGHT, 30, P.dim, x + w - 56, y + 26, 40, LV_TEXT_ALIGN_LEFT);
     }
 }
 
@@ -1117,6 +1127,31 @@ static void build_notices(lv_obj_t *r) {
     }
 }
 
+static void build_photos(lv_obj_t *r) {
+    top_sub(r, "Photos", false);
+    if (G.snap_state != 2) { loading_text(r, G.snap_state, "photos"); return; }
+    if (G.snap_n == 0) {
+        lab(r, "No photos yet. Paddy takes one when a print finishes or fails.", 32, P.dim, PADX + 8, 140, 1180, LV_TEXT_ALIGN_LEFT);
+        return;
+    }
+    int n = G.snap_n > 6 ? 6 : G.snap_n;
+    for (int i = 0; i < n; i++) {
+        const paddy_snap_t *s = &G.snaps[i];
+        int x = PADX + (i % 2) * 604, y = 128 + (i / 2) * 176;
+        btn(r, x, y, 588, 160, NULL, 0, K_ICON, A_PHOTO, i, 0);
+        lab(r, LV_SYMBOL_IMAGE, 54, P.dim, x + 28, y + 52, 70, LV_TEXT_ALIGN_LEFT);
+        char t[96], ago[32];
+        paddy_snap_title(s, t, sizeof t);
+        lv_obj_t *l = labw(r, t, 30, P.text, x + 116, y + 22, 440);
+        lv_obj_set_height(l, 76);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        int64_t at = paddy_snap_unix(s->when, G.pf.tz_min);
+        if (at > 0 && now_s() > 0) paddy_ago(ago, sizeof ago, at, now_s());
+        else ago[0] = 0;
+        lab(r, ago, 26, P.dim, x + 116, y + 108, 440, LV_TEXT_ALIGN_LEFT);
+    }
+}
+
 static void build_activity(lv_obj_t *r) {
     top_sub(r, "Activity", false);
     if (G.audit_state != 2) { loading_text(r, G.audit_state, "activity"); return; }
@@ -1159,6 +1194,7 @@ static void build_page(void) {
     case S_NOTICES: build_notices(r); break;
     case S_ACTIVITY: build_activity(r); break;
     case S_SOUNDS: build_sounds(r); break;
+    case S_PHOTOS: build_photos(r); break;
     default: build_home(r); break;
     }
 }
@@ -1702,7 +1738,7 @@ static void tick_cb(lv_timer_t *t) {
         saver_refresh();
         return;
     }
-    bool blocked = G.show != PADDY_SHOW_NORMAL || G.setup || G.screen == S_CAMERA || G.sheet != SH_NONE || G.al.step != PADDY_AL_CLOSED;
+    bool blocked = G.show != PADDY_SHOW_NORMAL || G.setup || G.screen == S_CAMERA || G.sheet != SH_NONE || G.al.step != PADDY_AL_CLOSED || G.photo_open;
     if (paddy_idle_tick(&G.idle, G.pf.idle_min, lv_display_get_inactive_time(NULL), blocked)) saver_show();
 }
 
@@ -1919,6 +1955,42 @@ static void alert_init(void) {
     paddy_al_init(&G.al);
 }
 
+/* ---------- the photo viewer: one picture, a tap closes it ---------- */
+
+static void build_photo(void) {
+    use_pool(POOL_PHOTO);
+    lv_obj_t *l = G.photo_l;
+    lv_obj_clean(l);
+    if (!G.photo_open) {
+        lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
+    if (G.photo) {
+        lv_obj_t *img = lv_image_create(l);
+        lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+        place_img(img, G.photo, PADDY_W, PADDY_H, false);
+        lv_obj_t *cap = box(l, PADX, 720 - 24 - 84, 1192, 84, hx(0x1e2024), 26);
+        lv_obj_set_style_bg_opa(cap, LV_OPA_80, 0);
+        lab(cap, G.photo_title, 34, hx(0xffffff), 28, 20, 1130, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *x = btn(l, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_PHOTOX, 0, 0);
+        lv_obj_set_style_bg_opa(x, LV_OPA_80, 0);
+    } else {
+        lab(l, "Loading photo...", 40, hx(0xa6adb8), 0, 320, PADDY_W, LV_TEXT_ALIGN_CENTER);
+        btn(l, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_PHOTOX, 0, 0);
+    }
+    /* a tap anywhere else closes it too */
+    lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(l, on_click, LV_EVENT_CLICKED, ab_new(A_PHOTOX, 0, 0));
+}
+
+static void photo_init(void) {
+    G.photo_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
+    lv_obj_set_style_bg_color(G.photo_l, hx(0x000000), 0);
+    lv_obj_set_style_bg_opa(G.photo_l, LV_OPA_COVER, 0);
+    lv_obj_add_flag(G.photo_l, LV_OBJ_FLAG_HIDDEN);
+}
+
 /* ---------- actions ---------- */
 
 static void post(const char *action, const char *kind, int value, int on) {
@@ -1939,6 +2011,10 @@ static void go(int s) {
     if (s == S_ACTIVITY) {
         G.audit_state = 1;
         if (G.cb.fetch) G.cb.fetch(PADDY_NET_AUDIT, G.cb.user);
+    }
+    if (s == S_PHOTOS) {
+        G.snap_state = 1;
+        if (G.cb.fetch) G.cb.fetch(PADDY_NET_SNAPS, G.cb.user);
     }
 }
 
@@ -2059,6 +2135,20 @@ static void act(int a, int v, int k) {
         if (G.cb.save_pref) G.cb.save_pref("tz", G.pf.tz_min, G.cb.user);
         break;
     case A_CLEAN: clean_start(); return;
+    case A_PHOTO:
+        if (v >= 0 && v < G.snap_n && G.cb.post) {
+            paddy_snap_title(&G.snaps[v], G.photo_title, sizeof G.photo_title);
+            G.photo = NULL;
+            G.photo_open = true;
+            build_photo();
+            G.cb.post(PADDY_NET_PHOTO, G.snaps[v].name, G.cb.user);
+        }
+        return;
+    case A_PHOTOX:
+        G.photo_open = false;
+        G.photo = NULL;
+        build_photo();
+        return;
     case A_AL: alert_action(v, k); return;
     case A_THEME:
         G.pf.theme = v;
@@ -2201,6 +2291,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     lv_obj_set_style_bg_opa(G.sheet_l, LV_OPA_60, 0);
     lv_obj_add_flag(G.sheet_l, LV_OBJ_FLAG_HIDDEN);
     alert_init();
+    photo_init();
     toast_init();
     G.full_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_CLICKABLE);
@@ -2265,6 +2356,16 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     }
 }
 
+void paddy_ui_set_photo(const lv_image_dsc_t *img) {
+    if (!img) { /* it could not be loaded: close the viewer (the caller says why with paddy_ui_notice) */
+        G.photo_open = false;
+        G.photo = NULL;
+    } else if (G.photo_open) { /* a late answer after the person closed the viewer is dropped */
+        G.photo = img;
+    }
+    build_photo();
+}
+
 void paddy_ui_set_role(bool view_only) {
     if (G.view == view_only) return;
     G.view = view_only;
@@ -2310,6 +2411,14 @@ void paddy_ui_on_http(int what, int status, const char *body, size_t len) {
         G.people_state = n < 0 ? 3 : 2;
         if (n >= 0) paddy_al_people_loaded(&G.al, n);
         build_alert();
+        break;
+    }
+    case PADDY_NET_SNAPS: {
+        int n = status == 200 ? paddy_snaps_parse(body, len, G.snaps, PADDY_SNAP_MAX) : -1;
+        G.snap_n = n < 0 ? 0 : n;
+        G.snap_state = n < 0 ? 3 : 2;
+        G.rev++;
+        render(false);
         break;
     }
     case PADDY_NET_MAINT:
@@ -2387,7 +2496,7 @@ void paddy_ui_set_server_label(const char *text) {
 
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
-                                         "move", "history", "maint", "notices", "activity", "sounds"};
+                                         "move", "history", "maint", "notices", "activity", "sounds", "photos"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {
@@ -2415,6 +2524,14 @@ void paddy_ui_open_sheet(const char *which) {
     else if (!strcmp(which, "home")) { G.sheet = SH_CONFIRM; G.conf = C_HOME; }
     else if (!strcmp(which, "zdown")) { G.sheet = SH_CONFIRM; G.conf = C_JOGZ; G.pend_jog.axis = 'Z'; G.pend_jog.mm = -10; }
     render(true);
+}
+
+void paddy_ui_open_photo(const lv_image_dsc_t *img) {
+    snprintf(G.photo_title, sizeof G.photo_title, "Benchy hull finished");
+    G.photo_open = true;
+    G.photo = NULL;
+    build_photo();
+    if (img) paddy_ui_set_photo(img);
 }
 
 void paddy_ui_open_alerts(const char *step) {

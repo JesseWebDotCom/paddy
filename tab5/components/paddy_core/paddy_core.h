@@ -349,6 +349,20 @@ bool paddy_created_parse(const char *json, size_t len, paddy_created_t *out);
 /* Splits an ntfy address into host and topic for display. */
 void paddy_ntfy_split(const char *url, char *host, size_t hn, char *topic, size_t tn);
 
+/* ---------- photos (GET /api/snapshots) ---------- */
+
+#define PADDY_SNAP_MAX 6
+typedef struct { char name[72]; char label[12]; char job[48]; char when[20]; } paddy_snap_t;
+/* Newest first, as the server sends it; keeps the first max. -1 when the text is not a list. */
+int paddy_snaps_parse(const char *json, size_t len, paddy_snap_t *out, int max);
+/* "20261205-051121" is the server's local time. With the person's UTC offset (the same zone as the server) it
+ * becomes unix seconds. 0 when it does not parse. */
+int64_t paddy_snap_unix(const char *when, int tz_min);
+/* "Benchy hull finished", "Gear ran out of filament", "Print failed" (the web app's words). */
+void paddy_snap_title(const paddy_snap_t *s, char *out, size_t n);
+/* "/api/snapshots/get?name=..." for one photo. */
+void paddy_snap_path(const char *name, char *out, size_t n);
+
 /* ---------- more request bodies ---------- */
 
 void paddy_body_maint(char *out, size_t n, const char *id);

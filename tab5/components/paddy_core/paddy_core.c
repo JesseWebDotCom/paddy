@@ -1617,3 +1617,61 @@ paddy_al_op_t paddy_al_result(paddy_al_t *a, int st, const char *body, size_t le
     }
     return PADDY_AL_OP_NONE;
 }
+
+/* ---------- photos ---------- */
+
+static bool snap_key(const char *k, js_t *j, void *ctx) {
+    paddy_snap_t *s = ctx;
+    if (!strcmp(k, "name")) return js_string(j, s->name, sizeof s->name);
+    if (!strcmp(k, "label")) return js_string(j, s->label, sizeof s->label);
+    if (!strcmp(k, "job")) return js_string(j, s->job, sizeof s->job);
+    if (!strcmp(k, "when")) return js_string(j, s->when, sizeof s->when);
+    return false;
+}
+
+typedef struct { paddy_snap_t *out; int max, n; } snap_ctx_t;
+
+static bool snap_item(js_t *j, int i, void *ctx) {
+    snap_ctx_t *a = ctx;
+    paddy_snap_t s;
+    memset(&s, 0, sizeof s);
+    if (!js_object(j, snap_key, &s)) return false;
+    if (i < a->max) { a->out[i] = s; a->n = i + 1; }
+    return true;
+}
+
+int paddy_snaps_parse(const char *json, size_t len, paddy_snap_t *out, int max) {
+    snap_ctx_t a = {out, max, 0};
+    js_t j = {json, json + len, 0};
+    if (!js_array(&j, snap_item, &a)) return -1;
+    return a.n;
+}
+
+int64_t paddy_snap_unix(const char *when, int tz_min) {
+    int y, mo, d, h, mi, se, used = 0;
+    if (sscanf(when, "%4d%2d%2d-%2d%2d%2d%n", &y, &mo, &d, &h, &mi, &se, &used) != 6 || used != 15) return 0;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 60) return 0;
+    return days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + se - (int64_t)tz_min * 60;
+}
+
+void paddy_snap_title(const paddy_snap_t *s, char *out, size_t n) {
+    char job[sizeof s->job];
+    size_t o = 0;
+    for (const char *p = s->job; *p && o + 1 < sizeof job; p++) job[o++] = *p == '-' ? ' ' : *p;
+    job[o] = 0;
+    const char *word = !strcmp(s->label, "done") ? "finished" : !strcmp(s->label, "failed") ? "failed"
+                       : !strcmp(s->label, "runout") ? "ran out of filament" : s->label;
+    snprintf(out, n, "%s %s", job[0] ? job : "Print", word);
+}
+
+void paddy_snap_path(const char *name, char *out, size_t n) {
+    char enc[160];
+    size_t o = 0;
+    for (const char *p = name; *p && o + 4 < sizeof enc; p++) {
+        unsigned char ch = (unsigned char)*p;
+        if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '.' || ch == '_' || ch == '-') enc[o++] = (char)ch;
+        else o += (size_t)snprintf(enc + o, 4, "%%%02X", ch);
+    }
+    enc[o] = 0;
+    snprintf(out, n, "/api/snapshots/get?name=%s", enc);
+}

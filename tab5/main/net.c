@@ -303,12 +303,17 @@ static void req_task(void *arg) {
                 {PADDY_NET_HISTORY, HTTP_METHOD_GET, "/api/history"},
                 {PADDY_NET_AUDIT, HTTP_METHOD_GET, "/api/audit"},
                 {PADDY_NET_PEOPLE, HTTP_METHOD_GET, "/api/people"},
+                {PADDY_NET_SNAPS, HTTP_METHOD_GET, "/api/snapshots"},
                 {PADDY_NET_MAINT, HTTP_METHOD_POST, "/api/maintenance/done"},
                 {PADDY_NET_SUBSCRIBE, HTTP_METHOD_POST, "/api/people/subscribe"},
                 {PADDY_NET_CREATE, HTTP_METHOD_POST, "/api/people/create"},
                 {PADDY_NET_METHOD, HTTP_METHOD_POST, "/api/people/method"},
                 {PADDY_NET_DISMISS, HTTP_METHOD_POST, "/api/alerts/dismiss"},
             };
+            if (r.what == PADDY_NET_PHOTO) { /* a picture, not JSON: the camera module fetches and decodes it */
+                camera_fetch_still(r.body);
+                continue;
+            }
             const char *path = NULL;
             esp_http_client_method_t m = HTTP_METHOD_GET;
             for (size_t i = 0; i < sizeof routes / sizeof routes[0]; i++)

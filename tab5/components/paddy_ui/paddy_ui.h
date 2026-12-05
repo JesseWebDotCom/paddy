@@ -33,7 +33,9 @@ typedef struct {
 /* The calls above that go to the server, and how the answer is told apart. */
 enum {
     PADDY_NET_HISTORY = 1, PADDY_NET_AUDIT, PADDY_NET_PEOPLE,
-    PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS
+    PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS,
+    PADDY_NET_SNAPS,  /* GET: the photo list */
+    PADDY_NET_PHOTO   /* POST: body is the photo name; the picture comes back through paddy_ui_set_photo, not paddy_ui_on_http */
 };
 
 typedef struct {
@@ -64,6 +66,7 @@ void paddy_ui_set_login_error(const char *msg);     /* shown under the PIN dots;
 void paddy_ui_set_pair(const paddy_pair_t *p);      /* pairing progress: shows the code, or why it stopped */
 void paddy_ui_set_camera(const lv_image_dsc_t *img);/* newest frame, or NULL when there is none */
 void paddy_ui_camera_updated(void);                 /* redraw the picture after writing into img */
+void paddy_ui_set_photo(const lv_image_dsc_t *img); /* a photo the person asked for, decoded; NULL when it could not be loaded */
 void paddy_ui_show_setup(const char *ssid, const char *server, bool first_boot);
 void paddy_ui_set_found_server(const char *host_port); /* offered by mDNS, shown as a button */
 void paddy_ui_set_wifi_status(const char *text);       /* "Connecting...", "Connected", an error */
@@ -74,7 +77,8 @@ void paddy_ui_notice(const char *msg, bool bad);       /* a short message at the
 void paddy_ui_on_http(int what, int status, const char *body, size_t len);
 
 /* Test hooks for the simulator. screen: home details camera controls filaments settings display network move
- * history maint notices activity sounds clean saver (the last two are overlays) */
+ * history maint notices activity sounds photos clean saver (the last two are overlays) */
+void paddy_ui_open_photo(const lv_image_dsc_t *img); /* opens the photo viewer on a picture (for the simulator) */
 void paddy_ui_goto(const char *screen);
 void paddy_ui_open_sheet(const char *which); /* stop pause cancel home zdown (the confirm sheets) */
 void paddy_ui_open_alerts(const char *step);  /* ask pick pin name newpin method made: the alert prompt */

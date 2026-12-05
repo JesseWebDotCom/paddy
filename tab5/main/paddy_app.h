@@ -46,6 +46,9 @@ bool net_link_live(void);
 
 /* camera.c */
 void camera_start(void);
+/* Fetches one saved photo (GET /api/snapshots/get?name=), decodes it with the hardware JPEG decoder and hands it to the
+ * photo viewer. Runs on the caller's task (the request task) and blocks until it is shown or has failed. */
+void camera_fetch_still(const char *name);
 void camera_set_want(bool want);
 
 /* sound.c: plays on its own task; the Sounds setting decides what is heard */

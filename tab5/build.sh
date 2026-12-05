@@ -10,7 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(dirname "$here")
 build=${PADDY_BUILD_DIR:-$here/build}
 out=$repo/docs/firmware
-version=${PADDY_TAB5_VERSION:-0.2.0}
+version=${PADDY_TAB5_VERSION:-0.3.0}
 
 if [ -z "${IDF_PATH:-}" ]; then
   echo "Set IDF_PATH to your ESP-IDF 6.1 folder, for example: IDF_PATH=\$HOME/esp/esp-idf-6.1.1 bash tab5/build.sh" >&2

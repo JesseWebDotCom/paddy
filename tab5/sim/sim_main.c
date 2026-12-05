@@ -445,6 +445,29 @@ int main(int argc, char **argv) {
     paddy_ui_goto("settings");
     shot("b-settings-after");
 
+    /* photos */
+    {
+        static const char *SNAPS =
+            "[{\"name\":\"20231114-170320_done_Benchy-hull.jpg\",\"label\":\"done\",\"job\":\"Benchy-hull\",\"when\":\"20231114-170320\"},"
+            "{\"name\":\"20231113-221000_runout_Gear-train-v3.jpg\",\"label\":\"runout\",\"job\":\"Gear-train-v3\",\"when\":\"20231113-221000\"},"
+            "{\"name\":\"20231112-101500_failed_Cable-clip.jpg\",\"label\":\"failed\",\"job\":\"Cable-clip\",\"when\":\"20231112-101500\"}]";
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        paddy_ui_on_http(PADDY_NET_SNAPS, 200, SNAPS, strlen(SNAPS));
+        paddy_ui_goto("photos");
+        shot("b-photos-loading-or-list");
+        paddy_ui_open_photo(NULL);
+        shot("b-photo-loading");
+        paddy_ui_open_photo(&camdsc);
+        shot("b-photo-open");
+        tap_down(640, 300);
+        tap_up();
+        shot("b-photo-closed");
+        paddy_ui_on_http(PADDY_NET_SNAPS, 200, "[]", 2);
+        shot("b-photos-empty");
+    }
+
     /* 9. the idle screen starts by itself, and the first touch only wakes it */
     {
         paddy_ui_prefs_t li = {0, true, true, 1, PADDY_UNITS_C, false, false, 22, 7, 2, -300};

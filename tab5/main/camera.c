@@ -27,6 +27,15 @@ static lv_image_dsc_t s_dsc;
 static bool s_shown;
 static uint32_t s_ok, s_bad;
 
+/* Saved photos: their own buffers, so a photo never collides with the live stream. The server's cameras give 1280x720
+ * or 1920x1080 stills; the decoded picture is scaled by LVGL when it is shown. */
+#define STILL_MAX_W 1920
+#define STILL_MAX_H 1088
+#define STILL_IN_CAP (1024 * 1024)
+static uint8_t *s_still_in, *s_still_out;
+static size_t s_still_out_cap;
+static lv_image_dsc_t s_still_dsc;
+
 void camera_set_want(bool want) { s_want = want; }
 
 static void on_jpeg(const uint8_t *jpg, size_t len, void *user) {
@@ -64,6 +73,80 @@ static void on_jpeg(const uint8_t *jpg, size_t len, void *user) {
         s_shown = true;
     }
     paddy_ui_camera_updated();
+    bsp_display_unlock();
+}
+
+static void still_fail(const char *msg) {
+    bsp_display_lock(0);
+    paddy_ui_notice(msg, true);
+    paddy_ui_set_photo(NULL);
+    bsp_display_unlock();
+}
+
+void camera_fetch_still(const char *name) {
+    paddy_addr_t a;
+    char token[80], path[200], url[260], auth[100];
+    if (!s_dec || !s_still_in || !s_still_out) { still_fail("Photos are not available on this screen."); return; }
+    if (!net_snapshot(&a, token, sizeof token)) { still_fail("Can't reach Paddy. Check the server is running."); return; }
+    paddy_snap_path(name, path, sizeof path);
+    paddy_addr_url(&a, path, url, sizeof url);
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 6000, .buffer_size = 4096, .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) { still_fail("Could not load that photo. Try again."); return; }
+    if (token[0]) {
+        snprintf(auth, sizeof auth, "Bearer %s", token);
+        esp_http_client_set_header(c, "Authorization", auth);
+    }
+    size_t got = 0;
+    int status = -1;
+    bool tooBig = false;
+    int64_t t0 = esp_timer_get_time();
+    if (esp_http_client_open(c, 0) == ESP_OK) {
+        esp_http_client_fetch_headers(c);
+        status = esp_http_client_get_status_code(c);
+        while (status == 200) {
+            if (esp_timer_get_time() - t0 > 15 * 1000000LL) { status = -1; break; } /* a stalled download gives up */
+            int n = esp_http_client_read(c, (char *)s_still_in + got, (int)(STILL_IN_CAP - got));
+            if (n > 0) { got += (size_t)n; continue; }
+            if (n == 0 && esp_http_client_is_complete_data_received(c)) break;
+            if (n < 0 && n != -ESP_ERR_HTTP_EAGAIN) { status = -1; break; }
+            if (got >= STILL_IN_CAP) { tooBig = true; break; }
+        }
+    }
+    esp_http_client_cleanup(c);
+    if (status != 200 || got < 4 || tooBig) {
+        ESP_LOGW(TAG, "photo %s: HTTP %d, %u bytes%s", name, status, (unsigned)got, tooBig ? ", too large" : "");
+        still_fail(status == 404 ? "That photo is gone. Open Photos again." : "Could not load that photo. Try again.");
+        return;
+    }
+    jpeg_decode_picture_info_t info;
+    if (jpeg_decoder_get_info(s_still_in, (uint32_t)got, &info) != ESP_OK || info.width == 0 || info.height == 0 ||
+        info.width > STILL_MAX_W || info.height > STILL_MAX_H) {
+        still_fail("That photo could not be read.");
+        return;
+    }
+    jpeg_decode_cfg_t dc = {
+        .output_format = JPEG_DECODE_OUT_FORMAT_RGB565,
+        .rgb_order = JPEG_DEC_RGB_ELEMENT_ORDER_BGR, /* same order as the live camera: switch both if red and blue look swapped */
+        .conv_std = JPEG_YUV_RGB_CONV_STD_BT601,
+    };
+    uint32_t out_size = 0;
+    esp_err_t e = jpeg_decoder_process(s_dec, &dc, s_still_in, (uint32_t)got, s_still_out, (uint32_t)s_still_out_cap, &out_size);
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "photo decode failed: %s (%ux%u)", esp_err_to_name(e), (unsigned)info.width, (unsigned)info.height);
+        still_fail("That photo could not be read.");
+        return;
+    }
+    uint32_t aw = ALIGN16(info.width), ah = ALIGN16(info.height);
+    s_still_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    s_still_dsc.header.cf = LV_COLOR_FORMAT_RGB565;
+    s_still_dsc.header.w = info.width;
+    s_still_dsc.header.h = info.height;
+    s_still_dsc.header.stride = aw * 2;
+    s_still_dsc.data = s_still_out;
+    s_still_dsc.data_size = aw * ah * 2;
+    bsp_display_lock(0);
+    paddy_ui_set_photo(&s_still_dsc);
     bsp_display_unlock();
 }
 
@@ -135,5 +218,8 @@ void camera_start(void) {
         ESP_LOGE(TAG, "Not enough memory for camera buffers; the camera is off.");
         return;
     }
+    s_still_in = jpeg_alloc_decoder_mem(STILL_IN_CAP, &in_cfg, &got);
+    s_still_out = jpeg_alloc_decoder_mem((size_t)ALIGN16(STILL_MAX_W) * ALIGN16(STILL_MAX_H) * 2, &out_cfg, &s_still_out_cap);
+    if (!s_still_in || !s_still_out) ESP_LOGW(TAG, "Not enough memory for photo buffers; Photos will not open.");
     xTaskCreate(cam_task, "paddy_cam", 8192, NULL, 4, NULL);
 }

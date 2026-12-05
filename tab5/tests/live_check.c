@@ -322,6 +322,15 @@ int main(int argc, char **argv) {
         for (int i = 0; i < h.maint_count; i++)
             if (!strcmp(h.maint[i].id, id) && h.maint[i].since > 0.5) { printf("FAIL: the task did not start over\n"); return 1; }
 
+        /* photos: the list parses (the demo has none until a print ends) */
+        {
+            paddy_snap_t sn[PADDY_SNAP_MAX];
+            st = http_do(host, port, "GET", "/api/snapshots", token, NULL, big, sizeof big);
+            int ns = paddy_snaps_parse(big, strlen(big), sn, PADDY_SNAP_MAX);
+            printf("photos: HTTP %d, %d listed\n", st, ns);
+            if (st != 200 || ns < 0) { printf("FAIL: photo list\n"); return 1; }
+        }
+
         /* the alert prompt, driven by the same state machine the screens use */
         paddy_al_t a;
         paddy_state_t fake;

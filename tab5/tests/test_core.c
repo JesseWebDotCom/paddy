@@ -989,6 +989,32 @@ static void test_alert_flow(void) {
     (void)AL;
 }
 
+static void test_photos(void) {
+    paddy_snap_t s[PADDY_SNAP_MAX];
+    const char *j = "[{\"name\":\"20261205-051121_done_Benchy-hull.jpg\",\"label\":\"done\",\"job\":\"Benchy-hull\",\"when\":\"20261205-051121\"},"
+                    "{\"name\":\"20261204-220000_runout_Gear.jpg\",\"label\":\"runout\",\"job\":\"Gear\",\"when\":\"20261204-220000\"},"
+                    "{\"name\":\"x.jpg\",\"label\":\"failed\",\"job\":\"\",\"when\":\"\"}]";
+    CHECK(paddy_snaps_parse(j, strlen(j), s, PADDY_SNAP_MAX) == 3);
+    CHECK(!strcmp(s[0].name, "20261205-051121_done_Benchy-hull.jpg") && !strcmp(s[1].label, "runout"));
+    CHECK(paddy_snaps_parse("[]", 2, s, PADDY_SNAP_MAX) == 0 && paddy_snaps_parse("{}", 2, s, PADDY_SNAP_MAX) == -1);
+    CHECK(paddy_snaps_parse(j, strlen(j), s, 2) == 2);
+    char t[96];
+    paddy_snap_title(&s[0], t, sizeof t);
+    CHECK(!strcmp(t, "Benchy hull finished"));
+    paddy_snap_title(&s[1], t, sizeof t);
+    CHECK(!strcmp(t, "Gear ran out of filament"));
+    paddy_snap_title(&s[2], t, sizeof t);
+    CHECK(!strcmp(t, "Print failed"));
+    /* 2026-12-05 05:11:21 server time, in UTC-5, is 10:11:21 UTC */
+    CHECK(paddy_snap_unix("20261205-051121", -300) == paddy_rfc3339("2026-12-05T10:11:21Z"));
+    CHECK(paddy_snap_unix("20261205-051121", 0) == paddy_rfc3339("2026-12-05T05:11:21Z"));
+    CHECK(paddy_snap_unix("", 0) == 0 && paddy_snap_unix("2026-12-05", 0) == 0);
+    paddy_snap_path("20261205-051121_done_Benchy-hull.jpg", t, sizeof t);
+    CHECK(!strcmp(t, "/api/snapshots/get?name=20261205-051121_done_Benchy-hull.jpg"));
+    paddy_snap_path("a b&c.jpg", t, sizeof t);
+    CHECK(!strcmp(t, "/api/snapshots/get?name=a%20b%26c.jpg"));
+}
+
 int main(void) {
     test_sse();
     test_state();
@@ -1013,6 +1039,7 @@ int main(void) {
     test_move();
     test_cool();
     test_alert_flow();
+    test_photos();
     printf("%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }
