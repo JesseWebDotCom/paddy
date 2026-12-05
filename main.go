@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
@@ -23,6 +24,7 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/mqtt"
 	"github.com/JesseWebDotCom/paddy/internal/server"
 	"github.com/JesseWebDotCom/paddy/internal/tlsgen"
+	"github.com/JesseWebDotCom/paddy/internal/version"
 )
 
 //go:embed web
@@ -50,8 +52,13 @@ func main() {
 	name := flag.String("name", env("PADDY_NAME", ""), "what to call the printer on screen (default: the model)")
 	noMDNS := flag.Bool("no-mdns", false, "do not advertise this server as _paddy._tcp on the local network (the Tab5 app finds the server that way)")
 	mdnsName := flag.String("mdns-name", env("PADDY_MDNS_NAME", "Paddy"), "name to advertise on the local network")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("Paddy", version.String())
+		return
+	}
 
 	m, ok := bambu.Models[*model]
 	if !ok {
@@ -124,7 +131,6 @@ func main() {
 		log.Fatalf("Sign-in setup failed: %v", err)
 	}
 	if fresh != "" {
-		log.Printf("Your Paddy PIN is %s. Every screen types it once to sign in. It is saved in %s/pin.", fresh, *data)
 	}
 	if *noAuth {
 		log.Print("WARNING: sign-in is off. Anyone on this network can pause or stop your printer.")
@@ -133,9 +139,6 @@ func main() {
 		if *cert, *key, err = tlsgen.Ensure(*data); err != nil {
 			log.Fatalf("Could not make a certificate: %v", err)
 		}
-	}
-	if *cert == "" {
-		log.Print("Serving plain http: the PIN crosses your network unencrypted. Use --https or Tailscale (see the docs).")
 	}
 	if !*noMDNS {
 		if _, ps, err := net.SplitHostPort(*listen); err == nil {
@@ -151,9 +154,11 @@ func main() {
 	}
 	srv = server.New(store, printer, cam, web)
 	srv.Auth = a
+	_, port, _ := net.SplitHostPort(*listen)
+	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now()}
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler()}
 	go func() { <-ctx.Done(); hs.Close() }()
-	log.Printf("Paddy for Bambu Lab printers (%s) at http://localhost%s", m.Name, *listen)
+	banner(srv.Info, store.Snapshot().Name, m.Name, *demoMode, *noAuth, fresh, *data)
 	if *cert != "" && *key != "" {
 		err = hs.ListenAndServeTLS(*cert, *key)
 	} else {
@@ -177,4 +182,50 @@ func modelKeys() []string {
 		k = append(k, key)
 	}
 	return k
+}
+
+// banner prints the branded start-up message: what this is, where to open it.
+func banner(in server.Info, name, model string, demo, noAuth bool, freshPIN, dataDir string) {
+	tty := false
+	if fi, err := os.Stderr.Stat(); err == nil {
+		tty = fi.Mode()&os.ModeCharDevice != 0
+	}
+	c := func(code, t string) string {
+		if !tty {
+			return t
+		}
+		return "\x1b[" + code + "m" + t + "\x1b[0m"
+	}
+	scheme := "http"
+	if in.HTTPS {
+		scheme = "https"
+	}
+	f := os.Stderr
+	fmt.Fprintf(f, "\n  %s  %s\n", c("1;34", "Paddy")+" "+c("1", version.String()), c("2", "a touch screen for your Bambu Lab printer"))
+	fmt.Fprintf(f, "  %s\n\n", c("2", "Unofficial. Not affiliated with or endorsed by Bambu Lab."))
+	label := model
+	if name != model {
+		label = name + " (" + model + ")"
+	}
+	if demo {
+		label += ", simulated"
+	}
+	fmt.Fprintf(f, "  Printer  %s\n", label)
+	fmt.Fprintf(f, "  Open it on any screen:\n")
+	for _, a := range server.LANAddrs() {
+		fmt.Fprintf(f, "    %s\n", c("1;34", scheme+"://"+a+in.Port))
+	}
+	fmt.Fprintf(f, "    %s\n", scheme+"://localhost"+in.Port)
+	if noAuth {
+		fmt.Fprintf(f, "\n  %s\n", c("1;31", "Sign-in is OFF. Anyone on this network can control the printer."))
+	} else if freshPIN != "" {
+		fmt.Fprintf(f, "\n  Your PIN  %s\n", c("1;34", freshPIN))
+		fmt.Fprintf(f, "  Each screen types it once to sign in. It is saved in %s/pin.\n", dataDir)
+	} else {
+		fmt.Fprintf(f, "\n  Sign-in  your PIN is in %s/pin\n", dataDir)
+	}
+	if !in.HTTPS {
+		fmt.Fprintf(f, "  %s\n", c("2", "Plain http: the PIN crosses your network unencrypted. Use --https or Tailscale."))
+	}
+	fmt.Fprintln(f)
 }

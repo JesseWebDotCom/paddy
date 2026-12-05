@@ -19,7 +19,6 @@ real. Nothing here has run against a real printer or a real Tab5.
 - Printer error text. `print_error` shows as a hex code. HMS messages are not read or translated.
 - Push notifications (finished, error) when no screen is open. Needs HTTPS and a push key.
 - Reading the printer's own name. Today it is a setting (`PADDY_NAME`).
-- **Server installer.** There is only a build-it-yourself `make dist` and a hand-copied systemd unit. Missing: tagged release binaries and a one-line install script that sets up the service and prints the PIN.
 - **Tab5 pairing in firmware.** The server supports pairing (added after the audit); the Tab5 app still uses the PIN pad.
 - A setup screen. All settings are environment variables or flags.
 - Change the PIN from a screen. Today: delete the `pin` file.
@@ -35,23 +34,25 @@ real. Nothing here has run against a real printer or a real Tab5.
 
 ## 4. Security
 
-- **Shared lockout behind a proxy.** With `tailscale serve` or any reverse proxy, every client reaches Paddy from `127.0.0.1`, so five wrong PINs from anyone lock out everyone. Fix: read the client address from the proxy header when the request comes from a local proxy.
 - **PIN only, 8 digits.** Fine for a home network. No two-factor, no per-screen role (view only versus control).
 - **No audit log** of who paused or stopped a print.
 - **Self-signed https** makes each browser show a warning once. No automatic trusted certificate.
-- No Content-Security-Policy header. The app loads nothing from other sites, so the risk is low, but the header is cheap.
 
 ## 5. Quality and operations
 
 - **No automated test for the browser app** (`web/app.js`). I check screens by hand with a script. Add a headless test that signs in and visits each screen at three sizes.
 - **No fuzz test** for the MQTT and JSON parsing.
-- **No health endpoint** (`/healthz`), no `--version`, no structured log.
-- **No release.** No tagged binaries, no CHANGELOG, no CI. (This project has not been pushed to GitHub yet.)
-- **No limit** on how many camera viewers or event streams one signed-in screen can open.
+- **No structured log.**
+- **No published release.** `make release` builds the files and checksums, but nothing is tagged or uploaded (this project has not been pushed to GitHub), and there is no CHANGELOG or CI.
 - **Accessibility.** No labels for screen readers on the icon buttons, no keyboard focus styles. It is built for touch.
 - **Docs.** Screenshots come from the demo, not a real printer. No SECURITY.md, CONTRIBUTING or issue templates.
 
 ## 6. Fixed during this audit
+
+- Lockout is per person behind a local proxy (Tailscale), and a remote caller can't fake the header.
+- `/healthz`, `--version`, a Content-Security-Policy and other security headers, and caps on open event streams (64) and camera viewers (8).
+- `deploy/install.sh` (Linux, systemd) and `scripts/release.sh` (`make release`). Tested by installing into a staging folder, not on a real systemd machine.
+- A branded server: start-up banner, a Printer and server screen, the logo on the sign-in screen, and the docs site styled like the app.
 
 - Pairing: a new screen can join by showing a code that a signed-in screen approves (no PIN typing).
 

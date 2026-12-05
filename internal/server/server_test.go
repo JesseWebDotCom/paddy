@@ -80,3 +80,29 @@ func TestAPIRequiresSignIn(t *testing.T) {
 		t.Fatalf("app shell: %d", w.Code)
 	}
 }
+
+func TestHealthzAndHeaders(t *testing.T) {
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	h := s.Handler()
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"ok":"true"`) || strings.Contains(w.Body.String(), "P1S") {
+		t.Fatalf("healthz: %d %s", w.Code, w.Body)
+	}
+	for _, k := range []string{"Content-Security-Policy", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Server"} {
+		if w.Header().Get(k) == "" {
+			t.Fatalf("missing header %s", k)
+		}
+	}
+}
+
+func TestServerInfoNeedsSignIn(t *testing.T) {
+	a, _, _ := auth.New(t.TempDir(), "123456", false)
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.Auth = a
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/server", nil))
+	if w.Code != 401 {
+		t.Fatalf("server info open to strangers: %d", w.Code)
+	}
+}

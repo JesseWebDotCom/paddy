@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/version"
 )
 
 // Printer is anything that can receive a raw printer command.
@@ -20,12 +22,25 @@ type Printer interface{ Send([]byte) error }
 // Camera starts streaming frames until stop is closed.
 type Camera func(stop <-chan struct{}, onFrame func([]byte)) error
 
+// Info describes this server for the Server screen.
+type Info struct {
+	Port    string // for example ":8080"
+	HTTPS   bool
+	Started time.Time
+}
+
+const (
+	maxStreams = 64 // open event streams
+	maxViewers = 8  // open camera viewers
+)
+
 type Server struct {
 	Store   *bambu.Store
 	Printer Printer
 	Camera  Camera // nil when the model has no supported camera
 	Web     fs.FS
 	Auth    *auth.Auth // nil means no sign-in (tests only)
+	Info    Info
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -80,7 +95,9 @@ func (s *Server) Handler() http.Handler {
 		mux.Handle("/api/pair/approve", guard(s.Auth.PairDecide(true)))
 		mux.Handle("/api/pair/deny", guard(s.Auth.PairDecide(false)))
 	}
-	return mux
+	mux.HandleFunc("/healthz", s.healthz)
+	mux.Handle("/api/server", guard(http.HandlerFunc(s.serverInfo)))
+	return secure(mux)
 }
 
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
@@ -93,6 +110,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	c := make(chan struct{}, 1)
 	s.mu.Lock()
+	if len(s.subs) >= maxStreams {
+		s.mu.Unlock()
+		http.Error(w, "Too many screens are connected. Close one and try again.", http.StatusServiceUnavailable)
+		return
+	}
 	s.subs[c] = struct{}{}
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); delete(s.subs, c); s.mu.Unlock() }()
@@ -180,6 +202,11 @@ func (s *Server) camera(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
+	if s.viewers >= maxViewers {
+		s.mu.Unlock()
+		http.Error(w, "Too many camera viewers. Close one and try again.", http.StatusServiceUnavailable)
+		return
+	}
 	s.viewers++
 	if s.viewers == 1 {
 		s.stopCam = make(chan struct{})
@@ -253,5 +280,66 @@ func static(h http.Handler) http.Handler {
 			w.Header().Set("Content-Type", "application/manifest+json")
 		}
 		h.ServeHTTP(w, r)
+	})
+}
+
+// secure adds the headers every response carries: a strict content policy
+// (the app loads nothing from other sites), no sniffing, no framing, and the
+// server's name.
+func secure(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hd := w.Header()
+		hd.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		hd.Set("X-Content-Type-Options", "nosniff")
+		hd.Set("X-Frame-Options", "DENY")
+		hd.Set("Referrer-Policy", "no-referrer")
+		hd.Set("Server", "Paddy/"+version.String())
+		h.ServeHTTP(w, r)
+	})
+}
+
+// healthz answers without sign-in, for a monitor or a container check. It
+// says nothing about the printer beyond whether it is connected.
+func (s *Server) healthz(w http.ResponseWriter, r *http.Request) {
+	st := "offline"
+	if s.Store.Snapshot().Online {
+		st = "online"
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"ok": "true", "version": version.String(), "printer": st})
+}
+
+// LANAddrs lists this machine's private IPv4 addresses.
+func LANAddrs() []string {
+	var out []string
+	addrs, _ := net.InterfaceAddrs()
+	for _, a := range addrs {
+		if ipn, ok := a.(*net.IPNet); ok {
+			if ip := ipn.IP.To4(); ip != nil && !ip.IsLoopback() && ip.IsPrivate() {
+				out = append(out, ip.String())
+			}
+		}
+	}
+	return out
+}
+
+func (s *Server) serverInfo(w http.ResponseWriter, r *http.Request) {
+	scheme := "http"
+	if s.Info.HTTPS {
+		scheme = "https"
+	}
+	var urls []string
+	for _, a := range LANAddrs() {
+		urls = append(urls, scheme+"://"+a+s.Info.Port)
+	}
+	devices := 0
+	if s.Auth != nil {
+		devices = s.Auth.DeviceCount()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{
+		"version": version.String(), "uptime": int(time.Since(s.Info.Started).Seconds()),
+		"urls": urls, "https": s.Info.HTTPS, "devices": devices,
+		"camera": s.Camera != nil, "signin": s.Auth != nil && !s.Auth.Open(),
 	})
 }

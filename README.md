@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/logo.svg" width="96" alt="Paddy logo"></p>
+
 # Paddy
 
 A touch screen for your Bambu Lab printer. It runs on any phone, tablet or
@@ -68,6 +70,7 @@ The P1S is the first target. Other models are in the table but untested. Startin
 make test    # vet and tests
 make build   # one static binary
 make dist    # Linux arm64, armv7, amd64 and macOS
+make release # the same, with a version, checksums and the install script
 ```
 
 The Tab5 app lives in `tab5/` (ESP-IDF 6.1, LVGL). `make -C tab5/tests` runs its unit tests, `bash tab5/tests/live.sh`

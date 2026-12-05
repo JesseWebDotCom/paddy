@@ -9,38 +9,46 @@ NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Con
        ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
 
 CSS = """
-:root{--bg:#fff;--fg:#14171c;--dim:#566070;--card:#f3f5f8;--line:#dde2ea;--acc:#1a6dff;--code:#eef1f6}
-@media (prefers-color-scheme:dark){:root{--bg:#101114;--fg:#f1f3f6;--dim:#a6adb8;--card:#1a1c21;--line:#2c2f36;--acc:#5b9bff;--code:#1c1f25}}
+:root{--bg:#f4f6f9;--fg:#0f1218;--dim:#566070;--card:#e8ecf1;--card2:#dce1e8;--line:#cfd5de;--acc:#1a6dff;--code:#e8ecf1;--glow:#1a6dff;--gm:12%}
+@media (prefers-color-scheme:dark){:root{--bg:#101114;--fg:#f5f6f8;--dim:#a6adb8;--card:#1c1e23;--card2:#282b31;--line:#33363e;--acc:#4d8dff;--code:#1c1e23;--glow:#1f74ff;--gm:22%}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html{background:var(--bg)}
+body{margin:0;color:var(--fg);font:18px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;
+ background:radial-gradient(ellipse 80% 520px at 50% 0,color-mix(in srgb,var(--glow) var(--gm),var(--bg)),var(--bg) 78%) no-repeat,var(--bg)}
 a{color:var(--acc)}
-header{border-bottom:1px solid var(--line);padding:14px 20px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
-header b{font-size:22px;letter-spacing:-.3px}
-nav{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:16px}
-nav a{text-decoration:none;color:var(--dim)}nav a[aria-current]{color:var(--fg);font-weight:600}
-main{max-width:760px;margin:0 auto;padding:28px 20px 80px}
-h1{font-size:34px;line-height:1.2;margin:.2em 0 .4em;letter-spacing:-.5px}
-h2{font-size:24px;margin:1.8em 0 .4em}h3{font-size:19px;margin:1.4em 0 .3em}
+header{padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;max-width:1000px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;letter-spacing:-.5px;color:var(--fg);text-decoration:none}
+.brand img{width:40px;height:40px;border:0;border-radius:0}
+nav{display:flex;flex-wrap:wrap;gap:6px;font-size:15px}
+nav a{text-decoration:none;color:var(--dim);padding:7px 14px;border-radius:999px}
+nav a:hover{background:var(--card)}nav a[aria-current]{background:var(--acc);color:#fff;font-weight:600}
+main{max-width:760px;margin:0 auto;padding:20px 20px 80px}
+h1{font-size:40px;line-height:1.15;margin:.3em 0 .4em;letter-spacing:-1px}
+h2{font-size:25px;margin:1.9em 0 .4em;letter-spacing:-.3px}h3{font-size:19px;margin:1.4em 0 .3em}
 .lead{font-size:21px;color:var(--dim)}
-code,pre{font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);border-radius:8px}
-code{padding:2px 6px}pre{padding:14px 16px;overflow:auto}pre code{padding:0;background:none}
-table{border-collapse:collapse;width:100%;margin:1em 0;font-size:16px}th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
-img{max-width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
-figure{margin:1.2em 0}figcaption{font-size:15px;color:var(--dim);margin-top:6px}
-.note{background:var(--card);border-left:4px solid var(--acc);padding:10px 16px;border-radius:8px;margin:1.2em 0}
-.warn{border-left-color:#d92d20}
-footer{border-top:1px solid var(--line);padding:20px;font-size:14px;color:var(--dim);text-align:center}
-.row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}.row figure{flex:1 1 220px;margin:0}
-ol li,ul li{margin:.3em 0}
-.btn{font:inherit;font-weight:600;background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer}
+code,pre{font:15px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);border-radius:12px}
+code{padding:2px 7px}pre{padding:16px 18px;overflow:auto;border:1px solid var(--line)}pre code{padding:0;background:none}
+table{border-collapse:separate;border-spacing:0;width:100%;margin:1.2em 0;font-size:16px;background:var(--card);border-radius:18px;overflow:hidden}
+th,td{border-bottom:1px solid var(--line);padding:11px 16px;text-align:left;vertical-align:top}tr:last-child td{border-bottom:0}th{color:var(--dim);font-weight:600;font-size:14px;text-transform:none}
+img{max-width:100%;height:auto;border-radius:18px;border:1px solid var(--line)}
+figure{margin:1.4em 0}figcaption{font-size:15px;color:var(--dim);margin-top:8px}
+.note{background:var(--card);border-radius:18px;border-left:6px solid var(--acc);padding:14px 20px;margin:1.4em 0}
+.warn{border-left-color:#f6b73c}
+footer{max-width:1000px;margin:0 auto;padding:28px 20px;font-size:14px;color:var(--dim);text-align:center}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.row figure{flex:1 1 220px;margin:0}
+ol li,ul li{margin:.35em 0}
+.hero{text-align:center;padding:30px 0 10px}.hero img{width:96px;height:96px;border:0;border-radius:0}
+.hero h1{font-size:46px}.hero .lead{max-width:620px;margin:0 auto}
+@media (prefers-reduced-motion:no-preference){.hero img{animation:spin 1.2s cubic-bezier(.3,.7,.2,1) both}}
+@keyframes spin{from{transform:rotate(-120deg);opacity:0}to{transform:none;opacity:1}}
 """
 
 def page(slug, title, body):
     nav = ''.join(f'<a href="{s}.html"{" aria-current=page" if s==slug else ""}>{t}</a>' for s, t in NAV)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(title)} | Paddy</title><link rel="stylesheet" href="style.css"></head>
-<body><header><b>Paddy</b><nav>{nav}</nav></header>
+<title>{html.escape(title)} | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav>{nav}</nav></header>
 <main>{body}</main>
 <footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
 </body></html>"""
@@ -48,8 +56,8 @@ def page(slug, title, body):
 P = {}
 
 P['index'] = ('A touch screen for your Bambu Lab printer', """
-<h1>A touch screen for your Bambu Lab printer</h1>
-<p class="lead">Paddy shows your printer's progress and controls on any phone, tablet or wall screen. It talks to the printer over your home network, so printer firmware updates don't break it.</p>
+<div class="hero"><img src="img/logo.svg" alt="Paddy logo"><h1>A touch screen for your Bambu Lab printer</h1>
+<p class="lead">Paddy shows your printer's progress and controls on any phone, tablet or wall screen. It talks to the printer over your home network, so printer firmware updates don't break it.</p></div>
 <div class="row">
 <figure><img src="img/home.jpg" alt="Paddy's home screen during a print on a wide screen"><figcaption>On a tablet or wall screen.</figcaption></figure>
 <figure style="flex:0 1 180px"><img src="img/phone.jpg" alt="Paddy's home screen on a phone held upright"><figcaption>On a phone.</figcaption></figure>
@@ -136,7 +144,14 @@ P['server'] = ('Set up the server', """
 cd paddy
 make dist</code></pre>
 <p>This makes ready-to-run files in <code>dist/</code> for Linux (arm64, armv7, amd64) and macOS. Pick the one for your machine. A Raspberry Pi 4 or 5 on a 64-bit system uses <code>paddy-linux-arm64</code>. Copy it to the machine as <code>/usr/local/bin/paddy</code>.</p>
-<h2 id="pi">Raspberry Pi or Linux, always on</h2>
+<h2 id="quick">Quick install on Linux (about 3 minutes)</h2>
+<p>This sets up Paddy as a service that starts at boot. Run it on the machine that will host Paddy, from the folder you built in.</p>
+<pre><code>make release
+sudo bash dist/install.sh --binary dist/paddy-linux-arm64</code></pre>
+<p>Use the file that matches your machine (<code>arm64</code> for a Raspberry Pi 4 or 5 on a 64-bit system, <code>amd64</code> for most PCs). It asks for your printer's IP address, serial number and access code, then prints the addresses to open and your PIN. Run it again any time: it keeps your settings and PIN. To remove it: <code>sudo bash dist/install.sh --uninstall</code>. Add <code>--dry-run</code> to see what it would do first.</p>
+<p>To skip the questions, set <code>PADDY_PRINTER_IP</code>, <code>PADDY_SERIAL</code> and <code>PADDY_ACCESS_CODE</code> before the command. The access code is never taken as an option, so it does not show in the process list.</p>
+<p>Check it is running with <code>curl http://localhost:8080/healthz</code>. <code>paddy --version</code> prints the version.</p>
+<h2 id="pi">By hand (Raspberry Pi or Linux)</h2>
 <ol>
 <li>Copy the example settings and fill them in:
 <pre><code>sudo cp deploy/paddy.env.example /etc/paddy.env
@@ -436,6 +451,10 @@ P['faq'] = ('FAQ', """
 """)
 
 os.makedirs(os.path.join(OUT, 'img'), exist_ok=True)
+import shutil
+ROOT = os.path.join(os.path.dirname(__file__), '..')
+shutil.copy(os.path.join(ROOT, 'web/icons/logo.svg'), os.path.join(OUT, 'img/logo.svg'))
+shutil.copy(os.path.join(ROOT, 'web/icons/icon-192.png'), os.path.join(OUT, 'img/icon.png'))
 open(os.path.join(OUT, 'style.css'), 'w').write(CSS.strip() + '\n')
 open(os.path.join(OUT, '.nojekyll'), 'w').write('')
 for slug, (title, body) in P.items():

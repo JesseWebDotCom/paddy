@@ -148,3 +148,34 @@ func TestOpenModeSkipsSignIn(t *testing.T) {
 		t.Fatalf("open mode: %d", c)
 	}
 }
+
+func TestLockoutIsPerClientBehindALocalProxy(t *testing.T) {
+	_, h := newAuth(t)
+	post := func(remote, xff, pin string) int {
+		r := httptest.NewRequest("POST", "/api/login", strings.NewReader(`{"pin":"`+pin+`"}`))
+		r.RemoteAddr = remote
+		r.Header.Set("X-Paddy", "1")
+		if xff != "" {
+			r.Header.Set("X-Forwarded-For", xff)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for i := 0; i < 5; i++ {
+		post("127.0.0.1:5000", "198.51.100.7", "000000")
+	}
+	if c := post("127.0.0.1:5000", "198.51.100.7", "123456"); c != 429 {
+		t.Fatalf("the guesser should be locked out, got %d", c)
+	}
+	if c := post("127.0.0.1:5000", "198.51.100.8", "123456"); c != 200 {
+		t.Fatalf("another person behind the same proxy must still get in, got %d", c)
+	}
+	// A remote caller cannot pretend to be someone else with the header.
+	for i := 0; i < 5; i++ {
+		post("203.0.113.9:4000", "198.51.100.8", "000000")
+	}
+	if c := post("203.0.113.9:4000", "198.51.100.99", "123456"); c != 429 {
+		t.Fatalf("spoofed header must not reset the lockout, got %d", c)
+	}
+}

@@ -117,10 +117,22 @@ func (a *Auth) save() { // caller holds a.mu
 	}
 }
 
+// clientIP is the caller's address. Behind a proxy on this same machine (such
+// as tailscale serve), every request arrives from loopback, so the proxy's
+// X-Forwarded-For is trusted, and only then. The last entry is the one the
+// proxy itself added.
 func clientIP(r *http.Request) string {
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		h = r.RemoteAddr
+	}
+	if ip := net.ParseIP(h); ip != nil && ip.IsLoopback() {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			if c := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); c != nil {
+				return c.String()
+			}
+		}
 	}
 	return h
 }
@@ -308,3 +320,10 @@ func (a *Auth) Devices(w http.ResponseWriter, r *http.Request) {
 
 // Open reports whether sign-in is switched off.
 func (a *Auth) Open() bool { return a.open }
+
+// DeviceCount is how many screens are signed in.
+func (a *Auth) DeviceCount() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.devices)
+}

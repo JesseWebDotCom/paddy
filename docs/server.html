@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Set up the server | Paddy</title><link rel="stylesheet" href="style.css"></head>
-<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html" aria-current=page>1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<title>Set up the server | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html" aria-current=page>1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>Set up the server</h1>
 <p class="lead">The server is the part that talks to your printer. It is one file. Run it once, on a machine that stays on. Screens then connect to it (<a href="clients.html">next: set up a screen</a>). Put it on any machine that stays on and is on the same network as your printer.</p>
 <table><tr><th>Where</th><th>Good for</th></tr>
@@ -16,7 +16,14 @@
 cd paddy
 make dist</code></pre>
 <p>This makes ready-to-run files in <code>dist/</code> for Linux (arm64, armv7, amd64) and macOS. Pick the one for your machine. A Raspberry Pi 4 or 5 on a 64-bit system uses <code>paddy-linux-arm64</code>. Copy it to the machine as <code>/usr/local/bin/paddy</code>.</p>
-<h2 id="pi">Raspberry Pi or Linux, always on</h2>
+<h2 id="quick">Quick install on Linux (about 3 minutes)</h2>
+<p>This sets up Paddy as a service that starts at boot. Run it on the machine that will host Paddy, from the folder you built in.</p>
+<pre><code>make release
+sudo bash dist/install.sh --binary dist/paddy-linux-arm64</code></pre>
+<p>Use the file that matches your machine (<code>arm64</code> for a Raspberry Pi 4 or 5 on a 64-bit system, <code>amd64</code> for most PCs). It asks for your printer's IP address, serial number and access code, then prints the addresses to open and your PIN. Run it again any time: it keeps your settings and PIN. To remove it: <code>sudo bash dist/install.sh --uninstall</code>. Add <code>--dry-run</code> to see what it would do first.</p>
+<p>To skip the questions, set <code>PADDY_PRINTER_IP</code>, <code>PADDY_SERIAL</code> and <code>PADDY_ACCESS_CODE</code> before the command. The access code is never taken as an option, so it does not show in the process list.</p>
+<p>Check it is running with <code>curl http://localhost:8080/healthz</code>. <code>paddy --version</code> prints the version.</p>
+<h2 id="pi">By hand (Raspberry Pi or Linux)</h2>
 <ol>
 <li>Copy the example settings and fill them in:
 <pre><code>sudo cp deploy/paddy.env.example /etc/paddy.env

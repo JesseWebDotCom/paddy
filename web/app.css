@@ -242,3 +242,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .pcode{font-size:140px;font-weight:800;letter-spacing:18px;margin:26px 0 8px;color:var(--acc);line-height:1}
 .pt .pcode{font-size:110px;letter-spacing:12px}
 .toast.info{background:var(--card2);color:var(--text)}
+
+/* ---------- brand ---------- */
+.brand{display:flex;align-items:center;gap:20px;margin-bottom:34px}
+.brand b{display:block;font-size:48px;line-height:1;letter-spacing:-1px}
+.brand span{display:block;font-size:28px;color:var(--dim);margin-top:6px}
+.pt .brand{justify-content:center}
+.ch{font-size:34px;font-weight:700;margin-bottom:6px}
+.foot{display:flex;align-items:center;gap:16px;margin-top:auto;color:var(--dim);font-size:28px}
+.pt .row.sv{flex-direction:column}
+.kv span:last-child{text-align:right;overflow-wrap:anywhere;margin-left:16px}
+.pt .row.sv{flex-wrap:nowrap}
