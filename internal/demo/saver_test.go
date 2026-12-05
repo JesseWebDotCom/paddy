@@ -52,3 +52,26 @@ console.log(JSON.stringify(out))`
 		t.Errorf("hops must stay on screen, last 30 to 60 s, and move at least 100 px (min %d, ok %v)", got.Min, got.Ok)
 	}
 }
+
+// The saver gate and the dialog timeouts: the same numbers as tab5/tests/test_core.c (test_saver).
+func TestDialogTimeoutsMatchTheTab5(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	script := `const S=require('./web/saver.js');
+console.log(JSON.stringify([S.saverBlocked(true,true),S.saverBlocked(true,false),S.saverBlocked(false,true),S.saverBlocked(false,false),
+S.dialogSecs('toast'),S.dialogSecs('alert'),S.dialogSecs('done'),S.dialogSecs('sheet'),S.dialogSecs('plate'),S.dialogLeft('plate',5000),
+S.dialogLeft('alert',0),S.dialogLeft('alert',1),S.dialogLeft('alert',40000),S.dialogLeft('alert',59001),S.dialogLeft('alert',60000),S.dialogLeft('alert',90000),
+S.dialogPct('sheet',0),S.dialogPct('sheet',15000),S.dialogPct('sheet',30000),S.dialogPct('plate',0)]))`
+	cmd := exec.Command(node, "-e", script)
+	cmd.Dir = "../.."
+	b, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `[true,false,false,false,6,60,60,30,0,-1,60,60,20,1,0,0,100,50,0,0]`
+	if g := strings.TrimSpace(string(b)); g != want {
+		t.Errorf("got %s, want %s", g, want)
+	}
+}

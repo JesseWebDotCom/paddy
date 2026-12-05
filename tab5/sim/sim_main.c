@@ -913,6 +913,74 @@ int main(int argc, char **argv) {
         with(x1, "home", "chip-end");
     }
 
+    /* ===== timed dialogs close themselves, and the saver starts over any dialog ===== */
+    {
+        paddy_ui_prefs_t bp = {.theme = 0, .anim = false, .tint = true, .sound = 1, .idle_min = 2, .volume = 2, .off_min = 10, .dim = 2};
+        paddy_ui_init(&cb, &bp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        paddy_ui_on_http(PADDY_NET_PEOPLE, 200, PEOPLE, strlen(PEOPLE));
+        const char *idle = strdup(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"job\"", "\"askAlerts\":true,\"printId\":\"1699999900\",\"job\""));
+        printf("  --- the alerts prompt closes by itself after 60 s\n");
+        lv_display_trigger_activity(NULL);
+        feed(idle);
+        advance(2000);
+        EXPECT(paddy_ui_dialog() == PADDY_DLG_ALERT);
+        advance(30000);
+        shot("timeout-alert-prompt");
+        EXPECT(paddy_ui_dialog() == PADDY_DLG_ALERT);
+        advance(32000);
+        EXPECT(paddy_ui_dialog() == PADDY_DLG_NONE);
+        printf("  --- a stop sheet closes after 30 s, a touch starts the count again\n");
+        paddy_ui_goto("home");
+        feed(PRINTING);
+        paddy_ui_open_sheet("stop");
+        advance(20000);
+        EXPECT(paddy_ui_dialog() == PADDY_DLG_SHEET);
+        shot("timeout-stop-sheet");
+        lv_display_trigger_activity(NULL); /* a touch */
+        advance(20000);
+        EXPECT(paddy_ui_dialog() == PADDY_DLG_SHEET);
+        advance(12000);
+        EXPECT(paddy_ui_dialog() == PADDY_DLG_NONE);
+        printf("  --- the done card is dismissed after 60 s\n");
+        const char *fin = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+        feed(fin);
+        paddy_ui_goto("home");
+        advance(2000);
+        EXPECT(paddy_ui_mode() == PADDY_MODE_DONE && paddy_ui_dialog() == PADDY_DLG_DONE);
+        advance(30000);
+        shot("timeout-done-card");
+        EXPECT(paddy_ui_mode() == PADDY_MODE_DONE);
+        advance(33000);
+        EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
+        printf("  --- the plate question never closes by itself, and the saver still starts over it\n");
+        feed(edit(idle, "\"askAlerts\":true", "\"askAlerts\":false"));
+        on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"}],\"awaitingClear\":true}");
+        lv_display_trigger_activity(NULL);
+        advance(100000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && paddy_ui_dialog() == PADDY_DLG_NONE);
+        advance(25000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
+        tap_down(600, 300);
+        tap_up();
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
+        printf("  --- a failed card and the offline screen do not hold the saver off\n");
+        paddy_ui_goto("awake");
+        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\""));
+        paddy_ui_goto("home");
+        lv_display_trigger_activity(NULL);
+        advance(125000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
+        paddy_ui_goto("awake");
+        paddy_ui_set_link(PADDY_LINK_DOWN);
+        lv_display_trigger_activity(NULL);
+        advance(125000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        paddy_ui_goto("awake");
+        on_http(PADDY_API_QUEUE, 200, "{\"items\":[],\"awaitingClear\":false}");
+    }
+
     /* ===== burn-in care: the saver stages, the roaming clock, and a touch that only wakes ===== */
     {
         paddy_ui_prefs_t bp = {.theme = 0, .anim = false, .tint = true, .sound = 1, .idle_min = 2, .volume = 2, .off_min = 10, .dim = 2};

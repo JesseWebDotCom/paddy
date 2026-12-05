@@ -159,6 +159,10 @@ static struct {
     uint32_t clean_until;           /* lv_tick_get() value when cleaning mode ends, 0 when off */
     bool saver_waking;
     bool saver_on;
+    lv_obj_t *to_l, *to_fill, *to_txt; /* the timeout indicator: a thin shrinking bar and "Closes in 20 s" */
+    paddy_dlg_t dlg_kind;          /* which timed dialog the indicator is for */
+    uint32_t dlg_since;            /* lv_tick_get() when that dialog opened */
+    uint32_t toast_since;
 } G;
 
 /* Each layer keeps its own button table, so rebuilding the page never overwrites what a sheet's buttons point to. */
@@ -247,6 +251,9 @@ static lv_obj_t *lab(lv_obj_t *p, const char *t, int px, lv_color_t c, int x, in
     lv_obj_t *l = lv_label_create(p);
     lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
     lv_label_set_text(l, t);
+#ifdef PADDY_TEXT_AUDIT /* host audit: every label under 26 px, with the screen it was drawn on (make EXTRA=-DPADDY_TEXT_AUDIT) */
+    if (px < 26 && t && t[0]) fprintf(stderr, "TEXT %d|scr %d sheet %d al %d|%s\n", px, G.screen, G.sheet, G.al.step, t);
+#endif
     lv_obj_set_style_text_font(l, F(px), 0);
     lv_obj_set_style_text_color(l, c, 0);
     lv_obj_set_style_text_align(l, al, 0);
@@ -301,6 +308,9 @@ static lv_obj_t *btn(lv_obj_t *p, int x, int y, int w, int h, const char *text, 
     if (text && text[0]) {
         lv_obj_t *l = lv_label_create(o);
         lv_label_set_text(l, text);
+#ifdef PADDY_TEXT_AUDIT
+        if (px < 26 && text && text[0]) fprintf(stderr, "TEXT %d|btn|%s\n", px, text);
+#endif
         lv_obj_set_style_text_font(l, F(px), 0);
         lv_obj_set_style_text_color(l, fg, 0);
         lv_obj_center(l);
@@ -522,7 +532,7 @@ static void top_home(lv_obj_t *p) {
     if (G.st.alert_count > 0) {
         char t[40];
         snprintf(t, sizeof t, LV_SYMBOL_WARNING "  %d %s", G.st.alert_count, G.st.alert_count > 1 ? "notices" : "notice");
-        lv_obj_t *nb = btn(p, 704, 24 + 4, 150, 80, t, 24, K_NORM, A_GO, S_NOTICES, 0);
+        lv_obj_t *nb = btn(p, 664, 24 + 4, 190, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
     }
     /* The chamber light: one tap toggles it; the bulb is lit when the light is on and an outline when off. */
@@ -769,7 +779,7 @@ static void build_home(lv_obj_t *r) {
             spinner_step(r, 364, midy + 18 + i * 62, st);
             lab(r, steps[i], 30, st ? P.text : P.dim, 364 + 42 + 18, midy + 18 + i * 62 + 5, 416, LV_TEXT_ALIGN_LEFT);
         }
-        fil_chip(r, 364, midy + 252, 46, 856 - 20 - 364);
+        fil_chip(r, 364, midy + 252, 46, 856 - 8 - 364);
     } else {
         ring(r, PADX, midy, paused ? P.warn : P.acc);
         lab(r, G.st.job[0] ? G.st.job : "Print", 56, P.text, 364, midy - 4, 470, LV_TEXT_ALIGN_LEFT);
@@ -777,7 +787,7 @@ static void build_home(lv_obj_t *r) {
         bound(lab(r, "", 30, P.dim, 368, midy + 156, 470, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 0);
         lv_obj_t *pill = box(r, 364, midy + 206, paused ? 150 : 170, 50, paused ? P.warn : P.acc, LV_RADIUS_CIRCLE);
         lab(pill, paused ? "Paused" : "Printing", 30, paused ? hx(0x241800) : hx(0xffffff), 0, 6, paused ? 150 : 170, LV_TEXT_ALIGN_CENTER);
-        fil_chip(r, 364 + (paused ? 150 : 170) + 14, midy + 203, 56, 856 - 20 - (364 + (paused ? 150 : 170) + 14));
+        fil_chip(r, 364 + (paused ? 150 : 170) + 14, midy + 203, 56, 856 - 8 - (364 + (paused ? 150 : 170) + 14));
     }
     lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, 280, 28, &G.cam_prev);
     lv_obj_add_flag(prev, LV_OBJ_FLAG_CLICKABLE);
@@ -1088,6 +1098,7 @@ static void build_controls(lv_obj_t *r) {
 }
 
 static void saver_wake_for_event(void);
+static void timeout_init(void);
 static void go(int s);
 static void build_alert(void);
 #include "paddy_features.inc"
@@ -1169,8 +1180,7 @@ static void build_display(lv_obj_t *r) {
         btn(d, 1192 - 28 - (3 - k) * 190 - (2 - k) * 12, 8, 190, 80, dn[k], 28, paddy_dim_clamp(G.pf.dim) == k + 1 ? K_SEL : K_NORM, A_DIM, k + 1, 0);
     half_toggle(r, PADX, 536, "Glow by status", G.pf.tint, 1);
     half_toggle(r, PADX + 602, 536, "Animations", G.pf.anim, 2);
-    lab(r, "The saver stops one picture staying lit for hours (an LCD can keep a faint ghost). A touch only wakes it.", 24, P.dim, PADX + 8, 642, 1180, LV_TEXT_ALIGN_LEFT);
-    lab(r, "While a print runs or an alert waits, the screen stays on the dim saver and never goes black.", 24, P.dim, PADX + 8, 676, 1180, LV_TEXT_ALIGN_LEFT);
+    lab(r, "A touch wakes the saver. During a print it stays dim and never goes black.", 26, P.dim, PADX + 8, 650, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
 /* [-] value [+] */
@@ -1234,7 +1244,7 @@ static void build_sounds(lv_obj_t *r) {
     tz_text(tz, sizeof tz, G.pf.tz_min);
     stepper(z, 1192 - 28 - 400, 6, 400, tz, A_TZ, 30, 0);
     lab(z, "Sets the clock and quiet hours", 26, P.dim, 250, 32, 480, LV_TEXT_ALIGN_LEFT);
-    lab(r, "Off is mute. Alerts: printer events. All taps: every button. Quiet hours: error tones only.", 24, P.dim, PADX + 8, y + 108, 1180, LV_TEXT_ALIGN_LEFT);
+    lab(r, "Alerts = printer events. All taps = every button. Quiet hours = errors only.", 26, P.dim, PADX + 8, y + 108, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- Move and extrude ---------- */
@@ -2069,7 +2079,7 @@ static void toast_init(void) {
     G.toast_txt = lab(G.toast_l, "", 30, hx(0xffffff), 32, 14, 1036, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_height(G.toast_txt, 76);
     lv_label_set_long_mode(G.toast_txt, LV_LABEL_LONG_MODE_WRAP);
-    G.toast_timer = lv_timer_create(toast_hide, 5000, NULL);
+    G.toast_timer = lv_timer_create(toast_hide, paddy_dialog_timeout_s(PADDY_DLG_TOAST) * 1000, NULL);
     lv_timer_pause(G.toast_timer);
 }
 
@@ -2260,6 +2270,59 @@ static bool saver_keep_dim(void) {
     return busy() || G.st.alert_count > 0 || m == PADDY_MODE_FAILED || m == PADDY_MODE_RUNOUT || m == PADDY_MODE_LOWFIL;
 }
 
+static void alert_action(int v, int k);
+static void act(int a, int v, int k);
+
+/* Which timed dialog is up, if any (the plate question, a failed card and a runout need a person: never timed). */
+static paddy_dlg_t dialog_now(void) {
+    if (G.toast_l && !lv_obj_has_flag(G.toast_l, LV_OBJ_FLAG_HIDDEN)) return PADDY_DLG_TOAST;
+    if (G.al.step != PADDY_AL_CLOSED && G.al.pending == PADDY_AL_OP_NONE) return PADDY_DLG_ALERT;
+    if (G.sheet == SH_STOP || G.sheet == SH_CONFIRM) return PADDY_DLG_SHEET;
+    if (G.show == PADDY_SHOW_NORMAL && G.screen == S_HOME && G.v.mode == PADDY_MODE_DONE && G.sheet == SH_NONE) return PADDY_DLG_DONE;
+    return PADDY_DLG_NONE;
+}
+
+static void timeout_init(void) {
+    G.to_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
+    lv_obj_remove_flag(G.to_l, LV_OBJ_FLAG_CLICKABLE);
+    /* a strip along the bottom edge: the fill shrinks, the words say how many seconds are left */
+    lv_obj_t *track = box(G.to_l, 0, PADDY_H - 28, PADDY_W, 28, hx(0x1a1c20), 0);
+    G.to_fill = box(track, 0, 0, PADDY_W, 28, hx(0x8a6314), 0);
+    G.to_txt = lab(track, "", 22, hx(0xffffff), 0, 1, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    lv_obj_add_flag(G.to_l, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* Once a second: close the timed dialog that has been quiet too long, and draw how long it has left. */
+static void timeout_tick(void) {
+    paddy_dlg_t k = G.idle.saver ? PADDY_DLG_NONE : dialog_now();
+    if (k != G.dlg_kind) {
+        G.dlg_kind = k;
+        G.dlg_since = lv_tick_get();
+    }
+    if (k == PADDY_DLG_NONE || paddy_dialog_timeout_s(k) <= 0) {
+        if (G.to_l) lv_obj_add_flag(G.to_l, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    uint32_t since = lv_tick_get() - (k == PADDY_DLG_TOAST ? G.toast_since : G.dlg_since);
+    uint32_t quiet = k == PADDY_DLG_TOAST ? since : (since < lv_display_get_inactive_time(NULL) ? since : lv_display_get_inactive_time(NULL));
+    int left = paddy_dialog_left_s(k, quiet);
+    if (left <= 0) {
+        if (G.to_l) lv_obj_add_flag(G.to_l, LV_OBJ_FLAG_HIDDEN);
+        G.dlg_kind = PADDY_DLG_NONE;
+        if (k == PADDY_DLG_ALERT) alert_action(AL_NO, 0);
+        else if (k == PADDY_DLG_SHEET) act(A_CLOSE, 0, 0);
+        else if (k == PADDY_DLG_DONE) act(A_DONE, 0, 0);
+        return; /* a toast hides itself on its own timer */
+    }
+    if (!G.to_l) return;
+    char t[40];
+    snprintf(t, sizeof t, "Closes in %d s", left);
+    lv_label_set_text(G.to_txt, t);
+    lv_obj_set_width(G.to_fill, PADDY_W * paddy_dialog_pct(k, quiet) / 100);
+    lv_obj_remove_flag(G.to_l, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(G.to_l);
+}
+
 /* One second: the cleaning countdown, the roaming clock, and the saver stages. */
 static void tick_cb(lv_timer_t *t) {
     (void)t;
@@ -2274,7 +2337,8 @@ static void tick_cb(lv_timer_t *t) {
         return;
     }
     feat_tick();
-    bool blocked = G.show != PADDY_SHOW_NORMAL || G.setup || G.screen == S_CAMERA || G.sheet != SH_NONE || G.al.step != PADDY_AL_CLOSED || G.photo_open;
+    timeout_tick();
+    bool blocked = paddy_saver_blocked(G.screen == S_CAMERA, busy()); /* a dialog, a done card or offline never hold the saver off */
     int stage = (int)paddy_idle_stage(G.pf.idle_min, G.pf.off_min, lv_display_get_inactive_time(NULL), blocked && !G.idle.saver, saver_keep_dim());
     if (G.idle.saver) {
         if (stage == PADDY_SCREEN_FULL) stage = PADDY_SCREEN_DIM; /* only a touch ends the saver */
@@ -2299,6 +2363,7 @@ static void saver_wake_for_event(void) {
     lv_display_trigger_activity(NULL); /* the idle time starts again from now */
 }
 
+int paddy_ui_dialog(void) { return (int)dialog_now(); }
 int paddy_ui_stage(void) { return G.saver_stage; }
 int paddy_ui_screen(void) { return G.screen; }
 void paddy_ui_saver_pos(int *x, int *y) {
@@ -2393,7 +2458,7 @@ static void build_alert(void) {
         } else {
             btn(c, 40, 380, 250, 80, "Every print", 30, a->always ? K_SEL : K_NORM, A_AL, AL_ALWAYS, 0);
             btn(c, 304, 380, 250, 80, "Early alerts", 30, a->milestones ? K_SEL : K_NORM, A_AL, AL_MILE, 0);
-            lab(c, "Early alerts: first layer and almost done.", 24, P.dim, 40, 470, 540, LV_TEXT_ALIGN_LEFT);
+            lab(c, "Early alerts: first layer and almost done.", 26, P.dim, 40, 470, 1100, LV_TEXT_ALIGN_LEFT);
         }
         btn(c, 40, 672 - 36 - 92, 200, 92, "Back", 34, K_NORM, A_AL, AL_BACK, 0);
         lv_obj_t *go = btn(c, 262, 672 - 36 - 92, 300, 92, nw ? "Create" : "Alert me", 34, K_PRI, A_AL, AL_GO, 0);
@@ -3065,6 +3130,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     alert_init();
     photo_init();
     toast_init();
+    timeout_init();
     G.full_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_HIDDEN);
@@ -3160,6 +3226,7 @@ void paddy_ui_notice(const char *msg, bool bad) {
     lv_obj_move_foreground(G.toast_l);
     lv_timer_reset(G.toast_timer);
     lv_timer_resume(G.toast_timer);
+    G.toast_since = lv_tick_get();
 }
 
 void paddy_ui_on_http(int what, int status, const char *body, size_t len) {

@@ -716,6 +716,21 @@ static void test_saver(void) {
     CHECK(paddy_idle_stage(2, 10, 99999999, false, true) == PADDY_SCREEN_DIM);
     /* the camera, a sheet and so on keep it full */
     CHECK(paddy_idle_stage(2, 10, 99999999, true, false) == PADDY_SCREEN_FULL);
+    /* only the live camera while a print runs holds the saver off: a dialog, a done card or offline never do */
+    CHECK(paddy_saver_blocked(true, true) && !paddy_saver_blocked(true, false) && !paddy_saver_blocked(false, true) && !paddy_saver_blocked(false, false));
+    CHECK(paddy_idle_stage(5, 30, 300000, paddy_saver_blocked(false, false), false) == PADDY_SCREEN_DIM);
+    CHECK(paddy_idle_stage(5, 30, 299999, paddy_saver_blocked(false, false), false) == PADDY_SCREEN_FULL);
+    /* an unanswered alert or a running print stays dim, never off, however long */
+    CHECK(paddy_idle_stage(5, 10, 300000 + 99999999, false, true) == PADDY_SCREEN_DIM);
+    /* timed dialogs: toast 6 s, alert prompt 60 s, done card 60 s, sheet 30 s; the rest never */
+    CHECK(paddy_dialog_timeout_s(PADDY_DLG_TOAST) == 6 && paddy_dialog_timeout_s(PADDY_DLG_ALERT) == 60);
+    CHECK(paddy_dialog_timeout_s(PADDY_DLG_DONE) == 60 && paddy_dialog_timeout_s(PADDY_DLG_SHEET) == 30);
+    CHECK(paddy_dialog_timeout_s(PADDY_DLG_NONE) == 0 && paddy_dialog_left_s(PADDY_DLG_NONE, 5000) == -1);
+    CHECK(paddy_dialog_left_s(PADDY_DLG_ALERT, 0) == 60 && paddy_dialog_left_s(PADDY_DLG_ALERT, 1) == 60);
+    CHECK(paddy_dialog_left_s(PADDY_DLG_ALERT, 40000) == 20 && paddy_dialog_left_s(PADDY_DLG_ALERT, 59001) == 1);
+    CHECK(paddy_dialog_left_s(PADDY_DLG_ALERT, 60000) == 0 && paddy_dialog_left_s(PADDY_DLG_ALERT, 90000) == 0);
+    CHECK(paddy_dialog_pct(PADDY_DLG_SHEET, 0) == 100 && paddy_dialog_pct(PADDY_DLG_SHEET, 15000) == 50 && paddy_dialog_pct(PADDY_DLG_SHEET, 30000) == 0);
+    CHECK(paddy_dialog_pct(PADDY_DLG_NONE, 0) == 0);
     /* the roaming clock: the same spots as web/saver.js */
     static const struct { uint32_t n; int x, y; uint32_t ms; } V[] = {
         {0, 106, 94, 34317}, {1, 421, 260, 38370}, {2, 515, 69, 30548}, {3, 149, 268, 40510},

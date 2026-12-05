@@ -83,6 +83,9 @@ static lv_obj_t *label(lv_obj_t *p, const char *t, int px, lv_color_t c, int x, 
     lv_obj_t *l = lv_label_create(p);
     lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
     lv_label_set_text(l, t);
+#ifdef PADDY_TEXT_AUDIT
+    if (px < 26 && t && t[0]) fprintf(stderr, "TEXT %d|help|%s\n", px, t);
+#endif
     lv_obj_set_style_text_font(l, font(px), 0);
     lv_obj_set_style_text_color(l, c, 0);
     lv_obj_set_style_text_align(l, al, 0);
@@ -111,6 +114,9 @@ static lv_obj_t *button(lv_obj_t *p, int x, int y, int w, int h, const char *tex
     if (text && text[0]) {
         lv_obj_t *l = lv_label_create(o);
         lv_label_set_text(l, text);
+#ifdef PADDY_TEXT_AUDIT
+        if (px < 26 && text && text[0]) fprintf(stderr, "TEXT %d|help-btn|%s\n", px, text);
+#endif
         lv_obj_set_style_text_font(l, font(px), 0);
         lv_obj_set_style_text_color(l, kind == 1 ? lv_color_hex(0xffffff) : c->text, 0);
         lv_obj_center(l);

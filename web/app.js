@@ -118,7 +118,7 @@ function sync(d){
  render();
 }
 let toastT;
-function toast(t,info){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';$('#wrap').appendChild(e)}e.className='toast'+(info?' info':'');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,4000)}
+function toast(t,info){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';$('#wrap').appendChild(e)}e.className='toast'+(info?' info':'');e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,dialogSecs('toast')*1000)}
 /* ---------- tones (Web Audio, no files) ---------- */
 let AC=null;
 function audio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}return AC}
@@ -305,9 +305,28 @@ function hopSaver(){
  const b=document.querySelector('.sblk');
  if(b){b.style.opacity=0;const x=S.sx,y=S.sy;setTimeout(()=>{if(S.sstage!=='dim')return;b.style.left=x+'px';b.style.top=y+'px';b.style.opacity=1},450)}
 }
+// Timed dialogs close themselves after a quiet spell and show a thin bar with the seconds left.
+// The plate question, a failed card and a runout never close by themselves.
+function dialogNow(){
+ if(S.sheet==='alerts'&&S.al)return 'alert';
+ if(S.sheet==='stop'||S.sheet==='confirm')return 'sheet';
+ if(!S.sheet&&S.screen==='home'&&S.mode==='done')return 'done';
+ return '';
+}
+let dlgKind='',dlgAt=0;
+function dialogTick(){
+ let k=S.saver?'':dialogNow();
+ if(k!==dlgKind){dlgKind=k;dlgAt=Date.now()}
+ let el=document.getElementById('dlgto');
+ if(!k){if(el)el.style.display='none';return}
+ const now=Date.now(),quiet=Math.min(now-dlgAt,now-S.lastTouch),left=dialogLeft(k,quiet);
+ if(left<=0){dlgKind='';if(el)el.style.display='none';if(k==='alert')alAct(S.al&&S.al.intent==='print'?'no':'cancel').then(render);else if(k==='sheet')act('close');else act('done');return}
+ if(!el){el=document.createElement('div');el.id='dlgto';el.className='dlgto';el.innerHTML='<span></span><i><b></b></i>';document.body.appendChild(el)}
+ el.style.display='';el.firstChild.textContent='Closes in '+left+' s';el.querySelector('b').style.width=dialogPct(k,quiet)+'%'}
 function screenTick(){
  if(!S.authed||S.clean>Date.now())return;
- const blocked=!S.saver&&(S.screen==='camera'||!!S.sheet);
+ dialogTick();
+ const blocked=!S.saver&&saverBlocked(S.screen==='camera',busy()); // a dialog, a done card or offline never hold the saver off
  let st=stageFor(S.idleMin,S.offMin,Date.now()-S.lastTouch,blocked,keepDim());
  if(S.saver&&st==='full')st='dim'; // only a touch ends the saver
  setStage(st);
@@ -333,7 +352,7 @@ function library(){
  let body;const gp=pgOf('pf',S.pf?S.pf.length:0,PT?9:4),gl=pgOf('lib',S.lib?S.lib.length:0,PT?8:6);
  if(S.libTab==='library'){
   const l=S.lib;
-  if(!l)body='<div class="lbl">Loading...</div>';else if(!l.length)body=gEmpty();else body=`<div class="pgrid">${l.slice(gl.from,gl.to).map(f=>{const p=f.plates&&f.plates[0];return `<button class="ph file" data-act="openfile" data-v="${esc(f.name)}">${p?thumb(f.name,p.index):`<span class="nopic">${ic('file',56)}<small>Not sliced. Export a .gcode.3mf file from Bambu Studio.</small></span>`}<span class="cap"><b>${esc(f.name.replace(/\.gcode\.3mf$|\.3mf$/i,''))}</b><small>${f.error?'Not sliced':p?durStr(adjSecs(p.seconds))+' · '+Math.round(p.grams)+' g'+(f.plates.length>1?' · '+f.plates.length+' plates':''):''}</small></span></button>`}).join('')||empty('No files yet. Tap Upload and choose a .gcode.3mf file from Bambu Studio.')}</div>`;
+  if(!l)body='<div class="lbl">Loading...</div>';else if(!l.length)body=gEmpty();else body=`<div class="pgrid">${l.slice(gl.from,gl.to).map(f=>{const p=f.plates&&f.plates[0];return `<button class="ph file" data-act="openfile" data-v="${esc(f.name)}">${p?thumb(f.name,p.index):`<span class="nopic">${ic('file',56)}<small>Not sliced. Export it as .gcode.3mf.</small></span>`}<span class="cap"><b>${esc(f.name.replace(/\.gcode\.3mf$|\.3mf$/i,''))}</b><small>${f.error?'Not sliced':p?durStr(adjSecs(p.seconds))+' · '+Math.round(p.grams)+' g'+(f.plates.length>1?' · '+f.plates.length+' plates':''):''}</small></span></button>`}).join('')||empty('No files yet. Tap Upload and choose a .gcode.3mf file from Bambu Studio.')}</div>`;
  }else{
   const l=S.pf;
   body=!l?'<div class="lbl">Loading...</div>':!l.length?gEmpty():`<div class="list" style="gap:12px">${l.slice(gp.from,gp.to).map(f=>`<div class="li" style="height:auto;min-height:84px;padding:10px 26px;gap:16px"><div class="grow" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</b><div class="lbl">${Math.round(f.size/1048576*10)/10} MB</div></div><button class="btn sm pri" data-act="pfstart" data-v="${esc(f.path)}">Print</button></div>`).join('')||`<div class="lbl">${esc(S.pfErr||'No .3mf files on the printer.')}</div>`}</div>`;
@@ -352,7 +371,7 @@ function queueScr(){
  const q=S.queue;if(!q)return `<div class="scr">${sub('Queue')}<div class="lbl">Loading...</div></div>`;
  const gq=pgOf('q',q.items.length,PT?8:4);
  const rows=q.items.slice(gq.from,gq.to).map(it=>`<div class="li" style="height:auto;min-height:88px;padding:10px 26px;gap:14px"><div class="grow" style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.req.name.replace(/\.gcode\.3mf$|\.3mf$/i,''))}</b><div class="lbl">${it.startAt?'Starts '+new Date(it.startAt*1000).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit',hour12:!S.clock24}):'Waiting'}${it.addedBy?' · '+esc(it.addedBy):''}</div></div><button class="btn sm pri" data-act="qstart" data-v="${it.id}">Start</button><button class="btn sm" data-act="qremove" data-v="${it.id}">${ic('x',30)}</button></div>`).join('');
- return `<div class="scr" style="gap:12px">${sub('Queue',pager(gq,'q'))}<div class="list" style="gap:12px">${rows||empty('Nothing waiting. Open a file in the library and tap Queue.')}</div><div class="lbl">Paddy never starts a queued print by itself. After a print ends it asks you to confirm the plate is clear.</div></div>`}
+ return `<div class="scr" style="gap:12px">${sub('Queue',pager(gq,'q'))}<div class="list" style="gap:12px">${rows||empty('Nothing waiting. Open a file in the library and tap Queue.')}</div><div class="lbl">Nothing starts by itself. Paddy asks if the plate is clear.</div></div>`}
 function costsScr(){
  const c=S.cfg;
  const stp=(label,val,k,d,fmtv)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span><div class="seg"><button class="btn sm" data-act="cfg" data-k="${k}" data-v="${-d}">${ic('minus',32)}</button><b class="hrs">${fmtv(val)}</b><button class="btn sm" data-act="cfg" data-k="${k}" data-v="${d}">${ic('plus',32)}</button></div></div></div>`;
@@ -388,7 +407,7 @@ const seg=(act,cur,opts)=>`<div class="seg">${opts.map(o=>`<button class="btn sm
 const card=(label,ctl,note)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">${label}</span>${ctl}</div>${note?`<div class="lbl" style="margin-top:10px">${note}</div>`:''}</div>`;
 const tog=(act,on)=>`<button class="tg ${on?'on':''}" data-act="${act}"></button>`;
 function display(){const half=(label,ctl)=>`<div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span>${ctl}</div></div>`;
- return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Following this device. Using ${eff()} now.`:'')}${card('Screen saver after',seg('idle',S.idleMin,[[0,'Off'],[2,'2 min'],[5,'5 min'],[10,'10 min']]))}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">The saver stops one picture staying lit for hours (an LCD can keep a faint ghost). A touch only wakes it. While a print runs or an alert waits, the screen stays on the dim saver and never goes black.</div></div>`}
+ return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Following this device. Using ${eff()} now.`:'')}${card('Screen saver after',seg('idle',S.idleMin,[[0,'Off'],[2,'2 min'],[5,'5 min'],[10,'10 min']]))}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
 function sounds(){const q=S.quiet,pad=h=>String(h).padStart(2,'0')+':00';
  const step=(k,l)=>`<span style="font-size:30px">${l}</span><div class="seg"><button class="btn sm" data-act="qh" data-k="${k}" data-v="-1">${ic('minus',34)}</button><b class="hrs">${pad(q[k])}</b><button class="btn sm" data-act="qh" data-k="${k}" data-v="1">${ic('plus',34)}</button></div>`;
  const quiet=`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Quiet hours</span>${tog('quiet',q.on)}</div>${q.on?`<div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From')}${step('to','To')}</div><div class="lbl" style="margin-top:8px">Only error tones play in this window.</div>`:''}</div>`;
@@ -432,7 +451,7 @@ function sheet(){
  return ''}
 function startSheets(s){
  if(s==='startconfirm'&&S.startc){const c=S.startc,r=c.res||{problems:[],warnings:[]},nm=esc(c.name.replace(/\.gcode\.3mf$|\.3mf$/i,''));
-  return `<div class="ovl"><div class="sheet wide"><h3>${ic('print',44)} Start ${nm}?</h3><p>Make sure the plate is clear.</p>${ckSheetBody(c)}${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}<p class="dim" style="font-size:26px;margin-top:12px">Starting prints from Paddy is new and not yet tested on real printers. Watch the first layer.</p><div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="startgo" ${(r.problems.length&&!(r.canOverride&&c.override))||c.busy?'disabled':''}>${c.busy?'Sending...':(r.warnings.length||r.problems.length)?'Start anyway':'Start print'}</button></div></div></div>`}
+  return `<div class="ovl"><div class="sheet wide"><h3>${ic('print',44)} Start ${nm}?</h3><p>Make sure the plate is clear.</p>${ckSheetBody(c)}${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}<p class="dim" style="font-size:26px;margin-top:12px">New and untested on real printers. Watch the first layer.</p><div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="startgo" ${(r.problems.length&&!(r.canOverride&&c.override))||c.busy?'disabled':''}>${c.busy?'Sending...':(r.warnings.length||r.problems.length)?'Start anyway':'Start print'}</button></div></div></div>`}
  if(s==='sched'&&S.sch){const c=S.sch,pad=n=>String(n).padStart(2,'0'),when=nextAt(c.h,c.m);
   const step=(k,l,v)=>`<div class="seg"><button class="btn sm" data-act="schstep" data-k="${k}" data-v="-1">${ic('minus',32)}</button><b class="hrs" style="min-width:90px">${pad(v)}</b><button class="btn sm" data-act="schstep" data-k="${k}" data-v="1">${ic('plus',32)}</button></div>`;
   return `<div class="ovl"><div class="sheet wide"><h3>${ic('clock2',44)} Schedule</h3><div class="seg" style="gap:12px;margin:6px 0 12px"><button class="btn sm ${c.mode==='finish'?'sel':''}" data-act="schmode" data-v="finish">Finish by</button><button class="btn sm ${c.mode==='start'?'sel':''}" data-act="schmode" data-v="start">Start at</button></div><div class="row" style="gap:16px;flex-wrap:nowrap;align-items:center;justify-content:center">${step('h','h',c.h)}<b style="font-size:44px">:</b>${step('m','m',c.m)}</div><p class="dim" style="font-size:28px;margin-top:10px;text-align:center">${c.mode==='finish'?'Done by':'Starts'} ${new Date(when).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit',hour12:!S.clock24})}${c.mode==='finish'&&c.secs?` · starts about ${new Date(when-c.secs*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:!S.clock24})}`:''}</p><button class="btn sm ${c.clear?'sel':''}" style="margin-top:10px" data-act="schclear">The plate is clear and I want it to start by itself</button>${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}<div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="schgo" ${c.clear?'':'disabled'}>Schedule</button></div></div></div>`}

@@ -335,6 +335,20 @@ int paddy_dim_pct(int level);
 /* Which stage the screen should be in. blocked (camera, a sheet, a sign-in or an offline screen) means FULL. keep_dim (a
  * print is running or an alert is waiting) means the screen never goes past DIM, though the clock still roams. */
 paddy_screen_t paddy_idle_stage(int idle_min, int off_min, uint32_t inactive_ms, bool blocked, bool keep_dim);
+/* The saver starts after the idle delay in every state: a dialog up, a done or failed card, the offline screen, the
+ * alert prompt. Only the live camera while a print runs holds it off (a person is watching the print). */
+bool paddy_saver_blocked(bool camera_open, bool print_running);
+
+/* ---------- timed dialogs ----------
+ * A dialog that does not need an answer closes itself after a quiet spell, and shows a thin shrinking bar. The spell
+ * counts from the dialog opening or the last touch, whichever is later (the caller passes that as quiet_ms).
+ * Toast 6 s, the "Want alerts?" prompt 60 s, the done card 60 s, a stop or confirm sheet 30 s. The plate-clear
+ * question, a failed card and a runout need an answer or a person, so they never time out (the saver may still dim
+ * over them and a touch wakes it). web/saver.js has the same table. */
+typedef enum { PADDY_DLG_NONE, PADDY_DLG_TOAST, PADDY_DLG_ALERT, PADDY_DLG_DONE, PADDY_DLG_SHEET } paddy_dlg_t;
+int paddy_dialog_timeout_s(paddy_dlg_t kind);               /* 0 = never closes by itself */
+int paddy_dialog_left_s(paddy_dlg_t kind, uint32_t quiet_ms); /* whole seconds left, rounded up; -1 if it never closes */
+int paddy_dialog_pct(paddy_dlg_t kind, uint32_t quiet_ms);   /* 100 down to 0, for the bar; 0 if it never closes */
 /* Where the roaming block (box_w by box_h) goes on hop number n (0, 1, 2, ...): always fully on the screen with a
  * margin, two hops in a row are in different halves of the screen, so far apart. Same numbers in web/saver.js. */
 void paddy_saver_spot(uint32_t n, int box_w, int box_h, int scr_w, int scr_h, int *x, int *y);

@@ -1120,6 +1120,34 @@ paddy_screen_t paddy_idle_stage(int idle_min, int off_min, uint32_t inactive_ms,
     return PADDY_SCREEN_DIM;
 }
 
+bool paddy_saver_blocked(bool camera_open, bool print_running) { return camera_open && print_running; }
+
+int paddy_dialog_timeout_s(paddy_dlg_t k) {
+    switch (k) {
+    case PADDY_DLG_TOAST: return 6;
+    case PADDY_DLG_ALERT: return 60;
+    case PADDY_DLG_DONE: return 60;
+    case PADDY_DLG_SHEET: return 30;
+    default: return 0;
+    }
+}
+
+int paddy_dialog_left_s(paddy_dlg_t k, uint32_t quiet_ms) {
+    int t = paddy_dialog_timeout_s(k);
+    if (t <= 0) return -1;
+    uint32_t total = (uint32_t)t * 1000u;
+    if (quiet_ms >= total) return 0;
+    return (int)((total - quiet_ms + 999u) / 1000u);
+}
+
+int paddy_dialog_pct(paddy_dlg_t k, uint32_t quiet_ms) {
+    int t = paddy_dialog_timeout_s(k);
+    if (t <= 0) return 0;
+    uint32_t total = (uint32_t)t * 1000u;
+    if (quiet_ms >= total) return 0;
+    return (int)((total - quiet_ms) * 100u / total);
+}
+
 /* A small integer hash (the same two multipliers and shifts as web/saver.js). */
 static uint32_t mix32(uint32_t v) {
     v *= 2654435761u;

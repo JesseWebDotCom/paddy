@@ -145,7 +145,7 @@ static void feat_build_network(lv_obj_t *r) {
     int y = 128 + 5 * 62 + 28 + 24;
     btn(r, PADX, y, 584, 90, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);
     btn(r, PADX + 608, y, 584, 90, "Sign out this screen", 30, K_DNG, A_ASK, C_SIGNOUT, 0);
-    lab(r, "Paddy is unofficial and is not affiliated with or endorsed by Bambu Lab.", 24, P.dim, PADX + 8, y + 112, 1180, LV_TEXT_ALIGN_LEFT);
+    lab(r, "Unofficial. Not endorsed by Bambu Lab.", 26, P.dim, PADX + 8, y + 112, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- costs and timelapse ---------- */
@@ -176,7 +176,7 @@ static void feat_build_costs(lv_obj_t *r) {
     lv_obj_t *tl = f_row(r, 524, 92);
     lab(tl, "Record timelapses", 32, P.text, 28, 28, 600, LV_TEXT_ALIGN_LEFT);
     btn(tl, 1192 - 28 - 240, 6, 240, 80, c->timelapse ? "On" : "Off", 32, c->timelapse ? K_SEL : K_NORM, A_F, F_COSTS_TL, 0);
-    labw(r, "Prices show on each file in the library. Timelapse takes one picture a layer and keeps the last five prints.", 24, P.dim, PADX + 8, 630, 1180);
+    labw(r, "Prices show on each file in the library.", 26, P.dim, PADX + 8, 630, 1180);
 }
 
 /* ---------- queue ---------- */
@@ -210,7 +210,7 @@ static void feat_build_queue(lv_obj_t *r) {
         cbtn(c, 1192 - 26 - 190 - 12 - 96, 8, 190, 80, "Start", 32, K_PRI, A_F, F_QSTART, from + i);
         cbtn(c, 1192 - 26 - 96, 8, 96, 80, LV_SYMBOL_CLOSE, 30, K_NORM, A_F, F_QREMOVE, from + i);
     }
-    labw(r, "Paddy never starts a queued print by itself. After a print ends it asks you to confirm the plate is clear.", 24, P.dim, PADX + 8, 128 + Q_PER * 108 + 8, 1180);
+    labw(r, "Nothing starts by itself. Paddy asks if the plate is clear.", 26, P.dim, PADX + 8, 128 + Q_PER * 108 + 8, 1180);
 }
 
 /* ---------- library ---------- */
@@ -259,7 +259,7 @@ static void feat_build_library(lv_obj_t *r) {
             lab(b, nm, 32, P.text, 22, 24, w - 44, LV_TEXT_ALIGN_LEFT);
             lab(b, ln, 26, f->error[0] ? P.warn : P.dim, 22, 76, w - 44, LV_TEXT_ALIGN_LEFT);
             if (f->plate_count > 0) f_dots(b, &f->plates[0], 22, 128);
-            else lab(b, "Export a .gcode.3mf file from Bambu Studio.", 22, P.dim, 22, 120, w - 44, LV_TEXT_ALIGN_LEFT);
+            else lab(b, "Export it as .gcode.3mf.", 26, P.dim, 22, 120, w - 44, LV_TEXT_ALIGN_LEFT);
         }
     } else {
         f_page_clamp(PK_PF, FT.pf_n, PF_PER);
@@ -421,7 +421,7 @@ static void feat_build_timelapse(lv_obj_t *r) {
         lab(c, sub, 26, P.dim, 26, 56, 500, LV_TEXT_ALIGN_LEFT);
         cbtn(c, 1192 - 26 - 190, 8, 190, 80, "Delete", 30, K_DNG, A_F, F_TLDEL, from + i);
     }
-    lab(r, "Play them in the web app: the Tab5 shows the list and can delete a recording.", 24, P.dim, PADX + 8, 128 + TL_PER * 108 + 8, 1180, LV_TEXT_ALIGN_LEFT);
+    lab(r, "Play recordings in the web app.", 26, P.dim, PADX + 8, 128 + TL_PER * 108 + 8, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- signed-in screens ---------- */
@@ -439,9 +439,9 @@ static void feat_build_devices(lv_obj_t *r) {
         lv_obj_set_style_bg_color(c, P.warnbg, 0);
         char t[80], s[80];
         snprintf(t, sizeof t, "%s wants to join", p->name);
-        snprintf(s, sizeof s, "Code %s  |  from %s", p->code, p->ip);
+        snprintf(s, sizeof s, "Code %s from %s", p->code, p->ip);
         lab(c, t, 30, P.text, 24, 8, 460, LV_TEXT_ALIGN_LEFT);
-        lab(c, s, 24, P.dim, 24, 52, 460, LV_TEXT_ALIGN_LEFT);
+        lab(c, s, 26, P.dim, 24, 50, 460, LV_TEXT_ALIGN_LEFT);
         cbtn(c, 500, 6, 150, 80, "Deny", 28, K_NORM, A_F, F_DENY, i);
         cbtn(c, 664, 6, 220, 80, "View only", 28, K_NORM, A_F, F_APPROVE_VIEW, i);
         cbtn(c, 898, 6, 270, 80, "Approve", 30, K_PRI, A_F, F_APPROVE, i);
@@ -452,10 +452,10 @@ static void feat_build_devices(lv_obj_t *r) {
         lv_obj_t *c = f_row(r, y, 92);
         char s[80], ago[32];
         f_ago(ago, sizeof ago, d->last_seen);
-        snprintf(s, sizeof s, "%sLast used %s", d->view ? "View only | " : "", ago);
+        snprintf(s, sizeof s, "%sLast used %s", d->view ? "View only, " : "", ago);
         lab(c, d->name, 30, P.text, 24, 8, 480, LV_TEXT_ALIGN_LEFT);
-        if (d->current) lab(c, "This screen", 24, P.acc, 280, 12, 200, LV_TEXT_ALIGN_LEFT);
-        lab(c, s, 24, P.dim, 24, 52, 520, LV_TEXT_ALIGN_LEFT);
+        if (d->current) lab(c, "This screen", 26, P.acc, 280, 10, 220, LV_TEXT_ALIGN_LEFT);
+        lab(c, s, 26, P.dim, 24, 50, 560, LV_TEXT_ALIGN_LEFT);
         if (!d->current && !G.view) cbtn(c, 600, 6, 270, 80, d->view ? "Give control" : "View only", 28, K_NORM, A_F, F_ROLE, i);
         cbtn(c, 884, 6, 284, 80, d->current ? "Sign out" : "Remove", 28, d->current ? K_NORM : K_DNG, A_F, F_DEVDEL, i);
     }
@@ -477,9 +477,9 @@ static void feat_build_people(lv_obj_t *r) {
         const paddy_person_t *p = &G.people[from + i];
         lv_obj_t *c = f_row(r, 128 + i * 100, 92);
         char s[60];
-        snprintf(s, sizeof s, "%s%s", p->methods ? "Phone alerts on" : "No phone alerts yet", p->always ? " | every print" : "");
+        snprintf(s, sizeof s, "%s%s", p->methods ? "Phone alerts on" : "No phone alerts", p->always ? ", every print" : "");
         lab(c, p->name, 32, P.text, 24, 8, 560, LV_TEXT_ALIGN_LEFT);
-        lab(c, s, 24, P.dim, 24, 54, 560, LV_TEXT_ALIGN_LEFT);
+        lab(c, s, 26, P.dim, 24, 52, 560, LV_TEXT_ALIGN_LEFT);
         btn(c, 640, 6, 230, 80, "Send test", 28, K_NORM, A_F, F_PTEST, from + i);
         btn(c, 888, 6, 280, 80, "Remove", 28, K_DNG, A_F, F_PREMOVE, from + i);
     }
@@ -505,7 +505,7 @@ static void f_start_sheet(lv_obj_t *c) {
     if (FT.chk_state == 3) { l = labw(c, "Could not check the print. Check the server and try again.", 26, P.err, 48, y, 864); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
     if (y < 290) y = 290;
     if (y < 360) { /* a short list: the reminder fits; a long one drops it to make room */
-        l = labw(c, "Starting prints from Paddy is new and not yet tested on real printers. Watch the first layer.", 22, P.dim, 48, y, 864);
+        l = labw(c, "New and untested on real printers. Watch the first layer.", 26, P.dim, 48, y, 864);
         lv_obj_update_layout(l);
         y += lv_obj_get_height(l) + 10;
     }
@@ -598,11 +598,11 @@ static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw) {
     if (c.low) lv_obj_set_style_bg_color(b, P.errbg, 0);
     else if (c.short_) lv_obj_set_style_bg_color(b, P.warnbg, 0);
     lv_color_t tc = c.low ? P.err : c.short_ ? P.warn : P.text, dc = c.low ? P.err : c.short_ ? P.warn : P.dim;
-    int cx = 14;
+    int cx = 12;
     if (alarm) {
-        lv_obj_t *w = lab(b, LV_SYMBOL_WARNING, 24, tc, cx, (h - 30) / 2, 0, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *w = lab(b, LV_SYMBOL_WARNING, 26, tc, cx, (h - 32) / 2, 0, LV_TEXT_ALIGN_LEFT);
         lv_obj_update_layout(w);
-        cx += lv_obj_get_width(w) + 8;
+        cx += lv_obj_get_width(w) + 6;
     }
     int sw = h - 28;
     if (c.external) {
@@ -620,12 +620,12 @@ static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw) {
     if (c.external || !c.known) snprintf(t2, sizeof t2, "unknown");
     else if (c.show_slot) snprintf(t2, sizeof t2, "Slot %d  %d%%", c.slot + 1, c.remain);
     else snprintf(t2, sizeof t2, "%d%%", c.remain);
-    lv_obj_t *l1 = lab(b, t1, 24, tc, cx, (h - 30) / 2, 0, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *l1 = lab(b, t1, 26, tc, cx, (h - 32) / 2, 0, LV_TEXT_ALIGN_LEFT);
     lv_obj_update_layout(l1);
-    cx += lv_obj_get_width(l1) + 8;
-    lv_obj_t *l2 = lab(b, t2, 24, dc, cx, (h - 30) / 2, 0, LV_TEXT_ALIGN_LEFT);
+    cx += lv_obj_get_width(l1) + 6;
+    lv_obj_t *l2 = lab(b, t2, 26, dc, cx, (h - 32) / 2, 0, LV_TEXT_ALIGN_LEFT);
     lv_obj_update_layout(l2);
-    cx += lv_obj_get_width(l2) + 16;
+    cx += lv_obj_get_width(l2) + 14;
     lv_obj_set_width(b, cx < maxw ? cx : maxw);
 }
 

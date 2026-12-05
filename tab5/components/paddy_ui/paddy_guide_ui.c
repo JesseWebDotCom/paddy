@@ -43,6 +43,9 @@ static lv_obj_t *label(lv_obj_t *p, const char *t, int px, lv_color_t c, int x, 
     lv_obj_t *l = lv_label_create(p);
     lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
     lv_label_set_text(l, t);
+#ifdef PADDY_TEXT_AUDIT
+    if (px < 26 && t && t[0]) fprintf(stderr, "TEXT %d|guide|%s\n", px, t);
+#endif
     lv_obj_set_style_text_font(l, G.env->font(px), 0);
     lv_obj_set_style_text_color(l, c, 0);
     lv_obj_set_width(l, w);
@@ -91,6 +94,9 @@ static lv_obj_t *button(lv_obj_t *p, int x, int y, int w, int h, const char *tex
     }
     lv_obj_t *l = lv_label_create(o);
     lv_label_set_text(l, text);
+#ifdef PADDY_TEXT_AUDIT
+    if (px < 26 && text && text[0]) fprintf(stderr, "TEXT %d|guide-btn|%s\n", px, text);
+#endif
     lv_obj_set_style_text_font(l, G.env->font(px), 0);
     lv_obj_set_style_text_color(l, kind == 1 ? lv_color_hex(0xffffff) : c->text, 0);
     lv_obj_center(l);
@@ -142,9 +148,9 @@ int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, con
         label(card, bad ? LV_SYMBOL_WARNING : LV_SYMBOL_OK, 34, bad ? p->warn : p->ok, 18, bad ? 30 : 30, 44, false);
         char txt[48];
         paddy_guide_check_text(i, !bad, filament, f->notices, txt, sizeof txt);
-        label(card, ck[i].name, 24, p->dim, 70, bad ? 6 : 12, cw - 84, false);
-        label(card, txt, 28, p->text, 70, bad ? 34 : 44, cw - 84, false);
-        if (bad) label(card, "How do I fix this?", 22, p->warn, 70, 72, cw - 84, false);
+        if (!bad) label(card, ck[i].name, 26, p->dim, 70, 10, cw - 84, false);
+        label(card, txt, 28, p->text, 70, bad ? 10 : 46, cw - 84, false);
+        if (bad) label(card, "Show me how", 26, p->warn, 70, 56, cw - 84, false);
     }
     return whaty;
 }
@@ -161,13 +167,13 @@ bool paddy_guide_ui_bar(lv_obj_t *r, int y, const paddy_guide_facts_t *f) {
     for (int i = 0; i < n; i++) {
         box(bar, x + i * (sw + 8), 18, sw, 10, i == cur ? p->acc : i < cur ? p->dim : p->line, 5);
         if (i == cur) { /* only the step you are on is named: the others are just a count */
-            lv_obj_t *l = label(bar, paddy_guide_step_label(i), 24, p->text, x + i * (sw + 8) - 30, 34, sw + 60, false);
+            lv_obj_t *l = label(bar, paddy_guide_step_label(i), 26, p->text, x + i * (sw + 8) - 30, 34, sw + 60, false);
             lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         }
     }
     int tx = x + n * (sw + 8) + 20;
-    label(bar, todo, 26, p->text, tx, 8, W - 2 * PADX - tx - 16, false);
-    label(bar, why, 22, p->dim, tx, 44, W - 2 * PADX - tx - 16, false);
+    label(bar, todo, 28, p->text, tx, 4, W - 2 * PADX - tx - 16, false);
+    label(bar, why, 24, p->dim, tx, 46, W - 2 * PADX - tx - 16, false);
     return true;
 }
 
@@ -179,7 +185,7 @@ bool paddy_guide_ui_hint(lv_obj_t *p, int x, int y, int w, const paddy_guide_fac
     const paddy_help_pal_t *c = &G.env->pal;
     lv_obj_t *t = label(p, todo, 28, c->text, x, y, w, true);
     lv_obj_update_layout(t);
-    label(p, why, 24, c->dim, x, y + lv_obj_get_height(t) + 4, w, true);
+    label(p, why, 26, c->dim, x, y + lv_obj_get_height(t) + 4, w, true);
     return true;
 }
 
@@ -244,7 +250,7 @@ void paddy_guide_ui_find(lv_obj_t *r, const paddy_site_t *sites, int n, const ch
     const paddy_help_pal_t *c = &G.env->pal;
     label(r, "Scan a code with your phone. Pick a model, download the file, then scan the last code to send it here.", 26, c->dim,
           PADX + 4, 120, W - 2 * PADX - 8, true);
-    int cards = n + 1, gap = 14, cw = (W - 2 * PADX - gap * (cards - 1)) / cards, y = 196, h = 500;
+    int cards = n + 1, gap = 14, cw = (W - 2 * PADX - gap * (cards - 1)) / cards, y = 196, h = 340;
     for (int i = 0; i < cards; i++) {
         bool send = i == n;
         int x = PADX + i * (cw + gap);
@@ -253,17 +259,19 @@ void paddy_guide_ui_find(lv_obj_t *r, const paddy_site_t *sites, int n, const ch
         (void)bg;
         const char *text = send ? send_url : sites[i].url;
         if (!text || !paddy_guide_ui_qr(card, 12, 12, cw - 24, text)) {
-            lv_obj_t *l = label(card, "Too long for a QR code", 20, lv_color_hex(0x333333), 20, cw / 2 - 12, cw - 40, true);
+            lv_obj_t *l = label(card, "Too long for a QR code", 26, lv_color_hex(0x333333), 20, cw / 2 - 12, cw - 40, true);
             lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         }
         lv_color_t fg = send ? lv_color_hex(0xffffff) : c->text, dim = send ? lv_color_hex(0xdbe7ff) : c->dim;
-        lv_obj_t *nm = label(card, send ? "Send it to Paddy" : sites[i].name, 24, fg, 8, cw - 8, cw - 16, true);
+        lv_obj_t *nm = label(card, send ? "Send it to Paddy" : sites[i].name, 26, fg, 8, cw - 8, cw - 16, true);
         lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_update_layout(nm);
         int ny = cw - 8 + lv_obj_get_height(nm) + 6;
-        lv_obj_t *nt = label(card, send ? "Scan this when you have the file. Then paste a link or choose the file." : sites[i].note, 20, dim, 10, ny, cw - 20, true);
-        lv_obj_set_style_text_align(nt, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_height(nt, h - ny - 8);
+        if (send) { /* a site's long note lives in the web app and the ? help: the cards keep one short line */
+            lv_obj_t *nt = label(card, "Scan last, with the file ready.", 26, dim, 10, ny, cw - 20, true);
+            lv_obj_set_style_text_align(nt, LV_TEXT_ALIGN_CENTER, 0);
+            lv_obj_set_height(nt, h - ny - 8);
+        }
     }
 }
 
@@ -279,7 +287,7 @@ void paddy_guide_ui_empty(lv_obj_t *r, int y, const char *send_url) {
     int gap = 16, w = (W - 2 * PADX - 3 * gap) / 4, cy = y + 210;
     if (send_url && send_url[0]) {
         paddy_guide_ui_qr(r, W - PADX - 190, y - 14, 190, send_url);
-        lv_obj_t *cap = label(r, "Scan to send", 22, c->dim, W - PADX - 190, y + 176, 190, false);
+        lv_obj_t *cap = label(r, "Scan to send", 26, c->dim, W - PADX - 190, y + 176, 190, false);
         lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0);
     }
     for (int i = 0; i < 4; i++) {
@@ -293,7 +301,7 @@ void paddy_guide_ui_empty(lv_obj_t *r, int y, const char *send_url) {
         lv_obj_set_style_text_align(ic, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_t *t = label(b, way[i].title, 28, c->text, 0, 104, w, false);
         lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_t *sb = label(b, way[i].sub, 24, c->dim, 0, 148, w, false);
+        lv_obj_t *sb = label(b, way[i].sub, 26, c->dim, 0, 148, w, false);
         lv_obj_set_style_text_align(sb, LV_TEXT_ALIGN_CENTER, 0);
     }
 }
@@ -417,7 +425,7 @@ void paddy_guide_ui_tick(const paddy_guide_facts_t *f, bool quiet) {
     if (seen >= 3) { retire(t); tip_hide(); return; }
     G.env->tips_seen = (G.env->tips_seen & ~(3 << (2 * t))) | ((seen + 1) << (2 * t));
     if (G.env->save) G.env->save("tipn", G.env->tips_seen, G.env->user);
-    tip_show(t, !strcmp(f->screen, "home") && !strcmp(m, "idle"));
+    tip_show(t, false); /* the same wide slot everywhere: the narrow top one could only hold 20 px text */
 }
 
 static void on_btn(lv_event_t *e) {

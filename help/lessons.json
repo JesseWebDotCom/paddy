@@ -433,7 +433,7 @@
    {"title": "It is finished", "text": "The print is done and the plate is still hot.", "scene": "done"},
    {"title": "Plate cooling", "text": "The number is how hot the plate is. Wait until it cools before you touch it.", "scene": "cool"},
    {"title": "Take the part off", "text": "Bend the plate a little. The part pops off.", "scene": "remove"},
-   {"title": "Done", "text": "Tap Done when the plate is clear. The page goes back to Ready.", "scene": "start"}
+   {"title": "Done", "text": "Tap Done when the plate is clear. After a minute it goes back to Ready by itself.", "scene": "start"}
   ]},
   {"id": "s-failed", "title": "Print failed", "blurb": "What went wrong", "cards": [
    {"title": "The print failed", "text": "It came loose or broke, so the printer stopped.", "scene": "failed"},
@@ -550,7 +550,8 @@
    {"title": "Display", "text": "These choices change how this screen looks.", "scene": "theme"},
    {"title": "Light, dark or auto", "text": "Auto follows the time of day. Pick what is easiest on your eyes.", "scene": "theme"},
    {"title": "The glow", "text": "The soft color behind the page shows what the printer is doing.", "scene": "colors"},
-   {"title": "Calm", "text": "Calm turns off most of the motion.", "scene": "wait"}
+   {"title": "Calm", "text": "Calm turns off most of the motion.", "scene": "wait"},
+   {"title": "The saver", "text": "After a quiet spell the screen dims and shows a clock. A touch wakes it. A notice closes before that, on its own.", "scene": "wait"}
   ]},
   {"id": "s-sounds", "title": "Sounds and units", "blurb": "Tones, volume, degrees", "cards": [
    {"title": "Sounds", "text": "Tones say that something happened before you look.", "scene": "sound"},
@@ -591,7 +592,7 @@
   {"id": "s-sheet-confirm", "title": "Are you sure?", "blurb": "A button that asks first", "cards": [
    {"title": "A question", "text": "Some buttons ask first because they can cause harm.", "scene": "sure"},
    {"title": "Read it", "text": "Read the words. They say what will happen.", "scene": "msg"},
-   {"title": "Cancel is safe", "text": "If you are not sure, tap Cancel. Nothing changes.", "scene": "sure"}
+   {"title": "Cancel is safe", "text": "If you are not sure, tap Cancel. Nothing changes. It also closes by itself.", "scene": "sure"}
   ]},
   {"id": "s-sheet-plate", "title": "The plate question", "blurb": "Is the plate clear?", "cards": [
    {"title": "Print finished", "text": "The next print in the queue is ready to go.", "scene": "question"},
@@ -604,7 +605,7 @@
    {"title": "Plate clear", "text": "Make sure the plate is empty. Then start.", "scene": "clear"}
   ]},
   {"id": "s-sheet-alerts", "title": "Phone alerts", "blurb": "Who should hear about this?", "cards": [
-   {"title": "Phone alerts", "text": "Paddy can tell your phone when a print ends or has a problem.", "scene": "people"},
+   {"title": "Phone alerts", "text": "Paddy can tell your phone when a print ends or has a problem. Do nothing and it closes after a minute.", "scene": "people"},
    {"title": "Pick a way", "text": "Choose how: an ntfy topic, or another way someone set up.", "scene": "sound"},
    {"title": "Name and PIN", "text": "Give a name. A PIN keeps your alerts yours.", "scene": "pin"}
   ]},

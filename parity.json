@@ -179,6 +179,13 @@
       "note": "Stages and clock positions are web/saver.js and paddy_core; the tests compare them."
     },
     {
+      "id": "dialog-timeouts",
+      "title": "Timed dialogs close themselves with a shrinking bar; the saver starts over any dialog",
+      "routes": [],
+      "tab5": "built",
+      "note": "Toast 6 s, alerts prompt 60 s, done card 60 s, stop and confirm sheets 30 s. The table is web/saver.js and paddy_core; the tests compare them."
+    },
+    {
       "id": "light-button",
       "title": "Chamber light button on the home screen",
       "routes": [],

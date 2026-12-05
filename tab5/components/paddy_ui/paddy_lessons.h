@@ -1246,7 +1246,7 @@ static const help_card_t HL_s_done[] = {
     {"It is finished", "The print is done and the plate is still hot.", 19},
     {"Plate cooling", "The number is how hot the plate is. Wait until it cools before you touch it.", 20},
     {"Take the part off", "Bend the plate a little. The part pops off.", 21},
-    {"Done", "Tap Done when the plate is clear. The page goes back to Ready.", 11},
+    {"Done", "Tap Done when the plate is clear. After a minute it goes back to Ready by itself.", 11},
 };
 static const help_card_t HL_s_failed[] = {
     {"The print failed", "It came loose or broke, so the printer stopped.", 27},
@@ -1364,6 +1364,7 @@ static const help_card_t HL_s_display[] = {
     {"Light, dark or auto", "Auto follows the time of day. Pick what is easiest on your eyes.", 86},
     {"The glow", "The soft color behind the page shows what the printer is doing.", 60},
     {"Calm", "Calm turns off most of the motion.", 97},
+    {"The saver", "After a quiet spell the screen dims and shows a clock. A touch wakes it. A notice closes before that, on its own.", 97},
 };
 static const help_card_t HL_s_sounds[] = {
     {"Sounds", "Tones say that something happened before you look.", 47},
@@ -1404,7 +1405,7 @@ static const help_card_t HL_s_sheet_stop[] = {
 static const help_card_t HL_s_sheet_confirm[] = {
     {"A question", "Some buttons ask first because they can cause harm.", 89},
     {"Read it", "Read the words. They say what will happen.", 94},
-    {"Cancel is safe", "If you are not sure, tap Cancel. Nothing changes.", 89},
+    {"Cancel is safe", "If you are not sure, tap Cancel. Nothing changes. It also closes by itself.", 89},
 };
 static const help_card_t HL_s_sheet_plate[] = {
     {"Print finished", "The next print in the queue is ready to go.", 23},
@@ -1417,7 +1418,7 @@ static const help_card_t HL_s_sheet_pick[] = {
     {"Plate clear", "Make sure the plate is empty. Then start.", 8},
 };
 static const help_card_t HL_s_sheet_alerts[] = {
-    {"Phone alerts", "Paddy can tell your phone when a print ends or has a problem.", 81},
+    {"Phone alerts", "Paddy can tell your phone when a print ends or has a problem. Do nothing and it closes after a minute.", 81},
     {"Pick a way", "Choose how: an ntfy topic, or another way someone set up.", 47},
     {"Name and PIN", "Give a name. A PIN keeps your alerts yours.", 35},
 };

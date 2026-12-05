@@ -14,7 +14,7 @@ const DIM_LEVELS={1:.05,2:.12,3:.25};
 const offClamp=m=>OFF_MINUTES.includes(m)?m:30;
 const dimClamp=l=>l>=1&&l<=3?l:2;
 const mix32=v=>{v=Math.imul(v>>>0,2654435761)>>>0;v^=v>>>15;v=Math.imul(v,2246822519)>>>0;v^=v>>>13;return v>>>0};
-// 'full', 'dim' or 'off'. blocked: the camera, a sheet or an offline screen. keepDim: a print is running or an alert
+// 'full', 'dim' or 'off'. blocked: only the live camera while a print runs (saverBlocked). keepDim: a print is running or an alert
 // is waiting, so the screen never goes past dim (the clock still roams).
 function stageFor(idleMin,offMin,inactiveMs,blocked,keepDim){
  if(blocked||idleMin<=0)return 'full';
@@ -33,4 +33,13 @@ function spot(n,boxW,boxH,scrW,scrH){
  return {x:M+(CORNER_X[q]?rx-zw+px:px),y:M+(CORNER_Y[q]?ry-zh+py:py)};
 }
 const hopMs=n=>30000+mix32((n+1000003)>>>0)%30001;
-if(typeof module!=='undefined')module.exports={IDLE_MINUTES,OFF_MINUTES,DIM_LEVELS,offClamp,dimClamp,mix32,stageFor,spot,hopMs};
+// The saver starts in every state: a dialog, a done or failed card, offline. Only the live camera while a print runs
+// holds it off. Same as paddy_saver_blocked in the Tab5 core.
+const saverBlocked=(cameraOpen,printRunning)=>!!(cameraOpen&&printRunning);
+// Timed dialogs: toast 6 s, alert prompt 60 s, done card 60 s, sheet 30 s; the plate question, failed card and runout
+// never close by themselves. quietMs counts from the dialog opening or the last touch. Same as paddy_dialog_* in the core.
+const DIALOG_SECS={toast:6,alert:60,done:60,sheet:30};
+const dialogSecs=k=>DIALOG_SECS[k]||0;
+const dialogLeft=(k,quietMs)=>{const t=dialogSecs(k);if(!t)return -1;const tot=t*1000;return quietMs>=tot?0:Math.ceil((tot-quietMs)/1000)};
+const dialogPct=(k,quietMs)=>{const t=dialogSecs(k);if(!t)return 0;const tot=t*1000;return quietMs>=tot?0:Math.floor((tot-quietMs)*100/tot)};
+if(typeof module!=='undefined')module.exports={saverBlocked,dialogSecs,dialogLeft,dialogPct,IDLE_MINUTES,OFF_MINUTES,DIM_LEVELS,offClamp,dimClamp,mix32,stageFor,spot,hopMs};
