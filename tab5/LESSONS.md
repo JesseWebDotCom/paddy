@@ -57,6 +57,13 @@ touch, Wi-Fi or audio code.
 - The 2.12.x host asserts on its SDIO buffer pool here, and 3.1.0 is what ESPHome pins too, so stay on 3.1.0.
 - Verified: joined Wi-Fi, got an address, `/api/session` authed after pairing, `/api/events` status 200, stream held with no SDIO errors for 90 s, server shows the connection from the Tab5.
 
+## Soak test of the full app (2026-12-05, real unit, demo server cycling 16 scenarios)
+
+- **Internal memory is down to about 17 KB free** (largest block 15 KB) once the app, Wi-Fi and the C6 link are up. It is stable over minutes, but any new static buffer in internal RAM can break boot. Measure with the `net: heap:` log line (once a minute).
+- A 33 KB tone buffer in `sound.c` was a static array in internal RAM. With it the C6 link asserted at boot (`sdio_tx_aggregate_iter ... sdio_tx_aggr_buf`, then "SDIO RX staging alloc failed (15872 bytes)") and the unit boot-looped. It is now allocated from PSRAM, and `CONFIG_EH_HOST_PORT_DMA_PREFER_SPIRAM=y` puts the SDIO transport buffers in PSRAM too (ESPHome does the same). Check `riscv32-esp-elf-nm -S --size-sort` for large `b` symbols before adding buffers.
+- Once, about 12 s after boot, the task watchdog fired because the LVGL task held CPU 0 for over 5 s inside `lv_draw_sw_blend_image` (ARGB8888 premultiplied image blend, the mascot art). It did not repeat on the next boot. Big ARGB8888 images blended in software are slow here; prefer RGB565 with a separate alpha plane or smaller art.
+- `i2s_channel_disable ... has not been enabled yet` is logged at each tone close. Harmless noise so far.
+
 ## Audio
 
 - The microphone and speaker share one I2S bus. Set the DAC output to LINE1 at boot and keep the speaker-enable line on.

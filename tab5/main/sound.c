@@ -1,6 +1,7 @@
 /* The four tones (TAB5.md, Sounds) through the speaker. Synthesized, no audio files.
  * One task owns the speaker and a short queue feeds it, so a tap or an alert never blocks a screen
  * or the network task. The notes and the synthesis live in paddy_core, where the host tests cover them. */
+#include "esp_heap_caps.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -22,7 +23,7 @@ static const char *TAG = "sound";
 
 static QueueHandle_t q;
 static volatile int s_mode = PADDY_SOUND_ALERTS;
-static int16_t buf[MAX_SAMPLES + TAIL_SAMPLES];
+static int16_t *buf; /* 33 KB, in PSRAM: as a static array it took internal memory the SDIO link to the C6 needs (it asserted at boot) */
 static volatile bool s_quiet_on;
 static volatile int s_quiet_from = 22, s_quiet_to = 7, s_tz_min;
 
@@ -90,6 +91,8 @@ static void sound_task(void *arg) {
                 continue;
             }
         }
+        if (!buf) buf = heap_caps_malloc((MAX_SAMPLES + TAIL_SAMPLES) * sizeof buf[0], MALLOC_CAP_SPIRAM);
+        if (!buf) continue;
         size_t n = paddy_tone_render((paddy_tone_t)tone, RATE, buf, MAX_SAMPLES, PEAK * paddy_volume_pct(s_volume) / 100);
         if (!n) continue;
         memset(buf + n, 0, TAIL_SAMPLES * sizeof buf[0]);

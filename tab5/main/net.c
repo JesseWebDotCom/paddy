@@ -436,6 +436,8 @@ static int stream_events(void) {
                 /* a person can change this screen's role on the server at any time: ask again once a minute */
                 if (esp_timer_get_time() - last_role > 60 * 1000000LL) {
                     last_role = esp_timer_get_time();
+                    ESP_LOGI(TAG, "heap: internal %u (largest %u), PSRAM %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
                     session_authed();
                 }
                 int n = esp_http_client_read(c, buf, sizeof buf);
