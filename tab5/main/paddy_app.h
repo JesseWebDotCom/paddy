@@ -45,6 +45,7 @@ bool net_snapshot(paddy_addr_t *addr, char *token, size_t token_n);
 bool net_link_live(void);
 
 /* camera.c */
+void camera_prepare(void);
 void camera_start(void);
 /* Fetches one saved photo (GET /api/snapshots/get?name=), decodes it with the hardware JPEG decoder and hands it to the
  * photo viewer. Runs on the caller's task (the request task) and blocks until it is shown or has failed. */

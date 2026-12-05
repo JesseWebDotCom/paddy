@@ -1407,10 +1407,30 @@ static void build_pin(lv_obj_t *l) {
     pin_refresh();
 }
 
-static void ta_focus_cb(lv_event_t *e) {
-    lv_obj_t *ta = lv_event_get_target_obj(e);
-    lv_obj_t *kb = lv_event_get_user_data(e);
+/* A text box shows a blinking bar cursor while it has the keyboard. The box must be told it is focused and given
+ * a cursor style: without a focus group LVGL never focuses a box on its own, so the keyboard stayed on the first
+ * box and no cursor showed. */
+static lv_obj_t *s_focus_ta;
+
+static void style_cursor(lv_obj_t *ta) {
+    lv_obj_set_style_border_width(ta, 4, LV_PART_CURSOR);
+    lv_obj_set_style_border_side(ta, LV_BORDER_SIDE_LEFT, LV_PART_CURSOR);
+    lv_obj_set_style_border_color(ta, P.acc, LV_PART_CURSOR);
+    lv_obj_set_style_bg_opa(ta, LV_OPA_TRANSP, LV_PART_CURSOR);
+    lv_obj_set_style_anim_duration(ta, 530, LV_PART_CURSOR | LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(ta, P.acc, LV_STATE_FOCUSED);
+}
+
+static void focus_ta(lv_obj_t *kb, lv_obj_t *ta) {
+    if (s_focus_ta && s_focus_ta != ta && lv_obj_is_valid(s_focus_ta)) lv_obj_remove_state(s_focus_ta, LV_STATE_FOCUSED);
     lv_keyboard_set_textarea(kb, ta);
+    lv_obj_add_state(ta, LV_STATE_FOCUSED);
+    lv_textarea_set_cursor_pos(ta, LV_TEXTAREA_CURSOR_LAST);
+    s_focus_ta = ta;
+}
+
+static void ta_focus_cb(lv_event_t *e) {
+    focus_ta(lv_event_get_user_data(e), lv_event_get_target_obj(e));
 }
 
 static lv_obj_t *field(lv_obj_t *l, const char *name, int y, const char *init, bool pw, lv_obj_t *kb) {
@@ -1426,6 +1446,8 @@ static lv_obj_t *field(lv_obj_t *l, const char *name, int y, const char *init, b
     lv_obj_set_style_bg_color(ta, P.card, 0);
     lv_obj_set_style_border_color(ta, P.line, 0);
     lv_obj_set_style_radius(ta, 16, 0);
+    style_cursor(ta);
+    lv_obj_add_event_cb(ta, ta_focus_cb, LV_EVENT_CLICKED, kb);
     lv_obj_add_event_cb(ta, ta_focus_cb, LV_EVENT_FOCUSED, kb);
     return ta;
 }
@@ -1444,7 +1466,7 @@ static void build_setup(lv_obj_t *l) {
     G.ta_ssid = field(l, "Wi-Fi name", 108, G.setup_ssid, false, kb);
     G.ta_pass = field(l, "Wi-Fi password", 204, "", true, kb);
     G.ta_srv = field(l, "Server address (for example 192.0.2.10:8080)", 300, G.setup_server, false, kb);
-    lv_keyboard_set_textarea(kb, G.ta_ssid);
+    focus_ta(kb, G.ta_ssid);
     btn(l, 920, 150, 316, 92, "Save and connect", 32, K_PRI, A_SETUPSAVE, 0, 0);
     G.found_btn = btn(l, 920, 256, 316, 92, "Use found server", 30, K_NORM, A_USEFOUND, 0, 0);
     if (!G.found[0]) lv_obj_add_flag(G.found_btn, LV_OBJ_FLAG_HIDDEN);
@@ -1867,7 +1889,8 @@ static void build_alert(void) {
         lv_obj_set_style_bg_color(ta, P.card2, 0);
         lv_obj_set_style_border_color(ta, P.line, 0);
         lv_obj_set_style_radius(ta, 16, 0);
-        lv_keyboard_set_textarea(kb, ta);
+        style_cursor(ta);
+        focus_ta(kb, ta);
         lv_obj_add_event_cb(kb, al_kb_ready, LV_EVENT_READY, NULL);
         G.al_kb = kb;
         G.al_ta = ta;

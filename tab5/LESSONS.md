@@ -33,6 +33,16 @@ touch, Wi-Fi or audio code.
 - A boot loop came from the `esp_timer` task stack landing in the 8 KB TCM. Raising `CONFIG_ESP_TIMER_TASK_STACK_SIZE` and `CONFIG_ESP_MAIN_TASK_STACK_SIZE` to 12288 fixed it (ESP-IDF issue 15996).
 - A second TCP client scrambled the display when memory was tight. Keep large buffers in PSRAM and watch the heap.
 
+## Internal memory is the scarce part (found on the real unit)
+
+- Three things all want internal DMA-capable memory: LVGL's draw and rotation buffers (the board package puts them there by default), the hardware JPEG decoder, and Wi-Fi. With all three the unit boot-looped ("Not enough memory for LVGL buffer (rotation buffer)", or "no memory for jpeg decode rxlink").
+- Fix, verified on the unit: LVGL's buffers go in PSRAM (`bsp_display_start_with_config` with `buff_spiram`, in `main/main.c`), and the JPEG decoder and its buffers are claimed first thing in `app_main` (`camera_prepare`), before the display. Do not raise `CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL`: it made this worse.
+
+## Taps and swipes
+
+- Without an LVGL input group a text box is never focused by touch, so the on-screen keyboard stays on the first box and no cursor shows. Paddy tells the keyboard which box was tapped and sets the focused state itself, with a blinking bar cursor (`focus_ta` in `paddy_ui.c`).
+- The old project handled swipes itself because LVGL's gesture detection wanted a very long flick: more than 55 px of movement cancels a tap, and a swipe needs at least 120 px, mostly sideways, and must start on the background, not on a control. Widget press events worked; a raw touch hook stopped firing once LVGL took the touch.
+
 ## Wi-Fi through the ESP32-C6
 
 - The Tab5's Wi-Fi is the C6 over SDIO (ESP-Hosted). The IO expander pin that powers the C6 must be on. Set Wi-Fi power save to none.

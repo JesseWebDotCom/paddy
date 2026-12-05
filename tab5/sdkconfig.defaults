@@ -37,10 +37,8 @@ CONFIG_LV_USE_CLIB_STRING=y
 
 # The app is small; keep the main task roomy for TLS-free HTTP and JSON.
 
-# The hardware JPEG decoder needs internal DMA-capable memory for its receive links. With LVGL, Wi-Fi and the
-# network tasks running there was none left ("no memory for jpeg decode rxlink"), so keep a bigger internal pool.
-CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=131072
-
+# Do NOT raise CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL: 128 KB left LVGL without memory for its rotation buffer and the unit
+# boot-looped. The JPEG decoder gets its internal memory by being created first (camera_prepare in app_main).
 # Seen on the first real boot: esp_timer and main task stacks that land in the small TCM crashed the old project.
 CONFIG_ESP_TIMER_TASK_STACK_SIZE=12288
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288

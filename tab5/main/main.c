@@ -98,8 +98,18 @@ void app_main(void) {
         nvs_flash_init();
     }
     cfg_load(&cfg);
+    camera_prepare(); /* before the display: it needs internal DMA memory */
 
-    lv_display_t *disp = bsp_display_start();
+    /* LVGL's draw and rotation buffers go in PSRAM. The board package's default puts them in internal DMA memory,
+     * which the JPEG decoder and Wi-Fi also need; with all three there was not enough ("Not enough memory for LVGL
+     * buffer (rotation buffer)") and the unit boot-looped. */
+    bsp_display_cfg_t dcfg = {
+        .lvgl_port_cfg = ESP_LVGL_PORT_INIT_CONFIG(),
+        .buffer_size = BSP_LCD_H_RES * 120,
+        .double_buffer = 1,
+        .flags = {.buff_dma = false, .buff_spiram = true, .sw_rotate = true},
+    };
+    lv_display_t *disp = bsp_display_start_with_config(&dcfg);
     if (!disp) {
         ESP_LOGE(TAG, "The display did not start. Check the Tab5 is the 5 inch model and power-cycle it.");
         return;

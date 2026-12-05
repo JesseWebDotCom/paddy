@@ -203,7 +203,9 @@ static void cam_task(void *arg) {
     }
 }
 
-void camera_start(void) {
+/* Claims the JPEG decoder and its buffers. Call this FIRST in app_main, before the display and Wi-Fi take internal
+ * memory: the decoder needs internal DMA-capable memory and none is left afterwards. */
+void camera_prepare(void) {
     jpeg_decode_engine_cfg_t ec = {.timeout_ms = 100};
     if (jpeg_new_decoder_engine(&ec, &s_dec) != ESP_OK) {
         ESP_LOGE(TAG, "The hardware JPEG decoder did not start; the camera is off.");
@@ -221,5 +223,10 @@ void camera_start(void) {
     s_still_in = jpeg_alloc_decoder_mem(STILL_IN_CAP, &in_cfg, &got);
     s_still_out = jpeg_alloc_decoder_mem((size_t)ALIGN16(STILL_MAX_W) * ALIGN16(STILL_MAX_H) * 2, &out_cfg, &s_still_out_cap);
     if (!s_still_in || !s_still_out) ESP_LOGW(TAG, "Not enough memory for photo buffers; Photos will not open.");
+}
+
+/* Starts the camera task. camera_prepare() must have run, and the display must be up. */
+void camera_start(void) {
+    if (!s_dec || !s_in || !s_out) return;
     xTaskCreate(cam_task, "paddy_cam", 8192, NULL, 4, NULL);
 }
