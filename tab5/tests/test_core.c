@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -566,6 +567,426 @@ static void test_alerts(void) {
     CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
 }
 
+
+/* ======== later batches ======== */
+
+static void test_state_more(void) {
+    static paddy_state_t s;
+    const char *j =
+        "{\"online\":true,\"phase\":\"paused\",\"error\":\"Filament ran out in slot 1.\",\"errorCode\":\"0700 2000\","
+        "\"askAlerts\":true,\"printId\":\"1700000100\",\"alerts\":[{\"code\":\"0300 400C\",\"text\":\"The nozzle is clogged.\"},"
+        "{\"code\":\"0500 0100\",\"text\":\"Door open.\"}]}";
+    CHECK(paddy_state_parse(j, strlen(j), &s));
+    CHECK(!strcmp(s.error_code, "0700 2000") && s.ask_alerts && s.print_id == 1700000100);
+    CHECK(s.alert_count == 2 && !strcmp(s.alerts[0].code, "0300 400C") && !strcmp(s.alerts[1].text, "Door open."));
+    const char *k = "{\"online\":true,\"alerts\":null,\"printId\":1700000200,\"askAlerts\":false}";
+    CHECK(paddy_state_parse(k, strlen(k), &s) && s.alert_count == 0 && s.print_id == 1700000200 && !s.ask_alerts);
+    /* more notices than fit are cut, not overrun */
+    char many[1200] = "{\"alerts\":[";
+    for (int i = 0; i < 9; i++) strcat(many, i ? ",{\"code\":\"a\",\"text\":\"b\"}" : "{\"code\":\"a\",\"text\":\"b\"}");
+    strcat(many, "]}");
+    CHECK(paddy_state_parse(many, strlen(many), &s) && s.alert_count == PADDY_MAX_NOTICES);
+}
+
+static void test_session(void) {
+    paddy_session_t s;
+    const char *a = "{\"authed\":true,\"open\":false,\"role\":\"view\"}";
+    CHECK(paddy_session_parse(a, strlen(a), &s) && s.authed && !s.open && s.view);
+    const char *b = "{\"authed\":true,\"open\":true,\"role\":\"control\"}";
+    CHECK(paddy_session_parse(b, strlen(b), &s) && s.open && !s.view);
+    const char *c = "{\"authed\":false,\"open\":false}"; /* an older server sends no role */
+    CHECK(paddy_session_parse(c, strlen(c), &s) && !s.authed && !s.view);
+    CHECK(!paddy_session_parse("nope", 4, &s));
+}
+
+static void test_units_clock(void) {
+    char t[32], ap[3];
+    CHECK(paddy_temp_value(215, PADDY_UNITS_C) == 215 && paddy_temp_value(215, PADDY_UNITS_F) == 419);
+    CHECK(paddy_temp_value(60.4, PADDY_UNITS_F) == 140 && paddy_temp_value(0, PADDY_UNITS_F) == 32);
+    CHECK(paddy_temp_value(-10, PADDY_UNITS_C) == -10);
+    paddy_temp_text(t, sizeof t, 60, PADDY_UNITS_F);
+    CHECK(!strcmp(t, "140\xC2\xB0"));
+    /* 1700000000 is 2023-11-14 22:13:20 UTC */
+    int h, m;
+    paddy_local_hm(1700000000, 0, &h, &m);
+    CHECK(h == 22 && m == 13);
+    paddy_local_hm(1700000000, -300, &h, &m);
+    CHECK(h == 17 && m == 13);
+    paddy_local_hm(1700000000, 570, &h, &m); /* UTC+9:30 crosses midnight */
+    CHECK(h == 7 && m == 43);
+    paddy_local_hm(-60, 0, &h, &m); /* before 1970 still wraps */
+    CHECK(h == 23 && m == 59);
+    paddy_clock_text(t, sizeof t, 1700000000, -300, false);
+    CHECK(!strcmp(t, "5:13 PM"));
+    paddy_clock_text(t, sizeof t, 1700000000, -300, true);
+    CHECK(!strcmp(t, "17:13"));
+    paddy_clock_text(t, sizeof t, 0, 0, false);
+    CHECK(t[0] == 0);
+    paddy_clock_text(t, sizeof t, 1699999980 - 22 * 3600 - 13 * 60 + 5 * 60, 0, false); /* 00:05 UTC */
+    CHECK(!strcmp(t, "12:05 AM"));
+    paddy_clock_big(t, sizeof t, ap, 1700000000, -300, false);
+    CHECK(!strcmp(t, "5:13") && !strcmp(ap, "PM"));
+    paddy_clock_big(t, sizeof t, ap, 1700000000, -300, true);
+    CHECK(!strcmp(t, "17:13") && ap[0] == 0);
+    paddy_clock_big(t, sizeof t, ap, 0, 0, true);
+    CHECK(!strcmp(t, "--:--"));
+
+    /* the learned ratio counts only from 3 samples */
+    CHECK(paddy_minutes_left(100, 1.2, 2) == 100);
+    CHECK(paddy_minutes_left(100, 1.2, 3) == 120);
+    CHECK(paddy_minutes_left(95, 1.1, 5) == 105);
+    paddy_done_at(t, sizeof t, 1700000000, 120, -300, false);
+    CHECK(!strcmp(t, "Done at 7:13 PM"));
+    paddy_done_at(t, sizeof t, 1700000000, 0, 0, false);
+    CHECK(t[0] == 0);
+    paddy_done_at(t, sizeof t, 0, 50, 0, false);
+    CHECK(t[0] == 0);
+    paddy_dur_text(t, sizeof t, 59);
+    CHECK(!strcmp(t, "59 min"));
+    paddy_dur_text(t, sizeof t, 125);
+    CHECK(!strcmp(t, "2 h 5 m"));
+    CHECK(paddy_rfc3339("2023-11-14T22:13:20Z") == 1700000000);
+    CHECK(paddy_rfc3339("2023-11-14T17:13:20.123456789-05:00") == 1700000000);
+    CHECK(paddy_rfc3339("2023-11-15T07:43:20+09:30") == 1700000000);
+    CHECK(paddy_rfc3339("garbage") == 0 && paddy_rfc3339("2023-13-14T22:13:20Z") == 0);
+    CHECK(paddy_rfc3339("2024-02-29T00:00:00Z") == 1709164800);
+}
+
+static void test_quiet(void) {
+    paddy_quiet_t q = {true, 22, 7};
+    /* 1700000000 = 22:13 UTC */
+    CHECK(paddy_quiet_active(&q, 1700000000, 0));        /* 22:13 is inside 22 to 7 */
+    CHECK(!paddy_quiet_active(&q, 1700000000, -300));    /* 17:13 is not */
+    CHECK(paddy_quiet_active(&q, 1700000000 + 8 * 3600, 0)); /* 06:13 the next morning */
+    CHECK(!paddy_quiet_active(&q, 1700000000 + 9 * 3600, 0)); /* 07:13 */
+    paddy_quiet_t day = {true, 9, 17};
+    CHECK(paddy_quiet_active(&day, 1700000000 - 10 * 3600, 0) && !paddy_quiet_active(&day, 1700000000, 0));
+    paddy_quiet_t same = {true, 5, 5};
+    CHECK(!paddy_quiet_active(&same, 1700000000, 0));
+    paddy_quiet_t off = {false, 22, 7};
+    CHECK(!paddy_quiet_active(&off, 1700000000, 0));
+    CHECK(!paddy_quiet_active(&q, 0, 0)); /* the server's clock is not known yet: do not mute */
+    /* only the Error tone passes in the window; the Sounds setting still applies first */
+    CHECK(paddy_sound_allowed_quiet(PADDY_SOUND_ALERTS, PADDY_TONE_ERROR, true));
+    CHECK(!paddy_sound_allowed_quiet(PADDY_SOUND_ALERTS, PADDY_TONE_SUCCESS, true));
+    CHECK(!paddy_sound_allowed_quiet(PADDY_SOUND_ALERTS, PADDY_TONE_WARNING, true));
+    CHECK(!paddy_sound_allowed_quiet(PADDY_SOUND_ALL, PADDY_TONE_TAP, true));
+    CHECK(paddy_sound_allowed_quiet(PADDY_SOUND_ALERTS, PADDY_TONE_SUCCESS, false));
+    CHECK(!paddy_sound_allowed_quiet(PADDY_SOUND_OFF, PADDY_TONE_ERROR, true));
+}
+
+static void test_idle(void) {
+    CHECK(paddy_idle_clamp(0) == 0 && paddy_idle_clamp(2) == 2 && paddy_idle_clamp(10) == 10 && paddy_idle_clamp(7) == 5);
+    paddy_idle_t s = {false};
+    CHECK(!paddy_idle_tick(&s, 5, 299999, false));
+    CHECK(paddy_idle_tick(&s, 5, 300000, false) && s.saver);
+    CHECK(!paddy_idle_tick(&s, 5, 400000, false)); /* already on: no second start */
+    /* the first touch only wakes the screen; the next one is a normal touch */
+    CHECK(paddy_idle_touch(&s) && !s.saver);
+    CHECK(!paddy_idle_touch(&s));
+    paddy_idle_t o = {false};
+    CHECK(!paddy_idle_tick(&o, 0, 99999999, false));   /* Off */
+    CHECK(!paddy_idle_tick(&o, 5, 99999999, true));    /* camera, a sheet or an offline screen blocks it */
+    CHECK(paddy_idle_tick(&o, 2, 120000, false));
+}
+
+static const char *HIST =
+    "{\"ratio\":1.18,\"samples\":5,\"prints\":["
+    "{\"name\":\"Benchy\",\"start\":\"2023-11-14T20:00:00Z\",\"end\":\"2023-11-14T22:13:20Z\",\"seconds\":7980,\"result\":\"done\",\"layers\":300,\"est\":6800},"
+    "{\"name\":\"Gear\",\"start\":\"2023-11-14T10:00:00-05:00\",\"end\":\"2023-11-14T10:30:00-05:00\",\"seconds\":1800,\"result\":\"failed\",\"layers\":10},"
+    "{\"name\":\"Cube\",\"start\":\"2023-11-13T10:00:00Z\",\"end\":\"2023-11-13T11:00:00Z\",\"seconds\":3600,\"result\":\"stopped\",\"layers\":50}],"
+    "\"totals\":{\"hours\":3.5,\"prints\":3,\"done\":1,\"failed\":2,\"successPct\":33},"
+    "\"maintenance\":[{\"id\":\"plate\",\"name\":\"Wash the build plate\",\"hours\":20,\"sinceHours\":21.5,\"due\":true,\"soon\":true},"
+    "{\"id\":\"rods\",\"name\":\"Clean the carbon rods\",\"hours\":100,\"sinceHours\":42,\"due\":false,\"soon\":false}]}";
+
+static void test_hist(void) {
+    static paddy_hist_t h;
+    CHECK(paddy_hist_parse(HIST, strlen(HIST), &h));
+    CHECK(h.loaded && h.ratio > 1.179 && h.ratio < 1.181 && h.samples == 5);
+    CHECK(h.total_prints == 3 && h.done == 1 && h.failed == 2 && h.success_pct == 33 && h.total_hours > 3.49);
+    CHECK(h.print_count == 3 && !strcmp(h.prints[0].name, "Benchy") && h.prints[0].seconds == 7980);
+    CHECK(h.prints[0].end == 1700000000 && !strcmp(h.prints[1].result, "failed") && h.prints[1].end == 1699975800);
+    CHECK(h.maint_count == 2 && !strcmp(h.maint[0].id, "plate") && h.maint[0].due && h.maint[1].since == 42);
+    CHECK(paddy_maint_pct(&h.maint[0]) == 100 && paddy_maint_pct(&h.maint[1]) == 42);
+    char t[48];
+    paddy_maint_line(&h.maint[0], t, sizeof t);
+    CHECK(!strcmp(t, "Due now"));
+    paddy_maint_line(&h.maint[1], t, sizeof t);
+    CHECK(!strcmp(t, "58 print hours left"));
+    paddy_hours_text(t, sizeof t, 3.5);
+    CHECK(!strcmp(t, "3.5 h"));
+    paddy_hours_text(t, sizeof t, 42.4);
+    CHECK(!strcmp(t, "42 h"));
+    /* an empty server: no prints, ratio 1 */
+    const char *e = "{\"ratio\":1,\"samples\":0,\"prints\":[],\"totals\":{\"hours\":0,\"prints\":0,\"done\":0,\"failed\":0,\"successPct\":0},\"maintenance\":[]}";
+    CHECK(paddy_hist_parse(e, strlen(e), &h) && h.print_count == 0 && h.maint_count == 0 && h.ratio == 1);
+    CHECK(!paddy_hist_parse("[]", 2, &h));
+    CHECK(!paddy_hist_parse("{\"prints\":[{\"name\":", 19, &h));
+    /* 50 prints (what the server sends): the first 8 are kept and the parse still succeeds */
+    static char big[16000];
+    int o = snprintf(big, sizeof big, "{\"ratio\":1,\"samples\":0,\"prints\":[");
+    for (int i = 0; i < 50; i++)
+        o += snprintf(big + o, sizeof big - (size_t)o, "%s{\"name\":\"P%d\",\"start\":\"2023-11-14T20:00:00Z\",\"end\":\"2023-11-14T21:00:00Z\",\"seconds\":3600,\"result\":\"done\",\"layers\":1}", i ? "," : "", i);
+    snprintf(big + o, sizeof big - (size_t)o, "],\"totals\":{\"hours\":50,\"prints\":50,\"done\":50,\"failed\":0,\"successPct\":100},\"maintenance\":[]}");
+    CHECK(paddy_hist_parse(big, strlen(big), &h) && h.print_count == PADDY_HIST_PRINTS && !strcmp(h.prints[7].name, "P7") && h.total_prints == 50);
+}
+
+static void test_audit_people(void) {
+    paddy_audit_t a[PADDY_AUDIT_MAX];
+    const char *j = "[{\"at\":\"2023-11-14T22:13:20Z\",\"who\":\"Tab5\",\"what\":\"paused the print\"},"
+                    "{\"at\":\"2023-11-14T22:00:00Z\",\"who\":\"Someone\",\"what\":\"moved X by 10 mm\"}]";
+    CHECK(paddy_audit_parse(j, strlen(j), a, PADDY_AUDIT_MAX) == 2);
+    CHECK(!strcmp(a[0].who, "Tab5") && !strcmp(a[1].what, "moved X by 10 mm") && a[0].at == 1700000000);
+    CHECK(paddy_audit_parse("[]", 2, a, PADDY_AUDIT_MAX) == 0);
+    CHECK(paddy_audit_parse("{}", 2, a, PADDY_AUDIT_MAX) == -1);
+    CHECK(paddy_audit_parse(j, strlen(j), a, 1) == 1);
+
+    paddy_person_t p[PADDY_PEOPLE_MAX];
+    const char *pj = "[{\"id\":\"a1b2\",\"name\":\"Quill\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]},"
+                     "{\"id\":\"c3d4\",\"name\":\"Rover\",\"always\":true,\"milestones\":false,\"methods\":[]}]";
+    CHECK(paddy_people_parse(pj, strlen(pj), p, PADDY_PEOPLE_MAX) == 2);
+    CHECK(!strcmp(p[0].name, "Quill") && p[0].methods == 1 && !p[0].always && p[1].always && p[1].methods == 0);
+    CHECK(paddy_people_parse("[]", 2, p, PADDY_PEOPLE_MAX) == 0);
+    CHECK(paddy_people_parse("null", 4, p, PADDY_PEOPLE_MAX) == -1);
+    paddy_person_t one;
+    CHECK(paddy_person_parse(pj + 1, strchr(pj, '}') - pj, &one) && !strcmp(one.id, "a1b2"));
+
+    paddy_created_t c;
+    const char *cj = "{\"person\":{\"id\":\"zz99\",\"name\":\"Nova\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]},"
+                     "\"method\":{\"type\":\"ntfy\",\"target\":\"https://ntfy.example.com/paddy-0a1b2c3d4e5f\"}}";
+    CHECK(paddy_created_parse(cj, strlen(cj), &c) && !strcmp(c.person.name, "Nova") && c.has_method && !strcmp(c.type, "ntfy"));
+    char host[48], topic[64];
+    paddy_ntfy_split(c.target, host, sizeof host, topic, sizeof topic);
+    CHECK(!strcmp(host, "ntfy.example.com") && !strcmp(topic, "paddy-0a1b2c3d4e5f"));
+    const char *nj = "{\"person\":{\"id\":\"zz99\",\"name\":\"Nova\",\"methods\":[]},\"method\":null}";
+    CHECK(paddy_created_parse(nj, strlen(nj), &c) && !c.has_method);
+    CHECK(!paddy_created_parse("{}", 2, &c));
+}
+
+static void test_bodies_more(void) {
+    char b[200];
+    paddy_body_cmd(b, sizeof b, "move", "X", -10, 0);
+    CHECK(!strcmp(b, "{\"action\":\"move\",\"kind\":\"X\",\"value\":-10}"));
+    paddy_body_cmd(b, sizeof b, "extrude", NULL, -5, 0);
+    CHECK(!strcmp(b, "{\"action\":\"extrude\",\"value\":-5}"));
+    paddy_body_cmd(b, sizeof b, "home", NULL, 0, 0);
+    CHECK(!strcmp(b, "{\"action\":\"home\"}"));
+    paddy_body_maint(b, sizeof b, "rods");
+    CHECK(!strcmp(b, "{\"id\":\"rods\"}"));
+    paddy_body_subscribe(b, sizeof b, "a1b2", "1234", true, false);
+    CHECK(!strcmp(b, "{\"id\":\"a1b2\",\"pin\":\"1234\",\"always\":true,\"milestones\":false}"));
+    paddy_body_create(b, sizeof b, "Q\"x", "1234", "ntfy");
+    CHECK(!strcmp(b, "{\"name\":\"Q\\\"x\",\"pin\":\"1234\",\"type\":\"ntfy\"}"));
+    paddy_body_method(b, sizeof b, "a1", "1234", "ntfy");
+    CHECK(!strcmp(b, "{\"id\":\"a1\",\"pin\":\"1234\",\"type\":\"ntfy\"}"));
+    paddy_trim_text("Wait until the printer is idle to move it.\n", b, sizeof b);
+    CHECK(!strcmp(b, "Wait until the printer is idle to move it."));
+    paddy_trim_text("0123456789", b, 5);
+    CHECK(!strcmp(b, "0123"));
+}
+
+static void test_move(void) {
+    CHECK(paddy_step_clamp(1) == 1 && paddy_step_clamp(50) == 50 && paddy_step_clamp(7) == 10);
+    CHECK(paddy_move_allowed(true, PADDY_MODE_IDLE) && paddy_move_allowed(true, PADDY_MODE_DONE));
+    CHECK(!paddy_move_allowed(true, PADDY_MODE_PRINTING) && !paddy_move_allowed(true, PADDY_MODE_HEATING));
+    CHECK(!paddy_move_allowed(true, PADDY_MODE_PAUSED) && !paddy_move_allowed(true, PADDY_MODE_RUNOUT));
+    CHECK(!paddy_move_allowed(false, PADDY_MODE_IDLE));
+    CHECK(!strcmp(paddy_move_hint(true, PADDY_MODE_PRINTING), "Wait until the printer is idle to move it."));
+    CHECK(paddy_move_hint(true, PADDY_MODE_IDLE)[0] == 0);
+    CHECK(paddy_jog_needs_confirm('Z', -10) && !paddy_jog_needs_confirm('Z', 10) && !paddy_jog_needs_confirm('X', -10));
+    CHECK(paddy_extrude_mm(1) == 1 && paddy_extrude_mm(50) == 50 && paddy_extrude_mm(80) == 50);
+}
+
+static void test_cool(void) {
+    paddy_cool_t c;
+    char t[96];
+    paddy_cool_init(&c);
+    /* nothing sampled yet: nothing to say while idle */
+    paddy_cool_text(&c, PADDY_MODE_IDLE, 60, PADDY_UNITS_C, t, sizeof t);
+    CHECK(t[0] == 0);
+    paddy_cool_feed(&c, PADDY_MODE_DONE, 60, 0);
+    paddy_cool_text(&c, PADDY_MODE_DONE, 60, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Plate cooling: 60\xC2\xB0"));
+    paddy_cool_text(&c, PADDY_MODE_DONE, 60, PADDY_UNITS_F, t, sizeof t);
+    CHECK(!strcmp(t, "Plate cooling: 140\xC2\xB0"));
+    paddy_cool_feed(&c, PADDY_MODE_DONE, 59, 10000); /* too soon after the last sample: skipped */
+    CHECK(c.n == 1);
+    /* Newton cooling toward 25 degrees: b = 25 + 35 * exp(-0.03 t) with t in minutes */
+    for (int i = 1; i <= 4; i++) {
+        double tm = i * 0.5; /* every 30 s */
+        paddy_cool_feed(&c, PADDY_MODE_DONE, 25 + 35 * exp(-0.03 * tm), (int64_t)(tm * 60000));
+    }
+    CHECK(c.n == 5);
+    paddy_cool_text(&c, PADDY_MODE_DONE, 25 + 35 * exp(-0.03 * 2.0), PADDY_UNITS_C, t, sizeof t);
+    /* from 58 degrees: ln((58-25)/10)/0.03 = 39.8 min; the web app's formula gives the same */
+    CHECK(strstr(t, "about 39 min") || strstr(t, "about 40 min"));
+    paddy_cool_feed(&c, PADDY_MODE_DONE, 34, 600000);
+    paddy_cool_text(&c, PADDY_MODE_DONE, 34, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "The plate is cool. Ready to take off."));
+    paddy_cool_text(&c, PADDY_MODE_IDLE, 34, PADDY_UNITS_C, t, sizeof t);
+    CHECK(t[0] == 0); /* idle after a cool-down says nothing */
+    paddy_cool_feed(&c, PADDY_MODE_PRINTING, 60, 700000); /* a new print resets it */
+    CHECK(c.n == 0 && !c.cooled);
+    paddy_cool_text(&c, PADDY_MODE_PRINTING, 60, PADDY_UNITS_C, t, sizeof t);
+    CHECK(t[0] == 0);
+    /* a flat plate (no cooling seen): the plain degree text, not a made-up time */
+    paddy_cool_init(&c);
+    for (int i = 0; i < 4; i++) paddy_cool_feed(&c, PADDY_MODE_DONE, 60, i * 30000);
+    paddy_cool_text(&c, PADDY_MODE_DONE, 60, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Plate cooling: 60\xC2\xB0"));
+    /* only 12 samples are kept */
+    paddy_cool_init(&c);
+    for (int i = 0; i < 20; i++) paddy_cool_feed(&c, PADDY_MODE_DONE, 70 - i, i * 20000);
+    CHECK(c.n == PADDY_COOL_MAX);
+}
+
+static const paddy_al_t *AL;
+static void al_setup(paddy_al_t *a, paddy_state_t *st) {
+    memset(st, 0, sizeof *st);
+    st->ask_alerts = true;
+    st->print_id = 1700000000;
+    paddy_al_init(a);
+    AL = a;
+}
+
+static void test_alert_flow(void) {
+    paddy_al_t a;
+    paddy_state_t st;
+    char toast[80], body[200];
+    al_setup(&a, &st);
+    /* when to ask: askAlerts, a print id under 10 minutes old, not asked about already */
+    CHECK(paddy_al_should_open(&a, &st, 1700000100));
+    CHECK(paddy_al_should_open(&a, &st, 1700000599));
+    CHECK(!paddy_al_should_open(&a, &st, 1700000600));
+    CHECK(!paddy_al_should_open(&a, &st, 0)); /* the server's clock is not known */
+    st.ask_alerts = false;
+    CHECK(!paddy_al_should_open(&a, &st, 1700000100));
+    st.ask_alerts = true;
+    st.print_id = 0;
+    CHECK(!paddy_al_should_open(&a, &st, 1700000100));
+    st.print_id = 1700000000;
+
+    paddy_al_open(&a, &st);
+    CHECK(a.step == PADDY_AL_ASK && !paddy_al_should_open(&a, &st, 1700000100));
+    CHECK(!paddy_al_should_close(&a, &st));
+    st.ask_alerts = false; /* another screen answered */
+    CHECK(paddy_al_should_close(&a, &st));
+    st.ask_alerts = true;
+
+    /* No thanks: closes, tells the server, and the same print is never asked about again */
+    CHECK(paddy_al_no(&a) == PADDY_AL_OP_DISMISS && a.step == PADDY_AL_CLOSED);
+    CHECK(!paddy_al_should_open(&a, &st, 1700000100));
+    st.print_id = 1700000300; /* the next print asks again */
+    CHECK(paddy_al_should_open(&a, &st, 1700000400));
+
+    /* Yes, then pick a person, then the PIN */
+    paddy_al_open(&a, &st);
+    CHECK(paddy_al_yes(&a) == PADDY_AL_OP_PEOPLE && a.step == PADDY_AL_PICK);
+    paddy_al_choose(&a, 1, "Quill", "a1b2");
+    CHECK(a.step == PADDY_AL_PIN && !paddy_al_pin_ok(&a) && paddy_al_go(&a) == PADDY_AL_OP_NONE);
+    for (int i = 0; i < 3; i++) paddy_al_digit(&a, i + 1);
+    CHECK(!paddy_al_pin_ok(&a) && paddy_al_go(&a) == PADDY_AL_OP_NONE);
+    paddy_al_digit(&a, 4);
+    CHECK(paddy_al_pin_ok(&a));
+    paddy_al_delete(&a);
+    CHECK(a.pin_len == 3);
+    paddy_al_digit(&a, 4);
+    for (int i = 0; i < 9; i++) paddy_al_digit(&a, 9); /* never more than 8 */
+    CHECK(a.pin_len == 8);
+    while (a.pin_len > 4) paddy_al_delete(&a);
+    CHECK(paddy_al_go(&a) == PADDY_AL_OP_SUBSCRIBE);
+    CHECK(paddy_al_go(&a) == PADDY_AL_OP_NONE); /* a second tap while sending does nothing */
+    paddy_al_body(&a, body, sizeof body);
+    CHECK(!strcmp(body, "{\"id\":\"a1b2\",\"pin\":\"1234\",\"always\":false,\"milestones\":false}"));
+
+    /* a wrong person PIN is 403: "That PIN is not right.", the PIN is cleared, the step stays */
+    const char *bad = "That PIN is not right.\n";
+    CHECK(paddy_al_result(&a, 403, bad, strlen(bad), toast, sizeof toast) == PADDY_AL_OP_NONE);
+    CHECK(a.step == PADDY_AL_PIN && !strcmp(a.err, "That PIN is not right.") && a.pin_len == 0 && toast[0] == 0);
+    /* and a lockout (429) shows the server's words */
+    for (int i = 0; i < 4; i++) paddy_al_digit(&a, 1);
+    CHECK(paddy_al_go(&a) == PADDY_AL_OP_SUBSCRIBE);
+    const char *lock = "Too many wrong PINs for this person. Wait a minute and try again.\n";
+    paddy_al_result(&a, 429, lock, strlen(lock), toast, sizeof toast);
+    CHECK(!strncmp(a.err, "Too many wrong PINs", 19) && a.step == PADDY_AL_PIN);
+    /* no connection */
+    for (int i = 0; i < 4; i++) paddy_al_digit(&a, 1);
+    paddy_al_go(&a);
+    paddy_al_result(&a, -1, "", 0, toast, sizeof toast);
+    CHECK(!strncmp(a.err, "Can't reach Paddy", 17));
+    /* a good PIN for a person who already has a phone method closes with a note */
+    for (int i = 0; i < 4; i++) paddy_al_digit(&a, 1);
+    paddy_al_go(&a);
+    const char *okp = "{\"id\":\"a1b2\",\"name\":\"Quill\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]}";
+    CHECK(paddy_al_result(&a, 200, okp, strlen(okp), toast, sizeof toast) == PADDY_AL_OP_NONE);
+    CHECK(a.step == PADDY_AL_CLOSED && strstr(toast, "alerts"));
+
+    /* a person with no phone method is offered one */
+    paddy_al_open(&a, &st);
+    paddy_al_yes(&a);
+    paddy_al_choose(&a, 0, "Rover", "c3d4");
+    for (int i = 0; i < 4; i++) paddy_al_digit(&a, 5);
+    paddy_al_go(&a);
+    const char *nm = "{\"id\":\"c3d4\",\"name\":\"Rover\",\"always\":false,\"milestones\":false,\"methods\":[]}";
+    paddy_al_result(&a, 200, nm, strlen(nm), toast, sizeof toast);
+    CHECK(a.step == PADDY_AL_METHOD && a.pin_len == 4);
+    CHECK(paddy_al_go(&a) == PADDY_AL_OP_METHOD);
+    paddy_al_body(&a, body, sizeof body);
+    CHECK(!strcmp(body, "{\"id\":\"c3d4\",\"pin\":\"5555\",\"type\":\"ntfy\"}"));
+    const char *mr = "{\"method\":{\"type\":\"ntfy\",\"target\":\"https://ntfy.example.com/paddy-abc123\"}}";
+    paddy_al_result(&a, 200, mr, strlen(mr), toast, sizeof toast);
+    CHECK(a.step == PADDY_AL_MADE && !strcmp(a.topic, "paddy-abc123") && !strcmp(a.topic_host, "ntfy.example.com"));
+
+    /* Someone new: name, PIN, create, then signed up for this print */
+    paddy_al_open(&a, &st);
+    paddy_al_yes(&a);
+    paddy_al_people_loaded(&a, 2);
+    CHECK(a.step == PADDY_AL_PICK);
+    paddy_al_someone_new(&a);
+    CHECK(a.step == PADDY_AL_NAME);
+    CHECK(!paddy_al_name_set(&a, "   ") && a.step == PADDY_AL_NAME && a.err[0]);
+    CHECK(!paddy_al_name_set(&a, "A name that is far too long to fit"));
+    CHECK(paddy_al_name_set(&a, "  Nova  ") && a.step == PADDY_AL_NEWPIN && !strcmp(a.name, "Nova"));
+    paddy_al_back(&a);
+    CHECK(a.step == PADDY_AL_NAME);
+    paddy_al_name_set(&a, "Nova");
+    for (int i = 0; i < 6; i++) paddy_al_digit(&a, 2);
+    CHECK(paddy_al_go(&a) == PADDY_AL_OP_CREATE);
+    paddy_al_body(&a, body, sizeof body);
+    CHECK(!strcmp(body, "{\"name\":\"Nova\",\"pin\":\"222222\",\"type\":\"ntfy\"}"));
+    const char *cr = "{\"person\":{\"id\":\"zz99\",\"name\":\"Nova\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]},"
+                     "\"method\":{\"type\":\"ntfy\",\"target\":\"https://ntfy.example.com/paddy-0a1b2c\"}}";
+    CHECK(paddy_al_result(&a, 200, cr, strlen(cr), toast, sizeof toast) == PADDY_AL_OP_SUBSCRIBE);
+    CHECK(a.step == PADDY_AL_MADE && !strcmp(a.who, "Nova") && !strcmp(a.topic, "paddy-0a1b2c"));
+    paddy_al_body(&a, body, sizeof body);
+    CHECK(!strcmp(body, "{\"id\":\"zz99\",\"pin\":\"222222\",\"always\":false,\"milestones\":false}"));
+    paddy_al_result(&a, 200, okp, strlen(okp), toast, sizeof toast);
+    CHECK(a.step == PADDY_AL_MADE); /* the follow-up does not move the screen */
+
+    /* the later option makes the person without a phone method */
+    paddy_al_open(&a, &st);
+    paddy_al_yes(&a);
+    paddy_al_someone_new(&a);
+    paddy_al_name_set(&a, "Sage");
+    a.later = true;
+    for (int i = 0; i < 4; i++) paddy_al_digit(&a, 3);
+    paddy_al_go(&a);
+    paddy_al_body(&a, body, sizeof body);
+    CHECK(!strcmp(body, "{\"name\":\"Sage\",\"pin\":\"3333\",\"type\":\"\"}"));
+    /* a name taken goes back to the name step with the server's words */
+    const char *taken = "Someone already has that name.\n";
+    paddy_al_result(&a, 400, taken, strlen(taken), toast, sizeof toast);
+    CHECK(a.step == PADDY_AL_NAME && strstr(a.err, "already has that name") && a.pin_len == 0);
+
+    /* nobody exists yet: straight to the name step */
+    paddy_al_open(&a, &st);
+    paddy_al_yes(&a);
+    paddy_al_people_loaded(&a, 0);
+    CHECK(a.step == PADDY_AL_NAME);
+    CHECK(paddy_al_status_text(403, "anything", body, sizeof body) == body && !strcmp(body, "That PIN is not right."));
+    (void)AL;
+}
+
 int main(void) {
     test_sse();
     test_state();
@@ -579,6 +1000,17 @@ int main(void) {
     test_pair();
     test_sound();
     test_alerts();
+    test_state_more();
+    test_session();
+    test_units_clock();
+    test_quiet();
+    test_idle();
+    test_hist();
+    test_audit_people();
+    test_bodies_more();
+    test_move();
+    test_cool();
+    test_alert_flow();
     printf("%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

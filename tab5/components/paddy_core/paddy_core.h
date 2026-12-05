@@ -32,6 +32,12 @@ void paddy_sse_feed(paddy_sse_t *p, const char *chunk, size_t n, paddy_sse_cb cb
 /* ---------- printer state (the JSON from /api/events) ---------- */
 
 #define PADDY_MAX_TRAYS 16
+#define PADDY_MAX_NOTICES 6
+
+typedef struct {
+    char code[16];
+    char text[160];
+} paddy_notice_t;
 
 typedef struct {
     int unit, slot;
@@ -58,6 +64,11 @@ typedef struct {
     char wifi[16];
     int64_t last_seen; /* unix seconds, 0 if never */
     char problem[12];  /* "", "network" or "code" */
+    char error_code[24];                /* for searching, like "0300 400C" */
+    paddy_notice_t alerts[PADDY_MAX_NOTICES]; /* printer notices (HMS entries in plain words) */
+    int alert_count;
+    bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
+    int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
 } paddy_state_t;
 
 /* Parse one state object. Unknown keys are ignored, missing keys keep zero.
@@ -233,6 +244,199 @@ typedef struct {
 typedef void (*paddy_mjpeg_cb)(const uint8_t *jpeg, size_t len, void *user);
 void paddy_mjpeg_init(paddy_mjpeg_t *m, uint8_t *buf, size_t cap);
 void paddy_mjpeg_feed(paddy_mjpeg_t *m, const uint8_t *chunk, size_t n, paddy_mjpeg_cb cb, void *user);
+
+
+/* ======================================================================================================
+ * Added with the web app's later batches (TAB5.md): session role, units, clock, quiet hours, idle screen,
+ * history and maintenance, activity, plate cooling, move and extrude, and the alert prompt.
+ * ====================================================================================================== */
+
+/* ---------- GET /api/session ---------- */
+
+typedef struct { bool authed, open, view; } paddy_session_t;
+/* {"authed":true,"open":false,"role":"view"}. A missing role means full control, as on the server. */
+bool paddy_session_parse(const char *body, size_t len, paddy_session_t *out);
+
+/* ---------- units and the clock ---------- */
+
+enum { PADDY_UNITS_C = 0, PADDY_UNITS_F = 1 };
+/* "215" for Celsius, "419" for Fahrenheit (the caller adds the degree sign). */
+int paddy_temp_value(double celsius, int units);
+void paddy_temp_text(char *out, size_t n, double celsius, int units); /* "215degree sign" */
+
+/* The Tab5 only knows the server's clock in UTC, so the person sets a UTC offset (minutes) in Settings. */
+void paddy_local_hm(int64_t unix_s, int tz_min, int *hour, int *minute);
+/* "7:05 PM" or "19:05". Empty when unix_s is 0 (the clock is not known yet). */
+void paddy_clock_text(char *out, size_t n, int64_t unix_s, int tz_min, bool clock24);
+/* The big clock: "7:05" with ampm "PM", or "19:05" with ampm "". */
+void paddy_clock_big(char *out, size_t n, char ampm[3], int64_t unix_s, int tz_min, bool clock24);
+/* Minutes left, scaled by the learned ratio only when /api/history has 3 or more samples. */
+int paddy_minutes_left(int minutes, double ratio, int samples);
+/* "Done at 7:05 PM", or empty when there is nothing left or the clock is unknown. */
+void paddy_done_at(char *out, size_t n, int64_t now_unix, int minutes_left, int tz_min, bool clock24);
+/* "5 min", "1 h 5 m" as the web app writes remaining time. */
+void paddy_dur_text(char *out, size_t n, int minutes);
+/* Parses "2026-12-05T01:02:03.456-05:00" or "...Z". 0 if it does not parse. */
+int64_t paddy_rfc3339(const char *s);
+
+/* ---------- quiet hours (only error tones in the window) ---------- */
+
+typedef struct { bool on; int from, to; } paddy_quiet_t; /* hours 0..23 */
+bool paddy_quiet_active(const paddy_quiet_t *q, int64_t now_unix, int tz_min); /* false when the clock is unknown */
+/* The Sounds rule, then the quiet window: inside it only Error plays. */
+bool paddy_sound_allowed_quiet(int mode, paddy_tone_t t, bool quiet_now);
+
+/* ---------- idle screen ---------- */
+
+#define PADDY_IDLE_DIM_PCT 12
+/* 0 (off), 2, 5 or 10 minutes; anything else becomes 5, the web app's default. */
+int paddy_idle_clamp(int minutes);
+typedef struct { bool saver; } paddy_idle_t;
+/* Called every few seconds with the time since the last touch. blocked: the camera, a sheet, a sign-in or
+ * offline screen. Returns true on the call that turns the saver on. */
+bool paddy_idle_tick(paddy_idle_t *s, int idle_min, uint32_t inactive_ms, bool blocked);
+/* A touch landed. Returns true when it only woke the screen, so the caller must not press a button with it. */
+bool paddy_idle_touch(paddy_idle_t *s);
+
+/* ---------- GET /api/history ---------- */
+
+#define PADDY_HIST_PRINTS 8
+#define PADDY_MAINT_MAX 6
+typedef struct {
+    char name[48];
+    int seconds;
+    char result[10]; /* done, failed, stopped */
+    int64_t end;     /* unix seconds */
+} paddy_print_t;
+typedef struct {
+    char id[12];
+    char name[40];
+    double hours, since;
+    bool due, soon;
+} paddy_maint_t;
+typedef struct {
+    bool loaded;
+    double ratio; /* 1 until 3 prints are known */
+    int samples;
+    double total_hours;
+    int total_prints, done, failed, success_pct;
+    paddy_print_t prints[PADDY_HIST_PRINTS]; /* newest first */
+    int print_count;
+    paddy_maint_t maint[PADDY_MAINT_MAX];
+    int maint_count;
+} paddy_hist_t;
+bool paddy_hist_parse(const char *json, size_t len, paddy_hist_t *out);
+void paddy_hours_text(char *out, size_t n, double hours); /* "3.5 h" below 10, else "42 h" */
+int paddy_maint_pct(const paddy_maint_t *m);              /* 0..100 */
+void paddy_maint_line(const paddy_maint_t *m, char *out, size_t n); /* "Due now" or "58 print hours left" */
+
+/* ---------- GET /api/audit ---------- */
+
+#define PADDY_AUDIT_MAX 10
+typedef struct { char who[28]; char what[80]; int64_t at; } paddy_audit_t;
+/* Newest first, as the server sends it. Returns how many were kept, -1 when the text is not a list. */
+int paddy_audit_parse(const char *json, size_t len, paddy_audit_t *out, int max);
+
+/* ---------- people (alerts) ---------- */
+
+#define PADDY_PEOPLE_MAX 8
+typedef struct { char id[40]; char name[28]; int methods; bool always; } paddy_person_t;
+int paddy_people_parse(const char *json, size_t len, paddy_person_t *out, int max); /* -1 when not a list */
+bool paddy_person_parse(const char *json, size_t len, paddy_person_t *out);          /* one person object */
+/* POST /api/people/create answers {"person":{...},"method":{"type":"ntfy","target":"https://..."}|null}. */
+typedef struct { paddy_person_t person; bool has_method; char type[10]; char target[120]; } paddy_created_t;
+bool paddy_created_parse(const char *json, size_t len, paddy_created_t *out);
+/* Splits an ntfy address into host and topic for display. */
+void paddy_ntfy_split(const char *url, char *host, size_t hn, char *topic, size_t tn);
+
+/* ---------- more request bodies ---------- */
+
+void paddy_body_maint(char *out, size_t n, const char *id);
+void paddy_body_subscribe(char *out, size_t n, const char *id, const char *pin, bool always, bool milestones);
+/* type: "ntfy" or "" for no phone alerts yet */
+void paddy_body_create(char *out, size_t n, const char *name, const char *pin, const char *type);
+void paddy_body_method(char *out, size_t n, const char *id, const char *pin, const char *type);
+/* Server error text ("That PIN is not right.") without the trailing line break, truncated to fit. */
+void paddy_trim_text(const char *in, char *out, size_t n);
+
+/* ---------- Move and extrude ---------- */
+
+enum { PADDY_STEP_1 = 1, PADDY_STEP_10 = 10, PADDY_STEP_50 = 50 };
+int paddy_step_clamp(int mm); /* 1, 10 or 50; anything else becomes 10 */
+/* The server moves the printer only when it is idle (or just finished). */
+bool paddy_move_allowed(bool link_live, paddy_mode_t mode);
+/* Moving the bed or nozzle down toward the plate asks first (as the web app: Z minus). */
+bool paddy_jog_needs_confirm(char axis, int mm);
+int paddy_extrude_mm(int step); /* the extrude step is never more than 50 */
+const char *paddy_move_hint(bool link_live, paddy_mode_t mode); /* why it is disabled, or "" */
+
+/* ---------- plate cooling ---------- */
+
+#define PADDY_COOL_MAX 12
+typedef struct {
+    int64_t t_ms[PADDY_COOL_MAX];
+    double bed[PADDY_COOL_MAX];
+    int n;
+    bool cooled;
+} paddy_cool_t;
+void paddy_cool_init(paddy_cool_t *c);
+/* One state event. mode from paddy_view_derive. Samples at most every 15 s while the plate is above 35 degrees. */
+void paddy_cool_feed(paddy_cool_t *c, paddy_mode_t mode, double bed_now, int64_t now_ms);
+/* "Plate cooling: about 12 min until it is safe to take off", "The plate is cool. Ready to take off.", or "". */
+void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, int units, char *out, size_t n);
+
+/* ---------- the alert prompt ("Want alerts about this print?") ---------- */
+
+typedef enum {
+    PADDY_AL_CLOSED, PADDY_AL_ASK, PADDY_AL_PICK, PADDY_AL_PIN, PADDY_AL_NAME, PADDY_AL_NEWPIN,
+    PADDY_AL_METHOD, PADDY_AL_MADE
+} paddy_al_step_t;
+/* What the screen asks the network task to do. */
+typedef enum { PADDY_AL_OP_NONE, PADDY_AL_OP_PEOPLE, PADDY_AL_OP_SUBSCRIBE, PADDY_AL_OP_CREATE, PADDY_AL_OP_METHOD,
+               PADDY_AL_OP_DISMISS } paddy_al_op_t;
+#define PADDY_AL_ASK_WINDOW_S 600
+
+typedef struct {
+    paddy_al_step_t step;
+    paddy_al_op_t pending;     /* a request is in flight */
+    int person;                /* index into the people list, -1 for none */
+    char pin[10];
+    int pin_len;
+    bool always, milestones, later; /* later: make the person without phone alerts */
+    char name[28];
+    char err[120];
+    char topic_host[48], topic[80]; /* shown on the last step when a new ntfy topic was made */
+    char who[28];                   /* the person set up, for the last step */
+    char person_id[40];
+    int64_t asked_print;       /* the print id that has been asked about already */
+} paddy_al_t;
+
+void paddy_al_init(paddy_al_t *a);
+/* Should the prompt open now? Needs askAlerts, a print id under 10 minutes old on the server's clock, and a print
+ * that has not been asked about yet. */
+bool paddy_al_should_open(const paddy_al_t *a, const paddy_state_t *st, int64_t now_unix);
+void paddy_al_open(paddy_al_t *a, const paddy_state_t *st);
+/* The server cleared askAlerts (another screen answered): close the prompt if it is still on its first steps. */
+bool paddy_al_should_close(const paddy_al_t *a, const paddy_state_t *st);
+/* Transitions. Each returns the request to send, or NONE. */
+paddy_al_op_t paddy_al_yes(paddy_al_t *a); /* "Yes, alert me": PICK, and asks for the people list */
+void paddy_al_people_loaded(paddy_al_t *a, int count); /* nobody exists yet: straight to the name step */
+paddy_al_op_t paddy_al_no(paddy_al_t *a);                    /* "No thanks": closes, asks the server to forget */
+void paddy_al_choose(paddy_al_t *a, int person_index, const char *name, const char *id);
+void paddy_al_someone_new(paddy_al_t *a);
+void paddy_al_back(paddy_al_t *a);
+void paddy_al_digit(paddy_al_t *a, int d);  /* up to 8 digits */
+void paddy_al_delete(paddy_al_t *a);
+bool paddy_al_pin_ok(const paddy_al_t *a);  /* 4 to 8 digits */
+bool paddy_al_name_set(paddy_al_t *a, const char *name); /* trims; 1 to 24 characters; false and err otherwise */
+/* "Alert me" on the PIN step, or "Create" on the new-PIN step. Returns the request to make. */
+paddy_al_op_t paddy_al_go(paddy_al_t *a);
+/* The body for the pending request. */
+void paddy_al_body(const paddy_al_t *a, char *out, size_t n);
+/* The answer to the pending request. Returns a follow-up request (create is followed by subscribe), or NONE. */
+paddy_al_op_t paddy_al_result(paddy_al_t *a, int http_status, const char *body, size_t len, char *toast, size_t toast_n);
+/* The text for a wrong PIN and friends. 403 is a wrong person PIN (not a sign-in problem). */
+const char *paddy_al_status_text(int http_status, const char *body, char *out, size_t n);
 
 #ifdef __cplusplus
 }

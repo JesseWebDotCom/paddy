@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* ---------- server-sent events ---------- */
@@ -286,6 +287,33 @@ static bool trays_array(js_t *j, paddy_state_t *s) {
     }
 }
 
+static bool notice_key(const char *k, js_t *j, void *ctx) {
+    paddy_notice_t *n = ctx;
+    if (!strcmp(k, "code")) return js_string(j, n->code, sizeof n->code);
+    if (!strcmp(k, "text")) return js_string(j, n->text, sizeof n->text);
+    return false;
+}
+
+static bool notices_array(js_t *j, paddy_state_t *s) {
+    ws(j);
+    if (j->p >= j->end || *j->p != '[') return false;
+    j->p++;
+    s->alert_count = 0;
+    ws(j);
+    if (j->p < j->end && *j->p == ']') { j->p++; return true; }
+    for (;;) {
+        paddy_notice_t n;
+        memset(&n, 0, sizeof n);
+        if (!js_object(j, notice_key, &n)) return false;
+        if (s->alert_count < PADDY_MAX_NOTICES) s->alerts[s->alert_count++] = n;
+        ws(j);
+        if (j->p >= j->end) return false;
+        if (*j->p == ',') { j->p++; continue; }
+        if (*j->p == ']') { j->p++; return true; }
+        return false;
+    }
+}
+
 static bool state_key(const char *k, js_t *j, void *ctx) {
     paddy_state_t *s = ctx;
     double t[2];
@@ -323,6 +351,18 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
         return true;
     }
     if (!strcmp(k, "trays")) return trays_array(j, s);
+    if (!strcmp(k, "errorCode")) return js_string(j, s->error_code, sizeof s->error_code);
+    if (!strcmp(k, "alerts")) return notices_array(j, s);
+    if (!strcmp(k, "askAlerts")) return js_bool(j, &s->ask_alerts);
+    if (!strcmp(k, "printId")) { /* a string of unix seconds; a bare number is accepted too */
+        char tmp[24];
+        const char *before = j->p;
+        if (js_string(j, tmp, sizeof tmp)) { s->print_id = (int64_t)strtoll(tmp, NULL, 10); return true; }
+        j->p = before;
+        if (!js_number(j, &d)) return false;
+        s->print_id = (int64_t)d;
+        return true;
+    }
     return false;
 }
 
@@ -513,9 +553,9 @@ void paddy_body_login(char *out, size_t n, const char *pin, const char *name) {
 void paddy_body_cmd(char *out, size_t n, const char *action, const char *kind, int value, int on) {
     if (!strcmp(action, "light")) {
         snprintf(out, n, "{\"action\":\"light\",\"on\":%s}", on ? "true" : "false");
-    } else if (!strcmp(action, "speed")) {
-        snprintf(out, n, "{\"action\":\"speed\",\"value\":%d}", value);
-    } else if (!strcmp(action, "fan") || !strcmp(action, "heat")) {
+    } else if (!strcmp(action, "speed") || !strcmp(action, "extrude")) {
+        snprintf(out, n, "{\"action\":\"%s\",\"value\":%d}", action, value);
+    } else if (!strcmp(action, "fan") || !strcmp(action, "heat") || !strcmp(action, "move")) {
         snprintf(out, n, "{\"action\":\"%s\",\"kind\":\"%s\",\"value\":%d}", action, kind ? kind : "", value);
     } else {
         snprintf(out, n, "{\"action\":\"%s\"}", action);
@@ -852,4 +892,725 @@ paddy_tone_t paddy_alerts_state(paddy_alerts_t *a, const paddy_state_t *cur) {
     else if (pr->online && !cur->online) t = PADDY_TONE_WARNING;
     a->prev = *cur;
     return t;
+}
+
+/* ======================================================================================================
+ * Later batches: session role, units, clock, quiet hours, idle screen, history, activity, people,
+ * move and extrude, plate cooling and the alert prompt.
+ * ====================================================================================================== */
+
+/* ---------- session ---------- */
+
+static bool session_key(const char *k, js_t *j, void *ctx) {
+    paddy_session_t *s = ctx;
+    if (!strcmp(k, "authed")) return js_bool(j, &s->authed);
+    if (!strcmp(k, "open")) return js_bool(j, &s->open);
+    if (!strcmp(k, "role")) {
+        char r[12] = "";
+        if (!js_string(j, r, sizeof r)) return false;
+        s->view = strcmp(r, "view") == 0;
+        return true;
+    }
+    return false;
+}
+
+bool paddy_session_parse(const char *body, size_t len, paddy_session_t *out) {
+    paddy_session_t s;
+    memset(&s, 0, sizeof s);
+    js_t j = {body, body + len, 0};
+    if (!js_object(&j, session_key, &s)) return false;
+    *out = s;
+    return true;
+}
+
+/* ---------- units and the clock ---------- */
+
+int paddy_temp_value(double celsius, int units) {
+    int c = rnd(celsius);
+    return units == PADDY_UNITS_F ? rnd(c * 9.0 / 5.0 + 32.0) : c;
+}
+
+void paddy_temp_text(char *out, size_t n, double celsius, int units) {
+    snprintf(out, n, "%d\xC2\xB0", paddy_temp_value(celsius, units));
+}
+
+static int64_t floor_div(int64_t a, int64_t b) { return a / b - ((a % b != 0) && ((a < 0) != (b < 0))); }
+
+void paddy_local_hm(int64_t unix_s, int tz_min, int *hour, int *minute) {
+    int64_t s = unix_s + (int64_t)tz_min * 60;
+    int64_t sod = s - floor_div(s, 86400) * 86400;
+    *hour = (int)(sod / 3600);
+    *minute = (int)((sod % 3600) / 60);
+}
+
+void paddy_clock_text(char *out, size_t n, int64_t unix_s, int tz_min, bool clock24) {
+    if (unix_s <= 0) { snprintf(out, n, "%s", ""); return; }
+    int h, m;
+    paddy_local_hm(unix_s, tz_min, &h, &m);
+    if (clock24) snprintf(out, n, "%02d:%02d", h, m);
+    else snprintf(out, n, "%d:%02d %s", h % 12 == 0 ? 12 : h % 12, m, h < 12 ? "AM" : "PM");
+}
+
+void paddy_clock_big(char *out, size_t n, char ampm[3], int64_t unix_s, int tz_min, bool clock24) {
+    ampm[0] = 0;
+    if (unix_s <= 0) { snprintf(out, n, "--:--"); return; }
+    int h, m;
+    paddy_local_hm(unix_s, tz_min, &h, &m);
+    if (clock24) {
+        snprintf(out, n, "%02d:%02d", h, m);
+    } else {
+        snprintf(out, n, "%d:%02d", h % 12 == 0 ? 12 : h % 12, m);
+        memcpy(ampm, h < 12 ? "AM" : "PM", 3);
+    }
+}
+
+int paddy_minutes_left(int minutes, double ratio, int samples) {
+    if (samples >= 3 && ratio > 0) return rnd(minutes * ratio);
+    return minutes;
+}
+
+void paddy_done_at(char *out, size_t n, int64_t now_unix, int minutes_left, int tz_min, bool clock24) {
+    out[0] = 0;
+    if (now_unix <= 0 || minutes_left <= 0) return;
+    char t[16];
+    paddy_clock_text(t, sizeof t, now_unix + (int64_t)minutes_left * 60, tz_min, clock24);
+    snprintf(out, n, "Done at %s", t);
+}
+
+void paddy_dur_text(char *out, size_t n, int minutes) {
+    if (minutes >= 60) snprintf(out, n, "%d h %d m", minutes / 60, minutes % 60);
+    else snprintf(out, n, "%d min", minutes);
+}
+
+static int64_t days_from_civil(int y, int m, int d) {
+    y -= m <= 2;
+    int64_t era = (y >= 0 ? y : y - 399) / 400;
+    int64_t yoe = y - era * 400;
+    int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+int64_t paddy_rfc3339(const char *s) {
+    int y, mo, d, h, mi, se;
+    int used = 0;
+    if (sscanf(s, "%4d-%2d-%2dT%2d:%2d:%2d%n", &y, &mo, &d, &h, &mi, &se, &used) != 6 || used < 19) return 0;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 60) return 0;
+    const char *p = s + used;
+    if (*p == '.') { p++; while (*p >= '0' && *p <= '9') p++; }
+    int64_t off = 0;
+    if (*p == '+' || *p == '-') {
+        int oh, om;
+        if (sscanf(p + 1, "%2d:%2d", &oh, &om) == 2) off = (oh * 3600 + om * 60) * (*p == '-' ? -1 : 1);
+    } else if (*p != 'Z' && *p != 0) {
+        return 0;
+    }
+    return days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + se - off;
+}
+
+/* ---------- quiet hours ---------- */
+
+bool paddy_quiet_active(const paddy_quiet_t *q, int64_t now_unix, int tz_min) {
+    if (!q || !q->on || now_unix <= 0) return false;
+    int h, m;
+    paddy_local_hm(now_unix, tz_min, &h, &m);
+    return q->from > q->to ? (h >= q->from || h < q->to) : (h >= q->from && h < q->to);
+}
+
+bool paddy_sound_allowed_quiet(int mode, paddy_tone_t t, bool quiet_now) {
+    if (!paddy_sound_allowed(mode, t)) return false;
+    return !quiet_now || t == PADDY_TONE_ERROR;
+}
+
+/* ---------- idle screen ---------- */
+
+int paddy_idle_clamp(int minutes) { return (minutes == 0 || minutes == 2 || minutes == 5 || minutes == 10) ? minutes : 5; }
+
+bool paddy_idle_tick(paddy_idle_t *s, int idle_min, uint32_t inactive_ms, bool blocked) {
+    if (s->saver || blocked || idle_min <= 0) return false;
+    if (inactive_ms >= (uint32_t)idle_min * 60000u) {
+        s->saver = true;
+        return true;
+    }
+    return false;
+}
+
+bool paddy_idle_touch(paddy_idle_t *s) {
+    if (!s->saver) return false;
+    s->saver = false;
+    return true;
+}
+
+/* ---------- history ---------- */
+
+static bool print_key(const char *k, js_t *j, void *ctx) {
+    paddy_print_t *p = ctx;
+    if (!strcmp(k, "name")) return js_string(j, p->name, sizeof p->name);
+    if (!strcmp(k, "result")) return js_string(j, p->result, sizeof p->result);
+    if (!strcmp(k, "seconds")) return js_int(j, &p->seconds);
+    if (!strcmp(k, "end")) {
+        char t[48];
+        if (!js_string(j, t, sizeof t)) return false;
+        p->end = paddy_rfc3339(t);
+        return true;
+    }
+    return false;
+}
+
+static bool maint_key(const char *k, js_t *j, void *ctx) {
+    paddy_maint_t *m = ctx;
+    double d;
+    if (!strcmp(k, "id")) return js_string(j, m->id, sizeof m->id);
+    if (!strcmp(k, "name")) return js_string(j, m->name, sizeof m->name);
+    if (!strcmp(k, "due")) return js_bool(j, &m->due);
+    if (!strcmp(k, "soon")) return js_bool(j, &m->soon);
+    if (!strcmp(k, "hours") || !strcmp(k, "sinceHours")) {
+        ws(j);
+        if (!js_number(j, &d)) return false;
+        if (k[0] == 'h') m->hours = d; else m->since = d;
+        return true;
+    }
+    return false;
+}
+
+static bool totals_key(const char *k, js_t *j, void *ctx) {
+    paddy_hist_t *h = ctx;
+    double d;
+    if (!strcmp(k, "hours")) {
+        ws(j);
+        if (!js_number(j, &d)) return false;
+        h->total_hours = d;
+        return true;
+    }
+    if (!strcmp(k, "prints")) return js_int(j, &h->total_prints);
+    if (!strcmp(k, "done")) return js_int(j, &h->done);
+    if (!strcmp(k, "failed")) return js_int(j, &h->failed);
+    if (!strcmp(k, "successPct")) return js_int(j, &h->success_pct);
+    return false;
+}
+
+/* Walks an array of objects. each(j, index, ctx) reads one object; items past what it keeps are still read. */
+typedef bool (*js_item_fn)(js_t *j, int index, void *ctx);
+static bool js_array(js_t *j, js_item_fn each, void *ctx) {
+    ws(j);
+    if (j->p >= j->end || *j->p != '[') return false;
+    if (++j->depth > 12) return false;
+    j->p++;
+    ws(j);
+    if (j->p < j->end && *j->p == ']') { j->p++; j->depth--; return true; }
+    for (int i = 0;; i++) {
+        ws(j);
+        if (!each(j, i, ctx)) return false;
+        ws(j);
+        if (j->p >= j->end) return false;
+        if (*j->p == ',') { j->p++; continue; }
+        if (*j->p == ']') { j->p++; j->depth--; return true; }
+        return false;
+    }
+}
+
+static bool print_item(js_t *j, int i, void *ctx) {
+    paddy_hist_t *h = ctx;
+    paddy_print_t p;
+    memset(&p, 0, sizeof p);
+    if (!js_object(j, print_key, &p)) return false;
+    if (i < PADDY_HIST_PRINTS) { h->prints[i] = p; h->print_count = i + 1; }
+    return true;
+}
+
+static bool maint_item(js_t *j, int i, void *ctx) {
+    paddy_hist_t *h = ctx;
+    paddy_maint_t m;
+    memset(&m, 0, sizeof m);
+    if (!js_object(j, maint_key, &m)) return false;
+    if (i < PADDY_MAINT_MAX) { h->maint[i] = m; h->maint_count = i + 1; }
+    return true;
+}
+
+static bool hist_key(const char *k, js_t *j, void *ctx) {
+    paddy_hist_t *h = ctx;
+    double d;
+    if (!strcmp(k, "ratio")) {
+        ws(j);
+        if (!js_number(j, &d)) return false;
+        h->ratio = d;
+        return true;
+    }
+    if (!strcmp(k, "samples")) return js_int(j, &h->samples);
+    if (!strcmp(k, "totals")) return js_object(j, totals_key, h);
+    if (!strcmp(k, "prints")) return js_array(j, print_item, h);
+    if (!strcmp(k, "maintenance")) return js_array(j, maint_item, h);
+    return false;
+}
+
+bool paddy_hist_parse(const char *json, size_t len, paddy_hist_t *out) {
+    static paddy_hist_t h; /* not on a task stack: the struct is a few KB */
+    memset(&h, 0, sizeof h);
+    h.ratio = 1;
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, hist_key, &h)) return false;
+    h.loaded = true;
+    *out = h;
+    return true;
+}
+
+void paddy_hours_text(char *out, size_t n, double hours) {
+    if (hours < 10) snprintf(out, n, "%.1f h", hours);
+    else snprintf(out, n, "%d h", rnd(hours));
+}
+
+int paddy_maint_pct(const paddy_maint_t *m) {
+    if (m->hours <= 0) return 0;
+    int p = rnd(m->since / m->hours * 100.0);
+    return p < 0 ? 0 : p > 100 ? 100 : p;
+}
+
+void paddy_maint_line(const paddy_maint_t *m, char *out, size_t n) {
+    double left = m->hours - m->since;
+    if (m->due) snprintf(out, n, "Due now");
+    else snprintf(out, n, "%d print hours left", rnd(left < 0 ? 0 : left));
+}
+
+/* ---------- audit ---------- */
+
+typedef struct { paddy_audit_t *out; int max, n; } audit_ctx_t;
+
+static bool audit_key(const char *k, js_t *j, void *ctx) {
+    paddy_audit_t *e = ctx;
+    if (!strcmp(k, "who")) return js_string(j, e->who, sizeof e->who);
+    if (!strcmp(k, "what")) return js_string(j, e->what, sizeof e->what);
+    if (!strcmp(k, "at")) {
+        char t[48];
+        if (!js_string(j, t, sizeof t)) return false;
+        e->at = paddy_rfc3339(t);
+        return true;
+    }
+    return false;
+}
+
+static bool audit_item(js_t *j, int i, void *ctx) {
+    audit_ctx_t *a = ctx;
+    paddy_audit_t e;
+    memset(&e, 0, sizeof e);
+    if (!js_object(j, audit_key, &e)) return false;
+    if (i < a->max) { a->out[i] = e; a->n = i + 1; }
+    return true;
+}
+
+int paddy_audit_parse(const char *json, size_t len, paddy_audit_t *out, int max) {
+    audit_ctx_t a = {out, max, 0};
+    js_t j = {json, json + len, 0};
+    if (!js_array(&j, audit_item, &a)) return -1;
+    return a.n;
+}
+
+/* ---------- people ---------- */
+
+static bool methods_count(js_t *j, int *n) {
+    ws(j);
+    if (j->p >= j->end || *j->p != '[') return false;
+    j->p++;
+    *n = 0;
+    ws(j);
+    if (j->p < j->end && *j->p == ']') { j->p++; return true; }
+    for (;;) {
+        if (!js_skip(j)) return false;
+        (*n)++;
+        ws(j);
+        if (j->p >= j->end) return false;
+        if (*j->p == ',') { j->p++; continue; }
+        if (*j->p == ']') { j->p++; return true; }
+        return false;
+    }
+}
+
+static bool person_key(const char *k, js_t *j, void *ctx) {
+    paddy_person_t *p = ctx;
+    if (!strcmp(k, "id")) return js_string(j, p->id, sizeof p->id);
+    if (!strcmp(k, "name")) return js_string(j, p->name, sizeof p->name);
+    if (!strcmp(k, "always")) return js_bool(j, &p->always);
+    if (!strcmp(k, "methods")) return methods_count(j, &p->methods);
+    return false;
+}
+
+typedef struct { paddy_person_t *out; int max, n; } people_ctx_t;
+
+static bool person_item(js_t *j, int i, void *ctx) {
+    people_ctx_t *a = ctx;
+    paddy_person_t p;
+    memset(&p, 0, sizeof p);
+    if (!js_object(j, person_key, &p)) return false;
+    if (i < a->max) { a->out[i] = p; a->n = i + 1; }
+    return true;
+}
+
+int paddy_people_parse(const char *json, size_t len, paddy_person_t *out, int max) {
+    people_ctx_t a = {out, max, 0};
+    js_t j = {json, json + len, 0};
+    if (!js_array(&j, person_item, &a)) return -1;
+    return a.n;
+}
+
+bool paddy_person_parse(const char *json, size_t len, paddy_person_t *out) {
+    paddy_person_t p;
+    memset(&p, 0, sizeof p);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, person_key, &p)) return false;
+    *out = p;
+    return true;
+}
+
+static bool method_key(const char *k, js_t *j, void *ctx) {
+    paddy_created_t *c = ctx;
+    if (!strcmp(k, "type")) return js_string(j, c->type, sizeof c->type);
+    if (!strcmp(k, "target")) return js_string(j, c->target, sizeof c->target);
+    return false;
+}
+
+static bool person_obj(const char *k, js_t *j, void *ctx) {
+    paddy_created_t *c = ctx;
+    if (!strcmp(k, "person")) return js_object(j, person_key, &c->person);
+    if (!strcmp(k, "method")) {
+        if (!js_object(j, method_key, c)) return false; /* null is skipped, so has_method stays false */
+        c->has_method = true;
+        return true;
+    }
+    return false;
+}
+
+bool paddy_created_parse(const char *json, size_t len, paddy_created_t *out) {
+    paddy_created_t c;
+    memset(&c, 0, sizeof c);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, person_obj, &c) || !c.person.id[0]) return false;
+    *out = c;
+    return true;
+}
+
+void paddy_ntfy_split(const char *url, char *host, size_t hn, char *topic, size_t tn) {
+    const char *p = strstr(url, "://");
+    p = p ? p + 3 : url;
+    const char *slash = strchr(p, '/');
+    size_t hl = slash ? (size_t)(slash - p) : strlen(p);
+    if (hl >= hn) hl = hn - 1;
+    memcpy(host, p, hl);
+    host[hl] = 0;
+    snprintf(topic, tn, "%s", slash ? slash + 1 : url);
+}
+
+/* ---------- more request bodies ---------- */
+
+static void esc2(const char *in, char *out, size_t n) { paddy_json_escape(in ? in : "", out, n); }
+
+void paddy_body_maint(char *out, size_t n, const char *id) {
+    char i[48];
+    esc2(id, i, sizeof i);
+    snprintf(out, n, "{\"id\":\"%s\"}", i);
+}
+
+void paddy_body_subscribe(char *out, size_t n, const char *id, const char *pin, bool always, bool milestones) {
+    char i[96], p[32];
+    esc2(id, i, sizeof i);
+    esc2(pin, p, sizeof p);
+    snprintf(out, n, "{\"id\":\"%s\",\"pin\":\"%s\",\"always\":%s,\"milestones\":%s}", i, p, always ? "true" : "false",
+             milestones ? "true" : "false");
+}
+
+void paddy_body_create(char *out, size_t n, const char *name, const char *pin, const char *type) {
+    char nm[96], p[32], t[24];
+    esc2(name, nm, sizeof nm);
+    esc2(pin, p, sizeof p);
+    esc2(type, t, sizeof t);
+    snprintf(out, n, "{\"name\":\"%s\",\"pin\":\"%s\",\"type\":\"%s\"}", nm, p, t);
+}
+
+void paddy_body_method(char *out, size_t n, const char *id, const char *pin, const char *type) {
+    char i[96], p[32], t[24];
+    esc2(id, i, sizeof i);
+    esc2(pin, p, sizeof p);
+    esc2(type, t, sizeof t);
+    snprintf(out, n, "{\"id\":\"%s\",\"pin\":\"%s\",\"type\":\"%s\"}", i, p, t);
+}
+
+void paddy_trim_text(const char *in, char *out, size_t n) {
+    if (!n) return;
+    size_t l = in ? strlen(in) : 0;
+    while (l && (in[l - 1] == '\n' || in[l - 1] == '\r' || in[l - 1] == ' ')) l--;
+    if (l >= n) l = n - 1;
+    if (l) memcpy(out, in, l);
+    out[l] = 0;
+}
+
+/* ---------- move and extrude ---------- */
+
+int paddy_step_clamp(int mm) { return (mm == 1 || mm == 10 || mm == 50) ? mm : 10; }
+
+bool paddy_move_allowed(bool link_live, paddy_mode_t mode) {
+    return link_live && (mode == PADDY_MODE_IDLE || mode == PADDY_MODE_DONE);
+}
+
+bool paddy_jog_needs_confirm(char axis, int mm) { return axis == 'Z' && mm < 0; }
+
+int paddy_extrude_mm(int step) { return step < 50 ? step : 50; }
+
+const char *paddy_move_hint(bool link_live, paddy_mode_t mode) {
+    return paddy_move_allowed(link_live, mode) ? "" : "Wait until the printer is idle to move it.";
+}
+
+/* ---------- plate cooling ---------- */
+
+void paddy_cool_init(paddy_cool_t *c) { memset(c, 0, sizeof *c); }
+
+void paddy_cool_feed(paddy_cool_t *c, paddy_mode_t mode, double bed_now, int64_t now_ms) {
+    if (mode == PADDY_MODE_PRINTING || mode == PADDY_MODE_HEATING) {
+        c->n = 0;
+        c->cooled = false;
+    } else if ((mode == PADDY_MODE_DONE || mode == PADDY_MODE_IDLE) && bed_now > 35) {
+        if (c->n == 0 || now_ms - c->t_ms[c->n - 1] > 15000) {
+            if (c->n == PADDY_COOL_MAX) {
+                memmove(c->t_ms, c->t_ms + 1, (PADDY_COOL_MAX - 1) * sizeof c->t_ms[0]);
+                memmove(c->bed, c->bed + 1, (PADDY_COOL_MAX - 1) * sizeof c->bed[0]);
+                c->n--;
+            }
+            c->t_ms[c->n] = now_ms;
+            c->bed[c->n] = bed_now;
+            c->n++;
+        }
+    } else if (bed_now > 0 && bed_now <= 35 && c->n > 0) {
+        c->n = 0;
+        c->cooled = true;
+    }
+}
+
+void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, int units, char *out, size_t n) {
+    out[0] = 0;
+    if (mode != PADDY_MODE_DONE && mode != PADDY_MODE_IDLE) return;
+    int bed = rnd(bed_now);
+    if (c->cooled || (mode == PADDY_MODE_DONE && bed <= 35)) {
+        if (mode == PADDY_MODE_DONE) snprintf(out, n, "The plate is cool. Ready to take off.");
+        return;
+    }
+    if (bed <= 35 || c->n < 1) return;
+    char deg[16];
+    paddy_temp_text(deg, sizeof deg, bed, units);
+    if (c->n < 3 || c->t_ms[c->n - 1] - c->t_ms[0] < 60000) {
+        snprintf(out, n, "Plate cooling: %s", deg);
+        return;
+    }
+    double xs[PADDY_COOL_MAX], ys[PADDY_COOL_MAX], mx = 0, my = 0, num = 0, den = 0;
+    for (int i = 0; i < c->n; i++) {
+        xs[i] = (double)(c->t_ms[i] - c->t_ms[0]) / 60000.0;
+        double v = c->bed[i] - 25;
+        ys[i] = log(v < 1 ? 1 : v);
+        mx += xs[i];
+        my += ys[i];
+    }
+    mx /= c->n;
+    my /= c->n;
+    for (int i = 0; i < c->n; i++) {
+        num += (xs[i] - mx) * (ys[i] - my);
+        den += (xs[i] - mx) * (xs[i] - mx);
+    }
+    double k = den != 0 ? -num / den : 0;
+    if (k <= 0.002) {
+        snprintf(out, n, "Plate cooling: %s", deg);
+        return;
+    }
+    int mins = rnd(log((bed - 25) / 10.0) / k);
+    if (mins < 1) mins = 1;
+    snprintf(out, n, "Plate cooling: about %d min until it is safe to take off", mins);
+}
+
+/* ---------- the alert prompt ---------- */
+
+void paddy_al_init(paddy_al_t *a) {
+    memset(a, 0, sizeof *a);
+    a->person = -1;
+}
+
+bool paddy_al_should_open(const paddy_al_t *a, const paddy_state_t *st, int64_t now_unix) {
+    if (a->step != PADDY_AL_CLOSED || !st->ask_alerts || st->print_id <= 0 || now_unix <= 0) return false;
+    if (st->print_id == a->asked_print) return false;
+    return now_unix - st->print_id < PADDY_AL_ASK_WINDOW_S;
+}
+
+static void al_clear_form(paddy_al_t *a) {
+    a->pin[0] = 0;
+    a->pin_len = 0;
+    a->err[0] = 0;
+    a->always = a->milestones = a->later = false;
+    a->pending = PADDY_AL_OP_NONE;
+}
+
+void paddy_al_open(paddy_al_t *a, const paddy_state_t *st) {
+    int64_t keep = a->asked_print;
+    paddy_al_init(a);
+    a->asked_print = st && st->print_id > 0 ? st->print_id : keep;
+    a->step = PADDY_AL_ASK;
+}
+
+bool paddy_al_should_close(const paddy_al_t *a, const paddy_state_t *st) {
+    return (a->step == PADDY_AL_ASK || a->step == PADDY_AL_PICK) && !st->ask_alerts;
+}
+
+paddy_al_op_t paddy_al_yes(paddy_al_t *a) {
+    al_clear_form(a);
+    a->step = PADDY_AL_PICK;
+    return PADDY_AL_OP_PEOPLE;
+}
+
+void paddy_al_people_loaded(paddy_al_t *a, int count) {
+    if (a->step == PADDY_AL_PICK && count == 0) {
+        al_clear_form(a);
+        a->name[0] = 0;
+        a->step = PADDY_AL_NAME;
+    }
+}
+
+paddy_al_op_t paddy_al_no(paddy_al_t *a) {
+    al_clear_form(a);
+    a->step = PADDY_AL_CLOSED;
+    return PADDY_AL_OP_DISMISS;
+}
+
+void paddy_al_choose(paddy_al_t *a, int idx, const char *name, const char *id) {
+    al_clear_form(a);
+    a->person = idx;
+    snprintf(a->who, sizeof a->who, "%s", name ? name : "");
+    snprintf(a->person_id, sizeof a->person_id, "%s", id ? id : "");
+    a->step = PADDY_AL_PIN;
+}
+
+void paddy_al_someone_new(paddy_al_t *a) {
+    al_clear_form(a);
+    a->person = -1;
+    a->name[0] = 0;
+    a->step = PADDY_AL_NAME;
+}
+
+void paddy_al_back(paddy_al_t *a) {
+    a->err[0] = 0;
+    a->pin[0] = 0;
+    a->pin_len = 0;
+    switch (a->step) {
+    case PADDY_AL_PICK: a->step = PADDY_AL_ASK; break;
+    case PADDY_AL_PIN: case PADDY_AL_NAME: a->step = PADDY_AL_PICK; break;
+    case PADDY_AL_NEWPIN: a->step = PADDY_AL_NAME; break;
+    default: break;
+    }
+}
+
+void paddy_al_digit(paddy_al_t *a, int d) {
+    if (d < 0 || d > 9 || a->pin_len >= 8) return;
+    a->pin[a->pin_len++] = (char)('0' + d);
+    a->pin[a->pin_len] = 0;
+    a->err[0] = 0;
+}
+
+void paddy_al_delete(paddy_al_t *a) {
+    if (a->pin_len > 0) a->pin[--a->pin_len] = 0;
+}
+
+bool paddy_al_pin_ok(const paddy_al_t *a) { return a->pin_len >= 4 && a->pin_len <= 8; }
+
+bool paddy_al_name_set(paddy_al_t *a, const char *name) {
+    while (*name == ' ') name++;
+    size_t l = strlen(name);
+    while (l && name[l - 1] == ' ') l--;
+    if (l < 1 || l > 24) {
+        snprintf(a->err, sizeof a->err, "Enter a name of 1 to 24 characters.");
+        return false;
+    }
+    memcpy(a->name, name, l);
+    a->name[l] = 0;
+    a->pin[0] = 0;
+    a->pin_len = 0;
+    a->err[0] = 0;
+    a->step = PADDY_AL_NEWPIN;
+    return true;
+}
+
+paddy_al_op_t paddy_al_go(paddy_al_t *a) {
+    if (a->pending != PADDY_AL_OP_NONE) return PADDY_AL_OP_NONE;
+    if (a->step == PADDY_AL_PIN && paddy_al_pin_ok(a)) a->pending = PADDY_AL_OP_SUBSCRIBE;
+    else if (a->step == PADDY_AL_NEWPIN && paddy_al_pin_ok(a)) a->pending = PADDY_AL_OP_CREATE;
+    else if (a->step == PADDY_AL_METHOD) a->pending = PADDY_AL_OP_METHOD;
+    a->err[0] = 0;
+    return a->pending;
+}
+
+void paddy_al_body(const paddy_al_t *a, char *out, size_t n) {
+    switch (a->pending) {
+    case PADDY_AL_OP_SUBSCRIBE: paddy_body_subscribe(out, n, a->person_id, a->pin, a->always, a->milestones); break;
+    case PADDY_AL_OP_CREATE: paddy_body_create(out, n, a->name, a->pin, a->later ? "" : "ntfy"); break;
+    case PADDY_AL_OP_METHOD: paddy_body_method(out, n, a->person_id, a->pin, "ntfy"); break;
+    default: snprintf(out, n, "{}"); break;
+    }
+}
+
+const char *paddy_al_status_text(int st, const char *body, char *out, size_t n) {
+    char t[120];
+    paddy_trim_text(body ? body : "", t, sizeof t);
+    if (st < 0) snprintf(out, n, "Can't reach Paddy. Check the server is running.");
+    else if (st == 403) snprintf(out, n, "That PIN is not right."); /* 403 is a wrong person PIN, not a lost sign-in */
+    else if (st == 429) snprintf(out, n, "%s", t[0] ? t : "Too many wrong PINs. Wait a minute and try again.");
+    else if (t[0]) snprintf(out, n, "%s", t);
+    else snprintf(out, n, "Something went wrong. Try again.");
+    return out;
+}
+
+static void al_topic(paddy_al_t *a, const char *type, const char *target) {
+    a->topic[0] = a->topic_host[0] = 0;
+    if (type && !strcmp(type, "ntfy") && target && target[0]) paddy_ntfy_split(target, a->topic_host, sizeof a->topic_host, a->topic, sizeof a->topic);
+}
+
+paddy_al_op_t paddy_al_result(paddy_al_t *a, int st, const char *body, size_t len, char *toast, size_t toast_n) {
+    paddy_al_op_t op = a->pending;
+    a->pending = PADDY_AL_OP_NONE;
+    if (toast_n) toast[0] = 0;
+    if (op == PADDY_AL_OP_NONE) return PADDY_AL_OP_NONE;
+    if (st != 200) {
+        if (op == PADDY_AL_OP_SUBSCRIBE && a->step == PADDY_AL_MADE) return PADDY_AL_OP_NONE; /* the follow-up after create */
+        paddy_al_status_text(st, body, a->err, sizeof a->err);
+        if (op == PADDY_AL_OP_SUBSCRIBE || op == PADDY_AL_OP_METHOD) {
+            a->pin[0] = 0;
+            a->pin_len = 0;
+        } else if (op == PADDY_AL_OP_CREATE) {
+            if (strstr(a->err, "name")) a->step = PADDY_AL_NAME;
+            a->pin[0] = 0;
+            a->pin_len = 0;
+        }
+        return PADDY_AL_OP_NONE;
+    }
+    if (op == PADDY_AL_OP_SUBSCRIBE) {
+        if (a->step == PADDY_AL_MADE) return PADDY_AL_OP_NONE;
+        paddy_person_t p;
+        if (paddy_person_parse(body, len, &p) && p.methods == 0) {
+            a->step = PADDY_AL_METHOD;
+        } else {
+            a->step = PADDY_AL_CLOSED;
+            snprintf(toast, toast_n, "You'll get alerts about this print.");
+        }
+    } else if (op == PADDY_AL_OP_CREATE) {
+        paddy_created_t c;
+        if (!paddy_created_parse(body, len, &c)) {
+            snprintf(a->err, sizeof a->err, "Something went wrong. Try again.");
+            return PADDY_AL_OP_NONE;
+        }
+        snprintf(a->person_id, sizeof a->person_id, "%s", c.person.id);
+        snprintf(a->who, sizeof a->who, "%s", c.person.name);
+        al_topic(a, c.has_method ? c.type : NULL, c.target);
+        a->step = PADDY_AL_MADE;
+        a->always = a->milestones = false;
+        a->pending = PADDY_AL_OP_SUBSCRIBE; /* a person made for this print is signed up for it */
+        return PADDY_AL_OP_SUBSCRIBE;
+    } else if (op == PADDY_AL_OP_METHOD) {
+        paddy_created_t c;
+        memset(&c, 0, sizeof c);
+        js_t j = {body, body + len, 0};
+        js_object(&j, person_obj, &c);
+        al_topic(a, c.has_method ? c.type : NULL, c.target);
+        a->step = PADDY_AL_MADE;
+    }
+    return PADDY_AL_OP_NONE;
 }
