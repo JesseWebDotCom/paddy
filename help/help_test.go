@@ -121,7 +121,7 @@ func TestBothClientsHaveEveryCard(t *testing.T) {
 		if !strings.Contains(c, `HELP_LESSONS[]`) || !strings.Contains(c, `{"`+l.ID+`", `) {
 			t.Errorf("tab5: lesson %s is missing", l.ID)
 		}
-		if n := strings.Count(c, "static const help_card_t HL_"+l.ID+"[]"); n != 1 {
+		if n := strings.Count(c, "static const help_card_t HL_"+cIdent(l.ID)+"[]"); n != 1 {
 			t.Errorf("tab5: lesson %s card table appears %d times", l.ID, n)
 		}
 		for j, cd := range l.Cards {
@@ -164,4 +164,15 @@ func TestBothClientsCanDrawEveryScene(t *testing.T) {
 			t.Errorf("a client cannot play the %q motion", a)
 		}
 	}
+}
+
+// cIdent is how tools/genhelp.py turns a lesson id into a C name: anything that is not a letter, digit or underscore
+// (the hyphen in fix-offline) becomes an underscore.
+func cIdent(id string) string {
+	return strings.Map(func(r rune) rune {
+		if r == '_' || r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' {
+			return r
+		}
+		return '_'
+	}, id)
 }
