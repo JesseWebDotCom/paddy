@@ -1480,14 +1480,11 @@ static lv_obj_t *field(lv_obj_t *l, const char *name, int y, const char *init, b
  * and one "?123" / "a-z" key that swaps letters and symbols. No hide key and no check mark: each screen has its own button. */
 enum { KB_LOWER = LV_KEYBOARD_MODE_USER_1, KB_UPPER = LV_KEYBOARD_MODE_USER_2, KB_SYMS = LV_KEYBOARD_MODE_USER_3, KB_CAPS = LV_KEYBOARD_MODE_USER_4 };
 #define KB_BS LV_SYMBOL_BACKSPACE
-static const char *const kb_m_lower[] = {"1","2","3","4","5","6","7","8","9","0","\n",
-    "q","w","e","r","t","y","u","i","o","p","\n","a","s","d","f","g","h","j","k","l","\n",
+static const char *const kb_m_lower[] = {"q","w","e","r","t","y","u","i","o","p","\n","a","s","d","f","g","h","j","k","l","\n",
     "Shift","z","x","c","v","b","n","m",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
-static const char *const kb_m_upper[] = {"1","2","3","4","5","6","7","8","9","0","\n",
-    "Q","W","E","R","T","Y","U","I","O","P","\n","A","S","D","F","G","H","J","K","L","\n",
+static const char *const kb_m_upper[] = {"Q","W","E","R","T","Y","U","I","O","P","\n","A","S","D","F","G","H","J","K","L","\n",
     "SHIFT","Z","X","C","V","B","N","M",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
-static const char *const kb_m_caps[] = {"1","2","3","4","5","6","7","8","9","0","\n",
-    "Q","W","E","R","T","Y","U","I","O","P","\n","A","S","D","F","G","H","J","K","L","\n",
+static const char *const kb_m_caps[] = {"Q","W","E","R","T","Y","U","I","O","P","\n","A","S","D","F","G","H","J","K","L","\n",
     "CAPS","Z","X","C","V","B","N","M",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
 static const char *const kb_m_syms[] = {"1","2","3","4","5","6","7","8","9","0","\n",
     "@","#","$","%","&","*","-","+","(",")","\n","!","\"","'",":",";","/","?","=","_","\n",
