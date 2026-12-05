@@ -38,7 +38,7 @@ const store=(k,d)=>{try{return localStorage.getItem('paddy.'+k)??d}catch(e){retu
 const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[];
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
-let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','1')==='1',light:false,
+let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','1')==='1',anim:store('anim','1')==='1',light:false,
  nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',fw:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
@@ -128,7 +128,7 @@ function devices(){return `<div class="scr">${sub('Signed-in screens')}<div clas
 function settings(){
  const rows=[['printer','Printer controls','controls'],['spool','Filaments','filaments'],['sound','Display','display'],['net','Printer & network','network']].concat(S.open?[]:[['lock','Signed-in screens','devices']]);
  return `<div class="scr"><div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl" style="flex:1;text-align:center;margin-right:88px">Settings</div></div><div class="list">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],48)}<span class="grow">${r[1]}</span>${ic('right',40)}</button>`).join('')}</div></div>`}
-function display(){return `<div class="scr" style="gap:18px">${sub('Display')}<div class="card"><div class="row" style="justify-content:space-between"><span style="font-size:34px">Theme</span><div class="seg"><button class="btn sm ${S.theme==='dark'?'sel':''}" data-act="theme" data-v="dark">Dark</button><button class="btn sm ${S.theme==='light'?'sel':''}" data-act="theme" data-v="light">Light</button><button class="btn sm ${S.theme==='auto'?'sel':''}" data-act="theme" data-v="auto">Auto</button></div></div><div class="lbl" style="margin-top:10px">${S.theme==='auto'?`Following this device. Using ${eff()} now.`:'Auto follows this device.'}</div></div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Glow the screen by status</span><button class="tg ${S.tint?'on':''}" data-act="tint"></button></div></div>`}
+function display(){return `<div class="scr" style="gap:18px">${sub('Display')}<div class="card"><div class="row" style="justify-content:space-between"><span style="font-size:34px">Theme</span><div class="seg"><button class="btn sm ${S.theme==='dark'?'sel':''}" data-act="theme" data-v="dark">Dark</button><button class="btn sm ${S.theme==='light'?'sel':''}" data-act="theme" data-v="light">Light</button><button class="btn sm ${S.theme==='auto'?'sel':''}" data-act="theme" data-v="auto">Auto</button></div></div><div class="lbl" style="margin-top:10px">${S.theme==='auto'?`Following this device. Using ${eff()} now.`:'Auto follows this device.'}</div></div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Glow the screen by status</span><button class="tg ${S.tint?'on':''}" data-act="tint"></button></div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Animations</span><button class="tg ${S.anim?'on':''}" data-act="anim"></button></div></div>`}
 function network(){return `<div class="scr">${sub('Printer & network')}<div class="card"><div class="kv"><span>Printer</span><span>${esc(S.name)}${S.name!==S.model?' ('+S.model+')':''}</span></div><div class="kv"><span>Status</span><span style="color:var(--${S.conn==='ok'?'ok':'err'})">${S.conn==='ok'?'Connected':'Not connected'}</span></div><div class="kv"><span>Firmware</span><span>${S.fw||'-'}</span></div><div class="kv"><span>Printer Wi-Fi signal</span><span>${S.wifi||'-'}</span></div><div class="kv"><span>This server</span><span>${location.host}</span></div></div></div>`}
 
 /* ---------- overlays ---------- */
@@ -159,8 +159,8 @@ function render(){
  const fn=(S.authed===false?loginScr:{home,camera,details,filaments,controls,settings,display,network,devices}[S.screen])||home;
  const tint=T==='light'?'#f4f6f9':'#101114',live=S.tint&&S.authed!==false&&S.conn==='ok',glow=live?(GLOW[S.mode]||GLOW.idle):'var(--bg)';
  const html=S.authed===null?'':fn()+(S.authed===false?'':sheet()+(S.conn==='offline'?offline():''));
- const key=T+glow+PT+html;if(key===last)return;last=key;
- st.className=(T==='light'?'light':'')+(PT?' pt':'');st.style.setProperty('--tint',tint);st.style.setProperty('--glow',glow);st.style.setProperty('--gmix',live?(S.mode==='idle'?(T==='light'?'9%':'12%'):(T==='light'?'16%':'24%')):'0%');
+ const key=T+glow+PT+S.anim+html;if(key===last)return;last=key;
+ st.className=(T==='light'?'light':'')+(PT?' pt':'')+(S.anim?'':' calm');st.style.setProperty('--tint',tint);st.style.setProperty('--glow',glow);st.style.setProperty('--gmix',live?(S.mode==='idle'?(T==='light'?'9%':'12%'):(T==='light'?'16%':'24%')):'0%');
  st.innerHTML=html;
  const sk=[S.screen,S.mode,S.sheet,S.authed,S.conn,S.srv,S.problem].join('|');
  if(sk!==lastSk){lastSk=sk;st.querySelector('.scr,.cam')?.classList.add('enter');st.querySelector('.sheet')?.classList.add('pop');st.querySelector('.offl')?.classList.add('enter')}
@@ -216,6 +216,7 @@ function act(a,v,k){
     if(d.s!==S.speed)cmd({action:'speed',value:d.s});
     S.draftTouched=false;break}
   case 'theme':S.theme=v;keep('theme',v);break;
+  case 'anim':S.anim=!S.anim;keep('anim',S.anim?'1':'0');break;
   case 'tint':S.tint=!S.tint;keep('tint',S.tint?'1':'0');break;
   case 'ovt':S.overlays=!S.overlays;break;
   case 'pin':if(S.pin.length<12){S.pin+=v;S.pinErr=''}break;

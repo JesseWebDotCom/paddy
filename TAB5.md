@@ -37,3 +37,17 @@ the message without a reboot.
 - First boot: ask for Wi-Fi and the server address once, then start Paddy by itself.
 - Decode camera frames with the P4 hardware JPEG decoder.
 - A chime on print finished through the speaker (not built in the server or web app yet).
+
+## Motion budget (required)
+
+The Tab5 draws a 1280x720 panel. A full redraw is about 1.8 MB, so heavy
+effects can make it feel slow. The web app's look is the guide, not a recipe.
+Do not copy its CSS effects one for one. Measure frame rate on a real Tab5
+before keeping any animation.
+
+- **Static is the default.** Flat status tint behind each screen (blue, amber, red, green), drawn once per state change. No animated full-screen gradient. No blur.
+- **Cheap motion only, in small areas:** the pulse ring around the progress ring, the blinking "Reconnecting" dots, the progress arc moving to a new value. Redraw only the changed rectangle.
+- **No full-screen slide or fade** between screens. Switch screens at once.
+- **An Animations switch** in Settings, Display (as in the web app). Off means every item above is static. It must still look finished.
+- Target at least 30 frames per second while an animation runs. If it can't hold that, ship that animation off.
+- The Tab5 must stay fully usable and good-looking with every animation off.

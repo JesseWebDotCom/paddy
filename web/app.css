@@ -238,3 +238,4 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .tile,.card,.slot,.li{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text) 6%,transparent)}
 .btn.pri{box-shadow:0 8px 28px -10px var(--acc)}
 @media (prefers-reduced-motion:reduce){.ring::before,.okpulse::before,.okpulse::after,.alert h1 .ic,.breathe svg,.enter,.sheet.pop,.arc{animation:none!important;transition:none!important}}
+#stage.calm *,#stage.calm *::before,#stage.calm *::after{animation:none!important;transition:none!important}

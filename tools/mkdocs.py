@@ -291,7 +291,7 @@ P['using-paddy'] = ('Using Paddy', """
 <h2>Stopping a print</h2>
 <p>Tap <b>Stop</b>, then press and hold <b>Hold to stop</b> until it fills. A quick tap does nothing. Pause asks you to confirm first.</p>
 <h2>Screen colors</h2>
-<p>A soft glow behind the screen changes with the printer's state: blue while printing, amber when paused or low on filament, red for a runout, green when done. The progress ring slides to each new value and pulses gently while printing. You can turn the glow off in <b>Settings, Display</b>.</p>
+<p>A soft glow behind the screen changes with the printer's state: blue while printing, amber when paused or low on filament, red for a runout, green when done. The progress ring slides to each new value and pulses gently while printing. You can turn the glow, or all animation, off in <b>Settings, Display</b>. Animation also turns off by itself on devices set to reduce motion. Use that on an old tablet that feels slow.</p>
 <h2>Controls</h2>
 <figure><img src="img/controls.jpg" alt="Controls screen with nozzle and bed temperatures, fan slider and speed buttons"><figcaption>Change values, then tap <b>Apply update</b>. Nothing is sent until you do.</figcaption></figure>
 <p>Use <b>PLA</b> or <b>PETG</b> for quick temperature presets. <b>Cooldown</b> turns the heaters off and asks first if a print is running.</p>
