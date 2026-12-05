@@ -679,6 +679,15 @@ static void test_tone_table(void) {
 
 
 /* ---- the screen saver: stages, the roaming clock, burn-in care (same vectors as internal/demo/saver_test.go) ---- */
+static void test_recent_use(void) {
+    paddy_hist_t h;
+    const char *j = "{\"ratio\":1,\"samples\":0,\"prints\":[],\"totals\":{\"hours\":5,\"prints\":6,\"done\":5,\"failed\":1,\"successPct\":83},"
+                    "\"week\":{\"prints\":2,\"hours\":3.5},\"month\":{\"prints\":4,\"hours\":12},\"maintenance\":[]}";
+    CHECK(paddy_hist_parse(j, strlen(j), &h) && h.week_prints == 2 && h.week_hours == 3.5 && h.month_prints == 4 && h.month_hours == 12 && h.total_prints == 6);
+    const char *old = "{\"ratio\":1,\"totals\":{\"prints\":1},\"prints\":[]}"; /* a server from before this was added */
+    CHECK(paddy_hist_parse(old, strlen(old), &h) && h.week_prints == 0 && h.month_hours == 0);
+}
+
 static void test_door_and_firmware(void) {
     paddy_state_t s;
     const char *j = "{\"online\":true,\"caps\":{\"chamber\":true,\"door\":true,\"lights\":1,\"camera\":\"rtsp322\",\"tested\":false},\"door\":true,\"firmwareNew\":\"01.09.00.00\",\"phase\":\"paused\"}";
@@ -1384,6 +1393,7 @@ int main(void) {
     test_alerts();
     test_tone_walk();
     test_tone_table();
+    test_recent_use();
     test_door_and_firmware();
     test_saver();
     test_features();

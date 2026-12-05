@@ -1177,6 +1177,13 @@ static bool maint_key(const char *k, js_t *j, void *ctx) {
     return false;
 }
 
+static bool use_key(const char *k, js_t *j, void *ctx) {
+    struct { int *prints; double *hours; } *u = ctx;
+    if (!strcmp(k, "prints")) return js_int(j, u->prints);
+    if (!strcmp(k, "hours")) { ws(j); return js_number(j, u->hours); }
+    return false;
+}
+
 static bool totals_key(const char *k, js_t *j, void *ctx) {
     paddy_hist_t *h = ctx;
     double d;
@@ -1242,6 +1249,8 @@ static bool hist_key(const char *k, js_t *j, void *ctx) {
     }
     if (!strcmp(k, "samples")) return js_int(j, &h->samples);
     if (!strcmp(k, "totals")) return js_object(j, totals_key, h);
+    if (!strcmp(k, "week")) { struct { int *prints; double *hours; } u = {&h->week_prints, &h->week_hours}; return js_object(j, use_key, &u); }
+    if (!strcmp(k, "month")) { struct { int *prints; double *hours; } u = {&h->month_prints, &h->month_hours}; return js_object(j, use_key, &u); }
     if (!strcmp(k, "prints")) return js_array(j, print_item, h);
     if (!strcmp(k, "maintenance")) return js_array(j, maint_item, h);
     return false;

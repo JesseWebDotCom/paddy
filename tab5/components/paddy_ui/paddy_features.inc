@@ -81,7 +81,7 @@ static lv_obj_t *f_row(lv_obj_t *r, int y, int h) { return card(r, PADX, y, 1192
 /* "< 1 / 2 >" at the right of a header; pages is how many pages the list has. */
 static void f_pager(lv_obj_t *r, int x, int key, int pages) {
     if (pages < 2) return;
-    char t[16];
+    char t[40];
     snprintf(t, sizeof t, "%d / %d", FT.pg[key] + 1, pages);
     btn(r, x, 24, 88, 88, LV_SYMBOL_LEFT, 30, K_ICON, A_F, F_PG, key * 2);
     lab(r, t, 30, P.dim, x + 88, 24 + 28, 110, LV_TEXT_ALIGN_CENTER);
@@ -813,6 +813,33 @@ static void f_toast_status(int status, const char *body, size_t len, const char 
 }
 
 static void feat_http(int what, int status, const char *body, size_t len) {
+    /* The queue and the waiting screens are asked about every few seconds. Redraw only when the answer changed, or the
+     * screen would be rebuilt under a finger every few seconds. */
+    if (what == PADDY_API_QUEUE && status == 200 && FT.queue.loaded) {
+        static paddy_queue_t before;
+        before = FT.queue;
+        if (paddy_queue_parse(body, len, &FT.queue) && !memcmp(&before, &FT.queue, sizeof before)) return;
+        if (!FT.queue.awaiting_clear) FT.plate_dismissed = false;
+        G.rev++;
+        render(false);
+        return;
+    }
+    if (what == PADDY_API_PENDING && status == 200 && FT.pend_n >= 0) {
+        paddy_pending_t before[PADDY_PEND_MAX];
+        int bn = FT.pend_n;
+        memcpy(before, FT.pend, sizeof before);
+        int n = paddy_pending_parse(body, len, FT.pend, PADDY_PEND_MAX);
+        if (n < 0) { memcpy(FT.pend, before, sizeof before); return; }
+        if (n > FT.last_pend) {
+            paddy_ui_notice("A screen wants to join. Open Settings, then Signed-in screens.", false);
+            play(PADDY_TONE_ASK);
+        }
+        FT.last_pend = FT.pend_n = n;
+        if (n == bn && !memcmp(before, FT.pend, sizeof before)) return;
+        G.rev++;
+        render(false);
+        return;
+    }
     switch (what) {
     case PADDY_API_SERVER:
         if (status == 200) paddy_server_parse(body, len, &FT.server);

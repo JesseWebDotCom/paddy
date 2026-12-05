@@ -56,6 +56,18 @@ Built and tested with unit tests and pretend printers (a fake printer file serve
 
 - **Guided help** on the web app and the Tab5: a `?` button on every main screen, 10 lessons (53 cards) with moving pictures, a skippable first-run tour, and a Help list in settings. One source (`help/lessons.json`) for both clients. Checked in the browser and the Tab5 simulator, not on a real Tab5 or a real family yet.
 
+## Built in batch 5 (2026-12-05)
+
+Checked against the mock printer (18 scenarios), browser runs at desktop, tablet and phone sizes, the Tab5 simulator and host tests. Nothing here has met a real printer or a real Tab5.
+
+- **Every state has a screen.** Failed prints, door open, firmware update, runout with the printer's words, low filament naming the slot, the filament in use, offline. Done and Dismiss stay dismissed.
+- **A tone for every event** (19, generated), a volume setting, and quiet hours that keep only the error tones.
+- **Screen saver that cares about the screen:** a clock that roams, a dim level, then screen off after a delay, never while a print runs.
+- **A chamber light button on the front page** of both screens.
+- **The Tab5 caught up:** print library and start sheet with its check, queue and the plate-clear question, skip objects, timelapse list, costs, server info, signed-in screens, testing and removing people.
+- **Recent use:** prints and hours in the last 7 and 30 days, on History.
+- **Tests that look for trouble:** damaged input for every parser (plus fuzzers), a proof that Paddy never starts a print on its own, and a touch-size check (80 pixels) in the Tab5 simulator.
+
 ## Not built, and why
 
 - **Live 3D progress view.** Needs a G-code toolpath renderer.
@@ -68,9 +80,11 @@ Built and tested with unit tests and pretend printers (a fake printer file serve
 
 ## Still to port to the Tab5
 
-Everything built since firmware 0.2.0. See `TAB5.md`.
+Plate preview pictures (PNG decoding), scheduling a queued print (a time picker), and timelapse playback (a Motion JPEG stream). See `parity.json` and `TAB5.md`.
 
 ## Next (needs a little more)
+
+Web push is built (batch 4). What is left in this list needs a real phone and https to prove it.
 
 - **Web push alerts.** Phone alerts with no extra app, using the PWA. Needs https, a push key, and testing on a real phone. The alert prompt, people and PINs already exist; this adds a third way to reach someone. A QR code for the ntfy topic would help too.
 
@@ -97,3 +111,16 @@ Everything built since firmware 0.2.0. See `TAB5.md`.
 - The factory P1S camera has a low frame rate.
 - No native AI failure detection, no chamber sensor, no door sensor.
 - The standard AMS does not dry filament.
+
+## Ideas from the printer-screen lists, and what was left out
+
+Built or already there: time-lapse, skip objects, AMS filament view and low-filament warning, maintenance reminders, queue, notifications (ntfy, web push, Home Assistant), usage totals (now with the last 7 and 30 days), cost, camera photos at the end of a print.
+
+Left out, with the reason:
+
+- **Multiple printers.** The server, the state and every screen assume one printer. A real change that deserves its own plan and its own tests.
+- **Filament drying timers and per-spool usage tracking.** Paddy does not know which spool is in which slot over time, and the AMS only estimates what is left. A drying timer is a local clock with no printer behind it, so it adds nothing a phone timer does not.
+- **Calibration and bed-level shortcuts.** The commands are not documented well enough to send without a printer to try them on.
+- **Power-loss and recovery information.** The printer reports it in fields that were not captured.
+- **Remote start from outside the home.** Possible through Tailscale (see Away from home); building anything more would put a print job on the open internet.
+- **Failure detection from the camera, 3D progress view, server-side slicing.** Heavy, and not testable without a real printer and files.

@@ -183,3 +183,66 @@ Not on the Tab5. Server routes: `GET /api/library` (and `/thumb`), `POST
 plate clear? Start next?") because it is a question a wall screen is placed to
 answer, then Skip objects, then the library. Starting a print is new and
 untested on real printers; label it as such on the screen.
+
+## Fifth batch (2026-12-05): checked against a mock printer
+
+Everything here is checked in the simulator (`make -C tab5/sim`, which draws every screen with the same `paddy_ui.c` the firmware uses and presses the real buttons) and in the host tests (`make -C tab5/tests test`). None of it has run on a Tab5. The Wi-Fi session owns `net.c` and the flashing; this batch did not touch them.
+
+**Screens.** Settings is now three columns and lists everything:
+
+| Screen | What it does | Requests |
+|---|---|---|
+| Print | Files in the library (6 a page) and files on the printer. A file opens a sheet with plates, filament slots (matched by material, the same as the web app), options, cost, then Start print, Queue or delete. | `/api/library`, `/api/printer-files`, `/api/print/check`, `/api/print/start`, `/api/queue/add`, `/api/library/delete` |
+| Start sheet | Calls the check first. Problems block the start. Warnings change the button to "Start anyway". The refusal text from the server shows in the sheet. | `/api/print/check`, `/api/print/start` |
+| Queue | Waiting prints with Start and remove. | `/api/queue`, `/api/queue/start`, `/api/queue/remove` |
+| Plate-clear question | Opens by itself when a print ends with files waiting. "Not yet" asks the server to stop asking. "Plate is clear, start it" starts the first waiting file. Nothing starts without that tap. | `/api/queue/dismiss`, `/api/queue/start` |
+| Skip objects | The plate drawn from the file's object boxes, a list, and a confirm sheet. The last object cannot be skipped. | `/api/print/objects`, `/api/print/skip` |
+| Timelapse | List and delete. Playback is planned. | `/api/timelapse`, `/api/timelapse/delete` |
+| Costs | Filament and power price, watts, currency, record timelapses. | `/api/settings` |
+| Printer & server | Printer name, status, firmware (with the new version when an update is waiting), signal, and the server's version, uptime, address, https and signed-in screens. | `/api/server` |
+| Signed-in screens | Approve or refuse a screen that asked to join (full or view only), give or take control, remove or sign out. A new request sounds the question tone. | `/api/pair/pending`, `/api/pair/approve`, `/api/pair/deny`, `/api/devices`, `/api/devices/role` |
+| Alert people | List, Add a person, and Send test or Remove after the person's own PIN. | `/api/people`, `/api/people/test`, `/api/people/remove` |
+
+Requests for these screens go through `tab5/main/api.c`, a task of its own that uses the server address and token `net.c` keeps. `paddy_core` says which request is which (`paddy_api_route`) and parses each answer; the parsers have tests for damaged input.
+
+Left planned, on purpose: plate preview pictures (PNG), scheduling a queued print (needs a time picker), and timelapse playback (a Motion JPEG stream). `parity.json` lists each with its reason.
+
+**Front page.** A labeled **Light on / Light off** button sits on the home screen in every state. One tap toggles the chamber light and the fill shows whether it is on. A failed print has its own screen (the printer's words and code, "Dismiss"), and "Done" and "Dismiss" now stay dismissed until the next print (before, the Tab5 showed the finished screen again).
+
+**Door and firmware.** `door` and `firmwareNew` are read from the state. On models with a door sensor an open door shows a chip on the front page and wakes the screen. An available firmware update shows in Printer & server and as a dot on the Settings row.
+
+## Tones (one per event)
+
+Every sound is generated, never a file. The table is in `web/tones.js` and `paddy_core.c`; the host test reads the web file and compares every note, so the two cannot drift. In quiet hours only the four marked "quiet" still play. Settings, Sounds & units has Off (mute), Alerts and All taps, and a Volume of Low, Mid or High.
+
+| Tone | When | Plays in quiet hours |
+|---|---|---|
+| started | A print started | no |
+| success | A print finished | no |
+| failed | A print failed | yes |
+| paused | A print paused with no error | no |
+| runout | Filament ran out, or an error paused the print | yes |
+| warn | Filament is running low | no |
+| firstlayer | First layer done | no |
+| nearly | Nearly done | no |
+| cooled | The plate is cool enough to take off | no |
+| offline / online | The printer went offline / came back | no |
+| door | The door was opened (models with a sensor) | yes |
+| ask | A question for you: is the plate clear, or a screen wants to join | no |
+| pairok / pairno | This screen was approved / refused | no |
+| signin | A wrong PIN | no |
+| update | A newer printer firmware is available | no |
+| error | A command was refused | yes |
+| tap | A button press (All taps only) | no |
+
+Tests: `internal/demo/tones_test.go` walks the mock printer through its scenarios and feeds each state to the web logic; `test_tone_walk` does the same on the Tab5 side. Open item: `net.c` still plays the old `error` tone on a wrong PIN; it should play `PADDY_TONE_SIGNIN` (one line, in the Wi-Fi session's file). Until then a wrong PIN plays both.
+
+## Screen saver and burn-in care
+
+The Tab5 panel is an IPS LCD, not an OLED. It cannot burn in for good, but it can keep a faint ghost (image retention) of something lit for hours. The cure is the same: never leave one picture lit.
+
+1. **Full.** The normal screen.
+2. **Dim saver**, after the saver delay (Off, 2, 5 or 10 minutes; default 5). The backlight drops to Low (5 percent), Medium (12 percent, the default) or High (25 percent). A clock hops to a new spot every 30 to 60 seconds (the hop takes about a second and fades), always fully on screen, going round the four corners so two hops in a row are far apart. Under it a dim line says "Tap to wake", and while a print runs the one-line status and progress bar show too. The progress color is dimmed.
+3. **Off**, after the screen-off delay counted from the start of the saver (Never, 10, 30 or 60 minutes; default 30): the backlight goes out.
+
+A touch wakes the screen and is used up by waking, so nothing underneath is pressed. While a print is running or an alert is waiting the screen stays on the dim saver and never goes black, though the clock still hops. A runout, a failed print, an open door and the plate-clear question wake it without a touch. The web app does the same with a black page and a released screen wake lock. The settings are in Settings, Display. Checks: `web/saver.js` and `paddy_core` give the same stage and the same clock spots (`internal/demo/saver_test.go`, `test_saver`), and the simulator runs full, dim and off in order, checks that the clock moves and stays on screen, and that a touch on a button under the saver sends nothing.

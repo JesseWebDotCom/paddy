@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/logo.svg" width="96" alt="Paddy logo"></p>
+<p align="center"><img src="docs/img/mascot.png" width="220" alt="Paddy, a smiling touch screen with raised arms"></p>
 
 # Paddy
 
@@ -30,6 +30,16 @@ go run . --demo
 ```
 
 Open http://localhost:8080.
+
+## Look at every screen without a printer
+
+`paddy --demo` runs a fake printer. While it runs, pick a state with one request:
+
+```
+curl -X POST 'http://localhost:8080/demo/scenario?name=runout'
+```
+
+Scenarios: idle, preparing, printing, paused, finished, failed, unknown-error, long-error, runout, lowfilament, ams-many, no-ams, door-open, plate-clear, queue-running, firmware-update, offline, offline-code. `--web-dir web` serves the web app from your folder so edits show on reload. The demo also fills the library, queue, photos, timelapses and history with examples. The Tab5 screens render the same way with `make -C tab5/sim` (PNGs land in `tab5/sim/shots`).
 
 ## Set up the server and connect your printer
 
@@ -63,7 +73,7 @@ Then open the server's address on any screen. The full steps for the server
 Pre-1.0. The server is tested against a simulated printer and a fake MQTT broker, not yet against real hardware.
 The Tab5 app builds, and its logic is tested on a computer against the real server, but it has never run on a real
 Tab5 (nobody has flashed it). The server also announces itself on the network as `_paddy._tcp` so a Tab5 can find it.
-The P1S is the first target. Other models are in the table but untested. Starting prints and browsing files are not built yet.
+The P1S is the first target. Other models are in the table but untested. 
 
 ## Build
 

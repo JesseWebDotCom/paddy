@@ -361,6 +361,8 @@ typedef struct {
     int samples;
     double total_hours;
     int total_prints, done, failed, success_pct;
+    int week_prints, month_prints;   /* prints that ended in the last 7 and 30 days */
+    double week_hours, month_hours;
     paddy_print_t prints[PADDY_HIST_PRINTS]; /* newest first */
     int print_count;
     paddy_maint_t maint[PADDY_MAINT_MAX];

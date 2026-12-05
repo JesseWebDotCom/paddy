@@ -24,6 +24,8 @@ typedef struct {
     int idle_min;    /* idle screen after this many minutes untouched: 0, 2, 5 or 10 */
     int tz_min;      /* minutes east of UTC; the server's clock is UTC and the Tab5 has no time zone of its own */
     int volume;      /* 1 Low, 2 Medium, 3 High */
+    int off_min;     /* minutes after the screen saver starts before the screen turns off: 0 never, 10, 30, 60 */
+    int dim;         /* screen saver brightness: 1 Low, 2 Medium, 3 High */
     int help;        /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
 } paddy_cfg_t;
 

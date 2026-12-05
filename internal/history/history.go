@@ -132,6 +132,12 @@ type Totals struct {
 	SuccessPct int     `json:"successPct"`
 }
 
+// Use is how much was printed over a window of days.
+type Use struct {
+	Prints int     `json:"prints"`
+	Hours  float64 `json:"hours"`
+}
+
 type Maint struct {
 	Task
 	SinceHours float64 `json:"sinceHours"`
@@ -142,10 +148,13 @@ type Maint struct {
 type View struct {
 	// Ratio is how long prints really take compared with the printer's first
 	// estimate (1.1 means 10 percent longer). It is 1 until 3 prints are known.
-	Ratio       float64 `json:"ratio"`
-	Samples     int     `json:"samples"`
-	Prints      []Print `json:"prints"`
-	Totals      Totals  `json:"totals"`
+	Ratio   float64 `json:"ratio"`
+	Samples int     `json:"samples"`
+	Prints  []Print `json:"prints"`
+	Totals  Totals  `json:"totals"`
+	// Week and Month are the prints that ended in the last 7 and 30 days.
+	Week        Use     `json:"week"`
+	Month       Use     `json:"month"`
 	Maintenance []Maint `json:"maintenance"`
 }
 
@@ -162,6 +171,19 @@ func (s *Store) View() View {
 			v.Totals.Done++
 		} else {
 			v.Totals.Failed++
+		}
+	}
+	now := s.Now()
+	for _, p := range s.list {
+		age := now.Sub(p.End)
+		if age < 0 || age > 30*24*time.Hour {
+			continue
+		}
+		v.Month.Prints++
+		v.Month.Hours += float64(p.Seconds) / 3600
+		if age <= 7*24*time.Hour {
+			v.Week.Prints++
+			v.Week.Hours += float64(p.Seconds) / 3600
 		}
 	}
 	if v.Totals.Prints > 0 {

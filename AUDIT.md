@@ -68,3 +68,22 @@ real. Nothing here has run against a real printer or a real Tab5.
 3. Proxy-aware lockout, `/healthz`, `--version`, a first tagged release.
 4. Printer error text from HMS, then push notifications.
 5. File list and start print.
+
+## Overnight review, 2026-12-05
+
+Run with a mock printer (the demo printer has 18 named states) and no real hardware. Mocked: the printer, its files, the camera, the Tab5 (the simulator draws it and presses its buttons), the phone push and Home Assistant. **Still unproven:** a real printer's reports and commands (door and firmware field names are from public notes), starting a print from Paddy, the Tab5 on its own Wi-Fi, speaker loudness and clicks, the backlight steps, a phone receiving a push, and Home Assistant.
+
+Found and fixed this pass:
+
+- Tab5: the keyboard cursor timer read freed memory after a redraw (found with AddressSanitizer).
+- Tab5: **Done** never cleared the finished screen. Web: **Done** came back after the next report. Both now stay dismissed until the next print.
+- Both screens showed "Ready" after a failed print, with no word on why. A Failed screen shows the printer's message and code.
+- Web: the library grid and file sheet ran past the bottom of the screen; lists with more than a few items had no way to reach the rest (pagers added); phone and tablet fixes for tap size and the objects list.
+- Tab5: the print details grid clipped the right column; several controls were under 80 pixels.
+- `events.go` ran the first-layer, nearly-done and cooled checks twice (harmless, now once).
+
+Open items for other sessions:
+
+- `tab5/main/net.c`: play `PADDY_TONE_SIGNIN` instead of `PADDY_TONE_ERROR` for a wrong PIN.
+- `tools/genhelp.py` writes C names with a hyphen for lesson ids such as `fix-nofiles` (`HL_fix-nofiles`), which does not compile in the firmware build.
+- Firmware compile of `paddy_ui.c`, `api.c`, `camera.c` and `net.c` passed with ESP-IDF 5.5.4 before the help generator change; `main.c` was fixed but not recompiled after it.

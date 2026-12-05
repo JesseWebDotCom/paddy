@@ -122,17 +122,5 @@ func (d *Detector) Observe(s bambu.State) []Event {
 		d.awaitCool = false
 		out = append(out, ev(Cooled))
 	}
-	if s.Phase == "printing" && !d.firstSent && s.Layer >= 2 {
-		d.firstSent = true
-		out = append(out, ev(FirstLayer))
-	}
-	if s.Phase == "printing" && !d.nearSent && (s.Percent >= 95 || (s.Percent >= 50 && s.Minutes > 0 && s.Minutes <= 5)) {
-		d.nearSent = true
-		out = append(out, ev(Nearly))
-	}
-	if d.awaitCool && (s.Phase == "done" || s.Phase == "idle") && s.Bed.Now > 0 && s.Bed.Now <= CoolBed {
-		d.awaitCool = false
-		out = append(out, ev(Cooled))
-	}
 	return out
 }

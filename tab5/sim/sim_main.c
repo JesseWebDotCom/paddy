@@ -304,7 +304,9 @@ int main(int argc, char **argv) {
     paddy_ui_init(&cb, &pf);
     if (argc > 2 && !strcmp(argv[2], "help")) { help_shots(); return sim_fail ? 1 : 0; }
 
-    shot("offline-server");
+    shot("offline-server"); /* before this screen's own Wi-Fi is up: nothing about the server */
+    paddy_ui_set_wifi_status("Wi-Fi connected");
+    shot("offline-cant-connect"); /* Wi-Fi is up and the server does not answer */
     paddy_ui_set_link(PADDY_LINK_401);
     shot("pair-asking");
     {
@@ -430,7 +432,7 @@ int main(int argc, char **argv) {
         "{\"name\":\"Gear train v3 with a very long file name that must be cut off\",\"start\":\"2023-11-14T10:00:00Z\",\"end\":\"2023-11-14T10:30:00Z\",\"seconds\":1800,\"result\":\"failed\",\"layers\":10},"
         "{\"name\":\"Cable clip\",\"start\":\"2023-11-13T10:00:00Z\",\"end\":\"2023-11-13T11:00:00Z\",\"seconds\":3600,\"result\":\"stopped\",\"layers\":50},"
         "{\"name\":\"Phone stand\",\"start\":\"2023-11-12T10:00:00Z\",\"end\":\"2023-11-12T14:20:00Z\",\"seconds\":15600,\"result\":\"done\",\"layers\":400}],"
-        "\"totals\":{\"hours\":23.4,\"prints\":9,\"done\":7,\"failed\":2,\"successPct\":78},"
+        "\"totals\":{\"hours\":23.4,\"prints\":9,\"done\":7,\"failed\":2,\"successPct\":78},\"week\":{\"prints\":3,\"hours\":6.5},\"month\":{\"prints\":7,\"hours\":19},"
         "\"maintenance\":[{\"id\":\"plate\",\"name\":\"Wash the build plate\",\"hours\":20,\"sinceHours\":21.5,\"due\":true,\"soon\":true},"
         "{\"id\":\"rods\",\"name\":\"Clean the carbon rods\",\"hours\":100,\"sinceHours\":93,\"due\":false,\"soon\":true},"
         "{\"id\":\"screws\",\"name\":\"Lubricate the lead screws\",\"hours\":200,\"sinceHours\":42,\"due\":false,\"soon\":false},"

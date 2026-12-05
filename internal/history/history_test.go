@@ -121,3 +121,29 @@ func TestFailedPrintsDoNotTeachEstimates(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
+
+func TestRecentUseCountsTheLastWeekAndMonth(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return now }
+	add := func(daysAgo float64, secs int, result string) {
+		end := now.Add(-time.Duration(daysAgo * 24 * float64(time.Hour)))
+		s.list = append(s.list, Print{Name: "x", Start: end.Add(-time.Duration(secs) * time.Second), End: end, Seconds: secs, Result: result})
+	}
+	add(0.5, 3600, "done")
+	add(6.9, 7200, "failed")
+	add(7.1, 1800, "done") // just outside the week
+	add(29, 3600, "done")
+	add(31, 3600, "done") // outside the month
+	add(-1, 3600, "done") // a clock that was wrong: ignored
+	v := s.View()
+	if v.Week.Prints != 2 || v.Week.Hours != 3 {
+		t.Fatalf("week: %+v", v.Week)
+	}
+	if v.Month.Prints != 4 || v.Month.Hours != 4.5 {
+		t.Fatalf("month: %+v", v.Month)
+	}
+	if v.Totals.Prints != 6 {
+		t.Fatalf("totals still count everything: %+v", v.Totals)
+	}
+}

@@ -18,7 +18,7 @@ body{margin:0;color:var(--fg);font:18px/1.6 ui-sans-serif,system-ui,-apple-syste
 a{color:var(--acc)}
 header{padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;max-width:1000px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;letter-spacing:-.5px;color:var(--fg);text-decoration:none}
-.brand img{width:40px;height:40px;border:0;border-radius:0}
+.brand img{width:auto;height:40px;border:0;border-radius:0}
 nav{display:flex;flex-wrap:wrap;gap:6px;font-size:15px}
 nav a{text-decoration:none;color:var(--dim);padding:7px 14px;border-radius:999px}
 nav a:hover{background:var(--card)}nav a[aria-current]{background:var(--acc);color:#fff;font-weight:600}
@@ -37,7 +37,7 @@ figure{margin:1.4em 0}figcaption{font-size:15px;color:var(--dim);margin-top:8px}
 footer{max-width:1000px;margin:0 auto;padding:28px 20px;font-size:14px;color:var(--dim);text-align:center}
 .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.row figure{flex:1 1 220px;margin:0}
 ol li,ul li{margin:.35em 0}
-.hero{text-align:center;padding:30px 0 10px}.hero img{width:96px;height:96px;border:0;border-radius:0}
+.hero{text-align:center;padding:30px 0 10px}.hero img{width:auto;height:110px;border:0;border-radius:0}
 .hero h1{font-size:46px}.hero .lead{max-width:620px;margin:0 auto}
 @media (prefers-reduced-motion:no-preference){.hero img{animation:spin 1.2s cubic-bezier(.3,.7,.2,1) both}}
 @keyframes spin{from{transform:rotate(-120deg);opacity:0}to{transform:none;opacity:1}}
@@ -47,8 +47,8 @@ def page(slug, title, body):
     nav = ''.join(f'<a href="{s}.html"{" aria-current=page" if s==slug else ""}>{t}</a>' for s, t in NAV)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(title)} | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav>{nav}</nav></header>
+<title>{html.escape(title)} | Paddy</title><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png"><link rel="apple-touch-icon" href="img/icon.png"><meta property="og:image" content="img/og.png"><meta property="og:title" content="{html.escape(title)} | Paddy"><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav>{nav}</nav></header>
 <main>{body}</main>
 <footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
 </body></html>"""
@@ -56,7 +56,7 @@ def page(slug, title, body):
 P = {}
 
 P['index'] = ('A touch screen for your Bambu Lab printer', """
-<div class="hero"><img src="img/logo.svg" alt="Paddy logo"><h1>A touch screen for your Bambu Lab printer</h1>
+<div class="hero"><img src="img/mascot.png" alt="Paddy, a smiling touch screen with raised arms"><h1>A touch screen for your Bambu Lab printer</h1>
 <p class="lead">Paddy shows your printer's progress and controls on any phone, tablet or wall screen. It talks to the printer over your home network, so printer firmware updates don't break it.</p></div>
 <div class="row">
 <figure><img src="img/home.jpg" alt="Paddy's home screen during a print on a wide screen"><figcaption>On a tablet or wall screen.</figcaption></figure>
@@ -279,10 +279,10 @@ P['tab5-install'] = ('Tab5 install', """
 <figure><img src="img/tab5-pin.jpg" alt="The PIN pad"><figcaption>The PIN pad.</figcaption></figure>
 </div>
 <div class="row">
-<figure><img src="img/tab5-offline.jpg" alt="The Paddy is offline message"><figcaption>When the server can't be reached.</figcaption></figure>
+<figure><img src="img/tab5-offline.jpg" alt="The Can't connect message"><figcaption>When the server can't be reached.</figcaption></figure>
 <figure><img src="img/tab5-printer-offline.jpg" alt="The Printer offline message with the last seen time"><figcaption>When the printer is off.</figcaption></figure>
 </div>
-<p>The four full-screen messages are "Paddy is offline", "Wrong access code", "Printer offline" and "Enter your PIN". Each one is big enough to read from across the room, and each goes away by itself when the connection returns. The pictures are drawn by the same screen code that runs on the Tab5, in a simulator on a computer.</p>
+<p>The full-screen messages are "Connecting to Wi-Fi", "Can't connect", "Wrong access code", "Printer offline" and "Enter your PIN". Each one is big enough to read from across the room, and each goes away by itself when the connection returns. The pictures are drawn by the same screen code that runs on the Tab5, in a simulator on a computer.</p>
 <h2>Motion</h2>
 <p>The screen is static by default, with a flat tint for the print state. Small motion (the ring around the progress circle, the blinking dots, the progress arc) is on until you switch <b>Animations</b> off in Settings, Display. Nobody has measured the frame rate on a real Tab5 yet, so treat the animations as unproven.</p>
 <h2>What is not real yet</h2>
@@ -539,14 +539,20 @@ P['using-paddy'] = ('Using Paddy', """
 <p>Open <b>Settings, Move & extrude</b> (or tap <b>Move</b> on the Home screen when idle). Pick a step of 1, 10 or 50 mm, then tap an arrow. The center button homes all axes. <b>Extrude</b> and <b>Retract</b> move filament by the same step. Moving is only allowed when the printer is idle, and the nozzle must be at least 170 degrees to extrude. Moving down toward the bed and homing both ask first.</p>
 <h2>History and maintenance</h2>
 <p><b>Settings, History</b> lists your last prints with how long they took and whether they finished, plus your total print hours and success rate. <b>Maintenance</b> counts print hours since you last did each job (cleaning the rods, lubricating the lead screws and so on) and marks what is due. Tap <b>Done</b> after you do one. The intervals are suggestions: check Bambu's maintenance guide.</p>
-<h2>Idle screen</h2>
-<p>After the screen sits untouched (5 minutes by default), Paddy shows a big clock and the print's progress, readable across the room. Tap anywhere to wake it. Change the time or turn it off in <b>Settings, Display</b>. It never starts while you watch the camera.</p>
+<h2>The screen saver</h2>
+<p>After the screen sits untouched (5 minutes by default) Paddy dims the screen and shows a big clock that moves to a new spot every 30 to 60 seconds, with "Tap to wake" under it. While a print runs, the print's progress shows too. After the <b>Screen off after</b> delay (30 minutes by default, or Never) the screen goes black. A touch only wakes the screen. It does not press a button.</p>
+<p>While a print is running or something needs you, the screen never goes black. A runout, a failed print, an open door or the "is the plate clear?" question wakes it by itself. Set the delays and the saver brightness in <b>Settings, Display</b>.</p>
+<div class="note">Why it moves: a screen that shows one picture for hours can keep a faint ghost of it. The Tab5 and most tablets have LCD screens, which recover. An OLED phone can wear for good, so keep the saver on if you leave one on a stand.</div>
 <h2>Sounds</h2>
-<p>Paddy plays short tones: two rising notes when a print finishes, two short beeps for a warning such as low filament or a printer that went offline, and two falling notes for an error such as a runout or a refused command. In <b>Settings, Sounds & units</b>, choose <b>Off</b>, <b>Alerts</b> or <b>All taps</b>, which adds a soft tick on every button. A browser only allows sound after you have tapped the page once. <b>Quiet hours</b> in the same place silence everything except error tones overnight. You can also pick Celsius or Fahrenheit and a 12 or 24 hour clock there.</p>
+<p>Paddy plays a different short tone for each event: a print started, finished, failed, paused, ran out of filament or is running low, the first layer and nearly done, the plate is cool, the printer went offline or came back, the door opened, a question for you, a screen was approved or refused, a wrong PIN, and a new printer firmware. In <b>Settings, Sounds and units</b> choose <b>Off</b> (mute), <b>Alerts</b> or <b>All taps</b>, and a volume of Low, Mid or High. Quiet hours keep only the error tones (failed, runout, door, a refused command).</p>
+<h2>The light button</h2>
+<p>The home screen has a <b>Light</b> button. One tap turns the printer's chamber light on or off, and it shows which.</p>
+<h2>A print that failed</h2>
+<p>A failed print gets its own screen with the printer's message and code. Tap <b>Dismiss</b> and it stays gone until the next print.</p>
 <h2>Themes</h2>
 <p>In <b>Settings, Display</b>, choose Dark (the default), Light, or Auto, which follows your device.</p>
 <h2>What is not here yet</h2>
-<p>Starting a print, browsing files, loading and unloading filament, and phone notifications are not built yet. Start prints from your slicer.</p>
+<p>Loading and unloading filament is not built yet. You can start prints from Paddy (see Print), though that part has not been tried on a real printer yet.</p>
 """)
 
 P['troubleshooting'] = ('Troubleshooting', """
@@ -610,7 +616,9 @@ P['faq'] = ('FAQ', """
 os.makedirs(os.path.join(OUT, 'img'), exist_ok=True)
 import shutil
 ROOT = os.path.join(os.path.dirname(__file__), '..')
-shutil.copy(os.path.join(ROOT, 'web/icons/logo.svg'), os.path.join(OUT, 'img/logo.svg'))
+for src, dst in (('web/icons/mascot.png', 'img/mascot.png'), ('web/icons/favicon-32.png', 'img/favicon-32.png'), ('web/icons/favicon-16.png', 'img/favicon-16.png'), ('brand/paddy-og-1280x640.png', 'img/og.png')):
+    if os.path.abspath(os.path.join(ROOT, src)) != os.path.abspath(os.path.join(OUT, dst)):
+        shutil.copy(os.path.join(ROOT, src), os.path.join(OUT, dst))
 shutil.copy(os.path.join(ROOT, 'web/icons/icon-192.png'), os.path.join(OUT, 'img/icon.png'))
 open(os.path.join(OUT, 'style.css'), 'w').write(CSS.strip() + '\n')
 open(os.path.join(OUT, '.nojekyll'), 'w').write('')

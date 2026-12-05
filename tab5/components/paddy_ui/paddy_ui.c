@@ -966,19 +966,6 @@ static void build_settings(lv_obj_t *r) {
 
 static void sw_cb(lv_event_t *e);
 
-static void toggle_row(lv_obj_t *r, int y, const char *name, bool on, int which) {
-    lv_obj_t *c = card(r, PADX, y, 1192, 88);
-    lab(c, name, 34, P.text, 28, 24, 800, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *sw = lv_switch_create(c);
-    lv_obj_set_size(sw, 120, 80);
-    lv_obj_set_pos(sw, 1192 - 28 - 120, 8);
-    if (on) lv_obj_add_state(sw, LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(sw, P.line, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(sw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(sw, hx(0xffffff), LV_PART_KNOB);
-    lv_obj_add_event_cb(sw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)which);
-}
-
 static void half_toggle(lv_obj_t *r, int x, int y, const char *name, bool on, int which) {
     lv_obj_t *c = card(r, x, y, 590, 96);
     lab(c, name, 30, P.text, 24, 30, 400, LV_TEXT_ALIGN_LEFT);
@@ -1087,11 +1074,6 @@ static void build_sounds(lv_obj_t *r) {
     lab(r, "Off is mute. Alerts: printer events. All taps: every button. Quiet hours: error tones only.", 24, P.dim, PADX + 8, y + 108, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
-static void kv(lv_obj_t *c, int i, const char *k, const char *v, lv_color_t vc) {
-    lab(c, k, 32, P.dim, 28, 18 + i * 66, 400, LV_TEXT_ALIGN_LEFT);
-    lab(c, v, 32, vc, 428, 18 + i * 66, 740, LV_TEXT_ALIGN_RIGHT);
-}
-
 /* ---------- Move and extrude ---------- */
 
 static void build_move(lv_obj_t *r) {
@@ -1157,14 +1139,14 @@ static void build_history(lv_obj_t *r) {
     else snprintf(t, sizeof t, "-");
     stat_card(r, PADX + 2 * (w + 16), w, "Succeeded", t);
     if (h->print_count == 0) {
-        lab(r, "No prints yet. Finished prints show up here.", 32, P.dim, PADX + 8, 290, 1150, LV_TEXT_ALIGN_LEFT);
+        lab(r, "No prints yet. Finished prints show up here.", 32, P.dim, PADX + 8, 320, 1150, LV_TEXT_ALIGN_LEFT);
         return;
     }
     int n = h->print_count > 4 ? 4 : h->print_count;
     for (int i = 0; i < n; i++) {
         const paddy_print_t *p = &h->prints[i];
-        int y = 274 + i * 100;
-        lv_obj_t *c = card(r, PADX, y, 1192, 88);
+        int y = 304 + i * 94;
+        lv_obj_t *c = card(r, PADX, y, 1192, 86);
         lab(c, p->name, 32, P.text, 26, 8, 860, LV_TEXT_ALIGN_LEFT);
         char ago[32], dur[24], sub[80];
         if (p->end > 0 && now_s() > 0) paddy_ago(ago, sizeof ago, p->end, now_s());
@@ -1186,6 +1168,12 @@ static void build_maint(lv_obj_t *r) {
         int y = 124 + i * 100;
         lv_obj_t *c = card(r, PADX, y, 1192, 90);
         lab(c, m->name, 32, P.text, 26, 6, 800, LV_TEXT_ALIGN_LEFT);
+    char wk[24], mo[24], line[120];
+    paddy_hours_text(wk, sizeof wk, h->week_hours);
+    paddy_hours_text(mo, sizeof mo, h->month_hours);
+    snprintf(line, sizeof line, "Last 7 days: %d %s, %s   |   Last 30 days: %d %s, %s", h->week_prints, h->week_prints == 1 ? "print" : "prints", wk,
+             h->month_prints, h->month_prints == 1 ? "print" : "prints", mo);
+    lab(r, line, 26, P.dim, PADX + 8, 262, 1180, LV_TEXT_ALIGN_LEFT);
         lv_color_t col = m->due ? P.err : m->soon ? P.warn : P.acc;
         lv_obj_t *bar = box(c, 26, 48, 600, 12, lv_color_mix(hx(0x808080), P.card, 90), 6);
         box(bar, 0, 0, 600 * paddy_maint_pct(m) / 100, 12, col, 6);
@@ -1386,7 +1374,7 @@ static void dots_blink_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t
 
 /* A ring with a symbol in it. The ring pulses only when pulse is true (Animations on). */
 static void halo_art(lv_obj_t *l, const char *sym, lv_color_t tone, bool pulse) {
-    lv_obj_t *halo = holder(l, 640 - 100, 70, 200, 200);
+    lv_obj_t *halo = holder(l, 640 - 120, 30, 240, 240);
     lv_obj_set_style_radius(halo, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(halo, tone, 0);
     lv_obj_set_style_bg_opa(halo, LV_OPA_20, 0);
@@ -1824,6 +1812,7 @@ static void render(bool force) {
     uint32_t fk = full_key();
     bool full_changed = force || !G.built_full || fk != G.key_full;
     uint32_t rk = root_key();
+    h = h32(h, (uint32_t)splash_now());
     uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + FT.sheet_rev * 131);
     if (force || !G.built_root || rk != G.key_root) {
         G.key_root = rk;
@@ -1917,7 +1906,7 @@ static void clean_init(void) {
  * one-line status. Stage 3 turns the backlight off. A touch wakes it and is used up by waking. */
 
 #define SAVER_W 680 /* the block that roams: clock, status line, progress bar, hint */
-#define SAVER_H 400
+#define SAVER_H 500
 
 static void sync_camera(void);
 

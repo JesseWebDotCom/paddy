@@ -24,6 +24,8 @@ void cfg_load(paddy_cfg_t *c) {
     c->quiet_to = 7;
     c->idle_min = 5;
     c->volume = 2;
+    c->off_min = 30;
+    c->dim = 2;
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) {
         size_t n;
@@ -44,6 +46,8 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "idle", &v) == ESP_OK) c->idle_min = paddy_idle_clamp(v);
         if (nvs_get_i32(h, "tz", &v) == ESP_OK && v >= -720 && v <= 840) c->tz_min = v;
         if (nvs_get_i32(h, "volume", &v) == ESP_OK) c->volume = paddy_volume_clamp(v);
+        if (nvs_get_i32(h, "saver_off", &v) == ESP_OK) c->off_min = paddy_off_clamp(v);
+        if (nvs_get_i32(h, "dim", &v) == ESP_OK) c->dim = paddy_dim_clamp(v);
         if (nvs_get_i32(h, "help", &v) == ESP_OK && v >= 0 && v <= 100) c->help = v;
         nvs_close(h);
     }
@@ -133,7 +137,7 @@ void app_main(void) {
     paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
                          ui_fetch, ui_post, ui_backlight, NULL};
     paddy_ui_prefs_t pf = {cfg.theme, cfg.anim != 0, cfg.tint != 0, cfg.sound, cfg.units, cfg.clock24 != 0, cfg.quiet_on != 0,
-                           cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min, cfg.volume};
+                           cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min, cfg.volume, cfg.off_min, cfg.dim};
     pf.help = cfg.help;
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);

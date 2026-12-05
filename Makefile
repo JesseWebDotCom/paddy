@@ -1,4 +1,4 @@
-.PHONY: build test demo dist icons release parity
+.PHONY: build test demo dist icons release parity sim
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
@@ -17,6 +17,11 @@ dist:
 
 release:
 	scripts/release.sh $(V)
+
+# Draws every Tab5 screen with the firmware's own screen code, presses its buttons and checks what is sent.
+# PNGs land in tab5/sim/shots. Needs the LVGL copy that the ESP-IDF component manager fetched.
+sim:
+	$(MAKE) -C tab5/sim
 
 # Fails when the web app, the Tab5 app and the server drift apart (see parity.json).
 parity:
