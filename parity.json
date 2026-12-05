@@ -280,7 +280,13 @@
       "pairing",
       "safety",
       "signals",
-      "screens"
+      "screens",
+      "fix-offline",
+      "fix-filament",
+      "fix-door",
+      "fix-notices",
+      "fix-slicer",
+      "fix-nofiles"
     ]
   }
 }

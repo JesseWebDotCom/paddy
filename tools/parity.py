@@ -123,7 +123,7 @@ def main():
         for l in lessons:
             if '"id":"' + l["id"] + '"' not in web_lessons:
                 problems.append(f"the web app is missing the help lesson '{l['id']}'. Run python3 tools/genhelp.py.")
-            if "static const help_card_t HL_" + l["id"] + "[]" not in tab5_lessons:
+            if "static const help_card_t HL_" + re.sub(r"\W", "_", l["id"]) + "[]" not in tab5_lessons:
                 problems.append(f"the Tab5 is missing the help lesson '{l['id']}'. Run python3 tools/genhelp.py.")
             for c in l["cards"]:
                 if json.dumps(c["text"], ensure_ascii=False) not in web_lessons or json.dumps(c["text"], ensure_ascii=False) not in tab5_lessons:
