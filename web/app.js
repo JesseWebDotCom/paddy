@@ -22,6 +22,7 @@ const P={
  pulse:'<path d="M2 12h5l3-7 4 14 3-7h5"/>', file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
  drop:'<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>'
 };
+P.wifioff='<path d="M2 9a15 15 0 0 1 20 0M5 12.500a10 10 0 0 1 14 0M8.500 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.500" r="1" fill="currentColor"/><path d="M3 3l18 18"/>';
 P.lock='<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ago=iso=>{const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
@@ -37,7 +38,7 @@ const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[];
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
 let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','1')==='1',light:false,
- nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',fw:'',wifi:'',err:'',cam:true};
+ nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',fw:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
 const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode);
@@ -47,7 +48,7 @@ const eta=()=>S.remain?'Done at '+new Date(Date.now()+S.remain*60000).toLocaleTi
 
 function sync(d){
  S.srv=true;S.problem=d.problem||'';S.lastSeen=(d.lastSeen||0)*1000;S.conn=d.online?'ok':'offline';
- S.model=d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';
+ S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';
  let m={printing:'printing',prepare:'heating',paused:'paused',done:'done'}[d.phase]||'idle';
  AMS=(d.trays||[]).map(t=>({t:t.type||'Empty',n:'',c:t.color||'#555',r:t.remain,low:t.remain>=0&&t.remain<=12,act:t.active}));
  const low=AMS.findIndex(a=>a.act&&a.low);
@@ -72,7 +73,7 @@ async function login(){try{const r=await fetch('/api/login',{method:'POST',heade
 async function loadDevs(){try{const r=await fetch('/api/devices');if(r.ok){S.devs=await r.json();render()}}catch(e){}}
 
 /* ---------- parts ---------- */
-const topbar=(right='')=>`<div class="top"><div class="stat"><span class="dot" style="background:${S.conn==='ok'?'var(--ok)':'var(--err)'}"></span>${S.conn==='ok'?'Online':'Offline'}</div><span class="sp"></span>${right}</div>`;
+const topbar=(right='')=>`<div class="top"><div class="stat"><span class="dot" style="background:${S.conn==='ok'?'var(--ok)':'var(--err)'}"></span>${S.conn==='ok'?'Online':'Offline'}${S.name?`<span class="pname">${esc(S.name)}</span>`:''}</div><span class="sp"></span>${right}</div>`;
 const homeTop=()=>topbar(`<button class="ibtn ${S.light?'sel':''}" data-act="light">${ic('bulb',44)}</button><button class="ibtn" data-act="go" data-v="settings">${ic('gear',44)}</button>`);
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
@@ -127,7 +128,7 @@ function settings(){
  const rows=[['printer','Printer controls','controls'],['spool','Filaments','filaments'],['sound','Display','display'],['net','Printer & network','network']].concat(S.open?[]:[['lock','Signed-in screens','devices']]);
  return `<div class="scr"><div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl" style="flex:1;text-align:center;margin-right:88px">Settings</div></div><div class="list">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],48)}<span class="grow">${r[1]}</span>${ic('right',40)}</button>`).join('')}</div></div>`}
 function display(){return `<div class="scr" style="gap:18px">${sub('Display')}<div class="card"><div class="row" style="justify-content:space-between"><span style="font-size:34px">Theme</span><div class="seg"><button class="btn sm ${S.theme==='dark'?'sel':''}" data-act="theme" data-v="dark">Dark</button><button class="btn sm ${S.theme==='light'?'sel':''}" data-act="theme" data-v="light">Light</button><button class="btn sm ${S.theme==='auto'?'sel':''}" data-act="theme" data-v="auto">Auto</button></div></div><div class="lbl" style="margin-top:10px">${S.theme==='auto'?`Following this device. Using ${eff()} now.`:'Auto follows this device.'}</div></div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Color the screen by status</span><button class="tg ${S.tint?'on':''}" data-act="tint"></button></div></div>`}
-function network(){return `<div class="scr">${sub('Printer & network')}<div class="card"><div class="kv"><span>Printer</span><span>Bambu Lab ${S.model}</span></div><div class="kv"><span>Status</span><span style="color:var(--${S.conn==='ok'?'ok':'err'})">${S.conn==='ok'?'Connected':'Not connected'}</span></div><div class="kv"><span>Firmware</span><span>${S.fw||'-'}</span></div><div class="kv"><span>Printer Wi-Fi signal</span><span>${S.wifi||'-'}</span></div><div class="kv"><span>This server</span><span>${location.host}</span></div></div></div>`}
+function network(){return `<div class="scr">${sub('Printer & network')}<div class="card"><div class="kv"><span>Printer</span><span>${esc(S.name)}${S.name!==S.model?' ('+S.model+')':''}</span></div><div class="kv"><span>Status</span><span style="color:var(--${S.conn==='ok'?'ok':'err'})">${S.conn==='ok'?'Connected':'Not connected'}</span></div><div class="kv"><span>Firmware</span><span>${S.fw||'-'}</span></div><div class="kv"><span>Printer Wi-Fi signal</span><span>${S.wifi||'-'}</span></div><div class="kv"><span>This server</span><span>${location.host}</span></div></div></div>`}
 
 /* ---------- overlays ---------- */
 const CONF={pause:{t:'Pause the print?',b:'The toolhead parks and the heaters stay on. You can resume any time.',ok:'Pause',a:'dopause'},
@@ -139,11 +140,12 @@ function sheet(){
  if(s==='confirm'){const c=S.confirm;return `<div class="ovl"><div class="sheet"><h3>${c.t}</h3><p>${c.b}</p><div class="row" style="gap:64px"><button class="btn" data-act="close">Not now</button><button class="btn ${c.d?'dng':'pri'}" data-act="okconf">${c.ok}</button></div></div></div>`}
  return ''}
 function offline(){
- let h,p;
- if(!S.srv){h='Paddy is offline';p='Reconnecting...'}
- else if(S.problem==='code'){h='Wrong access code';p='Update it on the Paddy server.'}
- else{h='Printer offline';p=S.lastSeen?'Last seen '+ago(new Date(S.lastSeen)):'Reconnecting...'}
- return `<div class="ovl"><div class="offl"><span style="color:var(--err)">${ic('wifi',160)}</span><h3>${h}</h3><p>${p}</p></div></div>`}
+ const nm=esc(S.name||'Printer');
+ let h,p,art,tone='err',busyDots=true;
+ if(!S.srv){h='Paddy is offline';p='Your server is not answering.';art=`<span class="big-ic">${ic('net',120)}</span>`}
+ else if(S.problem==='code'){h='Wrong access code';p='Update it on the Paddy server.';busyDots=false;tone='warn';art=printerArt().replace('width="280" height="280"','width="250" height="250"')+`<span class="badge" style="background:var(--warn)">${ic('lock',48)}</span>`}
+ else{h=nm+' is offline';p=S.lastSeen?'Last seen '+ago(new Date(S.lastSeen)):'Waiting for it to answer';art=printerArt().replace('width="280" height="280"','width="250" height="250"')+`<span class="badge">${ic('wifioff',48)}</span>`}
+ return `<div class="ovl"><div class="offl ${tone}"><div class="offart">${busyDots?'<i class="pulse"></i><i class="pulse p2"></i>':''}<div class="artbox">${art}</div></div><h3>${h}</h3><p>${p}</p>${busyDots?'<div class="retry">Reconnecting<span class="dots"><i></i><i></i><i></i></span></div>':''}</div></div>`}
 
 /* ---------- render ---------- */
 const TINT={dark:{printing:'#0c1524',heating:'#0c1524',paused:'#1c1606',lowfil:'#1a1405',runout:'#1f0d0d',done:'#0b1a14',idle:'#101114'},light:{printing:'#eaf1ff',heating:'#eaf1ff',paused:'#fff6e0',lowfil:'#fff6e0',runout:'#ffeceb',done:'#e6f8ee',idle:'#f4f6f9'}};

@@ -51,6 +51,7 @@ type Tray struct {
 type State struct {
 	Online   bool   `json:"online"`
 	Model    string `json:"model"`
+	Name     string `json:"name"`  // what the owner calls it, defaults to the model
 	Phase    string `json:"phase"` // idle, prepare, printing, paused, done, failed, offline
 	Job      string `json:"job"`
 	Percent  int    `json:"percent"`
@@ -83,13 +84,22 @@ type Store struct {
 }
 
 func NewStore(model string) *Store {
-	return &Store{s: State{Model: model, Phase: "offline", Speed: 2, Trays: []Tray{}}, trays: map[int]Tray{}}
+	return &Store{s: State{Model: model, Name: model, Phase: "offline", Speed: 2, Trays: []Tray{}}, trays: map[int]Tray{}}
 }
 
 func (st *Store) Snapshot() State {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	return st.s
+}
+
+// SetName sets the display name (ignored when empty).
+func (st *Store) SetName(n string) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if n = strings.TrimSpace(n); n != "" {
+		st.s.Name = n
+	}
 }
 
 // SetProblem says why the printer is unreachable: "network" or "code" (bad access code).

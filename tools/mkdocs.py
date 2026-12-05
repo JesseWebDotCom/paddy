@@ -162,6 +162,7 @@ docker run -d --name paddy --restart unless-stopped --network host \\
 <tr><td><code>PADDY_PRINTER_IP</code></td><td><code>--printer</code></td><td>The printer's address.</td></tr>
 <tr><td><code>PADDY_SERIAL</code></td><td><code>--serial</code></td><td>The printer's serial number.</td></tr>
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
+<tr><td><code>PADDY_NAME</code></td><td><code>--name</code></td><td>What to call the printer on screen, for example <code>Garage printer</code>. Default: the model.</td></tr>
 <tr><td><code>PADDY_MODEL</code></td><td><code>--model</code></td><td>P1S, P1P, A1, A1M, X1C, X1E or H2D. Default P1S.</td></tr>
 <tr><td><code>PADDY_LISTEN</code></td><td><code>--listen</code></td><td>Where Paddy serves. Default <code>:8080</code>.</td></tr>
 <tr><td><code>PADDY_PIN</code></td><td><code>--pin</code></td><td>The sign-in PIN, 6 to 12 digits. Made for you the first time if empty. See <a href="security.html">Security</a>.</td></tr>

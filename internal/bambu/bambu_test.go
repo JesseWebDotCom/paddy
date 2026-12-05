@@ -101,3 +101,15 @@ func TestOfflineKeepsLastSeenAndReason(t *testing.T) {
 		t.Fatal("problem should clear when back online")
 	}
 }
+
+func TestNameDefaultsToModel(t *testing.T) {
+	st := NewStore("P1S")
+	if st.Snapshot().Name != "P1S" {
+		t.Fatal("default name")
+	}
+	st.SetName("  ")
+	st.SetName("Garage printer")
+	if st.Snapshot().Name != "Garage printer" {
+		t.Fatal("custom name")
+	}
+}

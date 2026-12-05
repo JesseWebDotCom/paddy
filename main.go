@@ -44,6 +44,7 @@ func main() {
 	pin := flag.String("pin", env("PADDY_PIN", ""), "sign-in PIN, 6 to 12 digits (made for you the first time if empty)")
 	noAuth := flag.Bool("no-auth", false, "turn sign-in OFF: anyone who can reach this address can control the printer")
 	https := flag.Bool("https", false, "serve https with a self-signed certificate made in the data folder")
+	name := flag.String("name", env("PADDY_NAME", ""), "what to call the printer on screen (default: the model)")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
 
@@ -53,6 +54,7 @@ func main() {
 	}
 	web, _ := fs.Sub(webFS, "web")
 	store := bambu.NewStore(m.Name)
+	store.SetName(*name)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 
