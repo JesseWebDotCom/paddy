@@ -48,6 +48,15 @@ touch, Wi-Fi or audio code.
 - The Tab5's Wi-Fi is the C6 over SDIO (ESP-Hosted). The IO expander pin that powers the C6 must be on. Set Wi-Fi power save to none.
 - **Inbound TCP can stall on the ESP-Hosted SDIO bridge** (espressif/esp-hosted-mcu issue 184). The earlier project moved its camera frames to UDP and used short HTTP timeouts for pictures. Paddy reads a live event stream and the camera over TCP, so expect this problem and test long streams on the device.
 
+## C6 Wi-Fi bring-up (solved 2026-12-05, verified on the real unit)
+
+- **Cause:** this unit's ESP32-C6 shipped with old ESP-Hosted slave firmware (the host logged "coprocessor=0.0.0", "major version mismatch", and a version query said 1.4.1). Host 3.1.0 could not talk RPC to it, so `esp_wifi_init` timed out with ESP_FAIL. Later, with the link up, the old slave sent 2560 byte SDIO reads against a 1536 byte staging buffer ("exceeds staging target") and TCP stalled.
+- **Fix:** `main/c6_ota.c` embeds the v3.1.0 image (`main/c6/`, from `esphome/esp-hosted-firmware`, sha256 in its README) and, when the C6 reports a major version below 3, sends it with `eh_host_cp_ota_begin/write/end/activate`, then restarts the host (the host resets the C6 at every boot, which applies the image). It takes about 15 s once. After it the log says `host=3.1.0 coprocessor=3.1.0 (match)` and "SDIO SW_AGGR negotiated". The `activate` call times out (the C6 reboots mid-reply); that is expected.
+- Call `esp_hosted_connect_to_slave()` yourself after `esp_hosted_init()` and check it returns 0 before `esp_wifi_init`. `esp_hosted_get_coprocessor_fwversion()` works after that.
+- **Kconfig trap:** the SDIO clock symbol is `CONFIG_ESP_HOSTED_HOST_SDIO_CLK_KHZ`. An unknown name in `sdkconfig.defaults` is ignored without a warning, and an existing `sdkconfig` keeps old values over new defaults: the earlier "20 MHz" experiments never ran at 20 MHz. Check the boot line `SDIO 4-bit <n> kHz`. 20 MHz is what was verified; 40 MHz is untested with the matching firmware.
+- The 2.12.x host asserts on its SDIO buffer pool here, and 3.1.0 is what ESPHome pins too, so stay on 3.1.0.
+- Verified: joined Wi-Fi, got an address, `/api/session` authed after pairing, `/api/events` status 200, stream held with no SDIO errors for 90 s, server shows the connection from the Tab5.
+
 ## Audio
 
 - The microphone and speaker share one I2S bus. Set the DAC output to LINE1 at boot and keep the speaker-enable line on.

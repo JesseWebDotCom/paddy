@@ -43,6 +43,6 @@ CONFIG_LV_USE_CLIB_STRING=y
 CONFIG_ESP_TIMER_TASK_STACK_SIZE=12288
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
 
-# C6 link experiment (2026-12-05): a slower SDIO clock and a longer RPC wait, because the C6 did not answer esp_wifi_init in 5 s.
-CONFIG_ESP_HOSTED_SDIO_CLOCK_FREQ_KHZ=20000
+# C6 link (2026-12-05): 20 MHz is the proven clock here (the Kconfig name is HOST_SDIO_CLK_KHZ; a wrong name is silently ignored). The C6 firmware must be 3.1.0, see c6_ota.c.
+CONFIG_ESP_HOSTED_HOST_SDIO_CLK_KHZ=20000
 CONFIG_ESP_HOSTED_HOST_RPC_TIMEOUT_MS=15000

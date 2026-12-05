@@ -93,13 +93,28 @@ static void on_wifi(void *arg, esp_event_base_t base, int32_t id, void *data) {
     }
 }
 
+void c6_ota_run(void);
 static bool wifi_ready;
 
 static bool wifi_init_once(void) {
     if (wifi_ready) return true;
     bsp_feature_enable(BSP_FEATURE_WIFI, true); /* power the C6 */
     vTaskDelay(pdMS_TO_TICKS(200));
-    if (esp_hosted_init() != 0) ESP_LOGW(TAG, "esp_hosted_init reported an error");
+    static bool hosted_up;
+    if (!hosted_up) {
+        int r = esp_hosted_init();
+        ESP_LOGI(TAG, "esp_hosted_init -> %d", r);
+        r = esp_hosted_connect_to_slave();
+        ESP_LOGI(TAG, "esp_hosted_connect_to_slave -> %d", r);
+        if (r == 0) {
+            esp_hosted_coprocessor_fwver_t v;
+            memset(&v, 0, sizeof v);
+            int q = esp_hosted_get_coprocessor_fwversion(&v);
+            ESP_LOGI(TAG, "C6 firmware version query -> %d: %u.%u.%u", q, (unsigned)v.major1, (unsigned)v.minor1, (unsigned)v.patch1);
+            if (v.major1 < 3) c6_ota_run(); /* old C6 firmware: update once, then the host restarts */
+            hosted_up = true;
+        }
+    }
     /* These run once. A retry after a failed esp_wifi_init must not create the interface again (that asserted and rebooted the unit). */
     static bool base_done;
     if (!base_done) {
@@ -406,8 +421,11 @@ static int stream_events(void) {
     if (esp_http_client_open(c, 0) == ESP_OK) {
         esp_http_client_fetch_headers(c);
         status = esp_http_client_get_status_code(c);
+        ESP_LOGI(TAG, "event stream status %d", status);
         if (status == 200) {
             static paddy_sse_t sse;
+            static bool first_logged;
+            first_logged = false;
             static char buf[1024];
             paddy_sse_init(&sse);
             xSemaphoreTake(mu, portMAX_DELAY);
@@ -424,6 +442,7 @@ static int stream_events(void) {
                 int n = esp_http_client_read(c, buf, sizeof buf);
                 if (n > 0) {
                     last = esp_timer_get_time();
+                    if (!first_logged) { first_logged = true; ESP_LOGI(TAG, "first event bytes: %d", n); }
                     paddy_sse_feed(&sse, buf, (size_t)n, on_event, NULL);
                 } else if (n == 0 && esp_http_client_is_complete_data_received(c)) {
                     break; /* the server closed the stream */
