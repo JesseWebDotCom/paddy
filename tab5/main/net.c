@@ -422,7 +422,7 @@ static int stream_events(void) {
         status = esp_http_client_get_status_code(c);
         ESP_LOGI(TAG, "event stream status %d", status);
         if (status == 200) {
-            static paddy_sse_t sse;
+            static paddy_sse_t sse EXT_RAM_BSS_ATTR;
             static bool first_logged;
             first_logged = false;
             static char buf[1024];

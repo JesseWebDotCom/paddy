@@ -50,7 +50,7 @@ static struct {
     int ppin_len, ppin_op, ppin_person;
     int poll;                  /* seconds since the queue and the waiting screens were asked about */
     int last_pend;
-} FT;
+} FT EXT_RAM_BSS_ATTR; /* PSRAM: internal RAM is scarce, see LESSONS.md */
 
 enum { PK_LIB, PK_PF, PK_QUEUE, PK_TL, PK_OBJ, PK_DEV };
 #define SH_FEAT 99

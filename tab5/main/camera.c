@@ -184,7 +184,7 @@ static void cam_task(void *arg) {
             status = esp_http_client_get_status_code(c);
             if (status == 200) {
                 static paddy_mjpeg_t m;
-                static uint8_t chunk[8192];
+                static uint8_t chunk[8192] EXT_RAM_BSS_ATTR;
                 paddy_mjpeg_init(&m, s_in, IN_CAP);
                 backoff = 0;
                 while (s_want && net_link_live()) {
