@@ -1476,6 +1476,91 @@ static lv_obj_t *field(lv_obj_t *l, const char *name, int y, const char *init, b
     return ta;
 }
 
+/* On-screen keyboard: letters with one Shift key (tap = next letter capital, tap twice = stays capital, tap again = off)
+ * and one "?123" / "a-z" key that swaps letters and symbols. No hide key and no check mark: each screen has its own button. */
+enum { KB_LOWER = LV_KEYBOARD_MODE_USER_1, KB_UPPER = LV_KEYBOARD_MODE_USER_2, KB_SYMS = LV_KEYBOARD_MODE_USER_3, KB_CAPS = LV_KEYBOARD_MODE_USER_4 };
+#define KB_BS LV_SYMBOL_BACKSPACE
+static const char *const kb_m_lower[] = {"1","2","3","4","5","6","7","8","9","0","\n",
+    "q","w","e","r","t","y","u","i","o","p","\n","a","s","d","f","g","h","j","k","l","\n",
+    "Shift","z","x","c","v","b","n","m",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
+static const char *const kb_m_upper[] = {"1","2","3","4","5","6","7","8","9","0","\n",
+    "Q","W","E","R","T","Y","U","I","O","P","\n","A","S","D","F","G","H","J","K","L","\n",
+    "SHIFT","Z","X","C","V","B","N","M",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
+static const char *const kb_m_caps[] = {"1","2","3","4","5","6","7","8","9","0","\n",
+    "Q","W","E","R","T","Y","U","I","O","P","\n","A","S","D","F","G","H","J","K","L","\n",
+    "CAPS","Z","X","C","V","B","N","M",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
+static const char *const kb_m_syms[] = {"1","2","3","4","5","6","7","8","9","0","\n",
+    "@","#","$","%","&","*","-","+","(",")","\n","!","\"","'",":",";","/","?","=","_","\n",
+    "~","<",">","[","]","{","}","|","\\",KB_BS,"\n","a-z",",",".","`"," ","^",""};
+static lv_buttonmatrix_ctrl_t kb_c[4][64];
+static int s_shift; /* 0 off, 1 next letter, 2 stays on */
+static uint32_t s_shift_t;
+
+static void kb_build_ctrl(int slot, const char *const *m, bool lit) {
+    int n = 0;
+    for (int i = 0; m[i][0]; i++) {
+        if (m[i][0] == '\n') continue;
+        int w = 4;
+        if (!strcmp(m[i], " ")) w = 12;
+        else if (!strcmp(m[i], "?123") || !strcmp(m[i], "a-z") || !strcmp(m[i], KB_BS) || (m[i][0] == 'S' && m[i][1] == 'h') ||
+                 !strcmp(m[i], "SHIFT") || !strcmp(m[i], "CAPS")) w = 6;
+        kb_c[slot][n++] = (lv_buttonmatrix_ctrl_t)(w | ((lit && (!strcmp(m[i], "SHIFT") || !strcmp(m[i], "CAPS"))) ? LV_BUTTONMATRIX_CTRL_CHECKED : 0));
+    }
+}
+
+static void kb_set_shift(lv_obj_t *kb, int st) {
+    s_shift = st;
+    lv_keyboard_set_mode(kb, st == 0 ? KB_LOWER : st == 1 ? KB_UPPER : KB_CAPS);
+}
+
+static void kb_press_cb(lv_event_t *e) {
+    lv_obj_t *kb = lv_event_get_current_target_obj(e);
+    uint32_t id = lv_buttonmatrix_get_selected_button(kb);
+    if (id == LV_BUTTONMATRIX_BUTTON_NONE) return;
+    const char *t = lv_buttonmatrix_get_button_text(kb, id);
+    lv_obj_t *ta = lv_keyboard_get_textarea(kb);
+    if (!t) return;
+    if (!strcmp(t, "Shift") || !strcmp(t, "SHIFT") || !strcmp(t, "CAPS")) {
+        uint32_t now = lv_tick_get();
+        if (s_shift == 0) { kb_set_shift(kb, 1); s_shift_t = now; }
+        else if (s_shift == 1 && now - s_shift_t < 500) kb_set_shift(kb, 2);
+        else kb_set_shift(kb, 0);
+        return;
+    }
+    if (!strcmp(t, "?123")) { lv_keyboard_set_mode(kb, KB_SYMS); return; }
+    if (!strcmp(t, "a-z")) { kb_set_shift(kb, s_shift); return; }
+    if (!ta) return;
+    if (!strcmp(t, KB_BS)) lv_textarea_delete_char(ta);
+    else lv_textarea_add_text(ta, t);
+    if (s_shift == 1 && (int)lv_keyboard_get_mode(kb) == (int)KB_UPPER) kb_set_shift(kb, 0);
+}
+
+static lv_obj_t *kb_create(lv_obj_t *l, int h) {
+    static bool ready;
+    lv_obj_t *kb = lv_keyboard_create(l);
+    if (!ready) {
+        kb_build_ctrl(0, kb_m_lower, false); kb_build_ctrl(1, kb_m_upper, true);
+        kb_build_ctrl(2, kb_m_syms, false);  kb_build_ctrl(3, kb_m_caps, true);
+        ready = true;
+    }
+    lv_keyboard_set_map(kb, KB_LOWER, kb_m_lower, kb_c[0]);
+    lv_keyboard_set_map(kb, KB_UPPER, kb_m_upper, kb_c[1]);
+    lv_keyboard_set_map(kb, KB_SYMS, kb_m_syms, kb_c[2]);
+    lv_keyboard_set_map(kb, KB_CAPS, kb_m_caps, kb_c[3]);
+    lv_obj_remove_event_cb(kb, lv_keyboard_def_event_cb);
+    lv_obj_add_event_cb(kb, kb_press_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    s_shift = 0;
+    lv_keyboard_set_mode(kb, KB_LOWER);
+    lv_obj_set_size(kb, 1280, h);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_text_font(kb, F(30), LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(kb, P.card, 0);
+    lv_obj_set_style_bg_color(kb, P.card2, LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(kb, P.acc, LV_PART_ITEMS | LV_STATE_CHECKED);
+    lv_obj_set_style_text_color(kb, P.text, LV_PART_ITEMS);
+    return kb;
+}
+
 static bool ta_filled(lv_obj_t *ta) {
     const char *t = ta ? lv_textarea_get_text(ta) : "";
     while (*t == ' ') t++;
@@ -1498,13 +1583,7 @@ static void build_setup(lv_obj_t *l) {
     lv_obj_set_style_bg_color(l, P.bg, 0);
     lab(l, G.first_boot ? "Set up Paddy" : "Wi-Fi and server", 48, P.text, PADX, 10, 900, LV_TEXT_ALIGN_LEFT);
     lab(l, "Paddy talks only to the Paddy server in your home.", 26, P.dim, PADX, 70, 900, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *kb = lv_keyboard_create(l);
-    lv_obj_set_size(kb, 1280, 300);
-    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_style_text_font(kb, F(30), LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, P.card, 0);
-    lv_obj_set_style_bg_color(kb, P.card2, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, P.text, LV_PART_ITEMS);
+    lv_obj_t *kb = kb_create(l, 300);
     G.ta_ssid = field(l, "Wi-Fi name", 108, G.setup_ssid, false, kb);
     G.ta_pass = field(l, "Wi-Fi password", 204, "", true, kb);
     G.ta_srv = field(l, "Server address (for example 192.0.2.10:8080)", 300, G.setup_server, false, kb);
@@ -1825,11 +1904,6 @@ static void al_post(paddy_al_op_t op) {
 
 static void build_alert(void);
 
-static void al_kb_ready(lv_event_t *e) {
-    (void)e;
-    act(A_AL, AL_NAME, 0);
-}
-
 static void pin_dots_row(lv_obj_t *p, int x, int y) {
     int n = G.al.pin_len < 4 ? 4 : G.al.pin_len;
     for (int i = 0; i < n; i++) dot(p, x + i * 56, y, 34, i < G.al.pin_len ? P.text : P.card2);
@@ -1917,13 +1991,7 @@ static void build_alert(void) {
         lv_obj_t *c = box(l, 40, 16, 1200, 300, P.card, 32);
         lab(c, "Someone new", 46, P.text, 40, 22, 700, LV_TEXT_ALIGN_LEFT);
         lab(c, "Type your name, 1 to 24 characters.", 28, P.dim, 40, 84, 800, LV_TEXT_ALIGN_LEFT);
-        lv_obj_t *kb = lv_keyboard_create(l);
-        lv_obj_set_size(kb, 1280, 340);
-        lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
-        lv_obj_set_style_text_font(kb, F(30), LV_PART_ITEMS);
-        lv_obj_set_style_bg_color(kb, P.card, 0);
-        lv_obj_set_style_bg_color(kb, P.card2, LV_PART_ITEMS);
-        lv_obj_set_style_text_color(kb, P.text, LV_PART_ITEMS);
+        lv_obj_t *kb = kb_create(l, 340);
         lv_obj_t *ta = lv_textarea_create(c);
         lv_obj_set_pos(ta, 40, 124);
         lv_obj_set_size(ta, 760, 76);
@@ -1937,7 +2005,6 @@ static void build_alert(void) {
         lv_obj_set_style_radius(ta, 16, 0);
         style_cursor(ta);
         focus_ta(kb, ta);
-        lv_obj_add_event_cb(kb, al_kb_ready, LV_EVENT_READY, NULL);
         G.al_kb = kb;
         G.al_ta = ta;
         if (a->err[0]) labw(c, a->err, 28, P.err, 40, 214, 760);
