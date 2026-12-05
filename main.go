@@ -9,14 +9,17 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/demo"
+	"github.com/JesseWebDotCom/paddy/internal/mdns"
 	"github.com/JesseWebDotCom/paddy/internal/mqtt"
 	"github.com/JesseWebDotCom/paddy/internal/server"
 	"github.com/JesseWebDotCom/paddy/internal/tlsgen"
@@ -45,6 +48,8 @@ func main() {
 	noAuth := flag.Bool("no-auth", false, "turn sign-in OFF: anyone who can reach this address can control the printer")
 	https := flag.Bool("https", false, "serve https with a self-signed certificate made in the data folder")
 	name := flag.String("name", env("PADDY_NAME", ""), "what to call the printer on screen (default: the model)")
+	noMDNS := flag.Bool("no-mdns", false, "do not advertise this server as _paddy._tcp on the local network (the Tab5 app finds the server that way)")
+	mdnsName := flag.String("mdns-name", env("PADDY_MDNS_NAME", "Paddy"), "name to advertise on the local network")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
 
@@ -130,6 +135,18 @@ func main() {
 	}
 	if *cert == "" {
 		log.Print("Serving plain http: the PIN crosses your network unencrypted. Use --https or Tailscale (see the docs).")
+	}
+	if !*noMDNS {
+		if _, ps, err := net.SplitHostPort(*listen); err == nil {
+			if port, err := strconv.Atoi(ps); err == nil {
+				info := &mdns.Info{Instance: *mdnsName, Host: mdns.HostName(), Port: port, Text: []string{"v=1", "path=/"}, IPs: mdns.LocalIPs}
+				go func() {
+					if err := mdns.Run(ctx, info); err != nil {
+						log.Printf("Not advertising on the local network: %v. A Tab5 can still use the server address.", err)
+					}
+				}()
+			}
+		}
 	}
 	srv = server.New(store, printer, cam, web)
 	srv.Auth = a
