@@ -13,6 +13,7 @@ typedef struct { const char *name; const help_el_t *el; int n; } help_scene_t;
 typedef struct { const char *title, *text; int scene; } help_card_t;
 typedef struct { const char *id, *title, *blurb; const help_card_t *card; int n; } help_lesson_t;
 typedef struct { const char *key; int lesson, card; } help_ctx_t;
+typedef struct { const char *name, *url, *note; } help_site_t;
 
 static const help_el_t HS_layers[] = {
     {0, HC_BODY, 100, 10, 0, 0, 90, 30, 140, 140, 0, 0, 0, 0, 0},
@@ -899,6 +900,108 @@ static const help_el_t HS_wait[] = {
     {0, HC_ACC, 100, 2, 0, 0, 160, 78, 30, 4, 0, 0, 0, 0, 0},
     {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 16, 0, 0, 0, 0, "Paddy keeps trying"},
 };
+static const help_el_t HS_qr[] = {
+    {0, HC_WHITE, 100, 8, 0, 0, 100, 30, 120, 120, 0, 0, 0, 0, 0},
+    {0, HC_WHITE, 100, 0, 0, 0, 108, 38, 35, 35, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 113, 43, 25, 25, 0, 0, 0, 0, 0},
+    {0, HC_WHITE, 100, 0, 0, 0, 118, 48, 15, 15, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 172, 38, 35, 35, 0, 0, 0, 0, 0},
+    {0, HC_WHITE, 100, 0, 0, 0, 180, 46, 19, 19, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 108, 110, 35, 35, 0, 0, 0, 0, 0},
+    {0, HC_WHITE, 100, 0, 0, 0, 116, 118, 19, 19, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 150, 80, 8, 8, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 166, 96, 8, 8, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 180, 110, 8, 8, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 196, 126, 8, 8, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 150, 120, 8, 8, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 0, 0, 0, 120, 84, 8, 8, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 0, 8, 2, 1, 100, 30, 120, 120, 0, 35, 900, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 160, 0, 16, 0, 0, 0, 0, "Scan with your phone"},
+};
+static const help_el_t HS_phone[] = {
+    {0, HC_BODY, 100, 16, 0, 0, 110, 20, 100, 160, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 6, 0, 0, 118, 32, 84, 130, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 5, 0, 0, 130, 46, 60, 10, 0, 0, 0, 0, 0},
+    {0, HC_PLA, 100, 6, 0, 0, 130, 66, 60, 36, 0, 0, 0, 0, 0},
+    {0, HC_DIM, 60, 5, 0, 0, 130, 110, 60, 10, 0, 0, 0, 0, 0},
+    {1, HC_CARD2, 100, 0, 0, 0, 160, 148, 8, 0, 0, 0, 0, 0, 0},
+    {0, HC_WHITE, 0, 6, 2, 1, 130, 66, 60, 36, 0, 40, 800, 0, 0},
+};
+static const help_el_t HS_sendpage[] = {
+    {0, HC_BODY, 100, 14, 0, 0, 40, 30, 110, 140, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 6, 0, 0, 48, 42, 94, 110, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 95, 60, 0, 18, 0, 0, 0, 0, "Send"},
+    {0, HC_ACC, 100, 8, 0, 0, 58, 96, 74, 28, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 12, 0, 0, 190, 30, 90, 60, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 235, 48, 0, 20, 0, 0, 0, 0, ".3mf"},
+    {0, HC_OK, 60, 12, 0, 0, 190, 100, 90, 40, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 235, 108, 0, 16, 0, 0, 0, 0, "Added"},
+    {0, HC_ACC, 100, 3, 1, 1, 150, 70, 40, 6, 10, 0, 900, 0, 0},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 168, 0, 14, 0, 0, 0, 0, "Paste a link or choose a file"},
+};
+static const help_el_t HS_sites[] = {
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 30, 260, 32, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 72, 260, 32, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 10, 0, 0, 30, 114, 260, 32, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 60, 36, 0, 14, 0, 0, 0, 0, "MakerWorld"},
+    {2, HC_TEXT, 100, 0, 0, 0, 60, 78, 0, 14, 0, 0, 0, 0, "Printables"},
+    {2, HC_TEXT, 100, 0, 0, 0, 60, 120, 0, 14, 0, 0, 0, 0, "My site"},
+    {0, HC_DNGBG, 100, 8, 0, 0, 230, 34, 48, 24, 0, 0, 0, 0, 0},
+    {2, HC_ERR, 100, 0, 0, 0, 254, 36, 0, 16, 0, 0, 0, 0, "x"},
+};
+static const help_el_t HS_verdict[] = {
+    {0, HC_CARD, 100, 16, 0, 0, 30, 40, 260, 70, 0, 0, 0, 0, 0},
+    {1, HC_OK, 100, 0, 0, 0, 70, 75, 22, 0, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 70, 60, 0, 18, 0, 0, 0, 0, "OK"},
+    {2, HC_TEXT, 100, 0, 0, 0, 180, 56, 0, 22, 0, 0, 0, 0, "Looks good"},
+    {0, HC_WARNBG, 100, 14, 0, 0, 30, 120, 260, 50, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 100, 0, 0, 0, 60, 145, 14, 0, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 190, 134, 0, 16, 0, 0, 0, 0, "Check this first"},
+};
+static const help_el_t HS_sev[] = {
+    {0, HC_ERRBG, 100, 12, 0, 0, 30, 30, 260, 40, 0, 0, 0, 0, 0},
+    {1, HC_ERR, 100, 0, 0, 0, 52, 50, 10, 0, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 170, 38, 0, 14, 0, 0, 0, 0, "Blocker: cannot start"},
+    {0, HC_WARNBG, 100, 12, 0, 0, 30, 80, 260, 40, 0, 0, 0, 0, 0},
+    {1, HC_WARN, 100, 0, 0, 0, 52, 100, 10, 0, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 170, 88, 0, 14, 0, 0, 0, 0, "Warning: read it first"},
+    {0, HC_CARD2, 100, 12, 0, 0, 30, 130, 260, 40, 0, 0, 0, 0, 0},
+    {1, HC_OK, 100, 0, 0, 0, 52, 150, 10, 0, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 170, 138, 0, 14, 0, 0, 0, 0, "Tip: good to know"},
+};
+static const help_el_t HS_guess[] = {
+    {1, HC_PLA, 100, 0, 0, 0, 70, 90, 36, 0, 0, 0, 0, 0, 0},
+    {1, HC_CARD, 100, 0, 0, 0, 70, 90, 22, 0, 0, 0, 0, 0, 0},
+    {1, HC_DIM, 100, 0, 0, 0, 70, 90, 7, 0, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 13, 0, 0, 130, 66, 150, 26, 0, 0, 0, 0, 0},
+    {0, HC_WARN, 100, 13, 4, 0, 130, 66, 150, 26, 55, 0, 2200, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 205, 104, 0, 17, 0, 0, 0, 0, "about 550 g?"},
+    {2, HC_DIM, 100, 0, 0, 0, 205, 132, 0, 14, 0, 0, 0, 0, "The AMS only guesses"},
+};
+static const help_el_t HS_model[] = {
+    {0, HC_BODY, 100, 12, 0, 0, 30, 50, 100, 80, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 80, 70, 0, 16, 0, 0, 0, 0, "A1 mini"},
+    {0, HC_BODY, 100, 12, 0, 0, 190, 50, 100, 80, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 240, 70, 0, 18, 0, 0, 0, 0, "P1S"},
+    {0, HC_ERR, 100, 3, 2, 1, 140, 80, 40, 6, 30, 100, 700, 0, 0},
+    {2, HC_ERR, 100, 0, 0, 0, 160, 150, 0, 15, 0, 0, 0, 0, "Sliced for another printer"},
+};
+static const help_el_t HS_nozzle2[] = {
+    {0, HC_ACC, 100, 8, 0, 0, 60, 40, 80, 40, 0, 0, 0, 0, 0},
+    {0, HC_BODY, 100, 4, 0, 0, 86, 80, 28, 36, 0, 0, 0, 0, 0},
+    {0, HC_WARN, 100, 3, 0, 0, 94, 116, 12, 16, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 100, 140, 0, 16, 0, 0, 0, 0, "0.4 mm"},
+    {0, HC_ACC, 100, 8, 0, 0, 180, 40, 80, 40, 0, 0, 0, 0, 0},
+    {0, HC_BODY, 100, 4, 0, 0, 206, 80, 28, 36, 0, 0, 0, 0, 0},
+    {0, HC_WARN, 100, 3, 0, 0, 212, 116, 16, 16, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 220, 140, 0, 16, 0, 0, 0, 0, "0.6 mm"},
+};
+static const help_el_t HS_ovrscene[] = {
+    {0, HC_ERRBG, 100, 12, 0, 0, 40, 50, 240, 36, 0, 0, 0, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 56, 0, 16, 0, 0, 0, 0, "Wrong nozzle size"},
+    {0, HC_ACC, 100, 12, 2, 1, 48, 110, 44, 44, 20, 100, 700, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 105, 114, 0, 18, 0, 0, 0, 0, "I have read this"},
+};
 
 static const help_scene_t HELP_SCENES[] = {
     {"layers", HS_layers, (int)(sizeof HS_layers / sizeof HS_layers[0])},
@@ -999,6 +1102,16 @@ static const help_scene_t HELP_SCENES[] = {
     {"pager", HS_pager, (int)(sizeof HS_pager / sizeof HS_pager[0])},
     {"opts", HS_opts, (int)(sizeof HS_opts / sizeof HS_opts[0])},
     {"wait", HS_wait, (int)(sizeof HS_wait / sizeof HS_wait[0])},
+    {"qr", HS_qr, (int)(sizeof HS_qr / sizeof HS_qr[0])},
+    {"phone", HS_phone, (int)(sizeof HS_phone / sizeof HS_phone[0])},
+    {"sendpage", HS_sendpage, (int)(sizeof HS_sendpage / sizeof HS_sendpage[0])},
+    {"sites", HS_sites, (int)(sizeof HS_sites / sizeof HS_sites[0])},
+    {"verdict", HS_verdict, (int)(sizeof HS_verdict / sizeof HS_verdict[0])},
+    {"sev", HS_sev, (int)(sizeof HS_sev / sizeof HS_sev[0])},
+    {"guess", HS_guess, (int)(sizeof HS_guess / sizeof HS_guess[0])},
+    {"model", HS_model, (int)(sizeof HS_model / sizeof HS_model[0])},
+    {"nozzle2", HS_nozzle2, (int)(sizeof HS_nozzle2 / sizeof HS_nozzle2[0])},
+    {"ovrscene", HS_ovrscene, (int)(sizeof HS_ovrscene / sizeof HS_ovrscene[0])},
 };
 #define HELP_SCENE_N ((int)(sizeof HELP_SCENES / sizeof HELP_SCENES[0]))
 
@@ -1308,6 +1421,30 @@ static const help_card_t HL_s_sheet_alerts[] = {
     {"Pick a way", "Choose how: an ntfy topic, or another way someone set up.", 47},
     {"Name and PIN", "Give a name. A PIN keeps your alerts yours.", 35},
 };
+static const help_card_t HL_s_find[] = {
+    {"Find a model", "This page has codes for popular model sites. Scan one with your phone.", 98},
+    {"Pick and download", "On your phone, pick a model and download the file. A sliced .3mf made for your printer is best.", 99},
+    {"Send it to Paddy", "Scan the last code. It opens a page on your phone where you send the file to Paddy.", 100},
+    {"No account in Paddy", "Paddy never signs in to these sites. Some need an account to download. That happens on your phone.", 101},
+};
+static const help_card_t HL_s_sites[] = {
+    {"Model sites", "These are the sites on the Find page. They are also the only places Paddy may fetch a file from.", 101},
+    {"Add or remove", "Add a site with a name and a link that starts with https. The X takes one off.", 101},
+    {"Standard list", "Back to the standard list puts the usual sites back.", 11},
+};
+static const help_card_t HL_s_sheet_fetch[] = {
+    {"Paste a link", "Paste a link to a model file. It should end in .3mf, .stl or .gcode.", 100},
+    {"Sliced files only", "Paddy keeps a sliced .gcode.3mf. An STL has to be sliced first in Bambu Studio or Orca.", 58},
+    {"It never prints", "The file only goes to the library. You still check it and press Start yourself.", 11},
+};
+static const help_card_t HL_s_check[] = {
+    {"The check", "Before you print, Paddy compares the file with your printer and the filament in it.", 102},
+    {"Blocker, warning, tip", "A blocker stops the start. A warning says read it first. A tip is good to know.", 103},
+    {"The printer", "The file says which printer and nozzle it was made for. A different one can fail or crash.", 105},
+    {"Filament left", "Paddy guesses what is left from the percent the AMS reports. It is only a guess.", 104},
+    {"The wrong nozzle", "A 0.6 nozzle file on a 0.4 nozzle is a blocker. Change the nozzle or slice again.", 106},
+    {"Go on anyway", "The owner can tick the box and go on past a judgment-call blocker. Hard stops cannot be skipped.", 107},
+};
 
 static const help_lesson_t HELP_LESSONS[] = {
     {"meet", "Meet your printer", "What the parts are called", HL_meet, (int)(sizeof HL_meet / sizeof HL_meet[0])},
@@ -1362,6 +1499,10 @@ static const help_lesson_t HELP_LESSONS[] = {
     {"s-sheet-plate", "The plate question", "Is the plate clear?", HL_s_sheet_plate, (int)(sizeof HL_s_sheet_plate / sizeof HL_s_sheet_plate[0])},
     {"s-sheet-pick", "Start from the printer", "Pick a spool and go", HL_s_sheet_pick, (int)(sizeof HL_s_sheet_pick / sizeof HL_s_sheet_pick[0])},
     {"s-sheet-alerts", "Phone alerts", "Who should hear about this?", HL_s_sheet_alerts, (int)(sizeof HL_s_sheet_alerts / sizeof HL_s_sheet_alerts[0])},
+    {"s-find", "Find something to print", "Scan a code, pick a model", HL_s_find, (int)(sizeof HL_s_find / sizeof HL_s_find[0])},
+    {"s-sites", "Model sites", "The list on the Find page", HL_s_sites, (int)(sizeof HL_s_sites / sizeof HL_s_sites[0])},
+    {"s-sheet-fetch", "Paste a link", "Fetch a file into the library", HL_s_sheet_fetch, (int)(sizeof HL_s_sheet_fetch / sizeof HL_s_sheet_fetch[0])},
+    {"s-check", "Will this work?", "Paddy checks the file", HL_s_check, (int)(sizeof HL_s_check / sizeof HL_s_check[0])},
 };
 #define HELP_LESSON_N ((int)(sizeof HELP_LESSONS / sizeof HELP_LESSONS[0]))
 
@@ -1412,8 +1553,21 @@ static const help_ctx_t HELP_CTX[] = {
     {"sheet:alerts", 51, 0},
     {"sheet:tlplay", 33, 1},
     {"sheet:sched", 27, 5},
-    {"sheet:startconfirm", 27, 4},
+    {"sheet:startconfirm", 55, 0},
     {"sheet:photo", 32, 2},
     {"default", 9, 0},
+    {"find", 52, 0},
+    {"sites", 53, 0},
+    {"sheet:fetch", 54, 0},
 };
 #define HELP_CTX_N ((int)(sizeof HELP_CTX / sizeof HELP_CTX[0]))
+
+/* The standard list of model sites (the server sends the owner's own list when there is one). */
+static const help_site_t HELP_SITES[] = {
+    {"MakerWorld", "https://makerworld.com/", "Bambu's own site. Its Print button needs a Bambu account and the cloud, so download the 3MF instead."},
+    {"Printables", "https://www.printables.com/", "Prusa's site. Download the file in your browser."},
+    {"Thingiverse", "https://www.thingiverse.com/", "Most files here are STL, which must be sliced first."},
+    {"Thangs", "https://thangs.com/", "A model search site. Downloads may need a free account."},
+    {"Search the web", "https://duckduckgo.com/?q=bambu+lab+sliced+3mf", "Look for a sliced .3mf made for your printer."},
+};
+#define HELP_SITE_N ((int)(sizeof HELP_SITES / sizeof HELP_SITES[0]))

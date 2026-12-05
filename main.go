@@ -262,6 +262,10 @@ func main() {
 	srv.Alerts = nt
 	srv.Audit, srv.Snap = alog, sn
 	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
+	if *demoMode {
+		srv.ExtraFetchHosts = []string{demo.FetchHost}
+		srv.FetchTransport = demo.FetchTransport()
+	}
 	go srv.RunScheduler(ctx)
 	if *haBroker != "" {
 		b, herr := hamqtt.New(hamqtt.Config{Broker: *haBroker, Username: *haUser, Password: os.Getenv("PADDY_HA_PASSWORD"), TLS: *haTLS,

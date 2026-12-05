@@ -101,3 +101,29 @@ func TestRefusesFilesItCannotUse(t *testing.T) {
 		t.Fatal("read an oversized part")
 	}
 }
+
+func TestReadsThePrinterTheFileWasSlicedFor(t *testing.T) {
+	sliceP := `<config><plate><metadata key="index" value="1"/><metadata key="printer_model_id" value="N1"/>` +
+		`<metadata key="nozzle_diameters" value="0.6"/><metadata key="support_used" value="true"/>` +
+		`<filament id="1" type="PLA" color="#FFFFFF" used_g="5"/></plate></config>`
+	settings := `{"printer_model":"Bambu Lab A1 mini","nozzle_diameter":["0.6"],"printable_area":["0x0","180x0","180x180","0x180"],` +
+		`"curr_bed_type":"Textured PEI Plate","enable_support":"0","brim_type":"auto_brim"}`
+	info, err := Read(makeFile(t, map[string][]byte{"Metadata/slice_info.config": []byte(sliceP), "Metadata/project_settings.config": []byte(settings)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := info.Project
+	if p.NozzleMM != 0.6 || p.BedMM != 180 || p.BedType != "Textured PEI Plate" || !p.Support || !p.Brim || (p.PrinterModel != "N1" && p.PrinterModel != "Bambu Lab A1 mini") {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestAFileThatSaysNothingAboutThePrinterIsFine(t *testing.T) {
+	info, err := Read(makeFile(t, map[string][]byte{"Metadata/slice_info.config": []byte(slice), "Metadata/project_settings.config": []byte("not json {")}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Project != (Project{}) {
+		t.Fatalf("%+v", info.Project)
+	}
+}

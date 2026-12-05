@@ -5,10 +5,14 @@ package settings
 import (
 	"encoding/json"
 	"errors"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/JesseWebDotCom/paddy/help"
 )
 
 type Values struct {
@@ -17,6 +21,8 @@ type Values struct {
 	Watts      float64 `json:"watts"`      // average power while printing
 	Currency   string  `json:"currency"`   // a symbol such as $
 	Timelapse  bool    `json:"timelapse"`  // keep the camera on during prints and record
+	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
+	Sites []help.Site `json:"sites,omitempty"`
 }
 
 type Store struct {
@@ -51,4 +57,56 @@ func (s *Store) Set(v Values) error {
 	s.v = v
 	b, _ := json.Marshal(v)
 	return os.WriteFile(s.path, b, 0o600)
+}
+
+// Sites is the list of model sites in use: the owner's, or the standard one.
+func (s *Store) Sites() (sites []help.Site, custom bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.v.Sites) > 0 {
+		return append([]help.Site(nil), s.v.Sites...), true
+	}
+	return help.DefaultSites(), false
+}
+
+// SetSites replaces the owner's list. An empty list goes back to the standard one.
+func (s *Store) SetSites(list []help.Site) error {
+	if len(list) > 12 {
+		return errors.New("Twelve sites is the most.")
+	}
+	clean := make([]help.Site, 0, len(list))
+	for _, st := range list {
+		st.Name = strings.TrimSpace(st.Name)
+		st.URL = strings.TrimSpace(st.URL)
+		if st.Name == "" || len(st.Name) > 24 {
+			return errors.New("Each site needs a name of up to 24 characters.")
+		}
+		u, err := url.Parse(st.URL)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(st.URL) > 200 {
+			return errors.New("The link for " + st.Name + " must start with https and be a normal web address.")
+		}
+		if net.ParseIP(u.Hostname()) != nil || !strings.Contains(u.Hostname(), ".") {
+			return errors.New("Use the name of the site, not a number address.")
+		}
+		st.Hosts = []string{strings.ToLower(u.Hostname())} // an owner's own site is fetched from its own host only
+		if len(st.Note) > 120 {
+			st.Note = st.Note[:120]
+		}
+		clean = append(clean, st)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.v.Sites = clean
+	b, _ := json.Marshal(s.v)
+	return os.WriteFile(s.path, b, 0o600)
+}
+
+// FetchHosts is every host Paddy may download model files from: the hosts of the sites in use.
+func (s *Store) FetchHosts() []string {
+	sites, _ := s.Sites()
+	var out []string
+	for _, st := range sites {
+		out = append(out, st.Hosts...)
+	}
+	return out
 }

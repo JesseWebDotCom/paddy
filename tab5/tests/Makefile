@@ -2,21 +2,26 @@
 CC ?= cc
 CFLAGS = -std=c99 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -I../components/paddy_core
 
-test: test_core guide_check
+test: test_core guide_check qr_check
 	./test_core
 	./guide_check
+	./qr_check
 
 test_core: test_core.c ../components/paddy_core/paddy_core.c ../components/paddy_core/paddy_core.h
 	$(CC) $(CFLAGS) -o $@ test_core.c ../components/paddy_core/paddy_core.c -lm
 
 clean:
-	rm -f live_check guide_check
+	rm -f live_check guide_check qr_check
 	rm -f test_core
 	rm -rf test_core.dSYM
 
 # The guidance rules (paddy_guide.c) against every mocked printer state (help/states.json, through guide_fixtures.h).
 guide_check: guide_check.c guide_fixtures.h ../components/paddy_ui/paddy_guide.c ../components/paddy_ui/paddy_guide.h ../components/paddy_ui/paddy_guide_data.h
 	$(CC) $(CFLAGS) -I../components/paddy_ui -I. -o guide_check guide_check.c ../components/paddy_ui/paddy_guide.c
+
+# The Tab5's QR encoder against web/qr.js (qr_fixtures.h comes from tools/genqr.py).
+qr_check: qr_check.c qr_fixtures.h ../components/paddy_ui/paddy_qr.c ../components/paddy_ui/paddy_qr.h
+	$(CC) $(CFLAGS) -I../components/paddy_ui -I. -o qr_check qr_check.c ../components/paddy_ui/paddy_qr.c
 
 # Needs a real Paddy server: `bash live.sh` starts one in demo mode and runs this.
 live_check: live_check.c ../components/paddy_core/paddy_core.c ../components/paddy_core/paddy_core.h

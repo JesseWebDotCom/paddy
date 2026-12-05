@@ -44,7 +44,7 @@ def main():
     problems = []
 
     server_src = read("internal/server/*.go", "main.go")
-    web_src = read("web/app.js", "web/push.js")
+    web_src = read("web/app.js", "web/push.js", "web/find.js")
     tab5_src = read("tab5/main/*.c", "tab5/main/*.h", "tab5/components/paddy_ui/*.c", "tab5/components/paddy_core/*.c")
 
     server_routes = routes_in(server_src) - {r for r in routes_in(server_src) if r.endswith("/")}
@@ -133,7 +133,7 @@ def main():
         # every screen both clients can show has a lesson behind its ? button
         ctx = json.load(open(os.path.join(ROOT, hp["source"])))["context"]
         web_map = re.search(r"\{\.\.\.helpScreens,([^}]*)\}\[S\.screen\]", read("web/app.js"))
-        web_screens = [x.split(":")[0] for x in web_map.group(1).split(",")] if web_map else []
+        web_screens = [x.split(":")[0] for x in web_map.group(1).split(",") if not x.startswith("...")] if web_map else []
         tab5_names = re.search(r"SCREEN_NAMES\[S_COUNT\] = \{(.*?)\};", read("tab5/components/paddy_ui/paddy_ui.c"), re.S)
         tab5_screens = re.findall(r'"([a-z]+)"', tab5_names.group(1)) if tab5_names else []
         if not web_screens or not tab5_screens:

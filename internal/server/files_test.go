@@ -61,7 +61,7 @@ func newEnv(t *testing.T) *env {
 	st.SetOnline(true)
 	st.Apply([]byte(`{"print":{"gcode_state":"IDLE","ams":{"tray_now":"0","ams":[{"id":"0","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF","remain":90}]}]}}}`))
 	p := &rec{}
-	s := New(st, p, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s := New(st, p, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}, "send.html": {Data: []byte("send page")}})
 	lib, _ := library.Open(t.TempDir())
 	q, _ := queue.Open(t.TempDir())
 	set, _ := settings.Open(t.TempDir())

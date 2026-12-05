@@ -54,6 +54,9 @@ type Server struct {
 	People  *people.Store  // nil: no alert recipients
 	Alerts  *notify.Notifier
 	Audit   *audit.Log
+	// ExtraFetchHosts and FetchTransport are for the demo, which fetches from made-up sites. Leave them empty.
+	ExtraFetchHosts []string
+	FetchTransport  http.RoundTripper
 	Snap    *snap.Store
 	jobs    printJobs
 
@@ -86,6 +89,12 @@ func (s *Server) Notify() {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", static(http.FileServer(http.FS(s.Web))))
+	// /send is the page a phone opens from the QR code: paste a link or choose a file to add to the library.
+	mux.Handle("/send", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = "/send.html"
+		static(http.FileServer(http.FS(s.Web))).ServeHTTP(w, r2)
+	}))
 	guard := func(h http.Handler) http.Handler {
 		if s.Auth == nil {
 			return h

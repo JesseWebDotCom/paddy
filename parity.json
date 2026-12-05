@@ -226,6 +226,23 @@
       ],
       "tab5": "planned",
       "note": "Playback is a Motion JPEG stream; the Tab5 shows the list and can delete a recording."
+    },
+    {
+      "id": "model-sites",
+      "title": "Find something to print: the list of model sites (QR codes)",
+      "routes": [
+        "/api/sites"
+      ],
+      "tab5": "built"
+    },
+    {
+      "id": "fetch-link",
+      "title": "Paste a link: fetch a model file into the library",
+      "routes": [
+        "/api/library/fetch"
+      ],
+      "tab5": "never",
+      "why": "typing a link on the wall screen is slow; the Tab5 shows a QR code for the phone page /send, where the link is pasted"
     }
   ],
   "internalRoutes": {
@@ -263,7 +280,8 @@
     "lastSeen": "built",
     "problem": "built",
     "door": "built",
-    "firmwareNew": "built"
+    "firmwareNew": "built",
+    "nozzleMM": "planned"
   },
   "help": {
     "about": "Guided help. The lessons are written once in help/lessons.json; tools/genhelp.py makes web/lessons.js and tab5/components/paddy_ui/paddy_lessons.h from it. Every lesson listed here must exist on the web app and on the Tab5, with the same cards.",
@@ -322,7 +340,11 @@
       "s-sheet-confirm",
       "s-sheet-plate",
       "s-sheet-pick",
-      "s-sheet-alerts"
+      "s-sheet-alerts",
+      "s-find",
+      "s-sites",
+      "s-sheet-fetch",
+      "s-check"
     ]
   }
 }

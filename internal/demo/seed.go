@@ -49,9 +49,30 @@ type plateDef struct {
 	Objs    []objDef
 }
 
-// threeMF builds a small sliced .gcode.3mf with a drawn preview, so the library,
-// the start sheet and Skip objects can all be tried.
-func threeMF(plates []plateDef) []byte {
+// projDef is what a file says about the printer it was sliced for. The zero value means a P1S with a
+// 0.4 mm nozzle and a 256 mm plate, the demo printer.
+type projDef struct {
+	Model   string  // a Bambu code, such as N1 for an A1 mini
+	Nozzle  float64 // mm
+	Bed     float64 // mm
+	Support bool
+	Brim    bool
+}
+
+func threeMF(plates []plateDef) []byte { return threeMFWith(plates, projDef{}) }
+
+// threeMFWith builds a small sliced .gcode.3mf with a drawn preview, so the library,
+// the start sheet, Skip objects and the "will this work" check can all be tried.
+func threeMFWith(plates []plateDef, pr projDef) []byte {
+	if pr.Model == "" {
+		pr.Model = "C12"
+	}
+	if pr.Nozzle == 0 {
+		pr.Nozzle = 0.4
+	}
+	if pr.Bed == 0 {
+		pr.Bed = 256
+	}
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	add := func(name string, b []byte) {
@@ -61,7 +82,8 @@ func threeMF(plates []plateDef) []byte {
 	cfg := "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<config>\n"
 	for i, p := range plates {
 		n := i + 1
-		cfg += fmt.Sprintf("<plate><metadata key=\"index\" value=\"%d\"/><metadata key=\"prediction\" value=\"%d\"/><metadata key=\"weight\" value=\"%.1f\"/>\n", n, p.Seconds, p.Grams)
+		cfg += fmt.Sprintf("<plate><metadata key=\"printer_model_id\" value=\"%s\"/><metadata key=\"nozzle_diameters\" value=\"%g\"/><metadata key=\"support_used\" value=\"%t\"/>", pr.Model, pr.Nozzle, pr.Support)
+		cfg += fmt.Sprintf("<metadata key=\"index\" value=\"%d\"/><metadata key=\"prediction\" value=\"%d\"/><metadata key=\"weight\" value=\"%.1f\"/>\n", n, p.Seconds, p.Grams)
 		for _, o := range p.Objs {
 			cfg += fmt.Sprintf("<object identify_id=\"%d\" name=\"%s\" skipped=\"false\"/>\n", o.ID, o.Name)
 		}
@@ -99,6 +121,13 @@ func threeMF(plates []plateDef) []byte {
 	}
 	cfg += "</config>\n"
 	add("Metadata/slice_info.config", []byte(cfg))
+	brim := "no_brim"
+	if pr.Brim {
+		brim = "auto_brim"
+	}
+	ps, _ := json.Marshal(map[string]any{"nozzle_diameter": []string{fmt.Sprint(pr.Nozzle)}, "brim_type": brim, "curr_bed_type": "Textured PEI Plate",
+		"printable_area": []string{"0x0", fmt.Sprintf("%gx0", pr.Bed), fmt.Sprintf("%gx%g", pr.Bed, pr.Bed), fmt.Sprintf("0x%g", pr.Bed)}})
+	add("Metadata/project_settings.config", ps)
 	zw.Close()
 	return buf.Bytes()
 }
@@ -152,6 +181,25 @@ var demoFiles = []struct {
 	{"Phone stand two colors.gcode.3mf", []plateDef{{9400, 52.5, [][3]string{{"PLA", "1F74FF", "40"}, {"PLA", "F5C542", "12.5"}}, []objDef{{401, "Stand", [4]float64{120, 100, 380, 280}}}}}},
 }
 
+// demoOther are files that will not simply work on the demo printer (a P1S, 0.4 mm nozzle, PLA and PETG in the
+// AMS), so the "will this work?" check has something to say.
+var demoOther = []struct {
+	Name   string
+	Plates []plateDef
+	Proj   projDef
+}{
+	{Name: "Mini bracket (for A1 mini).gcode.3mf", Proj: projDef{Model: "N1", Bed: 180},
+		Plates: []plateDef{{1800, 8.0, [][3]string{{"PLA", "1F74FF", "8"}}, []objDef{{501, "Bracket", [4]float64{180, 130, 320, 250}}}}}},
+	{Name: "Big vase (needs 900 g).gcode.3mf",
+		Plates: []plateDef{{30000, 900, [][3]string{{"PLA", "E8E8E8", "900"}}, []objDef{{511, "Vase", [4]float64{150, 60, 360, 330}}}}}},
+	{Name: "Sturdy gear (0.6 nozzle).gcode.3mf", Proj: projDef{Nozzle: 0.6},
+		Plates: []plateDef{{5400, 35, [][3]string{{"PLA", "1F74FF", "35"}}, []objDef{{521, "Gear", [4]float64{160, 110, 350, 270}}}}}},
+	{Name: "ABS bracket.gcode.3mf",
+		Plates: []plateDef{{7200, 40, [][3]string{{"ABS", "808080", "40"}}, []objDef{{531, "Bracket", [4]float64{170, 120, 340, 260}}}}}},
+	{Name: "Tree with supports.gcode.3mf", Proj: projDef{Support: true, Brim: true},
+		Plates: []plateDef{{4000, 22, [][3]string{{"PLA", "1F74FF", "22"}}, []objDef{{541, "Tree", [4]float64{190, 80, 320, 300}}}}}},
+}
+
 // Seed fills the stores with example data the first time the demo runs: a few
 // sliced files, a queue, photos, timelapses, an activity log, two people and
 // costs. It does nothing when the library already has files.
@@ -161,6 +209,9 @@ func Seed(st Stores) {
 	}
 	for _, f := range demoFiles {
 		st.Library.Save(f.Name, bytes.NewReader(threeMF(f.Plates)))
+	}
+	for _, f := range demoOther {
+		st.Library.Save(f.Name, bytes.NewReader(threeMFWith(f.Plates, f.Proj)))
 	}
 	// A file that was never sliced shows the "not sliced" state. Save refuses such a
 	// file, so it is written straight into the library folder.

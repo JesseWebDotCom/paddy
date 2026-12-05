@@ -413,5 +413,14 @@ void paddy_help_close(void) {
 int paddy_help_card(void) { return G.card; }
 const char *paddy_help_lesson_id(void) { return HELP_LESSONS[G.lesson].id; }
 bool paddy_help_is_open(void) { return G.layer && !lv_obj_has_flag(G.layer, LV_OBJ_FLAG_HIDDEN); }
+int paddy_help_default_sites(paddy_site_t *out, int max) {
+    int n = 0;
+    for (int i = 0; i < HELP_SITE_N && i < max; i++, n++) {
+        snprintf(out[i].name, sizeof out[i].name, "%s", HELP_SITES[i].name);
+        snprintf(out[i].url, sizeof out[i].url, "%s", HELP_SITES[i].url);
+        snprintf(out[i].note, sizeof out[i].note, "%s", HELP_SITES[i].note);
+    }
+    return n;
+}
 int paddy_help_lesson_count(void) { return HELP_LESSON_N; }
 int paddy_help_card_count(int lesson) { return lesson >= 0 && lesson < HELP_LESSON_N ? HELP_LESSONS[lesson].n : 0; }

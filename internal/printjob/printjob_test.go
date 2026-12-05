@@ -92,8 +92,8 @@ func TestCheckWarnsAboutMismatchAndLowFilament(t *testing.T) {
 	p := plate(1)
 	p.Filaments[0].UsedG = 100
 	r = Check(p, Request{UseAMS: true, AMS: []int{1}}, idle())
-	if len(r.Warnings) != 2 {
-		t.Fatalf("expected mismatch and low-filament warnings: %v", r.Warnings)
+	if len(r.Warnings) != 1 || len(r.Problems) != 1 || !r.CanOverride { // the type warns; running short blocks, but the owner may go on
+		t.Fatalf("expected a type warning and an overridable shortage: %+v", r)
 	}
 	if ok := Check(plate(1), Request{UseAMS: true, AMS: []int{0}}, idle()); len(ok.Problems)+len(ok.Warnings) != 0 {
 		t.Fatalf("a good job was flagged: %+v", ok)

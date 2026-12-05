@@ -183,25 +183,115 @@ bool paddy_guide_ui_hint(lv_obj_t *p, int x, int y, int w, const paddy_guide_fac
     return true;
 }
 
+/* ---------- QR codes ---------- */
+
+#include "paddy_qr.h"
+
+typedef struct { lv_image_dsc_t dsc; uint8_t *buf; } qr_img_t;
+
+static void qr_free(lv_event_t *e) {
+    qr_img_t *q = lv_event_get_user_data(e);
+    lv_free(q->buf);
+    lv_free(q);
+}
+
+lv_obj_t *paddy_guide_ui_qr(lv_obj_t *p, int x, int y, int box, const char *text) {
+    static uint8_t modules[PADDY_QR_MAX_SIZE * PADDY_QR_MAX_SIZE];
+    int size = paddy_qr_encode(text, modules);
+    if (!size) return NULL;
+    int dim = size + 8, scale = box / dim; /* four light modules all around, the quiet zone a scanner needs */
+    if (scale < 2) scale = 2;
+    int px = dim * scale, stride = (px + 7) / 8;
+    qr_img_t *q = lv_malloc(sizeof *q);
+    q->buf = lv_malloc(8 + (size_t)stride * px);
+    if (!q->buf) { lv_free(q); return NULL; }
+    memset(q->buf, 0, 8 + (size_t)stride * px);
+    /* a two color palette (white, black), then one bit per pixel */
+    memset(q->buf, 0xFF, 4);
+    q->buf[4] = q->buf[5] = q->buf[6] = 0x00;
+    q->buf[7] = 0xFF;
+    uint8_t *bits = q->buf + 8;
+    for (int my = 0; my < size; my++)
+        for (int mx = 0; mx < size; mx++) {
+            if (!modules[my * size + mx]) continue;
+            for (int dy = 0; dy < scale; dy++) {
+                int yy = (my + 4) * scale + dy;
+                for (int dx = 0; dx < scale; dx++) {
+                    int xx = (mx + 4) * scale + dx;
+                    bits[yy * stride + xx / 8] |= (uint8_t)(0x80 >> (xx % 8));
+                }
+            }
+        }
+    memset(&q->dsc, 0, sizeof q->dsc);
+    q->dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+    q->dsc.header.cf = LV_COLOR_FORMAT_I1;
+    q->dsc.header.w = (uint32_t)px;
+    q->dsc.header.h = (uint32_t)px;
+    q->dsc.header.stride = (uint32_t)stride;
+    q->dsc.data = q->buf;
+    q->dsc.data_size = (uint32_t)(8 + (size_t)stride * px);
+    lv_obj_t *img = lv_image_create(p);
+    lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+    lv_image_set_src(img, &q->dsc);
+    lv_obj_set_pos(img, x + (box - px) / 2, y + (box - px) / 2);
+    lv_obj_add_event_cb(img, qr_free, LV_EVENT_DELETE, q);
+    return img;
+}
+
+/* ---------- Find something to print ---------- */
+
+void paddy_guide_ui_find(lv_obj_t *r, const paddy_site_t *sites, int n, const char *send_url) {
+    const paddy_help_pal_t *c = &G.env->pal;
+    label(r, "Scan a code with your phone. Pick a model, download the file, then scan the last code to send it here.", 26, c->dim,
+          PADX + 4, 120, W - 2 * PADX - 8, true);
+    int cards = n + 1, gap = 14, cw = (W - 2 * PADX - gap * (cards - 1)) / cards, y = 196, h = 500;
+    for (int i = 0; i < cards; i++) {
+        bool send = i == n;
+        int x = PADX + i * (cw + gap);
+        lv_obj_t *card = box(r, x, y, cw, h, send ? c->acc : c->card, 28);
+        lv_obj_t *bg = box(card, 12, 12, cw - 24, cw - 24, lv_color_hex(0xffffff), 14);
+        (void)bg;
+        const char *text = send ? send_url : sites[i].url;
+        if (!text || !paddy_guide_ui_qr(card, 12, 12, cw - 24, text)) {
+            lv_obj_t *l = label(card, "Too long for a QR code", 20, lv_color_hex(0x333333), 20, cw / 2 - 12, cw - 40, true);
+            lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        }
+        lv_color_t fg = send ? lv_color_hex(0xffffff) : c->text, dim = send ? lv_color_hex(0xdbe7ff) : c->dim;
+        lv_obj_t *nm = label(card, send ? "Send it to Paddy" : sites[i].name, 24, fg, 8, cw - 8, cw - 16, true);
+        lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_update_layout(nm);
+        int ny = cw - 8 + lv_obj_get_height(nm) + 6;
+        lv_obj_t *nt = label(card, send ? "Scan this when you have the file. Then paste a link or choose the file." : sites[i].note, 20, dim, 10, ny, cw - 20, true);
+        lv_obj_set_style_text_align(nt, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_height(nt, h - ny - 8);
+    }
+}
+
 /* ---------- the library with nothing in it ---------- */
 
-void paddy_guide_ui_empty(lv_obj_t *r, int y) {
+void paddy_guide_ui_empty(lv_obj_t *r, int y, const char *send_url) {
     const paddy_help_pal_t *c = &G.env->pal;
-    label(r, "Nothing to print yet", 52, c->text, PADX + 4, y, W - 2 * PADX, false);
-    label(r, "There are three ways to add a file. Tap one to see how.", 30, c->dim, PADX + 6, y + 70, W - 2 * PADX, false);
-    static const struct { const char *sym, *title, *sub; } way[3] = {
-        {LV_SYMBOL_UPLOAD, "Upload in Paddy", "On the web app"}, {LV_SYMBOL_DIRECTORY, "From Bambu Studio", "Or Orca"}, {LV_SYMBOL_SD_CARD, "Copy to the SD card", "Into the printer"}};
-    int gap = 20, w = (W - 2 * PADX - 2 * gap) / 3;
-    for (int i = 0; i < 3; i++) {
+    label(r, "Nothing to print yet", 52, c->text, PADX + 4, y, 800, false);
+    label(r, "There are four ways to add a file. Tap one to see how.", 30, c->dim, PADX + 6, y + 70, 860, false);
+    static const struct { const char *sym, *title, *sub; } way[4] = {
+        {LV_SYMBOL_UPLOAD, "Upload in Paddy", "On the web app"}, {LV_SYMBOL_DIRECTORY, "Bambu Studio", "Or Orca"},
+        {LV_SYMBOL_SD_CARD, "Copy to the SD card", "Into the printer"}, {LV_SYMBOL_EYE_OPEN, "Find a model", "Scan a code"}};
+    int gap = 16, w = (W - 2 * PADX - 3 * gap) / 4, cy = y + 210;
+    if (send_url && send_url[0]) {
+        paddy_guide_ui_qr(r, W - PADX - 190, y - 14, 190, send_url);
+        lv_obj_t *cap = label(r, "Scan to send", 22, c->dim, W - PADX - 190, y + 176, 190, false);
+        lv_obj_set_style_text_align(cap, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    for (int i = 0; i < 4; i++) {
         int x = PADX + i * (w + gap);
-        lv_obj_t *b = press(r, x, y + 130, w, 200, PADDY_GUIDE_LESSON, "fix-nofiles", i);
+        lv_obj_t *b = i < 3 ? press(r, x, cy, w, 200, PADDY_GUIDE_LESSON, "fix-nofiles", i) : press(r, x, cy, w, 200, PADDY_GUIDE_GO, "find", 0);
         lv_obj_set_style_bg_color(b, c->card, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(b, 28, 0);
         lv_obj_set_style_bg_color(b, lv_color_mix(lv_color_hex(0), c->card, 40), LV_STATE_PRESSED);
         lv_obj_t *ic = label(b, way[i].sym, 48, c->acc, 0, 24, w, false);
         lv_obj_set_style_text_align(ic, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_t *t = label(b, way[i].title, 32, c->text, 0, 104, w, false);
+        lv_obj_t *t = label(b, way[i].title, 28, c->text, 0, 104, w, false);
         lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_t *sb = label(b, way[i].sub, 24, c->dim, 0, 148, w, false);
         lv_obj_set_style_text_align(sb, LV_TEXT_ALIGN_CENTER, 0);

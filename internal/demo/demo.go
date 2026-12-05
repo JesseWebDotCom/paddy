@@ -181,7 +181,7 @@ func (s *Sim) report() {
 		"cooling_fan_speed": fmt.Sprint(s.part * 15 / 100), "big_fan1_speed": "6", "big_fan2_speed": "9",
 		"spd_lvl": s.speed, "lights_report": []map[string]string{{"node": "chamber_light", "mode": map[bool]string{true: "on", false: "off"}[s.light]}},
 		"print_error": s.printErr, "hms": hms, "home_flag": homeFlag, "upgrade_state": upgrade,
-		"sw_ver": "01.08.02.00", "wifi_signal": "-52dBm",
+		"sw_ver": "01.08.02.00", "wifi_signal": "-52dBm", "nozzle_diameter": "0.4",
 		"ams": map[string]any{"tray_now": now, "ams": ams},
 	}}
 	b, _ := json.Marshal(r)

@@ -5,6 +5,7 @@
 #include <stdbool.h>
 
 #include "lvgl.h"
+#include "paddy_core.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,6 +35,8 @@ void paddy_help_close(void);
 bool paddy_help_is_open(void);
 const char *paddy_help_lesson_id(void); /* the lesson on show (for tests) */
 int paddy_help_card(void);   /* the card on show (for tests) */
+/* The standard list of model sites from help/lessons.json: how many were copied into out. */
+int paddy_help_default_sites(paddy_site_t *out, int max);
 int paddy_help_lesson_count(void);
 int paddy_help_card_count(int lesson);
 

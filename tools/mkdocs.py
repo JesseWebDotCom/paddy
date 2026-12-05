@@ -337,6 +337,11 @@ P['printing'] = ('Print from Paddy', """
 <li>Tap <b>Start print</b>. Paddy checks the printer is idle, that each slot has filament, that the material matches, and gives a rough warning if a spool may be too empty. Read it, make sure the plate is clear, and confirm.</li>
 </ol>
 <p>Paddy then sends the file to the printer if it is not already there, and tells the printer to start. If something fails you get a plain message and nothing starts. The cost under the time (filament and power) shows once you enter your prices in <b>Settings, Costs & timelapse</b>.</p>
+<h2>Find a model, or send a link</h2>
+<p>Tap <b>Find</b> on the Print page. You see a big QR code for MakerWorld, Printables, Thingiverse and Thangs. Scan one with your phone, pick a model and download its file. In <b>Settings</b> you can change the list. Then add the file two ways: choose it on <code>/send</code> on your phone, or paste a direct link ending in <code>.3mf</code>, <code>.stl</code> or <code>.gcode</code> under <b>Paste a link</b>. Links to model pages do not work, because the sites block downloads from other programs.</p>
+<p>Paddy only downloads from https links to the allowed sites, never to an address inside your home, and stops files that are too large or are not what they claim. Downloading never starts a print. An <code>.stl</code> is only a shape: it has to be sliced in Bambu Studio or Orca before it can print.</p>
+<h2>Will this work?</h2>
+<p>When you open a file, Paddy checks it against your printer: the model it was sliced for, the nozzle, the filament type, color and amount in each slot, and a warning for ABS on a printer with no heated chamber. Each problem is one plain sentence with a next step. A <b>blocker</b> turns Start into a confirm, and the owner can choose to start anyway on the web. The Tab5 shows the same text.</p>
 <h2>Print a file already on the printer</h2>
 <p>Open <b>Print</b> and tap <b>On the printer</b>. Paddy lists the <code>.3mf</code> files it can see. Paddy cannot read those files, so it cannot check filament or show objects. You choose the spool yourself.</p>
 <h2>Queue and schedule</h2>
@@ -428,7 +433,7 @@ P['api'] = ('API', """
 <tr><td>Temperature</td><td><code>{"action":"heat","kind":"nozzle","value":220}</code> (<code>nozzle</code> 0 to 300, <code>bed</code> 0 to 110)</td></tr>
 <tr><td>Move, home, extrude</td><td><code>{"action":"move","kind":"X","value":10}</code>, <code>{"action":"home"}</code>, <code>{"action":"extrude","value":10}</code>. Only when the printer is idle, and extrude needs a nozzle of at least 170 degrees.</td></tr>
 </table>
-<p>Printing: <code>POST /api/library/upload</code> (a multipart file), <code>POST /api/print/check</code> and <code>/api/print/start</code> with <code>{"source":"library","name":"Cubes.gcode.3mf","plate":1,"useAms":true,"ams":[0],"options":{"bedLeveling":true}}</code>, <code>/api/queue/add</code>, <code>/schedule</code> and <code>/start</code>, and <code>POST /api/print/skip</code> with <code>{"ids":[207]}</code>. A refused call answers with a plain message you can show a person.</p>
+<p>Printing: <code>POST /api/library/upload</code> (a multipart file), <code>POST /api/library/fetch</code> with <code>{"url":"https://..."}</code> (adds a file, never prints), <code>POST /api/print/check</code> and <code>/api/print/start</code> with <code>{"source":"library","name":"Cubes.gcode.3mf","plate":1,"useAms":true,"ams":[0],"options":{"bedLeveling":true}}</code>, <code>/api/queue/add</code>, <code>/schedule</code> and <code>/start</code>, and <code>POST /api/print/skip</code> with <code>{"ids":[207]}</code>. A refused call answers with a plain message you can show a person.</p>
 <h2>Home Assistant, built in</h2>
 <p>Point Paddy at the MQTT broker Home Assistant uses and the printer shows up by itself, with sensors for state, progress, time left, temperatures, job and layer, a connection sensor, a light switch, and Pause, Resume and Stop buttons:</p>
 <pre><code>PADDY_HA_BROKER=homeassistant.local PADDY_HA_USER=paddy PADDY_HA_PASSWORD=secret ./paddy</code></pre>

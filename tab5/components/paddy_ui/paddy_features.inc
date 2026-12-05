@@ -17,6 +17,8 @@ enum {
 
 static struct {
     paddy_server_t server;
+    paddy_site_t sites[PADDY_SITE_MAX]; /* the model sites on the Find something to print screen */
+    int sites_n;
     paddy_costs_t costs;
     paddy_queue_t queue;
     paddy_library_t lib;
@@ -224,6 +226,12 @@ static void feat_build_library(lv_obj_t *r) {
     top_sub(r, "Print", false);
     btn(r, PADX, 128, 270, 80, "Library", 32, FT.tab == 0 ? K_SEL : K_NORM, A_F, F_LIB_TAB, 0);
     btn(r, PADX + 286, 128, 330, 80, "On the printer", 32, FT.tab == 1 ? K_SEL : K_NORM, A_F, F_LIB_TAB, 1);
+    btn(r, PADX + 632, 128, 200, 80, "Find more", 30, K_NORM, A_GO, S_FIND, 0);
+    if (FT.lib.loaded && FT.lib.count > 0) { /* a small QR for the phone page; the empty page has a big one */
+        char su[120];
+        find_send_url(su, sizeof su);
+        if (su[0]) { help_sync(); paddy_guide_ui_qr(r, 1148, 124, 88, su); }
+    }
     if (FT.tab == 0) {
         const paddy_library_t *l = &FT.lib;
         f_page_clamp(PK_LIB, l->count, LIB_PER);
@@ -231,7 +239,9 @@ static void feat_build_library(lv_obj_t *r) {
         if (!l->loaded) { f_loading(r, "Loading..."); lv_obj_move_to_index(lv_obj_get_child(r, -1), -1); return; }
         if (l->count == 0) {
             help_sync();
-            paddy_guide_ui_empty(r, 236); /* the three ways to add a file */
+            char su[120];
+            find_send_url(su, sizeof su);
+            paddy_guide_ui_empty(r, 236, su); /* four ways to add a file, and a QR for the phone page */
             return;
         }
         int from = FT.pg[PK_LIB] * LIB_PER, w = (1192 - 2 * 16) / 3;
@@ -482,15 +492,27 @@ static void f_start_sheet(lv_obj_t *c) {
     snprintf(t, sizeof t, "Start %s?", nm);
     lab(c, t, 46, P.text, 48, 28, 860, LV_TEXT_ALIGN_LEFT);
     lab(c, "Make sure the plate is clear.", 32, P.dim, 48, 92, 860, LV_TEXT_ALIGN_LEFT);
-    int y = 140;
-    for (int i = 0; i < FT.chk.problems; i++) { labw(c, FT.chk.problem[i], 26, P.err, 48, y, 864); y += strlen(FT.chk.problem[i]) > 70 ? 68 : 38; }
-    for (int i = 0; i < FT.chk.warnings; i++) { labw(c, FT.chk.warning[i], 26, P.warn, 48, y, 864); y += strlen(FT.chk.warning[i]) > 70 ? 68 : 38; }
-    if (FT.err[0]) { labw(c, FT.err, 26, P.err, 48, y, 864); y += 38; }
-    if (FT.chk_state == 3) { labw(c, "Could not check the print. Check the server and try again.", 26, P.err, 48, y, 864); y += 38; }
-    labw(c, "Starting prints from Paddy is new and not yet tested on real printers. Watch the first layer.", 22, P.dim, 48, 296, 864);
-    btn(c, 48, 344, 420, 80, "Cancel", 32, K_NORM, A_F, F_SHEET_CLOSE, 0);
+    /* the findings can be several sentences long: measure each, and make the card as tall as it needs */
+    int y = 138;
+    lv_obj_t *l;
+    for (int i = 0; i < FT.chk.problems; i++) { l = labw(c, FT.chk.problem[i], 26, P.err, 48, y, 864); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
+    for (int i = 0; i < FT.chk.warnings; i++) { l = labw(c, FT.chk.warning[i], 26, P.warn, 48, y, 864); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
+    if (FT.err[0]) { l = labw(c, FT.err, 26, P.err, 48, y, 864); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
+    if (FT.chk_state == 3) { l = labw(c, "Could not check the print. Check the server and try again.", 26, P.err, 48, y, 864); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
+    if (y < 290) y = 290;
+    if (y < 360) { /* a short list: the reminder fits; a long one drops it to make room */
+        l = labw(c, "Starting prints from Paddy is new and not yet tested on real printers. Watch the first layer.", 22, P.dim, 48, y, 864);
+        lv_obj_update_layout(l);
+        y += lv_obj_get_height(l) + 10;
+    }
+    int by = y + 6;
+    btn(c, 48, by, 420, 80, "Cancel", 32, K_NORM, A_F, F_SHEET_CLOSE, 0);
     const char *go = FT.starting ? "Sending..." : FT.chk.warnings ? "Start anyway" : "Start print";
-    lv_obj_t *b = btn(c, 492, 344, 420, 80, go, 32, K_PRI, A_F, F_START_GO, 0);
+    lv_obj_t *b = btn(c, 492, by, 420, 80, go, 32, K_PRI, A_F, F_START_GO, 0);
+    int total = by + 80 + 28, top = 150;
+    if (top + total > 708) top = 708 - total < 8 ? 8 : 708 - total;
+    lv_obj_set_size(c, 960, total);
+    lv_obj_set_y(c, top);
     if (FT.chk.problems || FT.starting || FT.chk_state == 1 || FT.chk_state == 3) disable(b);
 }
 
@@ -589,6 +611,7 @@ static void f_refresh_lists(int screen) {
     else if (screen == S_DEVICES) { f_get(PADDY_API_PENDING); f_get(PADDY_API_DEVICES); }
     else if (screen == S_PEOPLE) { G.people_state = 1; f_get(PADDY_NET_PEOPLE); }
     else if (screen == S_NETWORK) f_get(PADDY_API_SERVER);
+    else if (screen == S_FIND) { f_get(PADDY_API_SITES); f_get(PADDY_API_SERVER); }
     for (int i = 0; i < 8; i++) FT.pg[i] = 0;
 }
 
@@ -857,6 +880,12 @@ static void feat_http(int what, int status, const char *body, size_t len) {
     switch (what) {
     case PADDY_API_SERVER:
         if (status == 200) paddy_server_parse(body, len, &FT.server);
+        break;
+    case PADDY_API_SITES:
+        if (status == 200) {
+            int n = paddy_sites_parse(body, len, FT.sites, PADDY_SITE_MAX);
+            if (n >= 0) FT.sites_n = n;
+        }
         break;
     case PADDY_API_COSTS_GET:
         if (status == 200) paddy_costs_parse(body, len, &FT.costs);

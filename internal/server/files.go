@@ -14,6 +14,7 @@ import (
 
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/fetch"
 	"github.com/JesseWebDotCom/paddy/internal/ftps"
 	"github.com/JesseWebDotCom/paddy/internal/library"
 	"github.com/JesseWebDotCom/paddy/internal/printjob"
@@ -36,6 +37,8 @@ type printJobs struct {
 	Queue     *queue.Store
 	Settings  *settings.Store
 	Timelapse *timelapse.Store
+	// Fetcher downloads model files from links. nil: made from the settings when first needed (tests set their own).
+	Fetcher *fetch.Fetcher
 	// OpenFiles connects to the printer's storage. nil in demo mode.
 	OpenFiles func() (PrinterFiles, error)
 
@@ -49,6 +52,8 @@ func (s *Server) jobRoutes(mux *http.ServeMux, guard func(http.Handler) http.Han
 	h := func(f http.HandlerFunc) http.Handler { return guard(f) }
 	mux.Handle("/api/library", h(s.libList))
 	mux.Handle("/api/library/upload", h(s.libUpload))
+	mux.Handle("/api/library/fetch", h(s.libFetch))
+	mux.Handle("/api/sites", h(s.sitesHandler))
 	mux.Handle("/api/library/thumb", h(s.libThumb))
 	mux.Handle("/api/library/delete", h(s.libDelete))
 	mux.Handle("/api/printer-files", h(s.printerFiles))
@@ -232,12 +237,14 @@ func (s *Server) plateFor(q startReq) *libPlate {
 	if !ok {
 		return &libPlate{err: errors.New("That plate is not in the file.")}
 	}
-	return &libPlate{p: p}
+	return &libPlate{p: p, info: info, size: s.jobs.Library.SizeOf(q.Name)}
 }
 
 type libPlate struct {
-	p   *threemf.Plate
-	err error
+	p    *threemf.Plate
+	info *threemf.Info // the whole file: which printer it was sliced for, the nozzle and so on
+	size int64
+	err  error
 }
 
 func (s *Server) check(q startReq) (printjob.Result, error) {
@@ -255,7 +262,7 @@ func (s *Server) check(q startReq) (printjob.Result, error) {
 		}
 		return res, nil
 	}
-	return printjob.Check(lp.p, q.Request, st), nil
+	return printjob.CheckFile(lp.info, lp.p, q.Request, st, lp.size), nil
 }
 
 func (s *Server) printCheck(w http.ResponseWriter, r *http.Request) {
@@ -279,7 +286,11 @@ func (s *Server) start(q startReq) (int, error) {
 		return 400, err
 	}
 	if len(res.Problems) > 0 {
-		return 409, errors.New(strings.Join(res.Problems, " "))
+		// A blocker that is a judgment call (the wrong printer model, nozzle or too little filament) may be
+		// confirmed past by the owner; a hard stop (offline, busy, an empty slot) may not.
+		if !(q.Override && res.CanOverride) {
+			return 409, errors.New(strings.Join(res.Problems, " "))
+		}
 	}
 	if len(res.Warnings) > 0 && !q.Force {
 		return 409, errors.New("Check this first: " + strings.Join(res.Warnings, " "))
@@ -595,6 +606,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 	if !body(w, r, &v) {
 		return
 	}
+	v.Sites = s.jobs.Settings.Get().Sites // the sites list has its own route; this one never changes it
 	if err := s.jobs.Settings.Set(v); err != nil {
 		http.Error(w, err.Error(), 400)
 		return

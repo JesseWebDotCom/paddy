@@ -1819,6 +1819,7 @@ static const struct { int what; const char *method, *path; } API_ROUTES[] = {
     {PADDY_API_DEVDEL, "DELETE", "/api/devices"},
     {PADDY_API_PTEST, "POST", "/api/people/test"},
     {PADDY_API_PREMOVE, "POST", "/api/people/remove"},
+    {PADDY_API_SITES, "GET", "/api/sites"},
 };
 
 bool paddy_api_route(int what, const char *arg, const char **method, char *path, size_t path_n) {
@@ -2117,6 +2118,33 @@ int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max
     pf_ctx_t a = {out, max, 0};
     js_t j = {json, json + len, 0};
     if (!js_array(&j, pf_item, &a)) return -1;
+    return a.n;
+}
+
+typedef struct { paddy_site_t *out; int max, n; } site_ctx_t;
+static bool site_key(const char *k, js_t *j, void *ctx) {
+    paddy_site_t *s = ctx;
+    if (!strcmp(k, "name")) return js_string(j, s->name, sizeof s->name);
+    if (!strcmp(k, "url")) return js_string(j, s->url, sizeof s->url);
+    if (!strcmp(k, "note")) return js_string(j, s->note, sizeof s->note);
+    return false;
+}
+static bool site_item(js_t *j, int i, void *ctx) {
+    site_ctx_t *a = ctx;
+    paddy_site_t s;
+    memset(&s, 0, sizeof s);
+    if (!js_object(j, site_key, &s)) return false;
+    if (i < a->max && s.name[0] && s.url[0]) a->out[a->n++] = s;
+    return true;
+}
+static bool sites_key(const char *k, js_t *j, void *ctx) {
+    if (strcmp(k, "sites")) return false;
+    return js_array(j, site_item, ctx);
+}
+int paddy_sites_parse(const char *json, size_t len, paddy_site_t *out, int max) {
+    site_ctx_t a = {out, max, 0};
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, sites_key, &a)) return -1;
     return a.n;
 }
 

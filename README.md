@@ -39,6 +39,8 @@ Open http://localhost:8080.
 curl -X POST 'http://localhost:8080/demo/scenario?name=runout'
 ```
 
+Find and send: the demo serves a fake model site (`models.demo`) so the link downloader and the check can be tried offline. See `docs/design/find-and-fetch.md`.
+
 Scenarios: idle, preparing, printing, paused, finished, failed, unknown-error, long-error, runout, lowfilament, ams-many, no-ams, door-open, plate-clear, queue-running, firmware-update, offline, offline-code. `--web-dir web` serves the web app from your folder so edits show on reload. The demo also fills the library, queue, photos, timelapses and history with examples. The Tab5 screens render the same way with `make -C tab5/sim` (PNGs land in `tab5/sim/shots`).
 
 ## Set up the server and connect your printer

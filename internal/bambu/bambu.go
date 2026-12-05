@@ -24,16 +24,42 @@ type Model struct {
 	Lights  int    // number of lights paddy can switch (1 = chamber light)
 	Camera  string // "jpeg6000" or "rtsp322"
 	Tested  bool
+	BedMM   float64 // the plate is this many millimeters square (the long side)
+	// Enclosed models have a lid or a door; only Chamber models also heat the chamber.
+	Enclosed bool
 }
 
 var Models = map[string]Model{
-	"P1S": {Name: "P1S", Chamber: false, Door: false, Lights: 1, Camera: "jpeg6000", Tested: true},
-	"P1P": {Name: "P1P", Lights: 1, Camera: "jpeg6000"},
-	"A1":  {Name: "A1", Lights: 1, Camera: "jpeg6000"},
-	"A1M": {Name: "A1 mini", Lights: 1, Camera: "jpeg6000"},
-	"X1C": {Name: "X1 Carbon", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322"},
-	"X1E": {Name: "X1E", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322"},
-	"H2D": {Name: "H2D", Chamber: true, Door: true, Lights: 2, Camera: "rtsp322"},
+	"P1S": {Name: "P1S", Chamber: false, Door: false, Lights: 1, Camera: "jpeg6000", Tested: true, BedMM: 256, Enclosed: true},
+	"P1P": {Name: "P1P", Lights: 1, Camera: "jpeg6000", BedMM: 256},
+	"A1":  {Name: "A1", Lights: 1, Camera: "jpeg6000", BedMM: 256},
+	"A1M": {Name: "A1 mini", Lights: 1, Camera: "jpeg6000", BedMM: 180},
+	"X1C": {Name: "X1 Carbon", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322", BedMM: 256, Enclosed: true},
+	"X1E": {Name: "X1E", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322", BedMM: 256, Enclosed: true},
+	"H2D": {Name: "H2D", Chamber: true, Door: true, Lights: 2, Camera: "rtsp322", BedMM: 350, Enclosed: true},
+}
+
+// ModelKey turns the printer model a sliced file names (a Bambu code such as C12, or a name such as
+// "Bambu Lab P1S") into a key of Models. It returns "" when it does not know.
+func ModelKey(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	switch s {
+	case "c12", "bambu lab p1s", "p1s":
+		return "P1S"
+	case "c11", "bambu lab p1p", "p1p":
+		return "P1P"
+	case "n2s", "bambu lab a1", "a1":
+		return "A1"
+	case "n1", "bambu lab a1 mini", "a1 mini", "a1m":
+		return "A1M"
+	case "bl-p001", "bl-p002", "bambu lab x1 carbon", "bambu lab x1", "x1 carbon", "x1", "x1c":
+		return "X1C"
+	case "c13", "bambu lab x1e", "x1e":
+		return "X1E"
+	case "o1d", "bambu lab h2d", "h2d":
+		return "H2D"
+	}
+	return ""
 }
 
 var plateRe = regexp.MustCompile(`plate_(\d+)\.gcode`)
@@ -107,10 +133,12 @@ type State struct {
 	// FirmwareNew is the newer printer firmware the printer says it can install, if any.
 	FirmwareNew string `json:"firmwareNew,omitempty"`
 	// Door is true while the door sensor (X1 and H2 models) reports the door open.
-	Door     bool   `json:"door"`
-	Wifi     string `json:"wifi,omitempty"`
-	LastSeen int64  `json:"lastSeen"`          // unix seconds of the last report, 0 if never
-	Problem  string `json:"problem,omitempty"` // when offline: "network" or "code"
+	Door bool `json:"door"`
+	// NozzleMM is the nozzle diameter in millimeters the printer reports, 0 when it has not said.
+	NozzleMM float64 `json:"nozzleMM,omitempty"`
+	Wifi     string  `json:"wifi,omitempty"`
+	LastSeen int64   `json:"lastSeen"`          // unix seconds of the last report, 0 if never
+	Problem  string  `json:"problem,omitempty"` // when offline: "network" or "code"
 }
 
 // Store holds the latest State and merges reports into it.
@@ -345,6 +373,9 @@ func (st *Store) Apply(raw []byte) bool {
 	}
 	if v, ok := str("wifi_signal"); ok {
 		s.Wifi = v
+	}
+	if v, ok := num("nozzle_diameter"); ok && v > 0 && v < 3 {
+		s.NozzleMM = v
 	}
 	if v, ok := str("sw_ver"); ok {
 		s.Firmware = v

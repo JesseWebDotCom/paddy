@@ -1,8 +1,51 @@
 {
  "about": "The one definition of Paddy's guided help. The web app (web/lessons.js) and the Tab5 (tab5/components/paddy_ui/paddy_lessons.h) are generated from this file by tools/genhelp.py. Scenes are drawn on a 320 by 200 canvas.",
  "limits": {"title": 28, "text": 120, "cards": 8, "minCards": 1},
- "context": {"idle": "s-ready", "heating": "s-printing", "printing": "s-printing", "paused": "s-paused", "done": "s-done", "failed": "s-failed", "lowfil": "s-lowfil", "runout": "s-runout", "details": "s-details", "camera": "s-camera", "controls": "s-controls", "move": "s-move", "filaments": "s-filaments", "settings": "s-settings", "display": "s-display", "network": "s-server", "history": "s-history", "maint": "s-maint", "notices": "s-notices", "activity": "s-activity", "sounds": "s-sounds", "photos": "s-photos", "library": "s-library", "filedetail": "s-filedetail", "queue": "s-queue", "objects": "s-objects", "timelapse": "s-timelapse", "costs": "s-costs", "devices": "s-devices", "people": "s-people", "alertppl": "s-people", "pair": "pairing", "pin": "pairing", "login": "pairing", "offline": "s-offline", "cantconnect": "s-cantconnect", "home": "s-ready", "sheet:stop": "s-sheet-stop", "sheet:confirm": "s-sheet-confirm", "sheet:plate": "s-sheet-plate", "sheet:qprompt": "s-sheet-plate", "sheet:pfpick": "s-sheet-pick", "sheet:alerts": "s-sheet-alerts", "sheet:tlplay": "s-timelapse:1", "sheet:sched": "s-filedetail:5", "sheet:startconfirm": "s-filedetail:4", "sheet:photo": "s-photos:2", "default": "screens"},
- "screens": ["idle", "heating", "printing", "paused", "done", "failed", "lowfil", "runout", "details", "camera", "controls", "move", "filaments", "settings", "display", "network", "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue", "objects", "timelapse", "costs", "devices", "people", "alertppl", "pair", "pin", "login", "offline", "cantconnect", "sheet:stop", "sheet:confirm", "sheet:plate", "sheet:qprompt", "sheet:pfpick", "sheet:alerts", "sheet:tlplay", "sheet:sched", "sheet:startconfirm", "sheet:photo"],
+ "context": {"idle": "s-ready", "heating": "s-printing", "printing": "s-printing", "paused": "s-paused", "done": "s-done", "failed": "s-failed", "lowfil": "s-lowfil", "runout": "s-runout", "details": "s-details", "camera": "s-camera", "controls": "s-controls", "move": "s-move", "filaments": "s-filaments", "settings": "s-settings", "display": "s-display", "network": "s-server", "history": "s-history", "maint": "s-maint", "notices": "s-notices", "activity": "s-activity", "sounds": "s-sounds", "photos": "s-photos", "library": "s-library", "filedetail": "s-filedetail", "queue": "s-queue", "objects": "s-objects", "timelapse": "s-timelapse", "costs": "s-costs", "devices": "s-devices", "people": "s-people", "alertppl": "s-people", "pair": "pairing", "pin": "pairing", "login": "pairing", "offline": "s-offline", "cantconnect": "s-cantconnect", "home": "s-ready", "sheet:stop": "s-sheet-stop", "sheet:confirm": "s-sheet-confirm", "sheet:plate": "s-sheet-plate", "sheet:qprompt": "s-sheet-plate", "sheet:pfpick": "s-sheet-pick", "sheet:alerts": "s-sheet-alerts", "sheet:tlplay": "s-timelapse:1", "sheet:sched": "s-filedetail:5", "sheet:startconfirm": "s-check", "sheet:photo": "s-photos:2", "default": "screens", "find": "s-find", "sites": "s-sites", "sheet:fetch": "s-sheet-fetch"},
+ "screens": ["idle", "heating", "printing", "paused", "done", "failed", "lowfil", "runout", "details", "camera", "controls", "move", "filaments", "settings", "display", "network", "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue", "objects", "timelapse", "costs", "devices", "people", "alertppl", "pair", "pin", "login", "offline", "cantconnect", "sheet:stop", "sheet:confirm", "sheet:plate", "sheet:qprompt", "sheet:pfpick", "sheet:alerts", "sheet:tlplay", "sheet:sched", "sheet:startconfirm", "sheet:photo", "find", "sites", "sheet:fetch"],
+ "find": {
+  "sites": [
+   {
+    "name": "MakerWorld",
+    "url": "https://makerworld.com/",
+    "hosts": [
+     "makerworld.com",
+     "bblmw.com"
+    ],
+    "note": "Bambu's own site. Its Print button needs a Bambu account and the cloud, so download the 3MF instead."
+   },
+   {
+    "name": "Printables",
+    "url": "https://www.printables.com/",
+    "hosts": [
+     "printables.com"
+    ],
+    "note": "Prusa's site. Download the file in your browser."
+   },
+   {
+    "name": "Thingiverse",
+    "url": "https://www.thingiverse.com/",
+    "hosts": [
+     "thingiverse.com"
+    ],
+    "note": "Most files here are STL, which must be sliced first."
+   },
+   {
+    "name": "Thangs",
+    "url": "https://thangs.com/",
+    "hosts": [
+     "thangs.com"
+    ],
+    "note": "A model search site. Downloads may need a free account."
+   },
+   {
+    "name": "Search the web",
+    "url": "https://duckduckgo.com/?q=bambu+lab+sliced+3mf",
+    "hosts": [],
+    "note": "Look for a sliced .3mf made for your printer."
+   }
+  ]
+ },
  "guide": {
   "what": "Ready means the printer is on, connected and waiting for you.",
   "ready": [
@@ -564,6 +607,30 @@
    {"title": "Phone alerts", "text": "Paddy can tell your phone when a print ends or has a problem.", "scene": "people"},
    {"title": "Pick a way", "text": "Choose how: an ntfy topic, or another way someone set up.", "scene": "sound"},
    {"title": "Name and PIN", "text": "Give a name. A PIN keeps your alerts yours.", "scene": "pin"}
+  ]},
+  {"id": "s-find", "title": "Find something to print", "blurb": "Scan a code, pick a model", "cards": [
+   {"title": "Find a model", "text": "This page has codes for popular model sites. Scan one with your phone.", "scene": "qr"},
+   {"title": "Pick and download", "text": "On your phone, pick a model and download the file. A sliced .3mf made for your printer is best.", "scene": "phone"},
+   {"title": "Send it to Paddy", "text": "Scan the last code. It opens a page on your phone where you send the file to Paddy.", "scene": "sendpage"},
+   {"title": "No account in Paddy", "text": "Paddy never signs in to these sites. Some need an account to download. That happens on your phone.", "scene": "sites"}
+  ]},
+  {"id": "s-sites", "title": "Model sites", "blurb": "The list on the Find page", "cards": [
+   {"title": "Model sites", "text": "These are the sites on the Find page. They are also the only places Paddy may fetch a file from.", "scene": "sites"},
+   {"title": "Add or remove", "text": "Add a site with a name and a link that starts with https. The X takes one off.", "scene": "sites"},
+   {"title": "Standard list", "text": "Back to the standard list puts the usual sites back.", "scene": "start"}
+  ]},
+  {"id": "s-sheet-fetch", "title": "Paste a link", "blurb": "Fetch a file into the library", "cards": [
+   {"title": "Paste a link", "text": "Paste a link to a model file. It should end in .3mf, .stl or .gcode.", "scene": "sendpage"},
+   {"title": "Sliced files only", "text": "Paddy keeps a sliced .gcode.3mf. An STL has to be sliced first in Bambu Studio or Orca.", "scene": "slicer"},
+   {"title": "It never prints", "text": "The file only goes to the library. You still check it and press Start yourself.", "scene": "start"}
+  ]},
+  {"id": "s-check", "title": "Will this work?", "blurb": "Paddy checks the file", "cards": [
+   {"title": "The check", "text": "Before you print, Paddy compares the file with your printer and the filament in it.", "scene": "verdict"},
+   {"title": "Blocker, warning, tip", "text": "A blocker stops the start. A warning says read it first. A tip is good to know.", "scene": "sev"},
+   {"title": "The printer", "text": "The file says which printer and nozzle it was made for. A different one can fail or crash.", "scene": "model"},
+   {"title": "Filament left", "text": "Paddy guesses what is left from the percent the AMS reports. It is only a guess.", "scene": "guess"},
+   {"title": "The wrong nozzle", "text": "A 0.6 nozzle file on a 0.4 nozzle is a blocker. Change the nozzle or slice again.", "scene": "nozzle2"},
+   {"title": "Go on anyway", "text": "The owner can tick the box and go on past a judgment-call blocker. Hard stops cannot be skipped.", "scene": "ovrscene"}
   ]}
  ],
  "scenes": {
@@ -1451,6 +1518,108 @@
    {"k":"r","x":158,"y":40,"w":4,"h":40,"c":"text","rx":2},
    {"k":"r","x":160,"y":78,"w":30,"h":4,"c":"acc","rx":2},
    {"k":"t","x":160,"y":150,"s":"Paddy keeps trying","c":"text","fs":16}
+  ],
+  "qr": [
+   {"k":"r","x":100,"y":30,"w":120,"h":120,"c":"white","rx":8},
+   {"k":"r","x":108,"y":38,"w":35,"h":35,"c":"white"},
+   {"k":"r","x":113,"y":43,"w":25,"h":25,"c":"glass"},
+   {"k":"r","x":118,"y":48,"w":15,"h":15,"c":"white"},
+   {"k":"r","x":172,"y":38,"w":35,"h":35,"c":"glass"},
+   {"k":"r","x":180,"y":46,"w":19,"h":19,"c":"white"},
+   {"k":"r","x":108,"y":110,"w":35,"h":35,"c":"glass"},
+   {"k":"r","x":116,"y":118,"w":19,"h":19,"c":"white"},
+   {"k":"r","x":150,"y":80,"w":8,"h":8,"c":"glass"},
+   {"k":"r","x":166,"y":96,"w":8,"h":8,"c":"glass"},
+   {"k":"r","x":180,"y":110,"w":8,"h":8,"c":"glass"},
+   {"k":"r","x":196,"y":126,"w":8,"h":8,"c":"glass"},
+   {"k":"r","x":150,"y":120,"w":8,"h":8,"c":"glass"},
+   {"k":"r","x":120,"y":84,"w":8,"h":8,"c":"glass"},
+   {"k":"r","x":100,"y":30,"w":120,"h":120,"c":"acc","rx":8,"o":0,"a":{"t":"fade","from":0,"to":35,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":160,"s":"Scan with your phone","c":"text","fs":16}
+  ],
+  "phone": [
+   {"k":"r","x":110,"y":20,"w":100,"h":160,"c":"body","rx":16},
+   {"k":"r","x":118,"y":32,"w":84,"h":130,"c":"glass","rx":6},
+   {"k":"r","x":130,"y":46,"w":60,"h":10,"c":"acc","rx":5},
+   {"k":"r","x":130,"y":66,"w":60,"h":36,"c":"pla","rx":6},
+   {"k":"r","x":130,"y":110,"w":60,"h":10,"c":"dim","rx":5,"o":60},
+   {"k":"c","x":160,"y":148,"r":8,"c":"card2"},
+   {"k":"r","x":130,"y":66,"w":60,"h":36,"c":"white","rx":6,"o":0,"a":{"t":"fade","from":0,"to":40,"ms":800,"d":0,"loop":1}}
+  ],
+  "sendpage": [
+   {"k":"r","x":40,"y":30,"w":110,"h":140,"c":"body","rx":14},
+   {"k":"r","x":48,"y":42,"w":94,"h":110,"c":"glass","rx":6},
+   {"k":"t","x":95,"y":60,"s":"Send","c":"white","fs":18},
+   {"k":"r","x":58,"y":96,"w":74,"h":28,"c":"acc","rx":8},
+   {"k":"r","x":190,"y":30,"w":90,"h":60,"c":"card2","rx":12},
+   {"k":"t","x":235,"y":48,"s":".3mf","c":"text","fs":20},
+   {"k":"r","x":190,"y":100,"w":90,"h":40,"c":"ok","rx":12,"o":60},
+   {"k":"t","x":235,"y":108,"s":"Added","c":"white","fs":16},
+   {"k":"r","x":150,"y":70,"w":40,"h":6,"c":"acc","rx":3,"a":{"t":"move","dx":10,"dy":0,"ms":900,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":168,"s":"Paste a link or choose a file","c":"dim","fs":14}
+  ],
+  "sites": [
+   {"k":"r","x":30,"y":30,"w":260,"h":32,"c":"card2","rx":10},
+   {"k":"r","x":30,"y":72,"w":260,"h":32,"c":"card2","rx":10},
+   {"k":"r","x":30,"y":114,"w":260,"h":32,"c":"card2","rx":10},
+   {"k":"t","x":60,"y":36,"s":"MakerWorld","c":"text","fs":14},
+   {"k":"t","x":60,"y":78,"s":"Printables","c":"text","fs":14},
+   {"k":"t","x":60,"y":120,"s":"My site","c":"text","fs":14},
+   {"k":"r","x":230,"y":34,"w":48,"h":24,"c":"dngbg","rx":8},
+   {"k":"t","x":254,"y":36,"s":"x","c":"err","fs":16}
+  ],
+  "verdict": [
+   {"k":"r","x":30,"y":40,"w":260,"h":70,"c":"card","rx":16},
+   {"k":"c","x":70,"y":75,"r":22,"c":"ok"},
+   {"k":"t","x":70,"y":60,"s":"OK","c":"white","fs":18},
+   {"k":"t","x":180,"y":56,"s":"Looks good","c":"text","fs":22},
+   {"k":"r","x":30,"y":120,"w":260,"h":50,"c":"warnbg","rx":14},
+   {"k":"c","x":60,"y":145,"r":14,"c":"warn"},
+   {"k":"t","x":190,"y":134,"s":"Check this first","c":"text","fs":16}
+  ],
+  "sev": [
+   {"k":"r","x":30,"y":30,"w":260,"h":40,"c":"errbg","rx":12},
+   {"k":"c","x":52,"y":50,"r":10,"c":"err"},
+   {"k":"t","x":170,"y":38,"s":"Blocker: cannot start","c":"text","fs":14},
+   {"k":"r","x":30,"y":80,"w":260,"h":40,"c":"warnbg","rx":12},
+   {"k":"c","x":52,"y":100,"r":10,"c":"warn"},
+   {"k":"t","x":170,"y":88,"s":"Warning: read it first","c":"text","fs":14},
+   {"k":"r","x":30,"y":130,"w":260,"h":40,"c":"card2","rx":12},
+   {"k":"c","x":52,"y":150,"r":10,"c":"ok"},
+   {"k":"t","x":170,"y":138,"s":"Tip: good to know","c":"text","fs":14}
+  ],
+  "guess": [
+   {"k":"c","x":70,"y":90,"r":36,"c":"pla"},
+   {"k":"c","x":70,"y":90,"r":22,"c":"card"},
+   {"k":"c","x":70,"y":90,"r":7,"c":"dim"},
+   {"k":"r","x":130,"y":66,"w":150,"h":26,"c":"card2","rx":13},
+   {"k":"r","x":130,"y":66,"w":150,"h":26,"c":"warn","rx":13,"a":{"t":"growx","to":55,"ms":2200,"d":0,"loop":0}},
+   {"k":"t","x":205,"y":104,"s":"about 550 g?","c":"text","fs":17},
+   {"k":"t","x":205,"y":132,"s":"The AMS only guesses","c":"dim","fs":14}
+  ],
+  "model": [
+   {"k":"r","x":30,"y":50,"w":100,"h":80,"c":"body","rx":12},
+   {"k":"t","x":80,"y":70,"s":"A1 mini","c":"white","fs":16},
+   {"k":"r","x":190,"y":50,"w":100,"h":80,"c":"body","rx":12},
+   {"k":"t","x":240,"y":70,"s":"P1S","c":"white","fs":18},
+   {"k":"r","x":140,"y":80,"w":40,"h":6,"c":"err","rx":3,"a":{"t":"fade","from":30,"to":100,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"Sliced for another printer","c":"err","fs":15}
+  ],
+  "nozzle2": [
+   {"k":"r","x":60,"y":40,"w":80,"h":40,"c":"acc","rx":8},
+   {"k":"r","x":86,"y":80,"w":28,"h":36,"c":"body","rx":4},
+   {"k":"r","x":94,"y":116,"w":12,"h":16,"c":"warn","rx":3},
+   {"k":"t","x":100,"y":140,"s":"0.4 mm","c":"text","fs":16},
+   {"k":"r","x":180,"y":40,"w":80,"h":40,"c":"acc","rx":8},
+   {"k":"r","x":206,"y":80,"w":28,"h":36,"c":"body","rx":4},
+   {"k":"r","x":212,"y":116,"w":16,"h":16,"c":"warn","rx":3},
+   {"k":"t","x":220,"y":140,"s":"0.6 mm","c":"text","fs":16}
+  ],
+  "ovrscene": [
+   {"k":"r","x":40,"y":50,"w":240,"h":36,"c":"errbg","rx":12},
+   {"k":"t","x":160,"y":56,"s":"Wrong nozzle size","c":"text","fs":16},
+   {"k":"r","x":48,"y":110,"w":44,"h":44,"c":"acc","rx":12,"a":{"t":"fade","from":20,"to":100,"ms":700,"d":0,"loop":1}},
+   {"k":"t","x":105,"y":114,"s":"I have read this","c":"text","fs":18}
   ]
  }
 }

@@ -11,9 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
-	"github.com/JesseWebDotCom/paddy/internal/bambu"
-	"github.com/JesseWebDotCom/paddy/internal/threemf"
 )
 
 type Options struct {
@@ -31,6 +28,8 @@ type Request struct {
 	UseAMS  bool    `json:"useAms"`
 	AMS     []int   `json:"ams"` // slot for each color, in slicer order
 	Force   bool    `json:"force"`
+	// Override confirms past blockers that are a judgment call (the wrong printer model, nozzle or too little filament).
+	Override bool `json:"override"`
 }
 
 // SubtaskName is the print's display name: the file name without extensions.
@@ -74,58 +73,4 @@ func ProjectFile(r Request, md5hex string) []byte {
 func SkipObjects(ids []int) []byte {
 	b, _ := json.Marshal(map[string]any{"print": map[string]any{"sequence_id": "0", "command": "skip_objects", "obj_list": ids}})
 	return b
-}
-
-type Result struct {
-	Problems []string `json:"problems"` // stop: cannot start
-	Warnings []string `json:"warnings"` // go on only if the person insists
-}
-
-// Check looks at the printer and the file before anything is sent.
-func Check(plate *threemf.Plate, r Request, st bambu.State) Result {
-	res := Result{Problems: []string{}, Warnings: []string{}}
-	bad := func(s string) { res.Problems = append(res.Problems, s) }
-	warn := func(s string) { res.Warnings = append(res.Warnings, s) }
-	if !st.Online {
-		bad("The printer is offline.")
-	} else if st.Phase != "idle" && st.Phase != "done" && st.Phase != "failed" {
-		bad("The printer is busy. Wait until it is idle.")
-	}
-	if plate == nil {
-		bad("That plate is not in the file.")
-		return res
-	}
-	if !plate.HasGcode {
-		bad("This file has no print instructions for that plate. Slice it in Bambu Studio and export the .gcode.3mf file.")
-	}
-	if !r.UseAMS {
-		if len(plate.Filaments) > 1 {
-			bad("This print uses " + fmt.Sprint(len(plate.Filaments)) + " colors. Use the AMS to print it.")
-		}
-		return res
-	}
-	if len(r.AMS) != len(plate.Filaments) {
-		bad(fmt.Sprintf("Choose a slot for each of the %d colors in this print.", len(plate.Filaments)))
-		return res
-	}
-	byGlobal := map[int]bambu.Tray{}
-	for _, t := range st.Trays {
-		byGlobal[t.Unit*4+t.Slot] = t
-	}
-	for i, f := range plate.Filaments {
-		slot := r.AMS[i]
-		t, ok := byGlobal[slot]
-		if !ok || t.Type == "" || t.Type == "Empty" {
-			bad(fmt.Sprintf("Slot %d is empty. Load %s or pick another slot.", slot+1, f.Type))
-			continue
-		}
-		if f.Type != "" && !strings.EqualFold(t.Type, f.Type) {
-			warn(fmt.Sprintf("Color %d needs %s but slot %d holds %s.", i+1, f.Type, slot+1, t.Type))
-		}
-		// An estimate: assume a 1 kg spool.
-		if t.Remain >= 0 && f.UsedG > 0 && float64(t.Remain)*10 < f.UsedG*1.05 {
-			warn(fmt.Sprintf("Slot %d may not have enough filament (about %d g left, this print needs %.0f g). The AMS can only estimate.", slot+1, t.Remain*10, f.UsedG))
-		}
-	}
-	return res
 }

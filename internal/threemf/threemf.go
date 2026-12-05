@@ -50,8 +50,20 @@ type Plate struct {
 	ImageH    int        `json:"imageH,omitempty"`
 }
 
+// Project is what the file says about the printer it was sliced for and how. Every field may be
+// empty or zero: a file from another slicer, or an older Studio, says less.
+type Project struct {
+	PrinterModel string  `json:"printerModel,omitempty"` // as written: "C12" or "Bambu Lab P1S"
+	NozzleMM     float64 `json:"nozzleMM,omitempty"`
+	BedMM        float64 `json:"bedMM,omitempty"` // the plate it was sliced for, the long side
+	BedType      string  `json:"bedType,omitempty"`
+	Support      bool    `json:"support,omitempty"`
+	Brim         bool    `json:"brim,omitempty"`
+}
+
 type Info struct {
-	Plates []Plate `json:"plates"`
+	Plates  []Plate `json:"plates"`
+	Project Project `json:"project"`
 }
 
 const maxPart = 8 << 20 // no single part we read may exceed 8 MB
@@ -133,6 +145,18 @@ func ReadFrom(r io.ReaderAt, size int64) (*Info, error) {
 		p := Plate{Index: i + 1}
 		for _, m := range xp.Meta {
 			switch m.Key {
+			case "printer_model_id":
+				if info.Project.PrinterModel == "" {
+					info.Project.PrinterModel = strings.TrimSpace(m.Value)
+				}
+			case "nozzle_diameters":
+				if n, err := strconv.ParseFloat(strings.TrimSpace(m.Value), 64); err == nil && info.Project.NozzleMM == 0 {
+					info.Project.NozzleMM = n
+				}
+			case "support_used":
+				if m.Value == "true" {
+					info.Project.Support = true
+				}
 			case "index":
 				if n, err := strconv.Atoi(m.Value); err == nil && n > 0 {
 					p.Index = n
@@ -174,7 +198,62 @@ func ReadFrom(r io.ReaderAt, size int64) (*Info, error) {
 		info.Plates = append(info.Plates, p)
 	}
 	sort.Slice(info.Plates, func(i, j int) bool { return info.Plates[i].Index < info.Plates[j].Index })
+	if pf := parts["Metadata/project_settings.config"]; pf != nil {
+		if b, err := readPart(pf); err == nil {
+			readProject(&info.Project, b)
+		}
+	}
 	return info, nil
+}
+
+// readProject takes what it can from Metadata/project_settings.config, a JSON file Bambu Studio writes.
+func readProject(p *Project, raw []byte) {
+	var j map[string]json.RawMessage
+	if json.Unmarshal(raw, &j) != nil {
+		return
+	}
+	str := func(k string) string {
+		var s string
+		if json.Unmarshal(j[k], &s) == nil {
+			return s
+		}
+		var l []string
+		if json.Unmarshal(j[k], &l) == nil && len(l) > 0 {
+			return l[0]
+		}
+		return ""
+	}
+	if p.PrinterModel == "" || strings.HasPrefix(strings.ToLower(p.PrinterModel), "bambu") == false {
+		if m := str("printer_model"); m != "" {
+			p.PrinterModel = m
+		}
+	}
+	if p.NozzleMM == 0 {
+		if n, err := strconv.ParseFloat(strings.TrimSpace(str("nozzle_diameter")), 64); err == nil {
+			p.NozzleMM = n
+		}
+	}
+	p.BedType = str("curr_bed_type")
+	if v := str("enable_support"); v == "1" || v == "true" {
+		p.Support = true
+	}
+	if bt := str("brim_type"); bt != "" && bt != "no_brim" {
+		p.Brim = true
+	}
+	var area []string
+	if json.Unmarshal(j["printable_area"], &area) == nil {
+		var maxX, maxY float64
+		for _, pt := range area { // "256x0"
+			xy := strings.SplitN(pt, "x", 2)
+			if len(xy) != 2 {
+				continue
+			}
+			x, _ := strconv.ParseFloat(xy[0], 64)
+			y, _ := strconv.ParseFloat(xy[1], 64)
+			maxX, maxY = max(maxX, x), max(maxY, y)
+		}
+		p.BedMM = max(maxX, maxY)
+	}
 }
 
 func attachBoxes(p *Plate, raw []byte) {

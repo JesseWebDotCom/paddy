@@ -347,11 +347,37 @@ static void guide_shots(void) {
     EXPECT(tap_label("Calibration cube"));
     spin(30);
     shot("guide-file-check");
+    EXPECT(tap_label("Start print"));
+    on_http(PADDY_API_CHECK, 200, "{\"problems\":[\"This file was sliced for an A1 mini, and this printer is a P1S. Slice it again for the P1S in Bambu Studio.\"],"
+                                  "\"warnings\":[\"Color 1 is white in the file, but slot 1 holds blue. Load white PLA in slot 1, or print it in this color.\","
+                                  "\"ABS can warp and give off fumes on the P1S, which has no heated chamber. Keep the door closed, open a window.\"],"
+                                  "\"issues\":[],\"canOverride\":true}");
+    spin(40);
+    shot("guide-check-sheet");
     paddy_ui_goto("home");
     feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
     on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"}],\"awaitingClear\":true}");
     spin(60);
     shot("guide-plate-question");
+    /* find something to print, and the QR codes */
+    on_http(PADDY_API_QUEUE, 200, "{\"items\":[],\"awaitingClear\":false}");
+    feed(idle);
+    on_http(PADDY_API_SERVER, 200, "{\"version\":\"0.4.1\",\"uptime\":7500,\"urls\":[\"http://192.0.2.10:8080\"],\"https\":false,\"devices\":3}");
+    paddy_ui_goto("find");
+    spin(60);
+    shot("guide-find-standard-list");
+    on_http(PADDY_API_SITES, 200, "{\"sites\":[{\"name\":\"MakerWorld\",\"url\":\"https://makerworld.com/\",\"note\":\"Bambu's own site.\"},"
+                                "{\"name\":\"My models\",\"url\":\"https://models.example.net/\",\"note\":\"The owner added this one.\"}],\"custom\":true}");
+    spin(60);
+    shot("guide-find-owner-list");
+    paddy_ui_goto("library");
+    on_http(PADDY_API_LIBRARY, 200, "[]");
+    on_http(PADDY_API_PFILES, 200, "[]");
+    spin(60);
+    shot("guide-library-empty-qr");
+    on_http(PADDY_API_LIBRARY, 200, LIBJ);
+    spin(60);
+    shot("guide-library-qr");
     printf("guide shots done: %d passed, %d failed\n", sim_pass, sim_fail);
 }
 
@@ -428,7 +454,7 @@ static void qmark_shots(void) {
         {"settings", "s-settings"}, {"display", "s-display"}, {"network", "s-server"}, {"history", "s-history"}, {"maint", "s-maint"},
         {"notices", "s-notices"}, {"activity", "s-activity"}, {"sounds", "s-sounds"}, {"photos", "s-photos"}, {"library", "s-library"},
         {"file", "s-filedetail"}, {"queue", "s-queue"}, {"objects", "s-objects"}, {"timelapse", "s-timelapse"}, {"costs", "s-costs"},
-        {"devices", "s-devices"}, {"people", "s-people"}};
+        {"devices", "s-devices"}, {"people", "s-people"}, {"find", "s-find"}};
     for (unsigned i = 0; i < sizeof sc / sizeof sc[0]; i++) {
         paddy_ui_goto(sc[i].go);
         qm_check(sc[i].go, sc[i].lesson);

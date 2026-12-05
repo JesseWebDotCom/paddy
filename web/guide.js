@@ -111,7 +111,7 @@ function gIdle(){
 
 /* the library with nothing in it teaches the three ways to add a file */
 function gEmpty(){
- return `<div class="gempty"><div class="gh">Nothing to print yet</div><div class="gs">There are three ways to add a file. Tap one to see how.</div><div class="gways"><button class="gway" data-act="pickfile"><span>${ic('upload',56)}</span><b>Upload in Paddy</b><small>From this screen</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:1"><span>${ic('print',56)}</span><b>From Bambu Studio</b><small>Or Orca</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:2"><span>${ic('file',56)}</span><b>Copy to the SD card</b><small>Into the printer</small></button></div></div>`;
+ return `<div class="gempty"><div class="gh">Nothing to print yet</div><div class="gs">There are four ways to add a file. Tap one to see how.</div><div class="gways"><button class="gway" data-act="pickfile"><span>${ic('upload',56)}</span><b>Upload in Paddy</b><small>From this screen</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:1"><span>${ic('print',56)}</span><b>From Bambu Studio</b><small>Or Orca</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:2"><span>${ic('file',56)}</span><b>Copy to the SD card</b><small>Into the printer</small></button><button class="gway" data-act="go" data-v="find"><span>${ic('download',56)}</span><b>Find a model online</b><small>Scan a code</small></button></div></div>`;
 }
 
 /* The ? button on overlays: inside a sheet (top right corner), or in the corner of a full-screen overlay (offline, photo, video). */

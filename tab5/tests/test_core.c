@@ -877,6 +877,15 @@ static void test_features(void) {
     CHECK(paddy_pfiles_parse(pj, strlen(pj), pf, PADDY_PF_MAX) == 2 && !strcmp(pf[1].path, "cache/b.3mf") && pf[0].size == 3145728);
     CHECK(paddy_pfiles_parse("[]", 2, pf, PADDY_PF_MAX) == 0 && paddy_pfiles_parse("{}", 2, pf, PADDY_PF_MAX) == -1);
 
+    /* the model sites: the Find something to print screen */
+    paddy_site_t sites[PADDY_SITE_MAX];
+    const char *stj = "{\"sites\":[{\"name\":\"MakerWorld\",\"url\":\"https://makerworld.com/\",\"hosts\":[\"makerworld.com\"],\"note\":\"Bambu's site.\"},"
+                      "{\"name\":\"Mine\",\"url\":\"https://models.example.net/\"},{\"name\":\"\",\"url\":\"https://x.example/\"}],\"custom\":true}";
+    CHECK(paddy_sites_parse(stj, strlen(stj), sites, PADDY_SITE_MAX) == 2 && !strcmp(sites[0].name, "MakerWorld") && !strcmp(sites[0].note, "Bambu's site.") &&
+          !strcmp(sites[1].url, "https://models.example.net/") && !sites[1].note[0]);
+    CHECK(paddy_sites_parse("{\"sites\":[]}", 13, sites, PADDY_SITE_MAX) == 0 && paddy_sites_parse("[]", 2, sites, PADDY_SITE_MAX) == -1);
+    CHECK(paddy_sites_parse(stj, strlen(stj), sites, 1) == 1);
+
     paddy_check_t ck;
     const char *kj = "{\"problems\":[\"Slot 2 is empty. Load PETG or pick another slot.\"],\"warnings\":[\"Color 1 needs PLA but slot 1 holds PETG.\",\"b\",\"c\",\"d\"]}";
     CHECK(paddy_check_parse(kj, strlen(kj), &ck) && !ck.ok && ck.problems == 1 && ck.warnings == 3 && !strcmp(ck.warning[1], "b"));

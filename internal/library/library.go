@@ -102,6 +102,19 @@ func (s *Store) Save(name string, r io.Reader) (Item, error) {
 	return s.item(name), nil
 }
 
+// SizeOf is the size of a file in the library, 0 when it is not there.
+func (s *Store) SizeOf(name string) int64 {
+	p, ok := s.path(name)
+	if !ok {
+		return 0
+	}
+	fi, err := os.Stat(p)
+	if err != nil {
+		return 0
+	}
+	return fi.Size()
+}
+
 func (s *Store) path(name string) (string, bool) {
 	if name != filepath.Base(name) || strings.HasPrefix(name, ".") || !strings.HasSuffix(name, ".3mf") {
 		return "", false

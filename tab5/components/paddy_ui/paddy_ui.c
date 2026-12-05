@@ -72,7 +72,7 @@ static const lv_font_t *F(int px) {
 
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
-       S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_COUNT };
+       S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
@@ -217,6 +217,8 @@ static void help_maybe_welcome(void);
 static void guide_facts(paddy_guide_facts_t *f);
 static void guide_filament(char *out, size_t n);
 static void guide_tick(void);
+static void build_find(lv_obj_t *r);
+static void find_send_url(char *out, size_t n);
 static void help_sync(void);
 static paddy_guide_env_t GE; /* what paddy_guide_ui.c needs from this file */
 static void rebuild_root(void);
@@ -1345,6 +1347,7 @@ static void build_page(void) {
     case S_SOUNDS: build_sounds(r); break;
     case S_PHOTOS: build_photos(r); break;
     case S_LIBRARY: feat_build_library(r); break;
+    case S_FIND: build_find(r); break;
     case S_FILE: feat_build_file(r); break;
     case S_QUEUE: feat_build_queue(r); break;
     case S_OBJECTS: feat_build_objects(r); break;
@@ -2503,7 +2506,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -2555,6 +2558,7 @@ static void guide_act(int what, const char *target, int card, void *u) {
     if (what == PADDY_GUIDE_GO) {
         if (!strcmp(target, "filaments")) go(S_FILAMENTS);
         else if (!strcmp(target, "library")) { FT.tab = 0; go(S_LIBRARY); }
+        else if (!strcmp(target, "find")) go(S_FIND);
         else if (!strcmp(target, "notices")) go(S_NOTICES);
         render(false);
         return;
@@ -2571,6 +2575,30 @@ static void guide_save(const char *key, int v, void *u) {
 }
 
 static void guide_sound(void *u) { (void)u; play(PADDY_TONE_TAP); }
+
+/* The address a phone opens to send a file or a link to Paddy: this server's /send page. */
+static void find_send_url(char *out, size_t n) {
+    if (FT.server.loaded && FT.server.url[0]) snprintf(out, n, "%s/send", FT.server.url);
+    else if (G.server_label[0]) snprintf(out, n, "%s://%s/send", FT.server.https ? "https" : "http", G.server_label);
+    else out[0] = 0;
+}
+
+/* Find something to print: a QR code and a name for each model site (the server's list, or the standard one). */
+static void build_find(lv_obj_t *r) {
+    top_sub(r, "Find something to print", false);
+    paddy_site_t std[PADDY_SITE_MAX];
+    const paddy_site_t *list = FT.sites;
+    int n = FT.sites_n;
+    if (n <= 0) { /* the server has not answered yet: show the standard list */
+        n = paddy_help_default_sites(std, PADDY_SITE_MAX);
+        list = std;
+    }
+    if (n > 5) n = 5; /* six codes fit across; the owner's longer list is on the web app */
+    char url[120];
+    find_send_url(url, sizeof url);
+    help_sync();
+    paddy_guide_ui_find(r, list, n, url);
+}
 
 static void guide_tick(void) {
     if (!GE.act) return;
@@ -3156,7 +3184,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {

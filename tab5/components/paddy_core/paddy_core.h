@@ -510,7 +510,7 @@ enum {
     PADDY_API_LIBRARY, PADDY_API_LIBDELETE, PADDY_API_PFILES, PADDY_API_CHECK, PADDY_API_START,
     PADDY_API_OBJECTS, PADDY_API_SKIP, PADDY_API_TLIST, PADDY_API_TDELETE,
     PADDY_API_PENDING, PADDY_API_APPROVE, PADDY_API_DENY, PADDY_API_DEVICES, PADDY_API_ROLE, PADDY_API_DEVDEL,
-    PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_LAST
+    PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_SITES, PADDY_API_LAST
 };
 /* The HTTP method ("GET", "POST" or "DELETE") and path for a request. arg is added to the path for the ones that take
  * one (a screen to remove). false for a number that is not one of the above. */
@@ -559,6 +559,11 @@ typedef struct { bool loaded; paddy_file_t files[PADDY_LIB_MAX]; int count, tota
 bool paddy_library_parse(const char *json, size_t len, paddy_library_t *out);
 typedef struct { char name[64]; char path[80]; int64_t size; } paddy_pfile_t;
 int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max); /* -1 when not a list */
+
+/* The model sites of GET /api/sites ({"sites":[{"name","url","note"}],"custom":bool}): the Find something to print screen. */
+#define PADDY_SITE_MAX 12
+typedef struct { char name[28]; char url[200]; char note[124]; } paddy_site_t;
+int paddy_sites_parse(const char *json, size_t len, paddy_site_t *out, int max); /* how many, or -1 when it is not the answer */
 /* "57 min · 21 g" or "2 h 54 m · 53 g · 2 plates" for a library card. ratio and samples as paddy_minutes_left. */
 void paddy_file_line(const paddy_file_t *f, double ratio, int samples, char *out, size_t n);
 /* "$0.46 filament, $0.02 power" for a plate, or "" when both prices are off. */
