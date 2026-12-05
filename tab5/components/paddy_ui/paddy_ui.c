@@ -1478,7 +1478,7 @@ static lv_obj_t *field(lv_obj_t *l, const char *name, int y, const char *init, b
 
 /* On-screen keyboard: letters with one Shift key (tap = next letter capital, tap twice = stays capital, tap again = off)
  * and one "?123" / "a-z" key that swaps letters and symbols. No hide key and no check mark: each screen has its own button. */
-enum { KB_LOWER = LV_KEYBOARD_MODE_USER_1, KB_UPPER = LV_KEYBOARD_MODE_USER_2, KB_SYMS = LV_KEYBOARD_MODE_USER_3, KB_CAPS = LV_KEYBOARD_MODE_USER_4 };
+enum { KB_LOWER = LV_KEYBOARD_MODE_USER_1, KB_UPPER = LV_KEYBOARD_MODE_USER_2, KB_SYMS = LV_KEYBOARD_MODE_USER_3, KB_CAPS = LV_KEYBOARD_MODE_USER_4, KB_MORE = LV_KEYBOARD_MODE_SPECIAL };
 #define KB_BS LV_SYMBOL_BACKSPACE
 static const char *const kb_m_lower[] = {"q","w","e","r","t","y","u","i","o","p","\n","a","s","d","f","g","h","j","k","l","\n",
     "Shift","z","x","c","v","b","n","m",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
@@ -1486,10 +1486,12 @@ static const char *const kb_m_upper[] = {"Q","W","E","R","T","Y","U","I","O","P"
     "SHIFT","Z","X","C","V","B","N","M",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
 static const char *const kb_m_caps[] = {"Q","W","E","R","T","Y","U","I","O","P","\n","A","S","D","F","G","H","J","K","L","\n",
     "CAPS","Z","X","C","V","B","N","M",KB_BS,"\n","?123","@",":"," ",".","-","_",""};
+/* Page 2 holds numbers and the punctuation people type most; page 3 holds the rest (the layout phones use). */
 static const char *const kb_m_syms[] = {"1","2","3","4","5","6","7","8","9","0","\n",
-    "@","#","$","%","&","*","-","+","(",")","\n","!","\"","'",":",";","/","?","=","_","\n",
-    "~","<",">","[","]","{","}","|","\\",KB_BS,"\n","a-z",",",".","`"," ","^",""};
-static lv_buttonmatrix_ctrl_t kb_c[4][64];
+    "-","/",":",";","(",")","$","&","@","\"","\n","#+=",".",",","?","!","'",KB_BS,"\n","a-z"," ",".",""};
+static const char *const kb_m_more[] = {"[","]","{","}","#","%","^","*","+","=","\n",
+    "_","\\","|","~","<",">","`","\n","?123",".",",","?","!","'",KB_BS,"\n","a-z"," ",".",""};
+static lv_buttonmatrix_ctrl_t kb_c[5][64];
 static int s_shift; /* 0 off, 1 next letter, 2 stays on */
 static uint32_t s_shift_t;
 
@@ -1499,7 +1501,7 @@ static void kb_build_ctrl(int slot, const char *const *m, bool lit) {
         if (m[i][0] == '\n') continue;
         int w = 4;
         if (!strcmp(m[i], " ")) w = 12;
-        else if (!strcmp(m[i], "?123") || !strcmp(m[i], "a-z") || !strcmp(m[i], KB_BS) || (m[i][0] == 'S' && m[i][1] == 'h') ||
+        else if (!strcmp(m[i], "?123") || !strcmp(m[i], "#+=") || !strcmp(m[i], "a-z") || !strcmp(m[i], KB_BS) || (m[i][0] == 'S' && m[i][1] == 'h') ||
                  !strcmp(m[i], "SHIFT") || !strcmp(m[i], "CAPS")) w = 6;
         kb_c[slot][n++] = (lv_buttonmatrix_ctrl_t)(w | ((lit && (!strcmp(m[i], "SHIFT") || !strcmp(m[i], "CAPS"))) ? LV_BUTTONMATRIX_CTRL_CHECKED : 0));
     }
@@ -1525,6 +1527,7 @@ static void kb_press_cb(lv_event_t *e) {
         return;
     }
     if (!strcmp(t, "?123")) { lv_keyboard_set_mode(kb, KB_SYMS); return; }
+    if (!strcmp(t, "#+=")) { lv_keyboard_set_mode(kb, KB_MORE); return; }
     if (!strcmp(t, "a-z")) { kb_set_shift(kb, s_shift); return; }
     if (!ta) return;
     if (!strcmp(t, KB_BS)) lv_textarea_delete_char(ta);
@@ -1538,12 +1541,14 @@ static lv_obj_t *kb_create(lv_obj_t *l, int h) {
     if (!ready) {
         kb_build_ctrl(0, kb_m_lower, false); kb_build_ctrl(1, kb_m_upper, true);
         kb_build_ctrl(2, kb_m_syms, false);  kb_build_ctrl(3, kb_m_caps, true);
+        kb_build_ctrl(4, kb_m_more, false);
         ready = true;
     }
     lv_keyboard_set_map(kb, KB_LOWER, kb_m_lower, kb_c[0]);
     lv_keyboard_set_map(kb, KB_UPPER, kb_m_upper, kb_c[1]);
     lv_keyboard_set_map(kb, KB_SYMS, kb_m_syms, kb_c[2]);
     lv_keyboard_set_map(kb, KB_CAPS, kb_m_caps, kb_c[3]);
+    lv_keyboard_set_map(kb, KB_MORE, kb_m_more, kb_c[4]);
     lv_obj_remove_event_cb(kb, lv_keyboard_def_event_cb);
     lv_obj_add_event_cb(kb, kb_press_cb, LV_EVENT_VALUE_CHANGED, NULL);
     s_shift = 0;

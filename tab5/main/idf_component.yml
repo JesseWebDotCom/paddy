@@ -5,7 +5,8 @@ dependencies:
     version: "^1.3.4"
     override_path: "../bsp_override/m5stack_tab5"
   espressif/esp_wifi_remote: "*"
-  espressif/esp_hosted: "*"
+  # Pinned so builds do not drift (2.12 asserted creating its SDIO buffer pool on this unit; 3.1 starts but the C6 does not answer yet).
+  espressif/esp_hosted: "~3.1.0"
   espressif/mdns: "^1.4"
   # ESP-IDF 5.5.4 (needed for chip revision 1.x, see LESSONS.md) has the older display callback names.
   espressif/esp_lvgl_port:

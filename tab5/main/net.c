@@ -82,11 +82,13 @@ void net_pair_command(int cmd) {
 
 static void on_wifi(void *arg, esp_event_base_t base, int32_t id, void *data) {
     (void)arg;
-    (void)data;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        wifi_event_sta_disconnected_t *d = data;
+        ESP_LOGW(TAG, "Wi-Fi disconnected, reason %d", d ? d->reason : -1);
         xEventGroupClearBits(ev, EV_GOT_IP);
         s_live = false;
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        ESP_LOGI(TAG, "Wi-Fi got an address");
         xEventGroupSetBits(ev, EV_GOT_IP);
     }
 }
@@ -98,9 +100,14 @@ static bool wifi_init_once(void) {
     bsp_feature_enable(BSP_FEATURE_WIFI, true); /* power the C6 */
     vTaskDelay(pdMS_TO_TICKS(200));
     if (esp_hosted_init() != 0) ESP_LOGW(TAG, "esp_hosted_init reported an error");
-    ESP_ERROR_CHECK(esp_netif_init());
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
+    /* These run once. A retry after a failed esp_wifi_init must not create the interface again (that asserted and rebooted the unit). */
+    static bool base_done;
+    if (!base_done) {
+        ESP_ERROR_CHECK(esp_netif_init());
+        ESP_ERROR_CHECK(esp_event_loop_create_default());
+        esp_netif_create_default_wifi_sta();
+        base_done = true;
+    }
     wifi_init_config_t wc = WIFI_INIT_CONFIG_DEFAULT();
     esp_err_t e = esp_wifi_init(&wc);
     if (e != ESP_OK) {
@@ -540,6 +547,7 @@ static void net_task(void *arg) {
             vTaskDelay(pdMS_TO_TICKS(5000));
             continue;
         }
+        ESP_LOGI(TAG, "Joining Wi-Fi \"%s\", server \"%s\"", c.ssid, c.server);
         ui_status("Joining Wi-Fi...");
         if (!wifi_join(c.ssid, c.pass)) {
             if (xEventGroupGetBits(ev) & EV_RESTART) continue;
@@ -586,6 +594,7 @@ static void net_task(void *arg) {
         for (;;) {
             if (xEventGroupGetBits(ev) & EV_RESTART) break;
             int authed = session_authed();
+            ESP_LOGI(TAG, "session check on %s: %d", C.server, authed);
             if (authed < 0) {
                 ui_link(PADDY_LINK_DOWN);
                 fails++;
