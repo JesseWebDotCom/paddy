@@ -18,7 +18,7 @@ menu "Paddy"
             For example 192.0.2.10:8080. Leave empty to find the server by mDNS or type it on screen.
 
     config PADDY_CHIME_VOLUME
-        int "Print finished chime volume (0 to 100)"
+        int "Sound volume (0 to 100), for every tone"
         default 50
         range 0 100
 

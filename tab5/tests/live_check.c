@@ -103,6 +103,61 @@ static void sse_sink(const uint8_t *p, size_t n) { paddy_sse_feed(&sse, (const c
 static paddy_mjpeg_t mj;
 static void mjpeg_sink(const uint8_t *p, size_t n) { paddy_mjpeg_feed(&mj, p, n, on_jpeg, NULL); }
 
+/* One small request with the response body. Returns the HTTP status, -1 when the server cannot be reached. */
+static int http_do(const char *host, const char *port, const char *method, const char *path, const char *bearer, const char *body,
+                   char *resp, size_t resp_n) {
+    int fd = dial(host, port);
+    if (fd < 0) return -1;
+    char req[1024];
+    int n = snprintf(req, sizeof req, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n", method, path, host);
+    if (bearer) n += snprintf(req + n, sizeof req - (size_t)n, "Authorization: Bearer %s\r\n", bearer);
+    if (body) snprintf(req + n, sizeof req - (size_t)n, "X-Paddy: 1\r\nContent-Type: application/json\r\nContent-Length: %zu\r\n\r\n%s", strlen(body), body);
+    else snprintf(req + n, sizeof req - (size_t)n, "\r\n");
+    sendall(fd, req);
+    char buf[2048];
+    size_t have = 0;
+    ssize_t k;
+    while (have < sizeof buf - 1 && (k = recv(fd, buf + have, sizeof buf - 1 - have, 0)) > 0) have += (size_t)k;
+    close(fd);
+    buf[have] = 0;
+    int status = -1;
+    if (sscanf(buf, "HTTP/1.1 %d", &status) != 1) return -1;
+    const char *b = strstr(buf, "\r\n\r\n");
+    snprintf(resp, resp_n, "%s", b ? b + 4 : "");
+    return status;
+}
+
+/* Drives paddy_core's pairing machine against the real server. Approving or denying is done the way a
+ * signed-in screen does it, with the PIN token. Returns the final state. */
+static paddy_pair_state_t pair_round(const char *host, const char *port, const char *token, bool approve, paddy_pair_t *p) {
+    char resp[512], body[160], path[96];
+    paddy_pair_start(p);
+    bool decided = false;
+    for (int i = 0; i < 200; i++) {
+        uint32_t now = (uint32_t)(i * 250);
+        switch (paddy_pair_step(p, now)) {
+        case PADDY_PAIR_ACT_REQUEST:
+            paddy_body_pair(body, sizeof body, "Tab5 live check");
+            paddy_pair_on_request(p, now, http_do(host, port, "POST", "/api/pair/request", NULL, body, resp, sizeof resp), resp, strlen(resp));
+            break;
+        case PADDY_PAIR_ACT_POLL:
+            paddy_pair_poll_path(p, path, sizeof path);
+            paddy_pair_on_poll(p, http_do(host, port, "GET", path, NULL, NULL, resp, sizeof resp), resp, strlen(resp));
+            break;
+        default: break;
+        }
+        if (p->state == PADDY_PAIR_WAITING && !decided && i > 10) { /* a few polls come back "pending" first */
+            snprintf(body, sizeof body, "{\"id\":\"%s\"}", p->id);
+            int st = http_do(host, port, "POST", approve ? "/api/pair/approve" : "/api/pair/deny", token, body, resp, sizeof resp);
+            if (st != 204) { printf("FAIL: the signed-in screen's decision got HTTP %d %s\n", st, resp); exit(1); }
+            decided = true;
+        }
+        if (p->state != PADDY_PAIR_WAITING && p->state != PADDY_PAIR_ASKING) break;
+        usleep(250 * 1000 / 25); /* 25 times faster than real time; the machine only sees the fake clock */
+    }
+    return p->state;
+}
+
 int main(int argc, char **argv) {
     if (argc < 4) return 2;
     const char *host = argv[1], *port = argv[2], *pin = argv[3];
@@ -170,6 +225,30 @@ int main(int argc, char **argv) {
     close(fd);
     printf("split %d JPEG frames from the camera stream\n", frames);
     if (frames < 3) { printf("FAIL: expected at least 3 frames\n"); return 1; }
+    /* pairing, as the Tab5 does it: a code, polling, approval hands over a token that works */
+    paddy_pair_t pr;
+    if (pair_round(host, port, token, true, &pr) != PADDY_PAIR_APPROVED) { printf("FAIL: pairing ended in state %d (%s)\n", pr.state, pr.message); return 1; }
+    printf("pairing: code %s showed, approved, token of %zu characters\n", pr.code, strlen(pr.token));
+    {
+        char r2[256];
+        int st = http_do(host, port, "GET", "/api/session", pr.token, NULL, r2, sizeof r2);
+        printf("session with the paired token: HTTP %d %s\n", st, r2);
+        if (st != 200 || !strstr(r2, "\"authed\":true")) { printf("FAIL: the paired token is not signed in\n"); return 1; }
+        char tok2[80];
+        snprintf(tok2, sizeof tok2, "%s", pr.token);
+        if (pair_round(host, port, token, false, &pr) != PADDY_PAIR_DENIED || pr.token[0]) { printf("FAIL: deny ended in state %d\n", pr.state); return 1; }
+        printf("pairing: denied by a signed-in screen, no token\n");
+        /* the same id cannot be collected twice: a second poll after approval says expired */
+        if (pair_round(host, port, token, true, &pr) != PADDY_PAIR_APPROVED) return 1;
+        paddy_pair_t again = pr;
+        again.state = PADDY_PAIR_WAITING;
+        char path[96];
+        paddy_pair_poll_path(&again, path, sizeof path);
+        http_do(host, port, "GET", path, NULL, NULL, r2, sizeof r2);
+        paddy_pair_on_poll(&again, 200, r2, strlen(r2));
+        printf("a second poll of the same request: state %d (expired is %d)\n", again.state, PADDY_PAIR_EXPIRED);
+        if (again.state != PADDY_PAIR_EXPIRED) { printf("FAIL: the token could be collected twice\n"); return 1; }
+    }
     printf("live check passed\n");
     return 0;
 }

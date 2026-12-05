@@ -6,7 +6,7 @@ test: test_core
 	./test_core
 
 test_core: test_core.c ../components/paddy_core/paddy_core.c ../components/paddy_core/paddy_core.h
-	$(CC) $(CFLAGS) -o $@ test_core.c ../components/paddy_core/paddy_core.c
+	$(CC) $(CFLAGS) -o $@ test_core.c ../components/paddy_core/paddy_core.c -lm
 
 clean:
 	rm -f live_check

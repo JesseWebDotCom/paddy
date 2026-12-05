@@ -1,0 +1,91 @@
+/* The four tones (TAB5.md, Sounds) through the speaker. Synthesized, no audio files.
+ * One task owns the speaker and a short queue feeds it, so a tap or an alert never blocks a screen
+ * or the network task. The notes and the synthesis live in paddy_core, where the host tests cover them. */
+#include <stdlib.h>
+#include <string.h>
+
+#include "bsp/m5stack_tab5.h"
+#include "esp_codec_dev.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "paddy_app.h"
+
+static const char *TAG = "sound";
+
+#define RATE 16000
+#define PEAK 12000                                        /* loudest sample of a normal tone; Tap is a third of it */
+#define MAX_SAMPLES (RATE * 650 / 1000)                   /* the longest tone is 600 ms */
+#define TAIL_SAMPLES (RATE * 40 / 1000)                   /* silence after a tone so the last samples are played out */
+#define IDLE_CLOSE_MS 3000                                /* close the speaker after this long without a tone */
+
+static QueueHandle_t q;
+static volatile int s_mode = PADDY_SOUND_ALERTS;
+static int16_t buf[MAX_SAMPLES + TAIL_SAMPLES];
+
+void sound_set_mode(int mode) { s_mode = paddy_sound_mode_clamp(mode); }
+
+void sound_play(int tone) {
+    if (!q || !paddy_sound_allowed(s_mode, (paddy_tone_t)tone)) return;
+    /* a tap that arrives while another tone is waiting is dropped, so a drumming finger cannot build a backlog */
+    if (tone == PADDY_TONE_TAP && uxQueueMessagesWaiting(q) > 0) return;
+    xQueueSend(q, &tone, 0);
+}
+
+static esp_codec_dev_handle_t spk; /* the codec device, created once */
+
+/* Opens the speaker for playing. false when it will not start. */
+static bool speaker_open(void) {
+    if (!spk) {
+        bsp_feature_enable(BSP_FEATURE_SPEAKER, true);
+        spk = bsp_audio_codec_speaker_init();
+    }
+    if (!spk) {
+        ESP_LOGW(TAG, "The speaker did not start; no sound.");
+        return false;
+    }
+    esp_codec_dev_sample_info_t fs = {.bits_per_sample = 16, .channel = 1, .sample_rate = RATE};
+    if (esp_codec_dev_open(spk, &fs) != ESP_CODEC_DEV_OK) {
+        ESP_LOGW(TAG, "Could not open the speaker.");
+        return false;
+    }
+    esp_codec_dev_set_out_vol(spk, CONFIG_PADDY_CHIME_VOLUME);
+    return true;
+}
+
+static void sound_task(void *arg) {
+    (void)arg;
+    bool is_open = false;
+    for (;;) {
+        int tone;
+        if (xQueueReceive(q, &tone, is_open ? pdMS_TO_TICKS(IDLE_CLOSE_MS) : portMAX_DELAY) != pdTRUE) {
+            esp_codec_dev_close(spk); /* idle: let the speaker rest */
+            is_open = false;
+            continue;
+        }
+        if (!paddy_sound_allowed(s_mode, (paddy_tone_t)tone)) continue; /* the setting changed while it waited */
+        if (!is_open) {
+            is_open = speaker_open();
+            if (!is_open) {
+                vTaskDelay(pdMS_TO_TICKS(2000)); /* do not retry a broken speaker on every tap */
+                xQueueReset(q);
+                continue;
+            }
+        }
+        size_t n = paddy_tone_render((paddy_tone_t)tone, RATE, buf, MAX_SAMPLES, PEAK);
+        if (!n) continue;
+        memset(buf + n, 0, TAIL_SAMPLES * sizeof buf[0]);
+        esp_codec_dev_write(spk, buf, (int)((n + TAIL_SAMPLES) * sizeof buf[0]));
+    }
+}
+
+void sound_start(int mode) {
+    sound_set_mode(mode);
+    if (q) return;
+    q = xQueueCreate(4, sizeof(int));
+    if (!q || xTaskCreate(sound_task, "paddy_sound", 4096, NULL, 3, NULL) != pdPASS) {
+        ESP_LOGW(TAG, "Could not start the sound task; no sound.");
+        q = NULL;
+    }
+}

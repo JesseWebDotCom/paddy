@@ -133,6 +133,90 @@ void paddy_body_login(char *out, size_t n, const char *pin, const char *name);
 /* action: pause resume stop light speed fan heat. kind and value as the API takes them. */
 void paddy_body_cmd(char *out, size_t n, const char *action, const char *kind, int value, int on);
 
+/* ---------- pairing (POST /api/pair/request, GET /api/pair/poll) ---------- */
+
+/* A new screen joins without typing the PIN. It asks for a code, shows it, and polls until a
+ * signed-in screen approves. This is only the logic: no sockets and no clock of its own. The
+ * caller does the HTTP calls it is told to, and feeds the results back in. */
+typedef enum {
+    PADDY_PAIR_IDLE,     /* not started */
+    PADDY_PAIR_ASKING,   /* about to send, or sending, the request */
+    PADDY_PAIR_WAITING,  /* code is showing, polling every 2 s */
+    PADDY_PAIR_APPROVED, /* token received */
+    PADDY_PAIR_DENIED,   /* a signed-in screen said no */
+    PADDY_PAIR_EXPIRED,  /* the server forgot the request (5 minutes) */
+    PADDY_PAIR_ERROR     /* could not ask, or lost contact; message says why */
+} paddy_pair_state_t;
+
+typedef enum { PADDY_PAIR_ACT_NONE, PADDY_PAIR_ACT_REQUEST, PADDY_PAIR_ACT_POLL } paddy_pair_act_t;
+
+#define PADDY_PAIR_POLL_MS 2000u
+#define PADDY_PAIR_GIVE_UP_MS 330000u /* the server drops a request after 5 minutes; stop 30 s later at the latest */
+#define PADDY_PAIR_MAX_FAILS 5        /* polls in a row that got no usable answer */
+#define PADDY_PAIR_TOKEN_MAX 80
+
+typedef struct {
+    paddy_pair_state_t state;
+    char id[48];                    /* the long secret id from the server */
+    char code[8];                   /* the 4 digits to show */
+    char token[PADDY_PAIR_TOKEN_MAX]; /* set when APPROVED */
+    char message[120];              /* the reason, when ERROR */
+    uint32_t asked_ms, last_poll_ms;
+    int fails;
+    bool request_sent;
+} paddy_pair_t;
+
+void paddy_pair_init(paddy_pair_t *p);
+/* Begin (or begin again from any state): goes to ASKING. */
+void paddy_pair_start(paddy_pair_t *p);
+/* Call often (every 250 ms is plenty) with a millisecond clock. Says what HTTP call to make now. */
+paddy_pair_act_t paddy_pair_step(paddy_pair_t *p, uint32_t now_ms);
+/* Result of POST /api/pair/request. http_status is -1 when the server could not be reached. */
+void paddy_pair_on_request(paddy_pair_t *p, uint32_t now_ms, int http_status, const char *body, size_t len);
+/* Result of GET /api/pair/poll?id=... */
+void paddy_pair_on_poll(paddy_pair_t *p, int http_status, const char *body, size_t len);
+/* "/api/pair/poll?id=<id>" for the poll call. */
+void paddy_pair_poll_path(const paddy_pair_t *p, char *out, size_t n);
+/* Headline and one line for the screen, for every state. */
+void paddy_pair_text(const paddy_pair_t *p, char *head, size_t hn, char *sub, size_t sn);
+/* {"name":"Tab5"} */
+void paddy_body_pair(char *out, size_t n, const char *name);
+
+/* ---------- sounds (TAB5.md, Sounds) ---------- */
+
+typedef enum { PADDY_TONE_NONE, PADDY_TONE_SUCCESS, PADDY_TONE_WARNING, PADDY_TONE_ERROR, PADDY_TONE_TAP } paddy_tone_t;
+typedef enum { PADDY_SOUND_OFF, PADDY_SOUND_ALERTS, PADDY_SOUND_ALL } paddy_sound_mode_t;
+
+/* Any stored value that is not 0, 1 or 2 becomes ALERTS (the default). */
+int paddy_sound_mode_clamp(int v);
+/* Off plays nothing; Alerts plays Success, Warning and Error; All taps adds Tap. */
+bool paddy_sound_allowed(int mode, paddy_tone_t t);
+
+typedef struct { int hz, start_ms, len_ms; } paddy_note_t;
+/* The notes of a tone (the table in TAB5.md). Returns the count, 0 for NONE. */
+int paddy_tone_notes(paddy_tone_t t, const paddy_note_t **notes);
+/* Length of the whole tone in ms. */
+int paddy_tone_ms(paddy_tone_t t);
+/* Synthesizes mono 16-bit samples: sine notes, 10 ms fade in, then an exponential fade to silence
+ * over the rest of each note (as the web app). peak is the loudest sample of a normal tone (Tap is
+ * a third of it). Returns samples written, never more than cap. */
+size_t paddy_tone_render(paddy_tone_t t, int rate, int16_t *out, size_t cap, int peak);
+
+/* Which tone, if any, a change in the printer or the link calls for (the table in TAB5.md). */
+typedef struct {
+    bool have_prev, was_live, outage;
+    paddy_state_t prev;
+} paddy_alerts_t;
+
+void paddy_alerts_init(paddy_alerts_t *a);
+/* A new event stream starts: the first state after it has nothing to compare with. */
+void paddy_alerts_new_stream(paddy_alerts_t *a);
+/* Link changes. Success when events flow again after an outage (not after a sign-in). */
+paddy_tone_t paddy_alerts_link(paddy_alerts_t *a, paddy_link_t link);
+/* One state event. Success: print finished. Error: filament runout, print failed.
+ * Warning: low filament, printer went offline. */
+paddy_tone_t paddy_alerts_state(paddy_alerts_t *a, const paddy_state_t *cur);
+
 /* ---------- MJPEG from /api/camera ---------- */
 
 typedef struct {

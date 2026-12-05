@@ -1,5 +1,6 @@
 #include "paddy_core.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -583,4 +584,272 @@ void paddy_mjpeg_feed(paddy_mjpeg_t *m, const uint8_t *c, size_t n, paddy_mjpeg_
             }
         }
     }
+}
+
+/* ---------- pairing ---------- */
+
+typedef struct { char id[48], code[8], status[16], token[PADDY_PAIR_TOKEN_MAX]; bool bad; } pair_obj_t;
+
+static bool pair_key(const char *k, js_t *j, void *ctx) {
+    pair_obj_t *o = ctx;
+    char *dst = NULL;
+    size_t n = 0;
+    if (!strcmp(k, "id")) { dst = o->id; n = sizeof o->id; }
+    else if (!strcmp(k, "code")) { dst = o->code; n = sizeof o->code; }
+    else if (!strcmp(k, "status")) { dst = o->status; n = sizeof o->status; }
+    else if (!strcmp(k, "token")) { dst = o->token; n = sizeof o->token; }
+    else return false;
+    ws(j);
+    if (!js_string(j, dst, n)) return false;
+    /* js_string truncates: a value that fills the buffer was cut short, so it is not usable */
+    if (strlen(dst) + 1 >= n) o->bad = true;
+    return true;
+}
+
+static bool pair_parse(const char *body, size_t len, pair_obj_t *o) {
+    memset(o, 0, sizeof *o);
+    if (!body) return false;
+    js_t j = {body, body + len, 0};
+    return js_object(&j, pair_key, o);
+}
+
+static bool word_ok(const char *s, bool digits_only) {
+    if (!*s) return false;
+    for (; *s; s++) {
+        bool d = *s >= '0' && *s <= '9';
+        bool a = (*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z');
+        if (!(d || (!digits_only && a))) return false;
+    }
+    return true;
+}
+
+static void pair_fail(paddy_pair_t *p, const char *msg) {
+    p->state = PADDY_PAIR_ERROR;
+    snprintf(p->message, sizeof p->message, "%s", msg);
+}
+
+void paddy_pair_init(paddy_pair_t *p) { memset(p, 0, sizeof *p); }
+
+void paddy_pair_start(paddy_pair_t *p) {
+    memset(p, 0, sizeof *p);
+    p->state = PADDY_PAIR_ASKING;
+}
+
+paddy_pair_act_t paddy_pair_step(paddy_pair_t *p, uint32_t now_ms) {
+    if (p->state == PADDY_PAIR_ASKING && !p->request_sent) {
+        p->request_sent = true;
+        return PADDY_PAIR_ACT_REQUEST;
+    }
+    if (p->state == PADDY_PAIR_WAITING) {
+        if (now_ms - p->asked_ms >= PADDY_PAIR_GIVE_UP_MS) {
+            p->state = PADDY_PAIR_EXPIRED;
+            return PADDY_PAIR_ACT_NONE;
+        }
+        if (now_ms - p->last_poll_ms >= PADDY_PAIR_POLL_MS) {
+            p->last_poll_ms = now_ms;
+            return PADDY_PAIR_ACT_POLL;
+        }
+    }
+    return PADDY_PAIR_ACT_NONE;
+}
+
+void paddy_pair_on_request(paddy_pair_t *p, uint32_t now_ms, int status, const char *body, size_t len) {
+    if (p->state != PADDY_PAIR_ASKING) return;
+    if (status < 0) { pair_fail(p, "Can't reach Paddy. Check the server is running."); return; }
+    if (status != 200) {
+        /* the server's own words (for example "Too many screens are waiting...") when it sent plain text */
+        char t[sizeof p->message];
+        size_t n = 0;
+        if (body && len && body[0] != '{' && body[0] != '<') {
+            for (size_t i = 0; i < len && n + 1 < sizeof t; i++) t[n++] = body[i] == '\n' || body[i] == '\r' ? ' ' : body[i];
+            while (n && t[n - 1] == ' ') n--;
+        }
+        t[n] = 0;
+        if (n) pair_fail(p, t);
+        else {
+            char m[sizeof p->message];
+            snprintf(m, sizeof m, "Paddy answered with error %d. Try again.", status);
+            pair_fail(p, m);
+        }
+        return;
+    }
+    pair_obj_t o;
+    if (!pair_parse(body, len, &o) || o.bad || !word_ok(o.id, false) || !word_ok(o.code, true)) {
+        pair_fail(p, "Paddy sent an answer this screen does not understand. Update Paddy and try again.");
+        return;
+    }
+    snprintf(p->id, sizeof p->id, "%s", o.id);
+    snprintf(p->code, sizeof p->code, "%s", o.code);
+    p->asked_ms = now_ms;
+    p->last_poll_ms = now_ms;
+    p->fails = 0;
+    p->state = PADDY_PAIR_WAITING;
+}
+
+void paddy_pair_on_poll(paddy_pair_t *p, int status, const char *body, size_t len) {
+    if (p->state != PADDY_PAIR_WAITING) return;
+    pair_obj_t o;
+    if (status != 200 || !pair_parse(body, len, &o) || !o.status[0]) {
+        if (++p->fails >= PADDY_PAIR_MAX_FAILS) pair_fail(p, "Lost contact with Paddy. Check the server is running, then try again.");
+        return;
+    }
+    p->fails = 0;
+    if (!strcmp(o.status, "approved")) {
+        if (o.bad || !word_ok(o.token, false)) { /* the token is handed over once, so a bad one cannot be retried */
+            pair_fail(p, "Paddy approved this screen but sent no sign-in. Try again.");
+            return;
+        }
+        snprintf(p->token, sizeof p->token, "%s", o.token);
+        p->state = PADDY_PAIR_APPROVED;
+    } else if (!strcmp(o.status, "denied")) {
+        p->state = PADDY_PAIR_DENIED;
+    } else if (!strcmp(o.status, "expired")) {
+        p->state = PADDY_PAIR_EXPIRED;
+    } else if (strcmp(o.status, "pending") != 0) {
+        if (++p->fails >= PADDY_PAIR_MAX_FAILS) pair_fail(p, "Paddy sent an answer this screen does not understand. Update Paddy and try again.");
+    }
+}
+
+void paddy_pair_poll_path(const paddy_pair_t *p, char *out, size_t n) { snprintf(out, n, "/api/pair/poll?id=%s", p->id); }
+
+void paddy_body_pair(char *out, size_t n, const char *name) {
+    char nm[96];
+    paddy_json_escape(name, nm, sizeof nm);
+    snprintf(out, n, "{\"name\":\"%s\"}", nm);
+}
+
+void paddy_pair_text(const paddy_pair_t *p, char *head, size_t hn, char *sub, size_t sn) {
+    switch (p->state) {
+    case PADDY_PAIR_WAITING:
+        snprintf(head, hn, "Pair this screen");
+        snprintf(sub, sn, "Approve it on a signed-in screen. Settings, Signed-in screens.");
+        break;
+    case PADDY_PAIR_APPROVED:
+        snprintf(head, hn, "Approved");
+        snprintf(sub, sn, "Starting Paddy...");
+        break;
+    case PADDY_PAIR_DENIED:
+        snprintf(head, hn, "Not approved");
+        snprintf(sub, sn, "The signed-in screen said no.");
+        break;
+    case PADDY_PAIR_EXPIRED:
+        snprintf(head, hn, "That code timed out");
+        snprintf(sub, sn, "Nobody approved it. Ask for a new code.");
+        break;
+    case PADDY_PAIR_ERROR:
+        snprintf(head, hn, "Could not pair");
+        snprintf(sub, sn, "%s", p->message[0] ? p->message : "Try again.");
+        break;
+    default: /* IDLE and ASKING look the same: the code is on its way */
+        snprintf(head, hn, "Pair this screen");
+        snprintf(sub, sn, "Getting a code...");
+        break;
+    }
+}
+
+/* ---------- sounds ---------- */
+
+static const paddy_note_t N_SUCCESS[] = {{659, 0, 160}, {880, 140, 300}};
+static const paddy_note_t N_WARNING[] = {{587, 0, 140}, {587, 220, 140}};
+static const paddy_note_t N_ERROR[] = {{330, 0, 220}, {247, 200, 400}};
+static const paddy_note_t N_TAP[] = {{1200, 0, 40}};
+
+int paddy_sound_mode_clamp(int v) { return v >= PADDY_SOUND_OFF && v <= PADDY_SOUND_ALL ? v : PADDY_SOUND_ALERTS; }
+
+bool paddy_sound_allowed(int mode, paddy_tone_t t) {
+    if (t == PADDY_TONE_NONE) return false;
+    mode = paddy_sound_mode_clamp(mode);
+    if (mode == PADDY_SOUND_OFF) return false;
+    if (t == PADDY_TONE_TAP) return mode == PADDY_SOUND_ALL;
+    return true;
+}
+
+int paddy_tone_notes(paddy_tone_t t, const paddy_note_t **notes) {
+    switch (t) {
+    case PADDY_TONE_SUCCESS: *notes = N_SUCCESS; return 2;
+    case PADDY_TONE_WARNING: *notes = N_WARNING; return 2;
+    case PADDY_TONE_ERROR: *notes = N_ERROR; return 2;
+    case PADDY_TONE_TAP: *notes = N_TAP; return 1;
+    default: *notes = NULL; return 0;
+    }
+}
+
+int paddy_tone_ms(paddy_tone_t t) {
+    const paddy_note_t *n;
+    int c = paddy_tone_notes(t, &n), end = 0;
+    for (int i = 0; i < c; i++)
+        if (n[i].start_ms + n[i].len_ms > end) end = n[i].start_ms + n[i].len_ms;
+    return end;
+}
+
+size_t paddy_tone_render(paddy_tone_t t, int rate, int16_t *out, size_t cap, int peak) {
+    const paddy_note_t *notes;
+    int c = paddy_tone_notes(t, &notes);
+    if (!c || rate <= 0 || !out || !cap) return 0;
+    size_t total = (size_t)paddy_tone_ms(t) * (size_t)rate / 1000;
+    if (total > cap) total = cap;
+    float scale = t == PADDY_TONE_TAP ? 1.0f / 3.0f : 1.0f; /* the web app plays Tap at 0.06 against 0.18 */
+    const float fade_in = 0.010f, floor_gain = 0.0001f;
+    for (size_t i = 0; i < total; i++) {
+        float sum = 0;
+        for (int k = 0; k < c; k++) {
+            long s0 = (long)notes[k].start_ms * rate / 1000, n = (long)notes[k].len_ms * rate / 1000;
+            long off = (long)i - s0;
+            if (off < 0 || off >= n) continue;
+            float tm = (float)off / (float)rate, len = (float)notes[k].len_ms / 1000.0f, g;
+            if (tm < fade_in) g = tm / fade_in;
+            else g = expf(logf(floor_gain) * (tm - fade_in) / (len - fade_in));
+            sum += sinf(6.28318530718f * (float)notes[k].hz * tm) * g;
+        }
+        sum *= scale * (float)peak;
+        if (sum > 32767.0f) sum = 32767.0f;
+        if (sum < -32768.0f) sum = -32768.0f;
+        out[i] = (int16_t)sum;
+    }
+    return total;
+}
+
+/* ---------- alerts ---------- */
+
+void paddy_alerts_init(paddy_alerts_t *a) { memset(a, 0, sizeof *a); }
+
+void paddy_alerts_new_stream(paddy_alerts_t *a) { a->have_prev = false; }
+
+paddy_tone_t paddy_alerts_link(paddy_alerts_t *a, paddy_link_t link) {
+    if (link == PADDY_LINK_LIVE) {
+        paddy_tone_t t = a->outage ? PADDY_TONE_SUCCESS : PADDY_TONE_NONE;
+        a->outage = false;
+        a->was_live = true;
+        return t;
+    }
+    if (link == PADDY_LINK_DOWN) {
+        if (a->was_live) a->outage = true;
+    } else { /* 401: signed out, which is not an outage */
+        a->outage = false;
+    }
+    a->was_live = false;
+    return PADDY_TONE_NONE;
+}
+
+static bool phase_is(const paddy_state_t *s, const char *p) { return strcmp(s->phase, p) == 0; }
+
+paddy_tone_t paddy_alerts_state(paddy_alerts_t *a, const paddy_state_t *cur) {
+    if (!a->have_prev) {
+        a->prev = *cur;
+        a->have_prev = true;
+        return PADDY_TONE_NONE;
+    }
+    const paddy_state_t *pr = &a->prev;
+    paddy_view_t pv, cv;
+    paddy_view_derive(pr, false, &pv);
+    paddy_view_derive(cur, false, &cv);
+    paddy_tone_t t = PADDY_TONE_NONE;
+    bool was_running = phase_is(pr, "printing") || phase_is(pr, "paused") || phase_is(pr, "prepare");
+    if (phase_is(cur, "done") && was_running) t = PADDY_TONE_SUCCESS;
+    else if (cv.mode == PADDY_MODE_RUNOUT && pv.mode != PADDY_MODE_RUNOUT) t = PADDY_TONE_ERROR;
+    else if (phase_is(cur, "failed") && !phase_is(pr, "failed")) t = PADDY_TONE_ERROR;
+    else if (cv.mode == PADDY_MODE_LOWFIL && pv.mode != PADDY_MODE_LOWFIL) t = PADDY_TONE_WARNING;
+    else if (pr->online && !cur->online) t = PADDY_TONE_WARNING;
+    a->prev = *cur;
+    return t;
 }

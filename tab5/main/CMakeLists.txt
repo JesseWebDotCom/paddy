@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "main.c" "net.c" "camera.c" "chime.c"
+    SRCS "main.c" "net.c" "camera.c" "sound.c"
     INCLUDE_DIRS "."
     REQUIRES paddy_core paddy_ui
     PRIV_REQUIRES nvs_flash esp_wifi esp_netif esp_event esp_http_client esp_timer esp_driver_jpeg

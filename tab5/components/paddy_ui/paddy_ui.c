@@ -11,6 +11,8 @@
 #define OFFLINE_SUB_PX 44  /* second line, at least 40 */
 _Static_assert(OFFLINE_HEAD_PX >= 64, "offline headline must be at least 64 px");
 _Static_assert(OFFLINE_SUB_PX >= 40, "offline second line must be at least 40 px");
+#define PAIR_CODE_PX 144 /* the pairing code, at least 96 */
+_Static_assert(PAIR_CODE_PX >= 96, "pairing code must be at least 96 px");
 #define HOLD_MS 900 /* hold to stop, as web/app.js */
 #define PADX 44
 
@@ -69,7 +71,7 @@ enum { SH_NONE, SH_STOP, SH_CONFIRM };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
-       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SETUPCANCEL, A_USEFOUND };
+       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE };
 
 typedef struct { int a, v, k; } ab_t;
 
@@ -91,6 +93,8 @@ static struct {
     int sheet, conf;
     struct { int n, b, f, s; bool touched; } d;
     char pin[16], pin_err[96];
+    paddy_pair_t pair;
+    bool use_pin; /* the PIN pad instead of the pairing screen */
     const lv_image_dsc_t *cam;
     bool want_cam;
     bool overlays;
@@ -119,6 +123,9 @@ static ab_t pool[320];
 static int pool_n;
 
 static int64_t now_s(void) { return G.cb.now ? G.cb.now(G.cb.user) : 0; }
+static void play(paddy_tone_t t) {
+    if (G.cb.sound) G.cb.sound((int)t, G.cb.user);
+}
 static bool busy(void) {
     paddy_mode_t m = G.v.mode;
     return m == PADDY_MODE_PRINTING || m == PADDY_MODE_HEATING || m == PADDY_MODE_PAUSED || m == PADDY_MODE_LOWFIL ||
@@ -788,7 +795,13 @@ static void build_display(lv_obj_t *r) {
     btn(c, 1192 - 28 - 200, 4, 200, 92, "Light", 32, G.pf.theme == 1 ? K_SEL : K_NORM, A_THEME, 1, 0);
     toggle_row(r, 252, "Glow the screen by status", G.pf.tint, 1);
     toggle_row(r, 360, "Animations", G.pf.anim, 2);
-    lab(r, "Animations off keeps every screen still. Nothing else changes.", 28, P.dim, PADX + 8, 468, 1100, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *s = card(r, PADX, 468, 1192, 100);
+    lab(s, "Sounds", 34, P.text, 28, 28, 300, LV_TEXT_ALIGN_LEFT);
+    static const char *snd[3] = {"Off", "Alerts", "All taps"};
+    for (int i = 0; i < 3; i++)
+        btn(s, 1192 - 28 - (3 - i) * 200 - (2 - i) * 16, 4, 200, 92, snd[i], 32, G.pf.sound == i ? K_SEL : K_NORM, A_SOUND, i, 0);
+    lab(r, "Animations off keeps every screen still. Nothing else changes.", 28, P.dim, PADX + 8, 590, 1100, LV_TEXT_ALIGN_LEFT);
+    lab(r, "Alerts: print finished, low filament, errors. All taps: a tick on every button.", 28, P.dim, PADX + 8, 632, 1100, LV_TEXT_ALIGN_LEFT);
 }
 
 static void kv(lv_obj_t *c, int i, const char *k, const char *v, lv_color_t vc) {
@@ -849,6 +862,7 @@ static void hold_tick(lv_timer_t *t) {
         char b[64];
         paddy_body_cmd(b, sizeof b, "stop", NULL, 0, 0);
         if (G.cb.cmd) G.cb.cmd(b, G.cb.user);
+        play(PADDY_TONE_WARNING); /* Stop was held */
         render(true);
     }
 }
@@ -905,23 +919,16 @@ static void build_sheet(void) {
 
 static void dots_blink_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
 
-static void build_offline(lv_obj_t *l) {
-    char head[64], sub[96];
-    paddy_offline_text(G.show, G.have_state ? &G.st : NULL, now_s(), head, sizeof head, sub, sizeof sub);
-    bool warn = G.show == PADDY_SHOW_WRONG_CODE;
-    lv_color_t tone = warn ? P.warn : P.err;
-    lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 40), 0);
-    int cx = 640;
-    /* art: a ring with a symbol; the ring pulses only when Animations are on */
-    lv_obj_t *halo = holder(l, cx - 100, 70, 200, 200);
+/* A ring with a symbol in it. The ring pulses only when pulse is true (Animations on). */
+static void halo_art(lv_obj_t *l, const char *sym, lv_color_t tone, bool pulse) {
+    lv_obj_t *halo = holder(l, 640 - 100, 70, 200, 200);
     lv_obj_set_style_radius(halo, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(halo, tone, 0);
     lv_obj_set_style_bg_opa(halo, LV_OPA_20, 0);
     lv_obj_set_style_border_width(halo, 4, 0);
     lv_obj_set_style_border_color(halo, tone, 0);
-    const char *sym = G.show == PADDY_SHOW_SERVER_OFFLINE ? LV_SYMBOL_WIFI : warn ? LV_SYMBOL_WARNING : LV_SYMBOL_CLOSE;
     lab(halo, sym, 48, tone, 0, 74, 192, LV_TEXT_ALIGN_CENTER);
-    if (G.pf.anim && !warn) {
+    if (pulse) {
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, halo);
@@ -931,24 +938,76 @@ static void build_offline(lv_obj_t *l) {
         lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
         lv_anim_start(&a);
     }
+}
+
+/* Three dots at y that blink while Animations are on and sit still when they are off. */
+static void blink_dots(lv_obj_t *l, int y) {
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *d = dot(l, 640 - 50 + i * 40, y, 20, P.dim);
+        if (G.pf.anim) {
+            lv_anim_t a;
+            lv_anim_init(&a);
+            lv_anim_set_var(&a, d);
+            lv_anim_set_exec_cb(&a, dots_blink_exec);
+            lv_anim_set_values(&a, 50, 255);
+            lv_anim_set_duration(&a, 600);
+            lv_anim_set_reverse_duration(&a, 600);
+            lv_anim_set_delay(&a, (uint32_t)i * 200);
+            lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+            lv_anim_start(&a);
+        }
+    }
+}
+
+static void build_offline(lv_obj_t *l) {
+    char head[64], sub[96];
+    paddy_offline_text(G.show, G.have_state ? &G.st : NULL, now_s(), head, sizeof head, sub, sizeof sub);
+    bool warn = G.show == PADDY_SHOW_WRONG_CODE;
+    lv_color_t tone = warn ? P.warn : P.err;
+    lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 40), 0);
+    const char *sym = G.show == PADDY_SHOW_SERVER_OFFLINE ? LV_SYMBOL_WIFI : warn ? LV_SYMBOL_WARNING : LV_SYMBOL_CLOSE;
+    halo_art(l, sym, tone, G.pf.anim && !warn);
     lab(l, head, OFFLINE_HEAD_PX, P.text, 0, 310, 1280, LV_TEXT_ALIGN_CENTER);
     G.off_sub = lab(l, sub, OFFLINE_SUB_PX, P.dim, 0, 420, 1280, LV_TEXT_ALIGN_CENTER);
-    if (G.show != PADDY_SHOW_WRONG_CODE) {
-        for (int i = 0; i < 3; i++) {
-            lv_obj_t *d = dot(l, cx - 50 + i * 40, 540, 20, P.dim);
-            if (G.pf.anim) {
-                lv_anim_t a;
-                lv_anim_init(&a);
-                lv_anim_set_var(&a, d);
-                lv_anim_set_exec_cb(&a, dots_blink_exec);
-                lv_anim_set_values(&a, 50, 255);
-                lv_anim_set_duration(&a, 600);
-                lv_anim_set_reverse_duration(&a, 600);
-                lv_anim_set_delay(&a, (uint32_t)i * 200);
-                lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-                lv_anim_start(&a);
-            }
+    if (G.show != PADDY_SHOW_WRONG_CODE) blink_dots(l, 540);
+}
+
+/* The pairing screen: a code to match on a signed-in screen, or why pairing stopped. */
+static void build_pair(lv_obj_t *l) {
+    const paddy_pair_t *p = &G.pair;
+    char head[64], sub[160];
+    paddy_pair_text(p, head, sizeof head, sub, sizeof sub);
+    lv_obj_set_style_bg_color(l, P.bg, 0);
+    if (p->state == PADDY_PAIR_WAITING) {
+        lab(l, head, 64, P.text, 0, 36, 1280, LV_TEXT_ALIGN_CENTER);
+        int w = 200, gap = 28, x0 = (1280 - (4 * w + 3 * gap)) / 2;
+        for (int i = 0; i < 4; i++) {
+            lv_obj_t *c = box(l, x0 + i * (w + gap), 140, w, 260, P.card2, 32);
+            char d[2] = {p->code[i] ? p->code[i] : ' ', 0};
+            lab(c, d, PAIR_CODE_PX, P.text, 0, (260 - PAIR_CODE_PX) / 2 - 22, w, LV_TEXT_ALIGN_CENTER);
         }
+        lv_obj_t *s = labw(l, sub, 40, P.dim, 240, 432, 800); /* breaks after the first sentence */
+        lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
+        blink_dots(l, 552);
+        btn(l, 440, 600, 400, 88, "Use PIN instead", 34, K_OUT, A_USEPIN, 0, 0);
+        return;
+    }
+    bool good = p->state == PADDY_PAIR_APPROVED;
+    bool busy_ = p->state == PADDY_PAIR_IDLE || p->state == PADDY_PAIR_ASKING || good;
+    lv_color_t tone = good ? P.ok : p->state == PADDY_PAIR_EXPIRED ? P.warn : busy_ ? P.acc : P.err;
+    lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 30), 0);
+    const char *sym = good ? LV_SYMBOL_OK : busy_ ? LV_SYMBOL_REFRESH : p->state == PADDY_PAIR_DENIED ? LV_SYMBOL_CLOSE : LV_SYMBOL_WARNING;
+    halo_art(l, sym, tone, G.pf.anim && busy_ && !good);
+    lab(l, head, OFFLINE_HEAD_PX, P.text, 0, 300, 1280, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *s = labw(l, sub, OFFLINE_SUB_PX, P.dim, 140, 410, 1000);
+    lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
+    if (busy_) blink_dots(l, 560);
+    if (good) return;
+    if (busy_) {
+        btn(l, 440, 600, 400, 88, "Use PIN instead", 34, K_OUT, A_USEPIN, 0, 0);
+    } else {
+        btn(l, 260, 600, 360, 88, "Try again", 34, K_PRI, A_PAIRRETRY, 0, 0);
+        btn(l, 660, 600, 360, 88, "Use PIN instead", 34, K_OUT, A_USEPIN, 0, 0);
     }
 }
 
@@ -970,6 +1029,7 @@ static void build_pin(lv_obj_t *l) {
     G.pin_dot_n = 8;
     for (int i = 0; i < 8; i++) G.pin_dots[i] = dot(l, 64 + i * 56, 400, 34, P.card2);
     G.pin_err_l = labw(l, "", 32, P.err, 64, 470, 600);
+    btn(l, 64, 600, 560, 88, "Pair with a code instead", 32, K_OUT, A_USECODE, 0, 0);
     for (int i = 0; i < 12; i++) {
         int col = i % 3, row = i / 3;
         int x = 700 + col * 186, y = 70 + row * 142;
@@ -1048,6 +1108,7 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)G.pf.theme);
     h = h32(h, (uint32_t)G.pf.tint);
     h = h32(h, (uint32_t)G.pf.anim);
+    h = h32(h, (uint32_t)G.pf.sound);
     h = h32(h, (uint32_t)G.show);
     h = h32(h, (uint32_t)(G.cam != NULL));
     h = h32(h, (uint32_t)G.st.light);
@@ -1086,6 +1147,10 @@ static uint32_t full_key(void) {
     h = h32(h, (uint32_t)G.pf.theme);
     h = h32(h, (uint32_t)G.pf.anim);
     h = h32(h, (uint32_t)(G.have_state ? G.st.name[0] : 0));
+    h = h32(h, (uint32_t)G.use_pin);
+    h = h32(h, (uint32_t)G.pair.state);
+    for (const char *s = G.pair.code; *s; s++) h = h32(h, (uint32_t)(unsigned char)*s);
+    for (const char *s = G.pair.message; *s; s++) h = h32(h, (uint32_t)(unsigned char)*s);
     return h;
 }
 
@@ -1150,7 +1215,7 @@ static void render(bool force) {
             lv_obj_remove_flag(G.full_l, LV_OBJ_FLAG_HIDDEN);
             lv_obj_set_style_bg_opa(G.full_l, LV_OPA_COVER, 0);
             if (G.setup) build_setup(G.full_l);
-            else if (G.show == PADDY_SHOW_ENTER_PIN) build_pin(G.full_l);
+            else if (G.show == PADDY_SHOW_ENTER_PIN) { if (G.use_pin) build_pin(G.full_l); else build_pair(G.full_l); }
             else build_offline(G.full_l);
         }
         G.built_full = true;
@@ -1226,6 +1291,25 @@ static void act(int a, int v, int k) {
         G.pf.theme = v;
         if (G.cb.save_pref) G.cb.save_pref("theme", v, G.cb.user);
         break;
+    case A_SOUND:
+        G.pf.sound = v;
+        if (G.cb.save_pref) G.cb.save_pref("sound", v, G.cb.user);
+        play(PADDY_TONE_SUCCESS); /* a sample, as the web app does; silent when Off */
+        break;
+    case A_PAIRRETRY:
+        paddy_pair_start(&G.pair);
+        if (G.cb.pair) G.cb.pair(PADDY_PAIRCMD_RETRY, G.cb.user);
+        break;
+    case A_USEPIN:
+        G.use_pin = true;
+        G.pin[0] = 0;
+        if (G.cb.pair) G.cb.pair(PADDY_PAIRCMD_PIN, G.cb.user);
+        break;
+    case A_USECODE:
+        G.use_pin = false;
+        paddy_pair_start(&G.pair);
+        if (G.cb.pair) G.cb.pair(PADDY_PAIRCMD_CODE, G.cb.user);
+        break;
     case A_PIN:
         if (strlen(G.pin) < 12) {
             size_t n = strlen(G.pin);
@@ -1276,12 +1360,16 @@ static void on_click(lv_event_t *e) {
         }
         return;
     }
-    if (a) act(a->a, a->v, a->k);
+    if (a) {
+        play(PADDY_TONE_TAP);
+        act(a->a, a->v, a->k);
+    }
 }
 
 static void sw_cb(lv_event_t *e) {
     int which = (int)(intptr_t)lv_event_get_user_data(e);
     bool on = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
+    play(PADDY_TONE_TAP);
     if (which == 1) {
         G.pf.tint = on;
         if (G.cb.save_pref) G.cb.save_pref("tint", on, G.cb.user);
@@ -1312,6 +1400,8 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     G.overlays = true;
     load_pal(G.pf.theme);
     lv_obj_t *scr = lv_screen_active();
+    lv_obj_clean(lv_layer_top()); /* a second init (the simulator does this) starts from a clean screen */
+    lv_obj_clean(scr);
     lv_obj_remove_style_all(scr);
     lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(scr, hx(0x000000), 0);
@@ -1334,6 +1424,11 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
 
 void paddy_ui_set_link(paddy_link_t link) {
     if (link == G.link) return;
+    if (link == PADDY_LINK_401) {
+        G.use_pin = false; /* a screen that must sign in starts with pairing */
+        G.pin[0] = 0;
+        paddy_pair_init(&G.pair);
+    }
     G.link = link;
     render(false);
 }
@@ -1348,6 +1443,16 @@ void paddy_ui_set_state(const paddy_state_t *s) {
 void paddy_ui_set_login_error(const char *msg) {
     snprintf(G.pin_err, sizeof G.pin_err, "%s", msg ? msg : "");
     pin_refresh();
+}
+
+void paddy_ui_set_pair(const paddy_pair_t *p) {
+    G.pair = *p;
+    render(false);
+}
+
+void paddy_ui_set_pin_mode(bool pin) {
+    G.use_pin = pin;
+    render(true);
 }
 
 void paddy_ui_set_camera(const lv_image_dsc_t *img) {

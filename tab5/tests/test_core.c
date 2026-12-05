@@ -254,6 +254,318 @@ static void test_mjpeg(void) {
     CHECK(jpegs == 1 && lens[0] == 20 && m.dropped == 1);
 }
 
+/* ---- pairing ---- */
+static const char *REQ_OK = "{\"id\":\"0123456789abcdef0123456789abcdef\",\"code\":\"4729\"}\n";
+static const char *TOKEN = "f0e1d2c3b4a5968778695a4b3c2d1e0ff0e1d2c3b4a5968778695a4b3c2d1e0f";
+
+static paddy_pair_t waiting_pair(uint32_t now) {
+    paddy_pair_t p;
+    paddy_pair_start(&p);
+    CHECK(paddy_pair_step(&p, now) == PADDY_PAIR_ACT_REQUEST);
+    paddy_pair_on_request(&p, now, 200, REQ_OK, strlen(REQ_OK));
+    return p;
+}
+
+static void test_pair(void) {
+    paddy_pair_t p;
+    paddy_pair_init(&p);
+    CHECK(p.state == PADDY_PAIR_IDLE);
+    CHECK(paddy_pair_step(&p, 0) == PADDY_PAIR_ACT_NONE);
+
+    /* start asks once, then waits for the answer */
+    paddy_pair_start(&p);
+    CHECK(p.state == PADDY_PAIR_ASKING);
+    CHECK(paddy_pair_step(&p, 100) == PADDY_PAIR_ACT_REQUEST);
+    CHECK(paddy_pair_step(&p, 200) == PADDY_PAIR_ACT_NONE);
+    paddy_pair_on_request(&p, 300, 200, REQ_OK, strlen(REQ_OK));
+    CHECK(p.state == PADDY_PAIR_WAITING);
+    CHECK(!strcmp(p.code, "4729"));
+    CHECK(!strcmp(p.id, "0123456789abcdef0123456789abcdef"));
+    char path[96];
+    paddy_pair_poll_path(&p, path, sizeof path);
+    CHECK(!strcmp(path, "/api/pair/poll?id=0123456789abcdef0123456789abcdef"));
+
+    /* polls come every 2 seconds, not before */
+    CHECK(paddy_pair_step(&p, 1000) == PADDY_PAIR_ACT_NONE);
+    CHECK(paddy_pair_step(&p, 2299) == PADDY_PAIR_ACT_NONE);
+    CHECK(paddy_pair_step(&p, 2300) == PADDY_PAIR_ACT_POLL);
+    CHECK(paddy_pair_step(&p, 2550) == PADDY_PAIR_ACT_NONE);
+    CHECK(paddy_pair_step(&p, 4300) == PADDY_PAIR_ACT_POLL);
+
+    /* pending keeps waiting, and clears the failure count */
+    const char *pend = "{\"status\":\"pending\"}\n";
+    paddy_pair_on_poll(&p, 200, pend, strlen(pend));
+    CHECK(p.state == PADDY_PAIR_WAITING && p.fails == 0);
+
+    /* approved hands over the token once */
+    char ok[160];
+    snprintf(ok, sizeof ok, "{\"status\":\"approved\",\"token\":\"%s\"}", TOKEN);
+    paddy_pair_on_poll(&p, 200, ok, strlen(ok));
+    CHECK(p.state == PADDY_PAIR_APPROVED);
+    CHECK(!strcmp(p.token, TOKEN));
+    CHECK(paddy_pair_step(&p, 99999) == PADDY_PAIR_ACT_NONE);
+
+    /* denied and expired */
+    p = waiting_pair(0);
+    const char *den = "{\"status\":\"denied\"}";
+    paddy_pair_on_poll(&p, 200, den, strlen(den));
+    CHECK(p.state == PADDY_PAIR_DENIED && !p.token[0]);
+    p = waiting_pair(0);
+    const char *exp_ = "{\"status\":\"expired\"}";
+    paddy_pair_on_poll(&p, 200, exp_, strlen(exp_));
+    CHECK(p.state == PADDY_PAIR_EXPIRED);
+
+    /* a new start from any ended state asks again and forgets the old code and token */
+    paddy_pair_start(&p);
+    CHECK(p.state == PADDY_PAIR_ASKING && !p.code[0] && !p.id[0] && !p.token[0]);
+
+    /* approved without a token is an error, never a half sign-in */
+    p = waiting_pair(0);
+    const char *notok = "{\"status\":\"approved\"}";
+    paddy_pair_on_poll(&p, 200, notok, strlen(notok));
+    CHECK(p.state == PADDY_PAIR_ERROR && p.message[0]);
+    p = waiting_pair(0);
+    const char *badtok = "{\"status\":\"approved\",\"token\":\"a b\"}";
+    paddy_pair_on_poll(&p, 200, badtok, strlen(badtok));
+    CHECK(p.state == PADDY_PAIR_ERROR);
+
+    /* a token too long for the stored copy is refused, not cut short */
+    char big[400];
+    snprintf(big, sizeof big, "{\"status\":\"approved\",\"token\":\"%0100d\"}", 7);
+    p = waiting_pair(0);
+    paddy_pair_on_poll(&p, 200, big, strlen(big));
+    CHECK(p.state == PADDY_PAIR_ERROR && !p.token[0]);
+
+    /* poll trouble: four bad answers in a row are tolerated, the fifth is an error; a good one resets */
+    p = waiting_pair(0);
+    for (int i = 0; i < 4; i++) paddy_pair_on_poll(&p, -1, NULL, 0);
+    CHECK(p.state == PADDY_PAIR_WAITING && p.fails == 4);
+    paddy_pair_on_poll(&p, 200, pend, strlen(pend));
+    CHECK(p.fails == 0);
+    for (int i = 0; i < 4; i++) paddy_pair_on_poll(&p, 500, "oops", 4);
+    CHECK(p.state == PADDY_PAIR_WAITING);
+    paddy_pair_on_poll(&p, 200, "not json", 8);
+    CHECK(p.state == PADDY_PAIR_ERROR);
+
+    /* request trouble: unreachable, too many waiting (the server's words), garbage, a bad id or code */
+    paddy_pair_start(&p);
+    paddy_pair_step(&p, 0);
+    paddy_pair_on_request(&p, 0, -1, NULL, 0);
+    CHECK(p.state == PADDY_PAIR_ERROR && strstr(p.message, "Can't reach Paddy"));
+    paddy_pair_start(&p);
+    paddy_pair_step(&p, 0);
+    const char *many = "Too many screens are waiting. Try again in a few minutes.\n";
+    paddy_pair_on_request(&p, 0, 429, many, strlen(many));
+    CHECK(p.state == PADDY_PAIR_ERROR && !strcmp(p.message, "Too many screens are waiting. Try again in a few minutes."));
+    paddy_pair_start(&p);
+    paddy_pair_on_request(&p, 0, 500, "", 0);
+    CHECK(p.state == PADDY_PAIR_ERROR && strstr(p.message, "500"));
+    paddy_pair_start(&p);
+    paddy_pair_on_request(&p, 0, 200, "<html>", 6);
+    CHECK(p.state == PADDY_PAIR_ERROR);
+    const char *badid = "{\"id\":\"../../x\",\"code\":\"1234\"}";
+    paddy_pair_start(&p);
+    paddy_pair_on_request(&p, 0, 200, badid, strlen(badid));
+    CHECK(p.state == PADDY_PAIR_ERROR);
+    const char *badcode = "{\"id\":\"abcd\",\"code\":\"12a4\"}";
+    paddy_pair_start(&p);
+    paddy_pair_on_request(&p, 0, 200, badcode, strlen(badcode));
+    CHECK(p.state == PADDY_PAIR_ERROR);
+    const char *nocode = "{\"id\":\"abcd\"}";
+    paddy_pair_start(&p);
+    paddy_pair_on_request(&p, 0, 200, nocode, strlen(nocode));
+    CHECK(p.state == PADDY_PAIR_ERROR);
+
+    /* answers that arrive in the wrong state are ignored */
+    paddy_pair_init(&p);
+    paddy_pair_on_poll(&p, 200, ok, strlen(ok));
+    CHECK(p.state == PADDY_PAIR_IDLE && !p.token[0]);
+    paddy_pair_on_request(&p, 0, 200, REQ_OK, strlen(REQ_OK));
+    CHECK(p.state == PADDY_PAIR_IDLE);
+
+    /* the server forgets a request after 5 minutes; the screen gives up by itself 30 s later */
+    p = waiting_pair(1000);
+    CHECK(paddy_pair_step(&p, 1000 + PADDY_PAIR_GIVE_UP_MS - 1) == PADDY_PAIR_ACT_POLL);
+    CHECK(p.state == PADDY_PAIR_WAITING);
+    paddy_pair_step(&p, 1000 + PADDY_PAIR_GIVE_UP_MS);
+    CHECK(p.state == PADDY_PAIR_EXPIRED);
+    /* the clock wrapping around does not expire a fresh request */
+    p = waiting_pair(0xFFFFFF00u);
+    CHECK(paddy_pair_step(&p, 0x200u) != PADDY_PAIR_ACT_NONE || p.state == PADDY_PAIR_WAITING);
+    CHECK(p.state == PADDY_PAIR_WAITING);
+
+    /* words for every state */
+    char h[64], s[160];
+    p = waiting_pair(0);
+    paddy_pair_text(&p, h, sizeof h, s, sizeof s);
+    CHECK(!strcmp(s, "Approve it on a signed-in screen. Settings, Signed-in screens."));
+    for (int st = PADDY_PAIR_IDLE; st <= PADDY_PAIR_ERROR; st++) {
+        p.state = (paddy_pair_state_t)st;
+        snprintf(p.message, sizeof p.message, "why");
+        paddy_pair_text(&p, h, sizeof h, s, sizeof s);
+        CHECK(h[0] != 0);
+        CHECK(s[0] != 0);
+        CHECK(!strstr(h, "\xe2\x80\x94") && !strstr(s, "\xe2\x80\x94")); /* no em dash */
+    }
+    p.state = PADDY_PAIR_ERROR;
+    paddy_pair_text(&p, h, sizeof h, s, sizeof s);
+    CHECK(!strcmp(s, "why"));
+
+    char body[64];
+    paddy_body_pair(body, sizeof body, "Tab5");
+    CHECK(!strcmp(body, "{\"name\":\"Tab5\"}"));
+    paddy_body_pair(body, sizeof body, "a\"b");
+    CHECK(!strcmp(body, "{\"name\":\"a\\\"b\"}"));
+}
+
+/* ---- sounds ---- */
+static void test_sound(void) {
+    CHECK(paddy_sound_mode_clamp(0) == PADDY_SOUND_OFF && paddy_sound_mode_clamp(1) == PADDY_SOUND_ALERTS &&
+          paddy_sound_mode_clamp(2) == PADDY_SOUND_ALL);
+    CHECK(paddy_sound_mode_clamp(-1) == PADDY_SOUND_ALERTS && paddy_sound_mode_clamp(7) == PADDY_SOUND_ALERTS);
+
+    /* Off plays nothing; Alerts plays Success, Warning, Error; All taps adds Tap */
+    for (paddy_tone_t t = PADDY_TONE_SUCCESS; t <= PADDY_TONE_TAP; t++) {
+        CHECK(!paddy_sound_allowed(PADDY_SOUND_OFF, t));
+        CHECK(paddy_sound_allowed(PADDY_SOUND_ALERTS, t) == (t != PADDY_TONE_TAP));
+        CHECK(paddy_sound_allowed(PADDY_SOUND_ALL, t));
+    }
+    CHECK(!paddy_sound_allowed(PADDY_SOUND_ALL, PADDY_TONE_NONE));
+    CHECK(paddy_sound_allowed(99, PADDY_TONE_ERROR)); /* a damaged setting falls back to Alerts */
+    CHECK(!paddy_sound_allowed(99, PADDY_TONE_TAP));
+
+    /* the table in TAB5.md */
+    const paddy_note_t *n;
+    CHECK(paddy_tone_notes(PADDY_TONE_SUCCESS, &n) == 2);
+    CHECK(n[0].hz == 659 && n[0].start_ms == 0 && n[0].len_ms == 160);
+    CHECK(n[1].hz == 880 && n[1].start_ms == 140 && n[1].len_ms == 300);
+    CHECK(paddy_tone_notes(PADDY_TONE_WARNING, &n) == 2);
+    CHECK(n[0].hz == 587 && n[0].start_ms == 0 && n[0].len_ms == 140);
+    CHECK(n[1].hz == 587 && n[1].start_ms == 220 && n[1].len_ms == 140);
+    CHECK(paddy_tone_notes(PADDY_TONE_ERROR, &n) == 2);
+    CHECK(n[0].hz == 330 && n[0].start_ms == 0 && n[0].len_ms == 220);
+    CHECK(n[1].hz == 247 && n[1].start_ms == 200 && n[1].len_ms == 400);
+    CHECK(paddy_tone_notes(PADDY_TONE_TAP, &n) == 1);
+    CHECK(n[0].hz == 1200 && n[0].start_ms == 0 && n[0].len_ms == 40);
+    CHECK(paddy_tone_notes(PADDY_TONE_NONE, &n) == 0);
+    CHECK(paddy_tone_ms(PADDY_TONE_SUCCESS) == 440 && paddy_tone_ms(PADDY_TONE_WARNING) == 360 &&
+          paddy_tone_ms(PADDY_TONE_ERROR) == 600 && paddy_tone_ms(PADDY_TONE_TAP) == 40);
+
+    /* rendering: right length, never past the buffer, silent at both ends, quiet taps, no clicks */
+    static int16_t buf[16000];
+    for (paddy_tone_t t = PADDY_TONE_SUCCESS; t <= PADDY_TONE_TAP; t++) {
+        size_t got = paddy_tone_render(t, 16000, buf, sizeof buf / sizeof buf[0], 12000);
+        CHECK(got == (size_t)paddy_tone_ms(t) * 16);
+        int peak = 0, max_step = 0;
+        for (size_t i = 0; i < got; i++) {
+            int a = buf[i] < 0 ? -buf[i] : buf[i];
+            if (a > peak) peak = a;
+            if (i) {
+                int d = buf[i] - buf[i - 1];
+                if (d < 0) d = -d;
+                if (d > max_step) max_step = d;
+            }
+        }
+        CHECK(peak <= 12000 && peak > (t == PADDY_TONE_TAP ? 1500 : 6000));
+        CHECK(buf[0] == 0);
+        int tail = 0;
+        for (size_t i = got - 16; i < got; i++) tail += buf[i] < 0 ? -buf[i] : buf[i];
+        CHECK(tail < 16 * 8); /* faded out */
+        CHECK(max_step < 12000 * 2 * 3.14159f * 1200 / 16000 * 1.1f); /* no jumps beyond what a sine of that pitch makes */
+        if (t == PADDY_TONE_TAP) CHECK(peak <= 4000);
+    }
+    /* the first note starts with a fade in, so the first 10 ms stay below the full level */
+    paddy_tone_render(PADDY_TONE_SUCCESS, 16000, buf, 16000, 12000);
+    int early = 0;
+    for (int i = 0; i < 40; i++) early = buf[i] > early ? buf[i] : early;
+    CHECK(early < 3000);
+    /* a small buffer is filled only as far as it goes, and nothing breaks without one */
+    static int16_t small[10];
+    CHECK(paddy_tone_render(PADDY_TONE_ERROR, 16000, small, 10, 12000) == 10);
+    CHECK(paddy_tone_render(PADDY_TONE_NONE, 16000, buf, 100, 12000) == 0);
+    CHECK(paddy_tone_render(PADDY_TONE_ERROR, 16000, NULL, 100, 12000) == 0);
+    CHECK(paddy_tone_render(PADDY_TONE_ERROR, 0, buf, 100, 12000) == 0);
+    /* the pitch is right: count zero crossings of the Error tone's first note (330 Hz over about 0.2 s) */
+    paddy_tone_render(PADDY_TONE_ERROR, 16000, buf, 16000, 12000);
+    int cross = 0;
+    for (int i = 1; i < 16 * 190; i++)
+        if ((buf[i - 1] < 0) != (buf[i] < 0)) cross++;
+    CHECK(cross >= 2 * 330 * 190 / 1000 - 3 && cross <= 2 * 330 * 190 / 1000 + 3);
+}
+
+/* ---- alerts ---- */
+static paddy_state_t mk(const char *phase, int remain, const char *err, bool online) {
+    paddy_state_t s;
+    memset(&s, 0, sizeof s);
+    s.online = online;
+    snprintf(s.phase, sizeof s.phase, "%s", phase);
+    snprintf(s.error, sizeof s.error, "%s", err);
+    s.tray_count = 1;
+    s.trays[0].active = true;
+    s.trays[0].remain = remain;
+    return s;
+}
+
+static void test_alerts(void) {
+    paddy_alerts_t a;
+    paddy_alerts_init(&a);
+    paddy_state_t pr = mk("printing", 80, "", true);
+    /* the first state of a stream has nothing to compare with */
+    paddy_state_t done = mk("done", 80, "", true);
+    CHECK(paddy_alerts_state(&a, &done) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_state(&a, &pr) == PADDY_TONE_NONE); /* a new print starting is quiet */
+    CHECK(paddy_alerts_state(&a, &pr) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_state(&a, &done) == PADDY_TONE_SUCCESS);
+    CHECK(paddy_alerts_state(&a, &done) == PADDY_TONE_NONE); /* once only */
+
+    /* a stream that restarts on a finished print does not chime again */
+    paddy_alerts_new_stream(&a);
+    CHECK(paddy_alerts_state(&a, &done) == PADDY_TONE_NONE);
+
+    /* low filament warns once; runout is an error */
+    paddy_state_t low = mk("printing", 9, "", true);
+    paddy_alerts_state(&a, &pr);
+    CHECK(paddy_alerts_state(&a, &low) == PADDY_TONE_WARNING);
+    CHECK(paddy_alerts_state(&a, &low) == PADDY_TONE_NONE);
+    paddy_state_t out = mk("paused", 0, "Filament ran out in slot 1.", true);
+    CHECK(paddy_alerts_state(&a, &out) == PADDY_TONE_ERROR);
+    CHECK(paddy_alerts_state(&a, &out) == PADDY_TONE_NONE);
+
+    /* print failed */
+    paddy_state_t fail = mk("failed", 80, "", true);
+    paddy_alerts_state(&a, &pr);
+    CHECK(paddy_alerts_state(&a, &fail) == PADDY_TONE_ERROR);
+    CHECK(paddy_alerts_state(&a, &fail) == PADDY_TONE_NONE);
+
+    /* the printer goes offline: a warning, once */
+    paddy_state_t off = mk("offline", 80, "", false);
+    paddy_alerts_state(&a, &pr);
+    CHECK(paddy_alerts_state(&a, &off) == PADDY_TONE_WARNING);
+    CHECK(paddy_alerts_state(&a, &off) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_state(&a, &pr) == PADDY_TONE_NONE); /* back online is not one of the alert cases */
+
+    /* pausing by hand is quiet */
+    paddy_state_t paused = mk("paused", 80, "", true);
+    CHECK(paddy_alerts_state(&a, &paused) == PADDY_TONE_NONE);
+
+    /* link: Success when events flow again after an outage, never at the first connect or after a sign-in */
+    paddy_alerts_t l;
+    paddy_alerts_init(&l);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_DOWN) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_DOWN) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_DOWN) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_SUCCESS);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_401) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
+    /* an outage that ends in a sign-in screen is still not announced as a recovery */
+    paddy_alerts_link(&l, PADDY_LINK_DOWN);
+    paddy_alerts_link(&l, PADDY_LINK_401);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
+}
+
 int main(void) {
     test_sse();
     test_state();
@@ -264,6 +576,9 @@ int main(void) {
     test_addr();
     test_bodies();
     test_mjpeg();
+    test_pair();
+    test_sound();
+    test_alerts();
     printf("%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

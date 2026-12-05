@@ -22,7 +22,7 @@
 
 static const char *TAG = "net";
 
-enum { EV_GOT_IP = BIT0, EV_RESTART = BIT1, EV_TOKEN = BIT2, EV_SETUP = BIT3 };
+enum { EV_GOT_IP = BIT0, EV_RESTART = BIT1, EV_TOKEN = BIT2, EV_SETUP = BIT3, EV_PAIRCTL = BIT4 };
 static EventGroupHandle_t ev;
 static SemaphoreHandle_t mu;
 static paddy_cfg_t C;
@@ -31,14 +31,26 @@ static volatile bool s_cam_want;
 static volatile bool s_clock_ok;
 static volatile int64_t s_clock_off;
 static QueueHandle_t reqq;
+static paddy_alerts_t AL; /* which tone a change calls for; touched under mu */
+static volatile int s_pair_cmd;
 
 typedef struct { enum { R_LOGIN, R_CMD, R_LOGOUT } kind; char body[160]; } req_t;
 
 #define UI_LOCK() bsp_display_lock(0)
 #define UI_UNLOCK() bsp_display_unlock()
 
-static void ui_link(paddy_link_t l) { UI_LOCK(); paddy_ui_set_link(l); UI_UNLOCK(); }
+/* Link changes go to the screens, and to the alert rules (Success when events flow again after an outage). */
+static void ui_link(paddy_link_t l) {
+    xSemaphoreTake(mu, portMAX_DELAY);
+    paddy_tone_t t = paddy_alerts_link(&AL, l);
+    xSemaphoreGive(mu);
+    UI_LOCK();
+    paddy_ui_set_link(l);
+    UI_UNLOCK();
+    if (t != PADDY_TONE_NONE) sound_play(t);
+}
 static void ui_status(const char *t) { UI_LOCK(); paddy_ui_set_wifi_status(t); UI_UNLOCK(); }
+static void ui_pair(const paddy_pair_t *p) { UI_LOCK(); paddy_ui_set_pair(p); UI_UNLOCK(); }
 
 int64_t net_server_now(void) {
     if (!s_clock_ok) return 0;
@@ -57,6 +69,11 @@ bool net_snapshot(paddy_addr_t *addr, char *token, size_t n) {
 }
 
 void net_camera_want(bool want) { s_cam_want = want; }
+
+void net_pair_command(int cmd) {
+    s_pair_cmd = cmd;
+    xEventGroupSetBits(ev, EV_PAIRCTL);
+}
 
 /* ---------- Wi-Fi (the radio is the ESP32-C6, reached through ESP-Hosted over SDIO) ---------- */
 
@@ -252,6 +269,7 @@ static void req_task(void *arg) {
                 xEventGroupSetBits(ev, EV_RESTART);
             } else if (s != 204 && s != 200) {
                 ESP_LOGW(TAG, "command failed: %d %s", s, resp);
+                sound_play(PADDY_TONE_ERROR); /* a command was refused or never arrived */
             }
         } else if (r.kind == R_LOGOUT) {
             http_small(HTTP_METHOD_POST, "/api/logout", "", resp, sizeof resp);
@@ -276,6 +294,7 @@ static void req_task(void *arg) {
                     continue;
                 }
             }
+            if (s >= 0) sound_play(PADDY_TONE_ERROR); /* wrong PIN, or the server's lockout wait */
             UI_LOCK();
             if (s < 0) paddy_ui_set_login_error("Can't reach Paddy. Check the server is running.");
             else if (resp[0]) paddy_ui_set_login_error(resp); /* the server's own words, for example the lockout wait */
@@ -287,25 +306,26 @@ static void req_task(void *arg) {
 
 /* ---------- the live stream ---------- */
 
-typedef struct { paddy_state_t st; bool have_prev; char prev_phase[16]; bool first; } stream_t;
-static stream_t S;
-
 static void on_event(const char *data, size_t len, void *user) {
     (void)user;
     static paddy_state_t st;
     if (!paddy_state_parse(data, len, &st)) return;
-    bool finished = S.have_prev && strcmp(st.phase, "done") == 0 && strcmp(S.prev_phase, "done") != 0 &&
-                    (!strcmp(S.prev_phase, "printing") || !strcmp(S.prev_phase, "paused") || !strcmp(S.prev_phase, "prepare"));
-    snprintf(S.prev_phase, sizeof S.prev_phase, "%s", st.phase);
-    S.have_prev = true;
+    paddy_tone_t link_tone = PADDY_TONE_NONE;
     UI_LOCK();
     if (!s_live) {
         s_live = true;
+        xSemaphoreTake(mu, portMAX_DELAY);
+        link_tone = paddy_alerts_link(&AL, PADDY_LINK_LIVE);
+        xSemaphoreGive(mu);
         paddy_ui_set_link(PADDY_LINK_LIVE);
     }
     paddy_ui_set_state(&st);
     UI_UNLOCK();
-    if (finished) chime_play();
+    xSemaphoreTake(mu, portMAX_DELAY);
+    paddy_tone_t t = paddy_alerts_state(&AL, &st);
+    xSemaphoreGive(mu);
+    if (link_tone != PADDY_TONE_NONE) sound_play(link_tone);
+    else if (t != PADDY_TONE_NONE) sound_play(t); /* print finished, low filament, runout, failed, printer offline */
 }
 
 /* Reads /api/events until it ends. Returns the HTTP status, or -1 on a connection problem. */
@@ -327,7 +347,9 @@ static int stream_events(void) {
             static paddy_sse_t sse;
             static char buf[1024];
             paddy_sse_init(&sse);
-            S.have_prev = false;
+            xSemaphoreTake(mu, portMAX_DELAY);
+            paddy_alerts_new_stream(&AL); /* the first state of a new stream has nothing to compare with */
+            xSemaphoreGive(mu);
             int64_t last = esp_timer_get_time();
             for (;;) {
                 if (xEventGroupGetBits(ev) & EV_RESTART) break;
@@ -355,6 +377,72 @@ static int session_authed(void) {
     int s = http_small(HTTP_METHOD_GET, "/api/session", NULL, resp, sizeof resp);
     if (s != 200) return -1;
     return strstr(resp, "\"authed\":true") != NULL;
+}
+
+/* ---------- signing in: pairing by code, or the PIN pad ---------- */
+
+static uint32_t ms_now(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
+
+/* Runs while this screen has no sign-in. The pairing screen is the first choice: ask for a code,
+ * show it, poll every 2 s until a signed-in screen approves (paddy_core decides every step).
+ * "Use PIN instead" parks this loop; the PIN login arrives as EV_TOKEN from req_task.
+ * Returns when a token is stored (either way) or the connection must restart. */
+static void sign_in_wait(void) {
+    paddy_pair_t p;
+    char resp[256], body[64], path[96];
+    bool pin_mode = false;
+    xEventGroupClearBits(ev, EV_PAIRCTL);
+    paddy_pair_start(&p);
+    ui_pair(&p);
+    for (;;) {
+        EventBits_t b = xEventGroupGetBits(ev);
+        if (b & EV_RESTART) return;
+        if (b & EV_TOKEN) {
+            xEventGroupClearBits(ev, EV_TOKEN);
+            return;
+        }
+        if (b & EV_PAIRCTL) {
+            xEventGroupClearBits(ev, EV_PAIRCTL);
+            if (s_pair_cmd == PADDY_PAIRCMD_PIN) {
+                pin_mode = true;
+                paddy_pair_init(&p);
+            } else { /* retry, or back from the PIN pad */
+                pin_mode = false;
+                paddy_pair_start(&p);
+                ui_pair(&p);
+            }
+        }
+        if (!pin_mode) {
+            paddy_pair_state_t before = p.state;
+            switch (paddy_pair_step(&p, ms_now())) {
+            case PADDY_PAIR_ACT_REQUEST: {
+                paddy_body_pair(body, sizeof body, "Tab5");
+                int st = http_small(HTTP_METHOD_POST, "/api/pair/request", body, resp, sizeof resp);
+                paddy_pair_on_request(&p, ms_now(), st, resp, strlen(resp));
+                break;
+            }
+            case PADDY_PAIR_ACT_POLL: {
+                paddy_pair_poll_path(&p, path, sizeof path);
+                int st = http_small(HTTP_METHOD_GET, path, NULL, resp, sizeof resp);
+                paddy_pair_on_poll(&p, st, resp, strlen(resp));
+                break;
+            }
+            default: break;
+            }
+            if (p.state != before) ui_pair(&p);
+            if (p.state == PADDY_PAIR_APPROVED) {
+                xSemaphoreTake(mu, portMAX_DELAY);
+                strlcpy(C.token, p.token, sizeof C.token);
+                xSemaphoreGive(mu);
+                cfg_save_str("token", p.token);
+                ESP_LOGI(TAG, "Paired: the server approved this screen.");
+                return;
+            }
+        }
+        /* 250 ms steps keep the 2 s poll on time; parked (PIN pad, or a stopped pairing) it sleeps until something happens */
+        bool idle = pin_mode || p.state == PADDY_PAIR_DENIED || p.state == PADDY_PAIR_EXPIRED || p.state == PADDY_PAIR_ERROR;
+        xEventGroupWaitBits(ev, EV_TOKEN | EV_RESTART | EV_PAIRCTL, pdFALSE, pdFALSE, idle ? portMAX_DELAY : pdMS_TO_TICKS(250));
+    }
 }
 
 /* ---------- the connection task ---------- */
@@ -446,8 +534,7 @@ static void net_task(void *arg) {
             }
             if (!authed) {
                 ui_link(PADDY_LINK_401);
-                xEventGroupWaitBits(ev, EV_TOKEN | EV_RESTART, pdFALSE, pdFALSE, portMAX_DELAY);
-                xEventGroupClearBits(ev, EV_TOKEN);
+                sign_in_wait();
                 continue;
             }
             fails = 0;

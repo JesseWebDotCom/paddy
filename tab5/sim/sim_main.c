@@ -59,6 +59,8 @@ static void pref(const char *k, int v, void *u) { (void)u; printf("  pref %s=%d\
 static void setup(const char *a, const char *b, const char *c, void *u) { (void)u; (void)b; printf("  setup ssid=%s server=%s\n", a, c); }
 static void signout(void *u) { (void)u; printf("  sign out\n"); }
 static int64_t now(void *u) { (void)u; return NOW; }
+static void sound(int t, void *u) { (void)u; printf("  sound %d\n", t); }
+static void pair(int c, void *u) { (void)u; printf("  pairing command %d\n", c); }
 
 static const char *PRINTING =
     "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"printing\",\"job\":\"Benchy hull\",\"percent\":42,"
@@ -123,12 +125,46 @@ int main(int argc, char **argv) {
     lv_display_set_buffers(d, fb, NULL, (uint32_t)(W * H * 4), LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(d, flush);
     make_cam();
-    paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, NULL};
-    paddy_ui_prefs_t pf = {0, true, true};
+    paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, NULL};
+    paddy_ui_prefs_t pf = {0, true, true, 1};
     paddy_ui_init(&cb, &pf);
 
     shot("offline-server");
     paddy_ui_set_link(PADDY_LINK_401);
+    shot("pair-asking");
+    {
+        paddy_pair_t p;
+        const char *ok = "{\"id\":\"0123456789abcdef0123456789abcdef\",\"code\":\"4729\"}";
+        paddy_pair_start(&p);
+        paddy_pair_step(&p, 0);
+        paddy_pair_on_request(&p, 0, 200, ok, strlen(ok));
+        paddy_ui_set_pair(&p);
+        shot("pair-waiting");
+        const char *den = "{\"status\":\"denied\"}", *exp_ = "{\"status\":\"expired\"}";
+        paddy_pair_on_poll(&p, 200, den, strlen(den));
+        paddy_ui_set_pair(&p);
+        shot("pair-denied");
+        paddy_pair_start(&p);
+        paddy_pair_step(&p, 0);
+        paddy_pair_on_request(&p, 0, 200, ok, strlen(ok));
+        paddy_pair_on_poll(&p, 200, exp_, strlen(exp_));
+        paddy_ui_set_pair(&p);
+        shot("pair-expired");
+        paddy_pair_start(&p);
+        paddy_pair_step(&p, 0);
+        const char *many = "Too many screens are waiting. Try again in a few minutes.\n";
+        paddy_pair_on_request(&p, 0, 429, many, strlen(many));
+        paddy_ui_set_pair(&p);
+        shot("pair-error");
+        const char *tokj = "{\"status\":\"approved\",\"token\":\"f0e1d2c3b4a5968778695a4b3c2d1e0f\"}";
+        paddy_pair_start(&p);
+        paddy_pair_step(&p, 0);
+        paddy_pair_on_request(&p, 0, 200, ok, strlen(ok));
+        paddy_pair_on_poll(&p, 200, tokj, strlen(tokj));
+        paddy_ui_set_pair(&p);
+        shot("pair-approved");
+    }
+    paddy_ui_set_pin_mode(true);
     shot("pin");
     paddy_ui_set_login_error("That PIN is not right.");
     paddy_ui_set_link(PADDY_LINK_LIVE);
@@ -176,7 +212,7 @@ int main(int argc, char **argv) {
 
     /* light theme, animations off */
     pf.theme = 1;
-    paddy_ui_prefs_t light = {1, false, true};
+    paddy_ui_prefs_t light = {1, false, true, 0};
     paddy_ui_init(&cb, &light);
     paddy_ui_set_link(PADDY_LINK_LIVE);
     paddy_ui_set_camera(&camdsc);
@@ -184,9 +220,28 @@ int main(int argc, char **argv) {
     paddy_ui_goto("controls");
     shot("light-controls");
     with(edit(PRINTING, "\"online\":true", "\"online\":false,\"problem\":\"network\",\"lastSeen\":1699999500"), "home", "light-offline-printer");
+    {
+        paddy_ui_prefs_t lw = {1, false, true, 0};
+        paddy_ui_init(&cb, &lw);
+        paddy_ui_set_link(PADDY_LINK_401);
+        paddy_pair_t p;
+        const char *ok = "{\"id\":\"0123456789abcdef0123456789abcdef\",\"code\":\"0518\"}";
+        paddy_pair_start(&p);
+        paddy_pair_step(&p, 0);
+        paddy_pair_on_request(&p, 0, 200, ok, strlen(ok));
+        paddy_ui_set_pair(&p);
+        shot("light-pair-waiting-still");
+        paddy_ui_goto("display");
+    }
+    paddy_ui_prefs_t sx = {1, false, true, 2};
+    paddy_ui_init(&cb, &sx);
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    feed(PRINTING);
+    paddy_ui_goto("display");
+    shot("light-display-all-taps");
 
     /* first-boot setup */
-    paddy_ui_prefs_t dark = {0, true, true};
+    paddy_ui_prefs_t dark = {0, true, true, 1};
     paddy_ui_init(&cb, &dark);
     paddy_ui_set_found_server("192.0.2.10:8080");
     paddy_ui_show_setup("HomeWiFi", "", true);

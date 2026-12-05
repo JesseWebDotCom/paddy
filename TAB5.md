@@ -23,7 +23,7 @@ retry by itself with a short backoff (1 s, doubling to 30 s):
 | The server cannot be reached (no events, connect fails) | Paddy is offline | Reconnecting... |
 | The server answers with `problem: "code"` | Wrong access code | Update it on the Paddy server. |
 | The server answers `online: false` | Printer offline | Last seen N min ago (from `lastSeen`) |
-| The server answers 401 | Enter your PIN | (PIN pad, then sign in again) |
+| The server answers 401 | Pair this screen | The 4-digit code, then "Approve it on a signed-in screen. Settings, Signed-in screens." "Use PIN instead" opens the PIN pad ("Enter your PIN"). |
 
 Text rules: the headline is at least 64 px and the second line at least 40 px
 on the 1280x720 panel. One headline and one line. No paragraphs: the longer
@@ -37,7 +37,7 @@ the message without a reboot.
 - Same screens, spacing (88 px targets) and hold-to-stop as `web/app.js`.
 - First boot: ask for Wi-Fi and the server address once (or find the server with mDNS), then sign in by pairing: show the 4-digit code from `POST /api/pair/request`, poll `GET /api/pair/poll`, and store the token. Offer the PIN pad as a second way. No typing of the PIN is needed on the Tab5. Then start Paddy by itself.
 - Decode camera frames with the P4 hardware JPEG decoder.
-- A chime on print finished through the speaker (not built in the server or web app yet).
+- Four short tones through the speaker, the same as the web app (see "Sounds").
 
 ## Motion budget (required)
 
@@ -68,13 +68,15 @@ for the P4 here without problems, so there was no reason to fall back.
 Where the code lives:
 
 - `tab5/components/paddy_core`: plain C, no hardware. SSE parser, state JSON mapping, the offline-screen
-  choice, backoff (1 s doubling to 30 s), server address parsing, request bodies, the MJPEG splitter.
+  choice, backoff (1 s doubling to 30 s), server address parsing, request bodies, the MJPEG splitter,
+  the pairing state machine (idle, asking, waiting, approved, denied, expired, error) with its JSON
+  parsing, the tone table and synthesis, and the rules that pick a tone from a change in the printer or the link.
   Unit tests: `make -C tab5/tests`. Against the real server: `bash tab5/tests/live.sh`.
 - `tab5/components/paddy_ui`: every screen in LVGL (home, details, camera, controls, filaments,
-  settings, display, printer and network, PIN pad, first-boot setup, the four offline screens, confirm
-  sheets, hold-to-stop). The same file runs in `tab5/sim`, which draws each screen to a PNG on the Mac.
+  settings, display with Animations and Sounds, printer and network, the pairing screens, PIN pad,
+  first-boot setup, the four offline screens, confirm sheets, hold-to-stop). The same file runs in `tab5/sim`, which draws each screen to a PNG on the Mac.
 - `tab5/main`: Wi-Fi, mDNS discovery, sign-in, the event stream, commands, the camera task (hardware
-  decode into PSRAM), the chime, and settings in flash.
+  decode into PSRAM), sign-in by pairing (`net.c`), the four tones (`sound.c`), and settings in flash.
 - `tab5/build.sh`: builds the firmware and writes the browser installer files to `docs/firmware`.
 
 Contract check:
@@ -85,14 +87,17 @@ Contract check:
 | Retry with backoff 1 s to 30 s, remove the message without a reboot | Done and unit tested. |
 | Drop the camera stream while offline | Done in code, untested on the device. |
 | Token in flash, Bearer header, `X-Paddy` on POSTs | Done in code. Login, 401 and the event stream are checked against the real server on a computer. |
+| Sign in by pairing: code from `POST /api/pair/request`, poll every 2 s, token to flash, PIN pad as the second way | State machine and JSON parsing unit tested. The same machine drives a full approve, deny and collect-once round against the real server on a computer (`tests/live.sh`). The screens (code at 144 px, asking, denied, expired, error, approved, PIN pad) are drawn in the simulator. The Wi-Fi, HTTP and screen wiring in `net.c` is written and compiled, never run on a Tab5. |
 | First boot asks for Wi-Fi and the server once | Done in code, drawn in the simulator. Compile-time defaults exist (`idf.py menuconfig`, Paddy). |
 | Camera frames decoded by the P4 hardware decoder | Written, untested. The red and blue order and the speed are unknown until it runs on a Tab5. |
-| Chime on print finished | Written (synthesized two-note tone through the codec), untested. |
+| Four tones (Success, Warning, Error, Tap) with the table's notes, and the Sounds setting (Off, Alerts, All taps) in Settings, Display | Tone table, synthesis, the Off/Alerts/All taps rule and the trigger rules are unit tested on a computer. The speaker task (`sound.c`) is written and compiled, never heard. Loudness, clicks and tap delay are unknown until it runs on a Tab5. |
 | Static by default, small-area motion only, Animations switch, no full-screen fade or slide | Done in code. The switch turns every moving item static. |
 | At least 30 frames per second while an animation runs | Not measured. No frame rate is claimed. The animations may need to ship off. |
 
 Known gaps against `web/app.js`:
 
+- Pairing: if the server cannot be reached while a code is showing, the screen ends on "Could not pair" with a Try again button instead of retrying by itself. A Wi-Fi drop while waiting for approval is seen only as failed polls (five in a row end the wait).
+- The Success tone is now the table's two notes (659 Hz then 880 Hz). The first test build played 880 Hz and 1320 Hz.
 - No "Done at" clock time (the Tab5 does not know the time zone). It shows remaining time and layer.
 - Theme is Dark or Light, no Auto. Icons are LVGL symbols, not the web app's drawn icons.
 - Plain http only. An `https` server address is not supported.
@@ -115,5 +120,8 @@ and a fast fade out.
 
 Setting (Settings, Display): Off, Alerts (default), All taps. Alerts means
 Success, Warning and Error. The finished chime in `main/chime.c` is the
-Success tone today. Warning, Error and Tap are not built yet. Keep tones short:
-play the tone on its own task so a tap never blocks the screen.
+Success tone. Warning, Error and Tap are built too (`main/sound.c`, with the notes and
+synthesis in `paddy_core`): the tone plays on its own task, so a tap never blocks the screen. The
+loudness (`PADDY_CHIME_VOLUME`, Paddy menu in `idf.py menuconfig`) is a guess until it is heard on a
+Tab5. Each tone is rendered at 16 kHz with the 10 ms fade in and an exponential fade out over the
+rest of the note, as the web app does; Tap is a third as loud.
