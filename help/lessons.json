@@ -294,7 +294,7 @@
      "screen=home",
      "online=1"
     ],
-    "text": "Green fine. Blue busy. Orange look soon. Red act now.",
+    "text": "Green is ready. Orange is busy or heating. Blue is cooling. Red needs you.",
     "lesson": "signals",
     "card": 0,
     "retire": "finished"

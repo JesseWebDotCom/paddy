@@ -207,6 +207,13 @@
       "note": "Humidity is the AMS unit's 1 to 5 reading (5 is driest); ext is the external spool tray."
     },
     {
+      "id": "print-card-row",
+      "title": "Printer state dot (Ready, Busy, Paused), temperature pills on the idle picture, Skip / Pause / Stop row",
+      "routes": [],
+      "tab5": "built",
+      "note": "Job name opens the details. Page dots between camera and printer picture are not built: the printing page already shows the camera."
+    },
+    {
       "id": "light-button",
       "title": "Chamber light button on the home screen",
       "routes": [],

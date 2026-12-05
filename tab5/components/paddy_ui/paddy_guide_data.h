@@ -81,7 +81,7 @@ static const guide_stuck_t GUIDE_STUCK[] = {
 #define GUIDE_STUCK_N ((int)(sizeof GUIDE_STUCK / sizeof GUIDE_STUCK[0]))
 static const guide_tip_t GUIDE_TIPS[] = {
     {"walkaway", GC_26, "You can walk away. A tone and your phone say when it is done.", "printing", 4, "finished"},
-    {"colors", GC_27, "Green fine. Blue busy. Orange look soon. Red act now.", "signals", 0, "finished"},
+    {"colors", GC_27, "Green is ready. Orange is busy or heating. Blue is cooling. Red needs you.", "signals", 0, "finished"},
 };
 #define GUIDE_TIP_N ((int)(sizeof GUIDE_TIPS / sizeof GUIDE_TIPS[0]))
 static const char GUIDE_WHAT[] = "Ready means the printer is on, connected and waiting for you.";

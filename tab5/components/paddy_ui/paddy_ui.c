@@ -521,8 +521,23 @@ static void help_btn(lv_obj_t *p, int x, int y) {
     lv_obj_set_style_text_color(lv_obj_get_child(b, 0), P.acc, 0);
 }
 
+/* The printer's own state in a colored dot: Ready green, Busy orange, Paused amber, Failed or Offline red. */
+static void home_status(lv_obj_t *p, int x, int y) {
+    const char *w = "Busy";
+    lv_color_t c = P.heat;
+    if (!online_ok()) { w = "Offline"; c = P.err; }
+    else switch (G.v.mode) {
+    case PADDY_MODE_IDLE: case PADDY_MODE_DONE: w = G.v.mode == PADDY_MODE_DONE ? "Done" : "Ready"; c = P.ok; break;
+    case PADDY_MODE_PAUSED: case PADDY_MODE_LOWFIL: case PADDY_MODE_RUNOUT: w = "Paused"; c = P.warn; break;
+    case PADDY_MODE_FAILED: w = "Failed"; c = P.err; break;
+    default: break;
+    }
+    dot(p, x, y + 8, 18, c);
+    lab(p, w, 32, P.text, x + 32, y, 0, LV_TEXT_ALIGN_LEFT);
+}
+
 static void top_home(lv_obj_t *p) {
-    status_dot(p, PADX, 24 + 22, 32);
+    home_status(p, PADX, 24 + 22);
     if (G.st.name[0]) lab(p, G.st.name, 30, P.dim, PADX + 176, 24 + 24, 330, LV_TEXT_ALIGN_LEFT);
     if (G.view) view_tag(p, 556, 24 + 21, 140);
     if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
@@ -695,6 +710,16 @@ static void tile(lv_obj_t *p, int x, int y, int w, int kind, int bkind, int now,
     temp_arrow(p, x + w - 64, y + 40, now, target);
 }
 
+/* a small pill on the printer picture: the live number in its heat color, with the arrow while it heats or cools */
+static void art_pill(lv_obj_t *p, int x, int y, int bkind, int now, int target) {
+    lv_obj_t *b = box(p, x, y, 106, 46, P.card, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_border_width(b, 2, 0);
+    lv_obj_set_style_border_color(b, P.line, 0);
+    bound(lab(b, "0", 28, temp_color(now, target), 12, 7, 66, LV_TEXT_ALIGN_LEFT), bkind, 0);
+    int a = paddy_temp_arrow(now, target);
+    if (a) lab(b, a > 0 ? LV_SYMBOL_UP : LV_SYMBOL_DOWN, 28, temp_color(now, target), 76, 7, 0, LV_TEXT_ALIGN_LEFT);
+}
+
 static void tiles(lv_obj_t *p, int y) {
     int n = G.st.caps_chamber ? 3 : 2;
     int w = (1192 - 20 * (n - 1)) / n;
@@ -786,6 +811,8 @@ static void build_home(lv_obj_t *r) {
         guide_filament(fil, sizeof fil);
         help_sync();
         printer_art(r, PADX + 10, midy + 20, 240);
+        art_pill(r, PADX + 142, midy + 56, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target); /* nozzle, over the toolhead */
+        art_pill(r, PADX + 142, midy + 186, B_TILE_B, G.v.bed_now, G.v.bed_target);   /* bed, over the plate */
         int wy = paddy_guide_ui_idle(r, &gf, midy, fil);
         bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
         bound(lab(r, "", 26, P.dim, 304, wy, 900, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
@@ -804,10 +831,10 @@ static void build_home(lv_obj_t *r) {
         ring(r, PADX, midy, P.acc);
         for (int i = 0; i < 4; i++) {
             int st = i < G.v.stage ? 2 : i == G.v.stage ? 1 : 0;
-            spinner_step(r, 364, midy + 18 + i * 62, st);
-            lab(r, steps[i], 30, st ? P.text : P.dim, 364 + 42 + 18, midy + 18 + i * 62 + 5, 416, LV_TEXT_ALIGN_LEFT);
+            spinner_step(r, 364, midy + 6 + i * 52, st);
+            lab(r, steps[i], 30, st ? P.text : P.dim, 364 + 42 + 18, midy + 6 + i * 52 + 5, 416, LV_TEXT_ALIGN_LEFT);
         }
-        fil_chip(r, 364, midy + 252, 46, 856 - 8 - 364);
+        fil_chip(r, 364, midy + 224, 46, 856 - 8 - 364);
     } else {
         ring(r, PADX, midy, paused ? P.warn : P.acc);
         lab(r, G.st.job[0] ? G.st.job : "Print", 56, P.text, 364, midy - 4, 470, LV_TEXT_ALIGN_LEFT);
@@ -830,14 +857,20 @@ static void build_home(lv_obj_t *r) {
         if (!paddy_guide_ui_bar(r, midy + 252 + 20 + 6, &gf)) tiles(r, midy + 252 + 12);
     }
     int y = 524;
-    int total = 1192 - 28 * 3;
-    int wp = total * 13 / 33, ws = total * 10 / 33;
-    if (!heat) {
-        if (paused) cbtn(r, PADX, y, wp, 96, LV_SYMBOL_PLAY "  Resume", 34, K_PRI, A_RESUME, 0, 0);
-        else cbtn(r, PADX, y, wp, 96, LV_SYMBOL_PAUSE "  Pause", 34, K_PRI, A_ASK, C_PAUSE, 0);
+    if (!heat) { /* Skip, Pause or Resume, Stop: one row. The job name opens the details. */
+        int w3 = (1192 - 28 * 2) / 3;
+        btn(r, PADX, y, w3, 96, LV_SYMBOL_NEXT "  Skip", 34, K_NORM, A_GO, S_OBJECTS, 0);
+        if (paused) cbtn(r, PADX + w3 + 28, y, w3, 96, LV_SYMBOL_PLAY "  Resume", 34, K_PRI, A_RESUME, 0, 0);
+        else cbtn(r, PADX + w3 + 28, y, w3, 96, LV_SYMBOL_PAUSE "  Pause", 34, K_PRI, A_ASK, C_PAUSE, 0);
+        cbtn(r, PADX + 2 * (w3 + 28), y, w3, 96, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
+        lv_obj_t *dt = btn(r, 364, midy - 8, 470, 66, NULL, 0, K_ICON, A_GO, S_DETAILS, 0);
+        lv_obj_set_style_bg_opa(dt, LV_OPA_TRANSP, 0);
+        lab(r, LV_SYMBOL_RIGHT, 34, P.dim, 364 + 470 - 44, midy + 12, 0, LV_TEXT_ALIGN_LEFT);
+    } else {
+        int w2 = (1192 - 28) / 2;
+        cbtn(r, PADX, y, w2, 96, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
+        btn(r, PADX + w2 + 28, y, w2, 96, "Details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
     }
-    cbtn(r, PADX + wp + 28, y, ws, 96, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
-    btn(r, PADX + wp + ws + 28 * 3, y, ws, 96, "Details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
     tabbar(r, S_HOME);
 }
 
