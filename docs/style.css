@@ -21,3 +21,4 @@ figure{margin:1.2em 0}figcaption{font-size:15px;color:var(--dim);margin-top:6px}
 footer{border-top:1px solid var(--line);padding:20px;font-size:14px;color:var(--dim);text-align:center}
 .row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}.row figure{flex:1 1 220px;margin:0}
 ol li,ul li{margin:.3em 0}
+.btn{font:inherit;font-weight:600;background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer}
