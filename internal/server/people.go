@@ -33,12 +33,13 @@ func writeJSON(w http.ResponseWriter, v any) {
 }
 
 type peopleReq struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	PIN    string `json:"pin"`
-	Type   string `json:"type"`
-	Target string `json:"target"`
-	Always bool   `json:"always"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	PIN        string `json:"pin"`
+	Type       string `json:"type"`
+	Target     string `json:"target"`
+	Always     bool   `json:"always"`
+	Milestones bool   `json:"milestones"`
 }
 
 func readReq(w http.ResponseWriter, r *http.Request) (peopleReq, bool) {
@@ -111,7 +112,7 @@ func (s *Server) peopleSubscribe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	p, err := s.People.Subscribe(q.ID, q.PIN, q.Always)
+	p, err := s.People.Subscribe(q.ID, q.PIN, q.Always, q.Milestones)
 	if err != nil {
 		fail(w, err)
 		return

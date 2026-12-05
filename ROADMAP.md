@@ -29,19 +29,37 @@ These needed only the MQTT connection and storage on the server. They pass tests
 - **Alert prompt and people.** After a print starts, every screen asks "Want alerts?". People have a name and their own PIN, and reach you by ntfy or a web address. Settings, Alert people has Test, Add way and Remove.
 - **Small animations.** Confetti burst on a finished print, a wobbling selected spool, a shaking error icon, a beating low-filament badge, a spinner on the current preparing step, and buttons that press in.
 
+## Built in batch 3 (2026-12-05)
+
+Tested with unit tests and the demo printer, not a real printer.
+
+- **Milestone alerts.** First layer done and nearly done, opt-in per person. **Plate cooled**: an alert and an on-screen estimate of when it is safe to take off.
+- **View-only screens.** A second PIN, a per-screen switch, and approving a new screen as view only. The server refuses control calls from them.
+- **Activity log.** Who paused, stopped or changed what, by screen name.
+- **Photos.** A camera photo when a print finishes, fails or runs out, saved on the server (the last 60).
+- **Learned finish times.** "Done at" is corrected by how long your own prints really take compared with the printer's estimate, after 3 prints.
+- **Stale-data note, clean-screen mode, API page.**
+
+## Not built, and why
+
+- **Start a print, library, queue, scheduling, AMS mapping, plate thumbnails, finish-by scheduling.** Needs FTPS file transfer and the printer's print-start command. I can't check either without a printer, and a wrong command can waste a print or hurt the machine. Do this with a real P1S in hand.
+- **Skip objects with a plate view, live 3D progress, filament grams and cost.** Needs reading `.3mf` and G-code files, which needs the file transfer above.
+- **Electricity cost.** Needs a power-monitoring smart plug.
+- **Timelapse.** Needs a video encoder. Paddy has no dependencies today.
+- **Multiple printers.** The server, state and screens assume one printer. A real change, best done on its own.
+- **Spoolman and a filament inventory.** Needs a decision about whether to build an inventory or connect to Spoolman.
+- **Home Assistant discovery.** Needs Paddy to connect to Home Assistant's own message broker. The API page shows a REST sensor instead, and the webhook alerts work with automations.
+- **Web push alerts and a QR code for the ntfy topic.** Need https and a real phone to test.
+- **AI failure detection.** Heavy, and a privacy decision to make first.
+- **Voice assistant, NFC badges.** Out of scope.
+
+## Still to port to the Tab5
+
+Everything built since firmware 0.2.0. See `TAB5.md`.
+
 ## Next (needs a little more)
 
 - **Web push alerts.** Phone alerts with no extra app, using the PWA. Needs https, a push key, and testing on a real phone. The alert prompt, people and PINs already exist; this adds a third way to reach someone. A QR code for the ntfy topic would help too.
-- **Milestone alerts.** First layer done, nearly done, a chosen layer.
-- **Ready-to-remove countdown.** Estimate bed cool-down from live bed temperature.
-- **View-only screens and idle re-lock** (a second, read-only role).
-- **Command audit log.** Who paused or stopped, and when.
-- **Stale-data indicator** and cached last status.
-- **Screen cleaning mode** (touch off for 30 seconds).
-- **Home Assistant** (MQTT discovery) and a documented REST API.
-- **Snapshot on finish or failure,** saved on the server.
-- **Spoolman and filament inventory** with low-filament warnings.
-- **Multiple printers** on one server.
 
 ## Later (needs file transfer, a big build, or both)
 

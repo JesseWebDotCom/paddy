@@ -179,3 +179,66 @@ func TestLockoutIsPerClientBehindALocalProxy(t *testing.T) {
 		t.Fatalf("spoofed header must not reset the lockout, got %d", c)
 	}
 }
+
+func TestViewOnlyPINCanLookButNotControl(t *testing.T) {
+	a, h := newAuth(t)
+	if err := a.SetViewPIN("123456"); err == nil {
+		t.Fatal("view PIN equal to the main PIN accepted")
+	}
+	if err := a.SetViewPIN("98x"); err == nil {
+		t.Fatal("bad view PIN accepted")
+	}
+	if err := a.SetViewPIN("987654"); err != nil {
+		t.Fatal(err)
+	}
+	v := login(h, "987654")
+	if v.Code != 200 {
+		t.Fatalf("view login: %d", v.Code)
+	}
+	ck := map[string]string{"Cookie": "paddy=" + v.Result().Cookies()[0].Value, "X-Paddy": "1"}
+	if c := do(h, "GET", "/api/state", "", ck).Code; c != 200 {
+		t.Fatalf("a view screen should see the state: %d", c)
+	}
+	if c := do(h, "POST", "/api/cmd", "{}", ck).Code; c != 403 {
+		t.Fatalf("a view screen controlled the printer: %d", c)
+	}
+	full := login(h, "123456").Result().Cookies()[0].Value
+	if c := do(h, "POST", "/api/cmd", "{}", map[string]string{"Cookie": "paddy=" + full, "X-Paddy": "1"}).Code; c != 204 {
+		t.Fatalf("full control refused: %d", c)
+	}
+}
+
+func TestOwnerCanChangeAScreensRole(t *testing.T) {
+	a, h := newAuth(t)
+	mux := http.NewServeMux()
+	mux.Handle("/api/", h)
+	mux.Handle("/api/devices/role", a.Protect(http.HandlerFunc(a.SetRole)))
+	owner := login(mux, "123456").Result().Cookies()[0].Value
+	other := login(mux, "123456").Result().Cookies()[0].Value
+	oh := map[string]string{"Cookie": "paddy=" + owner, "X-Paddy": "1"}
+	var list []map[string]any
+	json.Unmarshal(do(mux, "GET", "/api/devices", "", oh).Body.Bytes(), &list)
+	var otherID string
+	for _, d := range list {
+		if d["current"] != true {
+			otherID = d["id"].(string)
+		}
+	}
+	if c := do(mux, "POST", "/api/devices/role", `{"id":"`+otherID+`","role":"view"}`, oh).Code; c != 204 {
+		t.Fatalf("set role: %d", c)
+	}
+	if c := do(mux, "POST", "/api/cmd", "{}", map[string]string{"Cookie": "paddy=" + other, "X-Paddy": "1"}).Code; c != 403 {
+		t.Fatalf("demoted screen still controls: %d", c)
+	}
+	// a view-only screen cannot promote itself
+	var self string
+	json.Unmarshal(do(mux, "GET", "/api/devices", "", map[string]string{"Cookie": "paddy=" + other}).Body.Bytes(), &list)
+	for _, d := range list {
+		if d["current"] == true {
+			self = d["id"].(string)
+		}
+	}
+	if c := do(mux, "POST", "/api/devices/role", `{"id":"`+self+`","role":"control"}`, map[string]string{"Cookie": "paddy=" + other, "X-Paddy": "1"}).Code; c != 403 {
+		t.Fatalf("a view screen promoted itself: %d", c)
+	}
+}

@@ -29,6 +29,7 @@ type Device struct {
 	Name     string    `json:"name"`
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"lastSeen"`
+	Role     string    `json:"role"` // "control" or "view"
 	hash     string
 }
 
@@ -37,6 +38,7 @@ type stored struct {
 	Name     string    `json:"name"`
 	Created  time.Time `json:"created"`
 	LastSeen time.Time `json:"lastSeen"`
+	Role     string    `json:"role"`
 }
 
 type fail struct {
@@ -45,9 +47,10 @@ type fail struct {
 }
 
 type Auth struct {
-	dir  string
-	pin  string
-	open bool // no sign-in at all (explicit opt-out)
+	dir     string
+	pin     string
+	viewPIN string // optional second PIN: screens that use it can look but not control
+	open    bool   // no sign-in at all (explicit opt-out)
 
 	mu      sync.Mutex
 	devices map[string]*Device  // by token hash
@@ -86,7 +89,7 @@ func New(dir, pin string, open bool) (a *Auth, generated string, err error) {
 		var list []stored
 		if json.Unmarshal(b, &list) == nil {
 			for _, s := range list {
-				a.devices[s.Hash] = &Device{ID: s.Hash[:8], Name: s.Name, Created: s.Created, LastSeen: s.LastSeen, hash: s.Hash}
+				a.devices[s.Hash] = &Device{ID: s.Hash[:8], Name: s.Name, Created: s.Created, LastSeen: s.LastSeen, Role: roleOr(s.Role), hash: s.Hash}
 			}
 		}
 	}
@@ -108,7 +111,7 @@ func hashOf(token string) string { h := sha256.Sum256([]byte(token)); return hex
 func (a *Auth) save() { // caller holds a.mu
 	var list []stored
 	for _, d := range a.devices {
-		list = append(list, stored{d.hash, d.Name, d.Created, d.LastSeen})
+		list = append(list, stored{d.hash, d.Name, d.Created, d.LastSeen, d.Role})
 	}
 	b, _ := json.Marshal(list)
 	tmp := filepath.Join(a.dir, "devices.json.tmp")
@@ -177,8 +180,13 @@ func (a *Auth) Protect(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if !a.open && a.device(r) == nil {
+		d := a.device(r)
+		if !a.open && d == nil {
 			http.Error(w, "Sign in with your PIN.", http.StatusUnauthorized)
+			return
+		}
+		if d != nil && d.Role == "view" && r.Method != http.MethodGet && r.Method != http.MethodHead && !viewMay[r.URL.Path] {
+			http.Error(w, "This screen is view only. Use the full PIN to control the printer.", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -216,7 +224,11 @@ func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Too many wrong PINs. Wait "+d.Round(time.Second).String()+" and try again.", http.StatusTooManyRequests)
 		return
 	}
+	role := "control"
 	ok := subtle.ConstantTimeCompare([]byte(q.PIN), []byte(a.pin)) == 1
+	if !ok && a.viewPIN != "" && subtle.ConstantTimeCompare([]byte(q.PIN), []byte(a.viewPIN)) == 1 {
+		ok, role = true, "view"
+	}
 	if !ok {
 		f := a.fails[ip]
 		if f == nil {
@@ -237,7 +249,7 @@ func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delete(a.fails, ip)
-	tok := a.issue(q.Name) // caller holds a.mu; issue saves and unlocks nothing
+	tok := a.issue(q.Name, role) // caller holds a.mu
 	a.mu.Unlock()
 	setCookie(w, r, tok)
 	w.Header().Set("Content-Type", "application/json")
@@ -245,7 +257,7 @@ func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 // issue makes a device and returns its token. The caller holds a.mu.
-func (a *Auth) issue(name string) string {
+func (a *Auth) issue(name, role string) string {
 	raw := make([]byte, 32)
 	rand.Read(raw)
 	tok := hex.EncodeToString(raw)
@@ -254,7 +266,7 @@ func (a *Auth) issue(name string) string {
 		name = "Screen"
 	}
 	h := hashOf(tok)
-	a.devices[h] = &Device{ID: h[:8], Name: name, Created: a.Now(), LastSeen: a.Now(), hash: h}
+	a.devices[h] = &Device{ID: h[:8], Name: name, Created: a.Now(), LastSeen: a.Now(), Role: roleOr(role), hash: h}
 	a.save()
 	return tok
 }
@@ -270,7 +282,11 @@ func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 func (a *Auth) Session(w http.ResponseWriter, r *http.Request) {
 	d := a.device(r)
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"authed": a.open || d != nil, "open": a.open})
+	role := "control"
+	if d != nil {
+		role = d.Role
+	}
+	json.NewEncoder(w).Encode(map[string]any{"authed": a.open || d != nil, "open": a.open, "role": role})
 }
 
 // Logout removes this device.
@@ -326,4 +342,61 @@ func (a *Auth) DeviceCount() int {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return len(a.devices)
+}
+
+func roleOr(r string) string {
+	if r == "view" {
+		return "view"
+	}
+	return "control"
+}
+
+// What a view-only screen may still change: its own alerts and its own sign-out.
+var viewMay = map[string]bool{
+	"/api/logout": true, "/api/people/subscribe": true, "/api/people/create": true,
+	"/api/people/test": true, "/api/alerts/dismiss": true,
+}
+
+// SetViewPIN turns on a second PIN that signs screens in as view only.
+func (a *Auth) SetViewPIN(p string) error {
+	if p == "" {
+		return nil
+	}
+	if !digits.MatchString(p) {
+		return errors.New("the view-only PIN must be 6 to 12 digits")
+	}
+	if p == a.pin {
+		return errors.New("the view-only PIN must be different from the main PIN")
+	}
+	a.viewPIN = p
+	return nil
+}
+
+// Who is the name of the signed-in screen making this request.
+func (a *Auth) Who(r *http.Request) string {
+	if d := a.device(r); d != nil {
+		return d.Name
+	}
+	return ""
+}
+
+// SetRole changes a screen's role (POST {"id","role"}), for full-control screens only.
+func (a *Auth) SetRole(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	var q struct{ ID, Role string }
+	json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&q)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, d := range a.devices {
+		if d.ID == q.ID {
+			d.Role = roleOr(q.Role)
+			a.save()
+			w.WriteHeader(204)
+			return
+		}
+	}
+	http.Error(w, "That screen is already gone.", 404)
 }

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/audit"
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/demo"
@@ -27,6 +28,7 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/notify"
 	"github.com/JesseWebDotCom/paddy/internal/people"
 	"github.com/JesseWebDotCom/paddy/internal/server"
+	"github.com/JesseWebDotCom/paddy/internal/snap"
 	"github.com/JesseWebDotCom/paddy/internal/tlsgen"
 	"github.com/JesseWebDotCom/paddy/internal/version"
 )
@@ -59,6 +61,7 @@ func main() {
 	ntfy := flag.String("ntfy", env("PADDY_NTFY_URL", ""), "send alerts (done, failed, runout, low filament, offline) to this ntfy topic URL")
 	webhook := flag.String("webhook", env("PADDY_WEBHOOK_URL", ""), "send the same alerts as JSON to this URL")
 	ntfyBase := flag.String("ntfy-server", env("PADDY_NTFY_SERVER", "https://ntfy.sh"), "ntfy server for people who choose the ntfy alert method (run your own to keep alerts private)")
+	viewPIN := flag.String("view-pin", env("PADDY_VIEW_PIN", ""), "optional second PIN (6 to 12 digits): screens that use it can look but not control")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
@@ -89,12 +92,21 @@ func main() {
 	}
 	nt := notify.New(*ntfy, *webhook, store.Snapshot().Name)
 	nt.Extra = pp.Targets
+	alog, aerr := audit.Open(*data)
+	sn, serr := snap.Open(*data)
+	if aerr != nil || serr != nil {
+		log.Fatalf("Could not open the data folder %s: %v %v", *data, aerr, serr)
+	}
 	var srv *server.Server
 	// changed runs whenever the printer's state changes: it records history,
 	// sends alerts and wakes the open screens.
 	changed := func() {
+		hist.Tick(store.Snapshot())
 		for _, e := range det.Observe(store.Snapshot()) {
 			hist.Handle(e)
+			if srv != nil && (e.Type == events.Done || e.Type == events.Failed || e.Type == events.Runout) {
+				go srv.Capture(string(e.Type), e.Job) // a photo of how it ended
+			}
 			nt.Handle(e)
 			if e.Type == events.Started && !e.Resumed {
 				pp.NewPrint() // a new print: nobody has asked for alerts yet
@@ -158,7 +170,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("Sign-in setup failed: %v", err)
 	}
-	if fresh != "" {
+	if err := a.SetViewPIN(*viewPIN); err != nil {
+		log.Fatalf("Sign-in setup failed: %v", err)
 	}
 	if *noAuth {
 		log.Print("WARNING: sign-in is off. Anyone on this network can pause or stop your printer.")
@@ -185,6 +198,7 @@ func main() {
 	srv.History = hist
 	srv.People = pp
 	srv.Alerts = nt
+	srv.Audit, srv.Snap = alog, sn
 	_, port, _ := net.SplitHostPort(*listen)
 	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now()}
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler()}

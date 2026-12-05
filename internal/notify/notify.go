@@ -24,7 +24,7 @@ type Notifier struct {
 	Printer             string
 	OfflineAfter        time.Duration // how long offline before alerting
 	Client              *http.Client
-	Extra               func() []Target // people's own alert methods, asked at send time
+	Extra               func(t events.Type) []Target // people's own alert methods, asked at send time
 
 	mu      sync.Mutex
 	offline *time.Timer
@@ -56,6 +56,12 @@ func describe(e events.Event) (msg, bool) {
 		return msg{"Filament is running low.", "warning", "default"}, true
 	case events.Offline:
 		return msg{"The printer is offline.", "electric_plug", "default"}, true
+	case events.FirstLayer:
+		return msg{"The first layer of " + job + " is done. A good moment to check it.", "eyes", "low"}, true
+	case events.Nearly:
+		return msg{job + " is almost done.", "hourglass", "low"}, true
+	case events.Cooled:
+		return msg{"The plate is cool. You can take " + job + " off.", "snowflake", "default"}, true
 	}
 	return msg{}, false
 }
@@ -75,17 +81,17 @@ func (n *Notifier) Handle(e events.Event) {
 		if n.offline != nil {
 			n.offline.Stop()
 		}
-		t := n.targets()
+		t := n.targets(e.Type)
 		n.offline = time.AfterFunc(n.OfflineAfter, func() { n.send(e, t) })
 		n.mu.Unlock()
 		return
 	}
 	n.mu.Unlock()
-	t := n.targets() // chosen now, so a print that just ended still reaches who asked
+	t := n.targets(e.Type) // chosen now, so a print that just ended still reaches who asked
 	go n.send(e, t)
 }
 
-func (n *Notifier) targets() []Target {
+func (n *Notifier) targets(typ events.Type) []Target {
 	var t []Target
 	if n.NtfyURL != "" {
 		t = append(t, Target{"ntfy", n.NtfyURL})
@@ -94,7 +100,7 @@ func (n *Notifier) targets() []Target {
 		t = append(t, Target{"webhook", n.WebhookURL})
 	}
 	if n.Extra != nil {
-		t = append(t, n.Extra()...)
+		t = append(t, n.Extra(typ)...)
 	}
 	return t
 }

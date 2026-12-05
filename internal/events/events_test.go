@@ -91,3 +91,60 @@ func TestOfflineOnlineAndRestartMidPrint(t *testing.T) {
 		t.Fatalf("online: %v", got)
 	}
 }
+
+func TestMilestonesAndCooling(t *testing.T) {
+	d := New()
+	d.Observe(st("idle"))
+	d.Observe(st("printing"))
+	p := st("printing")
+	p.Layer = 1
+	if got := d.Observe(p); len(got) != 0 {
+		t.Fatalf("layer 1: %v", got)
+	}
+	p.Layer = 2
+	if got := types(d.Observe(p)); !eq(got, []Type{FirstLayer}) {
+		t.Fatalf("first layer: %v", got)
+	}
+	if got := d.Observe(p); len(got) != 0 {
+		t.Fatalf("first layer repeated: %v", got)
+	}
+	p.Percent = 96
+	if got := types(d.Observe(p)); !eq(got, []Type{Nearly}) {
+		t.Fatalf("nearly: %v", got)
+	}
+	if got := d.Observe(p); len(got) != 0 {
+		t.Fatalf("nearly repeated: %v", got)
+	}
+	done := st("done")
+	done.Bed.Now = 60
+	if got := types(d.Observe(done)); !eq(got, []Type{Done}) {
+		t.Fatalf("done: %v", got)
+	}
+	done.Bed.Now = 40
+	if got := d.Observe(done); len(got) != 0 {
+		t.Fatalf("too warm to remove: %v", got)
+	}
+	done.Bed.Now = 34
+	if got := types(d.Observe(done)); !eq(got, []Type{Cooled}) {
+		t.Fatalf("cooled: %v", got)
+	}
+	done.Bed.Now = 30
+	if got := d.Observe(done); len(got) != 0 {
+		t.Fatalf("cooled repeated: %v", got)
+	}
+}
+
+func TestNearlyByMinutesNeedsHalfDone(t *testing.T) {
+	d := New()
+	d.Observe(st("idle"))
+	d.Observe(st("printing"))
+	p := st("printing")
+	p.Percent, p.Minutes = 20, 4 // a very short print: not "nearly" at 20 percent
+	if got := d.Observe(p); len(got) != 0 {
+		t.Fatalf("%v", got)
+	}
+	p.Percent = 60
+	if got := types(d.Observe(p)); !eq(got, []Type{Nearly}) {
+		t.Fatalf("%v", got)
+	}
+}

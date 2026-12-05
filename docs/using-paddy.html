@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Using Paddy | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html">Alerts</a><a href="security.html">Security</a><a href="using-paddy.html" aria-current=page>Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html">Alerts</a><a href="api.html">API</a><a href="security.html">Security</a><a href="using-paddy.html" aria-current=page>Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>Using Paddy</h1>
 <p class="lead">Every screen has big buttons, and the dangerous ones ask before they act.</p>
 <figure><img src="img/home.jpg" alt="Home screen during a print"><figcaption>Home during a print. Tap the camera picture for a full-screen view.</figcaption></figure>
@@ -23,6 +23,12 @@
 <figure><img src="img/filaments.jpg" alt="Filaments screen showing four AMS slots with colors and percent left"><figcaption>Each slot shows its color, type and how much is left. Low spools get a badge.</figcaption></figure>
 <h2>Printer messages in plain words</h2>
 <p>When the printer reports a problem, Paddy shows Bambu Lab's own message in plain English with the code underneath, so you can search for it. A runout or a stop shows as a full-screen card with Resume and Cancel. Smaller notices, such as an AMS fan being blocked, show as a yellow <b>notice</b> button at the top of the Home screen. Tap it to read them all.</p>
+<h2>Plate cooling and finish times</h2>
+<p>When a print ends, the screen says how long until the plate is cool enough to take it off, and tells you when it is. Paddy learns from your last prints how much longer than the printer's estimate they usually take, and uses that for "Done at" once it has seen 3 prints. If the printer has not reported for more than 45 seconds during a print, the top of the Home screen says how long ago it last did.</p>
+<h2>Activity and photos</h2>
+<p><b>Settings, Activity</b> lists who paused, stopped or changed something, by the name of the screen they used. <b>Photos</b> shows a picture the camera took when a print finished, failed or ran out of filament (on printers whose camera Paddy supports). It keeps the last 60.</p>
+<h2>Clean screen</h2>
+<p><b>Settings, Clean screen</b> turns touch off for 30 seconds so you can wipe the display without pressing anything.</p>
 <h2>Move and extrude</h2>
 <p>Open <b>Settings, Move & extrude</b> (or tap <b>Move</b> on the Home screen when idle). Pick a step of 1, 10 or 50 mm, then tap an arrow. The center button homes all axes. <b>Extrude</b> and <b>Retract</b> move filament by the same step. Moving is only allowed when the printer is idle, and the nozzle must be at least 170 degrees to extrude. Moving down toward the bed and homing both ask first.</p>
 <h2>History and maintenance</h2>

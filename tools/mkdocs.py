@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'docs')
 SITE = 'Paddy'
 NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Connect your printer'),
        ('server', '1. Set up the server'), ('clients', '2. Set up a screen'), ('tab5-install', 'Tab5 install'), ('remote-access', 'Away from home'),
-       ('alerts', 'Alerts'), ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
+       ('alerts', 'Alerts'), ('api', 'API'), ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
 
 CSS = """
 :root{--bg:#f4f6f9;--fg:#0f1218;--dim:#566070;--card:#e8ecf1;--card2:#dce1e8;--line:#cfd5de;--acc:#1a6dff;--code:#e8ecf1;--glow:#1a6dff;--gm:12%}
@@ -178,6 +178,7 @@ docker run -d --name paddy --restart unless-stopped --network host \\
 <tr><td><code>PADDY_PRINTER_IP</code></td><td><code>--printer</code></td><td>The printer's address.</td></tr>
 <tr><td><code>PADDY_SERIAL</code></td><td><code>--serial</code></td><td>The printer's serial number.</td></tr>
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
+<tr><td><code>PADDY_VIEW_PIN</code></td><td><code>--view-pin</code></td><td>A second PIN for view-only screens. See <a href="security.html">Security</a>.</td></tr>
 <tr><td><code>PADDY_NTFY_URL</code></td><td><code>--ntfy</code></td><td>One shared <a href="https://ntfy.sh">ntfy</a> topic that gets every alert. See <a href="alerts.html">Alerts</a>.</td></tr>
 <tr><td><code>PADDY_NTFY_SERVER</code></td><td><code>--ntfy-server</code></td><td>The ntfy server new people get a topic on. Default <code>https://ntfy.sh</code>. Run your own to keep alerts private.</td></tr>
 <tr><td><code>PADDY_WEBHOOK_URL</code></td><td><code>--webhook</code></td><td>Send the same alerts as JSON to this URL.</td></tr>
@@ -323,6 +324,7 @@ P['alerts'] = ('Alerts', """
 <li>Type your own PIN (4 to 8 digits). This is not the Paddy sign-in PIN. It just stops someone else from changing your alerts.</li>
 <li>Done. You get alerts for this print. Tap <b>Alert me for every print</b> if you want them every time.</li>
 </ol>
+<p>The Alert me screen also has <b>Also first layer and almost done</b>. That adds two extra alerts: the first layer is finished (a good moment to check it), and the print is nearly complete. Everyone who is alerted also hears when the plate is cool.</p>
 <p>The first person to answer closes the question on every screen. Tap <b>No thanks</b> to stop being asked about that print.</p>
 <h2>Add yourself the first time</h2>
 <p>Tap <b>Someone new</b>, type a name and a PIN, and choose how to be reached:</p>
@@ -356,6 +358,53 @@ P['alerts'] = ('Alerts', """
 <p>Phone alerts without any extra app (web push) are planned. They need https and are not built yet.</p>
 """)
 
+P['api'] = ('API', """
+<h1>API</h1>
+<p class="lead">Everything the screens do goes through a small web API. You can use it from a script, Home Assistant or your own app.</p>
+<p>The API is not tested against Home Assistant or any other tool here. The examples show the shape of each call.</p>
+<h2>Sign in</h2>
+<pre><code>curl -s -XPOST http://paddy.local:8080/api/login \\
+  -H 'X-Paddy: 1' -d '{"pin":"12345678","name":"My script"}'</code></pre>
+<p>The answer holds a <code>token</code>. Send it on every call as <code>Authorization: Bearer &lt;token&gt;</code>. A token lasts a year and can be removed in <b>Settings, Signed-in screens</b>. Every call that changes something also needs the header <code>X-Paddy: 1</code>.</p>
+<p>Use the view-only PIN (see <a href="security.html">Security</a>) to get a token that can read but not control.</p>
+<h2>Read</h2>
+<table><tr><th>Call</th><th>What it returns</th></tr>
+<tr><td><code>GET /healthz</code></td><td>No sign-in. <code>{"ok":"true","version":"...","printer":"online"}</code></td></tr>
+<tr><td><code>GET /api/state</code></td><td>The printer's status: phase, job, percent, minutes left, layers, temperatures, fans, speed, light, AMS trays, error text and code, notices, what the model can do.</td></tr>
+<tr><td><code>GET /api/events</code></td><td>The same state as a live stream (server-sent events), one message per change.</td></tr>
+<tr><td><code>GET /api/camera</code></td><td>The camera as an MJPEG stream (P1 and A1).</td></tr>
+<tr><td><code>GET /api/history</code></td><td>Recent prints, totals, maintenance counters, and how much longer prints really take than estimated.</td></tr>
+<tr><td><code>GET /api/audit</code></td><td>Who changed what, newest first.</td></tr>
+<tr><td><code>GET /api/snapshots</code></td><td>Photos taken when prints ended, newest first. Fetch one with <code>/api/snapshots/get?name=...</code>.</td></tr>
+<tr><td><code>GET /api/server</code></td><td>Version, uptime, addresses and how many screens are signed in.</td></tr>
+</table>
+<h2>Control</h2>
+<p><code>POST /api/cmd</code> with a JSON body:</p>
+<table><tr><th>Action</th><th>Body</th></tr>
+<tr><td>Pause, resume, stop</td><td><code>{"action":"pause"}</code>, <code>"resume"</code>, <code>"stop"</code></td></tr>
+<tr><td>Light</td><td><code>{"action":"light","on":true}</code></td></tr>
+<tr><td>Speed</td><td><code>{"action":"speed","value":3}</code> (1 Silent to 4 Ludicrous)</td></tr>
+<tr><td>Fan</td><td><code>{"action":"fan","kind":"part","value":50}</code> (<code>part</code>, <code>aux</code>, <code>exhaust</code>)</td></tr>
+<tr><td>Temperature</td><td><code>{"action":"heat","kind":"nozzle","value":220}</code> (<code>nozzle</code> 0 to 300, <code>bed</code> 0 to 110)</td></tr>
+<tr><td>Move, home, extrude</td><td><code>{"action":"move","kind":"X","value":10}</code>, <code>{"action":"home"}</code>, <code>{"action":"extrude","value":10}</code>. Only when the printer is idle, and extrude needs a nozzle of at least 170 degrees.</td></tr>
+</table>
+<p>A refused call answers with a plain message you can show a person.</p>
+<h2>Home Assistant example</h2>
+<p>A sensor for progress (replace the token and address):</p>
+<pre><code>rest:
+  - resource: http://paddy.local:8080/api/state
+    headers:
+      Authorization: "Bearer YOUR_TOKEN"
+    scan_interval: 30
+    sensor:
+      - name: "Printer progress"
+        value_template: "{{ value_json.percent }}"
+        unit_of_measurement: "%"
+      - name: "Printer state"
+        value_template: "{{ value_json.phase }}"</code></pre>
+<p>To react to events instead of polling, set a webhook in the <a href="alerts.html">Alerts</a> page and use it as an automation trigger.</p>
+""")
+
 P['security'] = ('Security and sign-in', """
 <h1>Security and sign-in</h1>
 <p class="lead">Paddy can pause, stop and heat a real machine, so every screen must sign in with a PIN before it can see or control anything.</p>
@@ -373,6 +422,8 @@ P['security'] = ('Security and sign-in', """
 <li>Check that the code matches, then tap <b>Approve</b>. The new screen signs in by itself.</li>
 </ol>
 <p>This is the easiest way to set up a Tab5, which has no keyboard. A request expires after 5 minutes, and a stranger can't approve their own request. Only signed-in screens can approve.</p>
+<h2>A view-only PIN</h2>
+<p>Set a second PIN with <code>PADDY_VIEW_PIN</code> (6 to 12 digits, different from the main one). A screen that signs in with it can see everything but cannot pause, stop, move or change anything. A small "View only" tag shows in the top bar. Hand this PIN to guests or put it on a screen in a shared space. You can also change any screen from full control to view only in <b>Settings, Signed-in screens</b>, and approve a new screen as <b>View only</b> instead of <b>Approve</b>.</p>
 <h2>Find your PIN</h2>
 <table><tr><th>How you run it</th><th>Where to look</th></tr>
 <tr><td>In a terminal</td><td>It is printed when Paddy starts, and saved in <code>paddy-data/pin</code>.</td></tr>
@@ -432,6 +483,12 @@ P['using-paddy'] = ('Using Paddy', """
 <figure><img src="img/filaments.jpg" alt="Filaments screen showing four AMS slots with colors and percent left"><figcaption>Each slot shows its color, type and how much is left. Low spools get a badge.</figcaption></figure>
 <h2>Printer messages in plain words</h2>
 <p>When the printer reports a problem, Paddy shows Bambu Lab's own message in plain English with the code underneath, so you can search for it. A runout or a stop shows as a full-screen card with Resume and Cancel. Smaller notices, such as an AMS fan being blocked, show as a yellow <b>notice</b> button at the top of the Home screen. Tap it to read them all.</p>
+<h2>Plate cooling and finish times</h2>
+<p>When a print ends, the screen says how long until the plate is cool enough to take it off, and tells you when it is. Paddy learns from your last prints how much longer than the printer's estimate they usually take, and uses that for "Done at" once it has seen 3 prints. If the printer has not reported for more than 45 seconds during a print, the top of the Home screen says how long ago it last did.</p>
+<h2>Activity and photos</h2>
+<p><b>Settings, Activity</b> lists who paused, stopped or changed something, by the name of the screen they used. <b>Photos</b> shows a picture the camera took when a print finished, failed or ran out of filament (on printers whose camera Paddy supports). It keeps the last 60.</p>
+<h2>Clean screen</h2>
+<p><b>Settings, Clean screen</b> turns touch off for 30 seconds so you can wipe the display without pressing anything.</p>
 <h2>Move and extrude</h2>
 <p>Open <b>Settings, Move & extrude</b> (or tap <b>Move</b> on the Home screen when idle). Pick a step of 1, 10 or 50 mm, then tap an arrow. The center button homes all axes. <b>Extrude</b> and <b>Retract</b> move filament by the same step. Moving is only allowed when the printer is idle, and the nozzle must be at least 170 degrees to extrude. Moving down toward the bed and homing both ask first.</p>
 <h2>History and maintenance</h2>

@@ -21,6 +21,10 @@ const (
 	LowFil  Type = "lowfil"
 	Offline Type = "offline"
 	Online  Type = "online"
+	// Milestones during a print, and the plate cooling after it.
+	FirstLayer Type = "firstlayer"
+	Nearly     Type = "nearly"
+	Cooled     Type = "cooled"
 )
 
 type Event struct {
@@ -32,15 +36,19 @@ type Event struct {
 }
 
 type Detector struct {
-	mu      sync.Mutex
-	seen    bool
-	prev    bambu.State // last state seen
-	last    bambu.State // last state seen while online
-	lowSent bool
-	Now     func() time.Time
+	mu                             sync.Mutex
+	seen                           bool
+	prev                           bambu.State // last state seen
+	last                           bambu.State // last state seen while online
+	lowSent                        bool
+	firstSent, nearSent, awaitCool bool
+	Now                            func() time.Time
 }
 
 func New() *Detector { return &Detector{Now: time.Now} }
+
+// CoolBed is the bed temperature, in Celsius, below which a print is safe to remove.
+const CoolBed = 35
 
 func active(p string) bool { return p == "printing" || p == "prepare" || p == "paused" }
 
@@ -80,9 +88,10 @@ func (d *Detector) Observe(s bambu.State) []Event {
 	}
 	switch {
 	case !active(l.Phase) && (s.Phase == "printing" || s.Phase == "prepare"):
-		d.lowSent = false
+		d.lowSent, d.firstSent, d.nearSent, d.awaitCool = false, false, false, false
 		out = append(out, ev(Started))
 	case active(l.Phase) && s.Phase == "done":
+		d.awaitCool = true
 		out = append(out, ev(Done))
 	case active(l.Phase) && s.Phase == "failed":
 		out = append(out, ev(Failed))
@@ -100,6 +109,30 @@ func (d *Detector) Observe(s bambu.State) []Event {
 				break
 			}
 		}
+	}
+	if s.Phase == "printing" && !d.firstSent && s.Layer >= 2 {
+		d.firstSent = true
+		out = append(out, ev(FirstLayer))
+	}
+	if s.Phase == "printing" && !d.nearSent && (s.Percent >= 95 || (s.Percent >= 50 && s.Minutes > 0 && s.Minutes <= 5)) {
+		d.nearSent = true
+		out = append(out, ev(Nearly))
+	}
+	if d.awaitCool && (s.Phase == "done" || s.Phase == "idle") && s.Bed.Now > 0 && s.Bed.Now <= CoolBed {
+		d.awaitCool = false
+		out = append(out, ev(Cooled))
+	}
+	if s.Phase == "printing" && !d.firstSent && s.Layer >= 2 {
+		d.firstSent = true
+		out = append(out, ev(FirstLayer))
+	}
+	if s.Phase == "printing" && !d.nearSent && (s.Percent >= 95 || (s.Percent >= 50 && s.Minutes > 0 && s.Minutes <= 5)) {
+		d.nearSent = true
+		out = append(out, ev(Nearly))
+	}
+	if d.awaitCool && (s.Phase == "done" || s.Phase == "idle") && s.Bed.Now > 0 && s.Bed.Now <= CoolBed {
+		d.awaitCool = false
+		out = append(out, ev(Cooled))
 	}
 	return out
 }

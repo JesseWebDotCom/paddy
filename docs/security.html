@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Security and sign-in | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html">Alerts</a><a href="security.html" aria-current=page>Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html">Alerts</a><a href="api.html">API</a><a href="security.html" aria-current=page>Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>Security and sign-in</h1>
 <p class="lead">Paddy can pause, stop and heat a real machine, so every screen must sign in with a PIN before it can see or control anything.</p>
 <h2>How sign-in works</h2>
@@ -18,6 +18,8 @@
 <li>Check that the code matches, then tap <b>Approve</b>. The new screen signs in by itself.</li>
 </ol>
 <p>This is the easiest way to set up a Tab5, which has no keyboard. A request expires after 5 minutes, and a stranger can't approve their own request. Only signed-in screens can approve.</p>
+<h2>A view-only PIN</h2>
+<p>Set a second PIN with <code>PADDY_VIEW_PIN</code> (6 to 12 digits, different from the main one). A screen that signs in with it can see everything but cannot pause, stop, move or change anything. A small "View only" tag shows in the top bar. Hand this PIN to guests or put it on a screen in a shared space. You can also change any screen from full control to view only in <b>Settings, Signed-in screens</b>, and approve a new screen as <b>View only</b> instead of <b>Approve</b>.</p>
 <h2>Find your PIN</h2>
 <table><tr><th>How you run it</th><th>Where to look</th></tr>
 <tr><td>In a terminal</td><td>It is printed when Paddy starts, and saved in <code>paddy-data/pin</code>.</td></tr>

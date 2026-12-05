@@ -148,3 +148,14 @@ this print?"; the answers use `GET /api/people`, `POST /api/people/create`,
 returns 403 (not 401). Motion: the confetti burst, shaking error icon and
 pressed-button scale are small-area and allowed under the motion budget; skip
 them if they do not hold 30 frames per second.
+
+## Added in the third batch
+
+Not on the Tab5 yet. Server routes: `GET /api/audit`, `GET /api/snapshots` and
+`/api/snapshots/get?name=` (JPEG), `GET /api/session` (now returns `role`:
+`control` or `view`), `POST /api/devices/role`, `POST /api/pair/approve` with
+`role`, `GET /api/history` (now returns `ratio` and `samples`). A view-only
+Tab5 must not offer control buttons (the server returns 403 with a plain
+message). Show "Plate is cool" using the same rule as the web app: bed at or
+below 35 degrees after a print ends. Use `ratio` for "Done at" only when
+`samples` is 3 or more.

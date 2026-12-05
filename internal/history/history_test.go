@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/events"
 )
 
@@ -80,5 +81,43 @@ func TestMaintenanceDueAndReset(t *testing.T) {
 		if m.ID == "plate" && m.Due {
 			t.Fatal("plate still due after reset")
 		}
+	}
+}
+
+func printWithEstimate(s *Store, start, estHours, actualHours float64) {
+	s.Now = func() time.Time { return at(start) }
+	s.Handle(events.Event{Type: events.Started, Job: "x", At: at(start)})
+	s.Now = func() time.Time { return at(start) }
+	s.Tick(bambu.State{Percent: 5, Minutes: int(estHours * 60)})
+	s.Handle(events.Event{Type: events.Done, Job: "x", At: at(start + actualHours)})
+}
+
+func TestLearnsHowLongPrintsReallyTake(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	if r := s.View().Ratio; r != 1 {
+		t.Fatalf("no prints yet: %v", r)
+	}
+	printWithEstimate(s, 0, 2, 2.4)
+	printWithEstimate(s, 10, 2, 2.2)
+	if v := s.View(); v.Ratio != 1 || v.Samples != 2 {
+		t.Fatalf("two prints are too few to trust: %+v", v)
+	}
+	printWithEstimate(s, 20, 2, 2.6)
+	v := s.View()
+	if v.Samples != 3 || v.Ratio < 1.15 || v.Ratio > 1.25 {
+		t.Fatalf("median of 1.2, 1.1, 1.3 should be about 1.2: %+v", v)
+	}
+}
+
+func TestFailedPrintsDoNotTeachEstimates(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	for i := 0; i < 4; i++ {
+		s.Now = func() time.Time { return at(float64(i * 10)) }
+		s.Handle(events.Event{Type: events.Started, Job: "x", At: at(float64(i * 10))})
+		s.Tick(bambu.State{Percent: 5, Minutes: 120})
+		s.Handle(events.Event{Type: events.Failed, Job: "x", At: at(float64(i*10) + 0.3)})
+	}
+	if v := s.View(); v.Samples != 0 || v.Ratio != 1 {
+		t.Fatalf("%+v", v)
 	}
 }

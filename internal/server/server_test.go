@@ -9,10 +9,13 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/JesseWebDotCom/paddy/internal/audit"
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/events"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
 	"github.com/JesseWebDotCom/paddy/internal/people"
+	"github.com/JesseWebDotCom/paddy/internal/snap"
 )
 
 type rec struct{ got [][]byte }
@@ -185,8 +188,8 @@ func TestAlertPromptAndSubscribeFlow(t *testing.T) {
 	if st.Snapshot().AskAlerts {
 		t.Fatal("still asking after someone said yes")
 	}
-	if len(ps.Targets()) != 1 {
-		t.Fatalf("targets: %v", ps.Targets())
+	if len(ps.Targets(events.Done)) != 1 {
+		t.Fatalf("targets: %v", ps.Targets(events.Done))
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/people", nil))
@@ -239,5 +242,54 @@ func TestTestAlertReachesThePersonsMethod(t *testing.T) {
 	}
 	if b := <-got; !strings.Contains(b, "test") {
 		t.Fatalf("webhook body: %s", b)
+	}
+}
+
+func TestActivityLogNamesTheScreen(t *testing.T) {
+	a, _, _ := auth.New(t.TempDir(), "123456", false)
+	lg, _ := audit.Open(t.TempDir())
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.Auth, s.Audit = a, lg
+	h := s.Handler()
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("POST", "/api/login", strings.NewReader(`{"pin":"123456","name":"Kitchen tablet"}`))
+	r.Header.Set("X-Paddy", "1")
+	h.ServeHTTP(w, r)
+	ck := w.Result().Cookies()[0]
+	w = httptest.NewRecorder()
+	r = httptest.NewRequest("POST", "/api/cmd", strings.NewReader(`{"action":"pause"}`))
+	r.Header.Set("X-Paddy", "1")
+	r.AddCookie(ck)
+	h.ServeHTTP(w, r)
+	if w.Code != 204 {
+		t.Fatalf("cmd: %d", w.Code)
+	}
+	got := lg.Recent(5)
+	if len(got) != 1 || got[0].Who != "Kitchen tablet" || got[0].What != "paused the print" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestPhotosNeedSignInAndSaveFromTheCamera(t *testing.T) {
+	sn, _ := snap.Open(t.TempDir())
+	cam := func(stop <-chan struct{}, f func([]byte)) error {
+		f([]byte{0xff, 0xd8, 0xff, 1, 2, 3})
+		<-stop
+		return nil
+	}
+	a, _, _ := auth.New(t.TempDir(), "123456", false)
+	s := New(bambu.NewStore("P1S"), &rec{}, cam, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.Snap, s.Auth = sn, a
+	s.Capture("done", "Benchy")
+	l := sn.List()
+	if len(l) != 1 || l[0].Label != "done" {
+		t.Fatalf("not saved: %+v", l)
+	}
+	for _, p := range []string{"/api/snapshots", "/api/snapshots/get?name=" + l[0].Name, "/api/audit"} {
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, httptest.NewRequest("GET", p, nil))
+		if w.Code != 401 && w.Code != 404 {
+			t.Fatalf("%s open to strangers: %d", p, w.Code)
+		}
 	}
 }

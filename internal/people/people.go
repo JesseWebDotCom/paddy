@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/events"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
 )
 
@@ -29,20 +30,23 @@ type Method struct {
 }
 
 type Person struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Salt    string   `json:"salt"`
-	Hash    string   `json:"hash"`
-	Always  bool     `json:"always"`
-	Methods []Method `json:"methods"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Salt   string `json:"salt"`
+	Hash   string `json:"hash"`
+	Always bool   `json:"always"`
+	// Milestones adds the first-layer and almost-done alerts.
+	Milestones bool     `json:"milestones"`
+	Methods    []Method `json:"methods"`
 }
 
 // Public is what the screens may see: no PIN data, and webhook paths hidden.
 type Public struct {
-	ID      string   `json:"id"`
-	Name    string   `json:"name"`
-	Always  bool     `json:"always"`
-	Methods []string `json:"methods"`
+	ID         string   `json:"id"`
+	Name       string   `json:"name"`
+	Always     bool     `json:"always"`
+	Milestones bool     `json:"milestones"`
+	Methods    []string `json:"methods"`
 }
 
 type Store struct {
@@ -245,7 +249,7 @@ func (s *Store) Remove(id, pin string) error {
 
 // Subscribe says this person wants alerts about the current print, and
 // optionally about every print from now on.
-func (s *Store) Subscribe(id, pin string, always bool) (Public, error) {
+func (s *Store) Subscribe(id, pin string, always, milestones bool) (Public, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, err := s.check(id, pin)
@@ -253,8 +257,9 @@ func (s *Store) Subscribe(id, pin string, always bool) (Public, error) {
 		return Public{}, err
 	}
 	s.subs[id] = true
-	if always && !p.Always {
-		p.Always = true
+	if (always && !p.Always) || (milestones && !p.Milestones) {
+		p.Always = p.Always || always
+		p.Milestones = p.Milestones || milestones
 		s.save()
 	}
 	return pub(p), nil
@@ -268,11 +273,15 @@ func (s *Store) NewPrint() {
 }
 
 // Targets lists where to send an alert right now.
-func (s *Store) Targets() []notify.Target {
+func (s *Store) Targets(t events.Type) []notify.Target {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []notify.Target
 	for _, p := range s.list {
+		milestone := t == events.FirstLayer || t == events.Nearly
+		if milestone && !p.Milestones {
+			continue
+		}
 		if p.Always || s.subs[p.ID] {
 			for _, m := range p.Methods {
 				out = append(out, notify.Target{Type: m.Type, URL: m.Target})
@@ -283,7 +292,7 @@ func (s *Store) Targets() []notify.Target {
 }
 
 func pub(p *Person) Public {
-	out := Public{ID: p.ID, Name: p.Name, Always: p.Always, Methods: []string{}}
+	out := Public{ID: p.ID, Name: p.Name, Always: p.Always, Milestones: p.Milestones, Methods: []string{}}
 	for _, m := range p.Methods {
 		label := m.Type
 		if u, err := url.Parse(m.Target); err == nil {

@@ -48,6 +48,7 @@ real. Nothing here has run against a real printer or a real Tab5.
 
 ## 6. Fixed during this audit
 
+- Batch 3: milestone alerts, plate-cooled alert and estimate, view-only role and PIN, activity log, photo snapshots, learned finish times, clean-screen mode, stale-data note, API page. See ROADMAP.md for what is still not built and why.
 - Batch 2: plain-language printer errors and notices (Bambu's own text), the alert prompt with people, PINs and ntfy or web-address alerts, a test button, and small animations. Tested with unit tests and the demo printer. The ntfy delivery to a real phone was not tried; one test message went to a random topic on the public ntfy.sh server.
 - Batch 1 of the roadmap: print history and stats, usage-based maintenance, move and extrude controls, ntfy and webhook alerts, idle screen, Celsius or Fahrenheit, 12 or 24 hour clock, quiet hours. Tested with the demo printer only.
 - Lockout is per person behind a local proxy (Tailscale), and a remote caller can't fake the header.

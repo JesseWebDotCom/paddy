@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/events"
 )
 
@@ -22,6 +23,7 @@ type Print struct {
 	Seconds int       `json:"seconds"`
 	Result  string    `json:"result"` // done, failed, stopped
 	Layers  int       `json:"layers"`
+	Est     int       `json:"est,omitempty"` // what the printer first estimated in total, in seconds
 }
 
 // Task is a maintenance job with a suggested interval in print hours.
@@ -68,6 +70,16 @@ func Open(dir string) (*Store, error) {
 		json.Unmarshal(b, &s.done)
 	}
 	return s, nil
+}
+
+// Tick notes the printer's first estimate of a print, so Paddy can learn how
+// much to trust it.
+func (s *Store) Tick(st bambu.State) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cur != nil && s.cur.Est == 0 && st.Percent >= 2 && st.Minutes > 0 {
+		s.cur.Est = int(s.Now().Sub(s.cur.Start).Seconds()) + st.Minutes*60
+	}
 }
 
 // Handle records print starts and ends from events.
@@ -128,6 +140,10 @@ type Maint struct {
 }
 
 type View struct {
+	// Ratio is how long prints really take compared with the printer's first
+	// estimate (1.1 means 10 percent longer). It is 1 until 3 prints are known.
+	Ratio       float64 `json:"ratio"`
+	Samples     int     `json:"samples"`
 	Prints      []Print `json:"prints"`
 	Totals      Totals  `json:"totals"`
 	Maintenance []Maint `json:"maintenance"`
@@ -136,7 +152,8 @@ type View struct {
 func (s *Store) View() View {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	v := View{Prints: []Print{}}
+	v := View{Prints: []Print{}, Ratio: 1}
+	v.Ratio, v.Samples = s.ratio()
 	h := s.hours()
 	v.Totals.Hours = h
 	for _, p := range s.list {
@@ -162,6 +179,31 @@ func (s *Store) View() View {
 		return v.Maintenance[i].SinceHours/v.Maintenance[i].Hours > v.Maintenance[j].SinceHours/v.Maintenance[j].Hours
 	})
 	return v
+}
+
+func (s *Store) ratio() (float64, int) { // caller holds s.mu
+	var r []float64
+	for i := len(s.list) - 1; i >= 0 && len(r) < 20; i-- {
+		p := s.list[i]
+		if p.Result == "done" && p.Est > 0 && p.Seconds > 0 {
+			r = append(r, float64(p.Seconds)/float64(p.Est))
+		}
+	}
+	if len(r) < 3 {
+		return 1, len(r)
+	}
+	sort.Float64s(r)
+	m := r[len(r)/2]
+	if len(r)%2 == 0 {
+		m = (r[len(r)/2-1] + r[len(r)/2]) / 2
+	}
+	if m < 0.6 {
+		m = 0.6
+	}
+	if m > 1.8 {
+		m = 1.8
+	}
+	return m, len(r)
 }
 
 // MarkDone resets a maintenance task's counter.

@@ -303,3 +303,20 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .topic{font-family:ui-monospace,Menlo,monospace;font-size:44px;font-weight:700;background:var(--card2);border-radius:18px;padding:16px 22px;margin:12px 0;overflow-wrap:anywhere}
 .sheet.wide h3{display:flex;align-items:center;gap:14px}
 .pt .sheet.wide{width:660px}.pt .padh{grid-template-columns:repeat(4,1fr)}
+
+/* ---------- activity, photos, cleaning, roles ---------- */
+.list.grid{grid-template-columns:repeat(3,1fr);gap:14px}
+.list.grid .li{height:84px;font-size:30px;padding:0 22px;gap:14px}
+.list.grid .li svg:last-child{display:none}
+.pt .list.grid{grid-template-columns:1fr 1fr}
+.pt .list.grid .li{font-size:28px;padding:0 16px;gap:10px;height:88px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;flex:1;min-height:0;align-content:start}
+.pt .pgrid{grid-template-columns:1fr 1fr}
+.ph{position:relative;border-radius:22px;overflow:hidden;background:var(--card);aspect-ratio:16/9;display:block;padding:0}
+.ph img{width:100%;height:100%;object-fit:cover;display:block;border:0;border-radius:0}
+.ph span{position:absolute;left:0;right:0;bottom:0;padding:34px 16px 10px;background:linear-gradient(#0000,#000c);color:#fff;font-size:26px;font-weight:600;text-align:left}
+.ph small{display:block;font-weight:400;font-size:22px;opacity:.8}
+.bigphoto{max-width:96%;max-height:96%;border-radius:18px;border:0}
+.cnt{font-size:260px;font-weight:800;line-height:1;color:var(--acc);margin:18px 0}
+.viewchip{margin-left:16px;font-size:24px;font-weight:700;color:var(--warn);background:var(--warnbg);padding:4px 14px;border-radius:999px}
+.stalechip{font-size:26px;color:var(--dim);background:var(--card);padding:8px 18px;border-radius:999px;margin-right:10px}

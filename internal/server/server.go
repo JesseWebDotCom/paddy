@@ -11,11 +11,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/audit"
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/history"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
 	"github.com/JesseWebDotCom/paddy/internal/people"
+	"github.com/JesseWebDotCom/paddy/internal/snap"
 	"github.com/JesseWebDotCom/paddy/internal/version"
 )
 
@@ -47,6 +49,8 @@ type Server struct {
 	History *history.Store // nil: no history
 	People  *people.Store  // nil: no alert recipients
 	Alerts  *notify.Notifier
+	Audit   *audit.Log
+	Snap    *snap.Store
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -108,6 +112,7 @@ func (s *Server) Handler() http.Handler {
 	if s.People != nil {
 		s.peopleRoutes(mux, guard)
 	}
+	s.extraRoutes(mux, guard)
 	mux.HandleFunc("/healthz", s.healthz)
 	mux.Handle("/api/server", guard(http.HandlerFunc(s.serverInfo)))
 	return secure(mux)
@@ -177,6 +182,13 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	if err := s.Printer.Send(b); err != nil {
 		http.Error(w, "The printer is not connected. Check that it is on and on your network.", 503)
 		return
+	}
+	if s.Audit != nil {
+		who := ""
+		if s.Auth != nil {
+			who = s.Auth.Who(r)
+		}
+		s.Audit.Add(who, describe(q))
 	}
 	w.WriteHeader(204)
 }

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/events"
 )
 
 func open(t *testing.T) *Store {
@@ -48,20 +50,20 @@ func TestValidation(t *testing.T) {
 func TestSubscribeNeedsThePersonsPIN(t *testing.T) {
 	s := open(t)
 	p, _, _ := s.Create("Sage", "1234", "webhook", "http://192.0.2.9/hook")
-	if _, err := s.Subscribe(p.ID, "0000", false); err != ErrPIN {
+	if _, err := s.Subscribe(p.ID, "0000", false, false); err != ErrPIN {
 		t.Fatalf("wrong pin: %v", err)
 	}
-	if len(s.Targets()) != 0 {
+	if len(s.Targets(events.Done)) != 0 {
 		t.Fatal("alerts went to someone who did not subscribe")
 	}
-	if _, err := s.Subscribe(p.ID, "1234", false); err != nil {
+	if _, err := s.Subscribe(p.ID, "1234", false, false); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Targets(); len(got) != 1 || got[0].Type != "webhook" || got[0].URL != "http://192.0.2.9/hook" {
+	if got := s.Targets(events.Done); len(got) != 1 || got[0].Type != "webhook" || got[0].URL != "http://192.0.2.9/hook" {
 		t.Fatalf("targets: %+v", got)
 	}
 	s.NewPrint() // the next print starts fresh
-	if len(s.Targets()) != 0 {
+	if len(s.Targets(events.Done)) != 0 {
 		t.Fatal("the last print's subscription carried over")
 	}
 }
@@ -70,16 +72,16 @@ func TestAlwaysStaysAcrossPrintsAndPersists(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := Open(dir, "")
 	p, _, _ := s.Create("Sage", "1234", "webhook", "http://192.0.2.9/hook")
-	s.Subscribe(p.ID, "1234", true)
+	s.Subscribe(p.ID, "1234", true, false)
 	s.NewPrint()
-	if len(s.Targets()) != 1 {
+	if len(s.Targets(events.Done)) != 1 {
 		t.Fatal("always did not survive a new print")
 	}
 	s2, _ := Open(dir, "")
-	if len(s2.Targets()) != 1 {
+	if len(s2.Targets(events.Done)) != 1 {
 		t.Fatal("always lost after a restart")
 	}
-	if _, err := s2.Subscribe(p.ID, "1234", false); err != nil {
+	if _, err := s2.Subscribe(p.ID, "1234", false, false); err != nil {
 		t.Fatalf("pin lost after restart: %v", err)
 	}
 }
@@ -90,13 +92,13 @@ func TestLockoutAfterFiveWrongPINs(t *testing.T) {
 	s.Now = func() time.Time { return now }
 	p, _, _ := s.Create("Sage", "1234", "", "")
 	for i := 0; i < 5; i++ {
-		s.Subscribe(p.ID, "0000", false)
+		s.Subscribe(p.ID, "0000", false, false)
 	}
-	if _, err := s.Subscribe(p.ID, "1234", false); err != ErrLocked {
+	if _, err := s.Subscribe(p.ID, "1234", false, false); err != ErrLocked {
 		t.Fatalf("not locked: %v", err)
 	}
 	now = now.Add(61 * time.Second)
-	if _, err := s.Subscribe(p.ID, "1234", false); err != nil {
+	if _, err := s.Subscribe(p.ID, "1234", false, false); err != nil {
 		t.Fatalf("still locked after a minute: %v", err)
 	}
 }
@@ -115,5 +117,21 @@ func TestRemoveAndAddMethodNeedPIN(t *testing.T) {
 	}
 	if err := s.Remove(p.ID, "1234"); err != nil || len(s.List()) != 0 {
 		t.Fatalf("remove: %v %v", err, s.List())
+	}
+}
+
+func TestMilestonesAreOptIn(t *testing.T) {
+	s := open(t)
+	p, _, _ := s.Create("Sage", "1234", "webhook", "http://192.0.2.9/hook")
+	s.Subscribe(p.ID, "1234", false, false)
+	if len(s.Targets(events.FirstLayer)) != 0 || len(s.Targets(events.Nearly)) != 0 {
+		t.Fatal("milestone alerts went to someone who did not ask")
+	}
+	if len(s.Targets(events.Done)) != 1 || len(s.Targets(events.Cooled)) != 1 {
+		t.Fatal("normal alerts missing")
+	}
+	s.Subscribe(p.ID, "1234", false, true)
+	if len(s.Targets(events.Nearly)) != 1 {
+		t.Fatal("milestones not on after asking")
 	}
 }

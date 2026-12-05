@@ -130,7 +130,7 @@ func (a *Auth) PairDecide(approve bool) http.HandlerFunc {
 			http.Error(w, "POST only", 405)
 			return
 		}
-		var q struct{ ID string }
+		var q struct{ ID, Role string }
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&q)
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -142,7 +142,7 @@ func (a *Auth) PairDecide(approve bool) http.HandlerFunc {
 		}
 		if approve {
 			p.status = "approved"
-			p.token = a.issue(p.name)
+			p.token = a.issue(p.name, q.Role)
 		} else {
 			p.status = "denied"
 		}

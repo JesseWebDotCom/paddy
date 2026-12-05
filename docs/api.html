@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html">Alerts</a><a href="api.html" aria-current=page>API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>API</h1>
+<p class="lead">Everything the screens do goes through a small web API. You can use it from a script, Home Assistant or your own app.</p>
+<p>The API is not tested against Home Assistant or any other tool here. The examples show the shape of each call.</p>
+<h2>Sign in</h2>
+<pre><code>curl -s -XPOST http://paddy.local:8080/api/login \
+  -H 'X-Paddy: 1' -d '{"pin":"12345678","name":"My script"}'</code></pre>
+<p>The answer holds a <code>token</code>. Send it on every call as <code>Authorization: Bearer &lt;token&gt;</code>. A token lasts a year and can be removed in <b>Settings, Signed-in screens</b>. Every call that changes something also needs the header <code>X-Paddy: 1</code>.</p>
+<p>Use the view-only PIN (see <a href="security.html">Security</a>) to get a token that can read but not control.</p>
+<h2>Read</h2>
+<table><tr><th>Call</th><th>What it returns</th></tr>
+<tr><td><code>GET /healthz</code></td><td>No sign-in. <code>{"ok":"true","version":"...","printer":"online"}</code></td></tr>
+<tr><td><code>GET /api/state</code></td><td>The printer's status: phase, job, percent, minutes left, layers, temperatures, fans, speed, light, AMS trays, error text and code, notices, what the model can do.</td></tr>
+<tr><td><code>GET /api/events</code></td><td>The same state as a live stream (server-sent events), one message per change.</td></tr>
+<tr><td><code>GET /api/camera</code></td><td>The camera as an MJPEG stream (P1 and A1).</td></tr>
+<tr><td><code>GET /api/history</code></td><td>Recent prints, totals, maintenance counters, and how much longer prints really take than estimated.</td></tr>
+<tr><td><code>GET /api/audit</code></td><td>Who changed what, newest first.</td></tr>
+<tr><td><code>GET /api/snapshots</code></td><td>Photos taken when prints ended, newest first. Fetch one with <code>/api/snapshots/get?name=...</code>.</td></tr>
+<tr><td><code>GET /api/server</code></td><td>Version, uptime, addresses and how many screens are signed in.</td></tr>
+</table>
+<h2>Control</h2>
+<p><code>POST /api/cmd</code> with a JSON body:</p>
+<table><tr><th>Action</th><th>Body</th></tr>
+<tr><td>Pause, resume, stop</td><td><code>{"action":"pause"}</code>, <code>"resume"</code>, <code>"stop"</code></td></tr>
+<tr><td>Light</td><td><code>{"action":"light","on":true}</code></td></tr>
+<tr><td>Speed</td><td><code>{"action":"speed","value":3}</code> (1 Silent to 4 Ludicrous)</td></tr>
+<tr><td>Fan</td><td><code>{"action":"fan","kind":"part","value":50}</code> (<code>part</code>, <code>aux</code>, <code>exhaust</code>)</td></tr>
+<tr><td>Temperature</td><td><code>{"action":"heat","kind":"nozzle","value":220}</code> (<code>nozzle</code> 0 to 300, <code>bed</code> 0 to 110)</td></tr>
+<tr><td>Move, home, extrude</td><td><code>{"action":"move","kind":"X","value":10}</code>, <code>{"action":"home"}</code>, <code>{"action":"extrude","value":10}</code>. Only when the printer is idle, and extrude needs a nozzle of at least 170 degrees.</td></tr>
+</table>
+<p>A refused call answers with a plain message you can show a person.</p>
+<h2>Home Assistant example</h2>
+<p>A sensor for progress (replace the token and address):</p>
+<pre><code>rest:
+  - resource: http://paddy.local:8080/api/state
+    headers:
+      Authorization: "Bearer YOUR_TOKEN"
+    scan_interval: 30
+    sensor:
+      - name: "Printer progress"
+        value_template: "{{ value_json.percent }}"
+        unit_of_measurement: "%"
+      - name: "Printer state"
+        value_template: "{{ value_json.phase }}"</code></pre>
+<p>To react to events instead of polling, set a webhook in the <a href="alerts.html">Alerts</a> page and use it as an automation trigger.</p></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>
