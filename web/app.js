@@ -140,10 +140,10 @@ function sheet(){
  return ''}
 function offline(){
  let h,p;
- if(!S.srv){h="Can't reach Paddy";p='This screen lost the connection to the Paddy server. Check that the server is on and on your network. This screen keeps trying and comes back by itself.'}
- else if(S.problem==='code'){h='The printer refused the access code';p='The access code in the Paddy server is wrong or has changed. Read the code on the printer screen, update the server settings and restart Paddy. Check that LAN Only and Developer Mode are on.'}
- else{h="Can't reach the printer";p=(S.lastSeen?'Last heard from it '+ago(new Date(S.lastSeen))+'. ':'')+'Check that the printer is on and on your Wi-Fi, and that LAN Only and Developer Mode are on. Paddy keeps trying and comes back by itself.'}
- return `<div class="ovl"><div class="offl"><span style="color:var(--err)">${ic('wifi',120)}</span><h3>${h}</h3><p>${p}</p></div></div>`}
+ if(!S.srv){h='Paddy is offline';p='Reconnecting...'}
+ else if(S.problem==='code'){h='Wrong access code';p='Update it on the Paddy server.'}
+ else{h='Printer offline';p=S.lastSeen?'Last seen '+ago(new Date(S.lastSeen)):'Reconnecting...'}
+ return `<div class="ovl"><div class="offl"><span style="color:var(--err)">${ic('wifi',160)}</span><h3>${h}</h3><p>${p}</p></div></div>`}
 
 /* ---------- render ---------- */
 const TINT={dark:{printing:'#0c1524',heating:'#0c1524',paused:'#1c1606',lowfil:'#1a1405',runout:'#1f0d0d',done:'#0b1a14',idle:'#101114'},light:{printing:'#eaf1ff',heating:'#eaf1ff',paused:'#fff6e0',lowfil:'#fff6e0',runout:'#ffeceb',done:'#e6f8ee',idle:'#f4f6f9'}};

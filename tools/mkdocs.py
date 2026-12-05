@@ -213,6 +213,7 @@ P['clients'] = ('Set up a screen', """
 <li>An installer page in these docs. You plug the Tab5 into your computer with USB, press <b>Install</b> in Chrome or Edge, and wait for it to finish.</li>
 <li>On first start, the Tab5 asks for your Wi-Fi and the server's address once, then opens Paddy by itself every time it powers on.</li>
 </ol>
+<p>If it can't reach the server, the Tab5 will show a large "Paddy is offline" message and reconnect by itself, the same as the other screens.</p>
 <p>The camera picture will come from the server's picture stream, which the Tab5 can decode in hardware. Sound, such as a chime when a print finishes, is also planned for the Tab5 and is not in Paddy yet.</p>
 """)
 
@@ -304,7 +305,7 @@ P['using-paddy'] = ('Using Paddy', """
 P['troubleshooting'] = ('Troubleshooting', """
 <h1>Troubleshooting</h1>
 <p class="lead">Find what you see, then follow the fix.</p>
-<h2>"Can't reach the printer"</h2>
+<h2>"Printer offline"</h2>
 <p>The Paddy server is fine but can't talk to the printer. The screen shows when it last heard from it, and it keeps trying by itself, so it comes back as soon as the printer does. Check, in order:</p>
 <ol>
 <li>The printer is on and shows as connected to your Wi-Fi.</li>
@@ -312,11 +313,11 @@ P['troubleshooting'] = ('Troubleshooting', """
 <li>LAN Only Mode and Developer Mode are both on.</li>
 <li>The machine running Paddy is on the same network as the printer.</li>
 </ol>
-<h2>"The printer refused the access code"</h2>
+<h2>"Wrong access code"</h2>
 <p>The screen and the server log both say this. The code is wrong. Read it again from the printer's screen. It can change, for example after you turn LAN Only Mode off and on. Update <code>PADDY_ACCESS_CODE</code> and restart Paddy.</p>
 <h2>"Camera not available"</h2>
 <p>Either your printer model's camera isn't supported yet (X1 and H2 cameras use a different method), or the printer is already showing the camera to its limit of viewers. Close Bambu Studio's camera view and other apps that show it, then reload Paddy. Paddy itself uses only one viewer, however many screens are open.</p>
-<h2>"Can't reach Paddy"</h2>
+<h2>"Paddy is offline"</h2>
 <p>This screen can't reach the Paddy server (the printer may be fine). It keeps trying and comes back by itself. Open the same address on a computer. If that works, check that the device is on the same network. On the machine running Paddy, check that it is running: <code>systemctl status paddy</code>.</p>
 <h2>There is no Install button on Android</h2>
 <p>Chrome only offers the full install over https. Use <a href="remote-access.html">Tailscale</a> or add a certificate. On iPhone and iPad, use Share, then Add to Home Screen. That works on plain http.</p>

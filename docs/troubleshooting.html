@@ -4,7 +4,7 @@
 <body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html" aria-current=page>Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>Troubleshooting</h1>
 <p class="lead">Find what you see, then follow the fix.</p>
-<h2>"Can't reach the printer"</h2>
+<h2>"Printer offline"</h2>
 <p>The Paddy server is fine but can't talk to the printer. The screen shows when it last heard from it, and it keeps trying by itself, so it comes back as soon as the printer does. Check, in order:</p>
 <ol>
 <li>The printer is on and shows as connected to your Wi-Fi.</li>
@@ -12,11 +12,11 @@
 <li>LAN Only Mode and Developer Mode are both on.</li>
 <li>The machine running Paddy is on the same network as the printer.</li>
 </ol>
-<h2>"The printer refused the access code"</h2>
+<h2>"Wrong access code"</h2>
 <p>The screen and the server log both say this. The code is wrong. Read it again from the printer's screen. It can change, for example after you turn LAN Only Mode off and on. Update <code>PADDY_ACCESS_CODE</code> and restart Paddy.</p>
 <h2>"Camera not available"</h2>
 <p>Either your printer model's camera isn't supported yet (X1 and H2 cameras use a different method), or the printer is already showing the camera to its limit of viewers. Close Bambu Studio's camera view and other apps that show it, then reload Paddy. Paddy itself uses only one viewer, however many screens are open.</p>
-<h2>"Can't reach Paddy"</h2>
+<h2>"Paddy is offline"</h2>
 <p>This screen can't reach the Paddy server (the printer may be fine). It keeps trying and comes back by itself. Open the same address on a computer. If that works, check that the device is on the same network. On the machine running Paddy, check that it is running: <code>systemctl status paddy</code>.</p>
 <h2>There is no Install button on Android</h2>
 <p>Chrome only offers the full install over https. Use <a href="remote-access.html">Tailscale</a> or add a certificate. On iPhone and iPad, use Share, then Add to Home Screen. That works on plain http.</p>
