@@ -1,0 +1,299 @@
+// Package auth keeps strangers off the printer controls.
+//
+// The owner has one PIN. A screen signs in once with the PIN and gets its own
+// random device token, kept in a cookie (browsers) or sent as a Bearer token
+// (the Tab5 app). Tokens are stored hashed, so a stolen data folder does not
+// reveal them, and each one can be revoked on its own.
+package auth
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Device struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Created  time.Time `json:"created"`
+	LastSeen time.Time `json:"lastSeen"`
+	hash     string
+}
+
+type stored struct {
+	Hash     string    `json:"hash"`
+	Name     string    `json:"name"`
+	Created  time.Time `json:"created"`
+	LastSeen time.Time `json:"lastSeen"`
+}
+
+type fail struct {
+	n     int
+	until time.Time
+}
+
+type Auth struct {
+	dir  string
+	pin  string
+	open bool // no sign-in at all (explicit opt-out)
+
+	mu      sync.Mutex
+	devices map[string]*Device // by token hash
+	fails   map[string]*fail   // by client IP
+	Now     func() time.Time
+}
+
+var digits = regexp.MustCompile(`^[0-9]{6,12}$`)
+
+// New loads (or creates) the PIN and the device list under dir.
+// pin may be empty: then the saved PIN is used, or a new one is made.
+// generated is true when a new PIN was just created, so the caller can show it once.
+func New(dir, pin string, open bool) (a *Auth, generated string, err error) {
+	if err = os.MkdirAll(dir, 0o700); err != nil {
+		return nil, "", err
+	}
+	a = &Auth{dir: dir, open: open, devices: map[string]*Device{}, fails: map[string]*fail{}, Now: time.Now}
+	if pin == "" {
+		if b, e := os.ReadFile(filepath.Join(dir, "pin")); e == nil {
+			pin = strings.TrimSpace(string(b))
+		}
+	}
+	if pin == "" {
+		pin = randomDigits(8)
+		generated = pin
+		if err = os.WriteFile(filepath.Join(dir, "pin"), []byte(pin+"\n"), 0o600); err != nil {
+			return nil, "", err
+		}
+	}
+	if !digits.MatchString(pin) {
+		return nil, "", errors.New("the PIN must be 6 to 12 digits (numbers only, so every screen can type it)")
+	}
+	a.pin = pin
+	if b, e := os.ReadFile(filepath.Join(dir, "devices.json")); e == nil {
+		var list []stored
+		if json.Unmarshal(b, &list) == nil {
+			for _, s := range list {
+				a.devices[s.Hash] = &Device{ID: s.Hash[:8], Name: s.Name, Created: s.Created, LastSeen: s.LastSeen, hash: s.Hash}
+			}
+		}
+	}
+	return a, generated, nil
+}
+
+func randomDigits(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	out := make([]byte, n)
+	for i := range b {
+		out[i] = '0' + b[i]%10
+	}
+	return string(out)
+}
+
+func hashOf(token string) string { h := sha256.Sum256([]byte(token)); return hex.EncodeToString(h[:]) }
+
+func (a *Auth) save() { // caller holds a.mu
+	var list []stored
+	for _, d := range a.devices {
+		list = append(list, stored{d.hash, d.Name, d.Created, d.LastSeen})
+	}
+	b, _ := json.Marshal(list)
+	tmp := filepath.Join(a.dir, "devices.json.tmp")
+	if os.WriteFile(tmp, b, 0o600) == nil {
+		os.Rename(tmp, filepath.Join(a.dir, "devices.json"))
+	}
+}
+
+func clientIP(r *http.Request) string {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return h
+}
+
+func token(r *http.Request) string {
+	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
+		return strings.TrimSpace(h[7:])
+	}
+	if c, err := r.Cookie("paddy"); err == nil {
+		return c.Value
+	}
+	return ""
+}
+
+// device returns the signed-in device for a request, or nil.
+func (a *Auth) device(r *http.Request) *Device {
+	t := token(r)
+	if t == "" {
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	d := a.devices[hashOf(t)]
+	if d != nil && a.Now().Sub(d.LastSeen) > time.Minute {
+		d.LastSeen = a.Now()
+		a.save()
+	}
+	return d
+}
+
+// Protect wraps the API: it needs a signed-in device, and anything that
+// changes state must come from this site (not another web page).
+func (a *Auth) Protect(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if r.Header.Get("X-Paddy") == "" {
+				http.Error(w, "Missing header. Reload the page and try again.", http.StatusForbidden)
+				return
+			}
+			if o := r.Header.Get("Origin"); o != "" && !strings.HasSuffix(o, "://"+r.Host) {
+				http.Error(w, "Blocked a request from another site.", http.StatusForbidden)
+				return
+			}
+		}
+		if !a.open && a.device(r) == nil {
+			http.Error(w, "Sign in with your PIN.", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (a *Auth) locked(ip string) time.Duration {
+	f := a.fails[ip]
+	if f == nil || !a.Now().Before(f.until) {
+		return 0
+	}
+	return f.until.Sub(a.Now())
+}
+
+// Login checks the PIN and issues a device token.
+func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	if r.Header.Get("X-Paddy") == "" {
+		http.Error(w, "Missing header. Reload the page and try again.", http.StatusForbidden)
+		return
+	}
+	var q struct{ PIN, Name string }
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&q) != nil {
+		http.Error(w, "Could not read that. Try again.", 400)
+		return
+	}
+	ip := clientIP(r)
+	a.mu.Lock()
+	if d := a.locked(ip); d > 0 {
+		a.mu.Unlock()
+		w.Header().Set("Retry-After", itoa(int(d.Seconds())+1))
+		http.Error(w, "Too many wrong PINs. Wait "+d.Round(time.Second).String()+" and try again.", http.StatusTooManyRequests)
+		return
+	}
+	ok := subtle.ConstantTimeCompare([]byte(q.PIN), []byte(a.pin)) == 1
+	if !ok {
+		f := a.fails[ip]
+		if f == nil {
+			f = &fail{}
+			a.fails[ip] = f
+		}
+		f.n++
+		if f.n >= 5 { // 5 free tries, then 30 s, 1 min, 2 min ... up to 15 min
+			wait := 30 * time.Second << (f.n - 5)
+			if wait > 15*time.Minute || wait <= 0 {
+				wait = 15 * time.Minute
+			}
+			f.until = a.Now().Add(wait)
+		}
+		a.mu.Unlock()
+		time.Sleep(400 * time.Millisecond)
+		http.Error(w, "That PIN is not right.", http.StatusUnauthorized)
+		return
+	}
+	delete(a.fails, ip)
+	raw := make([]byte, 32)
+	rand.Read(raw)
+	tok := hex.EncodeToString(raw)
+	name := strings.TrimSpace(q.Name)
+	if name == "" || len(name) > 40 {
+		name = "Screen"
+	}
+	h := hashOf(tok)
+	a.devices[h] = &Device{ID: h[:8], Name: name, Created: a.Now(), LastSeen: a.Now(), hash: h}
+	a.save()
+	a.mu.Unlock()
+	http.SetCookie(w, &http.Cookie{Name: "paddy", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode,
+		Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", MaxAge: 365 * 24 * 3600})
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"token": tok})
+}
+
+func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
+
+// Session says whether this request is signed in.
+func (a *Auth) Session(w http.ResponseWriter, r *http.Request) {
+	d := a.device(r)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"authed": a.open || d != nil, "open": a.open})
+}
+
+// Logout removes this device.
+func (a *Auth) Logout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost || r.Header.Get("X-Paddy") == "" {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	a.mu.Lock()
+	delete(a.devices, hashOf(token(r)))
+	a.save()
+	a.mu.Unlock()
+	http.SetCookie(w, &http.Cookie{Name: "paddy", Path: "/", MaxAge: -1})
+	w.WriteHeader(204)
+}
+
+// Devices lists signed-in screens (GET) or removes one (DELETE ?id=).
+func (a *Auth) Devices(w http.ResponseWriter, r *http.Request) {
+	me := a.device(r)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if r.Method == http.MethodDelete {
+		id := r.URL.Query().Get("id")
+		for h, d := range a.devices {
+			if d.ID == id {
+				delete(a.devices, h)
+				a.save()
+				w.WriteHeader(204)
+				return
+			}
+		}
+		http.Error(w, "That screen is already gone.", 404)
+		return
+	}
+	type row struct {
+		Device
+		Current bool `json:"current"`
+	}
+	var out []row
+	for _, d := range a.devices {
+		out = append(out, row{*d, me != nil && me.ID == d.ID})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].LastSeen.After(out[j].LastSeen) })
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(out)
+}
+
+// Open reports whether sign-in is switched off.
+func (a *Auth) Open() bool { return a.open }

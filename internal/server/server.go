@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 )
 
@@ -24,6 +25,7 @@ type Server struct {
 	Printer Printer
 	Camera  Camera // nil when the model has no supported camera
 	Web     fs.FS
+	Auth    *auth.Auth // nil means no sign-in (tests only)
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -54,13 +56,25 @@ func (s *Server) Notify() {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", static(http.FileServer(http.FS(s.Web))))
-	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
+	guard := func(h http.Handler) http.Handler {
+		if s.Auth == nil {
+			return h
+		}
+		return s.Auth.Protect(h)
+	}
+	mux.Handle("/api/state", guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(s.Store.Snapshot())
-	})
-	mux.HandleFunc("/api/events", s.events)
-	mux.HandleFunc("/api/cmd", s.cmd)
-	mux.HandleFunc("/api/camera", s.camera)
+	})))
+	mux.Handle("/api/events", guard(http.HandlerFunc(s.events)))
+	mux.Handle("/api/cmd", guard(http.HandlerFunc(s.cmd)))
+	mux.Handle("/api/camera", guard(http.HandlerFunc(s.camera)))
+	if s.Auth != nil {
+		mux.HandleFunc("/api/login", s.Auth.Login)
+		mux.HandleFunc("/api/session", s.Auth.Session)
+		mux.HandleFunc("/api/logout", s.Auth.Logout)
+		mux.Handle("/api/devices", guard(http.HandlerFunc(s.Auth.Devices)))
+	}
 	return mux
 }
 

@@ -1,0 +1,150 @@
+package auth
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func newAuth(t *testing.T) (*Auth, http.Handler) {
+	a, _, err := New(t.TempDir(), "123456", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/login", a.Login)
+	mux.Handle("/api/state", a.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("secret")) })))
+	mux.Handle("/api/cmd", a.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })))
+	mux.Handle("/api/devices", a.Protect(http.HandlerFunc(a.Devices)))
+	return a, mux
+}
+
+func do(h http.Handler, method, path, body string, hdr map[string]string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.RemoteAddr = "192.0.2.5:1234"
+	for k, v := range hdr {
+		r.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func login(h http.Handler, pin string) *httptest.ResponseRecorder {
+	return do(h, "POST", "/api/login", `{"pin":"`+pin+`","name":"Test phone"}`, map[string]string{"X-Paddy": "1"})
+}
+
+func TestStrangersAreRefused(t *testing.T) {
+	_, h := newAuth(t)
+	if c := do(h, "GET", "/api/state", "", nil).Code; c != 401 {
+		t.Fatalf("no token: %d", c)
+	}
+	if c := do(h, "GET", "/api/state", "", map[string]string{"Authorization": "Bearer nope"}).Code; c != 401 {
+		t.Fatalf("bad token: %d", c)
+	}
+	if c := login(h, "000000").Code; c != 401 {
+		t.Fatalf("wrong pin: %d", c)
+	}
+}
+
+func TestSignInThenCookieAndBearerWork(t *testing.T) {
+	_, h := newAuth(t)
+	w := login(h, "123456")
+	if w.Code != 200 {
+		t.Fatalf("login: %d %s", w.Code, w.Body)
+	}
+	var tok struct{ Token string }
+	json.Unmarshal(w.Body.Bytes(), &tok)
+	ck := w.Result().Cookies()[0]
+	if !ck.HttpOnly || ck.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("cookie not locked down: %+v", ck)
+	}
+	if r := do(h, "GET", "/api/state", "", map[string]string{"Cookie": "paddy=" + ck.Value}); r.Code != 200 {
+		t.Fatalf("cookie: %d", r.Code)
+	}
+	if r := do(h, "GET", "/api/state", "", map[string]string{"Authorization": "Bearer " + tok.Token}); r.Code != 200 {
+		t.Fatalf("bearer: %d", r.Code)
+	}
+}
+
+func TestOtherSitesCannotSendCommands(t *testing.T) {
+	_, h := newAuth(t)
+	tok := login(h, "123456").Result().Cookies()[0].Value
+	ck := map[string]string{"Cookie": "paddy=" + tok}
+	if c := do(h, "POST", "/api/cmd", "{}", ck).Code; c != 403 {
+		t.Fatalf("no X-Paddy header: %d", c)
+	}
+	bad := map[string]string{"Cookie": "paddy=" + tok, "X-Paddy": "1", "Origin": "https://evil.example"}
+	if c := do(h, "POST", "/api/cmd", "{}", bad).Code; c != 403 {
+		t.Fatalf("foreign origin: %d", c)
+	}
+	good := map[string]string{"Cookie": "paddy=" + tok, "X-Paddy": "1", "Origin": "http://example.com"}
+	if c := do(h, "POST", "/api/cmd", "{}", good).Code; c != 204 {
+		t.Fatalf("same origin: %d", c)
+	}
+}
+
+func TestGuessingLocksOut(t *testing.T) {
+	a, h := newAuth(t)
+	a.Now = func() time.Time { return time.Unix(1000, 0) }
+	for i := 0; i < 5; i++ {
+		login(h, "000000")
+	}
+	if c := login(h, "123456").Code; c != 429 {
+		t.Fatalf("right pin while locked should wait, got %d", c)
+	}
+	a.Now = func() time.Time { return time.Unix(1000+31, 0) }
+	if c := login(h, "123456").Code; c != 200 {
+		t.Fatalf("after wait: %d", c)
+	}
+}
+
+func TestRevokeAndPersistence(t *testing.T) {
+	dir := t.TempDir()
+	a, _, _ := New(dir, "123456", false)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/login", a.Login)
+	mux.Handle("/api/devices", a.Protect(http.HandlerFunc(a.Devices)))
+	mux.Handle("/api/state", a.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
+	tok := login(mux, "123456").Result().Cookies()[0].Value
+	ck := map[string]string{"Cookie": "paddy=" + tok, "X-Paddy": "1"}
+
+	b, _, _ := New(dir, "", false) // restart: PIN and devices come back from disk
+	m2 := http.NewServeMux()
+	m2.Handle("/api/state", b.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
+	if c := do(m2, "GET", "/api/state", "", ck).Code; c != 200 {
+		t.Fatalf("after restart: %d", c)
+	}
+	var list []map[string]any
+	json.Unmarshal(do(mux, "GET", "/api/devices", "", ck).Body.Bytes(), &list)
+	if len(list) != 1 || list[0]["current"] != true {
+		t.Fatalf("devices: %v", list)
+	}
+	if c := do(mux, "DELETE", "/api/devices?id="+list[0]["id"].(string), "", ck).Code; c != 204 {
+		t.Fatalf("revoke: %d", c)
+	}
+	if c := do(mux, "GET", "/api/state", "", ck).Code; c != 401 {
+		t.Fatalf("revoked token still works: %d", c)
+	}
+}
+
+func TestPinRules(t *testing.T) {
+	if _, _, err := New(t.TempDir(), "abc", false); err == nil {
+		t.Fatal("non-numeric PIN accepted")
+	}
+	a, gen, err := New(t.TempDir(), "", false)
+	if err != nil || len(gen) != 8 || a == nil {
+		t.Fatalf("generated: %q %v", gen, err)
+	}
+}
+
+func TestOpenModeSkipsSignIn(t *testing.T) {
+	a, _, _ := New(t.TempDir(), "123456", true)
+	h := a.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	if c := do(h, "GET", "/api/state", "", nil).Code; c != 200 {
+		t.Fatalf("open mode: %d", c)
+	}
+}

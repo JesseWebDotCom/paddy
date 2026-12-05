@@ -40,6 +40,8 @@ PADDY_PRINTER_IP=192.0.2.40 PADDY_SERIAL=01P00A000000000 \
 PADDY_ACCESS_CODE=12345678 go run .
 ```
 
+The first start prints a PIN. Each screen types it once to sign in.
+
 Then open the server's address on any screen. The full steps for the server
 (Raspberry Pi, Docker, systemd) and for each kind of screen are in the
 [documentation](https://jessewebdotcom.github.io/paddy/).
@@ -49,6 +51,7 @@ Then open the server's address on any screen. The full steps for the server
 - Live status: progress, time left, layer, temperatures, fans, speed, light and AMS filament.
 - Controls: pause, resume, stop (hold to confirm), light, temperatures, fan and speed.
 - Camera on P1 and A1 printers, shared so the printer sees one viewer.
+- Sign-in: a PIN, one key per screen, lockout after wrong tries, and a list where you remove a lost screen. Use `--https` or Tailscale. See [Security](https://jessewebdotcom.github.io/paddy/security.html).
 - Dark, light and auto themes. Big buttons with spacing and confirmations to prevent misclicks.
 - A real app: install it from the browser. Over https it also keeps the screen on.
 

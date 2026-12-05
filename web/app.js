@@ -22,6 +22,9 @@ const P={
  pulse:'<path d="M2 12h5l3-7 4 14 3-7h5"/>', file:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
  drop:'<path d="M12 3s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>'
 };
+P.lock='<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>';
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ago=iso=>{const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
 const ic=(n,s=40)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`;
 function org(w='100%'){return `<svg width="${w}" height="${w==='100%'?'100%':w}" viewBox="0 0 200 160" preserveAspectRatio="xMidYMid meet"><rect width="200" height="160" fill="#1a1c1f"/><polygon points="34,86 100,120 100,146 34,112" fill="#8b8e94"/><polygon points="100,120 166,86 166,112 100,146" fill="#6c6f75"/><polygon points="34,86 100,120 166,86 100,52" fill="#aeb1b7"/><polygon points="52,86 100,110 148,86 100,62" fill="#5a5d63"/><polygon points="34,86 34,60 100,26 166,60 166,86 100,52" fill="#9a9da3"/><polygon points="34,60 100,94 100,120 34,86" fill="#8b8e94" opacity="0"/><polygon points="52,62 100,38 148,62 100,86" fill="#55585e"/><line x1="76" y1="74" x2="124" y2="98" stroke="#aeb1b7" stroke-width="6"/><line x1="100" y1="62" x2="100" y2="110" stroke="#aeb1b7" stroke-width="6"/></svg>`}
 function spoolSvg(c){return `<svg width="160" height="112" viewBox="0 0 160 112" style="display:block;margin:0 auto"><ellipse cx="80" cy="100" rx="64" ry="10" fill="#0005"/><rect x="20" y="36" width="120" height="58" rx="4" fill="${c}"/><ellipse cx="80" cy="94" rx="60" ry="14" fill="${c}"/><ellipse cx="80" cy="36" rx="60" ry="14" fill="${c}" stroke="#0004"/><path d="M26 50c20 8 88 8 108 0M26 66c20 8 88 8 108 0M26 82c20 8 88 8 108 0" stroke="#0003" stroke-width="3" fill="none"/><ellipse cx="80" cy="28" rx="64" ry="15" fill="#1b1c20"/><ellipse cx="80" cy="28" rx="24" ry="6.500" fill="#3c3f46"/><ellipse cx="80" cy="28" rx="13" ry="3.500" fill="#08080a"/></svg>`}
@@ -34,7 +37,7 @@ const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[];
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
 let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','1')==='1',light:false,
- nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,model:'',fw:'',wifi:'',err:'',cam:true};
+ nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,open:false,pin:'',pinErr:'',devs:null,model:'',fw:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
 const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode);
@@ -62,7 +65,11 @@ function sync(d){
 }
 let toastT;
 function toast(t){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';$('#wrap').appendChild(e)}e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,4000)}
-async function cmd(o){try{const r=await fetch('/api/cmd',{method:'POST',body:JSON.stringify(o)});if(!r.ok)toast((await r.text()).trim())}catch(e){toast("Can't reach Paddy. Check the server is running.")}}
+const H={'X-Paddy':'1','Content-Type':'application/json'};
+async function cmd(o){try{const r=await fetch('/api/cmd',{method:'POST',headers:H,body:JSON.stringify(o)});if(r.status===401){S.authed=false;render();return}if(!r.ok)toast((await r.text()).trim())}catch(e){toast("Can't reach Paddy. Check the server is running.")}}
+const deviceName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows PC':/Linux/.test(u)?'Linux':'Screen'};
+async function login(){try{const r=await fetch('/api/login',{method:'POST',headers:H,body:JSON.stringify({pin:S.pin,name:deviceName()})});if(r.ok){S.authed=true;S.cam=true;S.pin='';S.pinErr='';start()}else{S.pinErr=(await r.text()).trim();S.pin=''}}catch(e){S.pinErr="Can't reach Paddy. Check the server is running."}render()}
+async function loadDevs(){try{const r=await fetch('/api/devices');if(r.ok){S.devs=await r.json();render()}}catch(e){}}
 
 /* ---------- parts ---------- */
 const topbar=(right='')=>`<div class="top"><div class="stat"><span class="dot" style="background:${S.conn==='ok'?'var(--ok)':'var(--err)'}"></span>${S.conn==='ok'?'Online':'Offline'}</div><span class="sp"></span>${right}</div>`;
@@ -111,8 +118,13 @@ function controls(){
  return `<div class="scr" style="gap:22px">${sub('Printer controls',onl())}<div class="row" style="align-items:stretch;gap:24px">${pn('n','Nozzle','nozzle',S.nozzle[0])}${pn('b','Bed','heat',S.bed[0])}</div>
  <div class="row" style="gap:20px"><button class="btn sm ${d.n===215&&d.b===60?'sel':''}" data-act="pre" data-v="pla">PLA</button><button class="btn sm ${d.n===250&&d.b===70?'sel':''}" data-act="pre" data-v="petg">PETG</button><button class="btn sm" data-act="pre" data-v="cool">Cooldown</button><div class="card row grow" style="height:92px;padding:0 24px;gap:20px">${ic('fan',40)}<span style="font-size:32px">Fan <b data-fl>${d.f}%</b></span><input type="range" min="0" max="100" step="10" value="${d.f}" data-fan></div></div>
  <div class="row" style="gap:16px">${SPEEDS.map((n,i)=>`<button class="btn sm ${d.s===i+1?'sel':''}" data-act="spd" data-v="${i+1}" style="padding:0 22px">${n}</button>`).join('')}<span class="sp"></span><button class="btn sm pri" data-act="apply" ${chg?'':'disabled'}>Apply update</button></div></div>`}
+function loginScr(){
+ const dots=Array.from({length:Math.max(6,S.pin.length)},(_,i)=>`<i class="${i<S.pin.length?'on':''}"></i>`).join('');
+ const keys=[1,2,3,4,5,6,7,8,9].map(n=>`<button class="btn" data-act="pin" data-v="${n}">${n}</button>`).join('')+`<button class="btn" data-act="pinx">${ic('left',40)}</button><button class="btn" data-act="pin" data-v="0">0</button><button class="btn pri" data-act="pingo" ${S.pin.length<6?'disabled':''}>${ic('check',40)}</button>`;
+ return `<div class="scr" style="align-items:center;justify-content:center"><div class="pinwrap"><div class="pintxt"><div class="big2">Enter your PIN</div><div class="dim" style="font-size:30px;margin-top:8px">The PIN you were shown when Paddy first started.</div><div class="pdots">${dots}</div><div class="pinerr">${esc(S.pinErr)}</div></div><div class="pad">${keys}</div></div></div>`}
+function devices(){return `<div class="scr">${sub('Signed-in screens')}<div class="list">${(S.devs||[]).map(d=>`<div class="li" style="height:auto;min-height:92px;padding:14px 30px;gap:18px"><div class="grow"><b>${esc(d.name)}</b>${d.current?' <span class="pill" style="margin:0 0 0 10px;font-size:24px;padding:4px 14px">This screen</span>':''}<div class="lbl">Last used ${ago(d.lastSeen)}</div></div><button class="btn sm ${d.current?'':'dng'}" data-act="rmdev" data-v="${d.id}" data-k="${d.current?1:0}">${d.current?'Sign out':'Remove'}</button></div>`).join('')||'<div class="lbl">Loading...</div>'}</div></div>`}
 function settings(){
- const rows=[['printer','Printer controls','controls'],['spool','Filaments','filaments'],['sound','Display','display'],['net','Printer & network','network']];
+ const rows=[['printer','Printer controls','controls'],['spool','Filaments','filaments'],['sound','Display','display'],['net','Printer & network','network']].concat(S.open?[]:[['lock','Signed-in screens','devices']]);
  return `<div class="scr"><div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl" style="flex:1;text-align:center;margin-right:88px">Settings</div></div><div class="list">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],48)}<span class="grow">${r[1]}</span>${ic('right',40)}</button>`).join('')}</div></div>`}
 function display(){return `<div class="scr" style="gap:18px">${sub('Display')}<div class="card"><div class="row" style="justify-content:space-between"><span style="font-size:34px">Theme</span><div class="seg"><button class="btn sm ${S.theme==='dark'?'sel':''}" data-act="theme" data-v="dark">Dark</button><button class="btn sm ${S.theme==='light'?'sel':''}" data-act="theme" data-v="light">Light</button><button class="btn sm ${S.theme==='auto'?'sel':''}" data-act="theme" data-v="auto">Auto</button></div></div><div class="lbl" style="margin-top:10px">${S.theme==='auto'?`Following this device. Using ${eff()} now.`:'Auto follows this device.'}</div></div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Color the screen by status</span><button class="tg ${S.tint?'on':''}" data-act="tint"></button></div></div>`}
 function network(){return `<div class="scr">${sub('Printer & network')}<div class="card"><div class="kv"><span>Printer</span><span>Bambu Lab ${S.model}</span></div><div class="kv"><span>Status</span><span style="color:var(--${S.conn==='ok'?'ok':'err'})">${S.conn==='ok'?'Connected':'Not connected'}</span></div><div class="kv"><span>Firmware</span><span>${S.fw||'-'}</span></div><div class="kv"><span>Printer Wi-Fi signal</span><span>${S.wifi||'-'}</span></div><div class="kv"><span>This server</span><span>${location.host}</span></div></div></div>`}
@@ -136,9 +148,9 @@ let last='',dragging=false;
 function render(){
  if(dragging)return;
  const T=eff(),st=$('#stage');
- const fn={home,camera,details,filaments,controls,settings,display,network}[S.screen]||home;
- const tint=S.tint&&S.conn==='ok'?(TINT[T][S.mode]||TINT[T].idle):(T==='light'?'#f4f6f9':'#101114');
- const html=fn()+sheet()+(S.conn==='offline'?offline():'');
+ const fn=(S.authed===false?loginScr:{home,camera,details,filaments,controls,settings,display,network,devices}[S.screen])||home;
+ const tint=S.tint&&S.authed!==false&&S.conn==='ok'?(TINT[T][S.mode]||TINT[T].idle):(T==='light'?'#f4f6f9':'#101114');
+ const html=S.authed===null?'':fn()+(S.authed===false?'':sheet()+(S.conn==='offline'?offline():''));
  const key=T+tint+PT+html;if(key===last)return;last=key;
  st.className=(T==='light'?'light':'')+(PT?' pt':'');st.style.setProperty('--tint',tint);
  st.innerHTML=html;
@@ -163,7 +175,7 @@ function fit(){
 let lastPT=null;
 
 /* ---------- actions ---------- */
-function go(s){S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true}
+function go(s){S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}}
 function act(a,v,k){
  switch(a){
   case 'go':go(v);break;
@@ -173,6 +185,8 @@ function act(a,v,k){
   case 'okconf':{const c=S.confirm;S.sheet=null;
     if(c.a==='dopause')cmd({action:'pause'});
     if(c.a==='docancel')cmd({action:'stop'});
+    if(c.a==='dologout'){fetch('/api/logout',{method:'POST',headers:H}).then(()=>{S.authed=false;S.screen='home';S.stack=[];if(es)es.close();render()});break}
+    if(c.a==='dormdev'){fetch('/api/devices?id='+c.id,{method:'DELETE',headers:H}).then(loadDevs);break}
     if(c.a==='docool'){cmd({action:'heat',kind:'nozzle',value:0});cmd({action:'heat',kind:'bed',value:0});if(S.draft){S.draft.n=0;S.draft.b=0}}
     break}
   case 'close':S.sheet=null;break;
@@ -193,6 +207,10 @@ function act(a,v,k){
   case 'theme':S.theme=v;keep('theme',v);break;
   case 'tint':S.tint=!S.tint;keep('tint',S.tint?'1':'0');break;
   case 'ovt':S.overlays=!S.overlays;break;
+  case 'pin':if(S.pin.length<12){S.pin+=v;S.pinErr=''}break;
+  case 'pinx':S.pin=S.pin.slice(0,-1);break;
+  case 'pingo':login();return;
+  case 'rmdev':S.confirm=k==='1'?{t:'Sign out this screen?',b:'You will need the PIN to use Paddy here again.',ok:'Sign out',a:'dologout',d:1}:{t:'Remove this screen?',b:'It will have to sign in with the PIN again.',ok:'Remove',a:'dormdev',d:1,id:v};S.sheet='confirm';break;
  }
  render();
 }
@@ -205,9 +223,14 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{if(hold){clearTimeout(hold);hold=null;document.querySelectorAll('.hold.on').forEach(x=>x.classList.remove('on'))}}));
 addEventListener('resize',fit);addEventListener('orientationchange',fit);dark.addEventListener&&dark.addEventListener('change',render);
 fit();render();
-const es=new EventSource('/api/events');
-es.onmessage=e=>sync(JSON.parse(e.data));
-es.onerror=()=>{S.conn='offline';render()};
+let es=null;
+function start(){
+ if(es)es.close();
+ es=new EventSource('/api/events');
+ es.onmessage=e=>sync(JSON.parse(e.data));
+ es.onerror=async()=>{S.conn='offline';try{const r=await (await fetch('/api/session')).json();if(!r.authed){S.authed=false;es.close()}}catch(e){}render()};
+}
+(async()=>{try{const r=await (await fetch('/api/session')).json();S.open=r.open;S.authed=r.authed}catch(e){S.authed=true}render();if(S.authed)start()})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 // Keep the screen on while Paddy is showing, like a dedicated printer display.
 let wl=null;

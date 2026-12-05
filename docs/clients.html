@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Set up a screen | Paddy</title><link rel="stylesheet" href="style.css"></head>
-<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html" aria-current=page>2. Set up a screen</a><a href="remote-access.html">Away from home</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html" aria-current=page>2. Set up a screen</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>Set up a screen</h1>
 <p class="lead">A screen (a client) shows Paddy and sends your taps to the server. Set up the <a href="server.html">server</a> first. Then pick your screen.</p>
 <table><tr><th>Screen</th><th>What you do</th><th>Status</th></tr>
@@ -10,8 +10,8 @@
 </table>
 <h2 id="browser">Any device with a web browser</h2>
 <p>Paddy fits itself to the screen and turns when you turn the device. The camera is a normal picture stream, so it works in every browser.</p>
-<h3>Open it</h3>
-<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network.</p>
+<h3>Open it and sign in</h3>
+<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network. Type the server's PIN once. The device remembers it. See <a href="security.html">Security</a> for how to find the PIN and remove a screen.</p>
 <h2>Install it as an app</h2>
 <p>Installing gives Paddy its own icon and a full screen with no browser bars.</p>
 <table><tr><th>Device</th><th>Steps</th></tr>
@@ -23,7 +23,8 @@
 <p>Browsers only allow some app features, such as the full install, the offline copy and keeping the screen awake, on https. There are two easy ways:</p>
 <ul>
 <li>Use <a href="remote-access.html">Tailscale</a>. It gives you an https address with one command.</li>
-<li>Give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>. A certificate from your own tool must be trusted by the device.</li>
+<li>Start Paddy with <code>--https</code>. It makes its own certificate, and each browser warns once. Accept the warning.</li>
+<li>Or give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>.</li>
 </ul>
 <h2>A screen on the wall</h2>
 <ol>

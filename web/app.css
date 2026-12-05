@@ -180,3 +180,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .prev{height:100%;max-height:440px;min-height:280px}
 .pt .mid{flex:none;min-height:0}
 .pt .prev{height:calc(340px + min(var(--extra,0px),320px));min-height:0}
+
+.pinwrap{display:flex;gap:72px;align-items:center;justify-content:center;flex-wrap:wrap}
+.pintxt{text-align:left;min-width:420px}
+.pdots{display:flex;gap:16px;margin:36px 0 12px;flex-wrap:wrap}.pdots i{width:28px;height:28px;border-radius:50%;background:var(--card2)}.pdots i.on{background:var(--acc)}
+.pinerr{min-height:44px;font-size:30px;color:var(--err)}
+.pad{display:grid;grid-template-columns:repeat(3,128px);gap:18px}.pad .btn{height:100px;padding:0;min-width:0;font-size:48px}
+.pt .pinwrap{gap:30px}.pt .pintxt{min-width:0;text-align:center}.pt .pdots{justify-content:center}

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 )
 
@@ -47,5 +48,35 @@ func TestManifestType(t *testing.T) {
 	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/manifest.webmanifest", nil))
 	if w.Header().Get("Content-Type") != "application/manifest+json" || w.Header().Get("Cache-Control") != "no-cache" {
 		t.Fatalf("headers: %v", w.Header())
+	}
+}
+
+func TestAPIRequiresSignIn(t *testing.T) {
+	a, _, err := auth.New(t.TempDir(), "123456", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &rec{}
+	s := New(bambu.NewStore("P1S"), p, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.Auth = a
+	h := s.Handler()
+	for _, path := range []string{"/api/state", "/api/events", "/api/camera", "/api/devices"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != 401 {
+			t.Fatalf("%s open to strangers: %d", path, w.Code)
+		}
+	}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest("POST", "/api/cmd", strings.NewReader(`{"action":"stop"}`))
+	r.Header.Set("X-Paddy", "1")
+	h.ServeHTTP(w, r)
+	if w.Code != 401 || len(p.got) != 0 {
+		t.Fatalf("stranger could send a command: %d, sent %d", w.Code, len(p.got))
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest("GET", "/", nil)) // the app itself holds no secrets
+	if w.Code != 200 {
+		t.Fatalf("app shell: %d", w.Code)
 	}
 }

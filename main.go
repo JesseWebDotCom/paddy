@@ -14,10 +14,12 @@ import (
 	"os/signal"
 	"strings"
 
+	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/demo"
 	"github.com/JesseWebDotCom/paddy/internal/mqtt"
 	"github.com/JesseWebDotCom/paddy/internal/server"
+	"github.com/JesseWebDotCom/paddy/internal/tlsgen"
 )
 
 //go:embed web
@@ -38,6 +40,10 @@ func main() {
 	model := flag.String("model", env("PADDY_MODEL", "P1S"), "printer model: "+strings.Join(modelKeys(), ", "))
 	cert := flag.String("cert", env("PADDY_CERT", ""), "TLS certificate file (serves https; lets phones install the app)")
 	key := flag.String("key", env("PADDY_KEY", ""), "TLS key file")
+	data := flag.String("data", env("PADDY_DATA", "paddy-data"), "folder for the PIN, signed-in screens and the https certificate")
+	pin := flag.String("pin", env("PADDY_PIN", ""), "sign-in PIN, 6 to 12 digits (made for you the first time if empty)")
+	noAuth := flag.Bool("no-auth", false, "turn sign-in OFF: anyone who can reach this address can control the printer")
+	https := flag.Bool("https", false, "serve https with a self-signed certificate made in the data folder")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
 
@@ -98,11 +104,29 @@ func main() {
 			}
 		}
 	}
+	a, fresh, err := auth.New(*data, *pin, *noAuth)
+	if err != nil {
+		log.Fatalf("Sign-in setup failed: %v", err)
+	}
+	if fresh != "" {
+		log.Printf("Your Paddy PIN is %s. Every screen types it once to sign in. It is saved in %s/pin.", fresh, *data)
+	}
+	if *noAuth {
+		log.Print("WARNING: sign-in is off. Anyone on this network can pause or stop your printer.")
+	}
+	if *https && *cert == "" {
+		if *cert, *key, err = tlsgen.Ensure(*data); err != nil {
+			log.Fatalf("Could not make a certificate: %v", err)
+		}
+	}
+	if *cert == "" {
+		log.Print("Serving plain http: the PIN crosses your network unencrypted. Use --https or Tailscale (see the docs).")
+	}
 	srv = server.New(store, printer, cam, web)
+	srv.Auth = a
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler()}
 	go func() { <-ctx.Done(); hs.Close() }()
 	log.Printf("Paddy for Bambu Lab printers (%s) at http://localhost%s", m.Name, *listen)
-	var err error
 	if *cert != "" && *key != "" {
 		err = hs.ListenAndServeTLS(*cert, *key)
 	} else {

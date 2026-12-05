@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'docs')
 SITE = 'Paddy'
 NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Connect your printer'),
        ('server', '1. Set up the server'), ('clients', '2. Set up a screen'), ('remote-access', 'Away from home'),
-       ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
+       ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
 
 CSS = """
 :root{--bg:#fff;--fg:#14171c;--dim:#566070;--card:#f3f5f8;--line:#dde2ea;--acc:#1a6dff;--code:#eef1f6}
@@ -84,7 +84,8 @@ P['quickstart'] = ('Quickstart', """
 <pre><code>git clone https://github.com/JesseWebDotCom/paddy
 cd paddy
 go run . --demo</code></pre></li>
-<li>Open <code>http://localhost:8080</code> in a browser.</li>
+<li>Look at the terminal. It prints a line that starts <code>Your Paddy PIN is</code>.</li>
+<li>Open <code>http://localhost:8080</code> in a browser and type that PIN.</li>
 </ol>
 <p>You'll know it worked when you see a print at about a third done, with a moving camera picture. Try Pause. A confirmation appears, and after you confirm, the status changes to Paused.</p>
 <h2>Next</h2>
@@ -114,7 +115,7 @@ P['connect-printer'] = ('Connect your printer', """
 PADDY_SERIAL=01P00A000000000 \\
 PADDY_ACCESS_CODE=12345678 \\
 ./paddy</code></pre>
-<p>Use your own values. Open <code>http://localhost:8080</code> (or the address of the machine running Paddy). You'll know it worked when the top left says <b>Online</b>.</p>
+<p>Use your own values. The first start prints a PIN. Open <code>http://localhost:8080</code> (or the address of the machine running Paddy) and type it. You'll know it worked when the top left says <b>Online</b>.</p>
 <h2>If it doesn't connect</h2>
 <p>See <a href="troubleshooting.html">Troubleshooting</a>. Paddy also prints a plain message in its log that says what to check.</p>
 """)
@@ -145,10 +146,11 @@ sudo nano /etc/paddy.env</code></pre></li>
 <pre><code>sudo cp deploy/paddy.service /etc/systemd/system/
 sudo systemctl enable --now paddy</code></pre></li>
 </ol>
-<p>Check it with <code>systemctl status paddy</code>. Open <code>http://&lt;machine-address&gt;:8080</code> from any device on your network.</p>
+<p>Your PIN is made the first time it starts. Read it with <code>sudo cat /var/lib/paddy/pin</code>. Check the service with <code>systemctl status paddy</code>. Open <code>http://&lt;machine-address&gt;:8080</code> from any device on your network.</p>
 <h2 id="docker">Docker</h2>
 <pre><code>docker build -t paddy .
 docker run -d --name paddy --restart unless-stopped --network host \\
+  -v paddy-data:/data \\
   -e PADDY_PRINTER_IP=192.0.2.40 -e PADDY_SERIAL=01P00A000000000 \\
   -e PADDY_ACCESS_CODE=12345678 paddy</code></pre>
 <h2 id="lxc">LXC container or VM</h2>
@@ -162,6 +164,10 @@ docker run -d --name paddy --restart unless-stopped --network host \\
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
 <tr><td><code>PADDY_MODEL</code></td><td><code>--model</code></td><td>P1S, P1P, A1, A1M, X1C, X1E or H2D. Default P1S.</td></tr>
 <tr><td><code>PADDY_LISTEN</code></td><td><code>--listen</code></td><td>Where Paddy serves. Default <code>:8080</code>.</td></tr>
+<tr><td><code>PADDY_PIN</code></td><td><code>--pin</code></td><td>The sign-in PIN, 6 to 12 digits. Made for you the first time if empty. See <a href="security.html">Security</a>.</td></tr>
+<tr><td><code>PADDY_DATA</code></td><td><code>--data</code></td><td>Folder for the PIN, signed-in screens and certificate. Default <code>paddy-data</code>.</td></tr>
+<tr><td></td><td><code>--https</code></td><td>Serve https with a certificate Paddy makes itself.</td></tr>
+<tr><td></td><td><code>--no-auth</code></td><td>Turns sign-in off. Not recommended.</td></tr>
 <tr><td><code>PADDY_CERT</code>, <code>PADDY_KEY</code></td><td><code>--cert</code>, <code>--key</code></td><td>Serve over https. See <a href="clients.html">Set up a screen</a>.</td></tr>
 </table>
 """)
@@ -175,8 +181,8 @@ P['clients'] = ('Set up a screen', """
 </table>
 <h2 id="browser">Any device with a web browser</h2>
 <p>Paddy fits itself to the screen and turns when you turn the device. The camera is a normal picture stream, so it works in every browser.</p>
-<h3>Open it</h3>
-<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network.</p>
+<h3>Open it and sign in</h3>
+<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network. Type the server's PIN once. The device remembers it. See <a href="security.html">Security</a> for how to find the PIN and remove a screen.</p>
 <h2>Install it as an app</h2>
 <p>Installing gives Paddy its own icon and a full screen with no browser bars.</p>
 <table><tr><th>Device</th><th>Steps</th></tr>
@@ -188,7 +194,8 @@ P['clients'] = ('Set up a screen', """
 <p>Browsers only allow some app features, such as the full install, the offline copy and keeping the screen awake, on https. There are two easy ways:</p>
 <ul>
 <li>Use <a href="remote-access.html">Tailscale</a>. It gives you an https address with one command.</li>
-<li>Give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>. A certificate from your own tool must be trusted by the device.</li>
+<li>Start Paddy with <code>--https</code>. It makes its own certificate, and each browser warns once. Accept the warning.</li>
+<li>Or give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>.</li>
 </ul>
 <h2>A screen on the wall</h2>
 <ol>
@@ -212,7 +219,7 @@ P['clients'] = ('Set up a screen', """
 P['remote-access'] = ('Away from home', """
 <h1>Away from home</h1>
 <p class="lead">With LAN Only Mode on, the Bambu cloud can't reach your printer. To check a print from outside your house, use a private network such as Tailscale.</p>
-<div class="note"><b>Safe by default.</b> Paddy has no password. Don't put it on the open internet. Use a private network, and only people you trust should reach it.</div>
+<div class="note"><b>Keep it private.</b> Paddy asks for a PIN, but it controls a real machine. Don't put it on the open internet. Use a private network like this one. See <a href="security.html">Security</a>.</div>
 <h2>With Tailscale (about 10 minutes)</h2>
 <ol>
 <li>Install <a href="https://tailscale.com/download">Tailscale</a> on the machine running Paddy and on your phone. Sign in to the same account on both.</li>
@@ -222,6 +229,50 @@ P['remote-access'] = ('Away from home', """
 </ol>
 <p>You'll know it worked when the page loads away from your home Wi-Fi. This address uses https, so you can also install Paddy as an app on Android and keep the screen awake.</p>
 <p>Check Tailscale's own <a href="https://tailscale.com/kb/1242/tailscale-serve">Serve documentation</a> if the command differs on your version.</p>
+""")
+
+P['security'] = ('Security and sign-in', """
+<h1>Security and sign-in</h1>
+<p class="lead">Paddy can pause, stop and heat a real machine, so every screen must sign in with a PIN before it can see or control anything.</p>
+<h2>How sign-in works</h2>
+<ol>
+<li>The first time the server starts, it makes an 8-digit PIN and prints it once in its log. It also saves it in the data folder (the file is named <code>pin</code>, readable only by the server).</li>
+<li>Each screen types the PIN once. The server gives that screen its own long random key and remembers it. You don't type the PIN again on that screen.</li>
+<li>Strangers who open the address see only a PIN pad. They get nothing else: no status, no camera, no controls.</li>
+</ol>
+<h2>Find your PIN</h2>
+<table><tr><th>How you run it</th><th>Where to look</th></tr>
+<tr><td>In a terminal</td><td>It is printed when Paddy starts, and saved in <code>paddy-data/pin</code>.</td></tr>
+<tr><td>systemd</td><td><code>sudo cat /var/lib/paddy/pin</code></td></tr>
+<tr><td>Docker</td><td><code>docker logs paddy</code> (first start) or the <code>/data/pin</code> file in the volume.</td></tr>
+</table>
+<p>To choose your own PIN, set <code>PADDY_PIN</code> to 6 to 12 digits. To get a new PIN, stop Paddy, delete the <code>pin</code> file and <code>devices.json</code>, and start it again. Every screen then has to sign in again.</p>
+<h2>See and remove signed-in screens</h2>
+<p>Open <b>Settings, Signed-in screens</b>. You see each screen, when it was last used, and a <b>Remove</b> button. Remove a lost phone or tablet there. That screen is locked out at once. <b>Sign out</b> signs out the screen you are holding.</p>
+<h2>What stops guessing</h2>
+<ul>
+<li>After 5 wrong PINs from one address, the server makes that address wait 30 seconds, then longer each time, up to 15 minutes.</li>
+<li>Each wrong try also takes a moment, so guessing is slow.</li>
+<li>Screen keys are stored as one-way hashes, so a copy of the data folder does not give anyone a working key.</li>
+</ul>
+<h2>What stops other websites from controlling it</h2>
+<p>The key lives in a cookie that is private to the page and is not sent from other sites. Commands also have to come from Paddy's own page. A web page you visit by accident can't press Stop for you.</p>
+<h2>Use https</h2>
+<p>On plain <code>http</code>, the PIN crosses your network without encryption. On a home network that is a small risk. Still, turn on https when you can:</p>
+<ul>
+<li><b>Easiest:</b> start Paddy with <code>--https</code>. It makes its own certificate in the data folder. Each browser shows a one-time warning, because nobody official signed the certificate. Accept it once on each screen.</li>
+<li><b>No warnings:</b> use <a href="remote-access.html">Tailscale</a>, which gives a real certificate.</li>
+<li><b>Your own certificate:</b> <code>--cert</code> and <code>--key</code>.</li>
+</ul>
+<h2>What this does not protect</h2>
+<ul>
+<li>Anyone who has the PIN, or who picks up a signed-in screen, can control the printer. Remove lost screens.</li>
+<li>Your printer's own access code lives in the server's settings. Keep that file private (<code>chmod 600</code>), and keep the server machine up to date.</li>
+<li>Don't put Paddy on the open internet. Use a private network.</li>
+<li>Turning sign-in off with <code>--no-auth</code> lets anyone on your network control the printer. Only use it on a network you fully trust.</li>
+</ul>
+<h2>For app and Tab5 developers</h2>
+<p>A native client signs in with <code>POST /api/login</code> and the body <code>{"pin":"12345678","name":"Tab5"}</code>, with the header <code>X-Paddy: 1</code>. The answer holds a <code>token</code>. Send it as <code>Authorization: Bearer &lt;token&gt;</code> on every call, and keep it in the device's flash.</p>
 """)
 
 P['using-paddy'] = ('Using Paddy', """
@@ -299,7 +350,7 @@ P['faq'] = ('FAQ', """
 <h2>Do I lose anything by using LAN Only Mode?</h2>
 <p>Yes. Cloud features, such as printing from the Bambu Handy app away from home, stop while it is on. Bambu Studio on your home network still works. Use <a href="remote-access.html">Tailscale</a> to reach Paddy away from home.</p>
 <h2>Is it safe to leave on the network?</h2>
-<p>Paddy has no password, and it can pause or stop prints. Keep it on your home network or a private network like Tailscale. Do not expose it to the internet.</p>
+<p>Every screen must sign in with a PIN before it can see or control anything, and you can remove a lost screen. Still keep Paddy on your home network or a private network like Tailscale, and do not expose it to the internet. Details are on the <a href="security.html">Security</a> page.</p>
 <h2>Can it start a print?</h2>
 <p>Not yet. Start prints from your slicer.</p>
 <h2>What does it cost?</h2>

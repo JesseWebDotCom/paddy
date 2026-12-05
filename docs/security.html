@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Security and sign-in | Paddy</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="remote-access.html">Away from home</a><a href="security.html" aria-current=page>Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>Security and sign-in</h1>
+<p class="lead">Paddy can pause, stop and heat a real machine, so every screen must sign in with a PIN before it can see or control anything.</p>
+<h2>How sign-in works</h2>
+<ol>
+<li>The first time the server starts, it makes an 8-digit PIN and prints it once in its log. It also saves it in the data folder (the file is named <code>pin</code>, readable only by the server).</li>
+<li>Each screen types the PIN once. The server gives that screen its own long random key and remembers it. You don't type the PIN again on that screen.</li>
+<li>Strangers who open the address see only a PIN pad. They get nothing else: no status, no camera, no controls.</li>
+</ol>
+<h2>Find your PIN</h2>
+<table><tr><th>How you run it</th><th>Where to look</th></tr>
+<tr><td>In a terminal</td><td>It is printed when Paddy starts, and saved in <code>paddy-data/pin</code>.</td></tr>
+<tr><td>systemd</td><td><code>sudo cat /var/lib/paddy/pin</code></td></tr>
+<tr><td>Docker</td><td><code>docker logs paddy</code> (first start) or the <code>/data/pin</code> file in the volume.</td></tr>
+</table>
+<p>To choose your own PIN, set <code>PADDY_PIN</code> to 6 to 12 digits. To get a new PIN, stop Paddy, delete the <code>pin</code> file and <code>devices.json</code>, and start it again. Every screen then has to sign in again.</p>
+<h2>See and remove signed-in screens</h2>
+<p>Open <b>Settings, Signed-in screens</b>. You see each screen, when it was last used, and a <b>Remove</b> button. Remove a lost phone or tablet there. That screen is locked out at once. <b>Sign out</b> signs out the screen you are holding.</p>
+<h2>What stops guessing</h2>
+<ul>
+<li>After 5 wrong PINs from one address, the server makes that address wait 30 seconds, then longer each time, up to 15 minutes.</li>
+<li>Each wrong try also takes a moment, so guessing is slow.</li>
+<li>Screen keys are stored as one-way hashes, so a copy of the data folder does not give anyone a working key.</li>
+</ul>
+<h2>What stops other websites from controlling it</h2>
+<p>The key lives in a cookie that is private to the page and is not sent from other sites. Commands also have to come from Paddy's own page. A web page you visit by accident can't press Stop for you.</p>
+<h2>Use https</h2>
+<p>On plain <code>http</code>, the PIN crosses your network without encryption. On a home network that is a small risk. Still, turn on https when you can:</p>
+<ul>
+<li><b>Easiest:</b> start Paddy with <code>--https</code>. It makes its own certificate in the data folder. Each browser shows a one-time warning, because nobody official signed the certificate. Accept it once on each screen.</li>
+<li><b>No warnings:</b> use <a href="remote-access.html">Tailscale</a>, which gives a real certificate.</li>
+<li><b>Your own certificate:</b> <code>--cert</code> and <code>--key</code>.</li>
+</ul>
+<h2>What this does not protect</h2>
+<ul>
+<li>Anyone who has the PIN, or who picks up a signed-in screen, can control the printer. Remove lost screens.</li>
+<li>Your printer's own access code lives in the server's settings. Keep that file private (<code>chmod 600</code>), and keep the server machine up to date.</li>
+<li>Don't put Paddy on the open internet. Use a private network.</li>
+<li>Turning sign-in off with <code>--no-auth</code> lets anyone on your network control the printer. Only use it on a network you fully trust.</li>
+</ul>
+<h2>For app and Tab5 developers</h2>
+<p>A native client signs in with <code>POST /api/login</code> and the body <code>{"pin":"12345678","name":"Tab5"}</code>, with the header <code>X-Paddy: 1</code>. The answer holds a <code>token</code>. Send it as <code>Authorization: Bearer &lt;token&gt;</code> on every call, and keep it in the device's flash.</p></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>
