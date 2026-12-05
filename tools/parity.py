@@ -130,6 +130,21 @@ def main():
                     problems.append(f"help lesson '{l['id']}', card '{c['title']}': the text is not the same on the web app and the Tab5. Run python3 tools/genhelp.py.")
         if "helpScreens" not in read("web/app.js") or "A_HELP" not in tab5_src:
             problems.append("the help button is not wired into the web app or the Tab5 screens.")
+        guide_src = read("web/guide.js")
+        for need in ("gIdle", "gBar", "gTip", "gHow", "gMatch"):
+            if need not in read("web/guide.js"):
+                problems.append(f"web/guide.js has no {need}.")
+        for need in ("paddy_guide_ui_idle", "paddy_guide_ui_bar", "paddy_guide_ui_how", "paddy_guide_ui_tick"):
+            if need not in tab5_src + read("tab5/components/paddy_ui/paddy_guide_ui.c"):
+                problems.append(f"the Tab5 does not use {need}.")
+        states = json.load(open(os.path.join(ROOT, "help", "states.json")))["states"]
+        fixtures = read("tab5/tests/guide_fixtures.h")
+        for st in states:
+            if json.dumps(st["name"]) not in fixtures:
+                problems.append(f"the mocked state '{st['name']}' is not in tab5/tests/guide_fixtures.h. Run python3 tools/genhelp.py.")
+        for need in ("idle-no-files", "idle-with-files", "not-connected", "no-filament", "first-layer", "done-hot", "failed", "runout"):
+            if need not in [x["name"] for x in states]:
+                problems.append(f"help/states.json is missing the mocked state '{need}'.")
         gen = os.system(f"{sys.executable} {os.path.join(ROOT, 'tools', 'genhelp.py')} --check > /dev/null")
         if gen:
             problems.append("help/lessons.json is wrong or the generated help files are out of date. Run python3 tools/genhelp.py.")

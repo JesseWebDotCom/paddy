@@ -63,7 +63,7 @@ function helpWelcome(){
 }
 
 function helpList(){
- return `<div class="scr">${sub('Help')}<div class="list grid">${LESSONS.lessons.map(l=>`<button class="li" data-act="lesson" data-v="${l.id}"><span class="lq">?</span><span class="grow"><b>${esc(l.title)}</b><small>${esc(l.blurb)} · ${l.cards.length} cards</small></span>${ic('right',34)}</button>`).join('')}</div></div>`;
+ return `<div class="scr">${sub('Help')}<div class="list hlist">${LESSONS.lessons.map(l=>`<button class="li" data-act="lesson" data-v="${l.id}"><span class="lq">?</span><span class="grow"><b>${esc(l.title)}</b><small>${esc(l.blurb)} · ${l.cards.length} cards</small></span>${ic('right',34)}</button>`).join('')}</div></div>`;
 }
 
 function lessonScr(){
@@ -95,6 +95,11 @@ const helpScreens={help:helpList,lesson:lessonScr};
 .helpb span{line-height:1}
 .helpfab{position:absolute;right:44px;top:24px;z-index:5}
 .lq{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:30px;font-weight:800;flex:none}
+.hlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start;padding-bottom:20px}
+.pt .hlist{grid-template-columns:1fr}
+.hlist .li{height:auto;min-height:96px;padding:12px 22px;gap:18px;text-align:left}
+.hlist .li .grow{min-width:0}
+.hlist .li b,.hlist .li small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .li small{display:block;color:var(--dim);font-size:24px;font-weight:500;margin-top:4px}
 .li b{font-size:34px}
 .welc{text-align:center;align-items:center}

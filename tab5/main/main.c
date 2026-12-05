@@ -49,6 +49,8 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "saver_off", &v) == ESP_OK) c->off_min = paddy_off_clamp(v);
         if (nvs_get_i32(h, "dim", &v) == ESP_OK) c->dim = paddy_dim_clamp(v);
         if (nvs_get_i32(h, "help", &v) == ESP_OK && v >= 0 && v <= 100) c->help = v;
+        if (nvs_get_i32(h, "tips", &v) == ESP_OK) c->tips = v;
+        if (nvs_get_i32(h, "tipn", &v) == ESP_OK) c->tipn = v;
         nvs_close(h);
     }
     /* Compile-time defaults fill what the person has not set on screen yet. */
@@ -139,6 +141,8 @@ void app_main(void) {
     paddy_ui_prefs_t pf = {cfg.theme, cfg.anim != 0, cfg.tint != 0, cfg.sound, cfg.units, cfg.clock24 != 0, cfg.quiet_on != 0,
                            cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min, cfg.volume, cfg.off_min, cfg.dim};
     pf.help = cfg.help;
+    pf.tips = cfg.tips;
+    pf.tipn = cfg.tipn;
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
     bsp_display_unlock();

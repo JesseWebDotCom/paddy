@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "paddy_ui.c" "paddy_help.c" "paddy_mascot.c" "font_idf.c"
+    SRCS "paddy_ui.c" "paddy_help.c" "paddy_guide.c" "paddy_guide_ui.c" "paddy_mascot.c" "font_idf.c"
     INCLUDE_DIRS "."
     EMBED_FILES "fonts/Montserrat-Medium.ttf"
     REQUIRES paddy_core lvgl__lvgl

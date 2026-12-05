@@ -230,7 +230,8 @@ static void feat_build_library(lv_obj_t *r) {
         f_pager(r, 840, PK_LIB, f_pages(l->count, LIB_PER));
         if (!l->loaded) { f_loading(r, "Loading..."); lv_obj_move_to_index(lv_obj_get_child(r, -1), -1); return; }
         if (l->count == 0) {
-            labw(r, "No files yet. Open Paddy in a web browser, tap Print, then Upload, and choose a .gcode.3mf file from Bambu Studio.", 32, P.dim, PADX + 8, 240, 1100);
+            help_sync();
+            paddy_guide_ui_empty(r, 236); /* the three ways to add a file */
             return;
         }
         int from = FT.pg[PK_LIB] * LIB_PER, w = (1192 - 2 * 16) / 3;
@@ -291,6 +292,12 @@ static void feat_build_file(lv_obj_t *r) {
     lab(r, ln, 40, P.text, PADX + 8, 124, 1100, LV_TEXT_ALIGN_LEFT);
     paddy_cost_text(&FT.costs, p, G.hist.ratio, G.hist.samples, cost, sizeof cost);
     if (cost[0]) lab(r, cost, 26, P.dim, PADX + 8, 176, 1100, LV_TEXT_ALIGN_LEFT);
+    {
+        paddy_guide_facts_t gf;
+        guide_facts(&gf);
+        help_sync();
+        paddy_guide_ui_hint(r, 600, 112, 636, &gf); /* the Check step: plate, filament, then Start */
+    }
     int y = 212;
     if (f->plate_count > 1) {
         for (int i = 0; i < f->plate_count; i++) {
@@ -494,7 +501,13 @@ static void f_plate_sheet(lv_obj_t *c) {
     lab(c, LV_SYMBOL_OK "  Print finished", 50, P.text, 48, 32, 860, LV_TEXT_ALIGN_LEFT);
     snprintf(t, sizeof t, "Is the plate clear? Next in the queue: %s.", nm);
     labw(c, t, 34, P.dim, 48, 112, 860);
-    if (FT.err[0]) lab(c, FT.err, 26, P.err, 48, 232, 864, LV_TEXT_ALIGN_LEFT);
+    {
+        paddy_guide_facts_t gf;
+        guide_facts(&gf);
+        help_sync();
+        paddy_guide_ui_hint(c, 48, 204, 860, &gf); /* what to do and why: look inside, a part left there can crash the next print */
+    }
+    if (FT.err[0]) lab(c, FT.err, 26, P.err, 48, 266, 864, LV_TEXT_ALIGN_LEFT);
     btn(c, 48, 300, 420, 100, "Not yet", 34, K_NORM, A_F, F_PLATE_NO, 0);
     btn(c, 492, 300, 420, 100, "Plate is clear, start it", 30, K_PRI, A_F, F_PLATE_YES, 0);
 }

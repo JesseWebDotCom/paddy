@@ -54,7 +54,7 @@ Built and tested with unit tests and pretend printers (a fake printer file serve
 
 ## Built in batch 5 (2026-12-05)
 
-- **Guided help** on the web app and the Tab5: a `?` button on every main screen, 10 lessons (53 cards) with moving pictures, a skippable first-run tour, and a Help list in settings. One source (`help/lessons.json`) for both clients. Checked in the browser and the Tab5 simulator, not on a real Tab5 or a real family yet.
+- **Guided help** on the web app and the Tab5, built into the screens: the front page's next step and a row of checks, a print-flow step bar, "Show me how" on runout, low filament and offline, tips that retire, an empty-library page with three ways to add a file, 16 lessons with moving pictures, a skippable first-run tour and a Help list in settings. One source (`help/lessons.json`, `help/states.json`) for both clients; 22 mocked states are tested against the web rules (node) and the Tab5 rules (C). Design note: `docs/design/guided-help.md`. Checked in the browser and the Tab5 simulator, not on a real Tab5.
 
 ## Built in batch 5 (2026-12-05)
 

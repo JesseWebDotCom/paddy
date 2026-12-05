@@ -517,7 +517,8 @@ P['using-paddy'] = ('Using Paddy', """
 <li><b>Pause</b> and <b>Stop</b> are on the left. <b>Details</b> is on the right, far from Stop.</li>
 </ul>
 <h2>Help for beginners</h2>
-<p>Every main screen has a <b>?</b> button. It opens a short lesson for the screen you are on, with a moving picture on each card. Tap <b>Next</b> or swipe sideways to move on, and tap <b>Show me again</b> to watch a picture once more. The first time you open Paddy, it offers a two minute tour. <b>Settings</b>, then <b>Help</b>, lists every lesson: what the parts are called, how to start a print, what to do while it prints and when it ends, what to do when something goes wrong, how to change filament, how to sign in, how to stay safe, and what the colors and tones mean. The web app and the Tab5 show the same lessons.</p>
+<p>Paddy shows the next step on the front page. When the printer is ready it says so in one line, and one big button names what to do: pick something to print, add a file, load filament, close the door, or see what to check. Under it a row of checks says whether the printer is connected, which filament is loaded, whether the door is closed and whether a notice is waiting. A check that is not fine says so, and tapping it opens a short moving card that shows how to fix it.</p>
+<p>While you print, a step bar shows where you are (Pick, Check, Start, Watch, Done, Remove, Clear) with one sentence on what to do and why. A small tip appears when something is new or wrong, for a few seconds, and goes away for good once you have done the thing it teaches. <b>Settings</b>, then <b>Help</b>, lists every lesson. The first time you open Paddy it offers a two minute tour you can skip.</p>
 <h2>Stopping a print</h2>
 <p>Tap <b>Stop</b>, then press and hold <b>Hold to stop</b> until it fills. A quick tap does nothing. Pause asks you to confirm first.</p>
 <h2>Screen colors</h2>

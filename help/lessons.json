@@ -35,7 +35,7 @@
     "if": [
      "library=0"
     ],
-    "say": "Start a print from Bambu Studio, Orca or the Paddy web app.",
+    "say": "Start a print from Bambu Studio, Orca or the web app.",
     "button": "How to start a print",
     "fix": "fix-slicer"
    },
@@ -185,7 +185,7 @@
     "if": [
      "mode=heating"
     ],
-    "do": "The printer is warming up. This takes a few minutes.",
+    "do": "Warming up. This takes a few minutes.",
     "why": "Hot plastic sticks better."
    },
    {
@@ -229,14 +229,6 @@
     "text": "This spool is nearly empty. Change it soon or the print will pause.",
     "lesson": "filament",
     "card": 0
-   },
-   {
-    "if": [
-     "mode=failed"
-    ],
-    "text": "Once it is cool, take out the mess. Then try again.",
-    "lesson": "problems",
-    "card": 3
    }
   ],
   "tips": [
@@ -258,7 +250,7 @@
      "screen=home",
      "online=1"
     ],
-    "text": "Green is fine, blue is busy, orange look soon, red needs you.",
+    "text": "Green is fine. Blue is busy. Orange, look soon. Red, act now.",
     "lesson": "signals",
     "card": 0,
     "retire": "finished"

@@ -172,7 +172,15 @@ screen are static.
 
 ## Guided help (built, checked in the simulator only)
 
-A `?` button on the front page, the print screens, camera, filaments, controls, settings and the pairing screens opens an animated lesson for that screen (`paddy_help.c`). Lessons come from `help/lessons.json` through `paddy_lessons.h`, the same source as the web app, so the text cannot drift (`python3 tools/genhelp.py` makes both; `tools/parity.py` and `go test ./help/` check them). Each card is one picture drawn from shapes with `lv_anim` (no per-frame callbacks), two short sentences, and Back, Next, Show me again and Close buttons that are at least 80 px. A swipe moves between cards with the rules from LESSONS.md: more than 55 px sideways cancels a tap, 120 px with twice as much sideways as vertical is a swipe. First run offers a skippable tour; finishing it is saved in the `help` setting (100 means finished, a smaller number counts skips, three skips stop the offer). Settings has a Help row that lists every lesson. Render every card with `make -C tab5/sim BUILD=buildH buildH/sim && tab5/sim/buildH/sim /tmp/shots help`. Not yet run on the real unit.
+The screens teach (design note: `docs/design/guided-help.md`). `paddy_guide.c` holds the rules (pure C, tested on the host with `make -C tab5/tests`), `paddy_guide_ui.c` draws them, and `paddy_help.c` draws the animated lesson cards. The words and rules are `help/lessons.json` and the mocked states are `help/states.json`, the same files the web app reads; `python3 tools/genhelp.py` makes the C tables and `go test ./help/` and `tools/parity.py` keep both clients in step.
+
+- **Front page (idle):** a headline (Ready or Not ready yet), one sentence, one big button chosen from the real state (Pick something to print, Add a file to print, Load filament, How to start a print, What to check), and a row of check cards (printer, filament with type and slot, door if the model has a sensor, notices). A check that is not fine says so and opens a short card or the screen that fixes it.
+- **Step bar:** Pick, Check, Start, Watch, Done, Remove, Clear, with one sentence on what to do and why. It shows while the print warms up and for the first layers (in place of the temperatures), on the done and failed screens, as a hint line on the file screen and in the plate-clear question. The library list has no room for it.
+- **Show me how:** runout, low filament and printer offline carry a button that opens a one or two card lesson.
+- **Empty library:** says what to do and gives three ways to add a file, each a short card.
+- **Tips:** at most one, for 15 seconds, dismissible with a large button, never over a notice, a sheet or the help. A tip retires when dismissed, when a print starts or finishes (the ones that teach those), or after three showings. Saved in the settings keys `tips` and `tipn`.
+- **First run and Help:** a skippable welcome tour (saved in `help`), and Settings, Help lists every lesson (the list scrolls). The sign-in and pairing screens keep a small `?` because they have no room for anything else.
+- Rendering: `tab5/sim/buildH/sim /tmp/out guide` draws every guided state, `... help` draws every lesson card and runs the interaction checks.
 
 ## Added in the fourth batch
 

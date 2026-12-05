@@ -285,16 +285,23 @@ static void build_list(void) {
     const paddy_help_pal_t *p = &G.env->pal;
     button(G.layer, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, 0, HB_CLOSE, 0, true);
     label(G.layer, "Help", 46, p->text, PADX + 112, 24 + 20, 700, LV_TEXT_ALIGN_LEFT, false);
+    /* more lessons than fit: the list scrolls up and down */
     int w = (W - 2 * PADX - 24) / 2;
+    lv_obj_t *list = holder(G.layer, 0, 120, W, H - 120);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
     for (int i = 0; i < HELP_LESSON_N; i++) {
         const help_lesson_t *l = &HELP_LESSONS[i];
-        int x = PADX + (i % 2) * (w + 24), y = 128 + (i / 2) * 108;
-        button(G.layer, x, y, w, 96, NULL, 0, 0, HB_LESSON, i, true);
-        lv_obj_t *q = box(G.layer, x + 22, y + 24, 48, 48, p->acc, LV_RADIUS_CIRCLE);
+        int x = PADX + (i % 2) * (w + 24), y = 8 + (i / 2) * 108;
+        button(list, x, y, w, 96, NULL, 0, 0, HB_LESSON, i, true);
+        lv_obj_t *q = box(list, x + 22, y + 24, 48, 48, p->acc, LV_RADIUS_CIRCLE);
         label(q, "?", 32, lv_color_hex(0xffffff), 0, 5, 48, LV_TEXT_ALIGN_CENTER, false);
-        label(G.layer, l->title, 32, p->text, x + 90, y + 10, w - 120, LV_TEXT_ALIGN_LEFT, false);
-        label(G.layer, l->blurb, 24, p->dim, x + 90, y + 54, w - 120, LV_TEXT_ALIGN_LEFT, false);
+        label(list, l->title, 32, p->text, x + 90, y + 10, w - 120, LV_TEXT_ALIGN_LEFT, false);
+        label(list, l->blurb, 24, p->dim, x + 90, y + 54, w - 120, LV_TEXT_ALIGN_LEFT, false);
     }
+    lv_obj_t *pad = holder(list, 0, 8 + ((HELP_LESSON_N + 1) / 2) * 108, 10, 24); /* room below the last row */
+    (void)pad;
 }
 
 static void build_welcome(void) {
@@ -371,6 +378,11 @@ void paddy_help_open_lesson(int lesson, int card, bool tour) {
     G.tour = tour;
     G.mode = M_CARD;
     build();
+}
+
+void paddy_help_open_id(const char *id, int card) {
+    for (int i = 0; i < HELP_LESSON_N; i++)
+        if (!strcmp(HELP_LESSONS[i].id, id)) { paddy_help_open_lesson(i, card, false); return; }
 }
 
 void paddy_help_open_for(const char *key) {

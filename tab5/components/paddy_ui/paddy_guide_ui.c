@@ -1,0 +1,366 @@
+/* See paddy_guide_ui.h. One-shot timers and lv_anim only, no per-frame callbacks (tab5/LESSONS.md). */
+#include "paddy_guide_ui.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define W 1280
+#define PADX 44
+#define TIP_MS 15000
+
+static struct {
+    paddy_guide_env_t *env;
+    lv_obj_t *tip;
+    lv_timer_t *timer;
+    char key[48];
+    int shown_tip;
+    char last_mode[12];
+} G;
+
+static void on_btn(lv_event_t *e);
+enum { GB_TIPGO = 10, GB_TIPX = 11 }; /* the tip's own buttons; PADDY_GUIDE_GO and _LESSON are the others */
+
+static lv_obj_t *holder(lv_obj_t *p, int x, int y, int w, int h) {
+    lv_obj_t *o = lv_obj_create(p);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_pos(o, x, y);
+    lv_obj_set_size(o, w, h);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    return o;
+}
+
+static lv_obj_t *box(lv_obj_t *p, int x, int y, int w, int h, lv_color_t bg, int r) {
+    lv_obj_t *o = holder(p, x, y, w, h);
+    lv_obj_set_style_bg_color(o, bg, 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(o, r, 0);
+    return o;
+}
+
+static lv_obj_t *label(lv_obj_t *p, const char *t, int px, lv_color_t c, int x, int y, int w, bool wrap) {
+    lv_obj_t *l = lv_label_create(p);
+    lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    lv_label_set_text(l, t);
+    lv_obj_set_style_text_font(l, G.env->font(px), 0);
+    lv_obj_set_style_text_color(l, c, 0);
+    lv_obj_set_width(l, w);
+    lv_label_set_long_mode(l, wrap ? LV_LABEL_LONG_MODE_WRAP : LV_LABEL_LONG_MODE_DOTS);
+    if (!wrap) lv_obj_set_height(l, G.env->font(px)->line_height);
+    lv_obj_set_pos(l, x, y);
+    return l;
+}
+
+/* a pressable box; what and arg travel in the event */
+typedef struct { int what; char target[24]; int card; } gb_t;
+static gb_t gb_pool[64], tip_pool[2];
+static int gb_n, tip_n;
+static bool tip_mode; /* the tip's buttons keep their data while pages rebuild, so they have a pool of their own */
+
+static gb_t *newgb(void) {
+    if (tip_mode) return &tip_pool[tip_n++ & 1];
+    if (gb_n >= (int)(sizeof gb_pool / sizeof gb_pool[0])) gb_n = 0;
+    return &gb_pool[gb_n++];
+}
+
+static lv_obj_t *press(lv_obj_t *p, int x, int y, int w, int h, int what, const char *target, int card) {
+    lv_obj_t *o = holder(p, x, y, w, h);
+    lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    gb_t *b = newgb();
+    b->what = what;
+    snprintf(b->target, sizeof b->target, "%s", target ? target : "");
+    b->card = card;
+    lv_obj_add_event_cb(o, on_btn, LV_EVENT_CLICKED, b);
+    return o;
+}
+
+/* kind 0 plain, 1 primary, 2 outline */
+static lv_obj_t *button(lv_obj_t *p, int x, int y, int w, int h, const char *text, int px, int kind, int what, const char *target, int card) {
+    const paddy_help_pal_t *c = &G.env->pal;
+    lv_obj_t *o = press(p, x, y, w, h, what, target, card);
+    lv_obj_set_style_radius(o, 26, 0);
+    if (kind == 2) {
+        lv_obj_set_style_border_width(o, 3, 0);
+        lv_obj_set_style_border_color(o, c->line, 0);
+    } else {
+        lv_color_t bg = kind == 1 ? c->acc : c->card2;
+        lv_obj_set_style_bg_color(o, bg, 0);
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(o, lv_color_mix(lv_color_hex(0), bg, 40), LV_STATE_PRESSED);
+    }
+    lv_obj_t *l = lv_label_create(o);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_font(l, G.env->font(px), 0);
+    lv_obj_set_style_text_color(l, kind == 1 ? lv_color_hex(0xffffff) : c->text, 0);
+    lv_obj_center(l);
+    lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
+    return o;
+}
+
+/* ---------- the front page ---------- */
+
+int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, const char *filament) {
+    const paddy_help_pal_t *p = &G.env->pal;
+    paddy_guide_ready_t rd = paddy_guide_ready(f);
+    bool notready = !f->online || (f->doorcap && f->door) || f->filament == 0;
+    int x = 300, w = W - PADX - x;
+    label(r, notready ? "Not ready yet" : "Ready", 80, p->text, x, midy - 6, w, false);
+    label(r, rd.say, 32, p->text, x + 4, midy + 94, w, false);
+    int whaty = midy + 140;
+    int by = midy + 186;
+    if (rd.go && rd.fix) {
+        int pw = w * 2 / 3;
+        button(r, x, by, pw, 100, rd.button, 36, 1, PADDY_GUIDE_GO, rd.go, 0);
+        button(r, x + pw + 20, by, w - pw - 20, 100, "How?", 34, 2, PADDY_GUIDE_LESSON, rd.fix, 0);
+    } else if (rd.go) {
+        button(r, x, by, w, 100, rd.button, 36, 1, PADDY_GUIDE_GO, rd.go, 0);
+    } else {
+        button(r, x, by, w, 100, rd.button, 36, 1, PADDY_GUIDE_LESSON, rd.fix, 0);
+    }
+    /* the checks */
+    int n = 0, idx[8];
+    paddy_guide_check_t ck[8];
+    for (int i = 0; i < paddy_guide_check_count() && i < 8; i++) {
+        ck[i] = paddy_guide_check(i, f);
+        if (ck[i].state != PADDY_CHECK_HIDE) idx[n++] = i;
+    }
+    int cy = midy + 306, gap = 16, cw = n ? (W - 2 * PADX - gap * (n - 1)) / n : 0;
+    for (int k = 0; k < n; k++) {
+        int i = idx[k], cx = PADX + k * (cw + gap);
+        bool bad = ck[i].state == PADDY_CHECK_BAD;
+        lv_obj_t *card = bad ? press(r, cx, cy, cw, 104, ck[i].go && ck[i].go[0] ? PADDY_GUIDE_GO : PADDY_GUIDE_LESSON,
+                                     ck[i].go && ck[i].go[0] ? ck[i].go : ck[i].fix, 0)
+                             : holder(r, cx, cy, cw, 104);
+        lv_obj_set_style_bg_color(card, bad ? p->warnbg : p->card, 0);
+        lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(card, 28, 0);
+        if (bad) {
+            lv_obj_set_style_border_width(card, 3, 0);
+            lv_obj_set_style_border_color(card, p->warn, 0);
+        }
+        label(card, bad ? LV_SYMBOL_WARNING : LV_SYMBOL_OK, 34, bad ? p->warn : p->ok, 18, bad ? 30 : 30, 44, false);
+        char txt[48];
+        paddy_guide_check_text(i, !bad, filament, f->notices, txt, sizeof txt);
+        label(card, ck[i].name, 24, p->dim, 70, bad ? 6 : 12, cw - 84, false);
+        label(card, txt, 28, p->text, 70, bad ? 34 : 44, cw - 84, false);
+        if (bad) label(card, "How do I fix this?", 22, p->warn, 70, 72, cw - 84, false);
+    }
+    return whaty;
+}
+
+/* ---------- the step bar ---------- */
+
+bool paddy_guide_ui_bar(lv_obj_t *r, int y, const paddy_guide_facts_t *f) {
+    const char *todo = 0, *why = 0;
+    int cur = paddy_guide_step(f, &todo, &why);
+    if (cur < 0) return false;
+    const paddy_help_pal_t *p = &G.env->pal;
+    lv_obj_t *bar = box(r, PADX, y, W - 2 * PADX, 84, p->card, 28);
+    int n = paddy_guide_step_count(), sw = 62, x = 22;
+    for (int i = 0; i < n; i++) {
+        box(bar, x + i * (sw + 8), 18, sw, 10, i == cur ? p->acc : i < cur ? p->dim : p->line, 5);
+        if (i == cur) { /* only the step you are on is named: the others are just a count */
+            lv_obj_t *l = label(bar, paddy_guide_step_label(i), 24, p->text, x + i * (sw + 8) - 30, 34, sw + 60, false);
+            lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        }
+    }
+    int tx = x + n * (sw + 8) + 20;
+    label(bar, todo, 26, p->text, tx, 8, W - 2 * PADX - tx - 16, false);
+    label(bar, why, 22, p->dim, tx, 44, W - 2 * PADX - tx - 16, false);
+    return true;
+}
+
+/* ---------- a hint line inside a sheet or screen ---------- */
+
+bool paddy_guide_ui_hint(lv_obj_t *p, int x, int y, int w, const paddy_guide_facts_t *f) {
+    const char *todo = 0, *why = 0;
+    if (paddy_guide_step(f, &todo, &why) < 0) return false;
+    const paddy_help_pal_t *c = &G.env->pal;
+    lv_obj_t *t = label(p, todo, 28, c->text, x, y, w, true);
+    lv_obj_update_layout(t);
+    label(p, why, 24, c->dim, x, y + lv_obj_get_height(t) + 4, w, true);
+    return true;
+}
+
+/* ---------- the library with nothing in it ---------- */
+
+void paddy_guide_ui_empty(lv_obj_t *r, int y) {
+    const paddy_help_pal_t *c = &G.env->pal;
+    label(r, "Nothing to print yet", 52, c->text, PADX + 4, y, W - 2 * PADX, false);
+    label(r, "There are three ways to add a file. Tap one to see how.", 30, c->dim, PADX + 6, y + 70, W - 2 * PADX, false);
+    static const struct { const char *sym, *title, *sub; } way[3] = {
+        {LV_SYMBOL_UPLOAD, "Upload in Paddy", "On the web app"}, {LV_SYMBOL_DIRECTORY, "From Bambu Studio", "Or Orca"}, {LV_SYMBOL_SD_CARD, "Copy to the SD card", "Into the printer"}};
+    int gap = 20, w = (W - 2 * PADX - 2 * gap) / 3;
+    for (int i = 0; i < 3; i++) {
+        int x = PADX + i * (w + gap);
+        lv_obj_t *b = press(r, x, y + 130, w, 200, PADDY_GUIDE_LESSON, "fix-nofiles", i);
+        lv_obj_set_style_bg_color(b, c->card, 0);
+        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(b, 28, 0);
+        lv_obj_set_style_bg_color(b, lv_color_mix(lv_color_hex(0), c->card, 40), LV_STATE_PRESSED);
+        lv_obj_t *ic = label(b, way[i].sym, 48, c->acc, 0, 24, w, false);
+        lv_obj_set_style_text_align(ic, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_t *t = label(b, way[i].title, 32, c->text, 0, 104, w, false);
+        lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_t *sb = label(b, way[i].sub, 24, c->dim, 0, 148, w, false);
+        lv_obj_set_style_text_align(sb, LV_TEXT_ALIGN_CENTER, 0);
+    }
+}
+
+/* ---------- show me how ---------- */
+
+bool paddy_guide_ui_how(lv_obj_t *p, int x, int y, int w, int h, const paddy_guide_facts_t *f) {
+    const char *text, *lesson;
+    int card;
+    if (!paddy_guide_stuck(f, &text, &lesson, &card)) return false;
+    button(p, x, y, w, h, "Show me how", 32, 2, PADDY_GUIDE_LESSON, lesson, card);
+    return true;
+}
+
+/* what to do about it, in one line, for the screens that have room */
+const char *paddy_guide_ui_how_text(const paddy_guide_facts_t *f) {
+    const char *text;
+    return paddy_guide_stuck(f, &text, NULL, NULL) ? text : NULL;
+}
+
+/* ---------- tips ---------- */
+
+static void tip_hide(void) {
+    if (G.timer) { lv_timer_delete(G.timer); G.timer = NULL; }
+    if (G.tip) lv_obj_add_flag(G.tip, LV_OBJ_FLAG_HIDDEN);
+    G.shown_tip = -1;
+}
+
+static void tip_timeout(lv_timer_t *t) { (void)t; G.timer = NULL; tip_hide(); }
+
+static void fade_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
+
+static void retire(int tip) {
+    G.env->tips_retired |= 1 << tip;
+    if (G.env->save) G.env->save("tips", G.env->tips_retired, G.env->user);
+}
+
+static void tip_show(int tip, bool top) {
+    const paddy_help_pal_t *p = &G.env->pal;
+    const char *id, *text, *lesson;
+    int card;
+    paddy_guide_tip_info(tip, &id, &text, &lesson, &card, NULL);
+    lv_obj_clean(G.tip);
+    tip_mode = true;
+    tip_n = 0;
+    int x = top ? 392 : PADX, y = top ? 24 : 476, w = top ? 566 : W - 2 * PADX, h = top ? 88 : 92;
+    lv_obj_set_pos(G.tip, 0, 0);
+    lv_obj_t *body = box(G.tip, x, y, w - 100, h, p->card2, 28);
+    lv_obj_set_style_border_width(body, 3, 0);
+    lv_obj_set_style_border_color(body, p->acc, 0);
+    lv_obj_add_flag(body, LV_OBJ_FLAG_CLICKABLE);
+    gb_t *b = newgb();
+    b->what = GB_TIPGO;
+    snprintf(b->target, sizeof b->target, "%d", tip);
+    b->card = 0;
+    lv_obj_add_event_cb(body, on_btn, LV_EVENT_CLICKED, b);
+    lv_obj_t *i = box(body, 16, (h - 44) / 2 - 3, 44, 44, p->acc, LV_RADIUS_CIRCLE);
+    label(i, "i", 28, lv_color_hex(0xffffff), 0, 3, 44, false);
+    lv_obj_set_style_text_align(lv_obj_get_child(i, 0), LV_TEXT_ALIGN_CENTER, 0);
+    int fs = top ? 20 : 28, tw = w - 100 - 16 - 60 - 20 - (top ? 16 : 190);
+    lv_obj_t *t = label(body, text, fs, p->text, 76, top ? 10 : 12, tw, true);
+    lv_obj_set_height(t, h - 20);
+    if (!top) label(body, "Show me", 26, p->acc, w - 100 - 170, 26, 160, false);
+    lv_obj_t *x_ = press(G.tip, x + w - 88, y, 88, h, GB_TIPX, "", tip);
+    lv_obj_set_style_bg_color(x_, p->card2, 0);
+    lv_obj_set_style_bg_opa(x_, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(x_, 28, 0);
+    lv_obj_set_style_border_width(x_, 3, 0);
+    lv_obj_set_style_border_color(x_, p->line, 0);
+    lv_obj_t *xl = lv_label_create(x_);
+    lv_label_set_text(xl, LV_SYMBOL_CLOSE);
+    lv_obj_set_style_text_font(xl, G.env->font(34), 0);
+    lv_obj_set_style_text_color(xl, p->text, 0);
+    lv_obj_center(xl);
+    lv_obj_remove_flag(xl, LV_OBJ_FLAG_CLICKABLE);
+    tip_mode = false;
+    lv_obj_remove_flag(G.tip, LV_OBJ_FLAG_HIDDEN);
+    if (G.env->animate) {
+        lv_obj_set_style_opa(G.tip, LV_OPA_TRANSP, 0);
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, G.tip);
+        lv_anim_set_exec_cb(&a, fade_exec);
+        lv_anim_set_values(&a, 0, 255);
+        lv_anim_set_duration(&a, 400);
+        lv_anim_start(&a);
+    } else {
+        lv_obj_set_style_opa(G.tip, LV_OPA_COVER, 0);
+    }
+    if (G.timer) lv_timer_delete(G.timer);
+    G.timer = lv_timer_create(tip_timeout, TIP_MS, NULL);
+    lv_timer_set_repeat_count(G.timer, 1);
+    G.shown_tip = tip;
+}
+
+void paddy_guide_ui_tick(const paddy_guide_facts_t *f, bool quiet) {
+    if (!G.env) return;
+    /* a print starting or finishing retires the tips that teach it */
+    const char *m = f->mode ? f->mode : "";
+    if (strncmp(m, G.last_mode, sizeof G.last_mode - 1)) {
+        bool was_busy = !strcmp(G.last_mode, "printing") || !strcmp(G.last_mode, "heating") || !strcmp(G.last_mode, "paused");
+        uint32_t mask = 0;
+        if ((!strcmp(m, "printing") || !strcmp(m, "heating")) && !was_busy && G.last_mode[0]) mask |= paddy_guide_tips_retiring_on("started");
+        if (!strcmp(m, "done") && G.last_mode[0]) mask |= paddy_guide_tips_retiring_on("finished");
+        if (mask) {
+            G.env->tips_retired |= (int)mask;
+            if (G.env->save) G.env->save("tips", G.env->tips_retired, G.env->user);
+        }
+        snprintf(G.last_mode, sizeof G.last_mode, "%s", m);
+    }
+    if (quiet) { tip_hide(); return; }
+    int t = paddy_guide_tip(f, (uint32_t)G.env->tips_retired);
+    if (t < 0) { tip_hide(); G.key[0] = 0; return; }
+    const char *id;
+    paddy_guide_tip_info(t, &id, NULL, NULL, NULL, NULL);
+    char key[48];
+    snprintf(key, sizeof key, "%s|%s|%s", id, f->screen, m);
+    if (!strcmp(key, G.key)) return; /* the same place: it stays up for its 15 seconds, then is gone */
+    snprintf(G.key, sizeof G.key, "%s", key);
+    int seen = (G.env->tips_seen >> (2 * t)) & 3;
+    if (seen >= 3) { retire(t); tip_hide(); return; }
+    G.env->tips_seen = (G.env->tips_seen & ~(3 << (2 * t))) | ((seen + 1) << (2 * t));
+    if (G.env->save) G.env->save("tipn", G.env->tips_seen, G.env->user);
+    tip_show(t, !strcmp(f->screen, "home") && !strcmp(m, "idle"));
+}
+
+static void on_btn(lv_event_t *e) {
+    gb_t *b = (gb_t *)lv_event_get_user_data(e);
+    if (G.env->sound) G.env->sound(G.env->user);
+    switch (b->what) {
+    case PADDY_GUIDE_GO:
+        if (G.env->act) G.env->act(PADDY_GUIDE_GO, b->target, 0, G.env->user);
+        break;
+    case PADDY_GUIDE_LESSON:
+        if (G.env->act) G.env->act(PADDY_GUIDE_LESSON, b->target, b->card, G.env->user);
+        break;
+    case GB_TIPGO: {
+        int t = atoi(b->target);
+        const char *lesson;
+        int card;
+        paddy_guide_tip_info(t, NULL, NULL, &lesson, &card, NULL);
+        tip_hide();
+        if (G.env->act) G.env->act(PADDY_GUIDE_LESSON, lesson, card, G.env->user);
+        break;
+    }
+    case GB_TIPX:
+        retire(b->card);
+        tip_hide();
+        break;
+    }
+}
+
+void paddy_guide_ui_init(paddy_guide_env_t *env) {
+    memset(&G, 0, sizeof G);
+    G.env = env;
+    G.shown_tip = -1;
+    gb_n = tip_n = 0;
+    G.tip = holder(lv_layer_top(), 0, 0, W, 720);
+    lv_obj_add_flag(G.tip, LV_OBJ_FLAG_HIDDEN);
+}

@@ -11,6 +11,7 @@
 #include "paddy_help.h"
 
 #define W 1280
+#define PADX 44
 #define H 720
 
 static uint8_t *fb;
@@ -244,9 +245,11 @@ static void help_shots(void) {
     tap_down(190 + 40 + 170, 120 + 372 + 50); tap_up(); /* Not now */
     EXPECT(!paddy_help_is_open());
     shot("help-after-skip");
-    tap_down(862 + 44, 24 + 44); tap_up(); /* the ? on the front page while printing */
+    spin(40);
+    tap_down(PADX + 300, 476 + 46); tap_up(); /* the tip that shows while printing: Show me opens its lesson */
     EXPECT(paddy_help_is_open());
-    shot("help-from-printing");
+    EXPECT(paddy_help_card() == 4);
+    shot("help-from-tip");
     tap_down(PADDY_W - 44 - 44, 24 + 44); tap_up(); /* close */
     EXPECT(!paddy_help_is_open());
     for (int l = 0; l < paddy_help_lesson_count(); l++)
@@ -273,14 +276,83 @@ static void help_shots(void) {
     EXPECT(paddy_help_card() == 0);
     tap_down(PADDY_W - 44 - 44, 24 + 44); tap_up();
     EXPECT(!paddy_help_is_open());
-    /* the ? on other screens opens the lesson for that screen */
-    paddy_ui_goto("filaments");
-    spin(10);
-    tap_down(1148 + 44, 24 + 44); tap_up();
+    /* Show me how, on the low filament screen, opens the short card for it */
+    feed(edit(PRINTING, "\"remain\":80", "\"remain\":9"));
+    spin(40);
+    EXPECT(tap_label("Show me how"));
     EXPECT(paddy_help_is_open());
-    shot("help-from-filaments");
+    shot("help-from-show-me-how");
     paddy_help_close();
     printf("help checks: %d passed, %d failed\n", sim_pass, sim_fail);
+}
+
+/* make -C tab5/sim ... buildH/sim /tmp/out guide: every guided state, as it looks on the screen */
+static void guide_shots(void) {
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    const char *idle = strdup(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
+    feed(idle);
+    spin(60);
+    shot("guide-idle-ready");
+    advance(20000); /* the tip has gone by now */
+    shot("guide-idle-ready-tip-gone");
+    feed(edit(edit(edit(edit(idle, "\"type\":\"PLA\",\"color\":\"#ff8800\"", "\"type\":\"\",\"color\":\"#ff8800\""), "\"type\":\"PETG\"", "\"type\":\"\""),
+                   "\"type\":\"PLA\",\"color\":\"#2266ff\"", "\"type\":\"\",\"color\":\"#2266ff\""), "\"remain\":80", "\"remain\":-1"));
+    spin(60);
+    shot("guide-idle-no-filament");
+    feed(edit(idle, "\"online\":true", "\"online\":false"));
+    spin(60);
+    shot("guide-printer-offline");
+    feed(edit(edit(PRINTING, "\"layer\":120", "\"layer\":2"), "\"percent\":42", "\"percent\":3"));
+    spin(60);
+    shot("guide-first-layer");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""));
+    spin(60);
+    shot("guide-heating");
+    feed(PRINTING);
+    spin(60);
+    shot("guide-printing-later");
+    feed(edit(PRINTING, "\"remain\":80", "\"remain\":9"));
+    spin(60);
+    shot("guide-low-filament");
+    feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"job\"", "\"error\":\"Slot 1 filament has run out.\",\"job\""));
+    spin(60);
+    shot("guide-runout");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
+    spin(60);
+    shot("guide-done");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\",\"errorCode\":\"0300 4006\""));
+    spin(60);
+    shot("guide-failed");
+    /* the print flow: files, the library with nothing in it, the check, the plate question */
+    static const char *LIBJ =
+        "[{\"name\":\"Calibration cube.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":900,\"grams\":6,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":6}],\"hasGcode\":true}]}]";
+    feed(idle);
+    on_http(PADDY_API_LIBRARY, 200, "[]");
+    on_http(PADDY_API_PFILES, 200, "[]");
+    spin(60);
+    shot("guide-idle-no-files");
+    paddy_ui_goto("library");
+    spin(60);
+    shot("guide-library-empty");
+    EXPECT(tap_label("Upload in Paddy") && paddy_help_is_open());
+    shot("guide-fix-nofiles");
+    paddy_help_close();
+    paddy_ui_goto("home");
+    on_http(PADDY_API_LIBRARY, 200, LIBJ);
+    spin(60);
+    shot("guide-idle-with-files");
+    EXPECT(tap_label("Pick something to print"));
+    spin(30);
+    shot("guide-library-with-files");
+    EXPECT(tap_label("Calibration cube"));
+    spin(30);
+    shot("guide-file-check");
+    paddy_ui_goto("home");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
+    on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"}],\"awaitingClear\":true}");
+    spin(60);
+    shot("guide-plate-question");
+    printf("guide shots done: %d passed, %d failed\n", sim_pass, sim_fail);
 }
 
 int main(int argc, char **argv) {
@@ -303,6 +375,7 @@ int main(int argc, char **argv) {
     pf.help = (argc > 2 && !strcmp(argv[2], "help")) ? 0 : 100; /* the welcome offer only shows in the help run */
     paddy_ui_init(&cb, &pf);
     if (argc > 2 && !strcmp(argv[2], "help")) { help_shots(); return sim_fail ? 1 : 0; }
+    if (argc > 2 && !strcmp(argv[2], "guide")) { guide_shots(); return sim_fail ? 1 : 0; }
 
     shot("offline-server"); /* before this screen's own Wi-Fi is up: nothing about the server */
     paddy_ui_set_wifi_status("Wi-Fi connected");

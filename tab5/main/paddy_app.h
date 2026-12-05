@@ -27,6 +27,7 @@ typedef struct {
     int off_min;     /* minutes after the screen saver starts before the screen turns off: 0 never, 10, 30, 60 */
     int dim;         /* screen saver brightness: 1 Low, 2 Medium, 3 High */
     int help;        /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
+    int tips, tipn;  /* guidance tips: retired bits, and how often each was shown (two bits each) */
 } paddy_cfg_t;
 
 void cfg_load(paddy_cfg_t *c);

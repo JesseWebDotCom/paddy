@@ -2,6 +2,7 @@
  * Motion follows TAB5.md: a flat status tint, small-area motion only, an Animations switch. */
 #include "paddy_ui.h"
 #include "paddy_help.h"
+#include "paddy_guide_ui.h"
 #include "paddy_mascot.h"
 
 #include <stdio.h>
@@ -213,6 +214,11 @@ static bool busy(void) {
 
 static void render(bool force);
 static void help_maybe_welcome(void);
+static void guide_facts(paddy_guide_facts_t *f);
+static void guide_filament(char *out, size_t n);
+static void guide_tick(void);
+static void help_sync(void);
+static paddy_guide_env_t GE; /* what paddy_guide_ui.c needs from this file */
 static void rebuild_root(void);
 
 /* ---------- widgets ---------- */
@@ -360,7 +366,7 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     }
     case B_COOL:
         paddy_cool_text(&G.cool, v->mode, s->bed_now, G.pf.units, out, n);
-        if (!out[0] && b->arg == 1) snprintf(out, n, "Start a print from your slicer"); /* the idle screen's own line */
+        if (!out[0] && b->arg == 1) snprintf(out, n, "%s", paddy_guide_what()); /* the idle screen's own line */
         break;
     case B_JOB_PCT: snprintf(out, n, "%s  |  %d%%", s->job[0] ? s->job : "Print", s->percent); break;
     case B_TILE_N: case B_CUR_N: degs(out, n, v->nozzle_now); break;
@@ -468,7 +474,6 @@ static void top_home(lv_obj_t *p) {
     }
     /* The chamber light: one tap toggles it, the label and the fill say whether it is on. */
     cbtn(p, 1148 - 24 - 150, 24, 150, 88, G.st.light ? "Light on" : "Light off", 28, G.st.light ? K_SEL : K_ICON, A_LIGHT, 0, 0);
-    help_btn(p, 862, 24);
     btn(p, 1148, 24, 88, 88, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
 }
 
@@ -477,10 +482,8 @@ static int s_tag_x; /* a screen with its own button at the right moves the View 
 static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
     btn(p, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(p, title, 46, P.text, PADX + 88 + 24, 24 + 20, 700, LV_TEXT_ALIGN_LEFT);
-    int hx_ = s_tag_x ? 894 : 1148; /* the ? button; a screen with its own button at the right puts it further left */
-    help_btn(p, hx_, 24);
-    if (G.view) view_tag(p, s_tag_x ? s_tag_x : show_online ? hx_ - 24 - 150 - 24 - 170 : hx_ - 24 - 170, 24 + 21, 170);
-    if (show_online) status_dot(p, hx_ - 24 - 150, 24 + 28, 30);
+    if (G.view) view_tag(p, s_tag_x ? s_tag_x : show_online ? 1236 - 150 - 190 : 1236 - 170, 24 + 21, 170);
+    if (show_online) status_dot(p, 1236 - 150, 24 + 28, 30);
 }
 
 static lv_obj_t *card(lv_obj_t *p, int x, int y, int w, int h) { return box(p, x, y, w, h, P.card, 28); }
@@ -647,15 +650,19 @@ static void build_home(lv_obj_t *r) {
     top_home(r);
     int midy = 24 + 88 + 20;
     if (G.v.mode == PADDY_MODE_IDLE) {
-        printer_art(r, PADX + 10, midy, 280);
-        lab(r, "Ready", 96, P.text, 364, midy + 60, 800, LV_TEXT_ALIGN_LEFT);
-        char cool[100];
-        paddy_cool_text(&G.cool, G.v.mode, G.st.bed_now, G.pf.units, cool, sizeof cool);
-        bound(lab(r, cool[0] ? cool : "Start a print from your slicer", 34, P.dim, 368, midy + 180, 860, LV_TEXT_ALIGN_LEFT), B_COOL, 1);
+        /* the next step, from the real state: the headline, one big button, and the checks (paddy_guide_ui.c) */
+        paddy_guide_facts_t gf;
+        char fil[40];
+        guide_facts(&gf);
+        guide_filament(fil, sizeof fil);
+        help_sync();
+        printer_art(r, PADX + 10, midy + 20, 240);
+        int wy = paddy_guide_ui_idle(r, &gf, midy, fil);
+        bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
+        bound(lab(r, "", 26, P.dim, 304, wy, 900, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
         G.bind[G.nbind - 1].cache[0] = 0;
-        tiles(r, midy + 280 + 20);
         int y = 720 - 32 - 100, w = (1192 - 28 * 2) / 3;
-        btn(r, PADX, y, w, 100, LV_SYMBOL_LIST "  Filaments", 34, K_PRI, A_GO, S_FILAMENTS, 0);
+        btn(r, PADX, y, w, 100, LV_SYMBOL_LIST "  Filaments", 34, K_NORM, A_GO, S_FILAMENTS, 0);
         btn(r, PADX + w + 28, y, w, 100, LV_SYMBOL_SETTINGS "  Controls", 34, K_NORM, A_GO, S_CONTROLS, 0);
         btn(r, PADX + 2 * (w + 28), y, w, 100, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
         return;
@@ -684,7 +691,12 @@ static void build_home(lv_obj_t *r) {
     lv_obj_t *cm = box(prev, 380 - 14 - 64, 280 - 14 - 64, 64, 64, hx(0x000000), LV_RADIUS_CIRCLE);
     lv_obj_set_style_bg_opa(cm, LV_OPA_60, 0);
     lab(cm, LV_SYMBOL_VIDEO, 34, hx(0xffffff), 12, 14, 0, LV_TEXT_ALIGN_LEFT);
-    tiles(r, midy + 280 + 20);
+    {
+        paddy_guide_facts_t gf;
+        guide_facts(&gf);
+        help_sync();
+        if (!paddy_guide_ui_bar(r, midy + 280 + 20 + 18, &gf)) tiles(r, midy + 280 + 20);
+    }
     int y = 720 - 32 - 100;
     int total = 1192 - 28 * 3;
     int wp = total * 13 / 33, ws = total * 10 / 33;
@@ -702,21 +714,26 @@ static void build_alertcard(lv_obj_t *r) {
     lv_obj_t *a = box(r, PADX, 24, 1192, 664, low ? P.warnbg : P.errbg, 32);
     lv_obj_set_style_clip_corner(a, true, 0);
     box(a, 0, 0, 16, 664, c, 0);
-    lab(a, low ? LV_SYMBOL_WARNING "  Filament is running low" : LV_SYMBOL_WARNING "  Print paused", 64, c, 56, 34, 1000, LV_TEXT_ALIGN_LEFT);
-    help_btn(a, 1192 - 88 - 28, 28);
+    lab(a, low ? LV_SYMBOL_WARNING "  Filament is running low" : LV_SYMBOL_WARNING "  Print paused", 64, c, 56, 34, 1100, LV_TEXT_ALIGN_LEFT);
     char t[160];
     if (low) {
         int rem = G.v.sel_tray >= 0 ? G.st.trays[G.v.sel_tray].remain : -1;
         if (rem >= 0) snprintf(t, sizeof t, "%d%% left on this spool.", rem);
         else snprintf(t, sizeof t, "Check the spool.");
-        lab(a, t, 38, P.text, 56, 140, 1100, LV_TEXT_ALIGN_LEFT);
+        lab(a, t, 38, P.text, 56, 140, 800, LV_TEXT_ALIGN_LEFT);
     } else {
         const char *msg = G.st.error[0] ? G.st.error : "The printer needs attention.";
         labw(a, msg, strlen(msg) > 110 ? 32 : 38, P.text, 56, 130, 1100);
         char more[120];
         if (G.st.error_code[0]) snprintf(more, sizeof more, "Code %s. The print is paused safely. Fix the problem, then resume.", G.st.error_code);
         else snprintf(more, sizeof more, "The print is paused safely. Fix the problem, then resume.");
-        labw(a, more, 28, P.dim, 56, 262, 1110);
+        labw(a, more, 28, P.dim, 56, 262, 790);
+    }
+    {
+        paddy_guide_facts_t gf;
+        guide_facts(&gf);
+        help_sync();
+        paddy_guide_ui_how(a, 900, low ? 126 : 236, 250, 90, &gf); /* what to do about it, as a short card */
     }
     lv_obj_t *jr = box(a, 40, 340, 1112, 144, lv_color_mix(hx(0x808080), low ? P.warnbg : P.errbg, 36), 24);
     lv_obj_t *th = box(jr, 22, 17, 110, 110, hx(0x15171a), 18);
@@ -743,12 +760,11 @@ static void build_alertcard(lv_obj_t *r) {
 static void build_done(lv_obj_t *r) {
     bool failed = G.v.mode == PADDY_MODE_FAILED;
     int y = 720 - 32 - 100, w = (1192 - 28) / 2;
-    help_btn(r, 1148, 24);
     if (failed) { /* a failed print: what the printer said, in its words, and a way to dismiss it */
         lab(r, LV_SYMBOL_WARNING, 56, P.err, 380, 22, 0, LV_TEXT_ALIGN_LEFT);
         lab(r, "Print failed", 64, P.text, 460, 24, 700, LV_TEXT_ALIGN_LEFT);
-        lv_obj_t *c = box(r, PADX, 118, 1192, 460, P.errbg, 32);
-        box(c, 0, 0, 16, 460, P.err, 0);
+        lv_obj_t *c = box(r, PADX, 118, 1192, 366, P.errbg, 32);
+        box(c, 0, 0, 16, 366, P.err, 0);
         char t[140];
         if (G.st.percent > 0) snprintf(t, sizeof t, "%s  |  stopped at %d%%", G.st.job[0] ? G.st.job : "Print", G.st.percent);
         else snprintf(t, sizeof t, "%s", G.st.job[0] ? G.st.job : "Print");
@@ -761,26 +777,39 @@ static void build_done(lv_obj_t *r) {
                  G.st.error_code[0] ? (cool[0] ? ". " : ".") : "");
         if (cool[0]) strncat(line, cool, sizeof line - strlen(line) - 1);
         else if (!G.st.error_code[0]) snprintf(line, sizeof line, "Check the plate and the nozzle before you print again.");
-        lab(c, line, 30, P.dim, 48, 380, 1096, LV_TEXT_ALIGN_LEFT);
+        lab(c, line, 30, P.dim, 48, 290, 1096, LV_TEXT_ALIGN_LEFT);
+        {
+            paddy_guide_facts_t gf;
+            guide_facts(&gf);
+            help_sync();
+            paddy_guide_ui_bar(r, 494, &gf); /* where you are in the print, and what to do now */
+        }
         btn(r, PADX, y, w, 100, "Dismiss", 34, K_PRI, A_DONE, 0, 0);
         btn(r, PADX + w + 28, y, w, 100, "View details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
         return;
     }
     lab(r, LV_SYMBOL_OK, 48, P.ok, 400, 30, 0, LV_TEXT_ALIGN_LEFT);
     lab(r, "Print complete", 64, P.text, 470, 24, 700, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *art = box(r, 420, 118, 440, 360, hx(0x1a1c1f), 28);
+    lv_obj_t *art = box(r, 420, 118, 440, 300, hx(0x1a1c1f), 28);
     mascot_img(art, &paddy_mascot_big, 220, 110, true); /* celebrating: arms up, a happy hop, confetti */
     static const struct { int x, y, d; uint32_t c; } conf[] = {
         {40, 60, 16, 0xfc5b58}, {110, 26, 12, 0x9df6e1}, {200, 40, 18, 0x1f74ff}, {300, 24, 12, 0xfc5b58}, {380, 70, 16, 0x9df6e1},
         {22, 170, 12, 0x1f74ff}, {410, 190, 14, 0xfc5b58}, {64, 300, 14, 0x9df6e1}, {370, 306, 16, 0x1f74ff}, {230, 322, 12, 0xfc5b58}};
-    for (size_t k = 0; k < sizeof conf / sizeof conf[0]; k++) dot(art, conf[k].x, conf[k].y, conf[k].d, hx(conf[k].c));
-    lab(r, G.st.job[0] ? G.st.job : "Print", 38, P.dim, PADX, 488, 1192, LV_TEXT_ALIGN_CENTER);
+    for (size_t k = 0; k < sizeof conf / sizeof conf[0]; k++)
+        if (conf[k].y + conf[k].d < 300) dot(art, conf[k].x, conf[k].y, conf[k].d, hx(conf[k].c));
+    lab(r, G.st.job[0] ? G.st.job : "Print", 36, P.dim, PADX, 422, 1192, LV_TEXT_ALIGN_CENTER);
     char cool[100];
     paddy_cool_text(&G.cool, G.v.mode, G.st.bed_now, G.pf.units, cool, sizeof cool);
-    bound(lab(r, cool, 32, P.dim, PADX, 536, 1192, LV_TEXT_ALIGN_CENTER), B_COOL, 0);
+    bound(lab(r, cool, 32, P.dim, PADX, 464, 1192, LV_TEXT_ALIGN_CENTER), B_COOL, 0);
     G.bind[G.nbind - 1].cache[0] = 0;
-    btn(r, PADX, y, w, 100, "Done", 34, K_PRI, A_DONE, 0, 0);
-    btn(r, PADX + w + 28, y, w, 100, "View details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
+    {
+        paddy_guide_facts_t gf;
+        guide_facts(&gf);
+        help_sync();
+        paddy_guide_ui_bar(r, 508, &gf); /* Done, Remove or Clear: where you are and what to do now */
+    }
+    btn(r, PADX, y + 12, w, 88, "Done", 34, K_PRI, A_DONE, 0, 0);
+    btn(r, PADX + w + 28, y + 12, w, 88, "View details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
 }
 
 static void build_details(lv_obj_t *r) {
@@ -829,12 +858,11 @@ static void build_camera(lv_obj_t *r) {
         lab(t, "Camera not available", 32, hx(0x8d939c), 0, 330, 1280, LV_TEXT_ALIGN_CENTER);
     }
     if (!G.overlays) return;
-    lv_obj_t *g = glass(r, PADX, 24, 1192 - 112 - 112, 96);
+    lv_obj_t *g = glass(r, PADX, 24, 1192 - 112, 96);
     btn(g, 6, 4, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_BACK, 0, 0);
     lab(g, "Live camera", 40, hx(0xffffff), 112, 22, 500, LV_TEXT_ALIGN_LEFT);
-    status_dot(g, 1192 - 112 - 112 - 190, 30, 30);
+    status_dot(g, 1192 - 112 - 190, 30, 30);
     cbtn(r, 1280 - PADX - 88, 24, 88, 88, LV_SYMBOL_EYE_OPEN, 34, G.st.light ? K_SEL : K_NORM, A_LIGHT, 0, 0);
-    help_btn(r, 1280 - PADX - 88 - 24 - 88, 24);
     bool run = G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_RUNOUT;
     lv_obj_t *b = glass(r, PADX, 720 - 24 - 112, 1192, 112);
     if (busy()) {
@@ -907,7 +935,7 @@ static void build_filaments(lv_obj_t *r) {
 }
 
 static void build_controls(lv_obj_t *r) {
-    s_tag_x = 640;
+    s_tag_x = 1280 - PADX - 230 - 190;
     top_sub(r, "Printer controls", false);
     s_tag_x = 0;
     btn(r, 1280 - PADX - 230, 24, 230, 88, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
@@ -962,8 +990,7 @@ static void build_alert(void);
 static void build_settings(lv_obj_t *r) {
     btn(r, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(r, "Settings", 46, P.text, 0, 44, 1280, LV_TEXT_ALIGN_CENTER);
-    help_btn(r, 1148, 24);
-    if (G.view) view_tag(r, 1148 - 24 - 170, 24 + 21, 170);
+    if (G.view) view_tag(r, 1236 - 170, 24 + 21, 170);
     /* three columns, six rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
     static const struct { const char *sym, *name; int s; } rows[18] = {
         {LV_SYMBOL_SETTINGS, "Printer controls", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
@@ -1471,6 +1498,12 @@ static void build_offline(lv_obj_t *l) {
     lab(l, head, OFFLINE_HEAD_PX, P.text, 0, 310, 1280, LV_TEXT_ALIGN_CENTER);
     G.off_sub = lab(l, sub, OFFLINE_SUB_PX, P.dim, 0, 420, 1280, LV_TEXT_ALIGN_CENTER);
     if (G.show != PADDY_SHOW_WRONG_CODE) blink_dots(l, 540);
+    if (G.show == PADDY_SHOW_PRINTER_OFFLINE) {
+        paddy_guide_facts_t gf;
+        guide_facts(&gf);
+        help_sync();
+        paddy_guide_ui_how(l, 440, 588, 400, 90, &gf);
+    }
 }
 
 /* The pairing screen: a code to match on a signed-in screen, or why pairing stopped. */
@@ -1776,6 +1809,11 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)(G.pf.units * 3 + G.pf.clock24 + G.pf.tz_min * 7 + G.pf.idle_min * 11 + G.pf.off_min * 5 + G.pf.dim * 17));
     h = h32(h, (uint32_t)(G.pf.quiet_on * 5 + G.pf.quiet_from * 31 + G.pf.quiet_to));
     h = h32(h, (uint32_t)G.st.alert_count);
+    {
+        paddy_guide_facts_t gf; /* what the guidance reads, so it redraws when any of it changes */
+        guide_facts(&gf);
+        h = h32(h, (uint32_t)(gf.online + gf.door * 2 + (gf.filament + 1) * 4 + (gf.layer < 4) * 16 + gf.cool * 32 + gf.doorcap * 64 + (gf.files + 2) * 128));
+    }
     h = h32(h, G.st.job[0] ? (uint32_t)(unsigned char)G.st.job[0] : 0);
     h = h32(h, (uint32_t)(G.st.name[0] ? (unsigned char)G.st.name[0] : 0));
     if (G.screen == S_FILAMENTS || G.screen == S_NETWORK || G.screen == S_HOME) {
@@ -1896,6 +1934,7 @@ static void render(bool force) {
     }
     sync_camera();
     help_maybe_welcome();
+    guide_tick();
 }
 
 
@@ -2108,6 +2147,7 @@ static bool saver_keep_dim(void) {
 /* One second: the cleaning countdown, the roaming clock, and the saver stages. */
 static void tick_cb(lv_timer_t *t) {
     (void)t;
+    guide_tick(); /* a tip waits until the help, a sheet or the idle screen is out of the way */
     if (G.clean_until) {
         if ((int32_t)(G.clean_until - lv_tick_get()) <= 0) {
             G.clean_until = 0;
@@ -2445,6 +2485,96 @@ static void help_sound(int what, void *u) { (void)what; (void)u; play(PADDY_TONE
 static void help_sync(void) {
     HE.pal = (paddy_help_pal_t){P.bg, P.card, P.card2, P.line, P.text, P.dim, P.acc, P.ok, P.warn, P.err, P.warnbg, P.errbg, P.dngbg};
     HE.animate = G.pf.anim;
+    GE.pal = HE.pal;
+    GE.animate = G.pf.anim;
+}
+
+/* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
+static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
+                                                  "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
+                                                  "objects", "timelapse", "costs", "devices", "people"};
+
+/* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
+
+static void guide_facts(paddy_guide_facts_t *f) {
+    static const char *const modes[] = {"idle", "heating", "printing", "paused", "done", "lowfil", "runout", "failed"};
+    memset(f, 0, sizeof *f);
+    f->screen = G.screen >= 0 && G.screen < S_COUNT ? SCREEN_NAMES[G.screen] : "home";
+    f->sheet = FT.queue.awaiting_clear && !FT.plate_dismissed ? "plate" : ""; /* the plate-clear question is up */
+    f->mode = modes[G.v.mode];
+    f->online = G.have_state && G.st.online && G.show == PADDY_SHOW_NORMAL;
+    f->door = G.st.door;
+    f->doorcap = G.st.caps_door;
+    f->notices = G.st.alert_count;
+    f->library = 1;
+    f->files = -1; /* not known until the library and the printer's files have been asked for */
+    if (FT.lib.loaded) {
+        int n = 0;
+        for (int i = 0; i < FT.lib.count; i++)
+            if (FT.lib.files[i].plate_count > 0) n++;
+        if (FT.pf_n > 0) n += FT.pf_n;
+        if (n > 0 || FT.pf_n >= 0) f->files = n;
+    }
+    f->filament = -1;
+    if (G.st.tray_count > 0) {
+        f->filament = 0;
+        for (int i = 0; i < G.st.tray_count; i++)
+            if (G.st.trays[i].type[0]) f->filament = 1;
+    }
+    f->layer = G.st.layer;
+    f->cool = G.st.bed_now <= 35;
+}
+
+/* "PLA, slot 1 (+2 more)": the spool in use, or the first one that has filament */
+static void guide_filament(char *out, size_t n) {
+    out[0] = 0;
+    int use = -1, have = 0;
+    for (int i = 0; i < G.st.tray_count; i++)
+        if (G.st.trays[i].type[0]) {
+            have++;
+            if (use < 0 || G.st.trays[i].active) use = i;
+        }
+    if (use < 0) return;
+    if (have > 1) snprintf(out, n, "%s, slot %d (+%d more)", G.st.trays[use].type, use + 1, have - 1);
+    else snprintf(out, n, "%s, slot %d", G.st.trays[use].type, use + 1);
+}
+
+static void guide_act(int what, const char *target, int card, void *u) {
+    (void)u;
+    if (what == PADDY_GUIDE_GO) {
+        if (!strcmp(target, "filaments")) go(S_FILAMENTS);
+        else if (!strcmp(target, "library")) { FT.tab = 0; go(S_LIBRARY); }
+        else if (!strcmp(target, "notices")) go(S_NOTICES);
+        render(false);
+        return;
+    }
+    help_sync();
+    paddy_help_open_id(target, card);
+}
+
+static void guide_save(const char *key, int v, void *u) {
+    (void)u;
+    if (!strcmp(key, "tips")) G.pf.tips = v;
+    else if (!strcmp(key, "tipn")) G.pf.tipn = v;
+    if (G.cb.save_pref) G.cb.save_pref(key, v, G.cb.user);
+}
+
+static void guide_sound(void *u) { (void)u; play(PADDY_TONE_TAP); }
+
+static void guide_tick(void) {
+    if (!GE.act) return;
+    static bool asked; /* the front page needs to know whether there is anything to print */
+    if (!asked && G.show == PADDY_SHOW_NORMAL && !FT.lib.loaded) {
+        asked = true;
+        f_refresh_lists(S_LIBRARY);
+    }
+    paddy_guide_facts_t gf;
+    guide_facts(&gf);
+    help_sync();
+    /* no tip on top of a notice, a sheet, a full-screen layer, the help or the idle screen */
+    bool quiet = paddy_help_is_open() || G.show != PADDY_SHOW_NORMAL || G.sheet != SH_NONE || G.photo_open || G.idle.saver ||
+                 (!strcmp(gf.mode, "idle") && G.st.alert_count > 0);
+    paddy_guide_ui_tick(&gf, quiet);
 }
 
 static void help_init(void) {
@@ -2453,18 +2583,23 @@ static void help_init(void) {
     HE.sound = help_sound;
     help_sync();
     paddy_help_init(&HE);
+    GE.font = F;
+    GE.act = guide_act;
+    GE.save = guide_save;
+    GE.sound = guide_sound;
+    GE.tips_retired = G.pf.tips;
+    GE.tips_seen = G.pf.tipn;
+    help_sync();
+    paddy_guide_ui_init(&GE);
 }
 
 /* The lesson for the screen in front: the printer state on the front page, the screen name elsewhere. */
 static void help_open_here(void) {
-    static const char *const names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
-                                               "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue", "objects",
-                                         "timelapse", "costs", "devices", "people"};
     static const char *const modes[] = {"idle", "heating", "printing", "paused", "done", "lowfil", "runout", "failed"};
     const char *key = "default";
     if (G.show == PADDY_SHOW_ENTER_PIN) key = G.use_pin ? "pin" : "pair";
     else if (G.screen == S_HOME) key = modes[G.v.mode];
-    else if (G.screen >= 0 && G.screen < S_COUNT) key = names[G.screen];
+    else if (G.screen >= 0 && G.screen < S_COUNT) key = SCREEN_NAMES[G.screen];
     help_sync();
     paddy_help_open_for(key);
 }

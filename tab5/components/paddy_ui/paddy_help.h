@@ -27,6 +27,7 @@ typedef struct {
 void paddy_help_init(paddy_help_env_t *env);   /* env must stay valid */
 void paddy_help_open_for(const char *key);     /* the lesson that matches a screen or a printer state (see "context") */
 void paddy_help_open_lesson(int lesson, int card, bool tour);
+void paddy_help_open_id(const char *id, int card); /* a lesson by its id (the fix cards) */
 void paddy_help_open_list(void);               /* every lesson, as a list */
 void paddy_help_welcome(void);                 /* the first-run offer */
 void paddy_help_close(void);
