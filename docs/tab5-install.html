@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tab5 install | Paddy</title><link rel="stylesheet" href="style.css"></head>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html" aria-current=page>Tab5 install</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<main><h1>Install Paddy on the M5Stack Tab5</h1>
+<p class="lead">Plug the Tab5 into your computer with USB, press <b>Install</b> in Chrome or Edge, and wait a few minutes. Then give it your Wi-Fi and the PIN.</p>
+<div class="note warn"><b>This is a test build.</b> It compiles and its logic passes tests on a computer, but it has never run on a real Tab5. The Wi-Fi, screen, touch, camera and speaker code is untested on the device. If something fails, you can put the factory firmware back with M5Stack's own tools.</div>
+<h2>What you need</h2>
+<ul>
+<li>An M5Stack Tab5, the 5 inch 1280 by 720 model.</li>
+<li>A USB-C cable that carries data, not only power.</li>
+<li>A computer with <b>Chrome</b> or <b>Edge</b>. Safari and Firefox can't talk to USB devices.</li>
+<li>The <a href="server.html">Paddy server</a> running on your network, and its PIN.</li>
+</ul>
+<h2>Install</h2>
+<ol>
+<li>Plug the Tab5 into your computer.</li>
+<li>Put the Tab5 in download mode. M5Stack's Tab5 page says to hold the power button until the green light blinks, then let go.</li>
+<li>Press the button below. Pick the new USB serial port in the list. Press <b>Install</b> and wait until it says it is done.</li>
+<li>Unplug the cable and power the Tab5 on.</li>
+</ol>
+<p>
+<esp-web-install-button manifest="firmware/manifest.json">
+<button slot="activate" class="btn">Install Paddy on the Tab5</button>
+<span slot="unsupported">This browser can't install over USB. Open this page in Chrome or Edge on a computer.</span>
+<span slot="not-allowed">USB install needs a secure page. Open this page over https.</span>
+</esp-web-install-button>
+</p>
+<script type="module" src="firmware/ewt/install-button.js"></script>
+<p>The installer files are part of this site, so the page loads nothing from other sites. The firmware is one file, <a href="firmware/paddy-tab5.bin">paddy-tab5.bin</a> (about 2.1 MB). Its SHA-256 is in <a href="firmware/paddy-tab5.sha256">paddy-tab5.sha256</a>. The installer's "erase" box wipes the Tab5's flash, including M5Stack's demo app and any saved Wi-Fi. Leave it off to keep your settings when you update.</p>
+<h2>First start</h2>
+<figure><img src="img/tab5-setup.jpg" alt="The first-start page with fields for the Wi-Fi name, the Wi-Fi password and the server address, and an on-screen keyboard"><figcaption>First start, drawn by the simulator (not a photo of a Tab5).</figcaption></figure>
+<ol>
+<li>Type your Wi-Fi name and password. The Tab5 joins 2.4 GHz Wi-Fi only.</li>
+<li>If the Paddy server is on the same network, the Tab5 finds it and offers <b>Use found server</b>. If it doesn't, type the address, for example <code>192.0.2.10:8080</code>.</li>
+<li>Press <b>Save and connect</b>. Type the server's PIN on the number pad. You only do this once.</li>
+</ol>
+<p>The Tab5 keeps the Wi-Fi and the sign-in in its flash and starts Paddy by itself after that. To change them later, open Settings, then Printer &amp; network.</p>
+<h2>What it looks like</h2>
+<div class="row">
+<figure><img src="img/tab5-home.jpg" alt="The Tab5 home screen during a print"><figcaption>Home during a print.</figcaption></figure>
+<figure><img src="img/tab5-pin.jpg" alt="The PIN pad"><figcaption>The PIN pad.</figcaption></figure>
+</div>
+<div class="row">
+<figure><img src="img/tab5-offline.jpg" alt="The Paddy is offline message"><figcaption>When the server can't be reached.</figcaption></figure>
+<figure><img src="img/tab5-printer-offline.jpg" alt="The Printer offline message with the last seen time"><figcaption>When the printer is off.</figcaption></figure>
+</div>
+<p>The four full-screen messages are "Paddy is offline", "Wrong access code", "Printer offline" and "Enter your PIN". Each one is big enough to read from across the room, and each goes away by itself when the connection returns. The pictures are drawn by the same screen code that runs on the Tab5, in a simulator on a computer.</p>
+<h2>Motion</h2>
+<p>The screen is static by default, with a flat tint for the print state. Small motion (the ring around the progress circle, the blinking dots, the progress arc) is on until you switch <b>Animations</b> off in Settings, Display. Nobody has measured the frame rate on a real Tab5 yet, so treat the animations as unproven.</p>
+<h2>What is not real yet</h2>
+<ul>
+<li>It has never run on a Tab5. Wi-Fi through the Tab5's second chip, the screen start-up, touch, the camera decoder speed and the speaker are all untested.</li>
+<li>The build is for the Tab5 with an ESP32-P4 chip of revision 1.x (the units sold in 2025). A unit with a newer chip revision refuses this image and needs a separate build.</li>
+<li>The Tab5 talks to the server over plain http. An <code>https</code> server address is not supported on the Tab5 yet.</li>
+<li>The "Done at" clock time on the home screen is left out, because the Tab5 does not know your time zone. It shows the remaining time and the layer.</li>
+<li>Theme is Dark or Light. There is no Auto on the Tab5.</li>
+<li>The camera preview on the home screen is scaled by the processor and may be slow. The full-screen camera is the better view.</li>
+<li>The chime when a print finishes plays through the speaker at a fixed volume that is set when you build.</li>
+</ul>
+<h2>Build it yourself</h2>
+<p>You need ESP-IDF 6.1 (tested with v6.1.1) installed for the ESP32-P4, and an internet connection for the first build.</p>
+<pre><code>git clone https://github.com/JesseWebDotCom/paddy
+cd paddy
+IDF_PATH=$HOME/esp/esp-idf-6.1.1 bash tab5/build.sh</code></pre>
+<p>That builds the app and writes <code>docs/firmware/paddy-tab5.bin</code> and the manifest. To check the logic without a Tab5, run <code>make -C tab5/tests</code> for the unit tests and <code>bash tab5/tests/live.sh</code> to test against the real server in demo mode. <code>make -C tab5/sim</code> draws every screen to PNG files.</p></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+</body></html>

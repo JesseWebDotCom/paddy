@@ -5,7 +5,7 @@ import os, html
 OUT = os.path.join(os.path.dirname(__file__), '..', 'docs')
 SITE = 'Paddy'
 NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Connect your printer'),
-       ('server', '1. Set up the server'), ('clients', '2. Set up a screen'), ('remote-access', 'Away from home'),
+       ('server', '1. Set up the server'), ('clients', '2. Set up a screen'), ('tab5-install', 'Tab5 install'), ('remote-access', 'Away from home'),
        ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
 
 CSS = """
@@ -32,6 +32,7 @@ figure{margin:1.2em 0}figcaption{font-size:15px;color:var(--dim);margin-top:6px}
 footer{border-top:1px solid var(--line);padding:20px;font-size:14px;color:var(--dim);text-align:center}
 .row{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}.row figure{flex:1 1 220px;margin:0}
 ol li,ul li{margin:.3em 0}
+.btn{font:inherit;font-weight:600;background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 22px;cursor:pointer}
 """
 
 def page(slug, title, body):
@@ -169,6 +170,8 @@ docker run -d --name paddy --restart unless-stopped --network host \\
 <tr><td><code>PADDY_DATA</code></td><td><code>--data</code></td><td>Folder for the PIN, signed-in screens and certificate. Default <code>paddy-data</code>.</td></tr>
 <tr><td></td><td><code>--https</code></td><td>Serve https with a certificate Paddy makes itself.</td></tr>
 <tr><td></td><td><code>--no-auth</code></td><td>Turns sign-in off. Not recommended.</td></tr>
+<tr><td><code>PADDY_MDNS_NAME</code></td><td><code>--mdns-name</code></td><td>The name the server announces on your network so a Tab5 can find it. Default <code>Paddy</code>.</td></tr>
+<tr><td></td><td><code>--no-mdns</code></td><td>Do not announce the server on the network. A Tab5 then needs the address typed in.</td></tr>
 <tr><td><code>PADDY_CERT</code>, <code>PADDY_KEY</code></td><td><code>--cert</code>, <code>--key</code></td><td>Serve over https. See <a href="clients.html">Set up a screen</a>.</td></tr>
 </table>
 """)
@@ -178,7 +181,7 @@ P['clients'] = ('Set up a screen', """
 <p class="lead">A screen (a client) shows Paddy and sends your taps to the server. Set up the <a href="server.html">server</a> first. Then pick your screen.</p>
 <table><tr><th>Screen</th><th>What you do</th><th>Status</th></tr>
 <tr><td>Phone, tablet, old iPad, computer</td><td>Open the server's address in a web browser. No install needed.</td><td>Works now</td></tr>
-<tr><td>M5Stack Tab5</td><td>Flash the Paddy Tab5 app from your browser over USB.</td><td>Not built yet</td></tr>
+<tr><td>M5Stack Tab5</td><td>Flash the Paddy Tab5 app from your browser over USB. See <a href="tab5-install.html">Tab5 install</a>.</td><td>Test build, not yet run on a real Tab5</td></tr>
 </table>
 <h2 id="browser">Any device with a web browser</h2>
 <p>Paddy fits itself to the screen and turns when you turn the device. The camera is a normal picture stream, so it works in every browser.</p>
@@ -207,15 +210,74 @@ P['clients'] = ('Set up a screen', """
 <h2>Orientation and size</h2>
 <p>Paddy keeps text large on every screen. A wide screen shows a wide layout. A phone held upright shows a tall layout with the camera on top. Buttons stay big and spaced apart on all of them.</p>
 <h2 id="tab5">M5Stack Tab5</h2>
-<div class="note warn"><b>Not built yet.</b> There is no Tab5 app or installer today, so you can't set up a Tab5 with Paddy yet. This section describes the plan.</div>
-<p>The Tab5 is a small touch computer with a 5 inch 1280 by 720 screen, not a phone, so it has no web browser to open Paddy in. It needs its own app. The plan:</p>
+<div class="note warn"><b>Test build.</b> The Tab5 app builds and its logic is tested on a computer, but it has never run on a real Tab5. Expect problems and please report them.</div>
+<p>The Tab5 is a small touch computer with a 5 inch 1280 by 720 screen. It has no web browser, so it runs its own Paddy app. You install the app from your browser over USB. The steps are on the <a href="tab5-install.html">Tab5 install</a> page.</p>
+<p>On first start, the Tab5 asks for your Wi-Fi and finds the Paddy server by itself, or you type its address. Then you type the PIN once. After that it opens Paddy every time it powers on. If it can't reach the server, it shows a large "Paddy is offline" message and reconnects by itself.</p>
+""")
+
+P['tab5-install'] = ('Tab5 install', """
+<h1>Install Paddy on the M5Stack Tab5</h1>
+<p class="lead">Plug the Tab5 into your computer with USB, press <b>Install</b> in Chrome or Edge, and wait a few minutes. Then give it your Wi-Fi and the PIN.</p>
+<div class="note warn"><b>This is a test build.</b> It compiles and its logic passes tests on a computer, but it has never run on a real Tab5. The Wi-Fi, screen, touch, camera and speaker code is untested on the device. If something fails, you can put the factory firmware back with M5Stack's own tools.</div>
+<h2>What you need</h2>
+<ul>
+<li>An M5Stack Tab5, the 5 inch 1280 by 720 model.</li>
+<li>A USB-C cable that carries data, not only power.</li>
+<li>A computer with <b>Chrome</b> or <b>Edge</b>. Safari and Firefox can't talk to USB devices.</li>
+<li>The <a href="server.html">Paddy server</a> running on your network, and its PIN.</li>
+</ul>
+<h2>Install</h2>
 <ol>
-<li>A Paddy app for the Tab5 that shows the same screens and talks to your server over Wi-Fi.</li>
-<li>An installer page in these docs. You plug the Tab5 into your computer with USB, press <b>Install</b> in Chrome or Edge, and wait for it to finish.</li>
-<li>On first start, the Tab5 asks for your Wi-Fi and the server's address once, then opens Paddy by itself every time it powers on.</li>
+<li>Plug the Tab5 into your computer.</li>
+<li>Put the Tab5 in download mode. M5Stack's Tab5 page says to hold the power button until the green light blinks, then let go.</li>
+<li>Press the button below. Pick the new USB serial port in the list. Press <b>Install</b> and wait until it says it is done.</li>
+<li>Unplug the cable and power the Tab5 on.</li>
 </ol>
-<p>If it can't reach the server, the Tab5 will show a large "Paddy is offline" message and reconnect by itself, the same as the other screens.</p>
-<p>The camera picture will come from the server's picture stream, which the Tab5 can decode in hardware. Sound, such as a chime when a print finishes, is also planned for the Tab5 and is not in Paddy yet.</p>
+<p>
+<esp-web-install-button manifest="firmware/manifest.json">
+<button slot="activate" class="btn">Install Paddy on the Tab5</button>
+<span slot="unsupported">This browser can't install over USB. Open this page in Chrome or Edge on a computer.</span>
+<span slot="not-allowed">USB install needs a secure page. Open this page over https.</span>
+</esp-web-install-button>
+</p>
+<script type="module" src="firmware/ewt/install-button.js"></script>
+<p>The installer files are part of this site, so the page loads nothing from other sites. The firmware is one file, <a href="firmware/paddy-tab5.bin">paddy-tab5.bin</a> (about 2.1 MB). Its SHA-256 is in <a href="firmware/paddy-tab5.sha256">paddy-tab5.sha256</a>. The installer's "erase" box wipes the Tab5's flash, including M5Stack's demo app and any saved Wi-Fi. Leave it off to keep your settings when you update.</p>
+<h2>First start</h2>
+<figure><img src="img/tab5-setup.jpg" alt="The first-start page with fields for the Wi-Fi name, the Wi-Fi password and the server address, and an on-screen keyboard"><figcaption>First start, drawn by the simulator (not a photo of a Tab5).</figcaption></figure>
+<ol>
+<li>Type your Wi-Fi name and password. The Tab5 joins 2.4 GHz Wi-Fi only.</li>
+<li>If the Paddy server is on the same network, the Tab5 finds it and offers <b>Use found server</b>. If it doesn't, type the address, for example <code>192.0.2.10:8080</code>.</li>
+<li>Press <b>Save and connect</b>. Type the server's PIN on the number pad. You only do this once.</li>
+</ol>
+<p>The Tab5 keeps the Wi-Fi and the sign-in in its flash and starts Paddy by itself after that. To change them later, open Settings, then Printer &amp; network.</p>
+<h2>What it looks like</h2>
+<div class="row">
+<figure><img src="img/tab5-home.jpg" alt="The Tab5 home screen during a print"><figcaption>Home during a print.</figcaption></figure>
+<figure><img src="img/tab5-pin.jpg" alt="The PIN pad"><figcaption>The PIN pad.</figcaption></figure>
+</div>
+<div class="row">
+<figure><img src="img/tab5-offline.jpg" alt="The Paddy is offline message"><figcaption>When the server can't be reached.</figcaption></figure>
+<figure><img src="img/tab5-printer-offline.jpg" alt="The Printer offline message with the last seen time"><figcaption>When the printer is off.</figcaption></figure>
+</div>
+<p>The four full-screen messages are "Paddy is offline", "Wrong access code", "Printer offline" and "Enter your PIN". Each one is big enough to read from across the room, and each goes away by itself when the connection returns. The pictures are drawn by the same screen code that runs on the Tab5, in a simulator on a computer.</p>
+<h2>Motion</h2>
+<p>The screen is static by default, with a flat tint for the print state. Small motion (the ring around the progress circle, the blinking dots, the progress arc) is on until you switch <b>Animations</b> off in Settings, Display. Nobody has measured the frame rate on a real Tab5 yet, so treat the animations as unproven.</p>
+<h2>What is not real yet</h2>
+<ul>
+<li>It has never run on a Tab5. Wi-Fi through the Tab5's second chip, the screen start-up, touch, the camera decoder speed and the speaker are all untested.</li>
+<li>The build is for the Tab5 with an ESP32-P4 chip of revision 1.x (the units sold in 2025). A unit with a newer chip revision refuses this image and needs a separate build.</li>
+<li>The Tab5 talks to the server over plain http. An <code>https</code> server address is not supported on the Tab5 yet.</li>
+<li>The "Done at" clock time on the home screen is left out, because the Tab5 does not know your time zone. It shows the remaining time and the layer.</li>
+<li>Theme is Dark or Light. There is no Auto on the Tab5.</li>
+<li>The camera preview on the home screen is scaled by the processor and may be slow. The full-screen camera is the better view.</li>
+<li>The chime when a print finishes plays through the speaker at a fixed volume that is set when you build.</li>
+</ul>
+<h2>Build it yourself</h2>
+<p>You need ESP-IDF 6.1 (tested with v6.1.1) installed for the ESP32-P4, and an internet connection for the first build.</p>
+<pre><code>git clone https://github.com/JesseWebDotCom/paddy
+cd paddy
+IDF_PATH=$HOME/esp/esp-idf-6.1.1 bash tab5/build.sh</code></pre>
+<p>That builds the app and writes <code>docs/firmware/paddy-tab5.bin</code> and the manifest. To check the logic without a Tab5, run <code>make -C tab5/tests</code> for the unit tests and <code>bash tab5/tests/live.sh</code> to test against the real server in demo mode. <code>make -C tab5/sim</code> draws every screen to PNG files.</p>
 """)
 
 P['remote-access'] = ('Away from home', """
@@ -275,6 +337,7 @@ P['security'] = ('Security and sign-in', """
 </ul>
 <h2>For app and Tab5 developers</h2>
 <p>A native client signs in with <code>POST /api/login</code> and the body <code>{"pin":"12345678","name":"Tab5"}</code>, with the header <code>X-Paddy: 1</code>. The answer holds a <code>token</code>. Send it as <code>Authorization: Bearer &lt;token&gt;</code> on every call, and keep it in the device's flash.</p>
+<p>The server announces itself with multicast DNS as <code>_paddy._tcp</code>, with the web port in the SRV record, so a client on the same network can find it without an address. Use <code>--no-mdns</code> to turn that off.</p>
 """)
 
 P['using-paddy'] = ('Using Paddy', """

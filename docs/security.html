@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Security and sign-in | Paddy</title><link rel="stylesheet" href="style.css"></head>
-<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="remote-access.html">Away from home</a><a href="security.html" aria-current=page>Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><b>Paddy</b><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="security.html" aria-current=page>Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>Security and sign-in</h1>
 <p class="lead">Paddy can pause, stop and heat a real machine, so every screen must sign in with a PIN before it can see or control anything.</p>
 <h2>How sign-in works</h2>
@@ -42,6 +42,7 @@
 <li>Turning sign-in off with <code>--no-auth</code> lets anyone on your network control the printer. Only use it on a network you fully trust.</li>
 </ul>
 <h2>For app and Tab5 developers</h2>
-<p>A native client signs in with <code>POST /api/login</code> and the body <code>{"pin":"12345678","name":"Tab5"}</code>, with the header <code>X-Paddy: 1</code>. The answer holds a <code>token</code>. Send it as <code>Authorization: Bearer &lt;token&gt;</code> on every call, and keep it in the device's flash.</p></main>
+<p>A native client signs in with <code>POST /api/login</code> and the body <code>{"pin":"12345678","name":"Tab5"}</code>, with the header <code>X-Paddy: 1</code>. The answer holds a <code>token</code>. Send it as <code>Authorization: Bearer &lt;token&gt;</code> on every call, and keep it in the device's flash.</p>
+<p>The server announces itself with multicast DNS as <code>_paddy._tcp</code>, with the web port in the SRV record, so a client on the same network can find it without an address. Use <code>--no-mdns</code> to turn that off.</p></main>
 <footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
 </body></html>

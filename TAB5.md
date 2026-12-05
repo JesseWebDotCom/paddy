@@ -1,11 +1,12 @@
 # Tab5 client requirements
 
-The M5Stack Tab5 has no web browser, so it needs its own app. It is not built
-yet. This file is the contract for whoever builds it.
+The M5Stack Tab5 has no web browser, so it needs its own app. The app now exists in
+`tab5/` as a test build. This file stays the contract; the "What is built" section at the
+end says which parts the build meets and which are untested on a real Tab5.
 
 ## What it talks to
 
-Only the Paddy server: `GET /api/events` (server-sent events, JSON state),
+Only the Paddy server (found by mDNS as `_paddy._tcp`, or typed in): `GET /api/events` (server-sent events, JSON state),
 `POST /api/cmd`, `GET /api/camera` (MJPEG), and `POST /api/login` once, with
 the PIN. Keep the returned token in flash and send it as
 `Authorization: Bearer <token>` with the header `X-Paddy: 1` on POSTs.
@@ -51,3 +52,50 @@ before keeping any animation.
 - **An Animations switch** in Settings, Display (as in the web app). Off means every item above is static. It must still look finished.
 - Target at least 30 frames per second while an animation runs. If it can't hold that, ship that animation off.
 - The Tab5 must stay fully usable and good-looking with every animation off.
+
+## What is built (test build, never run on a real Tab5)
+
+Hardware, from M5Stack's Tab5 documentation: ESP32-P4 (dual core RISC-V, 360 MHz, 16 MB flash, 32 MB
+PSRAM), a 5 inch 1280x720 IPS panel on MIPI-DSI (ILI9881C with GT911 touch, or ST7123 and ST7121 with
+built-in touch on later units; the Espressif board package detects which), Wi-Fi 6 through an ESP32-C6
+on SDIO, a hardware JPEG decoder (ESP-IDF `esp_driver_jpeg`), and an ES8388 codec with a speaker.
+
+Stack: ESP-IDF 6.1.1 with Espressif's `espressif/m5stack_tab5` board package, LVGL 9.6, ESP-Hosted and
+`esp_wifi_remote` for Wi-Fi, and the `mdns` component. ESP-IDF was chosen over pioarduino because the
+board package, the hardware JPEG decoder and ESP-Hosted are first-class there, and the toolchain built
+for the P4 here without problems, so there was no reason to fall back.
+
+Where the code lives:
+
+- `tab5/components/paddy_core`: plain C, no hardware. SSE parser, state JSON mapping, the offline-screen
+  choice, backoff (1 s doubling to 30 s), server address parsing, request bodies, the MJPEG splitter.
+  Unit tests: `make -C tab5/tests`. Against the real server: `bash tab5/tests/live.sh`.
+- `tab5/components/paddy_ui`: every screen in LVGL (home, details, camera, controls, filaments,
+  settings, display, printer and network, PIN pad, first-boot setup, the four offline screens, confirm
+  sheets, hold-to-stop). The same file runs in `tab5/sim`, which draws each screen to a PNG on the Mac.
+- `tab5/main`: Wi-Fi, mDNS discovery, sign-in, the event stream, commands, the camera task (hardware
+  decode into PSRAM), the chime, and settings in flash.
+- `tab5/build.sh`: builds the firmware and writes the browser installer files to `docs/firmware`.
+
+Contract check:
+
+| Requirement | State |
+|---|---|
+| Offline screens, with the specified headlines and second lines | Done in code, drawn in the simulator. Headline 72 px, second line 44 px, with a compile-time check against 64 and 40. |
+| Retry with backoff 1 s to 30 s, remove the message without a reboot | Done and unit tested. |
+| Drop the camera stream while offline | Done in code, untested on the device. |
+| Token in flash, Bearer header, `X-Paddy` on POSTs | Done in code. Login, 401 and the event stream are checked against the real server on a computer. |
+| First boot asks for Wi-Fi and the server once | Done in code, drawn in the simulator. Compile-time defaults exist (`idf.py menuconfig`, Paddy). |
+| Camera frames decoded by the P4 hardware decoder | Written, untested. The red and blue order and the speed are unknown until it runs on a Tab5. |
+| Chime on print finished | Written (synthesized two-note tone through the codec), untested. |
+| Static by default, small-area motion only, Animations switch, no full-screen fade or slide | Done in code. The switch turns every moving item static. |
+| At least 30 frames per second while an animation runs | Not measured. No frame rate is claimed. The animations may need to ship off. |
+
+Known gaps against `web/app.js`:
+
+- No "Done at" clock time (the Tab5 does not know the time zone). It shows remaining time and layer.
+- Theme is Dark or Light, no Auto. Icons are LVGL symbols, not the web app's drawn icons.
+- Plain http only. An `https` server address is not supported.
+- The home camera preview is scaled in software and the display rotation is done in software, so both
+  need measuring. If they are slow, scale with the P4 PPA engine.
+- Only P4 silicon older than rev 3.0 is built for (the Tab5 sold in 2025 is v1.x). Newer revisions need a second build.

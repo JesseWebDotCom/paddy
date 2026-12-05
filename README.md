@@ -15,7 +15,7 @@ Unofficial. Not affiliated with or endorsed by Bambu Lab.
 ## Two parts
 
 - **Server:** one small program on a machine that stays on. It talks to the printer. Set it up once.
-- **Screens (clients):** a phone, tablet or computer just opens the server's address in a web browser. The M5Stack Tab5 will get its own installable app, which is not built yet.
+- **Screens (clients):** a phone, tablet or computer just opens the server's address in a web browser. The M5Stack Tab5 has no browser, so it runs its own app, installed from your browser over USB (see [Tab5 install](https://jessewebdotcom.github.io/paddy/tab5-install.html)). That app is a test build that has never run on a real Tab5.
 
 ## Try it in one minute
 
@@ -57,9 +57,10 @@ Then open the server's address on any screen. The full steps for the server
 
 ## Status
 
-Pre-1.0. There is no Tab5 app or audio yet. It is tested against a simulated printer and a fake MQTT broker, not
-yet against real hardware. The P1S is the first target. Other models are in the
-table but untested. Starting prints and browsing files are not built yet.
+Pre-1.0. The server is tested against a simulated printer and a fake MQTT broker, not yet against real hardware.
+The Tab5 app builds, and its logic is tested on a computer against the real server, but it has never run on a real
+Tab5 (nobody has flashed it). The server also announces itself on the network as `_paddy._tcp` so a Tab5 can find it.
+The P1S is the first target. Other models are in the table but untested. Starting prints and browsing files are not built yet.
 
 ## Build
 
@@ -68,6 +69,10 @@ make test    # vet and tests
 make build   # one static binary
 make dist    # Linux arm64, armv7, amd64 and macOS
 ```
+
+The Tab5 app lives in `tab5/` (ESP-IDF 6.1, LVGL). `make -C tab5/tests` runs its unit tests, `bash tab5/tests/live.sh`
+checks them against the real server, `make -C tab5/sim` draws every screen on the Mac, and
+`IDF_PATH=... bash tab5/build.sh` builds the firmware and the browser installer files in `docs/firmware`.
 
 ## License
 
