@@ -396,3 +396,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .tg::after{content:"";position:absolute;inset:-18px -10px}
 .pt .objrow{flex-direction:column!important;align-items:stretch!important;flex-wrap:nowrap!important}
 .pt .objrow .objlist{max-height:none;flex:1}
+.alert .btn.sm{flex:none}
+.alert{gap:10px;padding-top:24px;padding-bottom:24px}
+.alert .btn.sm{height:60px;font-size:28px;padding:0 24px}
+.alert p{font-size:34px}.alert p.s{font-size:28px}

@@ -9,7 +9,7 @@ One unattended build, test and fix pass over the web app, the Tab5 app and the s
 | Server | `go vet ./...` and `go test ./...` (184 test cases), plus 25 s of fuzzing on each of 7 parsers (about 60 million inputs) | Pass, no panic |
 | Tab5 logic | `make -C tab5/tests test`: 25,018 checks under AddressSanitizer and UBSan | Pass |
 | Tab5 screens | `make -C tab5/sim`: draws every screen with the firmware's own `paddy_ui.c`, presses real buttons, 71 checks on what is sent and shown, plus a touch-size audit (1,088 pressable things, all 80 px or more except the Wi-Fi password Show button, which belongs to the Wi-Fi session) | Pass |
-| Web screens | `tools/browser-checks.js` in the built-in browser: 22 screens in 15 mock states at 1280x720, then tablet and phone sizes | Layout problems found and fixed (below). Final desktop pass: see "Last desktop pass". |
+| Web screens | `tools/browser-checks.js` in the built-in browser: 22 screens in 15 mock states at 1280x720, then tablet and phone sizes | Layout problems found and fixed (below). Final desktop pass: 22 screens in 15 mock states, one collapsed button found and fixed (below); the only items left belong to the help and mascot work (see below). |
 | Parity | `python3 tools/parity.py`: 25 features, 20 built on the Tab5, 3 planned, 2 never | In sync |
 | Never starts a print | `internal/server/neverstart_test.go` | A finished print only raises the plate-clear question. A scheduler tick starts nothing unscheduled or late. |
 
@@ -36,6 +36,7 @@ One unattended build, test and fix pass over the web app, the Tab5 app and the s
 5. Tab5: details grid clipped its right column; several controls were under 80 px; the simulator crashed after the Wi-Fi setup shot.
 6. Server: the demo printer cooled toward 0 degrees instead of room temperature; stale AMS slots lingered after a scenario change.
 7. Events: milestone checks ran twice (harmless).
+8. Web: the "N printer notices" button on the paused screen collapsed to 6 px tall and then pushed Resume and Cancel off the card (found by the last layout pass); fixed.
 
 ## Mocked
 
@@ -46,12 +47,13 @@ The printer and its reports, the printer's file store, the camera, the FTP uploa
 - A real printer: the door field (`home_flag` bit 23) and the firmware fields (`upgrade_state.new_version_state`, `ota_new_version_number`) come from public notes. Starting a print, the check, the AMS mapping, skip objects and timelapse were never tried on a printer.
 - A real Tab5: Wi-Fi, speaker loudness and clicks, backlight steps (0, 5, 12, 25, 100 percent), touch feel, frame rate, and the memory cost of the new screens (about 40 KB of static buffers in internal RAM; `LESSONS.md` says internal memory is scarce, so measure it).
 - A phone receiving push, and Home Assistant.
-- Firmware build: `paddy_ui.c`, `api.c`, `camera.c` and `net.c` compiled with ESP-IDF 5.5.4. `main.c` was fixed after its one error but not recompiled, because another session's help generator now writes C names with hyphens (`HL_fix-nofiles`) that do not compile.
+- Firmware: `bash tab5/dev-flash.sh build` (ESP-IDF 5.5.4, build only, nothing flashed) now builds clean from the working tree. The app is 0x3c3d80 bytes (3.9 MB) in a 6 MB partition, 37 percent free. It grew from about 2.1 MB: the lessons, the mascot pictures and the new screens all count, and the split was not measured.
 
 ## For other sessions
 
 - `tab5/main/net.c`: play `PADDY_TONE_SIGNIN` instead of `PADDY_TONE_ERROR` on a wrong PIN (about line 373). Until then a wrong PIN plays both.
-- `tools/genhelp.py`: lesson ids with hyphens become invalid C names. The simulator builds only after replacing them with underscores (it was checked that way).
+- Fixed here: `tools/genhelp.py` wrote hyphenated C names (`HL_fix-nofiles`); it now writes valid ones, and the help test and `parity.py` expect them. `make -C tab5/sim` builds from the working tree.
+- Help and mascot work, not mine: on the paused screen the guide line says "Put in a new spool, then tap Resume" even for an open door; the idle home "Ready" and a "Paddy" label are clipped by a few pixels; on the Tab5 PIN screen the **?** button sits under the keypad's top row.
 - Uncommitted work by another session was left alone: `help/`, `docs/design/`, `brand/`, and their hunks in `web/app.js`, `paddy_ui.c`, `tools/genhelp.py`. I committed only my own hunks of the shared files.
 
 ## Left planned, with the reason
@@ -66,7 +68,7 @@ Tab5 simulator, 112 PNGs in `tab5/sim/shots/` (git-ignored, regenerate with `mak
 - Screens: `f-settings`, `f-server`, `f-costs`, `f-library`, `f-file`, `f-start-sheet`, `f-start-blocked`, `f-start-refused`, `f-printer-files`, `f-queue`, `f-plate-question`, `f-plate-refused`, `f-objects`, `f-objects-picked`, `f-objects-none`, `f-timelapse`, `f-devices`, `f-device-remove`, `f-people`, `f-people-pin`, `f-people-pin-wrong`, `details`, `controls`, `filaments`, `display`, `b-history`, `b-maint`, `b-notices`, `b-sounds-quiet-F-24h`.
 - Saver: `saver-dim-first-spot`, `saver-dim-second-spot`, `saver-dim-printing`, `saver-off`.
 
-Web, reviewed live in the built-in browser at 1280x720, 768x1024 and 375x812 (not saved as files except as listed below): every screen in the mock states. Saved copies are in `review/web/`.
+Web, reviewed live in the built-in browser at 1280x720, 768x1024 and 375x812 (not saved as files except as listed below): every screen in the mock states. Saved copies are in `review/web/`: `idle-ready.jpg`, `failed-print.jpg`, `paused-door-with-notices.jpg`, `saver-dim.jpg`, `library.jpg`, `file-detail.jpg`, `settings.jpg`, `phone-filaments-8-slots.jpg`.
 
 ## How to repeat it
 
