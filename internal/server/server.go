@@ -15,9 +15,13 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/history"
+	"github.com/JesseWebDotCom/paddy/internal/library"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
 	"github.com/JesseWebDotCom/paddy/internal/people"
+	"github.com/JesseWebDotCom/paddy/internal/queue"
+	"github.com/JesseWebDotCom/paddy/internal/settings"
 	"github.com/JesseWebDotCom/paddy/internal/snap"
+	"github.com/JesseWebDotCom/paddy/internal/timelapse"
 	"github.com/JesseWebDotCom/paddy/internal/version"
 )
 
@@ -51,6 +55,7 @@ type Server struct {
 	Alerts  *notify.Notifier
 	Audit   *audit.Log
 	Snap    *snap.Store
+	jobs    printJobs
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -113,6 +118,9 @@ func (s *Server) Handler() http.Handler {
 		s.peopleRoutes(mux, guard)
 	}
 	s.extraRoutes(mux, guard)
+	if s.jobs.Library != nil {
+		s.jobRoutes(mux, guard)
+	}
 	mux.HandleFunc("/healthz", s.healthz)
 	mux.Handle("/api/server", guard(http.HandlerFunc(s.serverInfo)))
 	return secure(mux)
@@ -248,26 +256,11 @@ func (s *Server) camera(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "This printer model's camera is not supported yet.", 501)
 		return
 	}
-	s.mu.Lock()
-	if s.viewers >= maxViewers {
-		s.mu.Unlock()
+	if !s.acquireCam() {
 		http.Error(w, "Too many camera viewers. Close one and try again.", http.StatusServiceUnavailable)
 		return
 	}
-	s.viewers++
-	if s.viewers == 1 {
-		s.stopCam = make(chan struct{})
-		go s.pump(s.stopCam)
-	}
-	s.mu.Unlock()
-	defer func() {
-		s.mu.Lock()
-		s.viewers--
-		if s.viewers == 0 {
-			close(s.stopCam)
-		}
-		s.mu.Unlock()
-	}()
+	defer s.releaseCam()
 	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
 	w.Header().Set("Cache-Control", "no-cache")
 	go func() { <-r.Context().Done(); s.frameC.Broadcast() }()
@@ -290,6 +283,42 @@ func (s *Server) camera(w http.ResponseWriter, r *http.Request) {
 			fl.Flush()
 		}
 	}
+}
+
+// acquireCam counts one more camera user and starts the camera if it was off.
+// Anything that needs the camera (a viewer, a timelapse) holds it this way, so
+// the printer sees exactly one connection.
+func (s *Server) acquireCam() bool {
+	if s.Camera == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.viewers >= maxViewers {
+		return false
+	}
+	s.viewers++
+	if s.viewers == 1 {
+		s.stopCam = make(chan struct{})
+		go s.pump(s.stopCam)
+	}
+	return true
+}
+
+func (s *Server) releaseCam() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.viewers--
+	if s.viewers == 0 {
+		close(s.stopCam)
+	}
+}
+
+// latestFrame is the newest camera picture, or nil.
+func (s *Server) latestFrame() []byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.frame
 }
 
 func lastPtr(b []byte) *byte {
@@ -389,4 +418,9 @@ func (s *Server) serverInfo(w http.ResponseWriter, r *http.Request) {
 		"urls": urls, "https": s.Info.HTTPS, "devices": devices,
 		"camera": s.Camera != nil, "signin": s.Auth != nil && !s.Auth.Open(),
 	})
+}
+
+// EnablePrintJobs turns on the library, queue, settings and timelapse.
+func (s *Server) EnablePrintJobs(lib *library.Store, q *queue.Store, st *settings.Store, tl *timelapse.Store, open func() (PrinterFiles, error)) {
+	s.jobs.Library, s.jobs.Queue, s.jobs.Settings, s.jobs.Timelapse, s.jobs.OpenFiles = lib, q, st, tl, open
 }

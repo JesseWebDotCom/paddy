@@ -1,0 +1,648 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"path"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/ftps"
+	"github.com/JesseWebDotCom/paddy/internal/library"
+	"github.com/JesseWebDotCom/paddy/internal/printjob"
+	"github.com/JesseWebDotCom/paddy/internal/queue"
+	"github.com/JesseWebDotCom/paddy/internal/settings"
+	"github.com/JesseWebDotCom/paddy/internal/threemf"
+	"github.com/JesseWebDotCom/paddy/internal/timelapse"
+)
+
+// PrinterFiles is the printer's file storage, opened for one job.
+type PrinterFiles interface {
+	List(dir string) ([]ftps.Entry, error)
+	Store(name string, r io.Reader) error
+	Close()
+}
+
+// printJobs groups what the print library, queue and timelapse need.
+type printJobs struct {
+	Library   *library.Store
+	Queue     *queue.Store
+	Settings  *settings.Store
+	Timelapse *timelapse.Store
+	// OpenFiles connects to the printer's storage. nil in demo mode.
+	OpenFiles func() (PrinterFiles, error)
+
+	awaitingClear bool
+	lastLayer     int
+	lastFrameAt   time.Time
+	holdingCam    bool
+}
+
+func (s *Server) jobRoutes(mux *http.ServeMux, guard func(http.Handler) http.Handler) {
+	h := func(f http.HandlerFunc) http.Handler { return guard(f) }
+	mux.Handle("/api/library", h(s.libList))
+	mux.Handle("/api/library/upload", h(s.libUpload))
+	mux.Handle("/api/library/thumb", h(s.libThumb))
+	mux.Handle("/api/library/delete", h(s.libDelete))
+	mux.Handle("/api/printer-files", h(s.printerFiles))
+	mux.Handle("/api/print/check", h(s.printCheck))
+	mux.Handle("/api/print/start", h(s.printStart))
+	mux.Handle("/api/print/objects", h(s.printObjects))
+	mux.Handle("/api/print/skip", h(s.printSkip))
+	mux.Handle("/api/queue", h(s.queueList))
+	mux.Handle("/api/queue/add", h(s.queueAdd))
+	mux.Handle("/api/queue/remove", h(s.queueRemove))
+	mux.Handle("/api/queue/schedule", h(s.queueSchedule))
+	mux.Handle("/api/queue/start", h(s.queueStart))
+	mux.Handle("/api/queue/dismiss", h(func(w http.ResponseWriter, r *http.Request) { s.jobs.awaitingClear = false; w.WriteHeader(204) }))
+	mux.Handle("/api/settings", h(s.settingsHandler))
+	mux.Handle("/api/timelapse", h(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.jobs.Timelapse.List()) }))
+	mux.Handle("/api/timelapse/play", h(func(w http.ResponseWriter, r *http.Request) {
+		fps, _ := strconv.Atoi(r.URL.Query().Get("fps"))
+		if fps == 0 {
+			fps = 10
+		}
+		s.jobs.Timelapse.Play(w, r, r.URL.Query().Get("id"), fps)
+	}))
+	mux.Handle("/api/timelapse/thumb", h(func(w http.ResponseWriter, r *http.Request) {
+		n, _ := strconv.Atoi(r.URL.Query().Get("n"))
+		p, ok := s.jobs.Timelapse.FramePath(r.URL.Query().Get("id"), n)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		http.ServeFile(w, r, p)
+	}))
+	mux.Handle("/api/timelapse/delete", h(func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ ID string }
+		if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&q) != nil || !s.jobs.Timelapse.Delete(q.ID) {
+			http.Error(w, "Could not delete that recording.", 400)
+			return
+		}
+		w.WriteHeader(204)
+	}))
+}
+
+func (s *Server) who(r *http.Request) string {
+	if s.Auth != nil {
+		return s.Auth.Who(r)
+	}
+	return ""
+}
+
+func (s *Server) logAction(r *http.Request, what string) {
+	if s.Audit != nil {
+		s.Audit.Add(s.who(r), what)
+	}
+}
+
+func body(w http.ResponseWriter, r *http.Request, v any) bool {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return false
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(v); err != nil {
+		http.Error(w, "Could not read that. Try again.", 400)
+		return false
+	}
+	return true
+}
+
+// ---- library ----
+
+func (s *Server) libList(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.jobs.Library.List()) }
+
+func (s *Server) libUpload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, library.MaxBytes+(1<<20))
+	mr, err := r.MultipartReader()
+	if err != nil {
+		http.Error(w, "Choose a file to upload.", 400)
+		return
+	}
+	for {
+		part, err := mr.NextPart()
+		if err != nil {
+			http.Error(w, "Choose a file to upload.", 400)
+			return
+		}
+		if part.FormName() != "file" || part.FileName() == "" {
+			continue
+		}
+		it, err := s.jobs.Library.Save(part.FileName(), part)
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		s.logAction(r, "added "+it.Name+" to the library")
+		writeJSON(w, it)
+		return
+	}
+}
+
+func (s *Server) libThumb(w http.ResponseWriter, r *http.Request) {
+	plate, _ := strconv.Atoi(r.URL.Query().Get("plate"))
+	if plate == 0 {
+		plate = 1
+	}
+	b, err := s.jobs.Library.Thumb(r.URL.Query().Get("name"), plate)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Write(b)
+}
+
+func (s *Server) libDelete(w http.ResponseWriter, r *http.Request) {
+	var q struct{ Name string }
+	if !body(w, r, &q) {
+		return
+	}
+	if err := s.jobs.Library.Delete(q.Name); err != nil {
+		http.Error(w, err.Error(), 404)
+		return
+	}
+	s.logAction(r, "removed "+q.Name+" from the library")
+	w.WriteHeader(204)
+}
+
+// ---- the printer's own storage ----
+
+func (s *Server) printerFiles(w http.ResponseWriter, r *http.Request) {
+	if s.jobs.OpenFiles == nil {
+		writeJSON(w, []any{})
+		return
+	}
+	pf, err := s.jobs.OpenFiles()
+	if err != nil {
+		http.Error(w, "Could not reach the printer's storage: "+err.Error(), 502)
+		return
+	}
+	defer pf.Close()
+	type file struct {
+		Name string `json:"name"`
+		Path string `json:"path"`
+		Size int64  `json:"size"`
+	}
+	out := []file{}
+	for _, dir := range []string{"", "cache"} {
+		es, err := pf.List(dir)
+		if err != nil {
+			continue
+		}
+		for _, e := range es {
+			if !e.Dir && strings.HasSuffix(strings.ToLower(e.Name), ".3mf") {
+				out = append(out, file{e.Name, path.Join(dir, e.Name), e.Size})
+			}
+		}
+	}
+	writeJSON(w, out)
+}
+
+// ---- starting a print ----
+
+type startReq struct {
+	printjob.Request
+	Source  string `json:"source"` // "library" or "printer"
+	QueueID string `json:"queueId"`
+}
+
+func (s *Server) plateFor(q startReq) *libPlate {
+	if q.Source != "library" {
+		return &libPlate{} // the printer's own files cannot be read here
+	}
+	info, err := s.jobs.Library.Info(q.Name)
+	if err != nil {
+		return &libPlate{err: err}
+	}
+	p, ok := info.Plate(max(q.Plate, 1))
+	if !ok {
+		return &libPlate{err: errors.New("That plate is not in the file.")}
+	}
+	return &libPlate{p: p}
+}
+
+type libPlate struct {
+	p   *threemf.Plate
+	err error
+}
+
+func (s *Server) check(q startReq) (printjob.Result, error) {
+	st := s.Store.Snapshot()
+	lp := s.plateFor(q)
+	if lp.err != nil {
+		return printjob.Result{}, lp.err
+	}
+	if lp.p == nil { // a file on the printer: only the printer's state can be checked
+		res := printjob.Result{Problems: []string{}, Warnings: []string{}}
+		if !st.Online {
+			res.Problems = append(res.Problems, "The printer is offline.")
+		} else if st.Phase != "idle" && st.Phase != "done" && st.Phase != "failed" {
+			res.Problems = append(res.Problems, "The printer is busy. Wait until it is idle.")
+		}
+		return res, nil
+	}
+	return printjob.Check(lp.p, q.Request, st), nil
+}
+
+func (s *Server) printCheck(w http.ResponseWriter, r *http.Request) {
+	var q startReq
+	if !body(w, r, &q) {
+		return
+	}
+	res, err := s.check(q)
+	if err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	writeJSON(w, res)
+}
+
+// start uploads the file if the printer does not have it yet, then sends the
+// start command. It returns a message for a person when it cannot.
+func (s *Server) start(q startReq) (int, error) {
+	res, err := s.check(q)
+	if err != nil {
+		return 400, err
+	}
+	if len(res.Problems) > 0 {
+		return 409, errors.New(strings.Join(res.Problems, " "))
+	}
+	if len(res.Warnings) > 0 && !q.Force {
+		return 409, errors.New("Check this first: " + strings.Join(res.Warnings, " "))
+	}
+	md5 := ""
+	req := q.Request
+	if q.Source == "library" {
+		f, size, sum, err := s.jobs.Library.Open(q.Name)
+		if err != nil {
+			return 400, err
+		}
+		defer f.Close()
+		md5 = sum
+		if s.jobs.OpenFiles == nil {
+			return 503, errors.New("This server is not connected to a printer's storage.")
+		}
+		pf, err := s.jobs.OpenFiles()
+		if err != nil {
+			return 502, errors.New("Could not reach the printer's storage: " + err.Error())
+		}
+		defer pf.Close()
+		have := false
+		if es, err := pf.List(""); err == nil {
+			for _, e := range es {
+				if e.Name == q.Name && e.Size == size {
+					have = true
+				}
+			}
+		}
+		if !have {
+			if err := pf.Store(q.Name, f); err != nil {
+				return 502, errors.New("The upload to the printer failed: " + err.Error())
+			}
+		}
+	}
+	if err := s.Printer.Send(printjob.ProjectFile(req, md5)); err != nil {
+		return 503, errors.New("The printer is not connected. Check that it is on and on your network.")
+	}
+	s.jobs.awaitingClear = false
+	if q.QueueID != "" {
+		s.jobs.Queue.Remove(q.QueueID)
+	}
+	return 0, nil
+}
+
+func (s *Server) printStart(w http.ResponseWriter, r *http.Request) {
+	var q startReq
+	if !body(w, r, &q) {
+		return
+	}
+	if code, err := s.start(q); err != nil {
+		http.Error(w, err.Error(), code)
+		return
+	}
+	s.logAction(r, "started "+printjob.SubtaskName(q.Name))
+	w.WriteHeader(204)
+}
+
+// ---- queue and schedule ----
+
+type queueView struct {
+	Items         []queue.Item `json:"items"`
+	AwaitingClear bool         `json:"awaitingClear"`
+}
+
+func (s *Server) queueList(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, queueView{s.jobs.Queue.List(), s.jobs.awaitingClear})
+}
+
+func (s *Server) queueAdd(w http.ResponseWriter, r *http.Request) {
+	var q startReq
+	if !body(w, r, &q) {
+		return
+	}
+	if q.Source == "library" {
+		if _, err := s.jobs.Library.Info(q.Name); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+	}
+	it := s.jobs.Queue.Add(q.Request, s.who(r))
+	s.logAction(r, "queued "+printjob.SubtaskName(q.Name))
+	writeJSON(w, it)
+}
+
+func (s *Server) queueRemove(w http.ResponseWriter, r *http.Request) {
+	var q struct{ ID string }
+	if !body(w, r, &q) {
+		return
+	}
+	if !s.jobs.Queue.Remove(q.ID) {
+		http.Error(w, "That print is not in the queue.", 404)
+		return
+	}
+	w.WriteHeader(204)
+}
+
+func (s *Server) queueSchedule(w http.ResponseWriter, r *http.Request) {
+	var q struct {
+		ID         string `json:"id"`
+		StartAt    int64  `json:"startAt"`
+		FinishBy   int64  `json:"finishBy"` // alternative: pick the start so it ends by this time
+		PlateClear bool   `json:"plateClear"`
+	}
+	if !body(w, r, &q) {
+		return
+	}
+	if q.FinishBy != 0 {
+		it, ok := s.jobs.Queue.Get(q.ID)
+		if !ok {
+			http.Error(w, "That print is not in the queue.", 404)
+			return
+		}
+		secs := s.estimateSeconds(it.Req)
+		if secs == 0 {
+			http.Error(w, "This file does not say how long it takes, so Paddy cannot work back from a finish time.", 400)
+			return
+		}
+		q.StartAt = q.FinishBy - int64(secs)
+	}
+	if err := s.jobs.Queue.Schedule(q.ID, q.StartAt, q.PlateClear, time.Now()); err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	if q.StartAt != 0 {
+		s.logAction(r, "scheduled a print to start at "+time.Unix(q.StartAt, 0).Format("Mon 3:04 PM"))
+	}
+	writeJSON(w, map[string]int64{"startAt": q.StartAt})
+}
+
+// estimateSeconds is the file's predicted time, corrected by what past prints
+// really took.
+func (s *Server) estimateSeconds(r printjob.Request) int {
+	info, err := s.jobs.Library.Info(r.Name)
+	if err != nil {
+		return 0
+	}
+	p, ok := info.Plate(max(r.Plate, 1))
+	if !ok {
+		return 0
+	}
+	secs := float64(p.Seconds)
+	if s.History != nil {
+		if v := s.History.View(); v.Samples >= 3 {
+			secs *= v.Ratio
+		}
+	}
+	return int(secs)
+}
+
+func (s *Server) queueStart(w http.ResponseWriter, r *http.Request) {
+	var q struct {
+		ID    string `json:"id"`
+		Force bool   `json:"force"`
+	}
+	if !body(w, r, &q) {
+		return
+	}
+	it, ok := s.jobs.Queue.Get(q.ID)
+	if !ok {
+		http.Error(w, "That print is not in the queue.", 404)
+		return
+	}
+	sr := startReq{Request: it.Req, Source: "library", QueueID: it.ID}
+	sr.Force = q.Force
+	if code, err := s.start(sr); err != nil {
+		http.Error(w, err.Error(), code)
+		return
+	}
+	s.logAction(r, "started "+printjob.SubtaskName(it.Req.Name)+" from the queue")
+	w.WriteHeader(204)
+}
+
+// RunScheduler starts scheduled prints when their time comes and the printer
+// is free. It never starts anything that was not scheduled by a person who
+// confirmed the plate was clear.
+func (s *Server) RunScheduler(ctx context.Context) {
+	t := time.NewTicker(20 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			s.schedulerTick(time.Now())
+		}
+	}
+}
+
+func (s *Server) schedulerTick(now time.Time) {
+	if s.jobs.Queue == nil {
+		return
+	}
+	for _, g := range s.jobs.Queue.Expire(now, 30*time.Minute) {
+		if s.Audit != nil {
+			s.Audit.Add("Paddy", "skipped the scheduled print "+printjob.SubtaskName(g.Req.Name)+" because the printer was busy")
+		}
+	}
+	it, due := s.jobs.Queue.Due(now)
+	if !due {
+		return
+	}
+	sr := startReq{Request: it.Req, Source: "library", QueueID: it.ID}
+	if code, err := s.start(sr); err != nil {
+		_ = code // stays queued and tries again until it expires
+		return
+	}
+	if s.Audit != nil {
+		s.Audit.Add("Paddy", "started the scheduled print "+printjob.SubtaskName(it.Req.Name))
+	}
+}
+
+// ---- skip objects ----
+
+type objectsView struct {
+	Found   bool             `json:"found"`
+	Name    string           `json:"name,omitempty"`
+	Plate   int              `json:"plate,omitempty"`
+	ImageW  int              `json:"imageW,omitempty"`
+	ImageH  int              `json:"imageH,omitempty"`
+	Objects []threemf.Object `json:"objects,omitempty"`
+}
+
+func (s *Server) currentPlate() (string, *threemf.Plate, int) {
+	st := s.Store.Snapshot()
+	name, ok := s.jobs.Library.Find(st.Job)
+	if !ok {
+		return "", nil, 0
+	}
+	info, err := s.jobs.Library.Info(name)
+	if err != nil {
+		return "", nil, 0
+	}
+	n := max(st.Plate, 1)
+	p, ok := info.Plate(n)
+	if !ok {
+		return "", nil, 0
+	}
+	return name, p, n
+}
+
+func (s *Server) printObjects(w http.ResponseWriter, r *http.Request) {
+	name, p, n := s.currentPlate()
+	if p == nil {
+		writeJSON(w, objectsView{})
+		return
+	}
+	skipped := map[int]bool{}
+	for _, id := range s.Store.Snapshot().Skipped {
+		skipped[id] = true
+	}
+	objs := append([]threemf.Object{}, p.Objects...)
+	for i := range objs {
+		objs[i].Skipped = objs[i].Skipped || skipped[objs[i].ID]
+	}
+	writeJSON(w, objectsView{true, name, n, p.ImageW, p.ImageH, objs})
+}
+
+func (s *Server) printSkip(w http.ResponseWriter, r *http.Request) {
+	var q struct{ IDs []int }
+	if !body(w, r, &q) {
+		return
+	}
+	st := s.Store.Snapshot()
+	if st.Phase != "printing" && st.Phase != "paused" {
+		http.Error(w, "Objects can only be skipped during a print.", 400)
+		return
+	}
+	_, p, _ := s.currentPlate()
+	if p == nil {
+		http.Error(w, "Paddy does not have this print's file. Add it to the library to skip objects.", 400)
+		return
+	}
+	valid := map[int]bool{}
+	for _, o := range p.Objects {
+		valid[o.ID] = true
+	}
+	all := map[int]bool{}
+	for _, id := range st.Skipped {
+		all[id] = true
+	}
+	for _, id := range q.IDs {
+		if !valid[id] {
+			http.Error(w, "That object is not on this plate.", 400)
+			return
+		}
+		all[id] = true
+	}
+	if len(all) >= len(p.Objects) {
+		http.Error(w, "That would skip everything. Use Stop to end the print.", 400)
+		return
+	}
+	var list []int
+	for id := range all {
+		list = append(list, id)
+	}
+	if err := s.Printer.Send(printjob.SkipObjects(list)); err != nil {
+		http.Error(w, "The printer is not connected. Check that it is on and on your network.", 503)
+		return
+	}
+	s.logAction(r, fmt.Sprintf("skipped %d object(s)", len(q.IDs)))
+	w.WriteHeader(204)
+}
+
+// ---- settings ----
+
+func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		writeJSON(w, s.jobs.Settings.Get())
+		return
+	}
+	var v settings.Values
+	if !body(w, r, &v) {
+		return
+	}
+	if err := s.jobs.Settings.Set(v); err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	w.WriteHeader(204)
+}
+
+// ---- timelapse, and noticing when a print ends ----
+
+// PrintEvent is called for every printer event. It records timelapse frames
+// and remembers that the plate needs clearing before a queued print.
+func (s *Server) PrintEvent(e events.Event, st bambu.State) {
+	if s.jobs.Timelapse == nil {
+		return
+	}
+	switch e.Type {
+	case events.Started:
+		s.jobs.awaitingClear = false
+		if s.jobs.Settings != nil && s.jobs.Settings.Get().Timelapse && s.jobs.Timelapse != nil && s.acquireCam() {
+			s.jobs.Timelapse.Start(e.Job)
+			s.jobs.holdingCam = true
+			s.jobs.lastLayer = 0
+		}
+	case events.Done, events.Failed, events.Stopped:
+		s.endTimelapse()
+		if s.jobs.Queue != nil && len(s.jobs.Queue.List()) > 0 {
+			s.jobs.awaitingClear = true
+		}
+	}
+}
+
+func (s *Server) endTimelapse() {
+	if s.jobs.holdingCam {
+		s.jobs.Timelapse.Finish()
+		s.jobs.holdingCam = false
+		s.releaseCam()
+	}
+}
+
+// PrintTick is called whenever the printer's state changes; it takes a
+// timelapse picture at each new layer (at most one every 4 seconds).
+func (s *Server) PrintTick(st bambu.State) {
+	if !s.jobs.holdingCam || st.Layer <= s.jobs.lastLayer || time.Since(s.jobs.lastFrameAt) < 4*time.Second {
+		return
+	}
+	if f := s.latestFrame(); len(f) > 0 {
+		s.jobs.Timelapse.Frame(f)
+		s.jobs.lastLayer = st.Layer
+		s.jobs.lastFrameAt = time.Now()
+	}
+}

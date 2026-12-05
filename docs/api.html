@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>API | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html">Alerts</a><a href="api.html" aria-current=page>API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="printing.html">Print</a><a href="alerts.html">Alerts</a><a href="api.html" aria-current=page>API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>API</h1>
 <p class="lead">Everything the screens do goes through a small web API. You can use it from a script, Home Assistant or your own app.</p>
 <p>The API is not tested against Home Assistant or any other tool here. The examples show the shape of each call.</p>
@@ -19,6 +19,7 @@
 <tr><td><code>GET /api/history</code></td><td>Recent prints, totals, maintenance counters, and how much longer prints really take than estimated.</td></tr>
 <tr><td><code>GET /api/audit</code></td><td>Who changed what, newest first.</td></tr>
 <tr><td><code>GET /api/snapshots</code></td><td>Photos taken when prints ended, newest first. Fetch one with <code>/api/snapshots/get?name=...</code>.</td></tr>
+<tr><td><code>GET /api/library</code>, <code>/api/queue</code>, <code>/api/timelapse</code>, <code>/api/settings</code></td><td>The print library with plates, time and filament; the queue; timelapse recordings; the cost and timelapse settings.</td></tr>
 <tr><td><code>GET /api/server</code></td><td>Version, uptime, addresses and how many screens are signed in.</td></tr>
 </table>
 <h2>Control</h2>
@@ -31,8 +32,12 @@
 <tr><td>Temperature</td><td><code>{"action":"heat","kind":"nozzle","value":220}</code> (<code>nozzle</code> 0 to 300, <code>bed</code> 0 to 110)</td></tr>
 <tr><td>Move, home, extrude</td><td><code>{"action":"move","kind":"X","value":10}</code>, <code>{"action":"home"}</code>, <code>{"action":"extrude","value":10}</code>. Only when the printer is idle, and extrude needs a nozzle of at least 170 degrees.</td></tr>
 </table>
-<p>A refused call answers with a plain message you can show a person.</p>
-<h2>Home Assistant example</h2>
+<p>Printing: <code>POST /api/library/upload</code> (a multipart file), <code>POST /api/print/check</code> and <code>/api/print/start</code> with <code>{"source":"library","name":"Cubes.gcode.3mf","plate":1,"useAms":true,"ams":[0],"options":{"bedLeveling":true}}</code>, <code>/api/queue/add</code>, <code>/schedule</code> and <code>/start</code>, and <code>POST /api/print/skip</code> with <code>{"ids":[207]}</code>. A refused call answers with a plain message you can show a person.</p>
+<h2>Home Assistant, built in</h2>
+<p>Point Paddy at the MQTT broker Home Assistant uses and the printer shows up by itself, with sensors for state, progress, time left, temperatures, job and layer, a connection sensor, a light switch, and Pause, Resume and Stop buttons:</p>
+<pre><code>PADDY_HA_BROKER=homeassistant.local PADDY_HA_USER=paddy PADDY_HA_PASSWORD=secret ./paddy</code></pre>
+<p>Add <code>--ha-tls</code> if the broker uses TLS. The password is only read from <code>PADDY_HA_PASSWORD</code>, never from an option, so it does not show in the process list. This was tested against a pretend broker, not a real Home Assistant.</p>
+<h2>Home Assistant with the API instead</h2>
 <p>A sensor for progress (replace the token and address):</p>
 <pre><code>rest:
   - resource: http://paddy.local:8080/api/state

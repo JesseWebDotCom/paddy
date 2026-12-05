@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +35,8 @@ var Models = map[string]Model{
 	"X1E": {Name: "X1E", Chamber: true, Door: true, Lights: 1, Camera: "rtsp322"},
 	"H2D": {Name: "H2D", Chamber: true, Door: true, Lights: 2, Camera: "rtsp322"},
 }
+
+var plateRe = regexp.MustCompile(`plate_(\d+)\.gcode`)
 
 // Alert is a printer notice (an HMS entry) in plain words.
 type Alert struct {
@@ -79,6 +83,8 @@ type State struct {
 	Caps      Caps    `json:"caps"`
 	PrintID   string  `json:"printId,omitempty"` // changes with each print
 	AskAlerts bool    `json:"askAlerts"`         // a print just started and nobody has answered "want alerts?"
+	Plate     int     `json:"plate,omitempty"`   // which plate is printing
+	Skipped   []int   `json:"skipped"`           // object ids already skipped
 	Phase     string  `json:"phase"`             // idle, prepare, printing, paused, done, failed, offline
 	Job       string  `json:"job"`
 	Percent   int     `json:"percent"`
@@ -252,6 +258,17 @@ func (st *Store) Apply(raw []byte) bool {
 				c := hms.HMSCode(h.Attr, h.Code)
 				s.Alerts = append(s.Alerts, Alert{Code: hms.Spaced(c), Text: hms.Text(c)})
 			}
+		}
+	}
+	if v, ok := str("gcode_file"); ok {
+		if m := plateRe.FindStringSubmatch(v); m != nil {
+			s.Plate, _ = strconv.Atoi(m[1])
+		}
+	}
+	if b, ok := p["s_obj"]; ok {
+		var ids []int
+		if json.Unmarshal(b, &ids) == nil {
+			s.Skipped = ids
 		}
 	}
 	if v, ok := str("subtask_name"); ok && v != "" {

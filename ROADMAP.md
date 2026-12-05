@@ -40,16 +40,25 @@ Tested with unit tests and the demo printer, not a real printer.
 - **Learned finish times.** "Done at" is corrected by how long your own prints really take compared with the printer's estimate, after 3 prints.
 - **Stale-data note, clean-screen mode, API page.**
 
+## Built in batch 4 (2026-12-05)
+
+Built and tested with unit tests and pretend printers (a fake printer file server, a fake broker, a fake camera). **None of this has run against a real printer, a real Home Assistant, a real phone or a real push service.**
+
+- **Print library, start a print, printer storage.** Upload a sliced `.gcode.3mf`, see its preview, time and filament, pick AMS slots, check, and start. Files go to the printer over FTPS, and the print starts with the printer's `project_file` command. Based on the public OpenBambuAPI notes. The AMS mapping rules are described unclearly there, so multi-color prints are the least certain part.
+- **Queue and schedule.** Never starts a queued print by itself; asks if the plate is clear. A scheduled start needs the person to confirm the plate is clear, and can be set to finish by a time.
+- **Skip objects** with a plate picture, and **filament and power cost** estimates.
+- **Timelapse**, played back as Motion JPEG in the browser.
+- **Web push alerts** and a **QR code** for the ntfy topic.
+- **Home Assistant discovery** over MQTT.
+- **Tab5:** see TAB5.md for what has been ported.
+
 ## Not built, and why
 
-- **Start a print, library, queue, scheduling, AMS mapping, plate thumbnails, finish-by scheduling.** Needs FTPS file transfer and the printer's print-start command. I can't check either without a printer, and a wrong command can waste a print or hurt the machine. Do this with a real P1S in hand.
-- **Skip objects with a plate view, live 3D progress, filament grams and cost.** Needs reading `.3mf` and G-code files, which needs the file transfer above.
-- **Electricity cost.** Needs a power-monitoring smart plug.
-- **Timelapse.** Needs a video encoder. Paddy has no dependencies today.
+- **Live 3D progress view.** Needs a G-code toolpath renderer.
+- **Spoolman and a filament inventory.** Needs a decision about building one or connecting to Spoolman.
 - **Multiple printers.** The server, state and screens assume one printer. A real change, best done on its own.
-- **Spoolman and a filament inventory.** Needs a decision about whether to build an inventory or connect to Spoolman.
-- **Home Assistant discovery.** Needs Paddy to connect to Home Assistant's own message broker. The API page shows a REST sensor instead, and the webhook alerts work with automations.
-- **Web push alerts and a QR code for the ntfy topic.** Need https and a real phone to test.
+- **Downloading a timelapse as a video file.** Playback works; making an mp4 needs an encoder.
+- **Reading files that are only on the printer.** Needs downloading and parsing them first.
 - **AI failure detection.** Heavy, and a privacy decision to make first.
 - **Voice assistant, NFC badges.** Out of scope.
 

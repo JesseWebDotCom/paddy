@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Set up the server | Paddy</title><link rel="icon" href="img/icon.png"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html" aria-current=page>1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="alerts.html">Alerts</a><a href="api.html">API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/logo.svg" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html" aria-current=page>1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="printing.html">Print</a><a href="alerts.html">Alerts</a><a href="api.html">API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
 <main><h1>Set up the server</h1>
 <p class="lead">The server is the part that talks to your printer. It is one file. Run it once, on a machine that stays on. Screens then connect to it (<a href="clients.html">next: set up a screen</a>). Put it on any machine that stays on and is on the same network as your printer.</p>
 <table><tr><th>Where</th><th>Good for</th></tr>
@@ -50,6 +50,7 @@ docker run -d --name paddy --restart unless-stopped --network host \
 <tr><td><code>PADDY_PRINTER_IP</code></td><td><code>--printer</code></td><td>The printer's address.</td></tr>
 <tr><td><code>PADDY_SERIAL</code></td><td><code>--serial</code></td><td>The printer's serial number.</td></tr>
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
+<tr><td><code>PADDY_HA_BROKER</code>, <code>PADDY_HA_USER</code>, <code>PADDY_HA_PASSWORD</code></td><td><code>--ha-broker</code>, <code>--ha-user</code>, <code>--ha-tls</code></td><td>Show Paddy in Home Assistant through its MQTT broker. See <a href="api.html">API</a>.</td></tr>
 <tr><td><code>PADDY_VIEW_PIN</code></td><td><code>--view-pin</code></td><td>A second PIN for view-only screens. See <a href="security.html">Security</a>.</td></tr>
 <tr><td><code>PADDY_NTFY_URL</code></td><td><code>--ntfy</code></td><td>One shared <a href="https://ntfy.sh">ntfy</a> topic that gets every alert. See <a href="alerts.html">Alerts</a>.</td></tr>
 <tr><td><code>PADDY_NTFY_SERVER</code></td><td><code>--ntfy-server</code></td><td>The ntfy server new people get a topic on. Default <code>https://ntfy.sh</code>. Run your own to keep alerts private.</td></tr>

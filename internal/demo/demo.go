@@ -19,6 +19,8 @@ type Sim struct {
 	bed     float64
 	bTarget float64
 	idle    int
+	job     string
+	skipped []int
 	light   bool
 	speed   int
 	part    int
@@ -26,7 +28,7 @@ type Sim struct {
 }
 
 func New(apply func([]byte)) *Sim {
-	return &Sim{state: "RUNNING", percent: 37, nozzle: 220, nTarget: 220, bed: 60, bTarget: 60, light: true, speed: 2, part: 100, apply: apply}
+	return &Sim{state: "RUNNING", percent: 37, job: "Benchy", nozzle: 220, nTarget: 220, bed: 60, bTarget: 60, light: true, speed: 2, part: 100, apply: apply}
 }
 
 // Send understands the same JSON commands the real printer does.
@@ -39,6 +41,21 @@ func (s *Sim) Send(b []byte) error {
 	defer s.mu.Unlock()
 	if c, ok := m["print"]; ok {
 		switch c["command"] {
+		case "project_file":
+			// Starting a print: the demo just begins a new simulated one.
+			if n, ok := c["subtask_name"].(string); ok && n != "" {
+				s.job = n
+			}
+			s.state, s.percent, s.skipped = "RUNNING", 0, nil
+		case "skip_objects":
+			s.skipped = nil
+			if l, ok := c["obj_list"].([]any); ok {
+				for _, v := range l {
+					if f, ok := v.(float64); ok {
+						s.skipped = append(s.skipped, int(f))
+					}
+				}
+			}
 		case "pause":
 			s.state = "PAUSE"
 		case "resume":
@@ -70,7 +87,7 @@ func (s *Sim) Send(b []byte) error {
 func (s *Sim) report() {
 	r := map[string]any{"print": map[string]any{
 		"gcode_state": s.state, "mc_percent": s.percent, "layer_num": s.percent * 2, "total_layer_num": 200,
-		"mc_remaining_time": (100 - s.percent) * 2, "subtask_name": "Benchy.3mf",
+		"mc_remaining_time": (100 - s.percent) * 2, "subtask_name": s.job + ".3mf", "gcode_file": "Metadata/plate_1.gcode", "s_obj": s.skipped,
 		"nozzle_temper": s.nozzle, "nozzle_target_temper": s.nTarget, "bed_temper": s.bed, "bed_target_temper": s.bTarget,
 		"cooling_fan_speed": fmt.Sprint(s.part * 15 / 100), "big_fan1_speed": "6", "big_fan2_speed": "9",
 		"spd_lvl": s.speed, "lights_report": []map[string]string{{"node": "chamber_light", "mode": map[bool]string{true: "on", false: "off"}[s.light]}},

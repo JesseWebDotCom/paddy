@@ -6,7 +6,7 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'docs')
 SITE = 'Paddy'
 NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Connect your printer'),
        ('server', '1. Set up the server'), ('clients', '2. Set up a screen'), ('tab5-install', 'Tab5 install'), ('remote-access', 'Away from home'),
-       ('alerts', 'Alerts'), ('api', 'API'), ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
+       ('printing', 'Print'), ('alerts', 'Alerts'), ('api', 'API'), ('security', 'Security'), ('using-paddy', 'Using Paddy'), ('troubleshooting', 'Troubleshooting'), ('printers', 'Printers'), ('faq', 'FAQ')]
 
 CSS = """
 :root{--bg:#f4f6f9;--fg:#0f1218;--dim:#566070;--card:#e8ecf1;--card2:#dce1e8;--line:#cfd5de;--acc:#1a6dff;--code:#e8ecf1;--glow:#1a6dff;--gm:12%}
@@ -178,6 +178,7 @@ docker run -d --name paddy --restart unless-stopped --network host \\
 <tr><td><code>PADDY_PRINTER_IP</code></td><td><code>--printer</code></td><td>The printer's address.</td></tr>
 <tr><td><code>PADDY_SERIAL</code></td><td><code>--serial</code></td><td>The printer's serial number.</td></tr>
 <tr><td><code>PADDY_ACCESS_CODE</code></td><td><code>--code</code></td><td>The printer's access code.</td></tr>
+<tr><td><code>PADDY_HA_BROKER</code>, <code>PADDY_HA_USER</code>, <code>PADDY_HA_PASSWORD</code></td><td><code>--ha-broker</code>, <code>--ha-user</code>, <code>--ha-tls</code></td><td>Show Paddy in Home Assistant through its MQTT broker. See <a href="api.html">API</a>.</td></tr>
 <tr><td><code>PADDY_VIEW_PIN</code></td><td><code>--view-pin</code></td><td>A second PIN for view-only screens. See <a href="security.html">Security</a>.</td></tr>
 <tr><td><code>PADDY_NTFY_URL</code></td><td><code>--ntfy</code></td><td>One shared <a href="https://ntfy.sh">ntfy</a> topic that gets every alert. See <a href="alerts.html">Alerts</a>.</td></tr>
 <tr><td><code>PADDY_NTFY_SERVER</code></td><td><code>--ntfy-server</code></td><td>The ntfy server new people get a topic on. Default <code>https://ntfy.sh</code>. Run your own to keep alerts private.</td></tr>
@@ -314,6 +315,40 @@ P['remote-access'] = ('Away from home', """
 <p>Check Tailscale's own <a href="https://tailscale.com/kb/1242/tailscale-serve">Serve documentation</a> if the command differs on your version.</p>
 """)
 
+P['printing'] = ('Print from Paddy', """
+<h1>Print from Paddy</h1>
+<p class="lead">Upload a sliced file, check it against what is loaded in the AMS, and start it from any screen. You can also queue prints, schedule one to finish when you need it, skip a failed object, and record a timelapse.</p>
+<div class="note warn"><b>New and not yet tested on a real printer.</b> This part of Paddy follows the public notes on how Bambu Lab printers accept files and print commands. It was tested against a pretend printer, not a real one. Watch the first layer of the first few prints, and tell us what you see in an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a>. Printing from the AMS with several colors is the least certain part.</div>
+<h2>Add a file</h2>
+<ol>
+<li>In Bambu Studio, slice your model and choose <b>Export plate sliced file</b>. You get a <code>.gcode.3mf</code> file.</li>
+<li>In Paddy, open <b>Settings, Print</b> (or tap <b>Print</b> on the Home screen when idle) and tap <b>Upload</b>.</li>
+<li>Choose the file. Paddy reads it and shows a preview, the print time, the filament it uses and how many objects are on the plate.</li>
+</ol>
+<p>A file that was not sliced is refused with a message that says so. The limit is 200 MB per file. Files are kept on the Paddy server, not on your phone.</p>
+<h2>Start a print</h2>
+<ol>
+<li>Tap the file. If it has several plates, pick one.</li>
+<li>For each color, pick the AMS slot that holds it. Paddy suggests a slot with the same material. A single-color print can use the <b>Spool holder</b> instead.</li>
+<li>Turn the options on or off: level the bed, flow calibration, vibration compensation, timelapse on the printer.</li>
+<li>Tap <b>Start print</b>. Paddy checks the printer is idle, that each slot has filament, that the material matches, and gives a rough warning if a spool may be too empty. Read it, make sure the plate is clear, and confirm.</li>
+</ol>
+<p>Paddy then sends the file to the printer if it is not already there, and tells the printer to start. If something fails you get a plain message and nothing starts. The cost under the time (filament and power) shows once you enter your prices in <b>Settings, Costs & timelapse</b>.</p>
+<h2>Print a file already on the printer</h2>
+<p>Open <b>Print</b> and tap <b>On the printer</b>. Paddy lists the <code>.3mf</code> files it can see. Paddy cannot read those files, so it cannot check filament or show objects. You choose the spool yourself.</p>
+<h2>Queue and schedule</h2>
+<ul>
+<li><b>Queue</b> puts a print on a list. When a print ends, Paddy asks "Is the plate clear?" and, if you say yes, starts the next one. It never starts a queued print by itself.</li>
+<li><b>Schedule</b> starts a print at a time you choose, or works backward from when you want it <b>finished</b> (using the file's time, corrected by your past prints). You must say the plate is clear and that you want it to start by itself. It only starts if the printer is idle then, and gives up if the printer is busy for 30 minutes.</li>
+</ul>
+<h2>Skip an object</h2>
+<p>If one object on a plate fails, open <b>Details</b> during the print and tap <b>Skip objects</b>. Tap the failed object on the picture or in the list, then <b>Skip</b>. This needs the file in the Paddy library, because that is where the object positions come from. You cannot skip every object: use Stop for that.</p>
+<h2>Timelapse</h2>
+<p>Turn on <b>Settings, Costs & timelapse, Timelapse</b>. During each print, Paddy keeps the camera on and saves a picture at every new layer (at most one every 4 seconds, up to 800). Watch it in <b>Settings, Timelapse</b>. Paddy keeps the last 5. The pictures play back as a video in the browser. There is no video file to download yet. It works on printers whose camera Paddy supports (P1 and A1).</p>
+<h2>What is not here</h2>
+<p>A live 3D view of the print, and filament inventory. Electricity cost uses your printer's average watts, not a measured number.</p>
+""")
+
 P['alerts'] = ('Alerts', """
 <h1>Alerts</h1>
 <p class="lead">When a print starts, Paddy asks if you want alerts. Say yes, pick your name, type your PIN, and you'll hear about it when it finishes, fails, runs out of filament or the printer goes offline.</p>
@@ -329,7 +364,8 @@ P['alerts'] = ('Alerts', """
 <h2>Add yourself the first time</h2>
 <p>Tap <b>Someone new</b>, type a name and a PIN, and choose how to be reached:</p>
 <table><tr><th>Choice</th><th>What happens</th><th>Good for</th></tr>
-<tr><td><b>ntfy app</b></td><td>Paddy makes a private topic name. Install the free <a href="https://ntfy.sh">ntfy</a> app on your phone, tap +, and type the topic. Alerts then pop up like any notification.</td><td>Phones. The easiest way today.</td></tr>
+<tr><td><b>This device</b></td><td>Your browser asks to show notifications, and alerts then pop up on this phone or computer even when Paddy is closed. No other app. Needs https, and on an iPhone you must add Paddy to the Home Screen first. The alert goes through your browser maker's push service (Apple, Google or Mozilla), which sees that a message was sent but not what it says.</td><td>Phones, once https is set up. Not tested on a real phone yet.</td></tr>
+<tr><td><b>ntfy app</b></td><td>Paddy makes a private topic name and shows a QR code for it. Scan it with your phone, or install the free <a href="https://ntfy.sh">ntfy</a> app, tap +, and type the topic. Alerts then pop up like any notification.</td><td>Phones. The easiest way today.</td></tr>
 <tr><td><b>Web address</b></td><td>Paddy sends a JSON message to an address you give it.</td><td>Home Assistant, a smart plug, your own script.</td></tr>
 <tr><td><b>Later</b></td><td>No phone alerts yet. Screens still play tones.</td><td>Trying it out.</td></tr>
 </table>
@@ -376,6 +412,7 @@ P['api'] = ('API', """
 <tr><td><code>GET /api/history</code></td><td>Recent prints, totals, maintenance counters, and how much longer prints really take than estimated.</td></tr>
 <tr><td><code>GET /api/audit</code></td><td>Who changed what, newest first.</td></tr>
 <tr><td><code>GET /api/snapshots</code></td><td>Photos taken when prints ended, newest first. Fetch one with <code>/api/snapshots/get?name=...</code>.</td></tr>
+<tr><td><code>GET /api/library</code>, <code>/api/queue</code>, <code>/api/timelapse</code>, <code>/api/settings</code></td><td>The print library with plates, time and filament; the queue; timelapse recordings; the cost and timelapse settings.</td></tr>
 <tr><td><code>GET /api/server</code></td><td>Version, uptime, addresses and how many screens are signed in.</td></tr>
 </table>
 <h2>Control</h2>
@@ -388,8 +425,12 @@ P['api'] = ('API', """
 <tr><td>Temperature</td><td><code>{"action":"heat","kind":"nozzle","value":220}</code> (<code>nozzle</code> 0 to 300, <code>bed</code> 0 to 110)</td></tr>
 <tr><td>Move, home, extrude</td><td><code>{"action":"move","kind":"X","value":10}</code>, <code>{"action":"home"}</code>, <code>{"action":"extrude","value":10}</code>. Only when the printer is idle, and extrude needs a nozzle of at least 170 degrees.</td></tr>
 </table>
-<p>A refused call answers with a plain message you can show a person.</p>
-<h2>Home Assistant example</h2>
+<p>Printing: <code>POST /api/library/upload</code> (a multipart file), <code>POST /api/print/check</code> and <code>/api/print/start</code> with <code>{"source":"library","name":"Cubes.gcode.3mf","plate":1,"useAms":true,"ams":[0],"options":{"bedLeveling":true}}</code>, <code>/api/queue/add</code>, <code>/schedule</code> and <code>/start</code>, and <code>POST /api/print/skip</code> with <code>{"ids":[207]}</code>. A refused call answers with a plain message you can show a person.</p>
+<h2>Home Assistant, built in</h2>
+<p>Point Paddy at the MQTT broker Home Assistant uses and the printer shows up by itself, with sensors for state, progress, time left, temperatures, job and layer, a connection sensor, a light switch, and Pause, Resume and Stop buttons:</p>
+<pre><code>PADDY_HA_BROKER=homeassistant.local PADDY_HA_USER=paddy PADDY_HA_PASSWORD=secret ./paddy</code></pre>
+<p>Add <code>--ha-tls</code> if the broker uses TLS. The password is only read from <code>PADDY_HA_PASSWORD</code>, never from an option, so it does not show in the process list. This was tested against a pretend broker, not a real Home Assistant.</p>
+<h2>Home Assistant with the API instead</h2>
 <p>A sensor for progress (replace the token and address):</p>
 <pre><code>rest:
   - resource: http://paddy.local:8080/api/state

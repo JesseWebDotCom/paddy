@@ -320,3 +320,20 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .cnt{font-size:260px;font-weight:800;line-height:1;color:var(--acc);margin:18px 0}
 .viewchip{margin-left:16px;font-size:24px;font-weight:700;color:var(--warn);background:var(--warnbg);padding:4px 14px;border-radius:999px}
 .stalechip{font-size:26px;color:var(--dim);background:var(--card);padding:8px 18px;border-radius:999px;margin-right:10px}
+
+/* ---------- print library and friends ---------- */
+.thumb{width:100%;height:100%;object-fit:cover;display:block;border:0;border-radius:0;background:#15171a}
+.thumb.big{object-fit:contain;border-radius:20px}
+.ph.file{aspect-ratio:4/3}
+.cdot{display:inline-block;width:26px;height:26px;border-radius:50%;border:2px solid #7778;margin-right:8px;flex:none;vertical-align:middle}
+.fmt{font-size:30px}
+.fdl{width:340px;flex:none;aspect-ratio:1;border-radius:20px;overflow:hidden;background:#15171a}
+.fdl .thumb{height:100%}
+.pt .fd{flex-direction:column!important}.pt .fdl{width:100%;max-width:420px;margin:0 auto}
+.warnl{color:var(--warn);font-size:30px;margin-top:10px}
+.objpic{position:relative;width:46%;flex:none;aspect-ratio:4/3;border-radius:20px;overflow:hidden;background:#15171a}
+.objpic .thumb,.objpic svg{position:absolute;inset:0;width:100%;height:100%}
+.pt .objpic{width:100%}
+.btn[disabled]{pointer-events:none}
+.qr{width:200px;height:200px;flex:none;background:#fff;border-radius:16px;padding:10px}.qr svg{width:100%;height:100%;display:block;border:0}
+.pt .qr{width:170px;height:170px}

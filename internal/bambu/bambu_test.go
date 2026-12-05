@@ -165,3 +165,16 @@ func TestHMSNoticesBecomeSentences(t *testing.T) {
 		t.Fatal("cleared notices stayed")
 	}
 }
+
+func TestPlateAndSkippedObjects(t *testing.T) {
+	st := NewStore("P1S")
+	st.Apply([]byte(`{"print":{"gcode_file":"/data/Metadata/plate_3.gcode","s_obj":[206,207]}}`))
+	s := st.Snapshot()
+	if s.Plate != 3 || len(s.Skipped) != 2 || s.Skipped[0] != 206 {
+		t.Fatalf("%+v %+v", s.Plate, s.Skipped)
+	}
+	st.Apply([]byte(`{"print":{"mc_percent":5}}`))
+	if st.Snapshot().Plate != 3 {
+		t.Fatal("plate forgotten by a report that did not mention it")
+	}
+}

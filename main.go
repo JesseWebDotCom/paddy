@@ -22,15 +22,22 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/demo"
 	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/ftps"
+	"github.com/JesseWebDotCom/paddy/internal/hamqtt"
 	"github.com/JesseWebDotCom/paddy/internal/history"
+	"github.com/JesseWebDotCom/paddy/internal/library"
 	"github.com/JesseWebDotCom/paddy/internal/mdns"
 	"github.com/JesseWebDotCom/paddy/internal/mqtt"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
 	"github.com/JesseWebDotCom/paddy/internal/people"
+	"github.com/JesseWebDotCom/paddy/internal/queue"
 	"github.com/JesseWebDotCom/paddy/internal/server"
+	"github.com/JesseWebDotCom/paddy/internal/settings"
 	"github.com/JesseWebDotCom/paddy/internal/snap"
+	"github.com/JesseWebDotCom/paddy/internal/timelapse"
 	"github.com/JesseWebDotCom/paddy/internal/tlsgen"
 	"github.com/JesseWebDotCom/paddy/internal/version"
+	"github.com/JesseWebDotCom/paddy/internal/webpush"
 )
 
 //go:embed web
@@ -62,6 +69,9 @@ func main() {
 	webhook := flag.String("webhook", env("PADDY_WEBHOOK_URL", ""), "send the same alerts as JSON to this URL")
 	ntfyBase := flag.String("ntfy-server", env("PADDY_NTFY_SERVER", "https://ntfy.sh"), "ntfy server for people who choose the ntfy alert method (run your own to keep alerts private)")
 	viewPIN := flag.String("view-pin", env("PADDY_VIEW_PIN", ""), "optional second PIN (6 to 12 digits): screens that use it can look but not control")
+	haBroker := flag.String("ha-broker", env("PADDY_HA_BROKER", ""), "Home Assistant: your MQTT broker (host or host:port); Paddy then appears in Home Assistant by itself")
+	haUser := flag.String("ha-user", env("PADDY_HA_USER", ""), "Home Assistant: broker user name (the password is read from PADDY_HA_PASSWORD only)")
+	haTLS := flag.Bool("ha-tls", false, "Home Assistant: connect to the broker with TLS")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	demoMode := flag.Bool("demo", false, "run with a simulated printer (no hardware needed)")
 	flag.Parse()
@@ -92,18 +102,41 @@ func main() {
 	}
 	nt := notify.New(*ntfy, *webhook, store.Snapshot().Name)
 	nt.Extra = pp.Targets
+	if wp, werr := webpush.Open(*data); werr != nil {
+		log.Printf("Phone alerts through the browser are off: %v", werr)
+	} else {
+		nt.Push, nt.OnPushGone, pp.PushKey = wp, pp.RemovePush, wp.PublicKey()
+	}
+	var ha *hamqtt.Bridge
 	alog, aerr := audit.Open(*data)
 	sn, serr := snap.Open(*data)
 	if aerr != nil || serr != nil {
 		log.Fatalf("Could not open the data folder %s: %v %v", *data, aerr, serr)
 	}
+	lib, lerr := library.Open(*data)
+	qu, qerr := queue.Open(*data)
+	set, setErr := settings.Open(*data)
+	tl, tlerr := timelapse.Open(*data)
+	for _, e := range []error{lerr, qerr, setErr, tlerr} {
+		if e != nil {
+			log.Fatalf("Could not open the data folder %s: %v", *data, e)
+		}
+	}
+	var openFiles func() (server.PrinterFiles, error)
 	var srv *server.Server
 	// changed runs whenever the printer's state changes: it records history,
 	// sends alerts and wakes the open screens.
 	changed := func() {
-		hist.Tick(store.Snapshot())
+		snapNow := store.Snapshot()
+		hist.Tick(snapNow)
+		if srv != nil {
+			srv.PrintTick(snapNow)
+		}
 		for _, e := range det.Observe(store.Snapshot()) {
 			hist.Handle(e)
+			if srv != nil {
+				srv.PrintEvent(e, snapNow)
+			}
 			if srv != nil && (e.Type == events.Done || e.Type == events.Failed || e.Type == events.Runout) {
 				go srv.Capture(string(e.Type), e.Job) // a photo of how it ended
 			}
@@ -112,6 +145,9 @@ func main() {
 				pp.NewPrint() // a new print: nobody has asked for alerts yet
 				store.SetPrint(strconv.FormatInt(e.At.Unix(), 10), true)
 			}
+		}
+		if ha != nil {
+			ha.Notify()
 		}
 		if srv != nil {
 			srv.Notify()
@@ -124,6 +160,8 @@ func main() {
 		sim := demo.New(func(b []byte) { store.Apply(b); changed() })
 		go sim.Run(ctx.Done())
 		printer = sim
+		demoFiles := demo.NewFiles()
+		openFiles = func() (server.PrinterFiles, error) { return demoFiles, nil }
 		cam = demo.Camera
 		log.Print("Demo mode: simulated printer, no hardware.")
 	} else {
@@ -160,6 +198,7 @@ func main() {
 		}
 		go c.Run(ctx)
 		printer = sender{c, req}
+		openFiles = func() (server.PrinterFiles, error) { return ftps.Dial(*ip+":990", "bblp", *code, nil) }
 		if m.Camera == "jpeg6000" {
 			cam = func(stop <-chan struct{}, f func([]byte)) error {
 				return bambu.StreamCamera(*ip+":6000", *code, stop, f)
@@ -199,6 +238,41 @@ func main() {
 	srv.People = pp
 	srv.Alerts = nt
 	srv.Audit, srv.Snap = alog, sn
+	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
+	go srv.RunScheduler(ctx)
+	if *haBroker != "" {
+		b, herr := hamqtt.New(hamqtt.Config{Broker: *haBroker, Username: *haUser, Password: os.Getenv("PADDY_HA_PASSWORD"), TLS: *haTLS,
+			Name: store.Snapshot().Name, Model: "Bambu Lab " + m.Name, Version: version.String()},
+			func() hamqtt.State {
+				s := store.Snapshot()
+				return hamqtt.State{Connected: s.Online, Phase: s.Phase, Percent: s.Percent, MinutesLeft: s.Minutes,
+					Nozzle: s.Nozzle.Now, Bed: s.Bed.Now, Job: s.Job, Layer: s.Layer, Light: s.Light}
+			},
+			func(action string, value int) {
+				var cmd []byte
+				switch action {
+				case "pause":
+					cmd = bambu.Pause()
+				case "resume":
+					cmd = bambu.Resume()
+				case "stop":
+					cmd = bambu.Stop()
+				case "light":
+					cmd = bambu.Light(value == 1)
+				default:
+					return
+				}
+				if printer.Send(cmd) == nil {
+					alog.Add("Home Assistant", "sent "+action)
+				}
+			})
+		if herr != nil {
+			log.Fatalf("Home Assistant setup failed: %v", herr)
+		}
+		ha = b
+		go ha.Run(ctx)
+		log.Printf("Home Assistant: connecting to the broker at %s", *haBroker)
+	}
 	_, port, _ := net.SplitHostPort(*listen)
 	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now()}
 	hs := &http.Server{Addr: *listen, Handler: srv.Handler()}
