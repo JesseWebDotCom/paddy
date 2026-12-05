@@ -15,7 +15,9 @@ touch, Wi-Fi or audio code.
 ## ESP-IDF version (found on the first flash, 2026-12-05)
 
 - With **ESP-IDF 6.1.1** the firmware crashes in a loop right after the board package prints "Discovered board version 2". The fault is a store access fault inside `ledc_set_duty_with_hpoint` (`ledc_hal_clear_left_off_fade_param`), reached from the board package's backlight setup (`bsp_display_brightness_init`). That register write faults on revision 1.3 silicon.
-- The earlier project ran on **ESP-IDF 5.5.4** without this. Build the Tab5 firmware with 5.5.4 until 6.x handles revision 1.x again.
+- **ESP-IDF 5.5.4 crashes the same way.** The cause is not the ESP-IDF version. Every `ledc_set_duty()` on this chip clears LEDC "gamma curve" registers that do not exist on revision 1.x, and the store faults. The earlier project (ESPHome) did not hit it because it never called that path.
+- **Fix:** `tab5/bsp_override/m5stack_tab5` is a copy of the board package whose backlight uses MCPWM instead of LEDC (see `bsp_override/PATCH.md`). With it the unit boots on both ESP-IDF 5.5.4 and 6.1.1: the display, touch controller (720x1280, 10 touches) and backlight come up and Paddy starts. Verified on the real Tab5 on 2026-12-05.
+- The camera's clock also uses LEDC. Paddy does not use the camera, so it is untouched. If you add it, use another timer.
 
 ## Display and LVGL
 
