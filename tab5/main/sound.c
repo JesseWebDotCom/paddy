@@ -16,7 +16,7 @@ static const char *TAG = "sound";
 
 #define RATE 16000
 #define PEAK 12000                                        /* loudest sample of a normal tone; Tap is a third of it */
-#define MAX_SAMPLES (RATE * 650 / 1000)                   /* the longest tone is 600 ms */
+#define MAX_SAMPLES (RATE * 1000 / 1000)                  /* the longest tone (runout) is 900 ms */
 #define TAIL_SAMPLES (RATE * 40 / 1000)                   /* silence after a tone so the last samples are played out */
 #define IDLE_CLOSE_MS 3000                                /* close the speaker after this long without a tone */
 
@@ -26,7 +26,9 @@ static int16_t buf[MAX_SAMPLES + TAIL_SAMPLES];
 static volatile bool s_quiet_on;
 static volatile int s_quiet_from = 22, s_quiet_to = 7, s_tz_min;
 
+static volatile int s_volume = 2;
 void sound_set_mode(int mode) { s_mode = paddy_sound_mode_clamp(mode); }
+void sound_set_volume(int level) { s_volume = paddy_volume_clamp(level); }
 
 void sound_set_quiet(bool on, int from_hour, int to_hour, int tz_min) {
     s_quiet_from = from_hour;
@@ -88,7 +90,7 @@ static void sound_task(void *arg) {
                 continue;
             }
         }
-        size_t n = paddy_tone_render((paddy_tone_t)tone, RATE, buf, MAX_SAMPLES, PEAK);
+        size_t n = paddy_tone_render((paddy_tone_t)tone, RATE, buf, MAX_SAMPLES, PEAK * paddy_volume_pct(s_volume) / 100);
         if (!n) continue;
         memset(buf + n, 0, TAIL_SAMPLES * sizeof buf[0]);
         esp_codec_dev_write(spk, buf, (int)((n + TAIL_SAMPLES) * sizeof buf[0]));

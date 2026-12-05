@@ -1,0 +1,36 @@
+'use strict';
+// The screen saver's rules, with no page and no timers, so app.js and the tests can both load it. The Tab5 has the same
+// functions in tab5/components/paddy_core (paddy_idle_stage, paddy_saver_spot, paddy_saver_hop_ms); the tests make
+// sure they give the same numbers.
+//
+// A word on burn-in: phones with OLED screens can burn an image in for good. The Tab5 is an IPS LCD and a browser can be
+// on any screen. On an LCD the risk is image retention, a faint ghost of something lit for hours that fades after the
+// screen shows something else. The cure is the same: never leave one picture lit. Stage 1 is the normal screen. Stage 2
+// (after the idle delay) is a dim saver with a clock that hops to a new spot every 30 to 60 seconds. Stage 3 (after the
+// screen-off delay, counted from the start of the saver) is a black screen.
+const IDLE_MINUTES=[0,2,5,10];
+const OFF_MINUTES=[0,10,30,60];
+const DIM_LEVELS={1:.05,2:.12,3:.25};
+const offClamp=m=>OFF_MINUTES.includes(m)?m:30;
+const dimClamp=l=>l>=1&&l<=3?l:2;
+const mix32=v=>{v=Math.imul(v>>>0,2654435761)>>>0;v^=v>>>15;v=Math.imul(v,2246822519)>>>0;v^=v>>>13;return v>>>0};
+// 'full', 'dim' or 'off'. blocked: the camera, a sheet or an offline screen. keepDim: a print is running or an alert
+// is waiting, so the screen never goes past dim (the clock still roams).
+function stageFor(idleMin,offMin,inactiveMs,blocked,keepDim){
+ if(blocked||idleMin<=0)return 'full';
+ const dimAt=idleMin*60000;
+ if(inactiveMs<dimAt)return 'full';
+ if(offMin>0&&!keepDim&&inactiveMs-dimAt>=offMin*60000)return 'off';
+ return 'dim';
+}
+// Where hop n puts a block of boxW by boxH on a screen of scrW by scrH: always fully on screen with a margin. The hops
+// go round the four corners in the order top left, bottom right, top right, bottom left, and inside a corner the spot is
+// random, so two hops in a row are always in different halves of the screen, far apart.
+const CORNER_X=[0,1,1,0],CORNER_Y=[0,1,0,1];
+function spot(n,boxW,boxH,scrW,scrH){
+ const M=12,rx=Math.max(0,scrW-boxW-2*M),ry=Math.max(0,scrH-boxH-2*M),zw=Math.floor(rx*3/10),zh=Math.floor(ry*3/10),q=n%4;
+ const px=mix32((n*2+1)>>>0)%(zw+1),py=mix32((n*2+77)>>>0)%(zh+1);
+ return {x:M+(CORNER_X[q]?rx-zw+px:px),y:M+(CORNER_Y[q]?ry-zh+py:py)};
+}
+const hopMs=n=>30000+mix32((n+1000003)>>>0)%30001;
+if(typeof module!=='undefined')module.exports={IDLE_MINUTES,OFF_MINUTES,DIM_LEVELS,offClamp,dimClamp,mix32,stageFor,spot,hopMs};

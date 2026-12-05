@@ -25,15 +25,15 @@ $(BUILD)/lvgl/%.o: $(LVGL)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h
+$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h $(CORE)/paddy_core.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Wall -Wextra -Wno-unused-parameter -c $< -o $@
 
-$(BUILD)/core.o: $(CORE)/paddy_core.c
+$(BUILD)/core.o: $(CORE)/paddy_core.c $(CORE)/paddy_core.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/main.o: sim_main.c
+$(BUILD)/main.o: sim_main.c $(UI)/paddy_ui.h $(CORE)/paddy_core.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 

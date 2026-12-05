@@ -23,6 +23,7 @@ void cfg_load(paddy_cfg_t *c) {
     c->quiet_from = 22;
     c->quiet_to = 7;
     c->idle_min = 5;
+    c->volume = 2;
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) {
         size_t n;
@@ -42,6 +43,7 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "quiet_to", &v) == ESP_OK && v >= 0 && v <= 23) c->quiet_to = v;
         if (nvs_get_i32(h, "idle", &v) == ESP_OK) c->idle_min = paddy_idle_clamp(v);
         if (nvs_get_i32(h, "tz", &v) == ESP_OK && v >= -720 && v <= 840) c->tz_min = v;
+        if (nvs_get_i32(h, "volume", &v) == ESP_OK) c->volume = paddy_volume_clamp(v);
         nvs_close(h);
     }
     /* Compile-time defaults fill what the person has not set on screen yet. */
@@ -75,6 +77,7 @@ static void ui_camera(bool want, void *u) { (void)u; net_camera_want(want); came
 static void ui_pref(const char *k, int v, void *u) {
     (void)u;
     if (!strcmp(k, "sound")) sound_set_mode(v);
+    else if (!strcmp(k, "volume")) sound_set_volume(v);
     else if (!strcmp(k, "quiet_on")) cfg.quiet_on = v;
     else if (!strcmp(k, "quiet_from")) cfg.quiet_from = v;
     else if (!strcmp(k, "quiet_to")) cfg.quiet_to = v;
@@ -121,12 +124,13 @@ void app_main(void) {
     paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
                          ui_fetch, ui_post, ui_backlight, NULL};
     paddy_ui_prefs_t pf = {cfg.theme, cfg.anim != 0, cfg.tint != 0, cfg.sound, cfg.units, cfg.clock24 != 0, cfg.quiet_on != 0,
-                           cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min};
+                           cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min, cfg.volume};
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
     bsp_display_unlock();
 
     sound_start(cfg.sound);
+    sound_set_volume(cfg.volume);
     sound_set_quiet(cfg.quiet_on != 0, cfg.quiet_from, cfg.quiet_to, cfg.tz_min);
     camera_start();
     net_start(&cfg);

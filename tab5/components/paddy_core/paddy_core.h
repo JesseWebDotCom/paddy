@@ -65,6 +65,9 @@ typedef struct {
     int64_t last_seen; /* unix seconds, 0 if never */
     char problem[12];  /* "", "network" or "code" */
     char error_code[24];                /* for searching, like "0300 400C" */
+    bool door;                          /* the door sensor says open (X1 and H2 models) */
+    bool caps_door;                     /* this model has a door sensor, so door means something */
+    char firmware_new[24];              /* a newer printer firmware is available, "" for none */
     paddy_notice_t alerts[PADDY_MAX_NOTICES]; /* printer notices (HMS entries in plain words) */
     int alert_count;
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
@@ -78,7 +81,7 @@ bool paddy_state_parse(const char *json, size_t len, paddy_state_t *out);
 /* ---------- what the screens show ---------- */
 
 typedef enum { PADDY_MODE_IDLE, PADDY_MODE_HEATING, PADDY_MODE_PRINTING, PADDY_MODE_PAUSED,
-               PADDY_MODE_DONE, PADDY_MODE_LOWFIL, PADDY_MODE_RUNOUT } paddy_mode_t;
+               PADDY_MODE_DONE, PADDY_MODE_LOWFIL, PADDY_MODE_RUNOUT, PADDY_MODE_FAILED } paddy_mode_t;
 
 typedef struct {
     paddy_mode_t mode;
@@ -100,7 +103,8 @@ typedef enum {
 
 typedef enum {
     PADDY_SHOW_NORMAL,
-    PADDY_SHOW_SERVER_OFFLINE, /* Paddy is offline */
+    PADDY_SHOW_NO_WIFI,        /* Connecting to Wi-Fi (this screen's own Wi-Fi is not up yet) */
+    PADDY_SHOW_SERVER_OFFLINE, /* Can't connect (Wi-Fi is up, the server does not answer) */
     PADDY_SHOW_WRONG_CODE,     /* Wrong access code */
     PADDY_SHOW_PRINTER_OFFLINE,/* Printer offline */
     PADDY_SHOW_ENTER_PIN       /* Enter your PIN */
@@ -195,7 +199,22 @@ void paddy_body_pair(char *out, size_t n, const char *name);
 
 /* ---------- sounds (TAB5.md, Sounds) ---------- */
 
-typedef enum { PADDY_TONE_NONE, PADDY_TONE_SUCCESS, PADDY_TONE_WARNING, PADDY_TONE_ERROR, PADDY_TONE_TAP } paddy_tone_t;
+/* The first four are the original tones (done, low filament, a refused command, a tap). The rest are one per printer
+ * or screen event, in the same order and with the same notes as web/tones.js. */
+typedef enum {
+    PADDY_TONE_NONE, PADDY_TONE_SUCCESS, PADDY_TONE_WARNING, PADDY_TONE_ERROR, PADDY_TONE_TAP,
+    PADDY_TONE_STARTED, PADDY_TONE_PAUSED, PADDY_TONE_FAILED, PADDY_TONE_RUNOUT, PADDY_TONE_FIRSTLAYER, PADDY_TONE_NEARLY,
+    PADDY_TONE_COOLED, PADDY_TONE_OFFLINE, PADDY_TONE_ONLINE, PADDY_TONE_DOOR, PADDY_TONE_ASK, PADDY_TONE_PAIROK,
+    PADDY_TONE_PAIRNO, PADDY_TONE_SIGNIN, PADDY_TONE_UPDATE,
+    PADDY_TONE_COUNT
+} paddy_tone_t;
+/* The name the web app uses for the tone ("success", "runout", ...), or "" for NONE. */
+const char *paddy_tone_name(paddy_tone_t t);
+/* The tones that still play in quiet hours: a refused command, a failed print, a runout, an open door. */
+bool paddy_tone_is_error(paddy_tone_t t);
+/* Volume setting: 1 Low, 2 Medium (default), 3 High; anything else is Medium. Percent of the normal loudness. */
+int paddy_volume_clamp(int level);
+int paddy_volume_pct(int level);
 typedef enum { PADDY_SOUND_OFF, PADDY_SOUND_ALERTS, PADDY_SOUND_ALL } paddy_sound_mode_t;
 
 /* Any stored value that is not 0, 1 or 2 becomes ALERTS (the default). */
@@ -216,6 +235,7 @@ size_t paddy_tone_render(paddy_tone_t t, int rate, int16_t *out, size_t cap, int
 /* Which tone, if any, a change in the printer or the link calls for (the table in TAB5.md). */
 typedef struct {
     bool have_prev, was_live, outage;
+    bool first_sent, near_sent, cool_wait; /* milestones of the current print, as in web/tones.js */
     paddy_state_t prev;
 } paddy_alerts_t;
 
@@ -288,15 +308,36 @@ bool paddy_sound_allowed_quiet(int mode, paddy_tone_t t, bool quiet_now);
 
 /* ---------- idle screen ---------- */
 
-#define PADDY_IDLE_DIM_PCT 12
+#define PADDY_IDLE_DIM_PCT 12 /* the Medium dim level */
 /* 0 (off), 2, 5 or 10 minutes; anything else becomes 5, the web app's default. */
 int paddy_idle_clamp(int minutes);
-typedef struct { bool saver; } paddy_idle_t;
+typedef enum { PADDY_SCREEN_FULL, PADDY_SCREEN_DIM, PADDY_SCREEN_OFF } paddy_screen_t;
+typedef struct { bool saver; paddy_screen_t stage; } paddy_idle_t;
 /* Called every few seconds with the time since the last touch. blocked: the camera, a sheet, a sign-in or
  * offline screen. Returns true on the call that turns the saver on. */
 bool paddy_idle_tick(paddy_idle_t *s, int idle_min, uint32_t inactive_ms, bool blocked);
 /* A touch landed. Returns true when it only woke the screen, so the caller must not press a button with it. */
 bool paddy_idle_touch(paddy_idle_t *s);
+
+/* ---------- screen saver stages, the roaming clock, and burn-in care ----------
+ * The Tab5 panel is an IPS LCD, so the danger is image retention (a faint ghost of something left on screen for
+ * hours), not true OLED burn-in. The same cure works: never leave the same picture lit. Stage 1 is the full screen.
+ * After the idle delay comes stage 2, a dim saver with a clock that hops to a new spot every 30 to 60 seconds. After
+ * the screen-off delay (counted from the start of the saver) comes stage 3, the backlight off. web/saver.js has
+ * the same functions, and the tests check both give the same answers. */
+/* Minutes after the saver starts before the screen turns off: 0 (never), 10, 30 or 60; anything else becomes 30. */
+int paddy_off_clamp(int minutes);
+/* Dim level of the saver's backlight: 1 Low (5%), 2 Medium (12%, default), 3 High (25%); anything else is Medium. */
+int paddy_dim_clamp(int level);
+int paddy_dim_pct(int level);
+/* Which stage the screen should be in. blocked (camera, a sheet, a sign-in or an offline screen) means FULL. keep_dim (a
+ * print is running or an alert is waiting) means the screen never goes past DIM, though the clock still roams. */
+paddy_screen_t paddy_idle_stage(int idle_min, int off_min, uint32_t inactive_ms, bool blocked, bool keep_dim);
+/* Where the roaming block (box_w by box_h) goes on hop number n (0, 1, 2, ...): always fully on the screen with a
+ * margin, two hops in a row are in different halves of the screen, so far apart. Same numbers in web/saver.js. */
+void paddy_saver_spot(uint32_t n, int box_w, int box_h, int scr_w, int scr_h, int *x, int *y);
+/* How long hop n lasts, 30000 to 60000 ms. */
+uint32_t paddy_saver_hop_ms(uint32_t n);
 
 /* ---------- GET /api/history ---------- */
 

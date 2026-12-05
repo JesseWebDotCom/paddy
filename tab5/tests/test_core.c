@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "paddy_core.h"
@@ -117,7 +118,7 @@ static void test_view(void) {
     CHECK(v.stage == 2);
     strcpy(s.phase, "failed");
     paddy_view_derive(&s, false, &v);
-    CHECK(v.mode == PADDY_MODE_IDLE);
+    CHECK(v.mode == PADDY_MODE_FAILED); /* a failed print has its own screen, as on the web */
     strcpy(s.phase, "done");
     paddy_view_derive(&s, false, &v);
     CHECK(v.mode == PADDY_MODE_DONE);
@@ -141,7 +142,8 @@ static void test_offline(void) {
     CHECK(paddy_select_show(PADDY_LINK_LIVE, &s) == PADDY_SHOW_NORMAL);
 
     CHECK(paddy_offline_text(PADDY_SHOW_SERVER_OFFLINE, NULL, 0, h, sizeof h, b, sizeof b));
-    CHECK(!strcmp(h, "Paddy is offline") && !strcmp(b, "Reconnecting..."));
+    CHECK(!strcmp(h, "Can't connect") && !strcmp(b, "Trying the Paddy server again"));
+    CHECK(paddy_offline_text(PADDY_SHOW_NO_WIFI, NULL, 0, h, sizeof h, b, sizeof b) && !strcmp(h, "Connecting to Wi-Fi"));
     CHECK(paddy_offline_text(PADDY_SHOW_WRONG_CODE, &s, 0, h, sizeof h, b, sizeof b));
     CHECK(!strcmp(h, "Wrong access code") && !strcmp(b, "Update it on the Paddy server."));
     s.last_seen = 1000;
@@ -516,7 +518,7 @@ static void test_alerts(void) {
     /* the first state of a stream has nothing to compare with */
     paddy_state_t done = mk("done", 80, "", true);
     CHECK(paddy_alerts_state(&a, &done) == PADDY_TONE_NONE);
-    CHECK(paddy_alerts_state(&a, &pr) == PADDY_TONE_NONE); /* a new print starting is quiet */
+    CHECK(paddy_alerts_state(&a, &pr) == PADDY_TONE_STARTED);
     CHECK(paddy_alerts_state(&a, &pr) == PADDY_TONE_NONE);
     CHECK(paddy_alerts_state(&a, &done) == PADDY_TONE_SUCCESS);
     CHECK(paddy_alerts_state(&a, &done) == PADDY_TONE_NONE); /* once only */
@@ -531,25 +533,25 @@ static void test_alerts(void) {
     CHECK(paddy_alerts_state(&a, &low) == PADDY_TONE_WARNING);
     CHECK(paddy_alerts_state(&a, &low) == PADDY_TONE_NONE);
     paddy_state_t out = mk("paused", 0, "Filament ran out in slot 1.", true);
-    CHECK(paddy_alerts_state(&a, &out) == PADDY_TONE_ERROR);
+    CHECK(paddy_alerts_state(&a, &out) == PADDY_TONE_RUNOUT);
     CHECK(paddy_alerts_state(&a, &out) == PADDY_TONE_NONE);
 
     /* print failed */
     paddy_state_t fail = mk("failed", 80, "", true);
     paddy_alerts_state(&a, &pr);
-    CHECK(paddy_alerts_state(&a, &fail) == PADDY_TONE_ERROR);
+    CHECK(paddy_alerts_state(&a, &fail) == PADDY_TONE_FAILED);
     CHECK(paddy_alerts_state(&a, &fail) == PADDY_TONE_NONE);
 
     /* the printer goes offline: a warning, once */
     paddy_state_t off = mk("offline", 80, "", false);
     paddy_alerts_state(&a, &pr);
-    CHECK(paddy_alerts_state(&a, &off) == PADDY_TONE_WARNING);
+    CHECK(paddy_alerts_state(&a, &off) == PADDY_TONE_OFFLINE);
     CHECK(paddy_alerts_state(&a, &off) == PADDY_TONE_NONE);
-    CHECK(paddy_alerts_state(&a, &pr) == PADDY_TONE_NONE); /* back online is not one of the alert cases */
+    CHECK(paddy_alerts_state(&a, &pr) == PADDY_TONE_ONLINE);
 
     /* pausing by hand is quiet */
     paddy_state_t paused = mk("paused", 80, "", true);
-    CHECK(paddy_alerts_state(&a, &paused) == PADDY_TONE_NONE);
+    CHECK(paddy_alerts_state(&a, &paused) == PADDY_TONE_PAUSED);
 
     /* link: Success when events flow again after an outage, never at the first connect or after a sign-in */
     paddy_alerts_t l;
@@ -559,7 +561,7 @@ static void test_alerts(void) {
     CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
     CHECK(paddy_alerts_link(&l, PADDY_LINK_DOWN) == PADDY_TONE_NONE);
     CHECK(paddy_alerts_link(&l, PADDY_LINK_DOWN) == PADDY_TONE_NONE);
-    CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_SUCCESS);
+    CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_ONLINE);
     CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
     CHECK(paddy_alerts_link(&l, PADDY_LINK_401) == PADDY_TONE_NONE);
     CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
@@ -569,6 +571,181 @@ static void test_alerts(void) {
     CHECK(paddy_alerts_link(&l, PADDY_LINK_LIVE) == PADDY_TONE_NONE);
 }
 
+
+/* ---- one tone per printer change (the same walk as internal/demo/tones_test.go) ---- */
+static paddy_state_t st_(const char *phase, int pct, int layer, double bed) {
+    paddy_state_t s = mk(phase, 78, "", true);
+    s.percent = pct;
+    s.layer = layer;
+    s.bed_now = bed;
+    return s;
+}
+
+static void test_tone_walk(void) {
+    paddy_alerts_t a;
+    paddy_alerts_init(&a);
+    paddy_state_t s;
+    s = st_("idle", 0, 0, 25);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_NONE);
+    s = st_("printing", 37, 74, 60);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_STARTED);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_FIRSTLAYER);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_NONE);
+    s = st_("paused", 52, 104, 60);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_PAUSED);
+    snprintf(s.error, sizeof s.error, "AMS filament ran out.");
+    s.trays[0].remain = 0;
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_RUNOUT);
+    s.door = true;
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_DOOR);
+    s = st_("printing", 37, 74, 60);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_NONE);
+    s.trays[0].remain = 8;
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_WARNING);
+    s = st_("printing", 97, 194, 60);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_NEARLY);
+    s = st_("done", 100, 200, 58);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_SUCCESS);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_NONE);
+    s = st_("idle", 0, 0, 25);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_COOLED);
+    s = st_("failed", 63, 126, 54);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_FAILED);
+    s = st_("idle", 0, 0, 25);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_COOLED);
+    s = st_("idle", 0, 0, 25);
+    s.online = false;
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_OFFLINE);
+    s = st_("printing", 37, 74, 60);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_ONLINE);
+    s = st_("idle", 0, 0, 25);
+    snprintf(s.firmware_new, sizeof s.firmware_new, "01.09.00.00");
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_UPDATE);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_NONE);
+}
+
+/* the table here is the same one web/tones.js has, name for name and note for note, and no two sound alike */
+static void test_tone_table(void) {
+    FILE *f = fopen("../../web/tones.js", "r");
+    CHECK(f != NULL);
+    char *js = calloc(1, 16384);
+    CHECK(js && f && fread(js, 1, 16383, f) > 100);
+    if (f) fclose(f);
+    int found = 0;
+    for (paddy_tone_t t = PADDY_TONE_SUCCESS; t < PADDY_TONE_COUNT; t++) {
+        char key[40];
+        snprintf(key, sizeof key, "\n %s:[[", paddy_tone_name(t));
+        const char *p = strstr(js, key);
+        CHECK(p != NULL);
+        if (!p) continue;
+        p += strlen(key);
+        const paddy_note_t *n;
+        int count = paddy_tone_notes(t, &n);
+        CHECK(count > 0);
+        for (int i = 0; i < count; i++) {
+            double hz, st, len;
+            CHECK(sscanf(p, "%lf,%lf,%lf", &hz, &st, &len) == 3);
+            CHECK((int)hz == n[i].hz && (int)(st * 1000 + 0.5) == n[i].start_ms && (int)(len * 1000 + 0.5) == n[i].len_ms);
+            while (*p && *p != ']') p++;
+            p++;
+            while (*p && *p != '[') p++;
+            p++;
+        }
+        found++;
+        for (paddy_tone_t u = PADDY_TONE_SUCCESS; u < t; u++) { /* no twins */
+            const paddy_note_t *m;
+            int mc = paddy_tone_notes(u, &m);
+            bool same = mc == count;
+            for (int i = 0; same && i < count; i++) same = m[i].hz == n[i].hz && m[i].start_ms == n[i].start_ms && m[i].len_ms == n[i].len_ms;
+            CHECK(!same);
+        }
+        /* every tone plays in Alerts and All taps (not Tap in Alerts), never in Off; in quiet hours only error tones */
+        CHECK(!paddy_sound_allowed(PADDY_SOUND_OFF, t));
+        CHECK(paddy_sound_allowed(PADDY_SOUND_ALL, t));
+        CHECK(paddy_sound_allowed(PADDY_SOUND_ALERTS, t) == (t != PADDY_TONE_TAP));
+        CHECK(paddy_sound_allowed_quiet(PADDY_SOUND_ALERTS, t, true) == (t != PADDY_TONE_TAP && paddy_tone_is_error(t)));
+        CHECK(paddy_sound_allowed_quiet(PADDY_SOUND_ALERTS, t, false) == (t != PADDY_TONE_TAP));
+    }
+    CHECK(found == PADDY_TONE_COUNT - 1);
+    free(js);
+    CHECK(paddy_tone_is_error(PADDY_TONE_FAILED) && paddy_tone_is_error(PADDY_TONE_RUNOUT) && paddy_tone_is_error(PADDY_TONE_DOOR) &&
+          paddy_tone_is_error(PADDY_TONE_ERROR) && !paddy_tone_is_error(PADDY_TONE_SUCCESS) && !paddy_tone_is_error(PADDY_TONE_WARNING));
+    CHECK(!strcmp(paddy_tone_name(PADDY_TONE_NONE), "") && !strcmp(paddy_tone_name(PADDY_TONE_COUNT), ""));
+    /* every tone renders inside the buffer the speaker task allows (1000 ms) */
+    for (paddy_tone_t t = PADDY_TONE_SUCCESS; t < PADDY_TONE_COUNT; t++) CHECK(paddy_tone_ms(t) <= 1000);
+    CHECK(paddy_volume_clamp(0) == 2 && paddy_volume_clamp(9) == 2 && paddy_volume_clamp(1) == 1 && paddy_volume_clamp(3) == 3);
+    CHECK(paddy_volume_pct(1) < paddy_volume_pct(2) && paddy_volume_pct(2) < paddy_volume_pct(3) && paddy_volume_pct(3) == 100);
+}
+
+
+/* ---- the screen saver: stages, the roaming clock, burn-in care (same vectors as internal/demo/saver_test.go) ---- */
+static void test_door_and_firmware(void) {
+    paddy_state_t s;
+    const char *j = "{\"online\":true,\"caps\":{\"chamber\":true,\"door\":true,\"lights\":1,\"camera\":\"rtsp322\",\"tested\":false},\"door\":true,\"firmwareNew\":\"01.09.00.00\",\"phase\":\"paused\"}";
+    CHECK(paddy_state_parse(j, strlen(j), &s));
+    CHECK(s.door && s.caps_door && !strcmp(s.firmware_new, "01.09.00.00") && s.online);
+    const char *p1s = "{\"online\":true,\"caps\":{\"chamber\":false,\"door\":false,\"lights\":1},\"door\":true,\"phase\":\"idle\"}";
+    CHECK(paddy_state_parse(p1s, strlen(p1s), &s));
+    CHECK(s.door && !s.caps_door && !s.firmware_new[0]); /* a model without a door sensor: the screens ignore door */
+}
+
+static void test_saver(void) {
+    CHECK(paddy_off_clamp(0) == 0 && paddy_off_clamp(10) == 10 && paddy_off_clamp(30) == 30 && paddy_off_clamp(60) == 60);
+    CHECK(paddy_off_clamp(7) == 30 && paddy_off_clamp(-1) == 30);
+    CHECK(paddy_dim_clamp(0) == 2 && paddy_dim_clamp(4) == 2 && paddy_dim_pct(1) == 5 && paddy_dim_pct(2) == 12 && paddy_dim_pct(3) == 25);
+    /* stages in order: full, dim, off (10 minute idle delay, 30 minute screen-off delay) */
+    CHECK(paddy_idle_stage(10, 30, 0, false, false) == PADDY_SCREEN_FULL);
+    CHECK(paddy_idle_stage(10, 30, 599999, false, false) == PADDY_SCREEN_FULL);
+    CHECK(paddy_idle_stage(10, 30, 600000, false, false) == PADDY_SCREEN_DIM);
+    CHECK(paddy_idle_stage(10, 30, 600000 + 1799999, false, false) == PADDY_SCREEN_DIM);
+    CHECK(paddy_idle_stage(10, 30, 600000 + 1800000, false, false) == PADDY_SCREEN_OFF);
+    /* never: the saver, but no screen-off */
+    CHECK(paddy_idle_stage(2, 0, 4000000, false, false) == PADDY_SCREEN_DIM);
+    /* saver off: always full */
+    CHECK(paddy_idle_stage(0, 30, 99999999, false, false) == PADDY_SCREEN_FULL);
+    /* a print running or an alert waiting keeps the dim saver and never the black screen */
+    CHECK(paddy_idle_stage(2, 10, 99999999, false, true) == PADDY_SCREEN_DIM);
+    /* the camera, a sheet and so on keep it full */
+    CHECK(paddy_idle_stage(2, 10, 99999999, true, false) == PADDY_SCREEN_FULL);
+    /* the roaming clock: the same spots as web/saver.js */
+    static const struct { uint32_t n; int x, y; uint32_t ms; } V[] = {
+        {0, 106, 94, 34317}, {1, 421, 260, 38370}, {2, 515, 69, 30548}, {3, 149, 268, 40510},
+        {4, 35, 49, 31347}, {5, 436, 246, 37574}, {6, 567, 14, 45576}, {7, 174, 286, 31110}};
+    for (size_t i = 0; i < sizeof V / sizeof V[0]; i++) {
+        int x, y;
+        paddy_saver_spot(V[i].n, 680, 400, 1280, 720, &x, &y);
+        CHECK(x == V[i].x && y == V[i].y);
+        CHECK(paddy_saver_hop_ms(V[i].n) == V[i].ms);
+    }
+    /* always on screen, hops 30 to 60 s, and two hops in a row are far apart, for several box and screen sizes */
+    static const int B[][4] = {{680, 400, 1280, 720}, {820, 420, 1280, 720}, {640, 420, 720, 1280}, {680, 400, 1700, 720}};
+    for (int b = 0; b < 4; b++) {
+        int px = -1, py = -1, moved_min = 1 << 30;
+        for (uint32_t n = 0; n < 3000; n++) {
+            int x, y;
+            paddy_saver_spot(n, B[b][0], B[b][1], B[b][2], B[b][3], &x, &y);
+            CHECK(x >= 12 && y >= 12 && x + B[b][0] <= B[b][2] - 12 && y + B[b][1] <= B[b][3] - 12);
+            uint32_t ms = paddy_saver_hop_ms(n);
+            CHECK(ms >= 30000 && ms <= 60000);
+            if (px >= 0) {
+                int d = abs(x - px) + abs(y - py);
+                if (d < moved_min) moved_min = d;
+            }
+            px = x;
+            py = y;
+        }
+        CHECK(moved_min >= 100);
+    }
+    /* a box bigger than the screen still gives a spot inside it (no negative room) */
+    int x, y;
+    paddy_saver_spot(5, 2000, 2000, 1280, 720, &x, &y);
+    CHECK(x == 12 && y == 12);
+    /* the failed mode */
+    paddy_state_t f = mk("failed", 80, "The nozzle is clogged.", true);
+    paddy_view_t v;
+    paddy_view_derive(&f, false, &v);
+    CHECK(v.mode == PADDY_MODE_FAILED);
+}
 
 /* ======== later batches ======== */
 
@@ -1028,6 +1205,10 @@ int main(void) {
     test_pair();
     test_sound();
     test_alerts();
+    test_tone_walk();
+    test_tone_table();
+    test_door_and_firmware();
+    test_saver();
     test_state_more();
     test_session();
     test_units_clock();

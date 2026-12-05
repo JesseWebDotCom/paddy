@@ -169,6 +169,32 @@
         "/api/server"
       ],
       "tab5": "planned"
+    },
+    {
+      "id": "tones",
+      "title": "One distinct generated tone per printer or screen event, a Sounds setting (Off, Alerts, All taps), a volume setting and quiet hours",
+      "routes": [],
+      "tab5": "built",
+      "note": "The tone table is web/tones.js and tab5/components/paddy_core; the tests compare them note for note."
+    },
+    {
+      "id": "screen-saver",
+      "title": "Screen saver with a roaming clock, dim level and screen-off stage (burn-in care)",
+      "routes": [],
+      "tab5": "built",
+      "note": "Stages and clock positions are web/saver.js and paddy_core; the tests compare them."
+    },
+    {
+      "id": "light-button",
+      "title": "Chamber light button on the home screen",
+      "routes": [],
+      "tab5": "built"
+    },
+    {
+      "id": "failed-print",
+      "title": "Failed print screen with the printer's error and a Dismiss that sticks",
+      "routes": [],
+      "tab5": "built"
     }
   ],
   "internalRoutes": {
@@ -178,7 +204,7 @@
     "online": "built",
     "model": "built",
     "name": "built",
-    "caps": "planned",
+    "caps": "built",
     "printId": "built",
     "askAlerts": "built",
     "plate": "planned",
@@ -205,7 +231,7 @@
     "wifi": "built",
     "lastSeen": "built",
     "problem": "built",
-    "door": "planned",
-    "firmwareNew": "planned"
+    "door": "built",
+    "firmwareNew": "built"
   }
 }

@@ -49,6 +49,9 @@ typedef struct {
     int quiet_from, quiet_to; /* hours 0..23 */
     int idle_min;             /* 0 (off), 2, 5 or 10 */
     int tz_min;               /* minutes east of UTC; the server clock is UTC */
+    int volume;               /* 1 Low, 2 Medium, 3 High; 0 means the default (Medium) */
+    int off_min;              /* minutes after the saver starts before the screen turns off: 0 never, 10, 30, 60 */
+    int dim;                  /* saver brightness: 1 Low, 2 Medium, 3 High; 0 means Medium */
 } paddy_ui_prefs_t;
 
 /* What the pairing screen asks the network task to do. */
@@ -80,6 +83,10 @@ void paddy_ui_on_http(int what, int status, const char *body, size_t len);
  * history maint notices activity sounds photos clean saver (the last two are overlays) */
 void paddy_ui_open_photo(const lv_image_dsc_t *img); /* opens the photo viewer on a picture (for the simulator) */
 void paddy_ui_goto(const char *screen);
+int paddy_ui_stage(void);                 /* the saver's stage: paddy_screen_t FULL, DIM or OFF */
+void paddy_ui_saver_pos(int *x, int *y);  /* where the roaming clock block is now */
+int paddy_ui_screen(void);                /* which screen is open (S_HOME is 0) */
+int paddy_ui_mode(void); /* the paddy_mode_t the home screen is showing (a dismissed done or failed print counts as idle) */
 void paddy_ui_open_sheet(const char *which); /* stop pause cancel home zdown (the confirm sheets) */
 void paddy_ui_open_alerts(const char *step);  /* ask pick pin name newpin method made: the alert prompt */
 void paddy_ui_set_pin_mode(bool pin);        /* choose the PIN pad (true) or the pairing screen (false) */

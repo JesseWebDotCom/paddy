@@ -23,6 +23,7 @@ typedef struct {
     int quiet_on, quiet_from, quiet_to; /* quiet hours: only error tones inside the window */
     int idle_min;    /* idle screen after this many minutes untouched: 0, 2, 5 or 10 */
     int tz_min;      /* minutes east of UTC; the server's clock is UTC and the Tab5 has no time zone of its own */
+    int volume;      /* 1 Low, 2 Medium, 3 High */
 } paddy_cfg_t;
 
 void cfg_load(paddy_cfg_t *c);
@@ -55,6 +56,7 @@ void camera_set_want(bool want);
 /* sound.c: plays on its own task; the Sounds setting decides what is heard */
 void sound_start(int mode);
 void sound_set_mode(int mode);
+void sound_set_volume(int level); /* 1 Low, 2 Medium, 3 High */
 void sound_play(int tone); /* a paddy_tone_t */
 void sound_set_quiet(bool on, int from_hour, int to_hour, int tz_min); /* in the window only the Error tone plays */
 

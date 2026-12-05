@@ -105,8 +105,18 @@ static void spin(int n) {
 }
 static void tap_down(int x, int y) { PX = x; PY = y; PD = true; spin(6); }
 static void tap_up(void) { PD = false; spin(6); }
+/* the clock runs ms forward, a second at a time, so every timer and fade runs as it would on the device */
+static void advance(int ms) {
+    for (int t = 0; t < ms; t += 1000) {
+        lv_tick_inc(1000);
+        lv_timer_handler();
+    }
+}
 
-static void cmd(const char *b, void *u) { (void)u; printf("  cmd -> %s\n", b); }
+static char last_cmd[512];
+static int sim_fail, sim_pass;
+#define EXPECT(c) do { if (c) sim_pass++; else { sim_fail++; printf("  FAIL line %d: %s\n", __LINE__, #c); } } while (0)
+static void cmd(const char *b, void *u) { (void)u; snprintf(last_cmd, sizeof last_cmd, "%s", b); printf("  cmd -> %s\n", b); }
 static void login(const char *pin, void *u) { (void)u; printf("  login with %zu digits\n", strlen(pin)); }
 static void camera(bool on, void *u) { (void)u; printf("  camera stream %s\n", on ? "on" : "off"); }
 static void pref(const char *k, int v, void *u) { (void)u; printf("  pref %s=%d\n", k, v); }
@@ -117,7 +127,8 @@ static void sound(int t, void *u) { (void)u; printf("  sound %d\n", t); }
 static void pair(int c, void *u) { (void)u; printf("  pairing command %d\n", c); }
 static void fetch(int what, void *u) { (void)u; printf("  fetch %d\n", what); }
 static void post(int what, const char *b, void *u) { (void)u; printf("  post %d %s\n", what, b); }
-static void backlight(int pct, void *u) { (void)u; printf("  backlight %d%%\n", pct); }
+static int last_backlight = 100;
+static void backlight(int pct, void *u) { (void)u; last_backlight = pct; printf("  backlight %d%%\n", pct); }
 
 static const char *PRINTING =
     "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"printing\",\"job\":\"Benchy hull\",\"percent\":42,"
@@ -173,6 +184,7 @@ static char *edit(const char *base, const char *from, const char *to) {
 }
 
 int main(int argc, char **argv) {
+    setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc > 1) outdir = argv[1];
     mkdir(outdir, 0755);
     lv_init();
@@ -528,7 +540,138 @@ int main(int argc, char **argv) {
         tap_up();
         shot("b-idle-after-second-touch");
     }
+    
+    /* ===== the light button on the front page ===== */
+    {
+        paddy_ui_prefs_t lp = {0, false, true, 1};
+        paddy_ui_init(&cb, &lp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        const char *states[3] = {PRINTING, edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""),
+                                 edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\"")};
+        const char *names[3] = {"printing", "idle", "paused"};
+        for (int i = 0; i < 3; i++) {
+            feed(states[i]); /* light is off in the fixture */
+            paddy_ui_goto("home");
+            printf("  --- light button, %s, light off\n", names[i]);
+            last_cmd[0] = 0;
+            tap_down(1049, 68);
+            tap_up();
+            EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}"));
+            shot(i == 0 ? "light-off-printing" : i == 1 ? "light-off-idle" : "light-off-paused");
+            feed(edit(states[i], "\"light\":false", "\"light\":true"));
+            printf("  --- light button, %s, light on\n", names[i]);
+            last_cmd[0] = 0;
+            tap_down(1049, 68);
+            tap_up();
+            EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":false}"));
+            shot(i == 0 ? "light-on-printing" : i == 1 ? "light-on-idle" : "light-on-paused");
+        }
+    }
+
+    /* ===== burn-in care: the saver stages, the roaming clock, and a touch that only wakes ===== */
+    {
+        paddy_ui_prefs_t bp = {.theme = 0, .anim = false, .tint = true, .sound = 1, .idle_min = 2, .volume = 2, .off_min = 10, .dim = 2};
+        paddy_ui_init(&cb, &bp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        const char *idle = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        feed(idle);
+        paddy_ui_goto("home");
+        last_backlight = 100;
+        lv_display_trigger_activity(NULL); /* the idle time starts from now */
+        printf("  --- stages: full, dim, off\n");
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
+        advance(119000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100);
+        advance(3000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && last_backlight == 12);
+        shot("saver-dim-first-spot");
+        /* the clock hops every 30 to 60 seconds, always inside the screen, always somewhere new */
+        int px, py, moved = 0, inside = 1;
+        paddy_ui_saver_pos(&px, &py);
+        int first_x = px, first_y = py;
+        for (int w = 0; w < 6; w++) {
+            advance(61000);
+            int x, y;
+            paddy_ui_saver_pos(&x, &y);
+            if (abs(x - px) + abs(y - py) >= 100) moved++;
+            if (x < 0 || y < 0 || x + 680 > PADDY_W || y + 400 > PADDY_H) inside = 0;
+            px = x;
+            py = y;
+            if (w == 0) shot("saver-dim-second-spot");
+        }
+        EXPECT(moved == 6 && inside);
+        EXPECT(!(px == first_x && py == first_y));
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM); /* about 8 minutes in: still dim, the screen-off delay is 10 */
+        advance(5 * 60000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_OFF && last_backlight == 0);
+        shot("saver-off");
+        /* a touch only wakes: the light button is under the finger and must not fire */
+        last_cmd[0] = 0;
+        tap_down(1049, 68);
+        tap_up();
+        EXPECT(last_cmd[0] == 0);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100);
+        tap_down(1049, 68);
+        tap_up();
+        EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}")); /* the second touch is a normal press */
+        /* the gear under a touch while dim: it wakes, it does not open Settings */
+        advance(125000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
+        tap_down(1192, 68);
+        tap_up();
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && paddy_ui_screen() == 0);
+        /* a running print keeps the dim saver (never black), and the clock still roams */
+        feed(PRINTING);
+        paddy_ui_goto("home");
+        advance(20 * 60000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && last_backlight == 12);
+        shot("saver-dim-printing");
+        int a1x, a1y, a2x, a2y;
+        paddy_ui_saver_pos(&a1x, &a1y);
+        advance(61000);
+        paddy_ui_saver_pos(&a2x, &a2y);
+        EXPECT(abs(a1x - a2x) + abs(a1y - a2y) >= 100);
+        /* things that need a person wake it without a touch: runout, failure, an open door */
+        feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"job\"", "\"error\":\"Filament ran out in slot 1.\",\"job\""));
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
+        feed(PRINTING);
+        advance(5 * 60000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
+        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\""));
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
+        feed(idle);
+        advance(125000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
+        feed(edit(idle, "\"light\":false", "\"light\":false,\"door\":true,\"caps\":{\"chamber\":true,\"door\":true,\"lights\":1}"));
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
+        /* Done and Dismiss stick: the same finished print does not come back */
+        const char *fin = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+        feed(fin);
+        paddy_ui_goto("home");
+        EXPECT(paddy_ui_mode() == PADDY_MODE_DONE);
+        spin(10); /* let the screen finish drawing before a finger lands on it */
+        tap_down(300, 620); /* the Done button */
+        tap_up();
+        EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
+        feed(fin);
+        EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
+        feed(PRINTING);
+        feed(fin);
+        EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE); /* same job and print id: still answered */
+        feed(edit(fin, "Benchy hull", "Another print"));
+        EXPECT(paddy_ui_mode() == PADDY_MODE_DONE); /* a different print asks again */
+        const char *bad = edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\",\"errorCode\":\"0300 4006\"");
+        feed(bad);
+        paddy_ui_goto("home");
+        EXPECT(paddy_ui_mode() == PADDY_MODE_FAILED);
+        shot("home-failed");
+        tap_down(300, 620);
+        tap_up();
+        EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
+    }
+    printf("sim checks: %d passed, %d failed\n", sim_pass, sim_fail);
     printf("touch targets: %d pressable things seen, %d smaller than %d px\n", touch_seen, touch_bad, MIN_TOUCH);
+    if (sim_fail) return 3;
     if (getenv("PADDY_STRICT_TOUCH") && touch_bad) return 2;
     return 0;
 }

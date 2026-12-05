@@ -255,6 +255,11 @@ static bool temp_key(const char *k, js_t *j, void *ctx) {
     return false;
 }
 
+static bool caps_key(const char *k, js_t *j, void *ctx) {
+    if (!strcmp(k, "door")) return js_bool(j, (bool *)ctx);
+    return false;
+}
+
 static bool tray_key(const char *k, js_t *j, void *ctx) {
     paddy_tray_t *t = ctx;
     if (!strcmp(k, "unit")) return js_int(j, &t->unit);
@@ -327,6 +332,9 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "error")) return js_string(j, s->error, sizeof s->error);
     if (!strcmp(k, "firmware")) return js_string(j, s->firmware, sizeof s->firmware);
     if (!strcmp(k, "wifi")) return js_string(j, s->wifi, sizeof s->wifi);
+    if (!strcmp(k, "door")) return js_bool(j, &s->door);
+    if (!strcmp(k, "caps")) return js_object(j, caps_key, &s->caps_door);
+    if (!strcmp(k, "firmwareNew")) return js_string(j, s->firmware_new, sizeof s->firmware_new);
     if (!strcmp(k, "problem")) return js_string(j, s->problem, sizeof s->problem);
     if (!strcmp(k, "percent")) return js_int(j, &s->percent);
     if (!strcmp(k, "layer")) return js_int(j, &s->layer);
@@ -387,6 +395,7 @@ void paddy_view_derive(const paddy_state_t *s, bool dismissed, paddy_view_t *v) 
     else if (!strcmp(s->phase, "prepare")) m = PADDY_MODE_HEATING;
     else if (!strcmp(s->phase, "paused")) m = PADDY_MODE_PAUSED;
     else if (!strcmp(s->phase, "done")) m = PADDY_MODE_DONE;
+    else if (!strcmp(s->phase, "failed")) m = PADDY_MODE_FAILED;
     int low = -1, act = -1;
     for (int i = 0; i < s->tray_count; i++) {
         const paddy_tray_t *t = &s->trays[i];
@@ -429,9 +438,13 @@ void paddy_ago(char *out, size_t n, int64_t then, int64_t now) {
 bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now, char *head, size_t hn,
                         char *sub, size_t sn) {
     switch (show) {
+    case PADDY_SHOW_NO_WIFI:
+        snprintf(head, hn, "Connecting to Wi-Fi");
+        snprintf(sub, sn, "Just a moment");
+        return true;
     case PADDY_SHOW_SERVER_OFFLINE:
-        snprintf(head, hn, "Paddy is offline");
-        snprintf(sub, sn, "Reconnecting...");
+        snprintf(head, hn, "Can't connect");
+        snprintf(sub, sn, "Trying the Paddy server again");
         return true;
     case PADDY_SHOW_WRONG_CODE:
         snprintf(head, hn, "Wrong access code");
@@ -796,6 +809,43 @@ static const paddy_note_t N_SUCCESS[] = {{659, 0, 160}, {880, 140, 300}};
 static const paddy_note_t N_WARNING[] = {{587, 0, 140}, {587, 220, 140}};
 static const paddy_note_t N_ERROR[] = {{330, 0, 220}, {247, 200, 400}};
 static const paddy_note_t N_TAP[] = {{1200, 0, 40}};
+/* The rest match web/tones.js note for note (tools/parity.py checks). */
+static const paddy_note_t N_STARTED[] = {{523, 0, 110}, {659, 100, 100}, {784, 200, 220}};
+static const paddy_note_t N_PAUSED[] = {{698, 0, 140}, {523, 160, 260}};
+static const paddy_note_t N_FAILED[] = {{392, 0, 180}, {330, 180, 180}, {262, 360, 420}};
+static const paddy_note_t N_RUNOUT[] = {{294, 0, 200}, {294, 260, 200}, {220, 520, 380}};
+static const paddy_note_t N_FIRSTLAYER[] = {{784, 0, 90}, {988, 110, 110}};
+static const paddy_note_t N_NEARLY[] = {{880, 0, 100}, {880, 140, 100}, {1047, 280, 220}};
+static const paddy_note_t N_COOLED[] = {{1047, 0, 120}, {1319, 120, 260}};
+static const paddy_note_t N_OFFLINE[] = {{440, 0, 200}, {330, 220, 320}};
+static const paddy_note_t N_ONLINE[] = {{330, 0, 160}, {440, 140, 240}};
+static const paddy_note_t N_DOOR[] = {{466, 0, 150}, {466, 200, 150}, {466, 400, 150}};
+static const paddy_note_t N_ASK[] = {{659, 0, 140}, {784, 180, 140}, {659, 360, 200}};
+static const paddy_note_t N_PAIROK[] = {{784, 0, 120}, {988, 110, 120}, {1175, 220, 280}};
+static const paddy_note_t N_PAIRNO[] = {{392, 0, 160}, {294, 170, 320}};
+static const paddy_note_t N_SIGNIN[] = {{277, 0, 160}, {277, 200, 160}};
+static const paddy_note_t N_UPDATE[] = {{880, 0, 80}, {1175, 100, 80}, {880, 200, 80}, {1175, 300, 80}};
+
+static const struct { const char *name; const paddy_note_t *n; int count; } TONES[PADDY_TONE_COUNT] = {
+    [PADDY_TONE_NONE] = {"", NULL, 0},
+    [PADDY_TONE_SUCCESS] = {"success", N_SUCCESS, 2}, [PADDY_TONE_WARNING] = {"warn", N_WARNING, 2},
+    [PADDY_TONE_ERROR] = {"error", N_ERROR, 2},       [PADDY_TONE_TAP] = {"tap", N_TAP, 1},
+    [PADDY_TONE_STARTED] = {"started", N_STARTED, 3}, [PADDY_TONE_PAUSED] = {"paused", N_PAUSED, 2},
+    [PADDY_TONE_FAILED] = {"failed", N_FAILED, 3},    [PADDY_TONE_RUNOUT] = {"runout", N_RUNOUT, 3},
+    [PADDY_TONE_FIRSTLAYER] = {"firstlayer", N_FIRSTLAYER, 2}, [PADDY_TONE_NEARLY] = {"nearly", N_NEARLY, 3},
+    [PADDY_TONE_COOLED] = {"cooled", N_COOLED, 2},    [PADDY_TONE_OFFLINE] = {"offline", N_OFFLINE, 2},
+    [PADDY_TONE_ONLINE] = {"online", N_ONLINE, 2},    [PADDY_TONE_DOOR] = {"door", N_DOOR, 3},
+    [PADDY_TONE_ASK] = {"ask", N_ASK, 3},             [PADDY_TONE_PAIROK] = {"pairok", N_PAIROK, 3},
+    [PADDY_TONE_PAIRNO] = {"pairno", N_PAIRNO, 2},    [PADDY_TONE_SIGNIN] = {"signin", N_SIGNIN, 2},
+    [PADDY_TONE_UPDATE] = {"update", N_UPDATE, 4},
+};
+
+const char *paddy_tone_name(paddy_tone_t t) { return t > PADDY_TONE_NONE && t < PADDY_TONE_COUNT ? TONES[t].name : ""; }
+bool paddy_tone_is_error(paddy_tone_t t) {
+    return t == PADDY_TONE_ERROR || t == PADDY_TONE_FAILED || t == PADDY_TONE_RUNOUT || t == PADDY_TONE_DOOR;
+}
+int paddy_volume_clamp(int level) { return level >= 1 && level <= 3 ? level : 2; }
+int paddy_volume_pct(int level) { return paddy_volume_clamp(level) == 1 ? 35 : paddy_volume_clamp(level) == 2 ? 65 : 100; }
 
 int paddy_sound_mode_clamp(int v) { return v >= PADDY_SOUND_OFF && v <= PADDY_SOUND_ALL ? v : PADDY_SOUND_ALERTS; }
 
@@ -808,13 +858,9 @@ bool paddy_sound_allowed(int mode, paddy_tone_t t) {
 }
 
 int paddy_tone_notes(paddy_tone_t t, const paddy_note_t **notes) {
-    switch (t) {
-    case PADDY_TONE_SUCCESS: *notes = N_SUCCESS; return 2;
-    case PADDY_TONE_WARNING: *notes = N_WARNING; return 2;
-    case PADDY_TONE_ERROR: *notes = N_ERROR; return 2;
-    case PADDY_TONE_TAP: *notes = N_TAP; return 1;
-    default: *notes = NULL; return 0;
-    }
+    if (t <= PADDY_TONE_NONE || t >= PADDY_TONE_COUNT) { *notes = NULL; return 0; }
+    *notes = TONES[t].n;
+    return TONES[t].count;
 }
 
 int paddy_tone_ms(paddy_tone_t t) {
@@ -860,7 +906,7 @@ void paddy_alerts_new_stream(paddy_alerts_t *a) { a->have_prev = false; }
 
 paddy_tone_t paddy_alerts_link(paddy_alerts_t *a, paddy_link_t link) {
     if (link == PADDY_LINK_LIVE) {
-        paddy_tone_t t = a->outage ? PADDY_TONE_SUCCESS : PADDY_TONE_NONE;
+        paddy_tone_t t = a->outage ? PADDY_TONE_ONLINE : PADDY_TONE_NONE;
         a->outage = false;
         a->was_live = true;
         return t;
@@ -876,6 +922,9 @@ paddy_tone_t paddy_alerts_link(paddy_alerts_t *a, paddy_link_t link) {
 
 static bool phase_is(const paddy_state_t *s, const char *p) { return strcmp(s->phase, p) == 0; }
 
+static bool active_phase(const paddy_state_t *s) { return phase_is(s, "printing") || phase_is(s, "prepare") || phase_is(s, "paused"); }
+
+/* One tone per change, in the same order as makeToner() in web/tones.js. */
 paddy_tone_t paddy_alerts_state(paddy_alerts_t *a, const paddy_state_t *cur) {
     if (!a->have_prev) {
         a->prev = *cur;
@@ -887,12 +936,28 @@ paddy_tone_t paddy_alerts_state(paddy_alerts_t *a, const paddy_state_t *cur) {
     paddy_view_derive(pr, false, &pv);
     paddy_view_derive(cur, false, &cv);
     paddy_tone_t t = PADDY_TONE_NONE;
-    bool was_running = phase_is(pr, "printing") || phase_is(pr, "paused") || phase_is(pr, "prepare");
-    if (phase_is(cur, "done") && was_running) t = PADDY_TONE_SUCCESS;
-    else if (cv.mode == PADDY_MODE_RUNOUT && pv.mode != PADDY_MODE_RUNOUT) t = PADDY_TONE_ERROR;
-    else if (phase_is(cur, "failed") && !phase_is(pr, "failed")) t = PADDY_TONE_ERROR;
+    if (pr->online && !cur->online) t = PADDY_TONE_OFFLINE;
+    else if (!pr->online && cur->online) t = PADDY_TONE_ONLINE;
+    else if (!cur->online) t = PADDY_TONE_NONE;
+    else if (!active_phase(pr) && (phase_is(cur, "printing") || phase_is(cur, "prepare"))) {
+        a->first_sent = a->near_sent = a->cool_wait = false;
+        t = PADDY_TONE_STARTED;
+    } else if (!pr->door && cur->door) t = PADDY_TONE_DOOR;
+    else if (cv.mode == PADDY_MODE_RUNOUT && pv.mode != PADDY_MODE_RUNOUT) t = PADDY_TONE_RUNOUT;
+    else if (phase_is(cur, "failed") && !phase_is(pr, "failed")) { a->cool_wait = true; t = PADDY_TONE_FAILED; }
+    else if (phase_is(cur, "done") && active_phase(pr)) { a->cool_wait = true; t = PADDY_TONE_SUCCESS; }
+    else if (phase_is(cur, "paused") && phase_is(pr, "printing") && !cur->error[0]) t = PADDY_TONE_PAUSED;
     else if (cv.mode == PADDY_MODE_LOWFIL && pv.mode != PADDY_MODE_LOWFIL) t = PADDY_TONE_WARNING;
-    else if (pr->online && !cur->online) t = PADDY_TONE_WARNING;
+    else if (phase_is(cur, "printing") && !a->first_sent && cur->layer >= 2) { a->first_sent = true; t = PADDY_TONE_FIRSTLAYER; }
+    else if (phase_is(cur, "printing") && !a->near_sent &&
+             (cur->percent >= 95 || (cur->percent >= 50 && cur->minutes > 0 && cur->minutes <= 5))) {
+        a->near_sent = true;
+        t = PADDY_TONE_NEARLY;
+    } else if (a->cool_wait && (phase_is(cur, "done") || phase_is(cur, "idle") || phase_is(cur, "failed")) &&
+               cur->bed_now > 0 && cur->bed_now <= 35) {
+        a->cool_wait = false;
+        t = PADDY_TONE_COOLED;
+    } else if (!pr->firmware_new[0] && cur->firmware_new[0]) t = PADDY_TONE_UPDATE;
     a->prev = *cur;
     return t;
 }
@@ -1022,7 +1087,7 @@ bool paddy_quiet_active(const paddy_quiet_t *q, int64_t now_unix, int tz_min) {
 
 bool paddy_sound_allowed_quiet(int mode, paddy_tone_t t, bool quiet_now) {
     if (!paddy_sound_allowed(mode, t)) return false;
-    return !quiet_now || t == PADDY_TONE_ERROR;
+    return !quiet_now || paddy_tone_is_error(t);
 }
 
 /* ---------- idle screen ---------- */
@@ -1037,6 +1102,41 @@ bool paddy_idle_tick(paddy_idle_t *s, int idle_min, uint32_t inactive_ms, bool b
     }
     return false;
 }
+
+int paddy_off_clamp(int minutes) { return (minutes == 0 || minutes == 10 || minutes == 30 || minutes == 60) ? minutes : 30; }
+int paddy_dim_clamp(int level) { return level >= 1 && level <= 3 ? level : 2; }
+int paddy_dim_pct(int level) { return paddy_dim_clamp(level) == 1 ? 5 : paddy_dim_clamp(level) == 2 ? 12 : 25; }
+
+paddy_screen_t paddy_idle_stage(int idle_min, int off_min, uint32_t inactive_ms, bool blocked, bool keep_dim) {
+    if (blocked || idle_min <= 0) return PADDY_SCREEN_FULL;
+    uint32_t dim_at = (uint32_t)idle_min * 60000u;
+    if (inactive_ms < dim_at) return PADDY_SCREEN_FULL;
+    if (off_min > 0 && !keep_dim && inactive_ms - dim_at >= (uint32_t)off_min * 60000u) return PADDY_SCREEN_OFF;
+    return PADDY_SCREEN_DIM;
+}
+
+/* A small integer hash (the same two multipliers and shifts as web/saver.js). */
+static uint32_t mix32(uint32_t v) {
+    v *= 2654435761u;
+    v ^= v >> 15;
+    v *= 2246822519u;
+    v ^= v >> 13;
+    return v;
+}
+
+#define SPOT_MARGIN 12
+void paddy_saver_spot(uint32_t n, int box_w, int box_h, int scr_w, int scr_h, int *x, int *y) {
+    static const int cx[4] = {0, 1, 1, 0}, cy[4] = {0, 1, 0, 1}; /* top left, bottom right, top right, bottom left */
+    int rx = scr_w - box_w - 2 * SPOT_MARGIN, ry = scr_h - box_h - 2 * SPOT_MARGIN;
+    if (rx < 0) rx = 0;
+    if (ry < 0) ry = 0;
+    int zw = rx * 3 / 10, zh = ry * 3 / 10, q = (int)(n % 4);
+    int px = (int)(mix32(n * 2 + 1) % (uint32_t)(zw + 1)), py = (int)(mix32(n * 2 + 77) % (uint32_t)(zh + 1));
+    *x = SPOT_MARGIN + (cx[q] ? rx - zw + px : px);
+    *y = SPOT_MARGIN + (cy[q] ? ry - zh + py : py);
+}
+
+uint32_t paddy_saver_hop_ms(uint32_t n) { return 30000u + mix32(n + 1000003u) % 30001u; }
 
 bool paddy_idle_touch(paddy_idle_t *s) {
     if (!s->saver) return false;
@@ -1368,7 +1468,7 @@ void paddy_cool_feed(paddy_cool_t *c, paddy_mode_t mode, double bed_now, int64_t
     if (mode == PADDY_MODE_PRINTING || mode == PADDY_MODE_HEATING) {
         c->n = 0;
         c->cooled = false;
-    } else if ((mode == PADDY_MODE_DONE || mode == PADDY_MODE_IDLE) && bed_now > 35) {
+    } else if ((mode == PADDY_MODE_DONE || mode == PADDY_MODE_FAILED || mode == PADDY_MODE_IDLE) && bed_now > 35) {
         if (c->n == 0 || now_ms - c->t_ms[c->n - 1] > 15000) {
             if (c->n == PADDY_COOL_MAX) {
                 memmove(c->t_ms, c->t_ms + 1, (PADDY_COOL_MAX - 1) * sizeof c->t_ms[0]);
@@ -1387,10 +1487,10 @@ void paddy_cool_feed(paddy_cool_t *c, paddy_mode_t mode, double bed_now, int64_t
 
 void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, int units, char *out, size_t n) {
     out[0] = 0;
-    if (mode != PADDY_MODE_DONE && mode != PADDY_MODE_IDLE) return;
+    if (mode != PADDY_MODE_DONE && mode != PADDY_MODE_IDLE && mode != PADDY_MODE_FAILED) return;
     int bed = rnd(bed_now);
-    if (c->cooled || (mode == PADDY_MODE_DONE && bed <= 35)) {
-        if (mode == PADDY_MODE_DONE) snprintf(out, n, "The plate is cool. Ready to take off.");
+    if (c->cooled || ((mode == PADDY_MODE_DONE || mode == PADDY_MODE_FAILED) && bed <= 35)) {
+        if (mode == PADDY_MODE_DONE || mode == PADDY_MODE_FAILED) snprintf(out, n, "The plate is cool. Ready to take off.");
         return;
     }
     if (bed <= 35 || c->n < 1) return;
