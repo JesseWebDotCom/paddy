@@ -22,11 +22,47 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
     lv_display_flush_ready(d);
 }
 
+/* Touch targets: every pressable thing on a screen must be at least MIN_TOUCH pixels each way (a finger is not a
+ * mouse). Big backdrops are not buttons, and a text box is a field, so they are skipped. */
+#define MIN_TOUCH 80
+static int touch_bad, touch_seen;
+static const char *label_of(lv_obj_t *o) {
+    if (lv_obj_check_type(o, &lv_label_class)) return lv_label_get_text(o);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_check_type(c, &lv_label_class)) return lv_label_get_text(c);
+    }
+    return "";
+}
+static void walk_touch(lv_obj_t *o, const char *name) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_obj_update_layout(c);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && !lv_obj_check_type(c, &lv_textarea_class) &&
+            !lv_obj_check_type(c, &lv_keyboard_class) && !lv_obj_check_type(c, &lv_slider_class)) {
+            int w = lv_obj_get_width(c), h = lv_obj_get_height(c);
+            if (!(w >= PADDY_W / 2 && h >= PADDY_H / 2) && w > 0 && h > 0) {
+                touch_seen++;
+                if (w < MIN_TOUCH || h < MIN_TOUCH) {
+                    lv_area_t a;
+                    lv_obj_get_coords(c, &a);
+                    printf("  TOUCH %-28s %4dx%-4d at (%d,%d) \"%s\"\n", name, w, h, (int)a.x1, (int)a.y1, label_of(c));
+                    touch_bad++;
+                }
+            }
+        }
+        walk_touch(c, name);
+    }
+}
+
 static void shot(const char *name) {
     for (int i = 0; i < 40; i++) {
         lv_tick_inc(30);
         lv_timer_handler();
     }
+    walk_touch(lv_screen_active(), name);
+    walk_touch(lv_layer_top(), name);
     char p[512];
     snprintf(p, sizeof p, "%s/%s.bmp", outdir, name);
     FILE *f = fopen(p, "wb");
@@ -492,5 +528,7 @@ int main(int argc, char **argv) {
         tap_up();
         shot("b-idle-after-second-touch");
     }
+    printf("touch targets: %d pressable things seen, %d smaller than %d px\n", touch_seen, touch_bad, MIN_TOUCH);
+    if (getenv("PADDY_STRICT_TOUCH") && touch_bad) return 2;
     return 0;
 }

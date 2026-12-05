@@ -3,7 +3,7 @@
 # LVGL comes from the copy the ESP-IDF component manager fetched (run `idf.py reconfigure`
 # once), so the simulator and the firmware always use the same LVGL version.
 LVGL ?= ../managed_components/lvgl__lvgl
-OUT  ?= $(HOME)/scratch/paddy-tab5/shots
+OUT  ?= $(CURDIR)/shots
 BUILD = build
 UI = ../components/paddy_ui
 CORE = ../components/paddy_core
