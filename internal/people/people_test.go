@@ -135,3 +135,46 @@ func TestMilestonesAreOptIn(t *testing.T) {
 		t.Fatal("milestones not on after asking")
 	}
 }
+
+func pushSub(endpoint string) string {
+	// A real P-256 point (the RFC 8291 receiver key) and a 16-byte secret.
+	return `{"endpoint":"` + endpoint + `","keys":{"p256dh":"BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4","auth":"BTBZMqHH6r4Tts7J_aSIgg"}}`
+}
+
+func TestPushMethodAddRemoveAndPersist(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir, "")
+	p, _, _ := s.Create("Sage", "1234", "", "")
+	if _, err := s.AddMethod(p.ID, "1234", "push", pushSub("https://push.example.com/a")); err == nil {
+		t.Fatal("push accepted while it is not set up")
+	}
+	s.PushKey = "BKEY"
+	if _, err := s.AddMethod(p.ID, "0000", "push", pushSub("https://push.example.com/a")); err != ErrPIN {
+		t.Fatalf("wrong pin: %v", err)
+	}
+	if _, err := s.AddMethod(p.ID, "1234", "push", "not json"); err == nil {
+		t.Fatal("garbage accepted")
+	}
+	m, err := s.AddMethod(p.ID, "1234", "push", pushSub("https://push.example.com/a"))
+	if err != nil || m.Type != "push" {
+		t.Fatalf("add: %+v %v", m, err)
+	}
+	s.AddMethod(p.ID, "1234", "push", pushSub("https://push.example.com/b"))
+	s.AddMethod(p.ID, "1234", "push", pushSub("https://push.example.com/a")) // same phone again
+	if got := len(s.List()[0].Methods); got != 2 {
+		t.Fatalf("%d methods, want 2", got)
+	}
+	again, _ := Open(dir, "")
+	if got := len(again.List()[0].Methods); got != 2 {
+		t.Fatalf("after reopening: %d methods", got)
+	}
+	s.RemovePush(m.Target)
+	ms := s.List()[0].Methods
+	if len(ms) != 1 || !strings.Contains(ms[0], "push.example.com") {
+		t.Fatalf("after RemovePush: %v", ms)
+	}
+	again, _ = Open(dir, "")
+	if len(again.List()[0].Methods) != 1 {
+		t.Fatal("RemovePush was not saved")
+	}
+}

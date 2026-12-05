@@ -1,6 +1,9 @@
 package notify
 
 import (
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -9,6 +12,7 @@ import (
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/webpush"
 )
 
 func TestNtfyAndWebhookBodies(t *testing.T) {
@@ -64,5 +68,95 @@ func TestOfflineWaitsAndCancels(t *testing.T) {
 	case <-hits:
 	case <-time.After(time.Second):
 		t.Fatal("no alert for a lasting outage")
+	}
+}
+
+// pushTarget makes a subscription whose receiver keys the test holds, so the
+// test can read what was sent.
+func pushTarget(t *testing.T, endpoint string) (string, *ecdh.PrivateKey, []byte) {
+	t.Helper()
+	ua, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := make([]byte, 16)
+	rand.Read(auth)
+	var sub webpush.Subscription
+	sub.Endpoint = endpoint
+	sub.Keys.P256dh = base64.RawURLEncoding.EncodeToString(ua.PublicKey().Bytes())
+	sub.Keys.Auth = base64.RawURLEncoding.EncodeToString(auth)
+	return sub.Compact(), ua, auth
+}
+
+func TestPushTargetGetsJSONTitleAndBody(t *testing.T) {
+	got := make(chan []byte, 2)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got <- b
+		w.WriteHeader(201)
+	}))
+	defer srv.Close()
+	target, ua, auth := pushTarget(t, srv.URL+"/p/1")
+	sender, err := webpush.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := New("", "", "Garage printer")
+	n.Push = sender
+	n.Extra = func(events.Type) []Target { return []Target{{Type: "push", URL: target}} }
+	n.Handle(events.Event{Type: events.Done, Job: "Benchy"})
+	select {
+	case b := <-got:
+		plain, err := webpush.Decrypt(b, ua, auth)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]string
+		json.Unmarshal(plain, &m)
+		if m["title"] != "Paddy: Garage printer" || m["body"] != "Benchy is finished." {
+			t.Fatalf("payload %v", m)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no push sent")
+	}
+	// Test() reaches it too.
+	if err := n.Test([]Target{{Type: "push", URL: target}}); err != nil {
+		t.Fatal(err)
+	}
+	<-got
+}
+
+func TestPushGoneIsReported(t *testing.T) {
+	for _, code := range []int{404, 410} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(code) }))
+		target, _, _ := pushTarget(t, srv.URL+"/p/1")
+		sender, _ := webpush.Open(t.TempDir())
+		gone := make(chan string, 1)
+		n := New("", "", "x")
+		n.Push = sender
+		n.OnPushGone = func(t string) { gone <- t }
+		n.Extra = func(events.Type) []Target { return []Target{{Type: "push", URL: target}} }
+		n.Handle(events.Event{Type: events.Failed})
+		select {
+		case g := <-gone:
+			if g != target {
+				t.Fatalf("%d: gone target %q", code, g)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%d: OnPushGone not called", code)
+		}
+		if err := n.Test([]Target{{Type: "push", URL: target}}); err == nil {
+			t.Fatalf("%d: Test should say the phone could not be reached", code)
+		}
+		srv.Close()
+	}
+}
+
+func TestPushWithoutSenderIsSkipped(t *testing.T) {
+	n := New("", "", "x")
+	n.Extra = func(events.Type) []Target { return []Target{{Type: "push", URL: "{}"}} }
+	n.Handle(events.Event{Type: events.Done}) // must not panic
+	if err := n.Test([]Target{{Type: "push", URL: "{}"}}); err == nil {
+		t.Fatal("expected an error when push is not set up")
 	}
 }

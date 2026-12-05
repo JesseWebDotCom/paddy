@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/webpush"
 )
 
 // Target is one place to send an alert.
@@ -25,6 +26,8 @@ type Notifier struct {
 	OfflineAfter        time.Duration // how long offline before alerting
 	Client              *http.Client
 	Extra               func(t events.Type) []Target // people's own alert methods, asked at send time
+	Push                *webpush.Sender              // sends "push" targets (a Target.URL is the subscription JSON); nil: push targets are skipped
+	OnPushGone          func(target string)          // called with the Target.URL when the push service says the phone is gone
 
 	mu      sync.Mutex
 	offline *time.Timer
@@ -123,8 +126,30 @@ func (n *Notifier) send(e events.Event, targets []Target) {
 			req, _ := http.NewRequest("POST", t.URL, bytes.NewReader(b))
 			req.Header.Set("Content-Type", "application/json")
 			n.do(req)
+		case "push":
+			if err := n.push(t.URL, m.text, time.Hour); err != nil {
+				log.Printf("Alert not sent: %v", err)
+			}
 		}
 	}
+}
+
+// push sends one browser push alert. A subscription the push service has
+// dropped (404 or 410) is reported through OnPushGone so it can be forgotten.
+func (n *Notifier) push(target, text string, ttl time.Duration) error {
+	if n.Push == nil {
+		return errors.New("browser push is not set up on this server")
+	}
+	sub, err := webpush.ParseSubscription(target)
+	if err != nil {
+		return err
+	}
+	payload, _ := json.Marshal(map[string]string{"title": "Paddy: " + n.Printer, "body": text})
+	err = n.Push.Send(sub, payload, ttl)
+	if errors.Is(err, webpush.ErrGone) && n.OnPushGone != nil {
+		n.OnPushGone(target)
+	}
+	return err
 }
 
 func (n *Notifier) do(req *http.Request) {
@@ -148,6 +173,12 @@ func (n *Notifier) Test(targets []Target) error {
 	for _, t := range targets {
 		var req *http.Request
 		switch t.Type {
+		case "push":
+			err := n.push(t.URL, "This is a test from Paddy. Alerts are working.", 5*time.Minute)
+			if err != nil && first == nil {
+				first = errors.New("Could not reach the phone: " + err.Error())
+			}
+			continue
 		case "ntfy":
 			req, _ = http.NewRequest("POST", t.URL, strings.NewReader("This is a test from Paddy. Alerts are working."))
 			req.Header.Set("Title", "Paddy: "+n.Printer)

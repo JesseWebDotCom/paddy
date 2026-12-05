@@ -16,6 +16,8 @@ func (s *Server) peopleRoutes(mux *http.ServeMux, guard func(http.Handler) http.
 	mux.Handle("/api/people/remove", h(s.peopleRemove))
 	mux.Handle("/api/people/subscribe", h(s.peopleSubscribe))
 	mux.Handle("/api/people/test", h(s.peopleTest))
+	mux.Handle("/api/people/push", h(s.peoplePush))
+	mux.Handle("/api/push/key", h(s.pushKey))
 	mux.Handle("/api/alerts/dismiss", h(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "POST only", 405)
@@ -141,4 +143,45 @@ func (s *Server) peopleTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(204)
+}
+
+// pushKey gives the page the VAPID public key it needs to subscribe. The key
+// is public by design, but it is only useful to a signed-in screen.
+func (s *Server) pushKey(w http.ResponseWriter, r *http.Request) {
+	if s.People.PushKey == "" {
+		http.Error(w, "Phone alerts through the browser are not set up on this server.", 404)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte(s.People.PushKey))
+}
+
+// peoplePush adds a browser push subscription as one of a person's alert
+// methods. The PIN is checked exactly as for the other people routes.
+func (s *Server) peoplePush(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	var q struct {
+		ID           string          `json:"id"`
+		PIN          string          `json:"pin"`
+		Subscription json.RawMessage `json:"subscription"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q) != nil || len(q.Subscription) == 0 {
+		http.Error(w, "Could not read that. Try again.", 400)
+		return
+	}
+	// A string holding the JSON is accepted too.
+	target := string(q.Subscription)
+	var asString string
+	if json.Unmarshal(q.Subscription, &asString) == nil {
+		target = asString
+	}
+	m, err := s.People.AddMethod(q.ID, q.PIN, "push", target)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, map[string]any{"method": map[string]string{"type": m.Type}})
 }

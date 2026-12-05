@@ -22,11 +22,12 @@ import (
 
 	"github.com/JesseWebDotCom/paddy/internal/events"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
+	"github.com/JesseWebDotCom/paddy/internal/webpush"
 )
 
 type Method struct {
-	Type   string `json:"type"`   // "ntfy" or "webhook"
-	Target string `json:"target"` // full URL
+	Type   string `json:"type"`   // "ntfy", "webhook" or "push"
+	Target string `json:"target"` // full URL; for "push", the browser's subscription as JSON
 }
 
 type Person struct {
@@ -52,6 +53,7 @@ type Public struct {
 type Store struct {
 	dir      string
 	NtfyBase string // where new ntfy topics go, for example https://ntfy.sh
+	PushKey  string // VAPID public key for browser push, empty when push is not set up
 	Now      func() time.Time
 
 	mu    sync.Mutex
@@ -157,6 +159,38 @@ func validTarget(t, typ string) error {
 	return nil
 }
 
+func pushEndpoint(target string) string {
+	var sub webpush.Subscription
+	json.Unmarshal([]byte(target), &sub)
+	return sub.Endpoint
+}
+
+// RemovePush forgets a push subscription the push service says is gone.
+// target is the Method.Target the alert was sent to.
+func (s *Store) RemovePush(target string) {
+	ep := pushEndpoint(target)
+	if ep == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	for _, p := range s.list {
+		kept := p.Methods[:0]
+		for _, m := range p.Methods {
+			if m.Type == "push" && pushEndpoint(m.Target) == ep {
+				changed = true
+				continue
+			}
+			kept = append(kept, m)
+		}
+		p.Methods = kept
+	}
+	if changed {
+		s.save()
+	}
+}
+
 func randHex(n int) string { b := make([]byte, n); rand.Read(b); return hex.EncodeToString(b) }
 
 // topic makes a hard-to-guess ntfy topic address.
@@ -173,6 +207,22 @@ func (s *Store) addMethod(p *Person, typ, target string) (Method, error) {
 	case "webhook":
 		if err := validTarget(target, typ); err != nil {
 			return Method{}, err
+		}
+	case "push":
+		if s.PushKey == "" {
+			return Method{}, errors.New("Phone alerts through the browser are not set up on this server.")
+		}
+		sub, err := webpush.ParseSubscription(target)
+		if err != nil {
+			return Method{}, err
+		}
+		target = sub.Compact()
+		// A phone that subscribes again replaces its old entry.
+		for i, old := range p.Methods {
+			if old.Type == "push" && pushEndpoint(old.Target) == sub.Endpoint {
+				p.Methods[i].Target = target
+				return p.Methods[i], nil
+			}
 		}
 	default:
 		return Method{}, errors.New("Unknown alert method.")
@@ -295,7 +345,11 @@ func pub(p *Person) Public {
 	out := Public{ID: p.ID, Name: p.Name, Always: p.Always, Milestones: p.Milestones, Methods: []string{}}
 	for _, m := range p.Methods {
 		label := m.Type
-		if u, err := url.Parse(m.Target); err == nil {
+		target := m.Target
+		if m.Type == "push" {
+			target = pushEndpoint(m.Target) // the subscription JSON is not a web address
+		}
+		if u, err := url.Parse(target); err == nil {
 			label += " (" + u.Host + ")"
 		}
 		out.Methods = append(out.Methods, label)
