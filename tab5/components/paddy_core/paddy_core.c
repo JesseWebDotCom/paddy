@@ -412,6 +412,27 @@ bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now,
     }
 }
 
+int64_t paddy_http_date(const char *s) {
+    static const char *mon[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    const char *comma = strchr(s, ',');
+    if (!comma) return 0;
+    int d, y, hh, mm, ss;
+    char m[4] = {0};
+    if (sscanf(comma + 1, " %d %3s %d %d:%d:%d", &d, m, &y, &hh, &mm, &ss) != 6) return 0;
+    int mi = -1;
+    for (int i = 0; i < 12; i++)
+        if (!strcmp(m, mon[i])) mi = i;
+    if (mi < 0 || d < 1 || d > 31 || y < 1970 || hh > 23 || mm > 59 || ss > 60) return 0;
+    /* days from civil, valid for the proleptic Gregorian calendar */
+    int yy = y - (mi < 2);
+    int era = (yy >= 0 ? yy : yy - 399) / 400;
+    int yoe = yy - era * 400;
+    int doy = (153 * (mi + (mi > 1 ? -2 : 10)) + 2) / 5 + d - 1;
+    int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    int64_t days = (int64_t)era * 146097 + doe - 719468;
+    return days * 86400 + hh * 3600 + mm * 60 + ss;
+}
+
 uint32_t paddy_backoff_next(uint32_t cur) {
     if (cur < PADDY_BACKOFF_MIN_MS) return PADDY_BACKOFF_MIN_MS;
     if (cur >= PADDY_BACKOFF_MAX_MS / 2) return PADDY_BACKOFF_MAX_MS;

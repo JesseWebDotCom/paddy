@@ -1,0 +1,25 @@
+menu "Paddy"
+
+    config PADDY_DEFAULT_SSID
+        string "Default Wi-Fi name"
+        default ""
+        help
+            Used on first boot when set, so the Tab5 skips the Wi-Fi page. Leave empty to be asked on screen.
+            Never commit a real name or password here; set them in a local sdkconfig.
+
+    config PADDY_DEFAULT_WIFI_PASS
+        string "Default Wi-Fi password"
+        default ""
+
+    config PADDY_DEFAULT_SERVER
+        string "Default Paddy server address"
+        default ""
+        help
+            For example 192.0.2.10:8080. Leave empty to find the server by mDNS or type it on screen.
+
+    config PADDY_CHIME_VOLUME
+        int "Print finished chime volume (0 to 100)"
+        default 50
+        range 0 100
+
+endmenu

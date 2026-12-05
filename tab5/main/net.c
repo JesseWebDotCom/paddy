@@ -1,0 +1,477 @@
+/* Wi-Fi, server discovery, sign-in, the live event stream and commands.
+ * One task owns the connection; a second sends login, command and sign-out requests. */
+#include <stdio.h>
+#include <string.h>
+
+#include "bsp/m5stack_tab5.h"
+#include "esp_event.h"
+#include "esp_hosted.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "mdns.h"
+#include "paddy_app.h"
+#include "paddy_ui.h"
+
+static const char *TAG = "net";
+
+enum { EV_GOT_IP = BIT0, EV_RESTART = BIT1, EV_TOKEN = BIT2, EV_SETUP = BIT3 };
+static EventGroupHandle_t ev;
+static SemaphoreHandle_t mu;
+static paddy_cfg_t C;
+static volatile bool s_live;
+static volatile bool s_cam_want;
+static volatile bool s_clock_ok;
+static volatile int64_t s_clock_off;
+static QueueHandle_t reqq;
+
+typedef struct { enum { R_LOGIN, R_CMD, R_LOGOUT } kind; char body[160]; } req_t;
+
+#define UI_LOCK() bsp_display_lock(0)
+#define UI_UNLOCK() bsp_display_unlock()
+
+static void ui_link(paddy_link_t l) { UI_LOCK(); paddy_ui_set_link(l); UI_UNLOCK(); }
+static void ui_status(const char *t) { UI_LOCK(); paddy_ui_set_wifi_status(t); UI_UNLOCK(); }
+
+int64_t net_server_now(void) {
+    if (!s_clock_ok) return 0;
+    return esp_timer_get_time() / 1000000 + s_clock_off;
+}
+
+bool net_link_live(void) { return s_live; }
+
+bool net_snapshot(paddy_addr_t *addr, char *token, size_t n) {
+    bool ok;
+    xSemaphoreTake(mu, portMAX_DELAY);
+    ok = paddy_addr_parse(C.server, addr);
+    snprintf(token, n, "%s", C.token);
+    xSemaphoreGive(mu);
+    return ok && s_live;
+}
+
+void net_camera_want(bool want) { s_cam_want = want; }
+
+/* ---------- Wi-Fi (the radio is the ESP32-C6, reached through ESP-Hosted over SDIO) ---------- */
+
+static void on_wifi(void *arg, esp_event_base_t base, int32_t id, void *data) {
+    (void)arg;
+    (void)data;
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        xEventGroupClearBits(ev, EV_GOT_IP);
+        s_live = false;
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        xEventGroupSetBits(ev, EV_GOT_IP);
+    }
+}
+
+static bool wifi_ready;
+
+static bool wifi_init_once(void) {
+    if (wifi_ready) return true;
+    bsp_feature_enable(BSP_FEATURE_WIFI, true); /* power the C6 */
+    vTaskDelay(pdMS_TO_TICKS(200));
+    if (esp_hosted_init() != 0) ESP_LOGW(TAG, "esp_hosted_init reported an error");
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+    esp_netif_create_default_wifi_sta();
+    wifi_init_config_t wc = WIFI_INIT_CONFIG_DEFAULT();
+    esp_err_t e = esp_wifi_init(&wc);
+    if (e != ESP_OK) {
+        ESP_LOGE(TAG, "esp_wifi_init failed: %s", esp_err_to_name(e));
+        return false;
+    }
+    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_wifi, NULL);
+    esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi, NULL);
+    esp_wifi_set_mode(WIFI_MODE_STA);
+    esp_wifi_start();
+    wifi_ready = true;
+    return true;
+}
+
+static bool wifi_join(const char *ssid, const char *pass) {
+    wifi_config_t wc;
+    memset(&wc, 0, sizeof wc);
+    strlcpy((char *)wc.sta.ssid, ssid, sizeof wc.sta.ssid);
+    strlcpy((char *)wc.sta.password, pass, sizeof wc.sta.password);
+    wc.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    esp_wifi_disconnect();
+    xEventGroupClearBits(ev, EV_GOT_IP);
+    esp_wifi_set_config(WIFI_IF_STA, &wc);
+    esp_wifi_connect();
+    EventBits_t b = xEventGroupWaitBits(ev, EV_GOT_IP | EV_RESTART, pdFALSE, pdFALSE, pdMS_TO_TICKS(20000));
+    return (b & EV_GOT_IP) != 0;
+}
+
+/* ---------- mDNS: find _paddy._tcp ---------- */
+
+static bool discover(char *out, size_t n) {
+    static bool inited;
+    if (!inited) {
+        if (mdns_init() != ESP_OK) return false;
+        inited = true;
+    }
+    mdns_result_t *r = NULL;
+    if (mdns_query_ptr("_paddy", "_tcp", 3000, 4, &r) != ESP_OK || !r) return false;
+    bool ok = false;
+    for (mdns_result_t *p = r; p && !ok; p = p->next) {
+        for (mdns_ip_addr_t *a = p->addr; a; a = a->next) {
+            if (a->addr.type == ESP_IPADDR_TYPE_V4) {
+                snprintf(out, n, IPSTR ":%u", IP2STR(&a->addr.u_addr.ip4), p->port);
+                ok = true;
+                break;
+            }
+        }
+    }
+    mdns_query_results_free(r);
+    return ok;
+}
+
+/* ---------- HTTP ---------- */
+
+typedef struct { char *buf; size_t cap, len; } sink_t;
+
+static esp_err_t http_evt(esp_http_client_event_t *e) {
+    if (e->event_id == HTTP_EVENT_ON_HEADER && e->header_key && !strcasecmp(e->header_key, "Date")) {
+        int64_t t = paddy_http_date(e->header_value);
+        if (t > 0) {
+            s_clock_off = t - esp_timer_get_time() / 1000000;
+            s_clock_ok = true;
+        }
+    } else if (e->event_id == HTTP_EVENT_ON_DATA && e->user_data) {
+        sink_t *s = e->user_data;
+        size_t room = s->cap - 1 - s->len;
+        size_t k = (size_t)e->data_len < room ? (size_t)e->data_len : room;
+        memcpy(s->buf + s->len, e->data, k);
+        s->len += k;
+        s->buf[s->len] = 0;
+    }
+    return ESP_OK;
+}
+
+static void bearer(char *out, size_t n) {
+    xSemaphoreTake(mu, portMAX_DELAY);
+    if (C.token[0]) snprintf(out, n, "Bearer %s", C.token);
+    else out[0] = 0;
+    xSemaphoreGive(mu);
+}
+
+static bool server_url(const char *path, char *url, size_t n) {
+    paddy_addr_t a;
+    xSemaphoreTake(mu, portMAX_DELAY);
+    bool ok = paddy_addr_parse(C.server, &a);
+    xSemaphoreGive(mu);
+    if (ok) paddy_addr_url(&a, path, url, n);
+    return ok;
+}
+
+/* One small request. Returns the HTTP status, or -1 when the server could not be reached. */
+static int http_small(esp_http_client_method_t m, const char *path, const char *body, char *resp, size_t resp_n) {
+    char url[160];
+    if (!server_url(path, url, sizeof url)) return -1;
+    sink_t sink = {resp, resp_n, 0};
+    if (resp && resp_n) resp[0] = 0;
+    esp_http_client_config_t cfg = {.url = url, .method = m, .timeout_ms = 6000, .event_handler = http_evt,
+                                    .user_data = resp ? &sink : NULL, .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return -1;
+    char auth[100];
+    bearer(auth, sizeof auth);
+    if (auth[0]) esp_http_client_set_header(c, "Authorization", auth);
+    if (m == HTTP_METHOD_POST) {
+        esp_http_client_set_header(c, "X-Paddy", "1");
+        esp_http_client_set_header(c, "Content-Type", "application/json");
+        esp_http_client_set_post_field(c, body ? body : "", body ? (int)strlen(body) : 0);
+    }
+    int status = -1;
+    if (esp_http_client_perform(c) == ESP_OK) status = esp_http_client_get_status_code(c);
+    esp_http_client_cleanup(c);
+    return status;
+}
+
+static void clear_token(void) {
+    xSemaphoreTake(mu, portMAX_DELAY);
+    C.token[0] = 0;
+    xSemaphoreGive(mu);
+    cfg_save_str("token", "");
+}
+
+/* ---------- requests from the screens ---------- */
+
+static void enqueue(int kind, const char *body) {
+    req_t r = {.kind = kind};
+    snprintf(r.body, sizeof r.body, "%s", body ? body : "");
+    xQueueSend(reqq, &r, 0);
+}
+
+void net_request_login(const char *pin) {
+    char b[140];
+    paddy_body_login(b, sizeof b, pin, "Tab5");
+    enqueue(R_LOGIN, b);
+}
+void net_request_cmd(const char *json) { enqueue(R_CMD, json); }
+void net_request_signout(void) { enqueue(R_LOGOUT, NULL); }
+
+void net_apply_setup(const char *ssid, const char *pass, const char *server) {
+    paddy_addr_t a;
+    if (server && server[0] && !paddy_addr_parse(server, &a)) {
+        UI_LOCK();
+        paddy_ui_show_setup(ssid, server, false);
+        paddy_ui_set_wifi_status("That server address does not look right. Use an address like 192.0.2.10:8080.");
+        UI_UNLOCK();
+        return;
+    }
+    xSemaphoreTake(mu, portMAX_DELAY);
+    strlcpy(C.ssid, ssid, sizeof C.ssid);
+    if (pass[0] || strcmp(ssid, C.ssid) != 0) strlcpy(C.pass, pass, sizeof C.pass);
+    strlcpy(C.server, server, sizeof C.server);
+    xSemaphoreGive(mu);
+    cfg_save_str("ssid", ssid);
+    cfg_save_str("pass", pass);
+    cfg_save_str("server", server);
+    xEventGroupSetBits(ev, EV_SETUP | EV_RESTART);
+}
+
+static void req_task(void *arg) {
+    (void)arg;
+    req_t r;
+    char resp[256];
+    for (;;) {
+        if (xQueueReceive(reqq, &r, portMAX_DELAY) != pdTRUE) continue;
+        if (r.kind == R_CMD) {
+            int s = http_small(HTTP_METHOD_POST, "/api/cmd", r.body, resp, sizeof resp);
+            if (s == 401) {
+                clear_token();
+                ui_link(PADDY_LINK_401);
+                xEventGroupSetBits(ev, EV_RESTART);
+            } else if (s != 204 && s != 200) {
+                ESP_LOGW(TAG, "command failed: %d %s", s, resp);
+            }
+        } else if (r.kind == R_LOGOUT) {
+            http_small(HTTP_METHOD_POST, "/api/logout", "", resp, sizeof resp);
+            clear_token();
+            xEventGroupSetBits(ev, EV_RESTART);
+        } else {
+            int s = http_small(HTTP_METHOD_POST, "/api/login", r.body, resp, sizeof resp);
+            const char *k = strstr(resp, "\"token\":\"");
+            if (s == 200 && k) {
+                k += 9;
+                const char *e = strchr(k, '"');
+                if (e && e - k < (int)sizeof C.token) {
+                    xSemaphoreTake(mu, portMAX_DELAY);
+                    memcpy(C.token, k, (size_t)(e - k));
+                    C.token[e - k] = 0;
+                    xSemaphoreGive(mu);
+                    cfg_save_str("token", C.token);
+                    UI_LOCK();
+                    paddy_ui_set_login_error(NULL);
+                    UI_UNLOCK();
+                    xEventGroupSetBits(ev, EV_TOKEN);
+                    continue;
+                }
+            }
+            UI_LOCK();
+            if (s < 0) paddy_ui_set_login_error("Can't reach Paddy. Check the server is running.");
+            else if (resp[0]) paddy_ui_set_login_error(resp); /* the server's own words, for example the lockout wait */
+            else paddy_ui_set_login_error("That PIN is not right.");
+            UI_UNLOCK();
+        }
+    }
+}
+
+/* ---------- the live stream ---------- */
+
+typedef struct { paddy_state_t st; bool have_prev; char prev_phase[16]; bool first; } stream_t;
+static stream_t S;
+
+static void on_event(const char *data, size_t len, void *user) {
+    (void)user;
+    static paddy_state_t st;
+    if (!paddy_state_parse(data, len, &st)) return;
+    bool finished = S.have_prev && strcmp(st.phase, "done") == 0 && strcmp(S.prev_phase, "done") != 0 &&
+                    (!strcmp(S.prev_phase, "printing") || !strcmp(S.prev_phase, "paused") || !strcmp(S.prev_phase, "prepare"));
+    snprintf(S.prev_phase, sizeof S.prev_phase, "%s", st.phase);
+    S.have_prev = true;
+    UI_LOCK();
+    if (!s_live) {
+        s_live = true;
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+    }
+    paddy_ui_set_state(&st);
+    UI_UNLOCK();
+    if (finished) chime_play();
+}
+
+/* Reads /api/events until it ends. Returns the HTTP status, or -1 on a connection problem. */
+static int stream_events(void) {
+    char url[160], auth[100];
+    if (!server_url("/api/events", url, sizeof url)) return -1;
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 10000, .event_handler = http_evt, .buffer_size = 2048,
+                                    .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return -1;
+    bearer(auth, sizeof auth);
+    if (auth[0]) esp_http_client_set_header(c, "Authorization", auth);
+    esp_http_client_set_header(c, "Accept", "text/event-stream");
+    int status = -1;
+    if (esp_http_client_open(c, 0) == ESP_OK) {
+        esp_http_client_fetch_headers(c);
+        status = esp_http_client_get_status_code(c);
+        if (status == 200) {
+            static paddy_sse_t sse;
+            static char buf[1024];
+            paddy_sse_init(&sse);
+            S.have_prev = false;
+            int64_t last = esp_timer_get_time();
+            for (;;) {
+                if (xEventGroupGetBits(ev) & EV_RESTART) break;
+                int n = esp_http_client_read(c, buf, sizeof buf);
+                if (n > 0) {
+                    last = esp_timer_get_time();
+                    paddy_sse_feed(&sse, buf, (size_t)n, on_event, NULL);
+                } else if (n == 0 && esp_http_client_is_complete_data_received(c)) {
+                    break; /* the server closed the stream */
+                } else if (n < 0 && n != -ESP_ERR_HTTP_EAGAIN) {
+                    break;
+                }
+                /* the server sends a keep-alive every 20 s; 45 s of silence means the link is dead */
+                if (esp_timer_get_time() - last > 45 * 1000000LL) break;
+            }
+        }
+    }
+    esp_http_client_cleanup(c);
+    return status;
+}
+
+/* Is this device signed in? Asks /api/session, which never needs a token. */
+static int session_authed(void) {
+    char resp[96];
+    int s = http_small(HTTP_METHOD_GET, "/api/session", NULL, resp, sizeof resp);
+    if (s != 200) return -1;
+    return strstr(resp, "\"authed\":true") != NULL;
+}
+
+/* ---------- the connection task ---------- */
+
+static void net_task(void *arg) {
+    (void)arg;
+    uint32_t backoff = 0;
+    int fails = 0;
+    for (;;) {
+        xEventGroupClearBits(ev, EV_RESTART | EV_SETUP);
+        s_live = false;
+        xSemaphoreTake(mu, portMAX_DELAY);
+        paddy_cfg_t c = C;
+        xSemaphoreGive(mu);
+
+        if (!c.ssid[0]) {
+            UI_LOCK();
+            paddy_ui_show_setup("", c.server, true);
+            UI_UNLOCK();
+            xEventGroupWaitBits(ev, EV_SETUP, pdFALSE, pdFALSE, portMAX_DELAY);
+            continue;
+        }
+        if (!wifi_init_once()) {
+            ui_status("The Wi-Fi radio did not start. Power-cycle the Tab5.");
+            ui_link(PADDY_LINK_DOWN);
+            vTaskDelay(pdMS_TO_TICKS(5000));
+            continue;
+        }
+        ui_status("Joining Wi-Fi...");
+        if (!wifi_join(c.ssid, c.pass)) {
+            if (xEventGroupGetBits(ev) & EV_RESTART) continue;
+            ui_link(PADDY_LINK_DOWN);
+            ui_status("Could not join Wi-Fi. Check the name and password.");
+            backoff = paddy_backoff_next(backoff);
+            xEventGroupWaitBits(ev, EV_RESTART, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff));
+            continue;
+        }
+        ui_status("Wi-Fi connected");
+
+        char found[64] = "";
+        bool have_found = discover(found, sizeof found);
+        if (have_found) {
+            UI_LOCK();
+            paddy_ui_set_found_server(found);
+            UI_UNLOCK();
+        }
+        if (!c.server[0]) {
+            if (!have_found) {
+                UI_LOCK();
+                paddy_ui_show_setup(c.ssid, "", true);
+                paddy_ui_set_wifi_status("Wi-Fi connected, but no Paddy server was found. Type its address.");
+                UI_UNLOCK();
+                xEventGroupWaitBits(ev, EV_SETUP, pdFALSE, pdFALSE, pdMS_TO_TICKS(15000));
+                continue;
+            }
+            xSemaphoreTake(mu, portMAX_DELAY);
+            strlcpy(C.server, found, sizeof C.server);
+            xSemaphoreGive(mu);
+            cfg_save_str("server", found);
+        }
+        {
+            char label[80];
+            xSemaphoreTake(mu, portMAX_DELAY);
+            snprintf(label, sizeof label, "%s", C.server);
+            xSemaphoreGive(mu);
+            UI_LOCK();
+            paddy_ui_set_server_label(label);
+            UI_UNLOCK();
+        }
+
+        /* sign in, then stream until something breaks */
+        for (;;) {
+            if (xEventGroupGetBits(ev) & EV_RESTART) break;
+            int authed = session_authed();
+            if (authed < 0) {
+                ui_link(PADDY_LINK_DOWN);
+                fails++;
+                backoff = paddy_backoff_next(backoff);
+                if (fails % 3 == 0 && have_found) { /* the server may have moved: switch to what mDNS sees */
+                    xSemaphoreTake(mu, portMAX_DELAY);
+                    if (strcmp(C.server, found) != 0) {
+                        strlcpy(C.server, found, sizeof C.server);
+                        cfg_save_str("server", found);
+                    }
+                    xSemaphoreGive(mu);
+                }
+                xEventGroupWaitBits(ev, EV_RESTART, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff));
+                continue;
+            }
+            if (!authed) {
+                ui_link(PADDY_LINK_401);
+                xEventGroupWaitBits(ev, EV_TOKEN | EV_RESTART, pdFALSE, pdFALSE, portMAX_DELAY);
+                xEventGroupClearBits(ev, EV_TOKEN);
+                continue;
+            }
+            fails = 0;
+            int st = stream_events();
+            s_live = false;
+            if (st == 401) {
+                clear_token();
+                ui_link(PADDY_LINK_401);
+                continue;
+            }
+            ui_link(PADDY_LINK_DOWN);
+            backoff = st == 200 ? paddy_backoff_next(0) : paddy_backoff_next(backoff);
+            if (st == 200) backoff = PADDY_BACKOFF_MIN_MS; /* it was working: retry quickly */
+            xEventGroupWaitBits(ev, EV_RESTART, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff));
+        }
+        backoff = 0;
+    }
+}
+
+void net_start(const paddy_cfg_t *cfg) {
+    C = *cfg;
+    mu = xSemaphoreCreateMutex();
+    ev = xEventGroupCreate();
+    reqq = xQueueCreate(8, sizeof(req_t));
+    xTaskCreate(req_task, "paddy_req", 6144, NULL, 5, NULL);
+    xTaskCreate(net_task, "paddy_net", 10240, NULL, 5, NULL);
+}

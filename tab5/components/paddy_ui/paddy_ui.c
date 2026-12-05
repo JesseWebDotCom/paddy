@@ -76,7 +76,7 @@ typedef struct { int a, v, k; } ab_t;
 /* live bindings: values that change every second are updated in place, no rebuild */
 enum { B_PCT, B_REMAIN, B_LAYERLINE, B_JOB_PCT, B_TILE_N, B_TILE_B, B_TILE_C, B_ARC, B_BAR, B_CELL, B_CUR_N, B_CUR_B,
        B_UNUSED };
-typedef struct { lv_obj_t *o; int kind, arg; char cache[56]; int num; } bind_t;
+typedef struct { lv_obj_t *o; int kind, arg; char cache[128]; int num; } bind_t;
 
 static struct {
     paddy_ui_cbs_t cb;
@@ -303,7 +303,7 @@ static void refresh_live(void) {
             b->num = pct;
             continue;
         }
-        char t[56];
+        char t[128];
         live_text(b, t, sizeof t);
         if (strcmp(t, b->cache) != 0) {
             snprintf(b->cache, sizeof b->cache, "%s", t);
@@ -876,7 +876,7 @@ static void build_sheet(void) {
     lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *card_ = box(l, 160, 150, 960, 420, P.card, 32);
     const char *t, *b;
-    char buf[160];
+    char buf[240];
     if (G.sheet == SH_STOP) {
         t = "Stop this print?";
         snprintf(buf, sizeof buf, "%s will stop at layer %d. This cannot be undone. Hold Stop to confirm.", G.st.job[0] ? G.st.job : "The print", G.st.layer);

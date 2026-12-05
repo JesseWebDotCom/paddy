@@ -106,6 +106,12 @@ bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now_
 /* "just now", "5 min ago", "3 h ago", "2 days ago". */
 void paddy_ago(char *out, size_t n, int64_t then_unix, int64_t now_unix);
 
+/* ---------- the server's clock ---------- */
+
+/* Parse an HTTP Date header ("Thu, 04 Dec 2026 20:33:28 GMT") to unix seconds. 0 if it does not parse.
+ * The Tab5 uses it to learn the server's clock, so "last seen N min ago" needs no internet time. */
+int64_t paddy_http_date(const char *s);
+
 /* ---------- reconnect backoff ---------- */
 
 #define PADDY_BACKOFF_MIN_MS 1000u

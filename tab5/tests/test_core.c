@@ -167,6 +167,15 @@ static void test_backoff(void) {
     for (int i = 0; i < 7; i++) { b = paddy_backoff_next(b); CHECK(b == want[i]); }
 }
 
+static void test_date(void) {
+    CHECK(paddy_http_date("Tue, 14 Nov 2023 22:13:20 GMT") == 1700000000);
+    CHECK(paddy_http_date("Sat, 29 Feb 2020 12:00:00 GMT") == 1582977600);
+    CHECK(paddy_http_date("Tue, 19 Jan 2038 03:14:08 GMT") == 2147483648LL);
+    CHECK(paddy_http_date("garbage") == 0);
+    CHECK(paddy_http_date("Mon, 40 Jan 2020 00:00:00 GMT") == 0);
+    CHECK(paddy_http_date("Mon, 01 Foo 2020 00:00:00 GMT") == 0);
+}
+
 static void test_addr(void) {
     paddy_addr_t a;
     char url[96];
@@ -251,6 +260,7 @@ int main(void) {
     test_view();
     test_offline();
     test_backoff();
+    test_date();
     test_addr();
     test_bodies();
     test_mjpeg();
