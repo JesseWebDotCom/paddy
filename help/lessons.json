@@ -1,7 +1,270 @@
 {
  "about": "The one definition of Paddy's guided help. The web app (web/lessons.js) and the Tab5 (tab5/components/paddy_ui/paddy_lessons.h) are generated from this file by tools/genhelp.py. Scenes are drawn on a 320 by 200 canvas.",
- "limits": {"title": 28, "text": 120, "cards": 8, "minCards": 3},
+ "limits": {"title": 28, "text": 120, "cards": 8, "minCards": 1},
  "context": {"idle": "start", "heating": "printing", "printing": "printing", "paused": "printing", "done": "finished", "failed": "problems", "lowfil": "problems", "runout": "problems", "camera": "printing", "details": "printing", "filaments": "filament", "controls": "screens:3", "settings": "screens:5", "library": "start", "filedetail": "start", "pair": "pairing", "pin": "pairing", "login": "pairing", "devices": "pairing", "sounds": "signals:4", "default": "screens"},
+ "guide": {
+  "what": "Ready means the printer is on, connected and waiting for you.",
+  "ready": [
+   {
+    "if": [
+     "online=0"
+    ],
+    "say": "The printer is not connected right now.",
+    "button": "What to check",
+    "fix": "fix-offline"
+   },
+   {
+    "if": [
+     "doorcap=1",
+     "door=1"
+    ],
+    "say": "The door is open. Close it before you print.",
+    "button": "How to close it",
+    "fix": "fix-door"
+   },
+   {
+    "if": [
+     "filament=0"
+    ],
+    "say": "No filament is loaded. The printer needs it to print.",
+    "button": "Load filament",
+    "go": "filaments",
+    "fix": "fix-filament"
+   },
+   {
+    "if": [
+     "library=0"
+    ],
+    "say": "Start a print from Bambu Studio, Orca or the Paddy web app.",
+    "button": "How to start a print",
+    "fix": "fix-slicer"
+   },
+   {
+    "if": [
+     "files=0"
+    ],
+    "say": "Nothing to print yet. Add a file first.",
+    "button": "Add a file to print",
+    "go": "library",
+    "fix": "fix-nofiles"
+   },
+   {
+    "if": [],
+    "say": "Pick a model from your library to print.",
+    "button": "Pick something to print",
+    "go": "library"
+   }
+  ],
+  "checks": [
+   {
+    "id": "conn",
+    "name": "Printer",
+    "hide": [],
+    "bad": [
+     "online=0"
+    ],
+    "ok": "Connected",
+    "no": "Not connected",
+    "fix": "fix-offline"
+   },
+   {
+    "id": "fil",
+    "name": "Filament",
+    "hide": [
+     "filament=?"
+    ],
+    "bad": [
+     "filament=0"
+    ],
+    "ok": "{filament}",
+    "no": "None loaded",
+    "fix": "fix-filament",
+    "go": "filaments"
+   },
+   {
+    "id": "door",
+    "name": "Door",
+    "hide": [
+     "doorcap=0"
+    ],
+    "bad": [
+     "door=1"
+    ],
+    "ok": "Closed",
+    "no": "Open",
+    "fix": "fix-door"
+   },
+   {
+    "id": "notes",
+    "name": "Notices",
+    "hide": [],
+    "bad": [
+     "notices>0"
+    ],
+    "ok": "None",
+    "no": "{notices} waiting",
+    "fix": "fix-notices",
+    "go": "notices"
+   }
+  ],
+  "steps": [
+   {
+    "id": "pick",
+    "label": "Pick"
+   },
+   {
+    "id": "check",
+    "label": "Check"
+   },
+   {
+    "id": "start",
+    "label": "Start"
+   },
+   {
+    "id": "watch",
+    "label": "Watch"
+   },
+   {
+    "id": "done",
+    "label": "Done"
+   },
+   {
+    "id": "remove",
+    "label": "Remove"
+   },
+   {
+    "id": "clear",
+    "label": "Clear"
+   }
+  ],
+  "flow": [
+   {
+    "step": "clear",
+    "if": [
+     "sheet=plate"
+    ],
+    "do": "Look inside. Is the plate empty?",
+    "why": "A part left on it can crash the next print."
+   },
+   {
+    "step": "remove",
+    "if": [
+     "mode=failed"
+    ],
+    "do": "Wait until it is cool. Then take out the mess.",
+    "why": "A hot plate can burn you."
+   },
+   {
+    "step": "remove",
+    "if": [
+     "mode=done",
+     "cool=1"
+    ],
+    "do": "Bend the plate. The part pops off.",
+    "why": "The plastic is cool and hard now."
+   },
+   {
+    "step": "done",
+    "if": [
+     "mode=done"
+    ],
+    "do": "Wait for the plate to cool.",
+    "why": "A hot plate can burn you and bend the part."
+   },
+   {
+    "step": "watch",
+    "if": [
+     "mode=printing",
+     "layer<4"
+    ],
+    "do": "Watch the first layer. Lines should be flat.",
+    "why": "If it sticks badly, the whole print fails."
+   },
+   {
+    "step": "start",
+    "if": [
+     "mode=heating"
+    ],
+    "do": "The printer is warming up. This takes a few minutes.",
+    "why": "Hot plastic sticks better."
+   },
+   {
+    "step": "check",
+    "if": [
+     "screen=filedetail"
+    ],
+    "do": "Plate empty and clean? Right filament? Press Start.",
+    "why": "A dirty plate is the top cause of failed prints."
+   },
+   {
+    "step": "pick",
+    "if": [
+     "screen=library"
+    ],
+    "do": "Tap a picture to choose what to print.",
+    "why": "The printer needs a file to know what to make."
+   }
+  ],
+  "stuck": [
+   {
+    "if": [
+     "online=0"
+    ],
+    "text": "The printer is not answering. Check that it is on.",
+    "lesson": "fix-offline",
+    "card": 0
+   },
+   {
+    "if": [
+     "mode=runout"
+    ],
+    "text": "Put in a new spool, then tap Resume.",
+    "lesson": "problems",
+    "card": 1
+   },
+   {
+    "if": [
+     "mode=lowfil"
+    ],
+    "text": "This spool is nearly empty. Change it soon or the print will pause.",
+    "lesson": "filament",
+    "card": 0
+   },
+   {
+    "if": [
+     "mode=failed"
+    ],
+    "text": "Once it is cool, take out the mess. Then try again.",
+    "lesson": "problems",
+    "card": 3
+   }
+  ],
+  "tips": [
+   {
+    "id": "walkaway",
+    "if": [
+     "mode=printing",
+     "layer>3"
+    ],
+    "text": "You can walk away. A tone and your phone say when it is done.",
+    "lesson": "printing",
+    "card": 4,
+    "retire": "finished"
+   },
+   {
+    "id": "colors",
+    "if": [
+     "mode=idle",
+     "screen=home",
+     "online=1"
+    ],
+    "text": "Green is fine, blue is busy, orange look soon, red needs you.",
+    "lesson": "signals",
+    "card": 0,
+    "retire": "finished"
+   }
+  ]
+ },
  "lessons": [
   {"id": "meet", "title": "Meet your printer", "blurb": "What the parts are called", "cards": [
    {"title": "A 3D printer", "text": "It builds small objects out of melted plastic. It lays the plastic down in thin layers, like stacking paper.", "scene": "layers"},
@@ -75,6 +338,29 @@
    {"title": "Controls", "text": "Controls changes how hot, how fast and how loud the fans are. Leave them alone unless you know why.", "scene": "controlsS"},
    {"title": "Filaments", "text": "Filaments shows each spool: its color, type and how much is left.", "scene": "filS"},
    {"title": "Settings", "text": "Settings holds the other screens, such as History and Sounds. Help is here too.", "scene": "settingsS"}
+  ]},
+  {"id": "fix-offline", "title": "Printer not connected", "blurb": "What to check first", "cards": [
+   {"title": "Is the printer on?", "text": "Look at the printer. Its screen should be lit. If it is dark, turn it on and wait one minute.", "scene": "offline"},
+   {"title": "Same Wi-Fi", "text": "The printer and this screen must use the same Wi-Fi. When they do, the link comes back by itself.", "scene": "wifi"}
+  ]},
+  {"id": "fix-filament", "title": "Load filament", "blurb": "The printer needs plastic", "cards": [
+   {"title": "No filament loaded", "text": "The printer has no plastic to melt. Open Filaments and choose an empty slot.", "scene": "unload"},
+   {"title": "Put a spool in", "text": "Pull a little tail out of the spool. Push it in until the printer pulls it in.", "scene": "feed"}
+  ]},
+  {"id": "fix-door", "title": "Close the door", "blurb": "The printer waits for it", "cards": [
+   {"title": "The door is open", "text": "The printer will not start with the door open. Close it all the way.", "scene": "doorwarn"}
+  ]},
+  {"id": "fix-notices", "title": "A notice is waiting", "blurb": "The printer has news", "cards": [
+   {"title": "Read the notice", "text": "The printer wants your attention. Open the notice. It says what to do.", "scene": "alert"}
+  ]},
+  {"id": "fix-slicer", "title": "Start a print", "blurb": "From your computer or phone", "cards": [
+   {"title": "Send it from your computer", "text": "In Bambu Studio or Orca, slice a model and send it to the printer. This screen shows it start.", "scene": "slicer"},
+   {"title": "Or use the web app", "text": "Open Paddy on a phone or computer. Tap Print, pick a model and press Start.", "scene": "upload"}
+  ]},
+  {"id": "fix-nofiles", "title": "Add something to print", "blurb": "Three ways to get a file", "cards": [
+   {"title": "Upload in Paddy", "text": "On the web app, tap Print, then Upload. Choose a file that ends in .gcode.3mf.", "scene": "upload"},
+   {"title": "Send from Bambu Studio", "text": "In Bambu Studio or Orca, slice the model, then send it to the printer. It shows under On the printer.", "scene": "send"},
+   {"title": "Copy to the SD card", "text": "Save the file on the printer's SD card. The printer lists it under On the printer.", "scene": "sd"}
   ]}
  ],
  "scenes": {
@@ -567,6 +853,66 @@
    {"k":"r","x":198,"y":78,"w":18,"h":12,"c":"dim","rx":3},
    {"k":"c","x":160,"y":84,"r":8,"c":"card","a":{"t":"scale","to":130,"ms":900,"d":0,"loop":1}},
    {"k":"t","x":160,"y":160,"s":"Settings and Help live here","c":"dim","fs":14}
+  ],
+  "offline": [
+   {"k":"r","x":90,"y":30,"w":140,"h":140,"c":"body","rx":10},
+   {"k":"r","x":102,"y":42,"w":116,"h":96,"c":"glass","rx":6},
+   {"k":"r","x":108,"y":118,"w":104,"h":6,"c":"steel","rx":2},
+   {"k":"r","x":102,"y":64,"w":116,"h":4,"c":"rail","rx":2},
+   {"k":"r","x":90,"y":144,"w":140,"h":26,"c":"body2","rx":8},
+   {"k":"r","x":142,"y":150,"w":36,"h":14,"c":"acc","rx":3},
+   {"k":"c","x":262,"y":50,"r":22,"c":"err"},
+   {"k":"t","x":262,"y":36,"s":"X","c":"white","fs":24},
+   {"k":"r","x":60,"y":176,"w":200,"h":6,"c":"dim","rx":3,"o":40},
+   {"k":"t","x":160,"y":150,"s":"No link to the printer","c":"err","fs":15}
+  ],
+  "wifi": [
+   {"k":"r","x":60,"y":120,"w":200,"h":10,"c":"dim","rx":3,"o":40},
+   {"k":"c","x":160,"y":120,"r":6,"c":"acc"},
+   {"k":"c","x":160,"y":120,"r":30,"c":"acc","o":20,"a":{"t":"scale","to":150,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":120,"r":56,"c":"acc","o":10,"a":{"t":"scale","to":130,"ms":1200,"d":0,"loop":1}},
+   {"k":"r","x":110,"y":40,"w":100,"h":50,"c":"body","rx":10},
+   {"k":"t","x":160,"y":50,"s":"Same Wi-Fi","c":"white","fs":16},
+   {"k":"t","x":160,"y":150,"s":"Printer and this screen","c":"text","fs":15}
+  ],
+  "upload": [
+   {"k":"r","x":70,"y":90,"w":180,"h":70,"c":"card2","rx":12},
+   {"k":"r","x":110,"y":70,"w":100,"h":20,"c":"card2","rx":6},
+   {"k":"r","x":144,"y":20,"w":32,"h":44,"c":"acc","rx":6,"a":{"t":"move","dx":0,"dy":34,"ms":1100,"d":0,"loop":1}},
+   {"k":"r","x":120,"y":62,"w":80,"h":10,"c":"acc","rx":4,"a":{"t":"move","dx":0,"dy":34,"ms":1100,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":166,"s":"Upload in Paddy","c":"text","fs":16}
+  ],
+  "send": [
+   {"k":"r","x":20,"y":70,"w":90,"h":60,"c":"body","rx":8},
+   {"k":"r","x":28,"y":78,"w":74,"h":44,"c":"glass","rx":4},
+   {"k":"t","x":65,"y":86,"s":"Studio","c":"white","fs":14},
+   {"k":"r","x":210,"y":70,"w":90,"h":60,"c":"body","rx":8},
+   {"k":"r","x":218,"y":78,"w":74,"h":44,"c":"glass","rx":4},
+   {"k":"c","x":120,"y":100,"r":6,"c":"acc","a":{"t":"move","dx":70,"dy":0,"ms":1200,"d":0,"loop":1}},
+   {"k":"c","x":120,"y":100,"r":6,"c":"acc","a":{"t":"move","dx":70,"dy":0,"ms":1200,"d":400,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"Send from Bambu Studio or Orca","c":"text","fs":14}
+  ],
+  "sd": [
+   {"k":"r","x":120,"y":30,"w":80,"h":100,"c":"body","rx":8},
+   {"k":"r","x":130,"y":38,"w":60,"h":28,"c":"acc","rx":4},
+   {"k":"r","x":140,"y":100,"w":40,"h":26,"c":"steel","rx":4,"a":{"t":"move","dx":0,"dy":-22,"ms":1100,"d":0,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"Copy to the SD card","c":"text","fs":16}
+  ],
+  "slicer": [
+   {"k":"r","x":30,"y":60,"w":110,"h":80,"c":"body","rx":10},
+   {"k":"r","x":38,"y":68,"w":94,"h":56,"c":"glass","rx":4},
+   {"k":"t","x":85,"y":76,"s":"Studio","c":"white","fs":14},
+   {"k":"r","x":190,"y":70,"w":100,"h":60,"c":"body","rx":10},
+   {"k":"r","x":198,"y":78,"w":84,"h":40,"c":"glass","rx":4},
+   {"k":"c","x":155,"y":100,"r":6,"c":"acc","a":{"t":"move","dx":26,"dy":0,"ms":1100,"d":0,"loop":1}},
+   {"k":"c","x":155,"y":100,"r":6,"c":"acc","a":{"t":"move","dx":26,"dy":0,"ms":1100,"d":400,"loop":1}},
+   {"k":"t","x":160,"y":150,"s":"Slice it and send it","c":"text","fs":15}
+  ],
+  "tipcheck": [
+   {"k":"c","x":160,"y":80,"r":50,"c":"acc","o":25,"a":{"t":"scale","to":120,"ms":900,"d":0,"loop":1}},
+   {"k":"c","x":160,"y":80,"r":34,"c":"acc"},
+   {"k":"t","x":160,"y":62,"s":"i","c":"white","fs":40},
+   {"k":"t","x":160,"y":150,"s":"A tip appears when it helps","c":"dim","fs":15}
   ]
  }
 }

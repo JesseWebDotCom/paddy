@@ -504,6 +504,66 @@ static const help_el_t HS_settingsS[] = {
     {1, HC_CARD, 100, 0, 3, 1, 160, 84, 8, 0, 130, 0, 900, 0, 0},
     {2, HC_DIM, 100, 0, 0, 0, 160, 160, 0, 14, 0, 0, 0, 0, "Settings and Help live here"},
 };
+static const help_el_t HS_offline[] = {
+    {0, HC_BODY, 100, 10, 0, 0, 90, 30, 140, 140, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 6, 0, 0, 102, 42, 116, 96, 0, 0, 0, 0, 0},
+    {0, HC_STEEL, 100, 2, 0, 0, 108, 118, 104, 6, 0, 0, 0, 0, 0},
+    {0, HC_RAIL, 100, 2, 0, 0, 102, 64, 116, 4, 0, 0, 0, 0, 0},
+    {0, HC_BODY2, 100, 8, 0, 0, 90, 144, 140, 26, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 3, 0, 0, 142, 150, 36, 14, 0, 0, 0, 0, 0},
+    {1, HC_ERR, 100, 0, 0, 0, 262, 50, 22, 0, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 262, 36, 0, 24, 0, 0, 0, 0, "X"},
+    {0, HC_DIM, 40, 3, 0, 0, 60, 176, 200, 6, 0, 0, 0, 0, 0},
+    {2, HC_ERR, 100, 0, 0, 0, 160, 150, 0, 15, 0, 0, 0, 0, "No link to the printer"},
+};
+static const help_el_t HS_wifi[] = {
+    {0, HC_DIM, 40, 3, 0, 0, 60, 120, 200, 10, 0, 0, 0, 0, 0},
+    {1, HC_ACC, 100, 0, 0, 0, 160, 120, 6, 0, 0, 0, 0, 0, 0},
+    {1, HC_ACC, 20, 0, 3, 1, 160, 120, 30, 0, 150, 0, 900, 0, 0},
+    {1, HC_ACC, 10, 0, 3, 1, 160, 120, 56, 0, 130, 0, 1200, 0, 0},
+    {0, HC_BODY, 100, 10, 0, 0, 110, 40, 100, 50, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 160, 50, 0, 16, 0, 0, 0, 0, "Same Wi-Fi"},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 15, 0, 0, 0, 0, "Printer and this screen"},
+};
+static const help_el_t HS_upload[] = {
+    {0, HC_CARD2, 100, 12, 0, 0, 70, 90, 180, 70, 0, 0, 0, 0, 0},
+    {0, HC_CARD2, 100, 6, 0, 0, 110, 70, 100, 20, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 6, 1, 1, 144, 20, 32, 44, 0, 34, 1100, 0, 0},
+    {0, HC_ACC, 100, 4, 1, 1, 120, 62, 80, 10, 0, 34, 1100, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 166, 0, 16, 0, 0, 0, 0, "Upload in Paddy"},
+};
+static const help_el_t HS_send[] = {
+    {0, HC_BODY, 100, 8, 0, 0, 20, 70, 90, 60, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 4, 0, 0, 28, 78, 74, 44, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 65, 86, 0, 14, 0, 0, 0, 0, "Studio"},
+    {0, HC_BODY, 100, 8, 0, 0, 210, 70, 90, 60, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 4, 0, 0, 218, 78, 74, 44, 0, 0, 0, 0, 0},
+    {1, HC_ACC, 100, 0, 1, 1, 120, 100, 6, 0, 70, 0, 1200, 0, 0},
+    {1, HC_ACC, 100, 0, 1, 1, 120, 100, 6, 0, 70, 0, 1200, 400, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 14, 0, 0, 0, 0, "Send from Bambu Studio or Orca"},
+};
+static const help_el_t HS_sd[] = {
+    {0, HC_BODY, 100, 8, 0, 0, 120, 30, 80, 100, 0, 0, 0, 0, 0},
+    {0, HC_ACC, 100, 4, 0, 0, 130, 38, 60, 28, 0, 0, 0, 0, 0},
+    {0, HC_STEEL, 100, 4, 1, 1, 140, 100, 40, 26, 0, -22, 1100, 0, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 16, 0, 0, 0, 0, "Copy to the SD card"},
+};
+static const help_el_t HS_slicer[] = {
+    {0, HC_BODY, 100, 10, 0, 0, 30, 60, 110, 80, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 4, 0, 0, 38, 68, 94, 56, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 85, 76, 0, 14, 0, 0, 0, 0, "Studio"},
+    {0, HC_BODY, 100, 10, 0, 0, 190, 70, 100, 60, 0, 0, 0, 0, 0},
+    {0, HC_GLASS, 100, 4, 0, 0, 198, 78, 84, 40, 0, 0, 0, 0, 0},
+    {1, HC_ACC, 100, 0, 1, 1, 155, 100, 6, 0, 26, 0, 1100, 0, 0},
+    {1, HC_ACC, 100, 0, 1, 1, 155, 100, 6, 0, 26, 0, 1100, 400, 0},
+    {2, HC_TEXT, 100, 0, 0, 0, 160, 150, 0, 15, 0, 0, 0, 0, "Slice it and send it"},
+};
+static const help_el_t HS_tipcheck[] = {
+    {1, HC_ACC, 25, 0, 3, 1, 160, 80, 50, 0, 120, 0, 900, 0, 0},
+    {1, HC_ACC, 100, 0, 0, 0, 160, 80, 34, 0, 0, 0, 0, 0, 0},
+    {2, HC_WHITE, 100, 0, 0, 0, 160, 62, 0, 40, 0, 0, 0, 0, "i"},
+    {2, HC_DIM, 100, 0, 0, 0, 160, 150, 0, 15, 0, 0, 0, 0, "A tip appears when it helps"},
+};
 
 static const help_scene_t HELP_SCENES[] = {
     {"layers", HS_layers, (int)(sizeof HS_layers / sizeof HS_layers[0])},
@@ -559,6 +619,13 @@ static const help_scene_t HELP_SCENES[] = {
     {"controlsS", HS_controlsS, (int)(sizeof HS_controlsS / sizeof HS_controlsS[0])},
     {"filS", HS_filS, (int)(sizeof HS_filS / sizeof HS_filS[0])},
     {"settingsS", HS_settingsS, (int)(sizeof HS_settingsS / sizeof HS_settingsS[0])},
+    {"offline", HS_offline, (int)(sizeof HS_offline / sizeof HS_offline[0])},
+    {"wifi", HS_wifi, (int)(sizeof HS_wifi / sizeof HS_wifi[0])},
+    {"upload", HS_upload, (int)(sizeof HS_upload / sizeof HS_upload[0])},
+    {"send", HS_send, (int)(sizeof HS_send / sizeof HS_send[0])},
+    {"sd", HS_sd, (int)(sizeof HS_sd / sizeof HS_sd[0])},
+    {"slicer", HS_slicer, (int)(sizeof HS_slicer / sizeof HS_slicer[0])},
+    {"tipcheck", HS_tipcheck, (int)(sizeof HS_tipcheck / sizeof HS_tipcheck[0])},
 };
 #define HELP_SCENE_N ((int)(sizeof HELP_SCENES / sizeof HELP_SCENES[0]))
 
@@ -635,6 +702,29 @@ static const help_card_t HL_screens[] = {
     {"Filaments", "Filaments shows each spool: its color, type and how much is left.", 51},
     {"Settings", "Settings holds the other screens, such as History and Sounds. Help is here too.", 52},
 };
+static const help_card_t HL_fix_offline[] = {
+    {"Is the printer on?", "Look at the printer. Its screen should be lit. If it is dark, turn it on and wait one minute.", 53},
+    {"Same Wi-Fi", "The printer and this screen must use the same Wi-Fi. When they do, the link comes back by itself.", 54},
+};
+static const help_card_t HL_fix_filament[] = {
+    {"No filament loaded", "The printer has no plastic to melt. Open Filaments and choose an empty slot.", 31},
+    {"Put a spool in", "Pull a little tail out of the spool. Push it in until the printer pulls it in.", 33},
+};
+static const help_card_t HL_fix_door[] = {
+    {"The door is open", "The printer will not start with the door open. Close it all the way.", 29},
+};
+static const help_card_t HL_fix_notices[] = {
+    {"Read the notice", "The printer wants your attention. Open the notice. It says what to do.", 24},
+};
+static const help_card_t HL_fix_slicer[] = {
+    {"Send it from your computer", "In Bambu Studio or Orca, slice a model and send it to the printer. This screen shows it start.", 58},
+    {"Or use the web app", "Open Paddy on a phone or computer. Tap Print, pick a model and press Start.", 55},
+};
+static const help_card_t HL_fix_nofiles[] = {
+    {"Upload in Paddy", "On the web app, tap Print, then Upload. Choose a file that ends in .gcode.3mf.", 55},
+    {"Send from Bambu Studio", "In Bambu Studio or Orca, slice the model, then send it to the printer. It shows under On the printer.", 56},
+    {"Copy to the SD card", "Save the file on the printer's SD card. The printer lists it under On the printer.", 57},
+};
 
 static const help_lesson_t HELP_LESSONS[] = {
     {"meet", "Meet your printer", "What the parts are called", HL_meet, (int)(sizeof HL_meet / sizeof HL_meet[0])},
@@ -647,6 +737,12 @@ static const help_lesson_t HELP_LESSONS[] = {
     {"safety", "Stay safe", "Hot parts, moving parts, fresh air", HL_safety, (int)(sizeof HL_safety / sizeof HL_safety[0])},
     {"signals", "Colors and tones", "What the colors and sounds mean", HL_signals, (int)(sizeof HL_signals / sizeof HL_signals[0])},
     {"screens", "What the screens mean", "A tour of every screen", HL_screens, (int)(sizeof HL_screens / sizeof HL_screens[0])},
+    {"fix-offline", "Printer not connected", "What to check first", HL_fix_offline, (int)(sizeof HL_fix_offline / sizeof HL_fix_offline[0])},
+    {"fix-filament", "Load filament", "The printer needs plastic", HL_fix_filament, (int)(sizeof HL_fix_filament / sizeof HL_fix_filament[0])},
+    {"fix-door", "Close the door", "The printer waits for it", HL_fix_door, (int)(sizeof HL_fix_door / sizeof HL_fix_door[0])},
+    {"fix-notices", "A notice is waiting", "The printer has news", HL_fix_notices, (int)(sizeof HL_fix_notices / sizeof HL_fix_notices[0])},
+    {"fix-slicer", "Start a print", "From your computer or phone", HL_fix_slicer, (int)(sizeof HL_fix_slicer / sizeof HL_fix_slicer[0])},
+    {"fix-nofiles", "Add something to print", "Three ways to get a file", HL_fix_nofiles, (int)(sizeof HL_fix_nofiles / sizeof HL_fix_nofiles[0])},
 };
 #define HELP_LESSON_N ((int)(sizeof HELP_LESSONS / sizeof HELP_LESSONS[0]))
 
