@@ -113,3 +113,15 @@ func TestNameDefaultsToModel(t *testing.T) {
 		t.Fatal("custom name")
 	}
 }
+
+func TestCapsFollowModel(t *testing.T) {
+	st := NewStore("P1S")
+	st.SetModel(Models["P1S"])
+	if c := st.Snapshot().Caps; c.Chamber || c.Lights != 1 || !c.Tested {
+		t.Fatalf("P1S caps: %+v", c)
+	}
+	st.SetModel(Models["X1C"])
+	if c := st.Snapshot().Caps; !c.Chamber || !c.Door {
+		t.Fatalf("X1C caps: %+v", c)
+	}
+}

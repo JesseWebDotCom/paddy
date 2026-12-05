@@ -99,3 +99,21 @@ Known gaps against `web/app.js`:
 - The home camera preview is scaled in software and the display rotation is done in software, so both
   need measuring. If they are slow, scale with the P4 PPA engine.
 - Only P4 silicon older than rev 3.0 is built for (the Tab5 sold in 2025 is v1.x). Newer revisions need a second build.
+
+## Sounds (required, shared with the web app)
+
+Same four tones as the web app, so every screen sounds alike. Synthesize them;
+no audio files. Notes are sine waves at these frequencies, with a 10 ms fade in
+and a fast fade out.
+
+| Tone | When | Notes (Hz, start ms, length ms) |
+|---|---|---|
+| Success | A print finishes. Wi-Fi or server comes back after an outage. | 659 at 0 for 160, then 880 at 140 for 300 |
+| Warning | Low filament. Printer goes offline. Stop was held. | 587 at 0 for 140, then 587 at 220 for 140 |
+| Error | Filament runout. Print failed. A command was refused. Wrong PIN. | 330 at 0 for 220, then 247 at 200 for 400 |
+| Tap | Any button press, only when the setting is All taps | 1200 for 40 at low volume |
+
+Setting (Settings, Display): Off, Alerts (default), All taps. Alerts means
+Success, Warning and Error. The finished chime in `main/chime.c` is the
+Success tone today. Warning, Error and Tap are not built yet. Keep tones short:
+play the tone on its own task so a tap never blocks the screen.

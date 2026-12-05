@@ -60,6 +60,7 @@ func main() {
 	web, _ := fs.Sub(webFS, "web")
 	store := bambu.NewStore(m.Name)
 	store.SetName(*name)
+	store.SetModel(m)
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 

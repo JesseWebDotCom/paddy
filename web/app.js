@@ -39,7 +39,7 @@ const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[];
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
 let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','1')==='1',anim:store('anim','1')==='1',light:false,
- nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',fw:'',wifi:'',err:'',cam:true};
+ nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),prev:null,fw:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
 const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode);
@@ -49,7 +49,7 @@ const eta=()=>S.remain?'Done at '+new Date(Date.now()+S.remain*60000).toLocaleTi
 
 function sync(d){
  S.srv=true;S.problem=d.problem||'';S.lastSeen=(d.lastSeen||0)*1000;S.conn=d.online?'ok':'offline';
- S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';
+ S.caps=d.caps||{chamber:true};S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';
  let m={printing:'printing',prepare:'heating',paused:'paused',done:'done'}[d.phase]||'idle';
  AMS=(d.trays||[]).map(t=>({t:t.type||'Empty',n:'',c:t.color||'#555',r:t.remain,low:t.remain>=0&&t.remain<=12,act:t.active}));
  const low=AMS.findIndex(a=>a.act&&a.low);
@@ -57,7 +57,7 @@ function sync(d){
  if(m==='printing'&&low>=0&&!S.dismissed){m='lowfil';S.sel=low}
  if(m!=='printing'&&m!=='lowfil')S.dismissed=false;
  if(m==='runout'){const i=AMS.findIndex(a=>a.act);if(i>=0)S.sel=i}
- S.mode=m;S.light=d.light;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
+ cue(d,m);S.mode=m;S.light=d.light;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
  S.chamber=R(d.chamber.now);S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  const bedOk=S.bed[1]>0&&S.bed[0]>=S.bed[1]-3,nzOk=S.nozzle[1]>0&&S.nozzle[0]>=S.nozzle[1]-3;
@@ -67,10 +67,28 @@ function sync(d){
 }
 let toastT;
 function toast(t){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';$('#wrap').appendChild(e)}e.textContent=t;e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>e.style.opacity=0,4000)}
+/* ---------- tones (Web Audio, no files) ---------- */
+let AC=null;
+function audio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}return AC}
+const TONES={success:[[659,0,.16],[880,.14,.3]],warn:[[587,0,.14],[587,.22,.14]],error:[[330,0,.22],[247,.2,.4]],tap:[[1200,0,.04,.06]]};
+function play(n){
+ if(S.sound==='off'||(n==='tap'&&S.sound!=='all'))return;
+ const c=audio();if(!c||c.state!=='running')return;
+ const t0=c.currentTime+.02;
+ TONES[n].forEach(([f,st,d,g=.18])=>{const o=c.createOscillator(),v=c.createGain();o.type='sine';o.frequency.value=f;v.gain.setValueAtTime(0,t0+st);v.gain.linearRampToValueAtTime(g,t0+st+.01);v.gain.exponentialRampToValueAtTime(.0001,t0+st+d);o.connect(v);v.connect(c.destination);o.start(t0+st);o.stop(t0+st+d+.05)});
+}
+function cue(d,m){ // choose a tone when the printer's state changes
+ const p=S.prev;S.prev={mode:m,conn:d.online,phase:d.phase};if(!p)return;
+ if(m==='done'&&p.mode!=='done')play('success');
+ else if(m==='runout'&&p.mode!=='runout')play('error');
+ else if(d.phase==='failed'&&p.phase!=='failed')play('error');
+ else if(m==='lowfil'&&p.mode!=='lowfil')play('warn');
+ else if(p.conn&&!d.online)play('warn');
+}
 const H={'X-Paddy':'1','Content-Type':'application/json'};
-async function cmd(o){try{const r=await fetch('/api/cmd',{method:'POST',headers:H,body:JSON.stringify(o)});if(r.status===401){S.authed=false;render();return}if(!r.ok)toast((await r.text()).trim())}catch(e){toast("Can't reach Paddy. Check the server is running.")}}
+async function cmd(o){try{const r=await fetch('/api/cmd',{method:'POST',headers:H,body:JSON.stringify(o)});if(r.status===401){S.authed=false;render();return}if(!r.ok){play('error');toast((await r.text()).trim())}}catch(e){play('error');toast("Can't reach Paddy. Check the server is running.")}}
 const deviceName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows PC':/Linux/.test(u)?'Linux':'Screen'};
-async function login(){try{const r=await fetch('/api/login',{method:'POST',headers:H,body:JSON.stringify({pin:S.pin,name:deviceName()})});if(r.ok){S.authed=true;S.cam=true;S.pin='';S.pinErr='';start()}else{S.pinErr=(await r.text()).trim();S.pin=''}}catch(e){S.pinErr="Can't reach Paddy. Check the server is running."}render()}
+async function login(){try{const r=await fetch('/api/login',{method:'POST',headers:H,body:JSON.stringify({pin:S.pin,name:deviceName()})});if(r.ok){S.authed=true;S.cam=true;S.pin='';S.pinErr='';start()}else{S.pinErr=(await r.text()).trim();S.pin='';play('error')}}catch(e){S.pinErr="Can't reach Paddy. Check the server is running."}render()}
 async function loadDevs(){try{const r=await fetch('/api/devices');if(r.ok){S.devs=await r.json();render()}}catch(e){}}
 
 /* ---------- parts ---------- */
@@ -79,7 +97,7 @@ const homeTop=()=>topbar(`<button class="ibtn ${S.light?'sel':''}" data-act="lig
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
 const tileB=(i,l,v)=>`<button class="tile" data-act="go" data-v="controls"><span class="dim">${ic(i,48)}</span><div><span class="lbl">${l}</span><b>${v}°</b></div></button>`;
-const tilesRow=()=>`<div class="tiles">${tileB('nozzle','Nozzle',S.nozzle[0])}${tileB('heat','Bed',S.bed[0])}${tileB('chamber','Chamber',S.chamber)}</div>`;
+const tilesRow=()=>`<div class="tiles">${tileB('nozzle','Nozzle',S.nozzle[0])}${tileB('heat','Bed',S.bed[0])}${S.caps.chamber?tileB('chamber','Chamber',S.chamber):''}</div>`;
 const camBox=cls=>S.cam?`<span data-cam="${cls}"></span>`:`<div class="nocam">Camera not available</div>`;
 
 /* ---------- screens ---------- */
@@ -104,7 +122,7 @@ function details(){
  const done=S.mode==='done',el=S.pct>0&&S.pct<100?Math.round(S.remain*S.pct/(100-S.pct)):0;
  const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;
  return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none">${org()}</div><div class="grow"><div class="jn" style="font-size:46px">${S.job}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'?'warn':done?'ok':''}" style="margin:0">${done?'Complete':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||!busy()?'':fmt(S.remain)+' remaining'}</span></div></div></div>
- <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${cell('chamber','Chamber',S.chamber+'°')}${cell('nozzle','Nozzle',S.nozzle[0]+'°')}${cell('heat','Bed',S.bed[0]+'°')}</div>
+ <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?cell('chamber','Chamber',S.chamber+'°'):cell('spool','Filament',AMS.length?AMS.map(a=>a.t).join(' '):'-')}${cell('nozzle','Nozzle',S.nozzle[0]+'°')}${cell('heat','Bed',S.bed[0]+'°')}</div>
  <button class="btn out" style="width:100%;margin-top:auto;height:96px;flex:none" data-act="go" data-v="camera">${ic('camera',40)}View camera</button></div>`}
 function camera(){
  const o=S.overlays,run=S.mode==='paused'||S.mode==='runout';
@@ -128,7 +146,7 @@ function devices(){return `<div class="scr">${sub('Signed-in screens')}<div clas
 function settings(){
  const rows=[['printer','Printer controls','controls'],['spool','Filaments','filaments'],['sound','Display','display'],['net','Printer & network','network']].concat(S.open?[]:[['lock','Signed-in screens','devices']]);
  return `<div class="scr"><div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl" style="flex:1;text-align:center;margin-right:88px">Settings</div></div><div class="list">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],48)}<span class="grow">${r[1]}</span>${ic('right',40)}</button>`).join('')}</div></div>`}
-function display(){return `<div class="scr" style="gap:18px">${sub('Display')}<div class="card"><div class="row" style="justify-content:space-between"><span style="font-size:34px">Theme</span><div class="seg"><button class="btn sm ${S.theme==='dark'?'sel':''}" data-act="theme" data-v="dark">Dark</button><button class="btn sm ${S.theme==='light'?'sel':''}" data-act="theme" data-v="light">Light</button><button class="btn sm ${S.theme==='auto'?'sel':''}" data-act="theme" data-v="auto">Auto</button></div></div><div class="lbl" style="margin-top:10px">${S.theme==='auto'?`Following this device. Using ${eff()} now.`:'Auto follows this device.'}</div></div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Glow the screen by status</span><button class="tg ${S.tint?'on':''}" data-act="tint"></button></div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Animations</span><button class="tg ${S.anim?'on':''}" data-act="anim"></button></div></div>`}
+function display(){return `<div class="scr" style="gap:14px">${sub('Display')}<div class="card"><div class="row" style="justify-content:space-between"><span style="font-size:34px">Theme</span><div class="seg"><button class="btn sm ${S.theme==='dark'?'sel':''}" data-act="theme" data-v="dark">Dark</button><button class="btn sm ${S.theme==='light'?'sel':''}" data-act="theme" data-v="light">Light</button><button class="btn sm ${S.theme==='auto'?'sel':''}" data-act="theme" data-v="auto">Auto</button></div></div>${S.theme==='auto'?`<div class="lbl" style="margin-top:10px">Following this device. Using ${eff()} now.</div>`:''}</div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Glow the screen by status</span><button class="tg ${S.tint?'on':''}" data-act="tint"></button></div><div class="card"><div class="row" style="justify-content:space-between"><span style="font-size:34px">Sounds</span><div class="seg"><button class="btn sm ${S.sound==='off'?'sel':''}" data-act="sound" data-v="off">Off</button><button class="btn sm ${S.sound==='alerts'?'sel':''}" data-act="sound" data-v="alerts">Alerts</button><button class="btn sm ${S.sound==='all'?'sel':''}" data-act="sound" data-v="all">All taps</button></div></div><div class="lbl" style="margin-top:10px">Alerts: done, warning, error. All taps: a tick on every button.</div></div><div class="card row" style="justify-content:space-between;height:88px"><span style="font-size:34px">Animations</span><button class="tg ${S.anim?'on':''}" data-act="anim"></button></div></div>`}
 function network(){return `<div class="scr">${sub('Printer & network')}<div class="card"><div class="kv"><span>Printer</span><span>${esc(S.name)}${S.name!==S.model?' ('+S.model+')':''}</span></div><div class="kv"><span>Status</span><span style="color:var(--${S.conn==='ok'?'ok':'err'})">${S.conn==='ok'?'Connected':'Not connected'}</span></div><div class="kv"><span>Firmware</span><span>${S.fw||'-'}</span></div><div class="kv"><span>Printer Wi-Fi signal</span><span>${S.wifi||'-'}</span></div><div class="kv"><span>This server</span><span>${location.host}</span></div></div></div>`}
 
 /* ---------- overlays ---------- */
@@ -216,6 +234,7 @@ function act(a,v,k){
     if(d.s!==S.speed)cmd({action:'speed',value:d.s});
     S.draftTouched=false;break}
   case 'theme':S.theme=v;keep('theme',v);break;
+  case 'sound':S.sound=v;keep('sound',v);play('success');break;
   case 'anim':S.anim=!S.anim;keep('anim',S.anim?'1':'0');break;
   case 'tint':S.tint=!S.tint;keep('tint',S.tint?'1':'0');break;
   case 'ovt':S.overlays=!S.overlays;break;
@@ -226,12 +245,13 @@ function act(a,v,k){
  }
  render();
 }
-document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a&&!a.hasAttribute('data-hold'))act(a.dataset.act,a.dataset.v,a.dataset.k)});
+document.addEventListener('pointerdown',()=>audio(),{once:true});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(a&&!a.hasAttribute('data-hold')){play('tap');act(a.dataset.act,a.dataset.v,a.dataset.k)}});
 document.addEventListener('input',e=>{if('fan' in e.target.dataset){S.draftTouched=true;S.draft.f=+e.target.value;const l=document.querySelector('[data-fl]');if(l)l.textContent=e.target.value+'%'}});
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))dragging=true});
 document.addEventListener('pointerup',()=>{if(dragging){dragging=false;render()}});
 let hold=null;
-document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold]');if(!h)return;h.classList.add('on');hold=setTimeout(()=>{S.sheet=null;cmd({action:'stop'});render()},900)});
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold]');if(!h)return;h.classList.add('on');hold=setTimeout(()=>{S.sheet=null;play('warn');cmd({action:'stop'});render()},900)});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{if(hold){clearTimeout(hold);hold=null;document.querySelectorAll('.hold.on').forEach(x=>x.classList.remove('on'))}}));
 addEventListener('resize',fit);addEventListener('orientationchange',fit);dark.addEventListener&&dark.addEventListener('change',render);
 fit();render();

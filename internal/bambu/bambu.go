@@ -32,6 +32,22 @@ var Models = map[string]Model{
 	"H2D": {Name: "H2D", Chamber: true, Door: true, Lights: 2, Camera: "rtsp322"},
 }
 
+// Caps is what this model can show, so the screens hide what it doesn't have.
+type Caps struct {
+	Chamber bool   `json:"chamber"`
+	Door    bool   `json:"door"`
+	Lights  int    `json:"lights"`
+	Camera  string `json:"camera"`
+	Tested  bool   `json:"tested"`
+}
+
+// SetModel records the model and what it can do.
+func (st *Store) SetModel(m Model) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.s.Caps = Caps{m.Chamber, m.Door, m.Lights, m.Camera, m.Tested}
+}
+
 // Temp is a current and target temperature in Celsius.
 type Temp struct {
 	Now    float64 `json:"now"`
@@ -51,7 +67,8 @@ type Tray struct {
 type State struct {
 	Online   bool   `json:"online"`
 	Model    string `json:"model"`
-	Name     string `json:"name"`  // what the owner calls it, defaults to the model
+	Name     string `json:"name"` // what the owner calls it, defaults to the model
+	Caps     Caps   `json:"caps"`
 	Phase    string `json:"phase"` // idle, prepare, printing, paused, done, failed, offline
 	Job      string `json:"job"`
 	Percent  int    `json:"percent"`
