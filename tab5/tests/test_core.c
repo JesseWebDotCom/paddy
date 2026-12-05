@@ -1420,6 +1420,7 @@ static void test_chip_and_temps(void) {
     CHECK(paddy_temp_state(25, 0) == PADDY_TEMP_COLD && paddy_temp_state(120, 0) == PADDY_TEMP_HOT);
     CHECK(paddy_temp_state(100, 220) == PADDY_TEMP_HEATING && paddy_temp_state(217, 220) == PADDY_TEMP_AT && paddy_temp_state(220, 220) == PADDY_TEMP_AT);
     CHECK(paddy_temp_state(216, 220) == PADDY_TEMP_HEATING);
+    CHECK(paddy_temp_arrow(100, 220) == 1 && paddy_temp_arrow(217, 220) == 0 && paddy_temp_arrow(120, 0) == -1 && paddy_temp_arrow(25, 0) == 0);
     /* caps: the P1S has no chamber sensor; an old server that says nothing keeps it */
     paddy_state_t s;
     const char *p1s = "{\"online\":true,\"caps\":{\"chamber\":false,\"door\":false},\"phase\":\"printing\",\"plate\":2,"

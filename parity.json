@@ -193,6 +193,13 @@
       "note": "Three root screens (front page, Find, Me) share one bar. Settings is now Me. Page glow by status is off by default."
     },
     {
+      "id": "device-control-tiles",
+      "title": "Device control as tiles: nozzle, heatbed, fan, speed, light switch, motion; heat colors with arrows",
+      "routes": [],
+      "tab5": "built",
+      "note": "Orange up arrow heating, blue down arrow cooling, white steady. paddy_temp_arrow in paddy_core; web tAr in app.js."
+    },
+    {
       "id": "light-button",
       "title": "Chamber light button on the home screen",
       "routes": [],

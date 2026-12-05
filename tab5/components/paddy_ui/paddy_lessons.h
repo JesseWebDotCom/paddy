@@ -649,7 +649,7 @@ static const help_el_t HS_fan[] = {
 };
 static const help_el_t HS_apply[] = {
     {0, HC_ACC, 100, 20, 0, 0, 40, 50, 240, 70, 0, 0, 0, 0, 0},
-    {2, HC_WHITE, 100, 0, 0, 0, 160, 68, 0, 24, 0, 0, 0, 0, "Apply update"},
+    {2, HC_WHITE, 100, 0, 0, 0, 160, 68, 0, 24, 0, 0, 0, 0, "Apply changes"},
     {0, HC_WHITE, 0, 20, 2, 1, 40, 50, 240, 70, 0, 25, 800, 0, 0},
     {2, HC_DIM, 100, 0, 0, 0, 160, 140, 0, 14, 0, 0, 0, 0, "Nothing changes until you tap"},
 };
@@ -1258,9 +1258,9 @@ static const help_card_t HL_s_controls[] = {
     {"Controls", "This screen changes the heat, the fans and the speed.", 50},
     {"Now and target", "Now is the real heat. Target is what you ask for. Now climbs to the target.", 66},
     {"How hot is safe", "PLA likes about 215 degrees. Do not pick a number you do not know.", 38},
-    {"Speed", "Faster prints finish sooner but are louder and less neat.", 67},
-    {"Fans", "Fans cool the plastic. Leave them alone if you are not sure.", 68},
-    {"Apply", "Nothing changes until you tap Apply update. Cooldown turns the heat off.", 69},
+    {"Speed and fan", "Faster prints finish sooner but are louder. Fans cool the plastic; leave them if unsure.", 67},
+    {"Apply", "Heat and speed change when you tap Apply changes. Light is a switch and acts at once.", 69},
+    {"Colors", "Orange with an up arrow is heating. Blue with a down arrow is cooling. White is steady.", 66},
 };
 static const help_card_t HL_s_move[] = {
     {"Move and extrude", "Use this to move the print head by hand. Only when the printer is idle.", 40},
@@ -1472,7 +1472,7 @@ static const help_lesson_t HELP_LESSONS[] = {
     {"s-lowfil", "Filament is running low", "The spool is nearly empty", HL_s_lowfil, (int)(sizeof HL_s_lowfil / sizeof HL_s_lowfil[0])},
     {"s-done", "Print complete", "What to do now", HL_s_done, (int)(sizeof HL_s_done / sizeof HL_s_done[0])},
     {"s-failed", "Print failed", "What went wrong", HL_s_failed, (int)(sizeof HL_s_failed / sizeof HL_s_failed[0])},
-    {"s-controls", "Controls", "Heat, speed and fans", HL_s_controls, (int)(sizeof HL_s_controls / sizeof HL_s_controls[0])},
+    {"s-controls", "Device control", "Heat, speed and fans", HL_s_controls, (int)(sizeof HL_s_controls / sizeof HL_s_controls[0])},
     {"s-move", "Move and extrude", "Move the printer by hand", HL_s_move, (int)(sizeof HL_s_move / sizeof HL_s_move[0])},
     {"s-filaments", "Filaments", "How to read your spools", HL_s_filaments, (int)(sizeof HL_s_filaments / sizeof HL_s_filaments[0])},
     {"s-library", "Print library", "Pick what to print", HL_s_library, (int)(sizeof HL_s_library / sizeof HL_s_library[0])},

@@ -637,6 +637,8 @@ void paddy_body_person_pin(char *out, size_t n, const char *id, const char *pin)
 typedef enum { PADDY_TEMP_COLD, PADDY_TEMP_HEATING, PADDY_TEMP_AT, PADDY_TEMP_HOT } paddy_temp_state_t;
 /* cold; heating (a target is set and not reached); at target (within 3 degrees); hot with no target (cooling down) */
 paddy_temp_state_t paddy_temp_state(int now, int target);
+/* the arrow beside a temperature: +1 heating (orange, up), -1 cooling down (blue, down), 0 steady (white) */
+int paddy_temp_arrow(int now, int target);
 
 /* What the print screen's filament chip shows for the spool in use. shown is false when there is nothing to say. */
 typedef struct {

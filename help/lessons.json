@@ -441,13 +441,13 @@
    {"title": "Clean up", "text": "Wait until the plate is cool. Take out the mess.", "scene": "clearafter"},
    {"title": "Dismiss", "text": "Tap Dismiss when the plate is clear. Then you can try again.", "scene": "start"}
   ]},
-  {"id": "s-controls", "title": "Controls", "blurb": "Heat, speed and fans", "cards": [
+  {"id": "s-controls", "title": "Device control", "blurb": "Heat, speed and fans", "cards": [
    {"title": "Controls", "text": "This screen changes the heat, the fans and the speed.", "scene": "controlsS"},
    {"title": "Now and target", "text": "Now is the real heat. Target is what you ask for. Now climbs to the target.", "scene": "target"},
    {"title": "How hot is safe", "text": "PLA likes about 215 degrees. Do not pick a number you do not know.", "scene": "hot"},
-   {"title": "Speed", "text": "Faster prints finish sooner but are louder and less neat.", "scene": "speed"},
-   {"title": "Fans", "text": "Fans cool the plastic. Leave them alone if you are not sure.", "scene": "fan"},
-   {"title": "Apply", "text": "Nothing changes until you tap Apply update. Cooldown turns the heat off.", "scene": "apply"}
+   {"title": "Speed and fan", "text": "Faster prints finish sooner but are louder. Fans cool the plastic; leave them if unsure.", "scene": "speed"},
+   {"title": "Apply", "text": "Heat and speed change when you tap Apply changes. Light is a switch and acts at once.", "scene": "apply"},
+   {"title": "Colors", "text": "Orange with an up arrow is heating. Blue with a down arrow is cooling. White is steady.", "scene": "target"}
   ]},
   {"id": "s-move", "title": "Move and extrude", "blurb": "Move the printer by hand", "cards": [
    {"title": "Move and extrude", "text": "Use this to move the print head by hand. Only when the printer is idle.", "scene": "moving"},
@@ -1270,7 +1270,7 @@
   ],
   "apply": [
    {"k":"r","x":40,"y":50,"w":240,"h":70,"c":"acc","rx":20},
-   {"k":"t","x":160,"y":68,"s":"Apply update","c":"white","fs":24},
+   {"k":"t","x":160,"y":68,"s":"Apply changes","c":"white","fs":24},
    {"k":"r","x":40,"y":50,"w":240,"h":70,"c":"white","rx":20,"o":0,"a":{"t":"fade","from":0,"to":25,"ms":800,"d":0,"loop":1}},
    {"k":"t","x":160,"y":140,"s":"Nothing changes until you tap","c":"dim","fs":14}
   ],

@@ -23,7 +23,7 @@ _Static_assert(PAIR_CODE_PX >= 96, "pairing code must be at least 96 px");
 /* ---------- palette (web/app.css tokens) ---------- */
 
 typedef struct {
-    lv_color_t bg, card, card2, line, text, dim, acc, ok, warn, err, warnbg, errbg, dngbg, dngtx;
+    lv_color_t bg, card, card2, line, text, dim, acc, ok, warn, err, warnbg, errbg, dngbg, dngtx, heat, cool;
 } pal_t;
 
 static pal_t P;
@@ -33,10 +33,10 @@ static lv_color_t hx(uint32_t v) { return lv_color_hex(v); }
 static void load_pal(int light) {
     if (!light) {
         P = (pal_t){hx(0x101114), hx(0x1c1e23), hx(0x282b31), hx(0x33363e), hx(0xf5f6f8), hx(0xa6adb8), hx(0x00ae42),
-                    hx(0x2fd27a), hx(0xf6b73c), hx(0xff5d52), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xffb3ad)};
+                    hx(0x2fd27a), hx(0xf6b73c), hx(0xff5d52), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xffb3ad), hx(0xff8a1f), hx(0x4aa8ff)};
     } else {
         P = (pal_t){hx(0xf4f6f9), hx(0xe8ecf1), hx(0xdce1e8), hx(0xcfd5de), hx(0x0f1218), hx(0x566070), hx(0x008f37),
-                    hx(0x17a65a), hx(0xc47f00), hx(0xd92d20), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f)};
+                    hx(0x17a65a), hx(0xc47f00), hx(0xd92d20), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f), hx(0xe06a00), hx(0x1a73d9)};
     }
 }
 
@@ -653,11 +653,16 @@ static lv_obj_t *cam_box(lv_obj_t *p, int x, int y, int w, int h, int radius, lv
  * heating or at target (the same tokens as the web app). */
 static lv_color_t temp_color(int now, int target) {
     switch (paddy_temp_state(now, target)) {
-    case PADDY_TEMP_HEATING: return P.warn;
-    case PADDY_TEMP_AT: return P.ok;
-    case PADDY_TEMP_HOT: return lv_color_mix(P.warn, P.card, 170);
-    default: return P.dim;
+    case PADDY_TEMP_HEATING: return P.heat; /* orange, with an up arrow */
+    case PADDY_TEMP_HOT: return P.cool;     /* blue, with a down arrow: cooling down */
+    default: return P.text;                 /* steady: white */
     }
+}
+
+/* the up or down arrow beside a temperature while it heats or cools */
+static void temp_arrow(lv_obj_t *p, int x, int y, int now, int target) {
+    int a = paddy_temp_arrow(now, target);
+    if (a) lab(p, a > 0 ? LV_SYMBOL_UP : LV_SYMBOL_DOWN, 34, temp_color(now, target), x, y, 0, LV_TEXT_ALIGN_LEFT);
 }
 
 static void temp_icon(lv_obj_t *p, int x, int y, int kind, lv_color_t c) {
@@ -687,6 +692,7 @@ static void tile(lv_obj_t *p, int x, int y, int w, int kind, int bkind, int now,
     btn(p, x, y, w, 120, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0);
     temp_icon(p, x + 28, y + 36, kind, temp_color(now, target));
     bound(lab(p, "0", 56, P.text, x + 28 + 48 + 20, y + 30, w - 56 - 68, LV_TEXT_ALIGN_LEFT), bkind, 0);
+    temp_arrow(p, x + w - 64, y + 40, now, target);
 }
 
 static void tiles(lv_obj_t *p, int y) {
@@ -1071,51 +1077,85 @@ static void build_filaments(lv_obj_t *r) {
     }
 }
 
-static void build_controls(lv_obj_t *r) {
-    s_tag_x = 1280 - PADX - 230 - 190 - 112;
-    top_sub(r, "Printer controls", false);
-    s_tag_x = 0;
-    btn(r, 1280 - PADX - 230 - 112, 24, 230, 88, LV_SYMBOL_SHUFFLE "  Move", 34, K_NORM, A_GO, S_MOVE, 0);
-    static const char *names[2] = {"Nozzle", "Bed"};
-    for (int i = 0; i < 2; i++) {
-        int x = PADX + i * (584 + 24);
-        lv_obj_t *c = card(r, x, 130, 584, 300);
-        temp_icon(c, 28, 8, i ? 1 : 0, temp_color(i ? G.v.bed_now : G.v.nozzle_now, i ? G.v.bed_target : G.v.nozzle_target));
-        lab(c, names[i], 36, P.text, 28 + 48 + 16, 16, 440, LV_TEXT_ALIGN_LEFT); /* the title stays here: this card edits the target */
-        lab(c, "Current", 28, P.dim, 28, 70, 250, LV_TEXT_ALIGN_LEFT);
-        bound(lab(c, "", 68, P.text, 28, 98, 250, LV_TEXT_ALIGN_LEFT), i ? B_CUR_B : B_CUR_N, 0);
-        box(c, 292, 74, 2, 90, P.line, 0);
-        lab(c, "Target", 28, P.dim, 322, 70, 250, LV_TEXT_ALIGN_LEFT);
-        char t[16];
-        degs(t, sizeof t, i ? G.d.b : G.d.n);
-        lab(c, t, 68, P.text, 322, 98, 250, LV_TEXT_ALIGN_LEFT);
-        cbtn(c, 28, 188, 250, 90, LV_SYMBOL_MINUS, 40, K_NORM, A_STEP, -5, i);
-        cbtn(c, 306, 188, 250, 90, LV_SYMBOL_PLUS, 40, K_PRI, A_STEP, 5, i);
-    }
-    int y = 448;
-    bool pla = G.d.n == 215 && G.d.b == 60, petg = G.d.n == 250 && G.d.b == 70;
-    cbtn(r, PADX, y, 150, 92, "PLA", 32, pla ? K_SEL : K_NORM, A_PRE, 0, 0);
-    cbtn(r, PADX + 170, y, 170, 92, "PETG", 32, petg ? K_SEL : K_NORM, A_PRE, 1, 0);
-    cbtn(r, PADX + 360, y, 240, 92, "Cooldown", 32, K_NORM, A_PRE, 2, 0);
-    lv_obj_t *fc = card(r, PADX + 620, y, 1192 - 620, 92);
+/* One temperature tile on the control page: the picture, the live number with its arrow, the target, and - / + for the target. */
+static void ctl_temp(lv_obj_t *r, int x, int y, int w, int h, int i) {
+    static const char *names[2] = {"Nozzle", "Heatbed"};
+    int now = i ? G.v.bed_now : G.v.nozzle_now, tgt = i ? G.v.bed_target : G.v.nozzle_target;
+    lv_obj_t *c = card(r, x, y, w, h);
+    temp_icon(c, 24, 20, i ? 1 : 0, temp_color(now, tgt));
+    lab(c, names[i], 30, P.dim, 24 + 48 + 16, 24, 200, LV_TEXT_ALIGN_LEFT);
+    bound(lab(c, "", 64, P.text, 24, 74, w - 120, LV_TEXT_ALIGN_LEFT), i ? B_CUR_B : B_CUR_N, 0);
+    temp_arrow(c, w - 70, 92, now, tgt);
     char t[24];
-    snprintf(t, sizeof t, "Fan %d%%", G.d.f);
-    G.sub_l = lab(fc, t, 32, P.text, 24, 26, 200, LV_TEXT_ALIGN_LEFT);
+    degs(t, sizeof t, i ? G.d.b : G.d.n);
+    char line[40];
+    snprintf(line, sizeof line, "Target %s", t);
+    lab(c, line, 28, P.dim, 24, 152, w - 48, LV_TEXT_ALIGN_LEFT);
+    int bw = (w - 24 * 2 - 16) / 2;
+    cbtn(c, 24, h - 24 - 76, bw, 76, LV_SYMBOL_MINUS, 36, K_NORM, A_STEP, -5, i);
+    cbtn(c, 24 + bw + 16, h - 24 - 76, bw, 76, LV_SYMBOL_PLUS, 36, K_NORM, A_STEP, 5, i);
+}
+
+static void build_controls(lv_obj_t *r) {
+    top_sub(r, "Device control", false);
+    btn(r, 1280 - PADX - 230 - 112, 24, 230, 88, "More  " LV_SYMBOL_RIGHT, 34, K_NORM, A_TAB, S_SETTINGS, 0);
+    int gap = 20, w = (1192 - 2 * gap) / 3, y1 = 124, h1 = 300, y2 = y1 + h1 + gap, h2 = 112;
+    ctl_temp(r, PADX, y1, w, h1, 0);
+    ctl_temp(r, PADX + w + gap, y1, w, h1, 1);
+    /* fan: the percent and a slider */
+    lv_obj_t *fc = card(r, PADX + 2 * (w + gap), y1, w, h1);
+    lv_obj_t *fi = box(fc, 24, 20, 48, 48, P.dim, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_bg_opa(fi, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(fi, 4, 0);
+    lv_obj_set_style_border_color(fi, P.dim, 0);
+    box(fc, 24 + 20, 20 + 20, 8, 8, P.dim, 4);
+    lab(fc, "Fan", 30, P.dim, 24 + 48 + 16, 24, 200, LV_TEXT_ALIGN_LEFT);
+    char t[24];
+    snprintf(t, sizeof t, "%d%%", G.d.f);
+    G.sub_l = lab(fc, t, 64, P.text, 24, 74, w - 48, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *sl = lv_slider_create(fc);
-    lv_obj_set_size(sl, 300, 18);
-    lv_obj_set_pos(sl, 240, 37);
+    lv_obj_set_size(sl, w - 48 - 24, 20);
+    lv_obj_set_pos(sl, 36, h1 - 24 - 50);
     lv_slider_set_range(sl, 0, 100);
     lv_slider_set_value(sl, G.d.f, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(sl, P.line, LV_PART_MAIN);
     lv_obj_set_style_bg_color(sl, P.acc, LV_PART_INDICATOR);
     lv_obj_set_style_bg_color(sl, hx(0xffffff), LV_PART_KNOB);
-    lv_obj_set_style_pad_all(sl, 12, LV_PART_KNOB);
+    lv_obj_set_style_pad_all(sl, 14, LV_PART_KNOB);
     lv_obj_add_event_cb(sl, on_click, LV_EVENT_VALUE_CHANGED, ab_new(A_SPD, -1, 0)); /* fan slider */
     if (G.view) lv_obj_add_state(sl, LV_STATE_DISABLED);
+    /* speed: the mode name with a step each way */
     static const char *spd[4] = {"Silent", "Standard", "Sport", "Ludicrous"};
-    int y2 = 568;
-    for (int i = 0; i < 4; i++) cbtn(r, PADX + i * 206, y2, 190, 92, spd[i], 32, G.d.s == i + 1 ? K_SEL : K_NORM, A_SPD, i + 1, 0);
-    lv_obj_t *ap = cbtn(r, 1280 - PADX - 300, y2, 300, 92, "Apply update", 32, K_PRI, A_APPLY, 0, 0);
+    lv_obj_t *sc = card(r, PADX, y2, w, h2);
+    lab(sc, "Speed", 26, P.dim, 24, 10, 200, LV_TEXT_ALIGN_LEFT);
+    int sp = G.d.s >= 1 && G.d.s <= 4 ? G.d.s : 2;
+    cbtn(sc, 12, 44, 72, 60, LV_SYMBOL_LEFT, 30, K_NORM, A_SPD, sp > 1 ? sp - 1 : 1, 0);
+    lab(sc, spd[sp - 1], 32, P.text, 90, 56, w - 180, LV_TEXT_ALIGN_CENTER);
+    cbtn(sc, w - 12 - 72, 44, 72, 60, LV_SYMBOL_RIGHT, 30, K_NORM, A_SPD, sp < 4 ? sp + 1 : 4, 0);
+    /* light: a real switch */
+    lv_obj_t *lc = btn(r, PADX + w + gap, y2, w, h2, NULL, 0, K_ICON, A_LIGHT, 0, 0);
+    lab(lc, "Light", 26, P.dim, 24, 10, 200, LV_TEXT_ALIGN_LEFT);
+    lab(lc, G.st.light ? "On" : "Off", 40, P.text, 24, 54, 120, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *sw = lv_switch_create(lc);
+    lv_obj_set_size(sw, 120, 64);
+    lv_obj_set_pos(sw, w - 24 - 120, 40);
+    if (G.st.light) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, P.line, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, hx(0xffffff), LV_PART_KNOB);
+    lv_obj_remove_flag(sw, LV_OBJ_FLAG_CLICKABLE); /* the whole tile is the button */
+    /* motion: opens move and extrude */
+    lv_obj_t *mc = btn(r, PADX + 2 * (w + gap), y2, w, h2, NULL, 0, K_ICON, A_GO, S_MOVE, 0);
+    lab(mc, "Motion", 26, P.dim, 24, 10, 200, LV_TEXT_ALIGN_LEFT);
+    lab(mc, LV_SYMBOL_SHUFFLE "  Move & extrude", 30, P.text, 24, 54, w - 70, LV_TEXT_ALIGN_LEFT);
+    lab(mc, LV_SYMBOL_RIGHT, 34, P.dim, w - 60, 52, 0, LV_TEXT_ALIGN_LEFT);
+    /* presets and the apply button */
+    int y = y2 + h2 + gap, ph = 84;
+    bool pla = G.d.n == 215 && G.d.b == 60, petg = G.d.n == 250 && G.d.b == 70;
+    cbtn(r, PADX, y, 150, ph, "PLA", 32, pla ? K_SEL : K_NORM, A_PRE, 0, 0);
+    cbtn(r, PADX + 170, y, 170, ph, "PETG", 32, petg ? K_SEL : K_NORM, A_PRE, 1, 0);
+    cbtn(r, PADX + 360, y, 240, ph, "Cooldown", 32, K_NORM, A_PRE, 2, 0);
+    lv_obj_t *ap = cbtn(r, 1280 - PADX - 340, y, 340, ph, "Apply changes", 32, K_PRI, A_APPLY, 0, 0);
     bool chg = G.d.n != G.v.nozzle_target || G.d.b != G.v.bed_target || G.d.f != G.st.fan_part || G.d.s != G.st.speed;
     if (!chg) disable(ap);
 }
@@ -1133,7 +1173,7 @@ static void build_settings(lv_obj_t *r) {
     if (G.view) view_tag(r, 1148 - 24 - 170, 24 + 21, 170);
     /* three columns, six rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
     static const struct { const char *sym, *name; int s; } rows[18] = {
-        {LV_SYMBOL_SETTINGS, "Printer controls", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
+        {LV_SYMBOL_SETTINGS, "Device control", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
         {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},           {LV_SYMBOL_DIRECTORY, "Print", S_LIBRARY},
         {LV_SYMBOL_LIST, "Queue", S_QUEUE},                   {LV_SYMBOL_VIDEO, "Timelapse", S_TIMELAPSE},
         {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},

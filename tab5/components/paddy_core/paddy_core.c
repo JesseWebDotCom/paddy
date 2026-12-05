@@ -2470,6 +2470,11 @@ paddy_temp_state_t paddy_temp_state(int now, int target) {
     return now > 45 ? PADDY_TEMP_HOT : PADDY_TEMP_COLD;
 }
 
+int paddy_temp_arrow(int now, int target) {
+    paddy_temp_state_t t = paddy_temp_state(now, target);
+    return t == PADDY_TEMP_HEATING ? 1 : t == PADDY_TEMP_HOT ? -1 : 0;
+}
+
 void paddy_chip(const paddy_state_t *s, double plate_g, paddy_chip_t *o) {
     memset(o, 0, sizeof *o);
     o->tray = -1;
