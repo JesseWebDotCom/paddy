@@ -19,7 +19,7 @@ menu "Paddy"
 
     config PADDY_CHIME_VOLUME
         int "Sound volume (0 to 100), for every tone"
-        default 50
+        default 85
         range 0 100
 
     config PADDY_OTA_TEST_SERVER

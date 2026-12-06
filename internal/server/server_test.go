@@ -358,3 +358,29 @@ func TestPrintersRoute(t *testing.T) {
 		t.Fatal("the whole serial must not be sent")
 	}
 }
+
+func TestTab5SoundRoute(t *testing.T) {
+	s := &Server{Store: bambu.NewStore("P1S"), subs: map[chan struct{}]struct{}{}}
+	post := func(q, body string) int {
+		w := httptest.NewRecorder()
+		s.tab5Sound(w, httptest.NewRequest("POST", "/api/tab5/sound"+q, strings.NewReader(body)))
+		return w.Code
+	}
+	if post("", "nope") != 400 {
+		t.Fatal("a bad report is refused")
+	}
+	if post("", `{"ok":false,"open":-1,"write":0,"vol":80}`) != 204 {
+		t.Fatal("a speaker report is kept")
+	}
+	if s.soundTestAt.Load() != 0 {
+		t.Fatal("no test yet")
+	}
+	if post("?test=1", "") != 204 || s.soundTestAt.Load() == 0 {
+		t.Fatal("a test request is stamped for the screens")
+	}
+	w := httptest.NewRecorder()
+	s.tab5Sound(w, httptest.NewRequest("GET", "/api/tab5/sound", nil))
+	if !strings.Contains(w.Body.String(), `"open":-1`) {
+		t.Fatalf("last report: %s", w.Body.String())
+	}
+}

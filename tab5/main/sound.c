@@ -7,6 +7,7 @@
 
 #include "bsp/m5stack_tab5.h"
 #include "esp_codec_dev.h"
+#include "esp_http_client.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -16,7 +17,7 @@
 static const char *TAG = "sound";
 
 #define RATE 16000
-#define PEAK 12000                                        /* loudest sample of a normal tone; Tap is a third of it */
+#define PEAK 20000                                        /* loudest sample of a normal tone; Tap is a third of it */
 #define MAX_SAMPLES (RATE * 1000 / 1000)                  /* the longest tone (runout) is 900 ms */
 #define TAIL_SAMPLES (RATE * 40 / 1000)                   /* silence after a tone so the last samples are played out */
 #define IDLE_CLOSE_MS 3000                                /* close the speaker after this long without a tone */
@@ -52,23 +53,52 @@ void sound_play(int tone) {
 }
 
 static esp_codec_dev_handle_t spk; /* the codec device, created once */
+static int s_open_err, s_write_err; /* the last result codes, sent to the server so a silent speaker can be read from there */
+static bool s_reported;
+
+/* Tells the server how the speaker started (once per boot, and again when it fails): GET /api/tab5/sound shows it. */
+static void report(bool ok) {
+    paddy_addr_t a;
+    char token[80], url[260], auth[100], body[160];
+    if (!net_snapshot(&a, token, sizeof token)) return;
+    paddy_addr_url(&a, "/api/tab5/sound", url, sizeof url);
+    snprintf(body, sizeof body, "{\"ok\":%s,\"open\":%d,\"write\":%d,\"vol\":%d,\"mode\":%d}", ok ? "true" : "false", s_open_err, s_write_err,
+             55 + 15 * s_volume, s_mode);
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 4000, .buffer_size = 512, .buffer_size_tx = 512, .method = HTTP_METHOD_POST,
+                                    .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return;
+    if (token[0]) {
+        snprintf(auth, sizeof auth, "Bearer %s", token);
+        esp_http_client_set_header(c, "Authorization", auth);
+    }
+    esp_http_client_set_header(c, "Content-Type", "application/json");
+    esp_http_client_set_post_field(c, body, (int)strlen(body));
+    esp_http_client_perform(c);
+    esp_http_client_cleanup(c);
+}
 
 /* Opens the speaker for playing. false when it will not start. */
 static bool speaker_open(void) {
-    if (!spk) {
-        bsp_feature_enable(BSP_FEATURE_SPEAKER, true);
-        spk = bsp_audio_codec_speaker_init();
-    }
+    bsp_feature_enable(BSP_FEATURE_SPEAKER, true); /* the amplifier: every time, so a power-down in between cannot leave it off */
+    if (!spk) spk = bsp_audio_codec_speaker_init();
     if (!spk) {
         ESP_LOGW(TAG, "The speaker did not start; no sound.");
+        s_open_err = -1;
+        if (!s_reported) { s_reported = true; report(false); }
         return false;
     }
     esp_codec_dev_sample_info_t fs = {.bits_per_sample = 16, .channel = 1, .sample_rate = RATE};
-    if (esp_codec_dev_open(spk, &fs) != ESP_CODEC_DEV_OK) {
-        ESP_LOGW(TAG, "Could not open the speaker.");
+    s_open_err = esp_codec_dev_open(spk, &fs);
+    if (s_open_err != ESP_CODEC_DEV_OK) {
+        ESP_LOGW(TAG, "Could not open the speaker: %d.", s_open_err);
+        if (!s_reported) { s_reported = true; report(false); }
         return false;
     }
-    esp_codec_dev_set_out_vol(spk, CONFIG_PADDY_CHIME_VOLUME);
+    esp_codec_dev_set_out_mute(spk, false); /* some codecs open muted */
+    int ov = 55 + 15 * s_volume; /* the codec's own output level: 70, 85 or 100, on top of the tone's loudness (the old fixed 50 was very quiet) */
+    esp_codec_dev_set_out_vol(spk, ov);
+    ESP_LOGI(TAG, "Speaker open, output volume %d.", ov);
     return true;
 }
 
@@ -96,7 +126,9 @@ static void sound_task(void *arg) {
         size_t n = paddy_tone_render((paddy_tone_t)tone, RATE, buf, MAX_SAMPLES, PEAK * paddy_volume_pct(s_volume) / 100);
         if (!n) continue;
         memset(buf + n, 0, TAIL_SAMPLES * sizeof buf[0]);
-        esp_codec_dev_write(spk, buf, (int)((n + TAIL_SAMPLES) * sizeof buf[0]));
+        s_write_err = esp_codec_dev_write(spk, buf, (int)((n + TAIL_SAMPLES) * sizeof buf[0]));
+        if (s_write_err != ESP_CODEC_DEV_OK) ESP_LOGW(TAG, "The speaker write failed: %d.", s_write_err);
+        if (!s_reported) { s_reported = true; report(s_write_err == ESP_CODEC_DEV_OK); } /* the first tone: how it went */
     }
 }
 

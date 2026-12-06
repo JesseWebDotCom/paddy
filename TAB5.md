@@ -331,3 +331,13 @@ The home screen follows the reference picture Jesse chose (saved in data-scratch
 One rule (paddy_print_name in paddy_core.c, printName in web/app.js, examples in tab5/tests/names.txt, both tested): the 3MF title if there is one; else the file name without .gcode/.3mf and plate suffix, underscores and dashes as spaces, lower case capitalized. Printer jobs: auto_cali_for_user_param is Printer calibration; other calibration, leveling and vibration jobs are Calibration. Two lines at most, then dots.
 
 One table of the printer's own jobs: help/jobnames.txt (server log, web and Tab5 read it; python3 tools/genjobnames.py makes web/jobnames.js and paddy_jobnames.h). A new internal-looking name that is not in it is logged once as 'unknown printer job name'; add it. make test fails if the web app or the Tab5 draws a raw job name.
+
+## Round after the first real-unit install (2e4d24e)
+
+- **Finished card is news for 10 minutes.** The server stamps `endedAt` when it sees a print end; a result older than 10 minutes, or one already there when the server started, shows Ready (Tab5 and web). The finished card's countdown starts once per print and is not restarted by leaving the screen, touching it or a state push.
+- **Camera.** The stream warms up as soon as the home screen shows a running print. No frame yet: a spinner and "Connecting"; "Camera not available" only after 20 s. A dropped stream reconnects quietly and keeps the last picture for 8 s.
+- **Light off by itself.** Server setting (Costs screen on Tab5, web Costs): Never, 1, 5 (default) or 15 minutes of the printer not printing. A person who turns the light on while idle gets the whole delay again.
+- **Idle screen.** A QR code to the web app's find page (`/#find`), "Scan to pick a model on your phone", buttons "Find something to print" and "Library".
+- **Top row.** Wi-Fi icon: connection info (Tab5 network, signal, address, server, printer link and address, last reconnect). Printer name: printer picker (`/api/printers`). Tap the printer picture on the idle screen: printer details.
+- **Filaments page.** A header over each AMS unit (humidity, temperature when the unit reports one), percent and about how many grams are left per spool (server sends the tag's weight), back arrow left and ? and gear right.
+- **Sounds.** Louder tones and codec level, unmute and amplifier enable on every open, and the first tone reports how the speaker started to `POST /api/tab5/sound` (read with `GET`). `POST /api/tab5/sound?test=1` makes every Tab5 screen play its success chime. Tap clicks play only in "All taps" mode (Settings, Sounds & units); the default "Alerts" keeps taps silent.

@@ -389,6 +389,14 @@
         "/api/printers"
       ],
       "tab5": "built"
+    },
+    {
+      "id": "tab5-sound",
+      "title": "Tab5 speaker report and a server-side test chime",
+      "routes": [
+        "/api/tab5/sound"
+      ],
+      "tab5": "built"
     }
   ],
   "internalRoutes": {
@@ -432,7 +440,8 @@
     "problem": "built",
     "door": "built",
     "firmwareNew": "built",
-    "nozzleMM": "built"
+    "nozzleMM": "built",
+    "soundTest": "built"
   },
   "help": {
     "about": "Guided help. The lessons are written once in help/lessons.json; tools/genhelp.py makes web/lessons.js and tab5/components/paddy_ui/paddy_lessons.h from it. Every lesson listed here must exist on the web app and on the Tab5, with the same cards.",

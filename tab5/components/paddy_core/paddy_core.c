@@ -350,6 +350,12 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "fanAux")) return js_int(j, &s->fan_aux);
     if (!strcmp(k, "fanExhaust")) return js_int(j, &s->fan_exhaust);
     if (!strcmp(k, "speed")) return js_int(j, &s->speed);
+    if (!strcmp(k, "soundTest")) {
+        ws(j);
+        if (!js_number(j, &d)) return false;
+        s->sound_test = (int64_t)d;
+        return true;
+    }
     if (!strcmp(k, "nozzleMM")) { ws(j); return js_number(j, &s->nozzle_mm); }
     if (!strcmp(k, "endedAt")) {
         ws(j);

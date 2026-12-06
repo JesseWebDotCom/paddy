@@ -122,6 +122,8 @@ type State struct {
 	Plate     int    `json:"plate,omitempty"` // which plate is printing
 	Skipped   []int  `json:"skipped"`         // object ids already skipped
 	Phase     string `json:"phase"`           // idle, prepare, printing, paused, done, failed, offline
+	// SoundTest is when (unix milliseconds) someone asked the Tab5 to play its test chime; a screen plays it when the number changes.
+	SoundTest int64 `json:"soundTest,omitempty"`
 	// EndedAt is when the server saw the print finish or fail (unix seconds); 0 when it did not see it happen, so the result is old news.
 	EndedAt int64  `json:"endedAt,omitempty"`
 	Job     string `json:"job"`

@@ -800,6 +800,13 @@ static void test_features(void) {
     paddy_uptime_text(t, sizeof t, 12000); CHECK(!strcmp(t, "3 h 20 min"));
     paddy_uptime_text(t, sizeof t, 3 * 86400); CHECK(!strcmp(t, "3 days"));
 
+    /* the server's speaker test */
+    {
+        paddy_state_t ss;
+        const char *sj = "{\"phase\":\"idle\",\"soundTest\":1765000000123}";
+        CHECK(paddy_state_parse(sj, strlen(sj), &ss) && ss.sound_test == 1765000000123LL);
+        CHECK(paddy_state_parse("{\"phase\":\"idle\"}", 18, &ss) && ss.sound_test == 0);
+    }
     /* spool grams */
     {
         paddy_tray_t tr;

@@ -84,6 +84,7 @@ typedef struct {
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
     int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
     double nozzle_mm;  /* the nozzle diameter the printer reports, 0 when it has not said */
+    int64_t sound_test; /* the server asked for the test chime at this time (unix ms); a change means play it */
     int64_t ended_at;  /* unix seconds when the server saw this print finish or fail; 0 = not seen (old news after a restart) */
 } paddy_state_t;
 

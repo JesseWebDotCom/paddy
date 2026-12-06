@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/audit"
@@ -48,21 +49,22 @@ const (
 )
 
 type Server struct {
-	tmu     sync.Mutex // the timing of the last control tap, for the log
-	cmdName string
-	cmdAt   time.Time
-	cmdStep int // 0 none, 1 sent, waiting for the printer's report, 2 report in, waiting for the push to the screen
-	repAt   time.Time
-	Store   *bambu.Store
-	Printer Printer
-	Camera  Camera // nil when the model has no supported camera
-	Web     fs.FS
-	Auth    *auth.Auth // nil means no sign-in (tests only)
-	Info    Info
-	History *history.Store // nil: no history
-	People  *people.Store  // nil: no alert recipients
-	Alerts  *notify.Notifier
-	Audit   *audit.Log
+	soundTestAt atomic.Int64 // when the Tab5 test chime was last asked for (unix ms)
+	tmu         sync.Mutex   // the timing of the last control tap, for the log
+	cmdName     string
+	cmdAt       time.Time
+	cmdStep     int // 0 none, 1 sent, waiting for the printer's report, 2 report in, waiting for the push to the screen
+	repAt       time.Time
+	Store       *bambu.Store
+	Printer     Printer
+	Camera      Camera // nil when the model has no supported camera
+	Web         fs.FS
+	Auth        *auth.Auth // nil means no sign-in (tests only)
+	Info        Info
+	History     *history.Store // nil: no history
+	People      *people.Store  // nil: no alert recipients
+	Alerts      *notify.Notifier
+	Audit       *audit.Log
 	// ExtraFetchHosts and FetchTransport are for the demo, which fetches from made-up sites. Leave them empty.
 	ExtraFetchHosts []string
 	FetchTransport  http.RoundTripper
@@ -72,6 +74,7 @@ type Server struct {
 	jobs        printJobs
 	tab5        tab5Screen
 	tab5Boot_   tab5Boots
+	soundRep    map[string]any // the last speaker report from a Tab5 (guarded by tab5Boot_.mu)
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -181,6 +184,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		sn := s.Store.Snapshot()
 		now := time.Now()
 		zn, off := now.Zone()
+		sn.SoundTest = s.soundTestAt.Load()
 		sn.Now, sn.UTCOffset, sn.Zone = now.Unix(), &off, zn // the Tab5 has no zone of its own: it takes the server's clock and offset
 		b, _ := json.Marshal(sn)
 		fmt.Fprintf(w, "data: %s\n\n", b)

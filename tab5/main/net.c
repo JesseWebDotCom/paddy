@@ -425,6 +425,11 @@ static void on_event(const char *data, size_t len, void *user) {
     (void)user;
     static paddy_state_t st;
     if (!paddy_state_parse(data, len, &st)) return;
+    {   /* the server's "test the speaker" button: a new number plays the chime (the first state after boot only learns the number) */
+        static int64_t last_test = -1;
+        if (last_test >= 0 && st.sound_test != last_test && st.sound_test > 0) sound_play(PADDY_TONE_SUCCESS);
+        last_test = st.sound_test;
+    }
     if (st.has_utc && st.server_now > 1600000000) { /* the server's own clock, every few seconds: no internet time needed */
         s_clock_off = st.server_now - esp_timer_get_time() / 1000000;
         s_clock_ok = true;
