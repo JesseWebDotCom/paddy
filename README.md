@@ -89,7 +89,7 @@ make build    # one static program
 make release  # programs for Linux and macOS, install scripts and checksums
 ```
 
-The Tab5 app is in [tab5/](tab5/README.md). You need Go 1.22 or newer.
+The Tab5 app is in [tab5/](tab5/README.md). You need Go 1.26 or newer.
 
 ## How it was built
 

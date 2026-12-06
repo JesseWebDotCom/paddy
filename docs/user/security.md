@@ -43,13 +43,27 @@ Open **Menu, Signed-in screens**. You see each screen, when it was last used, an
 
 ## What stops guessing
 
-- After 5 wrong PINs from one address, the server makes that address wait 30 seconds, then longer each time, up to 15 minutes.
+- After 5 wrong PINs from one address, the server makes that address wait 30 seconds, then longer each time, up to 15 minutes. A screen that is locked out can still ask a signed-in screen to approve it (see "Join without typing the PIN"), so one person guessing wrong never keeps the household out.
 - Each wrong try also takes a moment, so guessing is slow.
 - Screen keys are stored as one-way hashes, so a copy of the data folder does not give anyone a working key.
 
 ## What stops other websites from controlling it
 
 The key lives in a cookie that is private to the page and is not sent from other sites. Commands also have to come from Paddy's own page. A web page you visit by accident can't press Stop for you.
+
+## Your printer's certificate
+
+Your printer proves who it is with a certificate it made for itself, so nothing outside can vouch for it. The first time Paddy connects, it saves the printer's certificate (the file `printer-certs.json` in the data folder). If the printer later shows a different one, Paddy refuses to connect and does not send the access code. This stops another device on your network from answering as your printer. The log says what happened.
+
+A printer firmware update or a factory reset can change the certificate. If you did that, stop Paddy, delete `printer-certs.json`, and start it again.
+
+## Alert addresses
+
+When someone sets up alerts with their own web address, Paddy sends the alert there. It refuses addresses that point at the server itself or at the special range cloud services use for their secrets (the ones that start with `127.` or `169.254.`, and `localhost`). Home addresses on your own network are fine, so a self-hosted ntfy or Home Assistant works. The test button gives one plain sentence on a failure and does not say why, so it can't be used to look around your network.
+
+## Home Assistant
+
+Home Assistant can pause, resume and stop the print and switch the light through your MQTT broker. Paddy trusts what arrives on the topics `paddy/<id>/cmd/`, so give those topics a rule on the broker that lets only Home Assistant publish to them, and start Paddy with `--ha-tls` if your broker has TLS. Paddy prints a warning about this when it starts with a broker set.
 
 ## Use https
 
@@ -76,7 +90,7 @@ Nothing, unless you turn it on. Paddy has no cloud account, no analytics and no 
 - Anyone who has the PIN, or who picks up a signed-in screen, can control the printer. Remove lost screens.
 - Your printer's own access code lives in the server's settings. Keep that file private (`chmod 600`), and keep the server machine up to date.
 - Don't put Paddy on the open internet. Use a private network.
-- Turning sign-in off with `--no-auth` lets anyone on your network control the printer. Only use it on a network you fully trust.
+- Turning sign-in off with `--no-auth` lets anyone on your network control the printer. Only use it on a network you fully trust. A web page on another site can't reach it through a trick with names (Paddy answers only to its own kinds of names), but anyone on your network still can.
 
 ## Still need help?
 

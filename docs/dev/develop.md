@@ -8,7 +8,7 @@ How Paddy is put together, how to run its tests, and how a change gets from your
 
 ## What you need
 
-- Go 1.22 or newer, Python 3 and Node 20 for `make test`.
+- Go 1.26 or newer, Python 3 and Node 20 for `make test`.
 - A C compiler for the Tab5 logic tests and the simulator.
 - ESP-IDF 6.1 only if you build the Tab5 firmware.
 
@@ -57,7 +57,7 @@ The Tab5 app is in `tab5/`: ESP-IDF 6.1.1, LVGL 9.6 and Espressif's board packag
 make test
 ```
 
-It runs, in order: `go vet`, `go test ./...`, `tools/parity.py`, `tools/genjobnames.py --check`, `tools/names_check.js`, the Tab5 unit tests in `tab5/tests` (built with address and undefined-behavior checks), then the docs check (`scripts/docs-check.py`) and the docs site tests (`scripts/docs-site/test_docs_site.py`, `scripts/docs-site/test_docs_check.py`). It must pass before a change is merged, and the CI workflow runs it on every push.
+It runs, in order: `go vet`, `go test ./...`, `tools/parity.py`, `tools/genjobnames.py --check`, `tools/names_check.js`, `tools/web_check.js` (printer text and colors reach the page escaped, no inline handlers, zoom, focus and button names), the Tab5 unit tests in `tab5/tests` (built with address and undefined-behavior checks), then the docs check (`scripts/docs-check.py`) and the docs site tests (`scripts/docs-site/test_docs_site.py`, `scripts/docs-site/test_docs_check.py`), the installer image checks (`tools/test_check_installer.py`, and `tools/check_installer.py --advisory`, which only prints what is wrong) and `tools/deploy_check.py` (pinned actions, a non-root image, a hardened service unit). The races are not checked by `make test`; CI also runs `go test -race . ./internal/server ./internal/auth`. It must pass before a change is merged, and the CI workflow runs it on every push.
 
 You'll know it worked when the command ends without an error. `bash tab5/tests/live.sh` goes further: it runs the Tab5 logic against a real server in demo mode.
 
@@ -125,10 +125,10 @@ curl -X POST 'http://localhost:8080/demo/scenario?name=runout'
 ## Release process {#release}
 
 1. Make sure `make test` passes on `main`.
-2. Run `make release V=0.4.0` (or `scripts/release.sh 0.4.0`) to try it. It writes `dist/`: a static program for Linux (arm64, armv7, amd64) and macOS (arm64, amd64), the install scripts, the Proxmox script, the Tab5 image from `docs/firmware`, and `SHA256SUMS`.
+2. Run `make release V=0.4.0` (or `scripts/release.sh 0.4.0`) to try it. It stops at once if the Tab5 installer image in `docs/firmware` is stale (see below). It writes `dist/`: a static program for Linux (arm64, armv7, amd64) and macOS (arm64, amd64), the install scripts, the Proxmox script, the Tab5 image from `docs/firmware`, and `SHA256SUMS`.
 3. Push a tag that starts with `v`, for example `v0.4.0`. The release workflow (`.github/workflows/release.yml`) then runs `make test`, runs `release.sh`, creates the GitHub release with every file in `dist/`, and publishes a multi-architecture Docker image to `ghcr.io/jessewebdotcom/paddy`.
 
-The install scripts download the newest release and check it against `SHA256SUMS` before they install anything. The Tab5 image in a release comes from `tab5/build.sh`, run beforehand and committed to `docs/firmware`.
+The install scripts download the newest release and check it against `SHA256SUMS` before they install anything. The Tab5 image in a release comes from `tab5/build.sh`, run beforehand and committed to `docs/firmware`. `tools/check_installer.py --source` refuses an image whose checksum or manifest does not match, that has no update slots in its partition table, that was built from a dirty tree or from older firmware source than the repository has. The release workflow runs it before it builds anything, and the workflow's release job is the only one that can write. Release files and the Docker image get a signed build provenance record that you can check with `gh attestation verify`.
 
 ## How to contribute
 

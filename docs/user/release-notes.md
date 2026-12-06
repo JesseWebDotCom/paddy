@@ -26,7 +26,11 @@ Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) 
 
 - Every screen signs in with a PIN once, then keeps its own key.
 - A new screen can ask a signed-in screen to approve it with a 4-digit code.
-- A view-only PIN for guests, a list of signed-in screens you can remove, and a wait after wrong guesses.
+- A view-only PIN for guests, a list of signed-in screens you can remove, and a wait after wrong guesses. A screen that is locked out can still ask to be approved.
+- Paddy saves your printer's certificate the first time it connects and refuses a different one later, so another device can't pass as your printer and collect the access code.
+- Alert addresses people type in can't point at the server itself, and the test button no longer says why a send failed.
+- Filament names and colors the printer reports can no longer change how the page looks, a 3MF with more than 64 plates and a huge plate picture are refused, and slow connections are cut off.
+- The Docker image runs as an ordinary user, and the service file for Linux limits what the program may do. We did not run either of these here.
 - No cloud account, no analytics and no update check. See [Security](security.md#privacy).
 
 ### Tab5

@@ -8,7 +8,7 @@ Run Paddy with a pretend printer and look at every screen. It takes about 5 minu
 
 ## What you need
 
-- [Go](https://go.dev/dl/) 1.22 or newer.
+- [Go](https://go.dev/dl/) 1.26 or newer.
 - Git.
 
 ## Steps

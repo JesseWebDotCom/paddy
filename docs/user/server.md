@@ -79,7 +79,7 @@ Give the container a fixed address in Proxmox or on your router so the address d
    docker compose logs paddy
    ```
 
-Open `http://<this machine's address>:8080`. The compose file uses the image `ghcr.io/jessewebdotcom/paddy:latest`, which the release process publishes for amd64, arm64 and armv7. To build it yourself, use `docker build -t paddy .`. Your PIN and signed-in screens live in the `paddy-data` volume. You can choose your own PIN by setting `PADDY_PIN` in `.env`. The compose file also passes `TZ` (default UTC) as the fallback time zone for the screens. You can choose the zone in the app too.
+Open `http://<this machine's address>:8080`. The compose file uses the image `ghcr.io/jessewebdotcom/paddy:latest`, which the release process publishes for amd64, arm64 and armv7. To build it yourself, use `docker build -t paddy .`. The program runs as an ordinary user (65532), not as root, and the compose file gives it a read-only root and no extra permissions; we did not run the container image here, so tell us if it fails to start. Your PIN and signed-in screens live in the `paddy-data` volume. If you mount a folder from the machine instead of the volume, make it writable by that user: `chown 65532:65532 <folder>`. The port is open to every machine that can reach this computer, and it is plain http. To keep it to this computer only, write `127.0.0.1:8080:8080` in the compose file and put Tailscale or an https proxy in front (see [Security](security.md)). You can choose your own PIN by setting `PADDY_PIN` in `.env`. The compose file also passes `TZ` (default UTC) as the fallback time zone for the screens. You can choose the zone in the app too.
 
 **Tab5 note:** a Tab5 finds the server by multicast DNS, and that does not cross Docker's own network. On Linux, uncomment `network_mode: host` in `docker-compose.yml` and delete the `ports` lines. Otherwise type the server's address into the Tab5. A phone or browser works either way.
 
@@ -99,7 +99,7 @@ It asks for the three printer details, then prints the address and PIN. Your set
 The releases hold programs for Linux (arm64, armv7, amd64) and macOS (arm64, amd64). There is no Windows download. Two ways to run Paddy on Windows:
 
 - Use the Docker steps above with Docker Desktop.
-- Build the program with Go 1.22 or newer: `GOOS=windows GOARCH=amd64 go build -o paddy.exe .`. It compiles. We haven't run it on Windows, so tell us how it goes.
+- Build the program with Go 1.26 or newer: `GOOS=windows GOARCH=amd64 go build -o paddy.exe .`. It compiles. We haven't run it on Windows, so tell us how it goes.
 
 On any system you can build from the code with `make dist` (it writes programs to `dist/`) and run the program by hand with the three settings set. It stops when you close the terminal.
 
@@ -120,7 +120,8 @@ Each setting is an environment variable or a command-line option.
 | `PADDY_VIEW_PIN` | `--view-pin` | A second PIN for view-only screens. |
 |  | `--https` | Serve https with a certificate Paddy makes itself. |
 | `PADDY_CERT`, `PADDY_KEY` | `--cert`, `--key` | Serve https with your own certificate. |
-|  | `--no-auth` | Turns sign-in off. Not recommended. |
+|  | `--no-auth` | Turns sign-in off. Not recommended. Paddy then answers only to addresses, `localhost`, names without dots and names ending in `.local`, `.lan` or `.ts.net`. |
+| `PADDY_ALLOW_HOST` | `--allow-host` | With `--no-auth`: more names to answer to, separated by commas, for example a name behind your own proxy. |
 | `PADDY_NTFY_URL` | `--ntfy` | One shared [ntfy](https://ntfy.sh) topic that gets every alert. See [Alerts](alerts.md). |
 | `PADDY_NTFY_SERVER` | `--ntfy-server` | The ntfy server new people get a topic on. Default `https://ntfy.sh`. |
 | `PADDY_WEBHOOK_URL` | `--webhook` | Send the same alerts as JSON to this address. |
