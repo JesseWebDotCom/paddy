@@ -252,7 +252,7 @@ void paddy_guide_ui_find(lv_obj_t *r, const paddy_site_t *sites, int n, const ch
     const paddy_help_pal_t *c = &G.env->pal;
     label(r, "Scan to pick a model on your phone. Download the file, then scan the last code to send it here.", 26, c->dim,
           PADX + 4, 120, W - 2 * PADX - 8, true);
-    int cards = n + 1, gap = 14, cw = (W - 2 * PADX - gap * (cards - 1)) / cards, y = 196, h = 340;
+    int cards = n + 1, gap = 14, cw = (W - 2 * PADX - gap * (cards - 1)) / cards, y = 196, h = 400;
     for (int i = 0; i < cards; i++) {
         bool send = i == n;
         int x = PADX + i * (cw + gap);
