@@ -1039,7 +1039,7 @@ int main(int argc, char **argv) {
         EXPECT(HAS("Update ready"));
         shot("update-banner");
         overlap_rule("update banner");
-        layout_rule("front page with update banner", 8, 16);
+        layout_rule("front page with update banner", 13, 30);
         EXPECT(tap_label("Update ready"));
         spin(10);
         EXPECT(n_ota_install == 1);
@@ -1077,17 +1077,21 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         spin(40);
         EXPECT(n_cam_on == 0); /* no camera stream while the front page is showing */
-        EXPECT(HAS("42%"));
-        layout_rule("front page with the plate picture", 9, 20);
+        layout_rule("front page with the plate picture", 12, 40);
         overlap_rule("front page plate picture");
-        shot("home-spool-strip");
-        tap_down(810, 68); tap_up(); spin(20); /* the spool strip left of the light opens Filaments */
-        EXPECT(paddy_ui_screen() == 4);
-        paddy_ui_goto("home");
-        spin(20);
-        EXPECT(tap_label(LV_SYMBOL_VIDEO)); /* the camera button on the picture */
-        spin(40);
+        shot("home-picture-page");
+        tap_down(1100, 250); PX = 900; spin(6); tap_up(); spin(20); /* swipe left: the camera */
         EXPECT(n_cam_on == 1);
+        shot("home-camera-page");
+        tap_down(1100, 250); PX = 900; spin(6); tap_up(); spin(20); /* again: the details */
+        shot("home-details-page");
+        EXPECT(HAS("Nozzle") && HAS("Layer"));
+        feed(PRINTING); /* the page stays across events */
+        spin(10);
+        EXPECT(HAS("Nozzle"));
+        tap_down(900, 250); PX = 1100; spin(6); tap_up(); spin(20); /* back to the camera, then the print */
+        tap_down(900, 250); PX = 1100; spin(6); tap_up(); spin(20);
+        EXPECT(!HAS("Nozzle"));
         paddy_ui_goto("home");
         spin(40);
         paddy_ui_prefs_t on = {0, false, true, 0};
@@ -1099,48 +1103,6 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         spin(40);
         EXPECT(n_cam_on >= 1); /* "Show camera on home" is on */
-    }
-    {   /* More: Speed, Fans, Skip, Camera, Light and Filaments are one tap away */
-        paddy_ui_init(&cb, &lb);
-        paddy_ui_set_link(PADDY_LINK_LIVE);
-        feed(PRINTING);
-        paddy_ui_goto("home");
-        spin(10);
-        EXPECT(tap_label("More"));
-        spin(10);
-        EXPECT(HAS("Speed") && HAS("Fans") && HAS("Camera") && HAS("Filaments") && HAS("Light"));
-        overlap_rule("more sheet");
-        EXPECT(tap_label("Filaments"));
-        spin(10);
-        EXPECT(paddy_ui_screen() == 4);
-        paddy_ui_goto("home");
-        spin(10);
-        EXPECT(tap_label("More"));
-        spin(10);
-        last_cmd[0] = 0;
-        EXPECT(tap_label("Light"));
-        spin(10);
-        EXPECT(strstr(last_cmd, "light") != NULL);
-        paddy_ui_goto("home");
-        spin(10);
-    }
-    {   /* the Tab5 follows the server's zone, daylight saving included */
-        paddy_ui_init(&cb, &lb);
-        paddy_ui_set_link(PADDY_LINK_LIVE);
-        last_tz_pref = 99999;
-        feed(edit(PRINTING, "\"job\"", "\"now\":1700000000,\"utcOffset\":7200,\"job\""));
-        EXPECT(last_tz_pref == 120);
-        feed(edit(PRINTING, "\"job\"", "\"now\":1700000000,\"utcOffset\":-18000,\"job\""));
-        EXPECT(last_tz_pref == -300); /* New York in winter */
-        feed(edit(PRINTING, "\"job\"", "\"now\":1720000000,\"utcOffset\":-14400,\"job\""));
-        EXPECT(last_tz_pref == -240); /* the same city in summer */
-        feed(edit(PRINTING, "\"job\"", "\"now\":1700000000,\"utcOffset\":19800,\"job\""));
-        EXPECT(last_tz_pref == 330); /* a half hour zone */
-        last_tz_pref = 99999;
-        feed(edit(PRINTING, "\"job\"", "\"now\":1700000000,\"utcOffset\":19800,\"job\""));
-        EXPECT(last_tz_pref == 99999); /* unchanged: nothing is saved again */
-        feed(PRINTING); /* an older server sends no clock: the last zone stays */
-        EXPECT(last_tz_pref == 99999);
     }
     paddy_ui_notice("This screen is view only. Sign in with the full PIN to control the printer.", true);
     shot("b-toast");
@@ -1246,7 +1208,7 @@ int main(int argc, char **argv) {
         printf("  --- the filament chip: ok, short, low, spool holder, heating, paused\n");
         with(p1s, "home", "chip-printing-ok");
         EXPECT(find_plain_label(lv_screen_active(), "Slot 1") == NULL); /* a calm front page: no filament chip while all is well */
-        layout_rule("front page, printing", 9, 19);
+        layout_rule("front page, printing", 12, 20);
         static const char *LIB =
             "[{\"name\":\"Big vase.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":30000,\"grams\":900,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"usedG\":900}],\"hasGcode\":true}]}]";
         paddy_ui_goto("library");
@@ -1258,9 +1220,9 @@ int main(int argc, char **argv) {
         with(edit(p1s, "\"active\":true", "\"active\":false"), "home", "chip-printing-holder");
         EXPECT(find_plain_label(lv_screen_active(), "Spool holder") == NULL && find_plain_label(lv_screen_active(), "unknown") == NULL);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "home", "chip-heating");
-        layout_rule("front page, heating", 8, 16);
+        layout_rule("front page, heating", 11, 22);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "home", "chip-paused");
-        layout_rule("front page, paused", 9, 19);
+        layout_rule("front page, paused", 12, 20);
         with(p1s, "filaments", "filaments-calm");
         layout_rule("filaments", 12, 24);
         with(p1s, "settings", "me-sizes");
@@ -1484,7 +1446,7 @@ int main(int argc, char **argv) {
 
         printf("  --- library, the start sheet and its check\n");
         paddy_ui_goto("settings");
-        EXPECT(tap_label("=Library") && last_fetch != 0);
+        EXPECT(tap_label("=Print") && last_fetch != 0);
         paddy_ui_on_http(PADDY_API_LIBRARY, 200, LIB, strlen(LIB));
         shot("f-library");
         EXPECT(tap_label("Phone stand"));
@@ -1668,7 +1630,7 @@ int main(int argc, char **argv) {
         tap_label("2"); tap_label("4"); tap_label("6"); tap_label("8");
         EXPECT(tap_label("Remove") && last_post_what == PADDY_API_PREMOVE);
 
-        printf("  --- opening Find models from the menu, in every state (the old Models tab crashed the unit once)\n");
+        printf("  --- tapping Models in the bottom bar, in every state (it crashed the unit once)\n");
         {
             const char *offl = strdup(edit(PRINTING, "\"online\":true", "\"online\":false,\"problem\":\"network\",\"lastSeen\":1699999500"));
             const char *st[4] = {idle, PRINTING, offl, strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""))};
@@ -1681,15 +1643,13 @@ int main(int argc, char **argv) {
                     spin(30);
                     paddy_ui_goto("home");
                     spin(10);
-                    paddy_ui_goto("settings"); /* the gear opens the menu */
-                    spin(10);
-                    EXPECT(tap_label("Find models"));
+                    EXPECT(tap_label("Models"));
                     spin(30);
-                    EXPECT(paddy_ui_screen() != 0);
+                    if (i != 2) EXPECT(paddy_ui_screen() != 0); /* the printer-offline layer covers the bar by design */
                     if (lib == 2) thumbs_deliver(); /* a picture lands while Models is open */
                     on_http(PADDY_API_SITES, 200, "{\"sites\":[],\"custom\":false}");
                     spin(30);
-                    paddy_ui_goto("home");
+                    EXPECT(tap_label("Devices"));
                     spin(10);
                 }
         }

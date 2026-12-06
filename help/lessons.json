@@ -1,8 +1,8 @@
 {
  "about": "The one definition of Paddy's guided help. The web app (web/lessons.js) and the Tab5 (tab5/components/paddy_ui/paddy_lessons.h) are generated from this file by tools/genhelp.py. Scenes are drawn on a 320 by 200 canvas.",
  "limits": {"title": 28, "text": 120, "cards": 8, "minCards": 1},
- "context": {"idle": "s-ready", "heating": "s-printing", "printing": "s-printing", "paused": "s-paused", "done": "s-done", "failed": "s-failed", "lowfil": "s-lowfil", "runout": "s-runout", "details": "s-details", "camera": "s-camera", "controls": "s-controls", "move": "s-move", "filaments": "s-filaments", "settings": "s-settings", "display": "s-display", "network": "s-server", "history": "s-history", "maint": "s-maint", "notices": "s-notices", "activity": "s-activity", "sounds": "s-sounds", "photos": "s-photos", "library": "s-library", "filedetail": "s-filedetail", "queue": "s-queue", "objects": "s-objects", "timelapse": "s-timelapse", "costs": "s-costs", "devices": "s-devices", "people": "s-people", "alertppl": "s-people", "pair": "pairing", "pin": "pairing", "login": "pairing", "offline": "s-offline", "cantconnect": "s-cantconnect", "home": "s-ready", "sheet:stop": "s-sheet-stop", "sheet:confirm": "s-sheet-confirm", "sheet:more": "s-printing", "sheet:plate": "s-sheet-plate", "sheet:qprompt": "s-sheet-plate", "sheet:pfpick": "s-sheet-pick", "sheet:alerts": "s-sheet-alerts", "sheet:tlplay": "s-timelapse:1", "sheet:sched": "s-filedetail:5", "sheet:startconfirm": "s-check", "sheet:photo": "s-photos:2", "default": "screens", "find": "s-find", "sites": "s-sites", "sheet:fetch": "s-sheet-fetch", "tlset": "s-timelapse:4"},
- "screens": ["idle", "heating", "printing", "paused", "done", "failed", "lowfil", "runout", "details", "camera", "controls", "move", "filaments", "settings", "display", "network", "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue", "objects", "timelapse", "costs", "devices", "people", "alertppl", "pair", "pin", "login", "offline", "cantconnect", "sheet:stop", "sheet:confirm", "sheet:more", "sheet:plate", "sheet:qprompt", "sheet:pfpick", "sheet:alerts", "sheet:tlplay", "sheet:sched", "sheet:startconfirm", "sheet:photo", "find", "sites", "sheet:fetch"],
+ "context": {"idle": "s-ready", "heating": "s-printing", "printing": "s-printing", "paused": "s-paused", "done": "s-done", "failed": "s-failed", "lowfil": "s-lowfil", "runout": "s-runout", "details": "s-details", "camera": "s-camera", "controls": "s-controls", "move": "s-move", "filaments": "s-filaments", "settings": "s-settings", "display": "s-display", "network": "s-server", "history": "s-history", "maint": "s-maint", "notices": "s-notices", "activity": "s-activity", "sounds": "s-sounds", "photos": "s-photos", "library": "s-library", "filedetail": "s-filedetail", "queue": "s-queue", "objects": "s-objects", "timelapse": "s-timelapse", "costs": "s-costs", "devices": "s-devices", "people": "s-people", "alertppl": "s-people", "pair": "pairing", "pin": "pairing", "login": "pairing", "offline": "s-offline", "cantconnect": "s-cantconnect", "home": "s-ready", "sheet:stop": "s-sheet-stop", "sheet:confirm": "s-sheet-confirm", "sheet:plate": "s-sheet-plate", "sheet:qprompt": "s-sheet-plate", "sheet:pfpick": "s-sheet-pick", "sheet:alerts": "s-sheet-alerts", "sheet:tlplay": "s-timelapse:1", "sheet:sched": "s-filedetail:5", "sheet:startconfirm": "s-check", "sheet:photo": "s-photos:2", "default": "screens", "find": "s-find", "sites": "s-sites", "sheet:fetch": "s-sheet-fetch", "tlset": "s-timelapse:4"},
+ "screens": ["idle", "heating", "printing", "paused", "done", "failed", "lowfil", "runout", "details", "camera", "controls", "move", "filaments", "settings", "display", "network", "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue", "objects", "timelapse", "costs", "devices", "people", "alertppl", "pair", "pin", "login", "offline", "cantconnect", "sheet:stop", "sheet:confirm", "sheet:plate", "sheet:qprompt", "sheet:pfpick", "sheet:alerts", "sheet:tlplay", "sheet:sched", "sheet:startconfirm", "sheet:photo", "find", "sites", "sheet:fetch"],
  "find": {
   "sites": [
    {
@@ -323,7 +323,7 @@
    {"title": "Watch the start", "text": "The first few layers matter most. Look at the camera. Lines should be flat and neat.", "scene": "watch"},
    {"title": "Keep the door shut", "text": "Do not open the door. Do not touch the nozzle. Hot parts and moving parts can hurt you.", "scene": "door"},
    {"title": "Pause and Stop", "text": "Pause holds the print so you can start it again. Stop ends it for good. It cannot be started again.", "scene": "buttons"},
-   {"title": "Look from afar", "text": "Tap the camera button on the picture to watch the print. You do not have to stand next to the printer.", "scene": "camera"}
+   {"title": "Look from afar", "text": "Swipe the picture to see the camera. You do not have to stand next to the printer.", "scene": "camera"}
   ]},
   {"id": "finished", "title": "When it finishes", "blurb": "Cool, remove, clear the plate", "cards": [
    {"title": "It is done", "text": "You will hear a tone and see a green check. The print is finished, but it is still hot.", "scene": "done"},
@@ -411,7 +411,7 @@
    {"title": "Nozzle and bed", "text": "Green dot: at target. Red glow: heating. Orange up arrow: heating. Blue down arrow: cooling.", "scene": "temps"},
    {"title": "The filament warning", "text": "A chip shows only when the spool is low (red) or may run out (amber). Tap it for Filaments.", "scene": "inuse"},
    {"title": "Pause, Stop, Skip", "text": "Pause holds the print. Stop ends it. Skip shows only when the file has objects you can leave out.", "scene": "buttons"},
-   {"title": "The camera picture", "text": "Tap the camera button on the picture to watch the print big. The Display page can show the camera here instead.", "scene": "camera"}
+   {"title": "The camera picture", "text": "Swipe the picture sideways for the camera and the details. Tap it to see it big.", "scene": "camera"}
   ]},
   {"id": "s-paused", "title": "Paused", "blurb": "The printer is waiting", "cards": [
    {"title": "It is on hold", "text": "The printer stopped safely and keeps its place. Nothing is lost.", "scene": "alert"},
@@ -537,10 +537,10 @@
    {"title": "Test", "text": "Tap Test to send a pretend alert and check that it arrives.", "scene": "sound"},
    {"title": "Every print", "text": "Every print means that person hears about all prints, not only some.", "scene": "people"}
   ]},
-  {"id": "s-settings", "title": "Menu", "blurb": "Everything else", "cards": [
-   {"title": "The gear", "text": "The gear at the top right of the front page opens this menu. The front page itself shows the printer.", "scene": "settingsS"},
-   {"title": "The menu", "text": "This page opens the other screens, like History and Sounds. The back arrow returns to the printer.", "scene": "settingsS"},
-   {"title": "Print and queue", "text": "Find models and Library choose what to print. Queue lists prints waiting their turn.", "scene": "queue"},
+  {"id": "s-settings", "title": "Me", "blurb": "Everything else", "cards": [
+   {"title": "The tab bar", "text": "Models finds files, Devices is the printer, Me holds the rest. The gear at the top right also opens Me.", "scene": "settingsS"},
+   {"title": "Me", "text": "This page opens the other screens, like History and Sounds.", "scene": "settingsS"},
+   {"title": "Print and queue", "text": "Print opens the library. Queue lists prints waiting their turn.", "scene": "queue"},
    {"title": "Clean screen", "text": "Clean screen locks the touch for 30 seconds so you can wipe it.", "scene": "wipe"},
    {"title": "Help", "text": "Help lists every lesson. Open it any time.", "scene": "help"}
   ]},

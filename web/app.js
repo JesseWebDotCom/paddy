@@ -212,7 +212,7 @@ const stale=()=>S.mode==='printing'&&S.conn==='ok'&&S.lastSeen&&Date.now()-S.las
 // an empty or nearly empty one dim with a red mark, the amount under it when it is known. One tap opens Filaments. Same as the Tab5's top bar.
 const spoolStrip=()=>{const sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:EXT.color||'#555',r:EXT.remain,low:EXT.remain>=0&&EXT.remain<=12,act:EXT.active}]:[];const a=sl.concat(ex);if(!a.length)return'';
  return `<button class="spools" data-act="go" data-v="filaments" aria-label="Filaments">${a.map(t=>{const e=!t.t||t.t==='Empty';return `<span class="sp1"><i class="sd ${t.act?'act':''} ${e||t.low?'dim':''}" style="background:${e?'var(--card2)':esc(t.c)}">${t.low&&!e?'<u></u>':''}</i><em class="${t.low&&!e?'low':''}">${!e&&t.r>=0?t.r:''}</em></span>`}).join('')}</button>`};
-const gearBtn=()=>`<button class="ibtn" data-act="go" data-v="settings" aria-label="Menu">${ic('gear',44)}</button>`;
+const gearBtn=()=>`<button class="ibtn" data-act="tab" data-v="settings" aria-label="Menu">${ic('gear',44)}</button>`;
 const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${spoolStrip()}${lampBtn()}${helpBtn()}${gearBtn()}`);
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}${t==='Help'?'':helpBtn()}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
@@ -251,16 +251,16 @@ function home(){
  if(S.mode==='idle')return gIdle();
  const heat=S.mode==='heating',paused=S.mode==='paused';
  const steps=['Warming the build plate','Checking the bed is level','Cleaning the nozzle','Warming the nozzle'];
- // One skeleton, the same as the Tab5: a card tinted with the filament color on the left (the camera, or the plate picture), the time left
- // and the temperatures on the right, three compact buttons. The camera stays the default here, since a phone is usually far from the printer.
- const act=AMS.find(t=>t.act)||(EXT&&EXT.active?EXT:null),tint=act&&act.c&&act.c[0]==='#'?act.c:'#00ae42';
- const pic=!S.cam?plateImg():'';
- const left=`<button class="hcard" data-act="go" data-v="camera" style="--tint:${esc(tint)}"><span class="hl">${!heat&&S.total?'Layer '+S.layer+' of '+S.total:''}</span><span class="hc">${ic('camera',34)}</span><div class="hbody">${S.cam?camBox('sq'):pic||`<div class="nocam">${ic('printer',96)}</div>`}</div></button>`;
- const chip=(i,a,v,t)=>`<span class="tchip t-${tst(a)}">${tIc(i,40,a)}<b>${deg(v)}</b></span>`;
- const temps=`<div class="tchips">${chip('nozzle',S.nozzle,S.nozzle[0])}${chip('heat',S.bed,S.bed[0])}${S.caps.chamber?chip('chamber',chA(),S.chamber):''}</div>`;
- const hero=heat?`<div class="hhero st4">${steps[S.stage]||steps[0]}</div>`:`<div class="hhero">${fmt(rem())}<small>${paused?'paused':'left'}</small><div class="hbar"><i style="width:${S.pct}%"></i></div><span class="hpct">${S.pct}%</span></div>`;
- const right=`<div class="hright"><button class="hjob" data-act="go" data-v="details">${esc(S.job)}</button>${hero}${temps}${fChip()}<div class="acts cmpr">${heat?'':paused?`<button class="btn pri cmp" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri cmp" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn cmp" data-act="stopask">${ic('stop',34)}Stop</button><button class="btn cmp" data-act="more">${ic('more',34)}More</button></div></div>`;
- return `<div class="scr">${homeTop()}<div class="hmain">${left}${right}</div></div>`}
+ const left=heat?`<div class="steps grow">${steps.map((s,i)=>`<div class="st ${i<S.stage?'done':i===S.stage?'now':''}"><span class="o">${i<S.stage?ic('check',26):''}</span>${s}</div>`).join('')}<div style="margin-top:10px">${fChip()}</div></div>`:
+  `${ring()}<div class="grow"><button class="jn jlink" data-act="go" data-v="details">${S.job}${ic('right',34)}</button><div class="big">${fmt(rem())}<small>left · ${S.total?'Layer '+S.layer+'/'+S.total:eta()}</small></div><div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">${paused?'<span class="pill warn">Paused</span>':''}${fChip()}</div></div>`;
+ // The picture area: the print (default), the camera, the details. Swipe sideways; a tap opens the bigger view. Same as the Tab5.
+ const hp=S.hp||0,act0=AMS.find(t=>t.act),tint=act0&&act0.c&&act0.c[0]==='#'?act0.c:'#2a2d33';
+ const dots=`<span class="hdots">${[0,1,2].map(i=>`<i class="${i===hp?'on':''}"></i>`).join('')}</span>`;
+ const dro=(l,v)=>`<div class="dro"><span>${l}</span><b>${v}</b></div>`;
+ const pbody=hp===1?camBox('sq'):hp===0?`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(S.job||'Print')}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
+ const cam=`<button class="prev" data-act="go" data-v="${hp===1?'camera':'details'}">${pbody}${dots}</button>`;
+ const acts=heat?`<div class="acts"><button class="btn f1" data-act="stopask">${ic('stop',34)}Stop</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`:`<div class="acts">${skipOffered()?`<button class="btn f1" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}${paused?`<button class="btn pri f1" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f1" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1" data-act="stopask">${ic('stop',34)}Stop</button></div>`;
+ return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${acts}</div>`}
 function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?`Slot ${S.sel+1} (${esc(a.t)}) has ${a.r}% left.`:'Check the spool.';
  const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${S.job} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;
@@ -448,14 +448,13 @@ function devices(){
  return `<div class="scr">${sub('Signed-in screens')}<div class="list">${pend}${(S.devs||[]).map(d=>`<div class="li" style="height:auto;min-height:92px;padding:14px 30px;gap:18px"><div class="grow"><b>${esc(d.name)}</b>${d.current?' <span class="pill" style="margin:0 0 0 10px;font-size:24px;padding:4px 14px">This screen</span>':''}<div class="lbl">${d.role==='view'?'View only · ':''}Last used ${ago(d.lastSeen)}</div></div>${d.current||S.role!=='control'?'':`<button class="btn sm" data-act="setrole" data-v="${d.id}" data-k="${d.role==='view'?'control':'view'}">${d.role==='view'?'Give control':'View only'}</button>`}<button class="btn sm ${d.current?'':'dng'}" data-act="rmdev" data-v="${d.id}" data-k="${d.current?1:0}">${d.current?'Sign out':'Remove'}</button></div>`).join('')||'<div class="lbl">Loading...</div>'}</div></div>`}
 // The bottom tab bar on the three root screens: Models (find and print), Devices (home), Me (everything else). Same as the Tab5.
 function tabBar(){
- return '';
  const home=S.screen==='home'&&!['lowfil','runout','done','failed'].includes(S.mode);
  if(S.authed===false||!(home||S.screen==='settings'||S.screen==='find'))return '';
  const on=home?'home':S.screen;
  return `<nav class="tabs">${[['find','dir','Models'],['home','home','Devices'],['settings','gear','Me']].map(t=>`<button class="${t[0]===on?'on':''}" data-act="tab" data-v="${t[0]}">${ic(t[1],34)}${t[2]}</button>`).join('')}</nav>`}
 function settings(){
  const rows=[['help','Help','help'],['download','Find something to print','find'],['net','Model sites','sites'],['printer','Device control','controls'],['move','Move & extrude','move'],['spool','Filaments','filaments'],['list','History','history'],['bell','Alert people','alertppl'],['print','Print','library'],['list','Queue','queue'],['film','Timelapse','timelapse'],['coin','Costs & timelapse','costs'],['pulse','Activity','activity'],['camera2','Photos','photos'],['sparkle','Clean screen','clean'],['wrench','Maintenance','maint'],['sound','Display','display'],['sound','Sounds & units','sounds'],['net','Printer & server'+(S.fwNew?' (update available)':''),'network']].concat(S.open?[]:[['lock','Signed-in screens'+(S.pend.length?' ('+S.pend.length+' waiting)':''),'devices']]);
- return `<div class="scr">${sub('Menu')}<div class="list grid">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],44)}<span class="grow">${r[1]}</span>${ic('right',34)}</button>`).join('')}</div></div>`}
+ return `<div class="scr"><div class="top"><div class="ttl" style="flex:1">Me</div>${helpBtn()}</div><div class="list grid">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],44)}<span class="grow">${r[1]}</span>${ic('right',34)}</button>`).join('')}</div></div>`}
 const seg=(act,cur,opts)=>`<div class="seg">${opts.map(o=>`<button class="btn sm ${String(cur)===String(o[0])?'sel':''}" data-act="${act}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
 const card=(label,ctl,note)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">${label}</span>${ctl}</div>${note?`<div class="lbl" style="margin-top:10px">${note}</div>`:''}</div>`;
 const tog=(act,on)=>`<button class="tg ${on?'on':''}" data-act="${act}"></button>`;
@@ -499,7 +498,6 @@ function sheet(){
  {const x=startSheets(s);if(x!==null)return x}
  if(s==='photo'&&S.photo)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/snapshots/get?name=${encodeURIComponent(S.photo)}" alt=""></div>`;
  if(s==='alerts'&&S.al)return alertSheet();
- if(s==='more')return `<div class="ovl" data-act="close"><div class="sheet wide" ><h3>More</h3><div class="moregrid"><button class="btn" data-act="go" data-v="controls">${ic('pulse',34)}Speed</button><button class="btn" data-act="go" data-v="controls">${ic('fan',34)}Fans</button>${skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}<button class="btn" data-act="go" data-v="camera">${ic('camera',34)}Camera</button><button class="btn" data-act="light">${ic('bulb',34)}Light ${S.light?'off':'on'}</button><button class="btn" data-act="go" data-v="filaments">${ic('spool',34)}Filaments</button></div></div></div>`
  if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${S.job} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i></button></div></div></div>`;
  if(s==='confirm'){const c=S.confirm;return `<div class="ovl"><div class="sheet"><h3>${c.t}</h3><p>${c.b}</p><div class="row" style="gap:64px"><button class="btn" data-act="close">Not now</button><button class="btn ${c.d?'dng':'pri'}" data-act="okconf">${c.ok}</button></div></div></div>`}
  return ''}
@@ -619,7 +617,6 @@ function act(a,v,k){
     break}
   case 'close':S.sheet=null;break;
   case 'stopask':S.sheet='stop';break;
-  case 'more':S.sheet='more';break;
   case 'resume':cmd({action:'resume'});return;
   case 'dismiss':S.dismissed=true;S.mode='printing';break;
   case 'done':S.ack=S.endKey||'';S.mode='idle';S.screen='home';break;
@@ -712,7 +709,10 @@ let swallow=false;
 document.addEventListener('pointerdown',()=>{S.lastTouch=Date.now();if(S.saver){swallow=true;setTimeout(()=>swallow=false,500);setStage('full')}},true);
 setInterval(screenTick,1000);
 document.addEventListener('pointerdown',()=>audio(),{once:true});
-document.addEventListener('click',e=>{if(swallow){swallow=false;return}if(S.clean>Date.now())return;const a=e.target.closest('[data-act]');if(a&&!a.hasAttribute('data-hold')){play('tap');act(a.dataset.act,a.dataset.v,a.dataset.k)}});
+let swp=null;
+document.addEventListener('pointerdown',e=>{const p=e.target.closest&&e.target.closest('.prev');swp=p?{x:e.clientX,y:e.clientY}:null});
+document.addEventListener('pointerup',e=>{if(!swp)return;const dx=e.clientX-swp.x,dy=e.clientY-swp.y;swp=null;if(Math.abs(dx)>=60&&Math.abs(dx)>=2*Math.abs(dy)){S.hp=Math.max(0,Math.min(2,(S.hp||0)+(dx<0?1:-1)));S.swiped=Date.now();render()}});
+document.addEventListener('click',e=>{if(S.swiped&&Date.now()-S.swiped<400)return;if(swallow){swallow=false;return}if(S.clean>Date.now())return;const a=e.target.closest('[data-act]');if(a&&!a.hasAttribute('data-hold')){play('tap');act(a.dataset.act,a.dataset.v,a.dataset.k)}});
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.f&&S.al){S.al.form=S.al.form||{};S.al.form[e.target.dataset.f]=e.target.value;const mk=document.querySelector('[data-act=al][data-v=mk]');if(mk)mk.disabled=!formOk(S.al.form,true);const ad=document.querySelector('[data-act=al][data-v=addm]');if(ad)ad.disabled=!formOk(S.al.form,false);return}if('fan' in e.target.dataset){S.draftTouched=true;S.draft.f=+e.target.value;const l=document.querySelector('[data-fl]');if(l)l.textContent=e.target.value+'%'}});
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))dragging=true});
 document.addEventListener('pointerup',()=>{if(dragging){dragging=false;render()}});

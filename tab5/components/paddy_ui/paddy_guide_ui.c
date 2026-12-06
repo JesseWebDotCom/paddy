@@ -120,9 +120,7 @@ int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, con
         button(r, x, by, pw, 100, rd.button, 36, 1, PADDY_GUIDE_GO, rd.go, 0);
         button(r, x + pw + 20, by, w - pw - 20, 100, "How?", 34, 2, PADDY_GUIDE_LESSON, rd.fix, 0);
     } else if (rd.go) {
-        int pw = w * 3 / 5;
-        button(r, x, by, pw, 100, rd.button, 36, 1, PADDY_GUIDE_GO, rd.go, 0);
-        button(r, x + pw + 20, by, w - pw - 20, 100, "Find a model", 34, 2, PADDY_GUIDE_GO, "find", 0);
+        button(r, x, by, w, 100, rd.button, 36, 1, PADDY_GUIDE_GO, rd.go, 0);
     } else {
         button(r, x, by, w, 100, rd.button, 36, 1, PADDY_GUIDE_LESSON, rd.fix, 0);
     }
@@ -131,7 +129,7 @@ int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, con
     paddy_guide_check_t ck[8];
     for (int i = 0; i < paddy_guide_check_count() && i < 8; i++) {
         ck[i] = paddy_guide_check(i, f);
-        if (ck[i].state == PADDY_CHECK_BAD) idx[n++] = i; /* only what needs doing: a quiet page says Ready and nothing else */
+        if (ck[i].state != PADDY_CHECK_HIDE) idx[n++] = i;
     }
     int cy = midy + 306, gap = 16, cw = n ? (W - 2 * PADX - gap * (n - 1)) / n : 0;
     for (int k = 0; k < n; k++) {

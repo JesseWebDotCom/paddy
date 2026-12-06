@@ -190,10 +190,10 @@
     },
     {
       "id": "tab-bar",
-      "title": "No tab bar: the front page is the printer; a gear in the top bar opens the Menu (find models, library, queue, history, photos, timelapse, maintenance, details, settings)",
+      "title": "Bottom tab bar: Models, Devices, Me; green accent; a gear in the front page top bar also opens Me",
       "routes": [],
       "tab5": "built",
-      "note": "Replaces the old bottom bar. The front page is one skeleton: a tinted card with the model (web: the camera by default), the time left, temperatures, and Pause, Stop and More (Speed, Fans, Skip, Camera, Light, Filaments)."
+      "note": "Three root screens (front page, Find, Me) share one bar. The front page picture area swipes between the print, the camera and the details."
     },
     {
       "id": "device-control-tiles",

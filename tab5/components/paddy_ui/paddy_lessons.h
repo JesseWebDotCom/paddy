@@ -1136,7 +1136,7 @@ static const help_card_t HL_printing[] = {
     {"Watch the start", "The first few layers matter most. Look at the camera. Lines should be flat and neat.", 15},
     {"Keep the door shut", "Do not open the door. Do not touch the nozzle. Hot parts and moving parts can hurt you.", 16},
     {"Pause and Stop", "Pause holds the print so you can start it again. Stop ends it for good. It cannot be started again.", 17},
-    {"Look from afar", "Tap the camera button on the picture to watch the print. You do not have to stand next to the printer.", 18},
+    {"Look from afar", "Swipe the picture to see the camera. You do not have to stand next to the printer.", 18},
 };
 static const help_card_t HL_finished[] = {
     {"It is done", "You will hear a tone and see a green check. The print is finished, but it is still hot.", 19},
@@ -1224,7 +1224,7 @@ static const help_card_t HL_s_printing[] = {
     {"Nozzle and bed", "Green dot: at target. Red glow: heating. Orange up arrow: heating. Blue down arrow: cooling.", 65},
     {"The filament warning", "A chip shows only when the spool is low (red) or may run out (amber). Tap it for Filaments.", 93},
     {"Pause, Stop, Skip", "Pause holds the print. Stop ends it. Skip shows only when the file has objects you can leave out.", 17},
-    {"The camera picture", "Tap the camera button on the picture to watch the print big. The Display page can show the camera here instead.", 18},
+    {"The camera picture", "Swipe the picture sideways for the camera and the details. Tap it to see it big.", 18},
 };
 static const help_card_t HL_s_paused[] = {
     {"It is on hold", "The printer stopped safely and keeps its place. Nothing is lost.", 24},
@@ -1351,9 +1351,9 @@ static const help_card_t HL_s_people[] = {
     {"Every print", "Every print means that person hears about all prints, not only some.", 81},
 };
 static const help_card_t HL_s_settings[] = {
-    {"The gear", "The gear at the top right of the front page opens this menu. The front page itself shows the printer.", 52},
-    {"The menu", "This page opens the other screens, like History and Sounds. The back arrow returns to the printer.", 52},
-    {"Print and queue", "Find models and Library choose what to print. Queue lists prints waiting their turn.", 80},
+    {"The tab bar", "Models finds files, Devices is the printer, Me holds the rest. The gear at the top right also opens Me.", 52},
+    {"Me", "This page opens the other screens, like History and Sounds.", 52},
+    {"Print and queue", "Print opens the library. Queue lists prints waiting their turn.", 80},
     {"Clean screen", "Clean screen locks the touch for 30 seconds so you can wipe it.", 9},
     {"Help", "Help lists every lesson. Open it any time.", 6},
 };
@@ -1490,7 +1490,7 @@ static const help_lesson_t HELP_LESSONS[] = {
     {"s-details", "Print details", "The print in numbers", HL_s_details, (int)(sizeof HL_s_details / sizeof HL_s_details[0])},
     {"s-notices", "Printer notices", "News from the printer", HL_s_notices, (int)(sizeof HL_s_notices / sizeof HL_s_notices[0])},
     {"s-people", "Alert people", "Who hears about prints", HL_s_people, (int)(sizeof HL_s_people / sizeof HL_s_people[0])},
-    {"s-settings", "Menu", "Everything else", HL_s_settings, (int)(sizeof HL_s_settings / sizeof HL_s_settings[0])},
+    {"s-settings", "Me", "Everything else", HL_s_settings, (int)(sizeof HL_s_settings / sizeof HL_s_settings[0])},
     {"s-server", "Printer and server", "Is everything linked", HL_s_server, (int)(sizeof HL_s_server / sizeof HL_s_server[0])},
     {"s-display", "Display", "How the screen looks", HL_s_display, (int)(sizeof HL_s_display / sizeof HL_s_display[0])},
     {"s-sounds", "Sounds and units", "Tones, volume, degrees", HL_s_sounds, (int)(sizeof HL_s_sounds / sizeof HL_s_sounds[0])},
@@ -1552,7 +1552,6 @@ static const help_ctx_t HELP_CTX[] = {
     {"home", 16, 0},
     {"sheet:stop", 47, 0},
     {"sheet:confirm", 48, 0},
-    {"sheet:more", 17, 0},
     {"sheet:plate", 49, 0},
     {"sheet:qprompt", 49, 0},
     {"sheet:pfpick", 50, 0},

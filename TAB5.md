@@ -282,9 +282,10 @@ Measured on Jesse's Bambu Handy screenshots (1320 x 2868 px, 460 ppi). The Tab5 
 | Tile inner padding | 38 | 24 | 24 |
 | Skip / Pause / Stop height | 119 | 76 | 96 |
 | Smallest tap target (44 pt) | 132 | 84 | 80 (sim rule) |
-| Action button height | 119 | 76 | 88 (160 px wide, not full width) |
+| Skip / Pause / Stop height | 119 | 76 | 96 |
+| Tab bar height | about 145 | about 93 | 80 |
 
-The bottom tab bar is gone; the gear in the top bar opens the Menu.
+Not changed: the tab bar (80 px against about 93).
 
 ## Quiet restarts, instant controls, updates by themselves
 
@@ -299,6 +300,10 @@ The bottom tab bar is gone; the gear in the top bar opens the Menu.
 
 While a print runs or heats, the front page shows the slicer's picture of the plate (the model in its filament colors) big on the right, with percent and layer over it. A file with no picture shows the printer with its heat pills. The round camera button on the picture opens the live camera. Display has "Show camera on home" (default off): when on, the front page shows the live camera there as before. With it off the Tab5 opens no camera stream while it sits on the front page.
 
-## The front page: one skeleton
+## The front page: the print, quietly
 
-Top bar: status dot and printer name; right side the spool dots (the one in use ringed in green), light, ? and the gear. Body: on the left one big rounded card tinted with the main filament color, holding the plate picture (or the live camera when "Show camera on home" is on) with "Layer 72 of 192" top left and a camera icon top right (a tap opens the camera). On the right, centered: the job name small and gray, the time left as the hero number, a thin green progress bar with the percent, and an icon and a number each for the nozzle, the bed and (when the printer has one) the chamber, orange while heating, blue while cooling, white when steady. Bottom right: three buttons, Pause (green), Stop, and More. More opens a sheet with Speed, Fans, Skip (when the file has objects), Camera, Light and Filaments. There is no tab bar, no step strip, no pills. Idle shows the printer and "Ready" with "Start something" and "Find a model". The gear opens the Menu: Find models, Library, Queue, History, Photos, Timelapse, Maintenance, Details and the settings pages. The web follows the same skeleton (its card shows the camera by default).
+The base is the look people liked: the progress ring on the left, the print name big (two lines at most, never cut with dots), the time left as the hero number with the layer under it, a picture top right, Skip / Pause / Stop in one row, and the bottom bar (Models, Devices, Me). It is quieter than before: no step strip, no pills, no tip bar over the buttons, one dim hint line only when there is a next step. The picture area shows the print (the slicer's picture of the plate; with none, the file name big on the filament color). Swipe it sideways for the camera and then the details; the dots show where you are, the page stays across events, and a tap opens the bigger view. "Show camera on home" (Display) makes the camera the page it starts on. The camera stream runs only while the camera page is showing.
+
+Top row (unchanged): status dot and printer name, then the spool dots (the one in use ringed in green), the light, ? and a gear that opens Me.
+
+Buttons: one style function, `btn()` in paddy_ui.c, with the kinds primary (green), secondary (quiet slab), outlined, danger and icon. Same radius, a pressed state that darkens and shrinks slightly; sheets, dialogs and menus use the same function. Text sizes: print name 52, hero 80, everything else 24 to 34, never below 24.

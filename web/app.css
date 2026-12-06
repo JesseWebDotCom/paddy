@@ -511,3 +511,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .pt .hmain{flex-direction:column}.pt .hcard{flex:0 0 46%}
 .hright .btn.cmp{width:160px;height:88px;font-size:30px;padding:0 8px}
 .hright .acts.cmpr{flex-wrap:nowrap;gap:16px}
+
+/* the picture area of the front page: the print, the camera or the details, with page dots */
+.prev .pprev{position:absolute;inset:0;background:var(--tint);display:flex;align-items:center;justify-content:center}
+.prev .pprev img{width:100%;height:100%;object-fit:contain;position:relative;z-index:1}
+.prev .pprev .pname{position:absolute;left:24px;right:24px;text-align:center;font-size:40px;font-weight:600;color:#fff;z-index:0;line-height:1.1}
+.prev .pdet{position:absolute;inset:0;padding:14px 22px;background:var(--card);display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:left}
+.prev .dro{display:flex;justify-content:space-between;font-size:28px}.prev .dro span{color:var(--dim)}
+.prev .hdots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:16px;z-index:3}
+.prev .hdots i{width:12px;height:12px;border-radius:50%;background:#6b7280}.prev .hdots i.on{background:#fff}
