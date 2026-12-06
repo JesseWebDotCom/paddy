@@ -95,10 +95,13 @@ if [ -f "$ENVF" ]; then
   say "Keeping your existing settings in $ENVF"
 else
   IP="${PADDY_PRINTER_IP:-}"; SER="${PADDY_SERIAL:-}"; CODE="${PADDY_ACCESS_CODE:-}"
-  if [ -t 0 ]; then
-    [ -n "$IP" ] || read -r -p "Printer IP address (for example 192.0.2.40): " IP
-    [ -n "$SER" ] || read -r -p "Printer serial number: " SER
-    [ -n "$CODE" ] || { read -r -s -p "Printer access code (hidden): " CODE; echo; }
+  # Ask on the keyboard even when this script was piped in (curl ... | bash): read from the terminal, not from the pipe.
+  TTYIN=""
+  if [ -t 0 ]; then TTYIN=/dev/stdin; elif [ -r /dev/tty ] && (: </dev/tty) 2>/dev/null; then TTYIN=/dev/tty; fi
+  if [ -n "$TTYIN" ]; then
+    [ -n "$IP" ] || read -r -p "Printer IP address (for example 192.0.2.40): " IP <"$TTYIN"
+    [ -n "$SER" ] || read -r -p "Printer serial number: " SER <"$TTYIN"
+    [ -n "$CODE" ] || { read -r -s -p "Printer access code (hidden): " CODE <"$TTYIN"; echo; }
   fi
   if [ "$DRY" = 0 ] && { [ -z "$IP" ] || [ -z "$SER" ] || [ -z "$CODE" ]; }; then
     say "Missing printer details. Set PADDY_PRINTER_IP, PADDY_SERIAL and PADDY_ACCESS_CODE, or run this in a terminal to be asked." >&2

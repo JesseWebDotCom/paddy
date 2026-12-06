@@ -225,7 +225,7 @@ func main() {
 			}
 			changed()
 			if err == mqtt.ErrAuth {
-				log.Print("The printer refused the access code. Check it on the printer: Settings, WLAN. LAN Only mode and Developer Mode must be on.")
+				log.Print("The printer refused the access code. Check the access code on the printer screen (Settings, WLAN) and correct PADDY_ACCESS_CODE.")
 			} else if err != nil {
 				log.Printf("Printer connection: %v", err)
 			}
