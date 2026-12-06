@@ -31,6 +31,10 @@ P.camera2='<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="
 P.upload='<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>';P.film='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>';P.coin='<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.500-1.500-2.500-1.500-1.500 0-2.500.8-2.500 2s1 1.600 2.500 2 2.500.8 2.500 2-1 2-2.500 2c-1.100 0-2-.5-2.500-1.500M12 6v2M12 16v2"/>';P.skip='<path d="M5 5l14 14M19 5L5 19"/>';P.print='<path d="M7 9V3h10v6M6 17H4V9h16v8h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>';P.clock2='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
 P.dir='<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';P.home='<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>';
 P.help='<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 1-1 1.700M12 17v.5"/>';P.lock='<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>';
+// safeColor begin
+// A filament color comes from the printer and goes into style values: only #rrggbb is kept.
+const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#555';
+// safeColor end
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ago=iso=>{const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
 const logo=(sz=64)=>`<svg class="logo" width="${sz}" height="${sz}" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="var(--card2)" stroke-width="7"/><circle cx="32" cy="32" r="22" stroke="var(--acc)" stroke-width="7" stroke-linecap="round" stroke-dasharray="99.5 138.2" transform="rotate(-90 32 32)"/><circle cx="32" cy="32" r="5.4" fill="var(--text)"/></svg>`;
@@ -121,7 +125,7 @@ function sync(d){
  // A result is news for ten minutes after the server saw it end; older (or already there at server start) it is just Ready.
  if((m==='done'||m==='failed')&&(!d.endedAt||(d.now&&d.now-d.endedAt>600)))m='idle';
  S.endKey=d.phase+'|'+(d.printId||'')+'|'+(d.job||'');
- AMS=(d.trays||[]).map(t=>({t:t.type||'Empty',n:'',c:t.color||'#555',r:t.remain,low:t.remain>=0&&t.remain<=12,act:t.active,h:t.humidity||0}));EXT=d.ext||null;
+ AMS=(d.trays||[]).map(t=>({t:t.type||'Empty',n:'',c:safeColor(t.color),r:t.remain,low:t.remain>=0&&t.remain<=12,act:t.active,h:t.humidity||0}));EXT=d.ext||null;
  const low=AMS.findIndex(a=>a.act&&a.low);
  if(m==='paused'&&d.error)m='runout';
  if(m==='printing'&&low>=0&&!S.dismissed){m='lowfil';S.sel=low}
@@ -233,7 +237,7 @@ const topbar=(right='',wifi=false)=>{const [w,c]=homeState();return `<div class=
 const stale=()=>S.mode==='printing'&&S.conn==='ok'&&S.lastSeen&&Date.now()-S.lastSeen>45000;
 // A small row of round spools in their real colors (the AMS slots, and the external one when something is loaded): the one in use ringed in the accent color,
 // an empty or nearly empty one dim with a red mark, the amount under it when it is known. One tap opens Filaments. Same as the Tab5's top bar.
-const spoolStrip=()=>{const sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:EXT.color||'#555',r:EXT.remain,low:EXT.remain>=0&&EXT.remain<=12,act:EXT.active}]:[];const a=sl.concat(ex);if(!a.length)return'';
+const spoolStrip=()=>{const sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:safeColor(EXT.color),r:EXT.remain,low:EXT.remain>=0&&EXT.remain<=12,act:EXT.active}]:[];const a=sl.concat(ex);if(!a.length)return'';
  return `<button class="spools" data-act="go" data-v="filaments" aria-label="Filaments">${a.map(t=>{const e=!t.t||t.t==='Empty';return `<span class="sp1"><i class="sd ${t.act?'act':''} ${e||t.low?'dim':''}" style="background:${e?'var(--card2)':esc(t.c)}">${t.low&&!e?'<u></u>':''}</i><em class="${t.low&&!e?'low':''}">${!e&&t.r>=0?t.r:''}</em></span>`}).join('')}</button>`};
 const gearBtn=()=>`<button class="ibtn" data-act="go" data-v="settings" aria-label="Menu">${ic('gear',44)}</button>`;
 const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${spoolStrip()}${lampBtn()}${helpBtn()}${gearBtn()}`,true);
@@ -317,7 +321,7 @@ function details(){
  const done=S.mode==='done',failed=S.mode==='failed',el=S.pct>0&&S.pct<100?Math.round(S.remain*S.pct/(100-S.pct)):0;
  const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;const tcell=(i,l,a)=>`<div class="dc">${tIc(i,40,a)}${sr(l)}<b>${deg(a[0])}</b></div>`;
  return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none">${org()}</div><div class="grow"><div class="jn" style="font-size:46px">${esc(jn())}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(S.remain)+' remaining'}</span></div></div></div>
- <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?tcell('chamber','Chamber',chA()):cell('spool','Filament',AMS.length?AMS.map(a=>a.t).join(' '):'-')}${tcell('nozzle','Nozzle',S.nozzle)}${tcell('heat','Bed',S.bed)}</div>
+ <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?tcell('chamber','Chamber',chA()):cell('spool','Filament',AMS.length?AMS.map(a=>esc(a.t)).join(' '):'-')}${tcell('nozzle','Nozzle',S.nozzle)}${tcell('heat','Bed',S.bed)}</div>
  <div class="row" style="gap:16px;flex-wrap:nowrap;margin-top:auto;flex:none"><button class="btn out f1" style="height:96px" data-act="go" data-v="camera">${ic('camera',40)}View camera</button>${S.mode==='printing'||S.mode==='paused'?`<button class="btn out f1" style="height:96px" data-act="go" data-v="objects">${ic('skip',40)}Skip objects</button>`:''}</div></div>`}
 function camHud(){
  if(S.hudOff)return `<div class="hud off glass" data-act="noop"><b>${S.pct}%</b><button class="ibtn" data-act="hud" aria-label="Show the side panel">${ic('left',30)}</button></div>`;
@@ -329,10 +333,10 @@ function camera(){
 function filaments(){
  if(!AMS.length&&!(EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)))return `<div class="scr">${sub('Filaments',onl())}<div class="nocam" style="position:static;flex:1;color:var(--dim)">${pose('filaments',200,'bob')}<div>No AMS found.<br>Filament shows here when the printer reports one.</div></div></div>`;
  const hum=(AMS.find(a=>a.h)||{}).h||0;
- const card=(a,label,i)=>{const empty=!a.t||a.t==='Empty';const low=!empty&&a.r>=0&&a.r<=12;const inner=`${low?'<span class="badge">Low</span>':a.act&&!empty?'<span class="badge use">In use</span>':''}${spoolSvg(a.c,empty)}<span class="lbl">${label}</span><span class="nm"${empty?' style="color:var(--dim)"':''}>${empty?'Empty':a.t}</span>${empty?'':`${a.r>=0?`<div class="mini"><i style="width:${a.r}%;${low?'background:var(--err)':''}"></i></div>`:''}${a.r>=0?`<span class="lbl">${a.r}% left</span>`:''}`}`;
+ const card=(a,label,i)=>{const empty=!a.t||a.t==='Empty';const low=!empty&&a.r>=0&&a.r<=12;const inner=`${low?'<span class="badge">Low</span>':a.act&&!empty?'<span class="badge use">In use</span>':''}${spoolSvg(a.c,empty)}<span class="lbl">${label}</span><span class="nm"${empty?' style="color:var(--dim)"':''}>${empty?'Empty':esc(a.t)}</span>${empty?'':`${a.r>=0?`<div class="mini"><i style="width:${a.r}%;${low?'background:var(--err)':''}"></i></div>`:''}${a.r>=0?`<span class="lbl">${a.r}% left</span>`:''}`}`;
   return i>=0?`<button class="slot ${S.sel===i?'sel':''}" data-act="slot" data-v="${i}">${inner}</button>`:`<div class="slot">${inner}</div>`};
  const extOn=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active); // the external spool is a card only when something is loaded or it is in use
- const ext=extOn?[{t:EXT.type||'Empty',c:EXT.color||'#555',r:EXT.remain==null?-1:EXT.remain,act:!!EXT.active}]:[];
+ const ext=extOn?[{t:EXT.type||'Empty',c:safeColor(EXT.color),r:EXT.remain==null?-1:EXT.remain,act:!!EXT.active}]:[];
  return `<div class="scr">${sub('Filaments',onl())}${hum&&hum<=2?`<div class="row" style="flex:none;align-items:center"><span class="hum wet">${ic('drop',30)}Humid</span></div>`:''}<div class="slots${AMS.length+ext.length>5?' many':''}">${AMS.map((a,i)=>card(a,'Slot '+(i+1),i)).join('')}${ext.map(a=>card(a,'External',-1)).join('')}</div></div>`}
 function controls(){
  const d=S.draft||{n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};

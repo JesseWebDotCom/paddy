@@ -210,3 +210,24 @@ func TestGetVersionSetsFirmware(t *testing.T) {
 		t.Fatalf("firmware %q", got)
 	}
 }
+
+// The printer (or anything that can publish as the printer) chooses the tray color and type. The color becomes a CSS value and the
+// type becomes page text, so a color is kept only when it is six hex digits and a long type is cut.
+func TestTrayColorMustBeHexAndTypeIsShort(t *testing.T) {
+	st := NewStore("P1S")
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":"0","ams":[{"id":"0","tray":[
+		{"id":"0","tray_type":"PLA","tray_color":"red;background:url(//x)","remain":80},
+		{"id":"1","tray_type":"<img src=x onerror=1>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","tray_color":"00FF0080","remain":80},
+		{"id":"2","tray_type":"PLA","tray_color":"12345","remain":80}]}]},
+		"vt_tray":{"tray_type":"PETG","tray_color":"\"><x>zz","remain":-1}}}`))
+	s := st.Snapshot()
+	if s.Trays[0].Color != "" || s.Trays[1].Color != "#00ff00" || s.Trays[2].Color != "" {
+		t.Fatalf("colors %q %q %q", s.Trays[0].Color, s.Trays[1].Color, s.Trays[2].Color)
+	}
+	if len([]rune(s.Trays[1].Type)) > 32 {
+		t.Fatalf("type is %d characters", len([]rune(s.Trays[1].Type)))
+	}
+	if s.Ext == nil || s.Ext.Color != "" {
+		t.Fatalf("external color %+v", s.Ext)
+	}
+}

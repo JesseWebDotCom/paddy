@@ -521,16 +521,13 @@ func (st *Store) applyAMS(b json.RawMessage) {
 			if err != nil {
 				rem = -1
 			}
-			col := ""
-			if len(t.Color) >= 6 {
-				col = "#" + strings.ToLower(t.Color[:6])
-			}
+			col := trayColor(t.Color)
 			var wt int
 			fmt.Sscanf(t.Weight, "%d", &wt)
 			if wt < 0 || wt > 20000 {
 				wt = 0
 			}
-			st.trays[unit*4+slot] = Tray{Unit: unit, Slot: slot, Type: t.Type, Color: col, Remain: int(rem), Humidity: hum, Weight: wt, Temp: utemp}
+			st.trays[unit*4+slot] = Tray{Unit: unit, Slot: slot, Type: trayType(t.Type), Color: col, Remain: int(rem), Humidity: hum, Weight: wt, Temp: utemp}
 		}
 	}
 	out := make([]Tray, 0, len(st.trays))
@@ -541,6 +538,24 @@ func (st *Store) applyAMS(b json.RawMessage) {
 		}
 	}
 	st.s.Trays = out
+}
+
+var hex6 = regexp.MustCompile(`^[0-9a-fA-F]{6}`)
+
+// trayColor turns the printer's RRGGBBAA text into "#rrggbb", or "" when it is not hex. It reaches pages and CSS, so nothing else passes.
+func trayColor(c string) string {
+	if !hex6.MatchString(c) {
+		return ""
+	}
+	return "#" + strings.ToLower(c[:6])
+}
+
+// trayType keeps a filament name short (the real ones are a few letters).
+func trayType(t string) string {
+	if r := []rune(t); len(r) > 32 {
+		return string(r[:32])
+	}
+	return t
 }
 
 // applyExt reads the external spool the printer reports next to the AMS.
@@ -557,11 +572,7 @@ func (st *Store) applyExt(b json.RawMessage) {
 	if err != nil {
 		rem = -1
 	}
-	col := ""
-	if len(t.Color) >= 6 {
-		col = "#" + strings.ToLower(t.Color[:6])
-	}
-	st.s.Ext = &Tray{Unit: -1, Slot: 0, Type: t.Type, Color: col, Remain: int(rem)}
+	st.s.Ext = &Tray{Unit: -1, Slot: 0, Type: trayType(t.Type), Color: trayColor(t.Color), Remain: int(rem)}
 }
 
 // ---- commands ----
