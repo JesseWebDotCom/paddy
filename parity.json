@@ -312,10 +312,11 @@
       "title": "Tab5 screen mirror on the web (/tab5.html)",
       "routes": [
         "/api/tab5/want",
-        "/api/tab5/screen"
+        "/api/tab5/screen",
+        "/api/tab5/nav"
       ],
       "tab5": "built",
-      "note": "The Tab5 sends a 640x360 JPEG of its own display about every 2 s, only while a browser has /tab5.html open (the server's want answer). tools/tab5-screenshot.sh saves one to a file. A tap-through from the browser is not built."
+      "note": "The Tab5 sends a 640x360 JPEG of its own display about every 2 s, only while a browser has /tab5.html open (the server's want answer). tools/tab5-screenshot.sh saves one to a file. POST /api/tab5/nav {\"screen\":\"find\"} shows a named screen on the Tab5 the way a tap would (a test hook, full-PIN sessions only; tools/tab5-screenshot.sh --screen find). A tap-through from the browser is not built."
     },
     {
       "id": "tab5-boot",

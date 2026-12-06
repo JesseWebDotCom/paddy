@@ -112,14 +112,32 @@ static esp_http_client_handle_t open_client(const char *path, int timeout_ms, bo
     return c;
 }
 
+extern bool paddy_ui_goto(const char *name);
+
+/* The answer is "0", "1", or "1|<seq>|<screen>" when a signed-in test asked for a screen (POST /api/tab5/nav): show it once per seq. */
 static bool wanted(void) {
+    static int last_seq;
     esp_http_client_handle_t c = open_client("/api/tab5/want", 4000, false);
     if (!c) return false;
     bool yes = false;
     if (esp_http_client_open(c, 0) == ESP_OK) {
         esp_http_client_fetch_headers(c);
-        char b[4] = {0};
-        if (esp_http_client_get_status_code(c) == 200 && esp_http_client_read(c, b, 1) == 1) yes = b[0] == '1';
+        char b[48] = {0};
+        int n = 0;
+        if (esp_http_client_get_status_code(c) == 200) {
+            for (int k; n < (int)sizeof b - 1 && (k = esp_http_client_read(c, b + n, (int)sizeof b - 1 - n)) > 0;) n += k;
+            b[n] = 0;
+            yes = n > 0 && b[0] == '1';
+        }
+        int seq = 0;
+        char name[24] = "";
+        if (yes && sscanf(b, "1|%d|%23s", &seq, name) == 2 && seq != last_seq) {
+            last_seq = seq;
+            bsp_display_lock(0);
+            bool ok = paddy_ui_goto(name);
+            bsp_display_unlock();
+            ESP_LOGI(TAG, "test hook: show \"%s\" -> %d", name, ok);
+        }
     }
     esp_http_client_cleanup(c);
     return yes;

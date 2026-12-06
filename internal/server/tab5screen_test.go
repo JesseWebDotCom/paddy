@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -45,5 +46,34 @@ func TestTab5Mirror(t *testing.T) {
 	s.tab5.mu.Unlock()
 	if w := do("GET", "/api/tab5/want", nil); w.Body.String() != "0" {
 		t.Fatalf("an old viewer must not count, got %q", w.Body.String())
+	}
+}
+
+func TestTab5NavTestHook(t *testing.T) {
+	s := &Server{}
+	mux := http.NewServeMux()
+	s.tab5Routes(mux, func(h http.Handler) http.Handler { return h })
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return w
+	}
+	if w := do("POST", "/api/tab5/nav", `{"screen":"nope"}`); w.Code != 400 {
+		t.Fatalf("unknown screen: %d", w.Code)
+	}
+	if w := do("GET", "/api/tab5/nav", ""); w.Code != 405 {
+		t.Fatalf("GET: %d", w.Code)
+	}
+	if w := do("POST", "/api/tab5/nav", `{"screen":"find"}`); w.Code != 204 {
+		t.Fatalf("nav: %d", w.Code)
+	}
+	if w := do("GET", "/api/tab5/want", ""); w.Body.String() != "1|1|find" {
+		t.Fatalf("want after nav: %q", w.Body.String())
+	}
+	if w := do("POST", "/api/tab5/nav", `{"screen":"home"}`); w.Code != 204 {
+		t.Fatal("second nav")
+	}
+	if w := do("GET", "/api/tab5/want", ""); w.Body.String() != "1|2|home" {
+		t.Fatalf("seq must advance: %q", w.Body.String())
 	}
 }

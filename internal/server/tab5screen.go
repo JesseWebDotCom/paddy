@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -18,10 +20,13 @@ const (
 )
 
 type tab5Screen struct {
-	mu      sync.Mutex
-	jpg     []byte
-	at      time.Time
-	watched time.Time
+	mu        sync.Mutex
+	jpg       []byte
+	at        time.Time
+	watched   time.Time
+	navSeq    int
+	navScreen string
+	navAt     time.Time
 }
 
 func (t *tab5Screen) wanted(now time.Time) bool {
@@ -35,12 +40,54 @@ func (s *Server) tab5Routes(mux *http.ServeMux, guard func(http.Handler) http.Ha
 		w.Header().Set("Content-Type", "text/plain")
 		w.Header().Set("Cache-Control", "no-store")
 		if s.tab5.wanted(time.Now()) {
-			w.Write([]byte("1"))
+			if seq, screen, ok := s.tab5.pendingNav(time.Now()); ok {
+				fmt.Fprintf(w, "1|%d|%s", seq, screen)
+			} else {
+				w.Write([]byte("1"))
+			}
 		} else {
 			w.Write([]byte("0"))
 		}
 	})))
 	mux.Handle("/api/tab5/screen", guard(http.HandlerFunc(s.tab5Screen)))
+	mux.Handle("/api/tab5/nav", guard(http.HandlerFunc(s.tab5Nav)))
+}
+
+// navScreens are the screen names the Tab5 knows (SCREEN_NAMES in paddy_ui.c) that the test hook may show.
+var navScreens = map[string]bool{"home": true, "details": true, "camera": true, "controls": true, "filaments": true, "settings": true,
+	"display": true, "network": true, "move": true, "history": true, "maint": true, "library": true, "file": true, "queue": true,
+	"objects": true, "timelapse": true, "costs": true, "devices": true, "people": true, "find": true, "wifi": true, "printers": true,
+	"printer": true}
+
+func (t *tab5Screen) pendingNav(now time.Time) (int, string, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.navSeq == 0 || now.Sub(t.navAt) > 30*time.Second {
+		return 0, "", false
+	}
+	return t.navSeq, t.navScreen, true
+}
+
+// tab5Nav is a test hook: POST {"screen":"find"} asks the Tab5 to show that screen the way a tap would. It also counts as
+// watching, so the picture starts. Signed-in sessions only, never a view-only one (see auth.go).
+func (s *Server) tab5Nav(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	var q struct {
+		Screen string `json:"screen"`
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&q) != nil || !navScreens[q.Screen] {
+		http.Error(w, "Name one of the Tab5's screens, for example {\"screen\":\"find\"}.", http.StatusBadRequest)
+		return
+	}
+	t := &s.tab5
+	t.mu.Lock()
+	t.navSeq++
+	t.navScreen, t.navAt, t.watched = q.Screen, time.Now(), time.Now()
+	t.mu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) tab5Screen(w http.ResponseWriter, r *http.Request) {
