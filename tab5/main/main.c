@@ -79,6 +79,8 @@ void cfg_save_int(const char *key, int val) {
 
 /* ---- callbacks from the screens (they run inside the LVGL task, so they only queue work) ---- */
 
+extern void mirror_prepare(void);
+
 static void ui_cmd(const char *body, void *u) { (void)u; net_request_cmd(body); }
 static void ui_login(const char *pin, void *u) { (void)u; net_request_login(pin); }
 static void ui_camera(bool want, void *u) { (void)u; net_camera_want(want); camera_set_want(want); }
@@ -119,6 +121,7 @@ void app_main(void) {
     boot_early();
     cfg_load(&cfg);
     camera_prepare(); /* before the display: it needs internal DMA memory */
+    mirror_prepare(); /* the JPEG encoder for the screen picture, built before Wi-Fi, the camera and the screens use up the internal heap */
 
     /* LVGL's draw and rotation buffers go in PSRAM. The board package's default puts them in internal DMA memory,
      * which the JPEG decoder and Wi-Fi also need; with all three there was not enough ("Not enough memory for LVGL

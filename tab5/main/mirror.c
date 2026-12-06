@@ -144,7 +144,6 @@ static void send_picture(void) {
 
 static void mirror_task(void *arg) {
     (void)arg;
-    ready(); /* build the encoder now, while memory is free (Wi-Fi, the camera and the screens take it later) */
     vTaskDelay(pdMS_TO_TICKS(20000)); /* let Wi-Fi and the sign-in settle first */
     for (;;) {
         boot_tick();
@@ -153,5 +152,8 @@ static void mirror_task(void *arg) {
         vTaskDelay(pdMS_TO_TICKS(yes ? SEND_MS : IDLE_MS)); /* boot_tick wants a call about every 3 s */
     }
 }
+
+/* Called first thing in app_main, while the internal heap is still whole: the encoder's small DMA allocations fail later. */
+void mirror_prepare(void) { ready(); }
 
 void mirror_start(void) { xTaskCreate(mirror_task, "mirror", 6144, NULL, 2, NULL); }
