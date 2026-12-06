@@ -42,6 +42,7 @@ Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) 
 - Screens were redrawn many times: a calmer front page with a progress ring, a big time left and the plate picture, a Wi-Fi icon that shows signal and health, and a Reconnecting screen that waits 30 seconds before it replaces the last picture.
 - Fixes for a camera that restarted itself, and for two crashes found on the device. A boot report tells us why a Tab5 restarted.
 - The Tab5 screen is mirrored to a page on the server, and its real screens can be viewed in a browser.
+- Auto appearance: with Theme on Auto, the Tab5 goes dark in a dark room and light in a bright one, and Auto brightness turns the backlight down in a dim room. It uses the front camera as a light sensor, fades between light and dark, and goes by the clock (dark 19:00 to 07:00 by default) when no camera works. The camera never saves or sends a picture. Auto brightness and the dark hours are saved on the server and shown on the web app's Display screen. <span class="tag untested">Untested</span> The rules and the screens ran in tests and the simulator on made-up brightness numbers. It has not run on a real Tab5, and the levels where the screen turns dark are guesses. See [the Tab5 guide](tab5-guide.md#auto-appearance).
 - Wake when someone is near: the Tab5 can light its screen when someone walks up, using its front camera as a motion sensor. Off by default, with a Low, Medium or High sensitivity and a Test it screen. The camera never saves or sends a picture. <span class="tag untested">Untested</span> The motion rules and the screens ran in tests and the simulator. The camera driver is built and has not run on a real Tab5. See [the Tab5 guide](tab5-guide.md#wake-near).
 
 ### Web app
@@ -50,6 +51,7 @@ Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) 
 - The same front page as the Tab5, with the same names, colors and sounds. A checker keeps the two in step.
 - A **?** button on every screen opens a short lesson about it.
 - The Display screen has the Wake when someone is near switch and its sensitivity. They are saved on the server and apply to the Tab5.
+- The Display screen also has the Tab5's Auto brightness switch and dark hours, and Auto follows your device's own light or dark setting.
 
 ### Install
 

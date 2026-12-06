@@ -53,6 +53,16 @@ What it does not do:
 
 The server keeps two things for this feature: whether it is on, and its sensitivity. They are in `settings.json`. To turn it off, flip the switch on either screen. The camera stops looking at once.
 
+### Auto appearance uses the same camera
+
+<span class="tag untested">Untested</span> When **Theme** is **Auto** on the Tab5, the front camera also works as a light sensor, so the Tab5 can go dark in a dark room. This is the same camera with the same rules, and it is off when Theme is Light or Dark.
+
+- It reads one number from a picture: the average brightness of the 80 by 60 gray values. The picture is overwritten by the next one. Only the last five numbers are kept, in memory, and they are gone when the Tab5 restarts.
+- With Wake when someone is near on, it reuses the pictures that are already looked at while the screen is dim. With it off, the Tab5 takes one short look, about a second, every 45 seconds, only while Theme is Auto and the screen is on or dim. With the screen off it does not look for Auto.
+- The camera is prepared at start-up when Theme is Auto, even if Wake when someone is near is off.
+- Nothing is saved, shown or sent. The server keeps two things for this: Auto brightness (on or off) and the dark hours, in `settings.json`. The choice of Light, Dark or Auto stays on the Tab5.
+- To stop it, pick Light or Dark in **Display**. The camera stops looking for Auto at once.
+
 ## Calls on your own network
 
 These stay inside your home network and are listed so nothing surprises you.
@@ -73,7 +83,7 @@ On the server, everything is in the data folder (`-data`, default `paddy-data`; 
 |---|---|---|
 | The sign-in PIN | `pin` | the server |
 | Signed-in screens and their keys | `devices.json` | `internal/auth` |
-| Settings: costs, light timer, time zone, model sites, and whether Wake when someone is near is on | `settings.json` | `internal/settings` |
+| Settings: costs, light timer, time zone, model sites, whether Wake when someone is near is on, and the Tab5's Auto brightness and dark hours | `settings.json` | `internal/settings` |
 | Print history | `history.jsonl` | `internal/history` |
 | Maintenance dates | `maintenance.json` | `internal/history` |
 | Who did what (pause, stop, sign-in) | `audit.jsonl` | `internal/audit` |
@@ -91,7 +101,7 @@ The audit log and the history include print and file names, so treat the data fo
 On each screen:
 
 - **Web app:** your theme, sound and display choices, in the browser's local storage under names that start with `paddy.`, and a copy of the app files so it opens quickly.
-- **Tab5:** your Wi-Fi name and password, the server address, its sign-in key, the display choices and a copy of the Wake when someone is near switch, in the Tab5's own memory. No camera picture is kept there. A software update does not erase them. <span class="tag untested">Untested</span> We have not confirmed what a factory reset removes.
+- **Tab5:** your Wi-Fi name and password, the server address, its sign-in key, the display choices (including Light, Dark or Auto) and a copy of the Wake when someone is near switch, Auto brightness and the dark hours, in the Tab5's own memory. No camera picture is kept there. A software update does not erase them. <span class="tag untested">Untested</span> We have not confirmed what a factory reset removes.
 
 ## Remove your data
 

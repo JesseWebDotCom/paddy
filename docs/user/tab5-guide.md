@@ -144,6 +144,25 @@ The setting is saved on your server, so it is the same on every screen. The web 
 
 If the Tab5 says **Restart the Tab5 to start the camera**, power it off and on. The camera needs memory that is only free at start-up, so the first time you turn the setting on it may ask for this. If the camera cannot start at all, the **Wake when near** row is hidden. The Tab5 notes why in its log, and it tries again after a software update. See [Privacy](privacy.md#front-camera) for exactly what the camera does and does not do.
 
+## Light and dark by the room (Auto appearance) {#auto-appearance}
+
+<span class="tag untested">Untested</span> With **Theme** set to **Auto**, the Tab5 goes dark in a dark room and light in a bright one, and it turns its backlight down in a dim room. The Tab5 has no light sensor, so it uses its front camera as one. We have not run this on a real Tab5. The rules ran in tests on made-up brightness numbers and the screens ran in the simulator. The brightness levels where the screen turns dark are guesses that need tuning on a real unit.
+
+To set it up, open **Menu, Display**, choose **Auto** in the Theme row, then tap **Auto settings**. The page says: "Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent."
+
+How Auto decides:
+
+- The camera gives one number: how bright its picture is on average. Nothing else is read from the picture, and no picture is kept.
+- If **Wake when someone is near** is on and the screen is dim, the number comes from the pictures the camera already looks at, about every 10 seconds. Otherwise the Tab5 takes one short look about every 45 seconds, only while Theme is Auto. With the screen off it does not look for Auto at all.
+- The last five numbers are averaged, dropping the highest and the lowest, so a shadow or a flickering lamp does not change anything.
+- The screen turns dark below a low level and light again above a higher one. Between the two levels nothing changes. It never switches twice within 2 minutes. The change fades over about half a second.
+- **Auto brightness** (on by default) lets the backlight follow the room too, in small steps, and never below 25 percent. The saver's own levels still apply while the saver is up.
+- If the camera cannot be used, or no number has come for 10 minutes, Auto goes by the clock instead: dark from 19:00 to 07:00 on your server's time zone. Change the two hours under **Dark hours** on the same page.
+
+The Tab5 starts its camera at start-up when Theme is Auto, even if Wake when someone is near is off. If the page says **Restart the Tab5 to start the camera**, power it off and on.
+
+Auto brightness and the dark hours are saved on your server, so they are the same on every screen, and the web app's **Display** screen shows them too. The choice of Light, Dark or Auto stays on each screen. On the web app, Auto follows your device's own light or dark setting. See [Privacy](privacy.md#front-camera) for what the camera does and does not do.
+
 ## If something goes wrong
 
 See [If the Tab5 keeps losing its connection](troubleshooting.md#tab5-connection) and [If the PIN doesn't work](troubleshooting.md#pin). The Tab5 shows one big message that says what is wrong, and it reconnects by itself.

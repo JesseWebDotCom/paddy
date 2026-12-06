@@ -126,6 +126,10 @@ A second PIN, set with `PADDY_VIEW_PIN`. A screen that signs in with it can see 
 
 A Tab5 setting that lights the screen when someone walks up, using the Tab5's front camera as a motion sensor. It is off until you turn it on, and the camera never saves or sends a picture. The server keeps the switch so every screen agrees. See [the Tab5 guide](tab5-guide.md#wake-near).
 
+## Auto appearance
+
+The Tab5's Theme setting on Auto. The Tab5 goes dark in a dark room and light in a bright one, using its front camera as a light sensor, and Auto brightness can turn the backlight down in a dim room. With no working camera it goes by the clock. The camera never saves or sends a picture. See [the Tab5 guide](tab5-guide.md#auto-appearance).
+
 ## Web app
 
 Paddy's page in a browser, served by the server. Open the server's address on a phone, tablet or computer. See [The web app](web-app.md).
