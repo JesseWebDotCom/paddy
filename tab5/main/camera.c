@@ -272,7 +272,7 @@ static void cam_task(void *arg) {
         }
         char url[160], auth[100];
         paddy_addr_url(&a, "/api/camera", url, sizeof url);
-        esp_http_client_config_t cfg = {.url = url, .timeout_ms = 3000, .buffer_size = 4096, .disable_auto_redirect = true};
+        esp_http_client_config_t cfg = {.url = url, .timeout_ms = 12000, .buffer_size = 4096, .disable_auto_redirect = true}; /* the first picture can take a few seconds */
         esp_http_client_handle_t c = esp_http_client_init(&cfg);
         if (!c) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
         if (token[0]) {

@@ -49,6 +49,7 @@ const (
 )
 
 type Server struct {
+	camGrace    *time.Timer  // set while a stream with no viewers is kept warm
 	soundTestAt atomic.Int64 // when the Tab5 test chime was last asked for (unix ms)
 	tmu         sync.Mutex   // the timing of the last control tap, for the log
 	cmdName     string
@@ -320,6 +321,12 @@ func (s *Server) camera(w http.ResponseWriter, r *http.Request) {
 	defer s.releaseCam()
 	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary=frame")
 	w.Header().Set("Cache-Control", "no-cache")
+	// Answer at once: the first picture can take several seconds (the printer's camera has to wake up), and a screen that
+	// sees no answer in that time gives up, hangs up, and starts the wait over for ever.
+	w.WriteHeader(http.StatusOK)
+	if fl, ok := w.(http.Flusher); ok {
+		fl.Flush()
+	}
 	go func() { <-r.Context().Done(); s.frameC.Broadcast() }()
 	var last []byte
 	for r.Context().Err() == nil {
@@ -356,6 +363,11 @@ func (s *Server) acquireCam() bool {
 	}
 	s.viewers++
 	if s.viewers == 1 {
+		if s.camGrace != nil && s.camGrace.Stop() && s.stopCam != nil {
+			s.camGrace = nil // the stream was kept warm for exactly this: reuse it
+			return true
+		}
+		s.camGrace = nil
 		s.stopCam = make(chan struct{})
 		go s.pump(s.stopCam)
 	}
@@ -367,9 +379,26 @@ func (s *Server) releaseCam() {
 	defer s.mu.Unlock()
 	s.viewers--
 	if s.viewers == 0 {
-		close(s.stopCam)
+		// Keep the stream warm for a while: a screen that reconnects (or a retry) finds a picture waiting instead of
+		// waiting for the printer's camera to wake up again.
+		stop := s.stopCam
+		s.camGrace = time.AfterFunc(camKeepWarm, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.stopCam != stop { // a newer stream took over while this timer was firing: close the old one
+				close(stop)
+				return
+			}
+			if s.viewers == 0 {
+				close(stop)
+				s.camGrace = nil
+			}
+		})
 	}
 }
+
+// camKeepWarm is how long the camera stream stays open after its last viewer leaves.
+const camKeepWarm = 12 * time.Second
 
 // latestFrame is the newest camera picture, or nil.
 func (s *Server) latestFrame() []byte {

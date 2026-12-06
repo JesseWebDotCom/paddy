@@ -384,3 +384,41 @@ func TestTab5SoundRoute(t *testing.T) {
 		t.Fatalf("last report: %s", w.Body.String())
 	}
 }
+
+func TestCameraAnswersBeforeTheFirstPicture(t *testing.T) {
+	s := &Server{Store: bambu.NewStore("P1S"), subs: map[chan struct{}]struct{}{}}
+	s.frameC = sync.NewCond(&s.mu)
+	s.Camera = func(stop <-chan struct{}, on func([]byte)) error {
+		select {
+		case <-time.After(3 * time.Second): // a camera that is slow to wake up
+		case <-stop:
+			return nil
+		}
+		on([]byte("\xff\xd8x"))
+		<-stop
+		return nil
+	}
+	ts := httptest.NewServer(http.HandlerFunc(s.camera))
+	defer ts.Close()
+	c := &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 700 * time.Millisecond}}
+	resp, err := c.Get(ts.URL)
+	if err != nil {
+		t.Fatalf("a viewer must get its answer at once, not after the first picture: %v", err)
+	}
+	resp.Body.Close()
+	s.mu.Lock()
+	grace := s.camGrace
+	s.mu.Unlock()
+	time.Sleep(100 * time.Millisecond)
+	s.mu.Lock()
+	grace = s.camGrace
+	stopped := s.viewers == 0
+	s.mu.Unlock()
+	if !stopped || grace == nil {
+		t.Fatal("after the last viewer leaves the stream is kept warm for a while")
+	}
+	grace.Stop()
+	s.mu.Lock()
+	close(s.stopCam)
+	s.mu.Unlock()
+}
