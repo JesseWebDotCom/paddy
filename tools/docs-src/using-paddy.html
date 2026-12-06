@@ -1,0 +1,54 @@
+<!-- title: Using Paddy -->
+<h1>Using Paddy</h1>
+<p class="lead">Every screen has big buttons, and the dangerous ones ask before they act.</p>
+<figure><picture><source media="(prefers-color-scheme: dark)" srcset="img/web-printing-dark.png"><img class="shot" src="img/web-printing-light.png" alt="Paddy's front page during a print: progress ring, time left, plate picture, temperatures and the Pause, Stop and Details buttons"></picture><figcaption>The front page during a print. Swipe the picture for the camera.</figcaption></figure>
+<h2>Home</h2>
+<ul>
+<li>The ring shows how far along the print is. Next to it are the job name and the time left.</li>
+<li>The picture shows the model on its plate. Swipe it sideways for the live camera and the details. The dots under it show which page you are on.</li>
+<li>The bulb turns the printer's light on or off. It is lit when the light is on. The gear opens the Menu.</li>
+<li><b>Pause</b> and <b>Stop</b> are on the left. <b>Details</b> is on the right, far from Stop.</li>
+</ul>
+<h2>Help for beginners</h2>
+<p>Paddy shows the next step on the front page. When the printer is ready it says so in one line, and one big button names what to do: pick something to print, add a file, load filament, close the door, or see what to check. Under it a row of checks says whether the printer is connected, which filament is loaded, whether the door is closed and whether a notice is waiting. A check that is not fine says so, and tapping it opens a short moving card that shows how to fix it.</p>
+<p>Every screen has a <b>?</b> button in the top right corner, and so does every pop-up. It opens a short moving lesson about that screen: what it is, how to read each number and color, and what to do and when. For example, on Filaments it explains what the percent left means and when to change a spool.</p>
+<p>While you print, a step bar shows where you are (Pick, Check, Start, Watch, Done, Remove, Clear) with one sentence on what to do and why. A small tip appears when something is new or wrong, for a few seconds, and goes away for good once you have done the thing it teaches. <b>Menu</b>, then <b>Help</b>, lists every lesson. The first time you open Paddy it offers a two minute tour you can skip.</p>
+<h2>Stopping a print</h2>
+<p>Tap <b>Stop</b>, then press and hold <b>Hold to stop</b> until it fills. A quick tap does nothing. Pause asks you to confirm first.</p>
+<h2>Screen colors</h2>
+<p>A soft glow behind the screen changes with the printer's state: blue while printing, amber when paused or low on filament, red for a runout, green when done. The progress ring slides to each new value and pulses gently while printing. You can turn the glow, or all animation, off in <b>Menu, Display</b>. Animation also turns off by itself on devices set to reduce motion. Use that on an old tablet that feels slow.</p>
+<h2>Controls</h2>
+<p>Use <b>PLA</b> or <b>PETG</b> for quick temperature presets. <b>Cooldown</b> turns the heaters off and asks first if a print is running.</p>
+<h2>Filaments</h2>
+<figure><picture><img class="shot" src="img/web-filaments-light.png" alt="The Filaments screen showing each AMS slot as a spool in its real color, with the type and percent left"></picture><figcaption>Each slot shows its color, type and how much is left. Low spools get a badge.</figcaption></figure>
+<h2>Printer messages in plain words</h2>
+<p>When the printer reports a problem, Paddy shows Bambu Lab's own message in plain English with the code underneath, so you can search for it. A runout or a stop shows as a full-screen card with Resume and Cancel. Smaller notices, such as an AMS fan being blocked, show as a yellow <b>notice</b> button at the top of the Home screen. Tap it to read them all.</p>
+<h2>Plate cooling and finish times</h2>
+<p>When a print ends, the screen says how long until the plate is cool enough to take it off, and tells you when it is. Paddy learns from your last prints how much longer than the printer's estimate they usually take, and uses that for "Done at" once it has seen 3 prints. If the printer has not reported for more than 45 seconds during a print, the top of the Home screen says how long ago it last did.</p>
+<h2>Activity and photos</h2>
+<p><b>Menu, Activity</b> lists who paused, stopped or changed something, by the name of the screen they used. <b>Photos</b> shows a picture the camera took when a print finished, failed or ran out of filament (on printers whose camera Paddy supports). It keeps the last 60.</p>
+<h2>Clean screen</h2>
+<p><b>Menu, Clean screen</b> turns touch off for 30 seconds so you can wipe the display without pressing anything.</p>
+<h2>Move and extrude</h2>
+<p>Open <b>Menu, Move & extrude</b> (or tap <b>Move</b> on the Home screen when idle). Pick a step of 1, 10 or 50 mm, then tap an arrow. The center button homes all axes. <b>Extrude</b> and <b>Retract</b> move filament by the same step. Moving is only allowed when the printer is idle, and the nozzle must be at least 170 degrees to extrude. Moving down toward the bed and homing both ask first.</p>
+<h2>History and maintenance</h2>
+<p><b>Menu, History</b> lists your last prints with how long they took and whether they finished, plus your total print hours and success rate. <b>Maintenance</b> counts print hours since you last did each job (cleaning the rods, lubricating the lead screws and so on) and marks what is due. Tap <b>Done</b> after you do one. The intervals are suggestions: check Bambu's maintenance guide.</p>
+<h2>The screen saver</h2>
+<p>After the screen sits untouched (5 minutes by default) Paddy dims the screen and shows a big clock that moves to a new spot every 30 to 60 seconds, with "Tap to wake" under it. While a print runs, the print's progress shows too. After the <b>Screen off after</b> delay (30 minutes by default, or Never) the screen goes black. A touch only wakes the screen. It does not press a button.</p>
+<p>The saver starts after the delay in every state: with a notice or a question up, on the done or failed screen, and when the printer is offline. Only the live camera during a print holds it off, because someone is watching. A touch wakes it.</p>
+<h2>Notices close themselves</h2>
+<p>A message that needs no answer closes on its own, and a thin bar along the bottom edge shrinks with "Closes in 20 s" on it. A toast closes after 6 seconds, the "Want alerts about this print?" question after a minute, the done screen after a minute (it goes back to Ready), and the stop and confirm sheets after 30 seconds. A touch starts the count again. The question about the plate, a failed print and a runout wait for you: they never close alone, though the screen may still dim over them.</p>
+<p>While a print is running or something needs you, the screen never goes black. A runout, a failed print, an open door or the "is the plate clear?" question wakes it by itself. Set the delays and the saver brightness in <b>Menu, Display</b>.</p>
+<div class="note">Why it moves: a screen that shows one picture for hours can keep a faint ghost of it. The Tab5 and most tablets have LCD screens, which recover. An OLED phone can wear for good, so keep the saver on if you leave one on a stand.</div>
+<h2>Sounds</h2>
+<p>Paddy plays a different short tone for each event: a print started, finished, failed, paused, ran out of filament or is running low, the first layer and nearly done, the plate is cool, the printer went offline or came back, the door opened, a question for you, a screen was approved or refused, a wrong PIN, and a new printer firmware. In <b>Menu, Sounds and units</b> choose <b>Off</b> (mute), <b>Alerts</b> or <b>All taps</b>, and a volume of Low, Mid or High. Quiet hours keep only the error tones (failed, runout, door, a refused command).</p>
+<h2>The light button</h2>
+<p>The home screen has a <b>Light</b> button. One tap turns the printer's chamber light on or off, and it shows which.</p>
+<h2>A print that failed</h2>
+<p>A failed print gets its own screen with the printer's message and code. Tap <b>Dismiss</b> and it stays gone until the next print.</p>
+<h2>Themes</h2>
+<p>In <b>Menu, Display</b>, choose Light (the default), Dark, or Auto, which follows your device on the web app. On the Tab5, Auto is light from 07:00 to 19:00 on the server's clock.</p>
+<h2>What is not here yet</h2>
+<p>Loading and unloading filament is not built yet. You can start prints from Paddy (see <a href="printing.html">Print</a>).</p>
+<div class="next"><h2>Still need help?</h2>
+<p>Open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a> and say which screen you were on.</p></div>

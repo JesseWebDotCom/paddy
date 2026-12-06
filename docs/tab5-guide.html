@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tab5 guide | Paddy</title><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png"><link rel="apple-touch-icon" href="img/icon.png"><meta property="og:image" content="img/og.png"><meta property="og:title" content="Tab5 guide | Paddy"><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">Set up the server</a><a href="clients.html">Set up a screen</a><a href="web-app.html">Web app</a><a href="tab5-guide.html" aria-current=page>Tab5</a><a href="tab5-install.html">Tab5 installer</a><a href="printing.html">Print</a><a href="library-and-timelapse.html">Library and timelapse</a><a href="using-paddy.html">Using Paddy</a><a href="alerts.html">Alerts</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="api.html">API</a><a href="printers.html">Printers</a><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="develop.html">Develop</a></nav></header>
+<main><h1>Paddy on the M5Stack Tab5</h1>
+<p class="lead">The Tab5 is a 5 inch touch computer that makes a good wall screen for your printer. It has no web browser, so it runs its own Paddy app. You put the app on it once over USB. After that it opens Paddy every time it powers on.</p>
+<div class="note warn"><b>Know before you start.</b> The Tab5 app runs on the author's own Tab5. We haven't tried other Tab5 units, so expect rough edges and tell us what you find. The app is built for the Tab5 sold in 2025 (an ESP32-P4 chip, revision 1.x). A unit with a newer chip revision refuses this image and needs a separate build.</div>
+<h2>What you need</h2>
+<ul>
+<li>An M5Stack Tab5, the 5 inch 1280 by 720 model.</li>
+<li>A USB-C cable that carries data, not only power.</li>
+<li>A computer. For the browser installer it needs <b>Chrome</b> or <b>Edge</b>. Safari and Firefox can't talk to USB devices.</li>
+<li>The <a href="server.html">Paddy server</a> running on your network.</li>
+<li>2.4 GHz Wi-Fi. The Tab5 doesn't use the 5 GHz band.</li>
+</ul>
+<figure><img class="shot" src="img/tab5-printing.png" alt="The Tab5 front page during a print: progress ring, time left, plate picture, temperatures and the Pause, Stop and Details buttons"><figcaption>The Tab5 during a print. The screens are drawn by the same code that runs on the device.</figcaption></figure>
+<h2>Put the app on the Tab5</h2>
+<p>There are three ways. Pick one.</p>
+<h3>From your browser</h3>
+<ol>
+<li>Plug the Tab5 into your computer.</li>
+<li>Put the Tab5 in download mode. M5Stack says to hold the power button until the green light blinks, then let go.</li>
+<li>Open the <a href="tab5-install.html">Tab5 installer</a> in Chrome or Edge and press <b>Install</b>. Pick the new USB serial port in the list.</li>
+<li>Wait until it says it is done. Unplug the cable and power the Tab5 on.</li>
+</ol>
+<h3>From a terminal</h3>
+<p>This needs <a href="https://github.com/espressif/esptool">esptool</a> (<code>pip install esptool</code>). With the Tab5 in download mode:</p>
+<pre><code>bash tools/flash-tab5.sh</code></pre>
+<p>The script downloads the newest <code>paddy-tab5.bin</code> from the GitHub release, checks it against the release's checksum list, finds the Tab5 by asking each USB port for its chip, and writes only to a device that says it is an ESP32-P4. Use <code>--file paddy-tab5.bin</code> for a file you already have, or <code>--port</code> when it can't find the Tab5 by itself.</p>
+<h3>Build it yourself</h3>
+<p>You need ESP-IDF 6.1 (tested with v6.1.1) installed for the ESP32-P4, and an internet connection for the first build.</p>
+<pre><code>git clone https://github.com/JesseWebDotCom/paddy
+cd paddy
+IDF_PATH=$HOME/esp/esp-idf-6.1.1 bash tab5/build.sh</code></pre>
+<p>This writes <code>docs/firmware/paddy-tab5.bin</code> and the installer's manifest. Then flash it with either method above.</p>
+<p>You'll know it worked when the Tab5 restarts and shows the first-start page.</p>
+<h2 id="first-start">First start</h2>
+<ol>
+<li>Type your Wi-Fi name and password.</li>
+<li>If the Paddy server is on the same network, the Tab5 finds it and offers <b>Use found server</b>. If not, type the address, for example <code>192.0.2.10:8080</code>. The Tab5 talks plain http, so don't use a server started with <code>--https</code>.</li>
+<li>Press <b>Save and connect</b>.</li>
+<li>The Tab5 shows a 4-digit code. On a screen that is already signed in, open <b>Settings, Signed-in screens</b>, check that the code matches and tap <b>Approve</b>. Or tap <b>Use PIN instead</b> on the Tab5 and type the server's PIN on the number pad.</li>
+</ol>
+<p>You'll know it worked when the Tab5 shows your printer's front page. It keeps the Wi-Fi and the sign-in in its flash. To change them later, open <b>Menu, Printer &amp; server</b>.</p>
+<h2>Updates over Wi-Fi</h2>
+<p>The Tab5 gets updates from your Paddy server, not from the internet. A minute after it connects, and every 6 hours after that, it asks the server whether a newer build is ready. When one is, the front page shows <b>Update ready, tap to install</b> and the <b>Printer &amp; server</b> row in the Menu gets a dot. Tap it. The download resumes if the connection drops.</p>
+<p>The server hands out whatever is in the <code>firmware</code> folder inside its data folder. To fill it, build the app image with <code>bash tab5/dev-flash.sh build</code> (it uses ESP-IDF 5.5.4) and run <code>tools/publish-firmware.sh</code>. The released <code>paddy-tab5.bin</code> is the USB install image, so don't copy it there. We don't have a one-step way for a release to reach your server yet.</p>
+<h2>A tour of the screens</h2>
+<figure><img class="shot" src="img/tab5-idle.png" alt="The Tab5 front page when the printer is idle: Ready, a Find something to print button, a Library button and the nozzle and bed temperatures"><figcaption>Ready. One big button names the next step.</figcaption></figure>
+<figure><img class="shot" src="img/tab5-paused.png" alt="The Tab5 front page with a paused print at 42 percent, a Hot inside bar and the Resume, Stop and Details buttons"><figcaption>A paused print. The bar says to keep the door closed while it is hot.</figcaption></figure>
+<figure><img class="shot" src="img/tab5-error.png" alt="The Tab5 front page after a failed print: Failed in red with the printer's message, and Print again, Clear plate and Details buttons"><figcaption>A failed print shows the printer's own words. A red bar says the printer is still too hot to touch.</figcaption></figure>
+<figure><img class="shot" src="img/tab5-finished.png" alt="The Tab5 front page after a print finishes: Finished in green, Take your print off, a Safe to touch bar and the Print again and Clear plate buttons"><figcaption>A finished print. It goes back to Ready by itself after a minute.</figcaption></figure>
+<figure><img class="shot" src="img/tab5-filaments.png" alt="The Tab5 Filaments screen: four AMS slots drawn as spools in their real colors, with the type, percent left and an In use or Low badge"><figcaption>Filaments, one spool per slot.</figcaption></figure>
+<figure><img class="shot" src="img/tab5-find-qr.png" alt="The Tab5 Find something to print screen with QR codes for MakerWorld, Printables, Thingiverse, Thangs and a web search, and one that sends a file to Paddy"><figcaption>Find something to print. Scan a code with your phone to pick a model.</figcaption></figure>
+<figure><img class="shot" src="img/tab5-settings.png" alt="The Tab5 Menu: a grid of buttons for Find models, Library, Queue, History, Photos, Timelapse, Maintenance, Filaments, Alert people, Display and more"><figcaption>The Menu opens from the gear at the top right.</figcaption></figure>
+<p>The Tab5 does most of what the web app does. It can't upload a file, paste a link or set up browser push alerts, because it has no files or browser to work from. It shows a QR code so you can do those on a phone. It can't play a timelapse or schedule a queued print yet. See the <a href="library-and-timelapse.html">library page</a> for what each part does.</p>
+<h2>Sound</h2>
+<p>Open <b>Menu, Sounds &amp; units</b>. <b>Sounds</b> has <b>Off</b>, <b>Alerts</b> (the default) and <b>All taps</b>. <b>Volume</b> is Low, Mid or High. <b>Quiet hours</b> let only the important tones through: failed, filament runout, the door and a refused command. The same page sets Celsius or Fahrenheit, a 12 or 24 hour clock and the <b>Time zone</b> the screens show. With none chosen, Paddy uses the zone of the first browser that signed in, then the server machine's.</p>
+<h2>Screen saver</h2>
+<figure><img class="shot" src="img/tab5-saver.png" alt="The Tab5 screen saver: a dim black screen with a large clock, the printer's state and the words Tap to wake"><figcaption>The dim saver. The clock hops to a new spot every 30 to 60 seconds.</figcaption></figure>
+<p>Open <b>Menu, Display</b>. <b>Screen saver after</b> is Off, 2, 5 (the default) or 10 minutes. <b>Saver brightness</b> is Low, Medium or High. <b>Screen off after</b>, counted from when the saver starts, is Never, 10, 30 (the default) or 60 minutes. A touch wakes the screen and does nothing else. While a print runs or an alert is waiting, the screen stays on the dim saver and never goes black. A runout, a failed print, an open door or the plate question wakes it without a touch.</p>
+<p>The saver is there for a reason. The Tab5's screen can't burn in for good, but it can keep a faint ghost of a picture that stays lit for hours.</p>
+<h2>If something goes wrong</h2>
+<p>See <a href="troubleshooting.html#tab5-connection">If the Tab5 keeps losing its connection</a> and <a href="troubleshooting.html#pin">If the PIN doesn't work</a>. The Tab5 shows one big message that says what is wrong, and it reconnects by itself.</p>
+<div class="next"><h2>Still need help?</h2>
+<p>Open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a>. Say what the Tab5 shows and which version is in <b>Menu, Printer &amp; server</b>.</p></div></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not endorsed by Bambu Lab. MIT license.</footer>
+</body></html>

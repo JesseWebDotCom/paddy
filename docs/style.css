@@ -30,3 +30,9 @@ ol li,ul li{margin:.35em 0}
 .hero h1{font-size:46px}.hero .lead{max-width:620px;margin:0 auto}
 @media (prefers-reduced-motion:no-preference){.hero img{animation:spin 1.2s cubic-bezier(.3,.7,.2,1) both}}
 @keyframes spin{from{transform:rotate(-120deg);opacity:0}to{transform:none;opacity:1}}
+picture{display:block}
+code{overflow-wrap:anywhere}
+@media (max-width:640px){table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}th,td{padding:9px 12px}}
+.shot{max-width:100%}.shot.phone{max-width:260px}
+details{margin:1.2em 0}summary{cursor:pointer;font-weight:600}
+.next{background:var(--card);border-radius:18px;padding:16px 22px;margin:2.2em 0 0}.next h2{margin:0 0 .3em;font-size:22px}

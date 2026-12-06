@@ -1,0 +1,31 @@
+<!-- title: Set up a screen -->
+<h1>Set up a screen</h1>
+<p class="lead">A screen shows Paddy and sends your taps to the server. Any device with a web browser works. The M5Stack Tab5 has no browser, so it runs its own app.</p>
+<h2>What you need</h2>
+<ul>
+<li>The <a href="server.html">Paddy server</a> running, and its PIN.</li>
+<li>The screen on the same network as the server.</li>
+</ul>
+<table><tr><th>Screen</th><th>What you do</th></tr>
+<tr><td>Phone, tablet, old iPad or computer</td><td>Open the server's address in a web browser. No install needed. See <a href="web-app.html">Web app</a>.</td></tr>
+<tr><td>M5Stack Tab5</td><td>Put the Paddy app on it over USB. See the <a href="tab5-guide.html">Tab5 guide</a>.</td></tr>
+</table>
+<h2>Sign in</h2>
+<p>Open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. Type the PIN once. Or tap <b>Ask a signed-in screen</b> and approve it from a screen that is already signed in. The device remembers the sign-in. See <a href="security.html">Security</a> to find the PIN or remove a screen.</p>
+<p>You'll know it worked when the front page shows your printer's name and <b>Online</b>.</p>
+<h2>Use https</h2>
+<p>Browsers allow some features, such as the full app install, the offline copy and keeping the screen awake, only on https. Three ways to get it:</p>
+<ul>
+<li>Use <a href="remote-access.html">Tailscale</a>. It gives you an https address with one command.</li>
+<li>Start Paddy with <code>--https</code>. It makes its own certificate, and each browser warns once. Accept the warning.</li>
+<li>Give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>.</li>
+</ul>
+<h2>A screen on the wall</h2>
+<ol>
+<li>Install Paddy as an app on an old tablet (see <a href="web-app.html#install">Web app</a>).</li>
+<li>In the tablet's settings, set the screen to never sleep. Over https, Paddy asks the device to stay awake by itself.</li>
+<li>Plug the tablet into power.</li>
+</ol>
+<p>Paddy has its own screen saver that dims the screen and moves a clock around, so the picture doesn't sit still for hours. See <a href="using-paddy.html">Using Paddy</a>.</p>
+<div class="next"><h2>Still need help?</h2>
+<p>Open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a> and say which device and browser you used.</p></div>

@@ -1,44 +1,44 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Print from Paddy | Paddy</title><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png"><link rel="apple-touch-icon" href="img/icon.png"><meta property="og:image" content="img/og.png"><meta property="og:title" content="Print from Paddy | Paddy"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="printing.html" aria-current=page>Print</a><a href="alerts.html">Alerts</a><a href="api.html">API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">Set up the server</a><a href="clients.html">Set up a screen</a><a href="web-app.html">Web app</a><a href="tab5-guide.html">Tab5</a><a href="tab5-install.html">Tab5 installer</a><a href="printing.html" aria-current=page>Print</a><a href="library-and-timelapse.html">Library and timelapse</a><a href="using-paddy.html">Using Paddy</a><a href="alerts.html">Alerts</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="api.html">API</a><a href="printers.html">Printers</a><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="develop.html">Develop</a></nav></header>
 <main><h1>Print from Paddy</h1>
-<p class="lead">Upload a sliced file, check it against what is loaded in the AMS, and start it from any screen. You can also queue prints, schedule one to finish when you need it, skip a failed object, and record a timelapse.</p>
-<div class="note warn"><b>New and not yet tested on a real printer.</b> This part of Paddy follows the public notes on how Bambu Lab printers accept files and print commands. It was tested against a pretend printer, not a real one. Watch the first layer of the first few prints, and tell us what you see in an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a>. Printing from the AMS with several colors is the least certain part.</div>
+<p class="lead">Add a sliced file, check it against what is loaded in the AMS, and start it from any screen. It takes a few minutes the first time.</p>
+<div class="note warn"><b>This is the newest part of Paddy.</b> It follows the public notes on how Bambu Lab printers accept files and print commands. We built it for the P1S first and haven't tried it on other models. Watch the first layer of your first few prints, and tell us what you see in an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a>. Printing with several colors from the AMS is the part we are least sure of.</div>
+<h2>What you need</h2>
+<ul>
+<li>A sliced file. In Bambu Studio, slice your model and choose <b>Export plate sliced file</b>. You get a <code>.gcode.3mf</code> file.</li>
+<li>The printer idle, with the plate clear.</li>
+</ul>
 <h2>Add a file</h2>
 <ol>
-<li>In Bambu Studio, slice your model and choose <b>Export plate sliced file</b>. You get a <code>.gcode.3mf</code> file.</li>
-<li>In Paddy, open <b>Settings, Print</b> (or tap <b>Print</b> on the Home screen when idle) and tap <b>Upload</b>.</li>
-<li>Choose the file. Paddy reads it and shows a preview, the print time, the filament it uses and how many objects are on the plate.</li>
+<li>In Paddy, open <b>Menu, Print</b>. On the Tab5, you can also tap <b>Library</b> on the front page.</li>
+<li>Tap <b>Upload</b> and choose the file.</li>
+<li>Paddy reads it and shows a plate picture, the print time, the filament it uses and how many objects are on the plate.</li>
 </ol>
-<p>A file that was not sliced is refused with a message that says so. The limit is 200 MB per file. Files are kept on the Paddy server, not on your phone.</p>
+<p>You'll know it worked when the file shows in the library with its picture and time. A file that wasn't sliced shows <b>Not sliced</b> and says to export it as <code>.gcode.3mf</code>. The limit is 200 MB per file. Files stay on the Paddy server, not on your phone. The Tab5 can't upload, so add the file from a phone or computer and it shows on the Tab5.</p>
 <h2>Start a print</h2>
 <ol>
 <li>Tap the file. If it has several plates, pick one.</li>
-<li>For each color, pick the AMS slot that holds it. Paddy suggests a slot with the same material. A single-color print can use the <b>Spool holder</b> instead.</li>
-<li>Turn the options on or off: level the bed, flow calibration, vibration compensation, timelapse on the printer.</li>
-<li>Tap <b>Start print</b>. Paddy checks the printer is idle, that each slot has filament, that the material matches, and gives a rough warning if a spool may be too empty. Read it, make sure the plate is clear, and confirm.</li>
+<li>For each color, pick the AMS slot that holds it. Paddy suggests a slot with the same material. A single-color print can use the <b>Spool holder</b>.</li>
+<li>Turn the options on or off: bed leveling, flow calibration, vibration compensation, layer inspection and a timelapse on the printer.</li>
+<li>Tap <b>Start print</b>. Paddy runs the <a href="library-and-timelapse.html#check">start check</a>. Read it, make sure the plate is clear, and confirm.</li>
 </ol>
-<p>Paddy then sends the file to the printer if it is not already there, and tells the printer to start. If something fails you get a plain message and nothing starts. The cost under the time (filament and power) shows once you enter your prices in <b>Settings, Costs & timelapse</b>.</p>
-<h2>The heat icons and the filament chip</h2>
-<p>On the print screen each heat number has an icon: a nozzle, a heated bed, and a chamber box if your printer has a chamber sensor (the P1S does not). Green means at target, amber means heating, grey means cold. Under the time left, a small chip shows the spool in use: its color, type and how much is left. It turns red when the spool is low and amber when the print needs more than is left (Paddy assumes a 1 kg spool). From a spool holder the printer does not say, so the chip says unknown. Tap the chip to open Filaments.</p>
+<p>Paddy sends the file to the printer if it isn't already there, and tells the printer to start. If something fails you get a plain message and nothing starts. You'll know it worked when the front page shows the print warming up. The cost under the time (filament and power) shows once you enter your prices in <b>Menu, Costs &amp; timelapse</b>.</p>
 <h2>Find a model, or send a link</h2>
-<p>Tap <b>Find</b> on the Print page. You see a big QR code for MakerWorld, Printables, Thingiverse and Thangs. Scan one with your phone, pick a model and download its file. In <b>Settings</b> you can change the list. Then add the file two ways: choose it on <code>/send</code> on your phone, or paste a direct link ending in <code>.3mf</code>, <code>.stl</code> or <code>.gcode</code> under <b>Paste a link</b>. Links to model pages do not work, because the sites block downloads from other programs.</p>
-<p>Paddy only downloads from https links to the allowed sites, never to an address inside your home, and stops files that are too large or are not what they claim. Downloading never starts a print. An <code>.stl</code> is only a shape: it has to be sliced in Bambu Studio or Orca before it can print.</p>
-<h2>Will this work?</h2>
-<p>When you open a file, Paddy checks it against your printer: the model it was sliced for, the nozzle, the filament type, color and amount in each slot, and a warning for ABS on a printer with no heated chamber. Each problem is one plain sentence with a next step. A <b>blocker</b> turns Start into a confirm, and the owner can choose to start anyway on the web. The Tab5 shows the same text.</p>
-<h2>Print a file already on the printer</h2>
-<p>Open <b>Print</b> and tap <b>On the printer</b>. Paddy lists the <code>.3mf</code> files it can see. Paddy cannot read those files, so it cannot check filament or show objects. You choose the spool yourself.</p>
-<h2>Queue and schedule</h2>
+<p>Tap <b>Find something to print</b>. You see a QR code for MakerWorld, Printables, Thingiverse and Thangs. Scan one with your phone, pick a model and download its file. You can change the list of sites in the settings. Then add the file one of two ways:</p>
 <ul>
-<li><b>Queue</b> puts a print on a list. When a print ends, Paddy asks "Is the plate clear?" and, if you say yes, starts the next one. It never starts a queued print by itself.</li>
-<li><b>Schedule</b> starts a print at a time you choose, or works backward from when you want it <b>finished</b> (using the file's time, corrected by your past prints). You must say the plate is clear and that you want it to start by itself. It only starts if the printer is idle then, and gives up if the printer is busy for 30 minutes.</li>
+<li>Open Paddy's <code>/send</code> page on your phone and choose the file.</li>
+<li>Paste a direct link ending in <code>.3mf</code>, <code>.stl</code> or <code>.gcode</code> under <b>Paste a link</b>. Links to model pages don't work, because the sites block downloads from other programs.</li>
 </ul>
-<h2>Skip an object</h2>
-<p>If one object on a plate fails, open <b>Details</b> during the print and tap <b>Skip objects</b>. Tap the failed object on the picture or in the list, then <b>Skip</b>. This needs the file in the Paddy library, because that is where the object positions come from. You cannot skip every object: use Stop for that.</p>
-<h2>Timelapse</h2>
-<p>Turn on <b>Settings, Costs & timelapse, Timelapse</b>. During each print, Paddy keeps the camera on and saves a picture at every new layer (at most one every 4 seconds, up to 800). Watch it in <b>Settings, Timelapse</b>. Paddy keeps the last 5. The pictures play back as a video in the browser. There is no video file to download yet. It works on printers whose camera Paddy supports (P1 and A1).</p>
+<p>Paddy only downloads over https from the sites on your list, never from an address inside your home, and it stops files that are too large or aren't what they claim to be. Downloading never starts a print. An <code>.stl</code> is only a shape: slice it in Bambu Studio or Orca before it can print.</p>
+<h2>Print a file already on the printer</h2>
+<p>Open <b>Print</b> and tap <b>On the printer</b>. Paddy lists the files it can see. It can't read them, so it can't check filament or show objects. You choose the spool yourself.</p>
+<h2>Stop, pause and resume</h2>
+<p>Tap <b>Pause</b> and confirm. To stop, tap <b>Stop</b>, then press and hold <b>Hold to stop</b> until it fills. A quick tap does nothing.</p>
 <h2>What is not here</h2>
-<p>A live 3D view of the print, and filament inventory. Electricity cost uses your printer's average watts, not a measured number.</p></main>
-<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+<p>Loading and unloading filament, a live 3D view of the print and a filament inventory. Electricity cost uses an average wattage you enter, not a measured number.</p>
+<div class="next"><h2>Still need help?</h2>
+<p>If a print won't start, open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a> with the message Paddy showed and your printer model.</p></div></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not endorsed by Bambu Lab. MIT license.</footer>
 </body></html>

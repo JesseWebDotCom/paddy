@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alerts | Paddy</title><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png"><link rel="apple-touch-icon" href="img/icon.png"><meta property="og:image" content="img/og.png"><meta property="og:title" content="Alerts | Paddy"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="printing.html">Print</a><a href="alerts.html" aria-current=page>Alerts</a><a href="api.html">API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">Set up the server</a><a href="clients.html">Set up a screen</a><a href="web-app.html">Web app</a><a href="tab5-guide.html">Tab5</a><a href="tab5-install.html">Tab5 installer</a><a href="printing.html">Print</a><a href="library-and-timelapse.html">Library and timelapse</a><a href="using-paddy.html">Using Paddy</a><a href="alerts.html" aria-current=page>Alerts</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="api.html">API</a><a href="printers.html">Printers</a><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="develop.html">Develop</a></nav></header>
 <main><h1>Alerts</h1>
 <p class="lead">When a print starts, Paddy asks if you want alerts. Say yes, pick your name, type your PIN, and you'll hear about it when it finishes, fails, runs out of filament or the printer goes offline.</p>
 <h2>How it works for the people in your house</h2>
 <ol>
 <li>A print starts. Every open screen shows <b>Want alerts about this print?</b></li>
 <li>Tap <b>Yes, alert me</b>. Pick your name, or tap <b>Someone new</b>.</li>
-<li>Type your own PIN (4 to 8 digits). This is not the Paddy sign-in PIN. It just stops someone else from changing your alerts.</li>
+<li>Type your own PIN (4 to 8 digits). This is not the Paddy sign-in PIN. It only stops someone else from changing your alerts.</li>
 <li>Done. You get alerts for this print. Tap <b>Alert me for every print</b> if you want them every time.</li>
 </ol>
 <p>The Alert me screen also has <b>Also first layer and almost done</b>. That adds two extra alerts: the first layer is finished (a good moment to check it), and the print is nearly complete. Everyone who is alerted also hears when the plate is cool.</p>
@@ -16,12 +16,12 @@
 <h2>Add yourself the first time</h2>
 <p>Tap <b>Someone new</b>, type a name and a PIN, and choose how to be reached:</p>
 <table><tr><th>Choice</th><th>What happens</th><th>Good for</th></tr>
-<tr><td><b>This device</b></td><td>Your browser asks to show notifications, and alerts then pop up on this phone or computer even when Paddy is closed. No other app. Needs https, and on an iPhone you must add Paddy to the Home Screen first. The alert goes through your browser maker's push service (Apple, Google or Mozilla), which sees that a message was sent but not what it says.</td><td>Phones, once https is set up. Not tested on a real phone yet.</td></tr>
+<tr><td><b>This device</b></td><td>Your browser asks to show notifications, and alerts then pop up on this phone or computer even when Paddy is closed. No other app. Needs https, and on an iPhone you must add Paddy to the Home Screen first. The alert goes through your browser maker's push service (Apple, Google or Mozilla), which sees that a message was sent but not what it says.</td><td>Phones, once https is set up. We have not tried it on a real phone.</td></tr>
 <tr><td><b>ntfy app</b></td><td>Paddy makes a private topic name and shows a QR code for it. Scan it with your phone, or install the free <a href="https://ntfy.sh">ntfy</a> app, tap +, and type the topic. Alerts then pop up like any notification.</td><td>Phones. The easiest way today.</td></tr>
 <tr><td><b>Web address</b></td><td>Paddy sends a JSON message to an address you give it.</td><td>Home Assistant, a smart plug, your own script.</td></tr>
 <tr><td><b>Later</b></td><td>No phone alerts yet. Screens still play tones.</td><td>Trying it out.</td></tr>
 </table>
-<p>Use <b>Settings, Alert people</b> to test, add a way to reach someone, or remove them. <b>Test</b> sends a sample alert so you know it works before a print needs it.</p>
+<p>Use <b>Menu, Alert people</b> to test, add a way to reach someone, or remove them. <b>Test</b> sends a sample alert so you know it works before a print needs it.</p>
 <h2>What you get</h2>
 <table><tr><th>When</th><th>Message</th></tr>
 <tr><td>A print finishes</td><td>"Benchy is finished."</td></tr>
@@ -31,18 +31,19 @@
 <tr><td>The printer stays offline for 2 minutes</td><td>"The printer is offline."</td></tr>
 </table>
 <p>A short Wi-Fi blip does not send anything.</p>
-<div class="note warn"><b>Privacy.</b> By default, ntfy topics live on the public ntfy.sh server. That server sees the message text and the topic name, so the message leaves your home, and anyone who learns the topic can read it. Run your own ntfy server and start Paddy with <code>PADDY_NTFY_SERVER=https://ntfy.example.com</code> (or <code>--ntfy-server</code>) to keep alerts on your network. A web address you give Paddy gets the message too, so only use addresses you trust.</div>
+<div class="note warn"><b>What leaves your home.</b> Alerts are the one place Paddy talks to the internet, and only after someone picks a phone method. By default, ntfy topics live on the public ntfy.sh server. That server sees the message text and the topic name, so the message leaves your home, and anyone who learns the topic can read it. Run your own ntfy server and start Paddy with <code>PADDY_NTFY_SERVER=https://ntfy.example.com</code> (or <code>--ntfy-server</code>) to keep alerts on your network. A web address you give Paddy gets the message too, so only use addresses you trust.</div>
 <h2>One alert for the whole house</h2>
 <p>If you want one shared destination that always gets every alert, no questions asked, set <code>PADDY_NTFY_URL</code> to a topic address or <code>PADDY_WEBHOOK_URL</code> to a web address. The JSON looks like this:</p>
 <pre><code>{"event":"failed","printer":"Garage printer","job":"Benchy","message":"Benchy failed.","time":"2026-12-05T05:11:21Z"}</code></pre>
 <p>The event is one of <code>done</code>, <code>failed</code>, <code>runout</code>, <code>lowfil</code> or <code>offline</code>.</p>
 <h2>If nothing arrives</h2>
 <ol>
-<li>Open <b>Settings, Alert people</b> and tap <b>Test</b> next to your name. It says if the address can't be reached.</li>
+<li>Open <b>Menu, Alert people</b> and tap <b>Test</b> next to your name. It says if the address can't be reached.</li>
 <li>Check that you subscribed to the right topic in the ntfy app.</li>
 <li>Check that the machine running Paddy can reach the internet (or your own ntfy server).</li>
 <li>Look at Paddy's log for "Alert not sent" and the reason.</li>
 </ol>
-<p>Phone alerts without any extra app (web push) are planned. They need https and are not built yet.</p></main>
-<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+<div class="next"><h2>Still need help?</h2>
+<p>If alerts still don't arrive, open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a>. Say which method you chose and what <b>Test</b> said.</p></div></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not endorsed by Bambu Lab. MIT license.</footer>
 </body></html>

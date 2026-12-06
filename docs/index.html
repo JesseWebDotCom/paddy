@@ -1,30 +1,48 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>A touch screen for your Bambu Lab printer | Paddy</title><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png"><link rel="apple-touch-icon" href="img/icon.png"><meta property="og:image" content="img/og.png"><meta property="og:title" content="A touch screen for your Bambu Lab printer | Paddy"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html" aria-current=page>Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="printing.html">Print</a><a href="alerts.html">Alerts</a><a href="api.html">API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html" aria-current=page>Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">Set up the server</a><a href="clients.html">Set up a screen</a><a href="web-app.html">Web app</a><a href="tab5-guide.html">Tab5</a><a href="tab5-install.html">Tab5 installer</a><a href="printing.html">Print</a><a href="library-and-timelapse.html">Library and timelapse</a><a href="using-paddy.html">Using Paddy</a><a href="alerts.html">Alerts</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="api.html">API</a><a href="printers.html">Printers</a><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="develop.html">Develop</a></nav></header>
 <main><div class="hero"><img src="img/mascot.png" alt="Paddy, a smiling touch screen with raised arms"><h1>A touch screen for your Bambu Lab printer</h1>
-<p class="lead">Paddy shows your printer's progress and controls on any phone, tablet or wall screen. It talks to the printer over your home network, so printer firmware updates don't break it.</p></div>
-<div class="row">
-<figure><img src="img/home.jpg" alt="Paddy's home screen during a print on a wide screen"><figcaption>On a tablet or wall screen.</figcaption></figure>
-<figure style="flex:0 1 180px"><img src="img/phone.jpg" alt="Paddy's home screen on a phone held upright"><figcaption>On a phone.</figcaption></figure>
-</div>
-<p>Paddy is one small program with no other software to install. You run it on a Raspberry Pi, a spare computer, a NAS or a container. Then you open its address in a browser on any screen you like.</p>
+<p class="lead">Paddy shows your printer's progress and controls on a phone, a tablet, a wall screen or an M5Stack Tab5. It talks to the printer over your home network. Unofficial. Not endorsed by Bambu Lab.</p></div>
+<figure><picture><source media="(prefers-color-scheme: dark)" srcset="img/web-printing-dark.png"><img class="shot" src="img/web-printing-light.png" alt="Paddy's front page during a print: progress ring, time left, the plate picture, temperatures and the Pause, Stop and Details buttons"></picture><figcaption>The front page during a print, in the web app.</figcaption></figure>
+<p>Paddy is one small program with nothing else to install. You run it on a Raspberry Pi, a spare computer, a NAS or a container, then open its address in a browser on any screen.</p>
+
+<h2>Get started in about 5 minutes</h2>
+<p>Pick where the Paddy server will run. It needs a machine that stays on and sits on the same network as your printer.</p>
+<table><tr><th>Where</th><th>Good for</th><th>Steps</th></tr>
+<tr><td>Linux or Raspberry Pi</td><td>One command. Paddy starts at boot.</td><td><a href="server.html#linux">Linux install</a></td></tr>
+<tr><td>Proxmox</td><td>One script makes a small container for Paddy.</td><td><a href="server.html#proxmox">Proxmox script</a></td></tr>
+<tr><td>Docker</td><td>You already run containers.</td><td><a href="server.html#docker">Docker steps</a></td></tr>
+<tr><td>Mac</td><td>One command. Paddy starts when you log in.</td><td><a href="server.html#mac">Mac install</a></td></tr>
+<tr><td>Windows or anything else</td><td>Run the program yourself.</td><td><a href="server.html#other">Other systems</a></td></tr>
+</table>
+<p>You need three things from your printer: its IP address, serial number and access code. <a href="connect-printer.html">Connect your printer</a> shows where to find them. Want to look around first? <a href="quickstart.html">Try the demo</a>. It pretends to be a printer.</p>
+
 <h2>What you can do</h2>
 <ul>
 <li>See progress, time left, layer, temperatures and filament at a glance.</li>
-<li>Pause, resume and stop a print. Stop needs a press and hold, so you can't hit it by accident.</li>
-<li>Turn the light on and off, change temperatures, fan and speed.</li>
-<li>Watch the camera on P1 and A1 printers.</li>
+<li>Pause, resume and stop a print. Stop needs a press and hold.</li>
+<li>Change the light, temperatures, fan and speed, and move or extrude when the printer is idle.</li>
+<li>Keep sliced files in a library, check them against your filament, and start them from any screen.</li>
+<li>Queue prints, schedule one for a time, and skip a failed object.</li>
+<li>Record timelapses, and keep the printer's own videos.</li>
+<li>Watch the camera on the printers that Paddy supports (see <a href="printers.html">Printers</a>).</li>
+<li>Get phone alerts when a print finishes, fails or runs out of filament.</li>
 </ul>
-<h2>Where to start</h2>
-<h2>The two parts</h2>
-<p>Paddy has a <b>server</b> and one or more <b>screens</b> (clients). The server talks to the printer. A screen shows the interface and sends your taps to the server. You can open as many screens as you like, and the printer only sees the server.</p>
+
+<h2>Where to go next</h2>
 <table><tr><th>You want to</th><th>Go to</th></tr>
-<tr><td>See it before you set anything up</td><td><a href="quickstart.html">Quickstart</a> (about 5 minutes, no printer needed)</td></tr>
-<tr><td>Connect your own printer</td><td><a href="connect-printer.html">Connect your printer</a> (about 10 minutes)</td></tr>
-<tr><td>Run the server all the time</td><td><a href="server.html">Set up the server</a></td></tr>
-<tr><td>Add a screen (phone, tablet, Tab5)</td><td><a href="clients.html">Set up a screen</a></td></tr>
+<tr><td>Find your printer's address, serial number and access code</td><td><a href="connect-printer.html">Connect your printer</a></td></tr>
+<tr><td>Use Paddy on a phone or tablet</td><td><a href="web-app.html">Web app</a></td></tr>
+<tr><td>Put Paddy on an M5Stack Tab5</td><td><a href="tab5-guide.html">Tab5 guide</a></td></tr>
+<tr><td>Start a print or use the library</td><td><a href="printing.html">Print</a> and <a href="library-and-timelapse.html">Library and timelapse</a></td></tr>
+<tr><td>Fix something that is not working</td><td><a href="troubleshooting.html">Troubleshooting</a></td></tr>
+<tr><td>Change the code</td><td><a href="develop.html">Develop</a></td></tr>
 </table>
-<div class="note"><b>Status:</b> pre-1.0. Paddy is tested against a simulated printer, not yet against real hardware. The P1S is the first target. Starting prints and browsing files are not built yet.</div></main>
-<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+
+<div class="note"><b>Status:</b> pre-1.0. Paddy runs the author's printer every day, so it works, but expect a few rough edges. Starting prints is the newest part: watch the first layer of your first few prints. Tell us what you find in an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a>.</div>
+
+<div class="next"><h2>Still need help?</h2>
+<p>Open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue on GitHub</a> and tell us what you tried.</p></div></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not endorsed by Bambu Lab. MIT license.</footer>
 </body></html>

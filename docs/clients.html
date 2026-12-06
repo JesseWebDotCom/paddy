@@ -1,45 +1,36 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Set up a screen | Paddy</title><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png"><link rel="apple-touch-icon" href="img/icon.png"><meta property="og:image" content="img/og.png"><meta property="og:title" content="Set up a screen | Paddy"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html" aria-current=page>2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="printing.html">Print</a><a href="alerts.html">Alerts</a><a href="api.html">API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">Set up the server</a><a href="clients.html" aria-current=page>Set up a screen</a><a href="web-app.html">Web app</a><a href="tab5-guide.html">Tab5</a><a href="tab5-install.html">Tab5 installer</a><a href="printing.html">Print</a><a href="library-and-timelapse.html">Library and timelapse</a><a href="using-paddy.html">Using Paddy</a><a href="alerts.html">Alerts</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="api.html">API</a><a href="printers.html">Printers</a><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="develop.html">Develop</a></nav></header>
 <main><h1>Set up a screen</h1>
-<p class="lead">A screen (a client) shows Paddy and sends your taps to the server. Set up the <a href="server.html">server</a> first. Then pick your screen.</p>
-<table><tr><th>Screen</th><th>What you do</th><th>Status</th></tr>
-<tr><td>Phone, tablet, old iPad, computer</td><td>Open the server's address in a web browser. No install needed.</td><td>Works now</td></tr>
-<tr><td>M5Stack Tab5</td><td>Flash the Paddy Tab5 app from your browser over USB. See <a href="tab5-install.html">Tab5 install</a>.</td><td>Test build, not yet run on a real Tab5</td></tr>
+<p class="lead">A screen shows Paddy and sends your taps to the server. Any device with a web browser works. The M5Stack Tab5 has no browser, so it runs its own app.</p>
+<h2>What you need</h2>
+<ul>
+<li>The <a href="server.html">Paddy server</a> running, and its PIN.</li>
+<li>The screen on the same network as the server.</li>
+</ul>
+<table><tr><th>Screen</th><th>What you do</th></tr>
+<tr><td>Phone, tablet, old iPad or computer</td><td>Open the server's address in a web browser. No install needed. See <a href="web-app.html">Web app</a>.</td></tr>
+<tr><td>M5Stack Tab5</td><td>Put the Paddy app on it over USB. See the <a href="tab5-guide.html">Tab5 guide</a>.</td></tr>
 </table>
-<h2 id="browser">Any device with a web browser</h2>
-<p>Paddy fits itself to the screen and turns when you turn the device. The camera is a normal picture stream, so it works in every browser.</p>
-<h3>Open it and sign in</h3>
-<p>In the device's browser, open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. The device must be on the same network. Type the server's PIN once, or tap <b>Ask a signed-in screen</b> and approve it from a screen that is already signed in. The device remembers it. See <a href="security.html">Security</a> for how to find the PIN and remove a screen.</p>
-<h2>Install it as an app</h2>
-<p>Installing gives Paddy its own icon and a full screen with no browser bars.</p>
-<table><tr><th>Device</th><th>Steps</th></tr>
-<tr><td>iPhone or iPad (Safari)</td><td>Tap Share, then <b>Add to Home Screen</b>. Works on a plain <code>http</code> address.</td></tr>
-<tr><td>Android (Chrome)</td><td>Open the menu, then <b>Install app</b> or <b>Add to Home screen</b>. Chrome offers the full install only over https.</td></tr>
-<tr><td>Computer (Chrome or Edge)</td><td>Click the install icon in the address bar. Needs https.</td></tr>
-</table>
+<h2>Sign in</h2>
+<p>Open the address of the machine running Paddy, for example <code>http://192.0.2.10:8080</code>. Type the PIN once. Or tap <b>Ask a signed-in screen</b> and approve it from a screen that is already signed in. The device remembers the sign-in. See <a href="security.html">Security</a> to find the PIN or remove a screen.</p>
+<p>You'll know it worked when the front page shows your printer's name and <b>Online</b>.</p>
 <h2>Use https</h2>
-<p>Browsers only allow some app features, such as the full install, the offline copy and keeping the screen awake, on https. There are two easy ways:</p>
+<p>Browsers allow some features, such as the full app install, the offline copy and keeping the screen awake, only on https. Three ways to get it:</p>
 <ul>
 <li>Use <a href="remote-access.html">Tailscale</a>. It gives you an https address with one command.</li>
 <li>Start Paddy with <code>--https</code>. It makes its own certificate, and each browser warns once. Accept the warning.</li>
-<li>Or give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>.</li>
+<li>Give Paddy a certificate: <code>./paddy --cert cert.pem --key key.pem</code>.</li>
 </ul>
 <h2>A screen on the wall</h2>
 <ol>
-<li>Install Paddy as an app on an old tablet.</li>
-<li>In the tablet's settings, set the screen to never sleep. (Over https, Paddy asks the device to stay awake by itself.)</li>
+<li>Install Paddy as an app on an old tablet (see <a href="web-app.html#install">Web app</a>).</li>
+<li>In the tablet's settings, set the screen to never sleep. Over https, Paddy asks the device to stay awake by itself.</li>
 <li>Plug the tablet into power.</li>
 </ol>
-<h2>Orientation and size</h2>
-<p>Paddy keeps text large on every screen. A wide screen shows a wide layout. A phone held upright shows a tall layout with the camera on top. Buttons stay big and spaced apart on all of them.</p>
-<h2 id="tab5">M5Stack Tab5</h2>
-<div class="note warn"><b>Test build.</b> The Tab5 app builds and its logic is tested on a computer, but it has never run on a real Tab5. Expect problems and please report them.</div>
-<h3>What the Tab5 app does (version 0.3.0)</h3>
-<p>Status, pause, resume and stop, the camera, controls, filaments, move and extrude, history, maintenance, activity, printer notices, photos, the "Want alerts about this print?" prompt, view-only screens, an idle clock screen, and a clean-screen mode. It does <b>not</b> yet have the print library, queue, skip objects, timelapse, costs, or managing people and webhook alerts. Use a phone or tablet for those.</p>
-<p>The Tab5 does not know your time zone. Until you set <b>Time zone offset</b> in <b>Settings, Sounds and units</b>, its clock, "Done at" times and quiet hours show UTC. The idle screen choice (Off, 2, 5 or 10 minutes) is in <b>Settings, Display</b>. A view-only change to a screen's role takes up to a minute to reach it.</p>
-<p>The Tab5 is a small touch computer with a 5 inch 1280 by 720 screen. It has no web browser, so it runs its own Paddy app. You install the app from your browser over USB. The steps are on the <a href="tab5-install.html">Tab5 install</a> page.</p>
-<p>On first start, the Tab5 asks for your Wi-Fi and finds the Paddy server by itself, or you type its address. Then you type the PIN once. After that it opens Paddy every time it powers on. If it can't reach the server, it shows a large "Paddy is offline" message and reconnects by itself.</p></main>
-<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+<p>Paddy has its own screen saver that dims the screen and moves a clock around, so the picture doesn't sit still for hours. See <a href="using-paddy.html">Using Paddy</a>.</p>
+<div class="next"><h2>Still need help?</h2>
+<p>Open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a> and say which device and browser you used.</p></div></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not endorsed by Bambu Lab. MIT license.</footer>
 </body></html>

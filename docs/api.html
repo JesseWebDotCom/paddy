@@ -1,26 +1,32 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>API | Paddy</title><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png"><link rel="apple-touch-icon" href="img/icon.png"><meta property="og:image" content="img/og.png"><meta property="og:title" content="API | Paddy"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="printing.html">Print</a><a href="alerts.html">Alerts</a><a href="api.html" aria-current=page>API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html">Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">Set up the server</a><a href="clients.html">Set up a screen</a><a href="web-app.html">Web app</a><a href="tab5-guide.html">Tab5</a><a href="tab5-install.html">Tab5 installer</a><a href="printing.html">Print</a><a href="library-and-timelapse.html">Library and timelapse</a><a href="using-paddy.html">Using Paddy</a><a href="alerts.html">Alerts</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="api.html" aria-current=page>API</a><a href="printers.html">Printers</a><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="develop.html">Develop</a></nav></header>
 <main><h1>API</h1>
-<p class="lead">Everything the screens do goes through a small web API. You can use it from a script, Home Assistant or your own app.</p>
-<p>The API is not tested against Home Assistant or any other tool here. The examples show the shape of each call.</p>
+<p class="lead">Everything the screens do goes through a small web API on the same port as the web app. You can use it from a script, Home Assistant or your own app.</p>
+<p>The list of routes is checked against the code by <code>tools/parity.py</code> (see <a href="develop.html#parity">Develop</a>), so a route that exists is listed in <code>parity.json</code>. We haven't tested the examples against Home Assistant or any other tool outside this project. They show the shape of each call.</p>
 <h2>Sign in</h2>
-<pre><code>curl -s -XPOST http://paddy.local:8080/api/login \
+<pre><code>curl -s -XPOST http://192.0.2.10:8080/api/login \
   -H 'X-Paddy: 1' -d '{"pin":"12345678","name":"My script"}'</code></pre>
-<p>The answer holds a <code>token</code>. Send it on every call as <code>Authorization: Bearer &lt;token&gt;</code>. A token lasts a year and can be removed in <b>Settings, Signed-in screens</b>. Every call that changes something also needs the header <code>X-Paddy: 1</code>.</p>
-<p>Use the view-only PIN (see <a href="security.html">Security</a>) to get a token that can read but not control.</p>
+<p>The answer holds a <code>token</code>. Send it on every call as <code>Authorization: Bearer &lt;token&gt;</code>. A token lasts a year and can be removed in <b>Menu, Signed-in screens</b>. Every call that changes something also needs the header <code>X-Paddy: 1</code>. Use the view-only PIN (see <a href="security.html">Security</a>) to get a token that can read but not control.</p>
+<h3>Pairing, for a client with no keyboard</h3>
+<p><code>POST /api/pair/request</code> with <code>{"name":"Tab5"}</code> and the header <code>X-Paddy: 1</code> returns an <code>id</code> and a 4-digit <code>code</code>. Show the code, then poll <code>GET /api/pair/poll?id=...</code> every 2 seconds until it returns <code>approved</code> with a <code>token</code> (once only), <code>denied</code> or <code>expired</code>. A request expires after 5 minutes. A signed-in screen approves it with <code>POST /api/pair/approve</code> or refuses it with <code>/api/pair/deny</code>.</p>
+<h3>Finding the server</h3>
+<p>The server announces itself with multicast DNS as <code>_paddy._tcp</code>, with the web port in the SRV record, so a client on the same network can find it without an address. <code>--no-mdns</code> turns that off. <code>GET /healthz</code> needs no sign-in and answers <code>{"ok":"true","version":"...","printer":"online"}</code>.</p>
 <h2>Read</h2>
 <table><tr><th>Call</th><th>What it returns</th></tr>
-<tr><td><code>GET /healthz</code></td><td>No sign-in. <code>{"ok":"true","version":"...","printer":"online"}</code></td></tr>
-<tr><td><code>GET /api/state</code></td><td>The printer's status: phase, job, percent, minutes left, layers, temperatures, fans, speed, light, AMS trays, error text and code, notices, what the model can do.</td></tr>
-<tr><td><code>GET /api/events</code></td><td>The same state as a live stream (server-sent events), one message per change.</td></tr>
-<tr><td><code>GET /api/camera</code></td><td>The camera as an MJPEG stream (P1 and A1).</td></tr>
-<tr><td><code>GET /api/history</code></td><td>Recent prints, totals, maintenance counters, and how much longer prints really take than estimated.</td></tr>
-<tr><td><code>GET /api/audit</code></td><td>Who changed what, newest first.</td></tr>
+<tr><td><code>GET /api/state</code></td><td>The printer's status: phase, job, percent, minutes left, layers, temperatures, fans, speed, light, AMS trays, error text and code, notices, and what the model can do.</td></tr>
+<tr><td><code>GET /api/events</code></td><td>The same state as a live stream (server-sent events), one message per change. The screens use this instead of polling.</td></tr>
+<tr><td><code>GET /api/camera</code></td><td>The camera as an MJPEG stream, on the printers whose camera Paddy supports.</td></tr>
+<tr><td><code>GET /api/history</code>, <code>/api/audit</code></td><td>Recent prints with totals and maintenance counters; who changed what, newest first.</td></tr>
 <tr><td><code>GET /api/snapshots</code></td><td>Photos taken when prints ended, newest first. Fetch one with <code>/api/snapshots/get?name=...</code>.</td></tr>
-<tr><td><code>GET /api/library</code>, <code>/api/queue</code>, <code>/api/timelapse</code>, <code>/api/settings</code></td><td>The print library with plates, time and filament; the queue; timelapse recordings; the cost and timelapse settings.</td></tr>
-<tr><td><code>GET /api/server</code></td><td>Version, uptime, addresses and how many screens are signed in.</td></tr>
+<tr><td><code>GET /api/library</code>, <code>/api/library/thumb</code></td><td>The print library with plates, time and filament, and each file's plate picture.</td></tr>
+<tr><td><code>GET /api/queue</code>, <code>/api/printer-files</code>, <code>/api/print/objects</code>, <code>/api/print/info</code></td><td>The queue; files on the printer; the objects on the current plate; what the current print is.</td></tr>
+<tr><td><code>GET /api/timelapse</code>, <code>/api/timelapse/play</code>, <code>/api/timelapse/thumb</code>, <code>/api/timelapse/videos</code>, <code>/api/timelapse/video</code></td><td>Picture recordings and how to play them; the printer's own videos and one video to play or save.</td></tr>
+<tr><td><code>GET /api/settings</code>, <code>/api/sites</code></td><td>The cost, timelapse and light settings; the list of model sites.</td></tr>
+<tr><td><code>GET /api/server</code>, <code>/api/printers</code>, <code>/api/session</code></td><td>Version, uptime, addresses and signed-in screens; the printer's details; this token's role.</td></tr>
+<tr><td><code>GET /api/people</code>, <code>/api/push/key</code>, <code>/api/devices</code>, <code>/api/pair/pending</code></td><td>People who get alerts; the key for browser push; signed-in screens; screens waiting to be approved.</td></tr>
+<tr><td><code>GET /api/firmware</code>, <code>/api/firmware/image</code></td><td>The Tab5 build this server offers (404 when none is published) and the image itself.</td></tr>
 </table>
 <h2>Control</h2>
 <p><code>POST /api/cmd</code> with a JSON body:</p>
@@ -50,6 +56,10 @@
         unit_of_measurement: "%"
       - name: "Printer state"
         value_template: "{{ value_json.phase }}"</code></pre>
-<p>To react to events instead of polling, set a webhook in the <a href="alerts.html">Alerts</a> page and use it as an automation trigger.</p></main>
-<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+<p>To react to events instead of polling, set a webhook in the <a href="alerts.html">Alerts</a> page and use it as an automation trigger.</p>
+<h2>Other changes</h2>
+<p>All of these are <code>POST</code> and need <code>X-Paddy: 1</code>: <code>/api/logout</code>, <code>/api/maintenance/done</code>, <code>/api/alerts/dismiss</code>, <code>/api/devices/role</code>, <code>/api/library/delete</code>, <code>/api/queue/remove</code>, <code>/api/queue/dismiss</code>, <code>/api/timelapse/delete</code>, <code>/api/timelapse/sync</code>, <code>/api/timelapse/video/delete</code>, <code>/api/settings</code>, and the people routes <code>/api/people/create</code>, <code>method</code>, <code>subscribe</code>, <code>push</code>, <code>test</code> and <code>remove</code>. The Tab5 also uses <code>/api/tab5/want</code>, <code>/api/tab5/screen</code>, <code>/api/tab5/boot</code>, <code>/api/tab5/boots</code> and <code>/api/tab5/sound</code> for its screen mirror, restart report and speaker report.</p>
+<div class="next"><h2>Still need help?</h2>
+<p>Open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a> with the call you made and the answer you got. Leave out your token.</p></div></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not endorsed by Bambu Lab. MIT license.</footer>
 </body></html>

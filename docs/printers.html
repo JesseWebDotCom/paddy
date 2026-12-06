@@ -1,16 +1,30 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Printers | Paddy</title><link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="img/favicon-16.png"><link rel="apple-touch-icon" href="img/icon.png"><meta property="og:image" content="img/og.png"><meta property="og:title" content="Printers | Paddy"><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">1. Set up the server</a><a href="clients.html">2. Set up a screen</a><a href="tab5-install.html">Tab5 install</a><a href="remote-access.html">Away from home</a><a href="printing.html">Print</a><a href="alerts.html">Alerts</a><a href="api.html">API</a><a href="security.html">Security</a><a href="using-paddy.html">Using Paddy</a><a href="troubleshooting.html">Troubleshooting</a><a href="printers.html" aria-current=page>Printers</a><a href="faq.html">FAQ</a></nav></header>
+<body><header><a class="brand" href="index.html"><img src="img/mascot.png" alt="">Paddy</a><nav><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="connect-printer.html">Connect your printer</a><a href="server.html">Set up the server</a><a href="clients.html">Set up a screen</a><a href="web-app.html">Web app</a><a href="tab5-guide.html">Tab5</a><a href="tab5-install.html">Tab5 installer</a><a href="printing.html">Print</a><a href="library-and-timelapse.html">Library and timelapse</a><a href="using-paddy.html">Using Paddy</a><a href="alerts.html">Alerts</a><a href="remote-access.html">Away from home</a><a href="security.html">Security</a><a href="api.html">API</a><a href="printers.html" aria-current=page>Printers</a><a href="troubleshooting.html">Troubleshooting</a><a href="faq.html">FAQ</a><a href="develop.html">Develop</a></nav></header>
 <main><h1>Printers</h1>
-<p class="lead">Paddy was built and is being tested on the P1S first. Other Bambu Lab models are in its table, but they have not been tested.</p>
-<table><tr><th>Printer</th><th>Status</th><th>Camera</th><th>Notes</th></tr>
-<tr><td>P1S</td><td>First target</td><td>Yes</td><td>One light. No chamber sensor or door sensor.</td></tr>
-<tr><td>P1P</td><td>Untested</td><td>Yes</td><td></td></tr>
-<tr><td>A1, A1 mini</td><td>Untested</td><td>Yes</td><td></td></tr>
-<tr><td>X1 Carbon, X1E</td><td>Untested</td><td>Not yet</td><td>Uses a different camera method. Chamber and door shown.</td></tr>
-<tr><td>H2D</td><td>Untested</td><td>Not yet</td><td>Two nozzles are not shown yet.</td></tr>
+<p class="lead">Paddy was built on a Bambu Lab P1S and is tested on one. Other Bambu Lab models are in its table, but we haven't tried them.</p>
+<table><tr><th>Printer</th><th><code>PADDY_MODEL</code></th><th>Status</th><th>Camera</th><th>Chamber sensor and door sensor</th></tr>
+<tr><td>P1S</td><td><code>P1S</code></td><td>Tested</td><td>Yes</td><td>No, no. One light.</td></tr>
+<tr><td>P1P</td><td><code>P1P</code></td><td>Untested</td><td>Yes</td><td>No, no.</td></tr>
+<tr><td>A1</td><td><code>A1</code></td><td>Untested</td><td>Yes</td><td>No, no.</td></tr>
+<tr><td>A1 mini</td><td><code>A1M</code></td><td>Untested</td><td>Yes</td><td>No, no.</td></tr>
+<tr><td>X1 Carbon</td><td><code>X1C</code></td><td>Untested</td><td>Not yet</td><td>Yes, yes.</td></tr>
+<tr><td>X1E</td><td><code>X1E</code></td><td>Untested</td><td>Not yet</td><td>Yes, yes.</td></tr>
+<tr><td>H2D</td><td><code>H2D</code></td><td>Untested</td><td>Not yet</td><td>Yes, yes. Two lights. Two nozzles aren't shown yet.</td></tr>
 </table>
-<p>Set your model with <code>PADDY_MODEL</code>. Does your printer work? Tell us in an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a>, so it can move out of Untested.</p></main>
-<footer>Paddy for Bambu Lab printers. Unofficial. Not affiliated with or endorsed by Bambu Lab. MIT license.</footer>
+<h2>What the columns mean</h2>
+<ul>
+<li><b>Tested</b> means the author runs it on this model. <b>Untested</b> means the model is in Paddy's table, with what we know of it from the code, but nobody has run Paddy on it. It may work, partly work or not connect.</li>
+<li><b>Camera: Yes</b> means Paddy can show the camera. The X1 and H2 cameras use a different method that Paddy doesn't support yet, so those screens say the camera isn't available.</li>
+<li>The screens hide what a model doesn't have. A P1S has no chamber sensor or door sensor, so Paddy doesn't show a chamber temperature or a door chip for it.</li>
+</ul>
+<p>Other makers' printers, and Bambu Lab models not listed here, are not supported.</p>
+<h2>Set your model</h2>
+<p>Set <code>PADDY_MODEL</code> (or <code>--model</code>) to the value in the table. The default is <code>P1S</code>. Files sliced for a different model are flagged by the <a href="library-and-timelapse.html#check">start check</a>.</p>
+<h2>Tell us it works</h2>
+<p>Does your printer work? Open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a> with the model, the firmware version and what you saw, so we can move it out of Untested. Please leave out your access code.</p>
+<div class="next"><h2>Still need help?</h2>
+<p>Open an <a href="https://github.com/JesseWebDotCom/paddy/issues">issue</a> with your model and firmware version.</p></div></main>
+<footer>Paddy for Bambu Lab printers. Unofficial. Not endorsed by Bambu Lab. MIT license.</footer>
 </body></html>

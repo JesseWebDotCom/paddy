@@ -20,7 +20,7 @@ You need Go. For the Tab5 tests you also need a C compiler and Node.
 make test
 ```
 
-That runs the Go tests, the web and Tab5 parity check, and the Tab5 unit tests. It must pass before any change is merged. To look at the Tab5 screens without a device, see the Tab5 guide in `docs/`.
+That runs the Go tests, the web and Tab5 parity check, the Tab5 unit tests and the docs check. It must pass before any change is merged. To look at the Tab5 screens without a device, see the Develop page in `docs/`.
 
 ## Writing style
 
