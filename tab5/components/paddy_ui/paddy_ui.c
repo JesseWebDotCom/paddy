@@ -150,7 +150,7 @@ static struct {
     paddy_idle_t idle;
     struct { int state, pct; char text[96]; } ota; /* the Tab5's own software update (Printer & server screen) */
     paddy_mode_t last_mode;
-    char objs_job[64]; /* the print whose skippable objects were asked for */
+    char objs_job[96]; /* the print whose skippable objects were asked for */
     uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
     lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
     lv_obj_t *saver_clock, *saver_ap, *saver_line, *saver_bar, *saver_fill, *clean_count, *saver_blk, *saver_hint;
