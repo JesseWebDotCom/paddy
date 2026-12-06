@@ -4,6 +4,7 @@
 #include "paddy_help.h"
 #include "paddy_guide_ui.h"
 #include "paddy_mascot.h"
+#include "paddy_motion.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -189,6 +190,13 @@ static struct {
     uint32_t clean_until;           /* lv_tick_get() value when cleaning mode ends, 0 when off */
     bool saver_waking;
     bool saver_on;
+    /* Wake when someone is near */
+    int pres_mode;            /* PADDY_PMODE_*: what the front camera was last told */
+    int pres_state;           /* PADDY_PSTATE_*: whether the camera works (0 until the camera code says otherwise) */
+    bool saver_pdim;          /* the saver is dim because small motion lifted a screen that was off (15 percent) */
+    bool have_motion;         /* motion was seen since this saver began */
+    uint32_t motion_at;       /* lv_tick_get() of the newest small or strong motion */
+    int motion_bar, motion_tick; /* the Test screen's live bar, 0..100, and where the small threshold sits on it */
     lv_obj_t *to_l, *to_fill, *to_txt; /* the timeout indicator: a thin shrinking bar and "Closes in 20 s" */
     paddy_dlg_t dlg_kind;          /* which timed dialog the indicator is for */
     uint32_t dlg_since;            /* lv_tick_get() when that dialog opened */
@@ -2970,6 +2978,11 @@ static void saver_hop(void) {
     lv_anim_start(&out);
 }
 
+/* The saver's backlight: the Saver brightness setting, or 15 percent when small motion lifted a screen that was off. */
+static int saver_dim_pct(void) { return G.saver_pdim ? PADDY_PRESENCE_DIM_PCT : paddy_dim_pct(G.pf.dim); }
+
+static void presence_sync(void);
+
 static void saver_set_stage(int stage) {
     G.saver_stage = stage;
     G.idle.stage = (paddy_screen_t)stage;
@@ -2978,12 +2991,14 @@ static void saver_set_stage(int stage) {
         if (G.cb.backlight) G.cb.backlight(0, G.cb.user);
     } else if (stage == PADDY_SCREEN_DIM) {
         lv_obj_remove_flag(G.saver_blk, LV_OBJ_FLAG_HIDDEN);
-        if (G.cb.backlight) G.cb.backlight(paddy_dim_pct(G.pf.dim), G.cb.user);
+        if (G.cb.backlight) G.cb.backlight(saver_dim_pct(), G.cb.user);
     }
 }
 
 static void saver_show(void) {
     G.idle.saver = true;
+    G.have_motion = false; /* motion from before this saver says nothing about who is near now */
+    G.saver_pdim = false;
     G.saver_hop = 0; /* every saver starts at the same first spot and then roams */
     G.saver_hop_at = lv_tick_get() + paddy_saver_hop_ms(0);
     lv_anim_delete(G.saver_blk, fade_exec);
@@ -2995,6 +3010,7 @@ static void saver_show(void) {
     lv_obj_move_foreground(G.saver_l);
     saver_set_stage(PADDY_SCREEN_DIM);
     sync_camera(); /* nobody is watching the picture: stop the stream */
+    presence_sync(); /* the front camera may start looking for someone */
 }
 
 static void saver_hide(void) {
@@ -3002,11 +3018,13 @@ static void saver_hide(void) {
     G.idle.stage = PADDY_SCREEN_FULL;
     G.saver_stage = PADDY_SCREEN_FULL;
     G.saver_waking = false;
+    G.saver_pdim = false;
     lv_anim_delete(G.saver_blk, fade_exec);
     lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(G.root, LV_OBJ_FLAG_HIDDEN);
     if (G.cb.backlight) G.cb.backlight(100, G.cb.user);
     sync_camera();
+    presence_sync(); /* the screen is on: the front camera stops */
 }
 
 /* The first touch wakes the screen and is used up by it: the saver layer takes the press, so no button under it
@@ -3049,6 +3067,37 @@ static void saver_init(void) {
 static bool saver_keep_dim(void) {
     paddy_mode_t m = G.v.mode;
     return busy() || G.st.alert_count > 0 || m == PADDY_MODE_FAILED || m == PADDY_MODE_RUNOUT || m == PADDY_MODE_LOWFIL;
+}
+
+/* Wake when someone is near: the front camera runs only while the idle screen is up (and the setting is on), and stops the moment
+ * the screen wakes. A person on the Test screen also runs it, while the screen is on. */
+static void presence_sync(void) {
+    int mode = PADDY_PMODE_OFF;
+    if (G.pres_state == PADDY_PSTATE_READY && !G.setup && !ota_busy()) {
+        if (G.idle.saver && G.pf.presence) mode = PADDY_PMODE_WATCH;
+    }
+    if (mode != G.pres_mode) {
+        G.pres_mode = mode;
+        if (G.cb.presence) G.cb.presence(mode, G.cb.user);
+    }
+}
+
+/* While the saver is up: the stage the touch timers give, except that a screen that would be off stays dim (15 percent) for as long as
+ * there has been motion within the hold time. Strong motion wakes the screen in paddy_ui_motion, not here. */
+static void saver_follow(void) {
+    int stage = (int)paddy_idle_stage(G.pf.idle_min, G.pf.off_min, lv_display_get_inactive_time(NULL), false, saver_keep_dim());
+    if (stage == PADDY_SCREEN_FULL) stage = PADDY_SCREEN_DIM; /* only a touch ends the saver */
+    bool pdim = false;
+    if (G.pf.presence && G.pres_mode == PADDY_PMODE_WATCH) {
+        uint32_t age = G.have_motion ? (uint32_t)(lv_tick_get() - G.motion_at) : UINT32_MAX;
+        int ps = paddy_presence_stage(stage, age, G.pf.idle_min);
+        pdim = ps != stage;
+        stage = ps;
+    }
+    if (stage != G.saver_stage || pdim != G.saver_pdim) {
+        G.saver_pdim = pdim;
+        saver_set_stage(stage);
+    }
 }
 
 static void alert_action(int v, int k);
@@ -3177,12 +3226,12 @@ static void tick_cb(lv_timer_t *t) {
     opt_tick();
     feat_tick();
     timeout_tick();
+    presence_sync();
     bool blocked = paddy_saver_blocked(G.screen == S_CAMERA, busy()); /* a dialog, a done card or offline never hold the saver off */
     int stage = (int)paddy_idle_stage(G.pf.idle_min, G.pf.off_min, lv_display_get_inactive_time(NULL), blocked && !G.idle.saver, saver_keep_dim());
     if (G.idle.saver) {
-        if (stage == PADDY_SCREEN_FULL) stage = PADDY_SCREEN_DIM; /* only a touch ends the saver */
-        if (stage != G.saver_stage) saver_set_stage(stage);
-        if (stage == PADDY_SCREEN_DIM) {
+        saver_follow();
+        if (G.saver_stage == PADDY_SCREEN_DIM) {
             saver_refresh();
             if ((int32_t)(lv_tick_get() - G.saver_hop_at) >= 0) saver_hop();
         }
@@ -3200,6 +3249,31 @@ static void saver_wake_for_event(void) {
     paddy_idle_touch(&G.idle);
     saver_hide();
     lv_display_trigger_activity(NULL); /* the idle time starts again from now */
+}
+
+/* The front camera judged a picture (see presence.c). Strong motion wakes a screen that is dim or off, as a touch would; small motion
+ * lifts a screen that is off to a dim glow and keeps a dim one from going off. Called with the screen lock held. */
+void paddy_ui_motion(int cls, int bar, int tick) {
+    G.motion_bar = bar;
+    G.motion_tick = tick;
+    if (cls != PADDY_MOTION_NONE) {
+        G.motion_at = lv_tick_get();
+        G.have_motion = true;
+    }
+    if (!G.idle.saver || G.pres_mode != PADDY_PMODE_WATCH || !G.pf.presence) return;
+    switch (paddy_presence_act(cls, G.saver_stage)) {
+    case PADDY_PRES_WAKE: saver_wake_for_event(); break;
+    case PADDY_PRES_GLOW: saver_follow(); break;
+    default: break;
+    }
+}
+
+/* Whether the front camera works. Unavailable hides the setting; restart means turning it on takes effect after a restart. */
+void paddy_ui_set_presence_state(int state) {
+    if (state == G.pres_state) return;
+    G.pres_state = state;
+    presence_sync();
+    if (G.root) render(true);
 }
 
 int paddy_ui_dialog(void) { return (int)dialog_now(); }
@@ -3856,7 +3930,7 @@ static void act(int a, int v, int k) {
     case A_DIM:
         G.pf.dim = paddy_dim_clamp(v);
         if (G.cb.save_pref) G.cb.save_pref("dim", G.pf.dim, G.cb.user);
-        if (G.idle.saver && G.saver_stage == PADDY_SCREEN_DIM && G.cb.backlight) G.cb.backlight(paddy_dim_pct(G.pf.dim), G.cb.user);
+        if (G.idle.saver && G.saver_stage == PADDY_SCREEN_DIM && G.cb.backlight) G.cb.backlight(saver_dim_pct(), G.cb.user);
         break;
     case A_IDLE:
         G.pf.idle_min = paddy_idle_clamp(v);
@@ -4073,6 +4147,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     G.pf.idle_min = paddy_idle_clamp(G.pf.idle_min);
     G.pf.off_min = paddy_off_clamp(G.pf.off_min);
     G.pf.dim = paddy_dim_clamp(G.pf.dim);
+    G.pf.pres_level = paddy_motion_level_clamp(G.pf.pres_level);
     if (G.pf.quiet_from < 0 || G.pf.quiet_from > 23) G.pf.quiet_from = 22;
     if (G.pf.quiet_to < 0 || G.pf.quiet_to > 23) G.pf.quiet_to = 7;
     paddy_cool_init(&G.cool);

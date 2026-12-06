@@ -27,6 +27,7 @@ typedef struct {
     void (*fetch)(int what, void *user);              /* GET: a PADDY_NET_HISTORY, _AUDIT or _PEOPLE; the answer comes to paddy_ui_on_http */
     void (*post)(int what, const char *body, void *user); /* POST: a PADDY_NET_MAINT, _SUBSCRIBE, _CREATE, _METHOD or _DISMISS */
     void (*backlight)(int percent, void *user);       /* the idle screen dims it (PADDY_IDLE_DIM_PCT) and wakes it (100) */
+    void (*presence)(int mode, void *user);           /* the front camera may run (PADDY_PMODE_WATCH, TEST) or must stop (OFF); see "Wake when someone is near" */
     void *user;
 } paddy_ui_cbs_t;
 
@@ -59,7 +60,19 @@ typedef struct {
     int help;                 /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
     bool cam_home;            /* "Show camera on home": default off on the Tab5; the front page shows the plate picture instead */
     int tips, tipn;           /* tips: bit i set once tip i is retired; tipn: two bits per tip, how many times it was shown */
+    bool presence;            /* "Wake when someone is near": off by default. The server's setting is the source, this is the Tab5's copy */
+    int pres_level;           /* its sensitivity: 1 Low, 2 Medium, 3 High; 0 means Medium */
 } paddy_ui_prefs_t;
+
+/* "Wake when someone is near". The screens tell the camera code (cbs.presence) what it may do: OFF stops it, WATCH runs it while the
+ * idle screen is up, TEST runs it while the Test screen is open (the live motion bar). The camera code answers with
+ * paddy_ui_motion, and says whether the camera works (paddy_ui_set_presence_state). */
+enum { PADDY_PMODE_OFF = 0, PADDY_PMODE_WATCH = 1, PADDY_PMODE_TEST = 2 };
+enum { PADDY_PSTATE_READY = 0, PADDY_PSTATE_RESTART = 1, PADDY_PSTATE_UNAVAILABLE = 2 }; /* RESTART: turn on takes effect after a restart; UNAVAILABLE: no usable camera, the setting is hidden */
+/* A motion verdict (paddy_motion_class_t: 0 none, 1 small, 2 strong) for the frame just judged. bar and tick draw the Test screen's
+ * motion bar (0..100). Call it with the screen lock held. */
+void paddy_ui_motion(int cls, int bar, int tick);
+void paddy_ui_set_presence_state(int state);
 
 /* What the pairing screen asks the network task to do. */
 enum {

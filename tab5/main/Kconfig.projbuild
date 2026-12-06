@@ -40,4 +40,20 @@ menu "Paddy"
         help
             For testing the rollback. Leave off.
 
+    config PADDY_PRESENCE_MIN_FREE_KB
+        int "Wake when someone is near: internal memory (KB) that must be free before the front camera starts"
+        default 96
+        range 16 400
+        help
+            A guess, to be tuned on a real Tab5 (see main/presence.c). Internal memory is the scarce part (tab5/LESSONS.md). Below this
+            the camera is not started; turning the setting on while the app runs then asks for a restart.
+
+    config PADDY_PRESENCE_MAX_USE_KB
+        int "Wake when someone is near: most internal memory (KB) the camera driver may keep"
+        default 64
+        range 8 400
+        help
+            A guess, to be tuned on a real Tab5. If starting the camera takes more than this, it is shut down again and the setting
+            is hidden, so Wi-Fi and the screens keep what they need.
+
 endmenu

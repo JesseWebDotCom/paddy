@@ -29,6 +29,8 @@ typedef struct {
     int dim;         /* screen saver brightness: 1 Low, 2 Medium, 3 High */
     int help;        /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
     int tips, tipn;  /* guidance tips: retired bits, and how often each was shown (two bits each) */
+    int presence;    /* "Wake when someone is near": 0 off (default), 1 on. The server's setting is the source; this is the copy the Tab5 keeps */
+    int pres_level;  /* its sensitivity: 1 Low, 2 Medium (default), 3 High */
 } paddy_cfg_t;
 
 void cfg_load(paddy_cfg_t *c);
@@ -78,6 +80,17 @@ void camera_start(void);
 void camera_fetch_still(const char *name);
 void camera_fetch_thumb(const char *body); /* "slot\nplate\nname": the plate picture of a library file, into that slot */
 void camera_set_want(bool want);
+
+/* presence.c: the front camera as a motion sensor for "Wake when someone is near" (see the top of presence.c). Everything stays on
+ * the device: no picture is stored or sent. presence_boot runs in app_main before the display and starts the camera only when the
+ * setting is on; presence_start makes the task once the screens exist; the screens call presence_mode (PADDY_PMODE_*) to say when
+ * the camera may run and presence_configure when the setting or its sensitivity changes. */
+enum { PRESENCE_UNTRIED, PRESENCE_READY, PRESENCE_NEEDS_RESTART, PRESENCE_UNAVAILABLE };
+void presence_boot(bool setting_on, int level);
+void presence_start(void);
+void presence_configure(bool on, int level);
+void presence_mode(int mode);
+int presence_ui_state(void); /* a PADDY_PSTATE_* for paddy_ui_set_presence_state */
 
 /* pose.c: a mascot pose picture from the server (GET /api/mascot/<state>), kept in PSRAM; the answer goes to paddy_ui_set_pose. */
 void pose_fetch(const char *state);

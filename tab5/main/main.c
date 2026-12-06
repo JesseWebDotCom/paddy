@@ -8,6 +8,7 @@
 #include "lvgl.h"
 #include "nvs_flash.h"
 #include "paddy_app.h"
+#include "paddy_motion.h"
 #include "paddy_ui.h"
 
 static const char *TAG = "paddy";
@@ -26,6 +27,7 @@ void cfg_load(paddy_cfg_t *c) {
     c->volume = 2;
     c->off_min = 30;
     c->dim = 2;
+    c->pres_level = 2;
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) {
         size_t n;
@@ -49,6 +51,8 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "volume", &v) == ESP_OK) c->volume = paddy_volume_clamp(v);
         if (nvs_get_i32(h, "saver_off", &v) == ESP_OK) c->off_min = paddy_off_clamp(v);
         if (nvs_get_i32(h, "dim", &v) == ESP_OK) c->dim = paddy_dim_clamp(v);
+        if (nvs_get_i32(h, "presence", &v) == ESP_OK) c->presence = v != 0;
+        if (nvs_get_i32(h, "pres_lvl", &v) == ESP_OK) c->pres_level = paddy_motion_level_clamp(v);
         if (nvs_get_i32(h, "help", &v) == ESP_OK && v >= 0 && v <= 100) c->help = v;
         if (nvs_get_i32(h, "tips", &v) == ESP_OK) c->tips = v;
         if (nvs_get_i32(h, "tipn", &v) == ESP_OK) c->tipn = v;
@@ -92,6 +96,8 @@ static void ui_pref(const char *k, int v, void *u) {
     else if (!strcmp(k, "quiet_from")) cfg.quiet_from = v;
     else if (!strcmp(k, "quiet_to")) cfg.quiet_to = v;
     else if (!strcmp(k, "tz")) cfg.tz_min = v;
+    else if (!strcmp(k, "presence")) { cfg.presence = v != 0; presence_configure(cfg.presence != 0, cfg.pres_level); }
+    else if (!strcmp(k, "pres_lvl")) { cfg.pres_level = paddy_motion_level_clamp(v); presence_configure(cfg.presence != 0, cfg.pres_level); }
     if (!strncmp(k, "quiet", 5) || !strcmp(k, "tz")) sound_set_quiet(cfg.quiet_on != 0, cfg.quiet_from, cfg.quiet_to, cfg.tz_min);
     cfg_save_int(k, v);
 }
@@ -111,6 +117,7 @@ static void ui_post(int what, const char *body, void *u) {
     else net_post(what, body);
 }
 static void ui_backlight(int pct, void *u) { (void)u; bsp_display_brightness_set(pct); } /* the idle screen dims it, a touch restores it */
+static void ui_presence(int mode, void *u) { (void)u; presence_mode(mode); } /* the idle screen says when the front camera may look for someone */
 
 void app_main(void) {
     esp_err_t e = nvs_flash_init();
@@ -122,6 +129,7 @@ void app_main(void) {
     cfg_load(&cfg);
     camera_prepare(); /* before the display: it needs internal DMA memory */
     mirror_prepare(); /* the JPEG encoder for the screen picture, built before Wi-Fi, the camera and the screens use up the internal heap */
+    presence_boot(cfg.presence != 0, cfg.pres_level); /* the front camera, only when "Wake when someone is near" is on; after the two JPEG users above, before the display (LESSONS.md) */
 
     /* LVGL's draw and rotation buffers go in PSRAM. The board package's default puts them in internal DMA memory,
      * which the JPEG decoder and Wi-Fi also need; with all three there was not enough ("Not enough memory for LVGL
@@ -142,16 +150,22 @@ void app_main(void) {
     bsp_display_backlight_on();
 
     paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
-                         ui_fetch, ui_post, ui_backlight, NULL};
-    paddy_ui_prefs_t pf = {cfg.theme, cfg.anim != 0, cfg.tint != 0, cfg.sound, cfg.units, cfg.clock24 != 0, cfg.quiet_on != 0,
-                           cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min, cfg.volume, cfg.off_min, cfg.dim};
+                         ui_fetch, ui_post, ui_backlight, ui_presence, NULL};
+    /* by field name: a positional list with fields missing is an error with the compiler that ESP-IDF 6.1 ships (-Wmissing-field-initializers) */
+    paddy_ui_prefs_t pf = {.theme = cfg.theme, .anim = cfg.anim != 0, .tint = cfg.tint != 0, .sound = cfg.sound, .units = cfg.units,
+                           .clock24 = cfg.clock24 != 0, .quiet_on = cfg.quiet_on != 0, .quiet_from = cfg.quiet_from, .quiet_to = cfg.quiet_to,
+                           .idle_min = cfg.idle_min, .tz_min = cfg.tz_min, .volume = cfg.volume, .off_min = cfg.off_min, .dim = cfg.dim};
     pf.cam_home = cfg.cam_home != 0;
     pf.help = cfg.help;
     pf.tips = cfg.tips;
     pf.tipn = cfg.tipn;
+    pf.presence = cfg.presence != 0;
+    pf.pres_level = cfg.pres_level;
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
+    paddy_ui_set_presence_state(presence_ui_state()); /* hides the setting when the camera did not start */
     bsp_display_unlock();
+    presence_start(); /* the task; it stays idle until the setting is on and the idle screen is up */
 
     sound_start(cfg.sound);
     sound_set_volume(cfg.volume);

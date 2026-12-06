@@ -7,6 +7,7 @@
 
 #include "lvgl.h"
 #include "paddy_core.h"
+#include "paddy_motion.h"
 #include "paddy_ui.h"
 #include "paddy_help.h"
 
@@ -308,6 +309,9 @@ static void post(int what, const char *b, void *u) {
 }
 static int last_backlight = 100;
 static void backlight(int pct, void *u) { (void)u; last_backlight = pct; printf("  backlight %d%%\n", pct); }
+/* what the screens asked the front camera to do (Wake when someone is near) */
+static int pres_mode_last = -1;
+static void presence_cb(int mode, void *u) { (void)u; pres_mode_last = mode; printf("  front camera mode %d\n", mode); }
 
 static const char *PRINTING =
     "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"printing\",\"job\":\"Benchy hull\",\"percent\":42,"
@@ -982,7 +986,7 @@ int main(int argc, char **argv) {
     lv_indev_set_type(ptr, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(ptr, ptr_read);
     lv_indev_set_display(ptr, d);
-    paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, fetch, post, backlight, NULL};
+    paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, fetch, post, backlight, presence_cb, NULL};
     paddy_ui_prefs_t pf = {0, true, true, 1};
     pf.help = (argc > 2 && !strcmp(argv[2], "help")) ? 0 : 100; /* the welcome offer only shows in the help run */
     paddy_ui_init(&cb, &pf);
@@ -2104,6 +2108,80 @@ int main(int argc, char **argv) {
         shot("home-failed");
         EXPECT(tap_label("Clear plate"));
         EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
+    }
+
+    /* ===== Wake when someone is near: the camera looks only while the idle screen is up; small motion dims, strong motion wakes ===== */
+    {
+        const char *idle = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        paddy_ui_prefs_t pp = {.theme = 0, .anim = false, .tint = true, .sound = 1, .idle_min = 2, .volume = 2, .off_min = 10, .dim = 2, .help = 100,
+                               .presence = true, .pres_level = 2};
+        paddy_ui_init(&cb, &pp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(idle);
+        paddy_ui_goto("home");
+        lv_display_trigger_activity(NULL);
+        pres_mode_last = -1;
+        printf("  --- the front camera runs only while the idle screen is up\n");
+        advance(60000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && pres_mode_last == -1); /* the screen is on: the camera was never asked to run */
+        advance(65000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && pres_mode_last == PADDY_PMODE_WATCH && last_backlight == 12);
+        paddy_ui_motion(PADDY_MOTION_NONE, 0, 20);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && last_backlight == 12); /* nothing moved: nothing changes */
+        advance(10 * 60000 + 5000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_OFF && last_backlight == 0 && pres_mode_last == PADDY_PMODE_WATCH); /* still looking while off */
+        printf("  --- small motion lifts the dark screen to a 15 percent glow, and it goes off again after the hold\n");
+        paddy_ui_motion(PADDY_MOTION_SMALL, 30, 20);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && last_backlight == PADDY_PRESENCE_DIM_PCT);
+        shot("saver-presence-glow");
+        advance(90000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && last_backlight == PADDY_PRESENCE_DIM_PCT); /* 1.5 minutes after the motion: still lit */
+        paddy_ui_motion(PADDY_MOTION_SMALL, 30, 20);
+        advance(100000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM); /* new motion restarted the hold */
+        advance(30000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_OFF && last_backlight == 0); /* two minutes without motion: off again */
+        printf("  --- strong motion wakes the screen to full and the camera stops\n");
+        paddy_ui_motion(PADDY_MOTION_STRONG, 100, 20);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100 && pres_mode_last == PADDY_PMODE_OFF);
+        paddy_ui_motion(PADDY_MOTION_STRONG, 100, 20);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL); /* a late verdict after the wake does nothing */
+        advance(125000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && pres_mode_last == PADDY_PMODE_WATCH); /* the idle time started again from the wake */
+        printf("  --- strong motion on a dim screen wakes it too; a touch still wakes it\n");
+        paddy_ui_motion(PADDY_MOTION_STRONG, 100, 20);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100);
+        advance(125000);
+        tap_down(1196, 52);
+        tap_up();
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && pres_mode_last == PADDY_PMODE_OFF);
+        printf("  --- with the setting off, or no camera, motion does nothing and the camera is never asked to run\n");
+        pp.presence = false;
+        paddy_ui_init(&cb, &pp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(idle);
+        paddy_ui_goto("home");
+        lv_display_trigger_activity(NULL);
+        pres_mode_last = -1;
+        advance(13 * 60000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_OFF && pres_mode_last == -1);
+        paddy_ui_motion(PADDY_MOTION_SMALL, 30, 20);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_OFF && last_backlight == 0);
+        paddy_ui_motion(PADDY_MOTION_STRONG, 100, 20);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_OFF);
+        pp.presence = true;
+        paddy_ui_init(&cb, &pp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(idle);
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE); /* the camera did not start */
+        paddy_ui_goto("home");
+        lv_display_trigger_activity(NULL);
+        pres_mode_last = -1;
+        advance(125000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && pres_mode_last == -1);
+        paddy_ui_motion(PADDY_MOTION_STRONG, 100, 20);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
+        paddy_ui_goto("awake");
     }
 
     /* ===== the features that were planned for the Tab5 ===== */

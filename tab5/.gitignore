@@ -11,3 +11,5 @@
 /tests/guide_check
 /tests/qr_check
 /sim/poses/
+/tests/test_motion
+/tests/test_motion.dSYM/

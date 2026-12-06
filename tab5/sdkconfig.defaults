@@ -52,3 +52,7 @@ CONFIG_ESP_HOSTED_HOST_SDIO_CLK_KHZ=20000
 CONFIG_ESP_HOSTED_HOST_RPC_TIMEOUT_MS=15000
 CONFIG_EH_HOST_PORT_DMA_PREFER_SPIRAM=y
 CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+
+# Wake when someone is near (main/presence.c): the front camera's sensor driver. The BSP lists SC202CS for the Tab5 (M5Stack calls the
+# sensor SC2356). An existing sdkconfig keeps old values over these defaults, so set it there too (idf.py menuconfig, or add the line).
+CONFIG_CAMERA_SC202CS=y
