@@ -7,3 +7,6 @@ idf_component_register(
                   espressif__m5stack_tab5 espressif__mdns espressif__esp_hosted espressif__esp_wifi_remote
                   espressif__esp_codec_dev lvgl__lvgl
 )
+
+# Save the crash address, task and stack words in RTC memory before ESP-IDF prints the panic (main/boot.c).
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")

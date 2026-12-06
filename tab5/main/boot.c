@@ -18,6 +18,10 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_private/panic_internal.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "riscv/rvruntime-frames.h"
 #include "nvs.h"
 #include "paddy_app.h"
 
@@ -27,6 +31,40 @@ static const char *TAG = "boot";
 #define KEEP 5
 
 static RTC_NOINIT_ATTR struct { uint32_t magic, uptime_s, stage; } s_rtc;
+
+/* The crash itself, written by the panic hook below into RTC memory (survives the panic restart) and sent in the next boot report. */
+#define BT_MAX 14
+static RTC_NOINIT_ATTR struct {
+    uint32_t magic, pc, ra, sp, cause, tval, nbt, bt[BT_MAX];
+    char task[16];
+} s_pan;
+#define PAN_MAGIC 0x50414e31u
+
+/* Linked in with -Wl,--wrap=esp_panic_handler (main/CMakeLists.txt): runs first on every panic, then hands over to ESP-IDF. */
+extern void __real_esp_panic_handler(panic_info_t *info);
+void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info) {
+    const RvExcFrame *f = (const RvExcFrame *)info->frame;
+    s_pan.magic = 0;
+    s_pan.pc = (uint32_t)(uintptr_t)info->addr;
+    if (f) {
+        s_pan.ra = (uint32_t)f->ra;
+        s_pan.sp = (uint32_t)f->sp;
+        s_pan.cause = (uint32_t)f->mcause;
+        s_pan.tval = (uint32_t)f->mtval;
+        s_pan.nbt = 0;
+        const uint32_t *w = (const uint32_t *)(uintptr_t)(f->sp & ~3u);
+        /* No frame pointers in this build, so list the words on the stack that look like code addresses; addr2line sorts them out. */
+        for (int i = 0; i < 400 && s_pan.nbt < BT_MAX; i++) {
+            uint32_t v = w[i];
+            if (v >= 0x40000000u && v < 0x4ff00000u && (v & 1) == 0) s_pan.bt[s_pan.nbt++] = v;
+        }
+    }
+    const char *tn = pcTaskGetName(NULL);
+    for (int i = 0; i < 15; i++) s_pan.task[i] = (tn && tn[i] >= 0x20 && tn[i] < 0x7f && tn[i] != '"' && tn[i] != '\\') ? tn[i] : 0;
+    s_pan.task[15] = 0;
+    s_pan.magic = PAN_MAGIC;
+    __real_esp_panic_handler(info);
+}
 
 typedef struct {
     uint32_t n;                     /* boots counted since the first flash */
@@ -38,7 +76,9 @@ static const char *const LABEL[] = {"Power on", "Update", "Restart", "Crash", "W
 
 static hist_t s_h;
 static int s_reset, s_prev_up, s_prev_stage;
-static bool s_expected, s_sent;
+static bool s_expected, s_sent, s_panic;
+static uint32_t s_p_pc, s_p_ra, s_p_sp, s_p_cause, s_p_tval, s_p_nbt, s_p_bt[BT_MAX];
+static char s_p_task[16];
 static int s_tries;
 
 static const char *reset_name(int r) {
@@ -90,6 +130,15 @@ void boot_early(void) {
     s_prev_up = rtc_ok ? (int)s_rtc.uptime_s : -1;
     s_prev_stage = rtc_ok ? (int)s_rtc.stage : 0;
     s_expected = rtc_ok && s_reset == ESP_RST_SW && s_prev_stage == 4;
+    s_panic = s_pan.magic == PAN_MAGIC && (s_reset == ESP_RST_PANIC || s_reset == ESP_RST_INT_WDT || s_reset == ESP_RST_TASK_WDT);
+    if (s_panic) {
+        s_p_pc = s_pan.pc; s_p_ra = s_pan.ra; s_p_sp = s_pan.sp; s_p_cause = s_pan.cause; s_p_tval = s_pan.tval;
+        s_p_nbt = s_pan.nbt > BT_MAX ? BT_MAX : s_pan.nbt;
+        memcpy(s_p_bt, s_pan.bt, sizeof s_p_bt);
+        memcpy(s_p_task, s_pan.task, sizeof s_p_task);
+        s_p_task[15] = 0;
+    }
+    s_pan.magic = 0;
     s_rtc.magic = MAGIC;
     s_rtc.uptime_s = 0;
     s_rtc.stage = 0;
@@ -152,7 +201,7 @@ static void post_report(void) {
     char inv[40] = "";
     esp_app_desc_t d;
     if (bad && esp_ota_get_partition_description(bad, &d) == ESP_OK) snprintf(inv, sizeof inv, "%s", d.version);
-    char body[560];
+    char body[900];
     int n = snprintf(body, sizeof body,
                      "{\"version\":\"%s\",\"reset\":\"%s\",\"reset_code\":%d,\"expected\":%s,\"stage\":\"%s\",\"slot\":\"%s\","
                      "\"ota_state\":\"%s\",\"rolled_back_from\":\"%s\",\"free_internal\":%u,\"free_psram\":%u,"
@@ -161,6 +210,16 @@ static void post_report(void) {
                      stage_name(s_prev_stage), run ? run->label : "?", sn, inv,
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
                      s_prev_up, (unsigned)s_h.n, (int)(esp_timer_get_time() / 1000000));
+    if (s_panic && n > 1 && n < (int)sizeof body - 300) {
+        n--; /* drop the closing brace and add the crash */
+        n += snprintf(body + n, sizeof body - (size_t)n,
+                      ",\"panic_pc\":\"0x%08x\",\"panic_ra\":\"0x%08x\",\"panic_sp\":\"0x%08x\",\"panic_cause\":%u,"
+                      "\"panic_tval\":\"0x%08x\",\"panic_task\":\"%s\",\"panic_bt\":\"",
+                      (unsigned)s_p_pc, (unsigned)s_p_ra, (unsigned)s_p_sp, (unsigned)s_p_cause, (unsigned)s_p_tval, s_p_task);
+        for (uint32_t i = 0; i < s_p_nbt && n < (int)sizeof body - 24; i++)
+            n += snprintf(body + n, sizeof body - (size_t)n, "%s0x%08x", i ? " " : "", (unsigned)s_p_bt[i]);
+        n += snprintf(body + n, sizeof body - (size_t)n, "\"}");
+    }
     if (n > 0 && n < (int)sizeof body) {
         esp_http_client_set_post_field(c, body, n);
         if (esp_http_client_perform(c) == ESP_OK && esp_http_client_get_status_code(c) == 204) s_sent = true;

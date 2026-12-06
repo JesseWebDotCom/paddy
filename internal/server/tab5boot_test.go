@@ -45,3 +45,20 @@ func TestTab5BootReport(t *testing.T) {
 		t.Fatalf("history not capped: %d", len(s.tab5Boot_.list))
 	}
 }
+
+func TestTab5BootKeepsPanicFields(t *testing.T) {
+	s := &Server{FirmwareDir: t.TempDir() + "/firmware"}
+	mux := http.NewServeMux()
+	s.tab5BootRoutes(mux, func(h http.Handler) http.Handler { return h })
+	body := `{"version":"x","reset":"panic","panic_pc":"0x40012345","panic_task":"mirror","panic_bt":"0x40001000 0x40002000"}`
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/tab5/boot", strings.NewReader(body)))
+	if w.Code != 204 {
+		t.Fatalf("post: %d", w.Code)
+	}
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/api/tab5/boots", nil))
+	if !strings.Contains(w.Body.String(), "0x40012345") || !strings.Contains(w.Body.String(), "mirror") {
+		t.Fatalf("panic fields lost: %s", w.Body.String())
+	}
+}

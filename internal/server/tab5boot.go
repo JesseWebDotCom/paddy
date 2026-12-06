@@ -80,6 +80,10 @@ func (s *Server) tab5Boot(w http.ResponseWriter, r *http.Request) {
 	log.Printf("tab5 boot: version=%v reset=%v slot=%v ota=%v stage=%v expected=%v prev_up=%vs boots=%v int=%v psram=%v",
 		rec["version"], rec["reset"], rec["slot"], rec["ota_state"], rec["stage"], rec["expected"], rec["prev_uptime_s"],
 		rec["boots"], rec["free_internal"], rec["free_psram"])
+	if rec["panic_pc"] != nil {
+		log.Printf("tab5 panic: version=%v task=%v pc=%v ra=%v cause=%v tval=%v bt=%v", rec["version"], rec["panic_task"], rec["panic_pc"],
+			rec["panic_ra"], rec["panic_cause"], rec["panic_tval"], rec["panic_bt"])
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
