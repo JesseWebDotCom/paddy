@@ -78,6 +78,7 @@ typedef struct {
     bool has_utc;      /* the server sent its clock: server_now (unix seconds) and utc_offset (seconds east of UTC, DST included) */
     int64_t server_now;
     int utc_offset;
+    char zone[12];     /* the server's zone name, like EST */
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
     int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
 } paddy_state_t;
