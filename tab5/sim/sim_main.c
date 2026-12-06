@@ -2907,6 +2907,25 @@ int main(int argc, char **argv) {
         EXPECT(n_post == 0);
         paddy_ui_set_role(false);
         paddy_ui_goto("home");
+
+        printf("  --- the dark theme\n");
+        {
+            paddy_ui_prefs_t dk = {.theme = 0, .anim = false, .tint = true, .sound = 1, .volume = 2, .off_min = 30, .dim = 2, .help = 100, .tips = 0x7fffffff};
+            paddy_ui_init(&cb, &dk);
+            paddy_ui_set_link(PADDY_LINK_LIVE);
+            feed(PRINT_ON);
+            on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
+            paddy_ui_goto("home");
+            spin(30);
+            shot("tip-dark-home");
+            EXPECT(HAS("Door: crack open"));
+            overlap_rule("tip chip dark");
+            EXPECT(tap_label("Door: crack open"));
+            spin(30);
+            shot("tip-dark-sheet");
+            EXPECT(HAS("PLA tips"));
+            EXPECT(tap_label("Close"));
+        }
     }
     printf("sim checks: %d passed, %d failed\n", sim_pass, sim_fail);
     printf("touch targets: %d pressable things seen, %d smaller than %d px\n", touch_seen, touch_bad, MIN_TOUCH);
