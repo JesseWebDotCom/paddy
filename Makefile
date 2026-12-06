@@ -1,4 +1,4 @@
-.PHONY: build test demo dist icons release parity sim docs
+.PHONY: build test demo dist icons release parity sim docs preview preview-stop
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
@@ -31,3 +31,10 @@ parity:
 # Builds the documentation site into docs-site/out from docs/user and docs/dev (edit the Markdown, never the output), then checks it.
 docs:
 	bash scripts/build-site.sh && python3 scripts/docs-check.py
+
+# Shows README.md, every other Markdown file (as GitHub renders them) and the generated docs site in a browser. Read-only; prints the URLs.
+preview:
+	bash tools/preview.sh
+
+preview-stop:
+	bash tools/preview-stop.sh
