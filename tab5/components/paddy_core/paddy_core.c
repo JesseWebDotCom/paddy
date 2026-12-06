@@ -3025,10 +3025,8 @@ int paddy_tip_key_index(const char *key) {
     return -1;
 }
 
-void paddy_body_print_tips(char *out, size_t n, bool on) { snprintf(out, n, "{\"printTips\":%s}", on ? "true" : "false"); }
-
-void paddy_body_tips_hidden(char *out, size_t n, uint16_t mask) {
-    size_t o = (size_t)snprintf(out, n, "{\"tipsHidden\":[");
+void paddy_body_tips(char *out, size_t n, bool on, uint16_t mask) {
+    size_t o = (size_t)snprintf(out, n, "{\"printTips\":%s,\"tipsHidden\":[", on ? "true" : "false");
     bool first = true;
     for (size_t i = 0; i < sizeof TIP_MAT / sizeof TIP_MAT[0] && i < 16; i++) {
         if (!(mask & (1u << i)) || o + 24 >= n) continue;

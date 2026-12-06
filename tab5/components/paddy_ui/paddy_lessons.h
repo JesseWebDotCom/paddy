@@ -1455,6 +1455,12 @@ static const help_card_t HL_s_check[] = {
     {"The wrong nozzle", "A 0.6 nozzle file on a 0.4 nozzle is a blocker. Change the nozzle or slice again.", 106},
     {"Go on anyway", "The owner can tick the box and go on past a judgment-call blocker. Hard stops cannot be skipped.", 107},
 };
+static const help_card_t HL_s_tips[] = {
+    {"What the tips say", "Each material likes different things: door open or shut, a plate, a nozzle, dry or not. Paddy tells you.", 16},
+    {"Where you see them", "A card shows when you start a print. A small chip shows on the print screen: tap it for the details.", 51},
+    {"Hide one", "On the start card, tap Don't show again to hide it for one material. Print tips in the Menu brings it back.", 52},
+    {"Where the advice comes from", "It is a short version of Bambu Lab's own guides. Paddy is unofficial. If a guide and a tip differ, trust the guide.", 6},
+};
 
 static const help_lesson_t HELP_LESSONS[] = {
     {"meet", "Meet your printer", "What the parts are called", HL_meet, (int)(sizeof HL_meet / sizeof HL_meet[0])},
@@ -1514,6 +1520,7 @@ static const help_lesson_t HELP_LESSONS[] = {
     {"s-sites", "Model sites", "The list on the Find page", HL_s_sites, (int)(sizeof HL_s_sites / sizeof HL_s_sites[0])},
     {"s-sheet-fetch", "Paste a link", "Fetch a file into the library", HL_s_sheet_fetch, (int)(sizeof HL_s_sheet_fetch / sizeof HL_s_sheet_fetch[0])},
     {"s-check", "Will this work?", "Paddy checks the file", HL_s_check, (int)(sizeof HL_s_check / sizeof HL_s_check[0])},
+    {"s-tips", "Print tips", "Advice for the filament you print", HL_s_tips, (int)(sizeof HL_s_tips / sizeof HL_s_tips[0])},
 };
 #define HELP_LESSON_N ((int)(sizeof HELP_LESSONS / sizeof HELP_LESSONS[0]))
 
@@ -1576,6 +1583,8 @@ static const help_ctx_t HELP_CTX[] = {
     {"tlset", 33, 4},
     {"presence", 41, 0},
     {"prestest", 41, 2},
+    {"tips", 57, 0},
+    {"sheet:tip", 57, 1},
 };
 #define HELP_CTX_N ((int)(sizeof HELP_CTX / sizeof HELP_CTX[0]))
 

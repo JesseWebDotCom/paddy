@@ -535,7 +535,8 @@
       "s-find",
       "s-sites",
       "s-sheet-fetch",
-      "s-check"
+      "s-check",
+      "s-tips"
     ]
   }
 }

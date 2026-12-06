@@ -2589,6 +2589,325 @@ int main(int argc, char **argv) {
         EXPECT(n_post == 0);
         paddy_ui_set_role(false);
     }
+    /* ===== print tips: advice for the material, from help/materials.json ===== */
+    {
+        paddy_ui_prefs_t tp = {.theme = 1, .anim = false, .tint = false, .sound = 1, .volume = 2, .off_min = 30, .dim = 2, .help = 100, .tips = 0x7fffffff};
+        paddy_ui_init(&cb, &tp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        #define OPEN_LIB() do { paddy_ui_goto("library"); tap_label("=Library"); on_http(PADDY_API_LIBRARY, 200, TLIB); spin(10); } while (0)
+        static const char *TLIB =
+            "[{\"name\":\"Phone stand.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":9400,\"grams\":40,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":40}],\"hasGcode\":true}]},"
+            "{\"name\":\"Gear box.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":5000,\"grams\":30,\"filaments\":[{\"id\":1,\"type\":\"ABS\",\"color\":\"#222222\",\"usedG\":20},{\"id\":2,\"type\":\"PLA\",\"color\":\"#ff0000\",\"usedG\":10}],\"hasGcode\":true}]},"
+            "{\"name\":\"Mystery part.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":3000,\"grams\":10,\"filaments\":[{\"id\":1,\"type\":\"Generic\",\"color\":\"#888888\",\"usedG\":10}],\"hasGcode\":true}]}]";
+        const char *PRINT_ON = strdup(edit(PRINTING, "\"job\"", "\"printTips\":true,\"job\""));
+        const char *PRINT_OFF = strdup(edit(PRINTING, "\"job\"", "\"printTips\":false,\"job\""));
+        const char *PRINT_HID = strdup(edit(PRINTING, "\"job\"", "\"printTips\":true,\"tipsHidden\":[\"pla\"],\"job\""));
+        const char *PINFO_PLA = "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"source\":\"library\"}";
+        const char *PINFO_NONE = "{\"job\":\"Benchy hull\",\"filaments\":[],\"source\":\"none\"}";
+
+        printf("  --- the chip on the printing screen\n");
+        feed(PRINT_ON);
+        paddy_ui_goto("home");
+        on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
+        spin(20);
+        shot("tip-chip-about");
+        EXPECT(HAS("Door: crack open") && HAS("Red PLA") && HAS("Desk organizer")); /* the bed is at 60 C: PLA over 45 C wants the door cracked */
+        overlap_rule("tip chip with the about row");
+        layout_rule("tip chip with the about row", 14, 32);
+        apart_rule("tip chip and the facts", "Red PLA", "Door: crack open");
+        {   /* the chip sits inside the card, right of the facts, and the safety bar above it is the slim one */
+            lv_obj_t *ch = find_label(lv_screen_active(), "Door: crack open");
+            EXPECT(ch != NULL);
+            if (ch) {
+                lv_area_t a;
+                lv_obj_update_layout(ch);
+                lv_obj_get_coords(ch, &a);
+                EXPECT(a.x1 > 640 && a.x2 < 1280 - PADX && a.y1 > 444 && a.y2 < 604);
+            }
+        }
+        /* a cooler bed: the door can stay shut */
+        feed(edit(PRINT_ON, "\"bed\":{\"now\":60,\"target\":60}", "\"bed\":{\"now\":40,\"target\":40}"));
+        spin(20);
+        EXPECT(HAS("Door can stay shut") && !HAS("Door: crack open"));
+        feed(PRINT_ON);
+        /* the rich card (a title and a maker) and the slim one (facts only) and no facts at all */
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"source\":\"printer\"}");
+        spin(20);
+        shot("tip-chip-facts-only");
+        EXPECT(HAS("Door: crack open") && HAS("Red PLA"));
+        overlap_rule("tip chip with facts only");
+        on_http(PADDY_API_PRINTINFO, 200, PINFO_NONE); /* no file: the spool in use says PLA */
+        spin(20);
+        shot("tip-chip-alone");
+        EXPECT(HAS("Door: crack open") && !HAS("Red PLA"));
+        overlap_rule("tip chip alone");
+        layout_rule("tip chip alone", 12, 30);
+        /* four filaments with long names: the facts end in dots before they reach the chip */
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PETG-CF\",\"color\":\"#ff0000\",\"name\":\"Red\"},{\"type\":\"PLA Silk\",\"color\":\"#00ff00\",\"name\":\"Green\"},{\"type\":\"PLA Matte\",\"color\":\"#0000ff\",\"name\":\"Blue\"},{\"type\":\"TPU 95A\",\"color\":\"#ffff00\",\"name\":\"Yellow\"}],\"grams\":420.4,\"plate\":1,\"source\":\"library\"}");
+        spin(20);
+        shot("tip-chip-four-filaments");
+        EXPECT(HAS("Keep door closed, ventilate")); /* PETG-CF is the most demanding of the four */
+        overlap_rule("tip chip four filaments");
+        layout_rule("tip chip four filaments", 14, 32);
+        /* two materials: the harder one wins */
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"},{\"type\":\"ABS\",\"color\":\"#000000\",\"name\":\"Black\"}],\"source\":\"library\"}");
+        spin(20);
+        EXPECT(HAS("Keep door closed, ventilate") && !HAS("Door: crack open"));
+        /* an unknown material shows nothing, and the safety bar keeps its full size */
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[{\"type\":\"Generic\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"source\":\"library\"}");
+        spin(20);
+        EXPECT(!HAS("Door:") && !HAS("Door can") && !HAS("ventilate") && !HAS("fresh air") && !HAS(" tips") && HAS("Hot inside"));
+        shot("tip-unknown-material");
+        feed(edit(PRINT_ON, "\"type\":\"PLA\",\"color\":\"#ff8800\"", "\"type\":\"Mystery\",\"color\":\"#ff8800\""));
+        on_http(PADDY_API_PRINTINFO, 200, PINFO_NONE);
+        spin(20);
+        EXPECT(!HAS("Door:") && !HAS("Door can") && !HAS("ventilate") && !HAS("fresh air") && !HAS(" tips"));
+        feed(PRINT_ON);
+        /* it is for a running print only: a finished print keeps the safety bar's own words */
+        on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
+        feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
+        spin(20);
+        EXPECT(!HAS("Door: crack open") && !HAS("Door can stay shut"));
+        feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"paused\""));
+        spin(20);
+        EXPECT(HAS("Door: crack open"));
+        feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"prepare\""));
+        spin(20);
+        EXPECT(HAS("Door: crack open"));
+        overlap_rule("tip chip while heating");
+
+        printf("  --- the open-frame printers have no door\n");
+        feed(edit(PRINT_ON, "\"model\":\"P1S\"", "\"model\":\"A1\""));
+        spin(20);
+        EXPECT(!HAS("Door: crack open") && HAS("Print in fresh air"));
+        feed(PRINT_ON);
+
+        printf("  --- the details sheet\n");
+        spin(20);
+        EXPECT(tap_label("Door: crack open"));
+        spin(20);
+        shot("tip-details-sheet");
+        EXPECT(HAS("PLA tips") && HAS("PLA: door open or top lid off") && HAS("Close") && HAS("Plate:") && HAS("Nozzle:") && HAS("Drying:") && HAS("AMS:"));
+        EXPECT(HAS("Bambu Lab") && HAS("unofficial"));
+        overlap_rule("tip details sheet");
+        layout_rule("tip details sheet", 14, 30);
+        {
+            lv_obj_t *cl = find_label(lv_layer_top(), "Close");
+            EXPECT(cl != NULL);
+            if (cl) { lv_area_t a; lv_obj_update_layout(cl); lv_obj_get_coords(cl, &a); EXPECT(a.y2 <= 712 && a.y1 > 200); }
+        }
+        EXPECT(tap_label("Close"));
+        spin(20);
+        EXPECT(!HAS("PLA tips"));
+        /* the ? on the sheet opens the Print tips lesson */
+        EXPECT(tap_label("Door: crack open"));
+        spin(20);
+        qm_check("tip-sheet", "s-tips");
+
+        printf("  --- the Filaments page\n");
+        paddy_ui_goto("filaments");
+        spin(20);
+        shot("tip-filaments");
+        EXPECT(HAS("Print tips"));
+        overlap_rule("filaments with print tips");
+        layout_rule("filaments with print tips", 16, 40);
+        EXPECT(tap_label("Print tips"));
+        spin(20);
+        EXPECT(HAS("PLA tips") && HAS("Close"));
+        EXPECT(tap_label("Close"));
+        spin(10);
+        tap_down(488, 628); /* the second spool is PETG: its own tip */
+        tap_up();
+        spin(20);
+        EXPECT(HAS("PETG tips") && HAS("PETG: door shut, hot room open"));
+        shot("tip-details-petg");
+        overlap_rule("tip details sheet petg");
+        EXPECT(tap_label("Close"));
+        paddy_ui_goto("filaments");
+        spin(10);
+        feed(edit(PRINT_ON, "\"trays\":[", "\"trays\":[{\"unit\":1,\"slot\":0,\"type\":\"PETG\",\"color\":\"#22aa66\",\"remain\":90,\"active\":false},"));
+        spin(20);
+        shot("tip-filaments-five");
+        overlap_rule("filaments five spools");
+        {   /* two AMS units: eight spools, the buttons shrink to "Tips" and stay apart */
+            const char *one = "{\"unit\":%d,\"slot\":%d,\"type\":\"%s\",\"color\":\"#2266ff\",\"remain\":70,\"active\":%s}";
+            char tr[2400] = "\"trays\":[";
+            for (int i = 0; i < 8; i++) {
+                char one_s[200];
+                snprintf(one_s, sizeof one_s, one, i / 4, i % 4, i % 3 == 0 ? "PLA" : i % 3 == 1 ? "PETG" : "ABS", i == 0 ? "true" : "false");
+                strcat(tr, i ? "," : "");
+                strcat(tr, one_s);
+            }
+            strcat(tr, "]");
+            const char *b = PRINT_ON;
+            const char *from = strstr(b, "\"trays\":[");
+            const char *to = strstr(b, "],\"ext\"");
+            char full[4000];
+            snprintf(full, sizeof full, "%.*s%s%s", (int)(from - b), b, tr, to + 1);
+            feed(full);
+            spin(20);
+            shot("tip-filaments-eight");
+            EXPECT(HAS("=Tips"));
+            overlap_rule("filaments eight spools");
+        }
+        feed(PRINT_ON);
+
+        printf("  --- the start card\n");
+        const char *IDLE_ON = strdup(edit(edit(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
+        feed(IDLE_ON);
+        OPEN_LIB();
+        EXPECT(tap_label("Phone stand"));
+        n_post = 0;
+        EXPECT(tap_label("Start print") && last_post_what == PADDY_API_CHECK);
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[]}");
+        spin(20);
+        shot("tip-start-card");
+        EXPECT(HAS("PLA: door open or top lid off") && HAS("Got it") && HAS("Don't show again for this material") && HAS("Start print"));
+        overlap_rule("tip start card");
+        layout_rule("tip start card", 16, 24);
+        {
+            lv_obj_t *cn = find_label(lv_layer_top(), "Cancel");
+            EXPECT(cn != NULL);
+            if (cn) { lv_area_t a; lv_obj_update_layout(cn); lv_obj_get_coords(cn, &a); EXPECT(a.y2 <= 712); }
+        }
+        EXPECT(tap_label("Got it"));
+        spin(20);
+        EXPECT(!HAS("Got it") && HAS("Start print"));
+        shot("tip-start-got-it");
+        EXPECT(tap_label("Cancel"));
+        /* the next time the card is there again: "Got it" is for one start */
+        EXPECT(tap_label("Start print"));
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[]}");
+        spin(20);
+        EXPECT(HAS("Got it"));
+        /* a warning and a tip together still fit */
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[\"Slot 2 may not have enough filament (about 410 g left, this print needs 13 g). Check the spool before you start.\",\"The nozzle in this file is 0.6 mm and the printer has a 0.4 mm nozzle.\"]}");
+        spin(20);
+        shot("tip-start-card-warnings");
+        overlap_rule("tip start card with warnings");
+        {
+            lv_obj_t *cn = find_label(lv_layer_top(), "Cancel");
+            EXPECT(cn != NULL);
+            if (cn) { lv_area_t a; lv_obj_update_layout(cn); lv_obj_get_coords(cn, &a); EXPECT(a.y2 <= 712); }
+        }
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[]}");
+        n_post = 0;
+        EXPECT(tap_label("Don't show again for this material"));
+        EXPECT(n_post == 1 && last_post_what == PADDY_API_COSTS_SET && !strcmp(last_post_body, "{\"printTips\":true,\"tipsHidden\":[\"pla\"]}"));
+        spin(20);
+        EXPECT(!HAS("Got it") && HAS("Start print"));
+        /* a state that was already on its way still says nothing is hidden: the card stays away for a moment */
+        feed(PRINT_ON);
+        spin(10);
+        EXPECT(!HAS("Got it"));
+        EXPECT(tap_label("Cancel"));
+        EXPECT(tap_label("Start print"));
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[]}");
+        spin(20);
+        EXPECT(!HAS("Got it"));
+        EXPECT(tap_label("Cancel"));
+        /* the server's list is the truth: with "pla" in it the card stays hidden, and another material still has its card */
+        advance(5000);
+        feed(PRINT_HID);
+        spin(10);
+        OPEN_LIB();
+        EXPECT(tap_label("Phone stand"));
+        EXPECT(tap_label("Start print"));
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[]}");
+        spin(20);
+        shot("tip-start-hidden");
+        EXPECT(!HAS("Got it") && !HAS("door open or top lid off"));
+        EXPECT(tap_label("Cancel"));
+        OPEN_LIB();
+        EXPECT(tap_label("Gear box"));
+        EXPECT(tap_label("Start print"));
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[]}");
+        spin(20);
+        shot("tip-start-two-materials");
+        EXPECT(HAS("ABS: keep the door closed") && HAS("Got it")); /* ABS and PLA: the harder one */
+        overlap_rule("tip start card two materials");
+        EXPECT(tap_label("Cancel"));
+        OPEN_LIB();
+        EXPECT(tap_label("Mystery part"));
+        EXPECT(tap_label("Start print"));
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[]}");
+        spin(20);
+        EXPECT(!HAS("Got it")); /* an unknown material: no card */
+        EXPECT(tap_label("Cancel"));
+        /* hidden does not touch the chip: it is the quiet one */
+        paddy_ui_goto("home");
+        on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
+        spin(20);
+        EXPECT(HAS("Door: crack open"));
+
+        printf("  --- the setting\n");
+        paddy_ui_goto("settings");
+        spin(20);
+        shot("tip-menu");
+        overlap_rule("settings menu");
+        EXPECT(HAS("Print tips"));
+        EXPECT(tap_label("=Print tips"));
+        spin(20);
+        shot("tip-settings");
+        EXPECT(HAS("Show print tips") && HAS("On") && HAS("Start cards are hidden for 1 material") && HAS("Show them again"));
+        overlap_rule("print tips settings");
+        layout_rule("print tips settings", 6, 14);
+        qm_check("tips", "s-tips");
+        n_post = 0;
+        EXPECT(tap_label("Show them again"));
+        EXPECT(n_post == 1 && last_post_what == PADDY_API_COSTS_SET && !strcmp(last_post_body, "{\"printTips\":true,\"tipsHidden\":[]}"));
+        spin(20);
+        EXPECT(HAS("No start card is hidden"));
+        n_post = 0;
+        EXPECT(tap_label("=On"));
+        EXPECT(n_post == 1 && !strcmp(last_post_body, "{\"printTips\":false,\"tipsHidden\":[]}"));
+        spin(20);
+        shot("tip-settings-off");
+        EXPECT(HAS("Show print tips") && HAS("Off"));
+
+        printf("  --- off hides everything\n");
+        feed(PRINT_OFF);
+        advance(5000);
+        feed(PRINT_OFF);
+        paddy_ui_goto("home");
+        on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
+        spin(20);
+        shot("tip-off-home");
+        EXPECT(!HAS("Door: crack open") && !HAS("Door can stay shut") && HAS("Hot inside"));
+        paddy_ui_goto("filaments");
+        spin(20);
+        EXPECT(!HAS("Print tips"));
+        OPEN_LIB();
+        EXPECT(tap_label("Phone stand"));
+        EXPECT(tap_label("Start print"));
+        on_http(PADDY_API_CHECK, 200, "{\"problems\":[],\"warnings\":[]}");
+        spin(20);
+        EXPECT(!HAS("Got it") && !HAS("door open or top lid off"));
+        EXPECT(tap_label("Cancel"));
+
+        printf("  --- a server that does not know the setting shows no tips\n");
+        feed(PRINTING);
+        paddy_ui_goto("home");
+        on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
+        spin(20);
+        EXPECT(!HAS("Door: crack open"));
+        paddy_ui_goto("tips");
+        spin(20);
+        shot("tip-settings-old-server");
+        EXPECT(HAS("too old"));
+
+        printf("  --- a view-only screen cannot change it\n");
+        feed(PRINT_ON);
+        paddy_ui_set_role(true);
+        paddy_ui_goto("tips");
+        spin(20);
+        n_post = 0;
+        tap_label("=On");
+        spin(10);
+        EXPECT(n_post == 0);
+        paddy_ui_set_role(false);
+        paddy_ui_goto("home");
+    }
     printf("sim checks: %d passed, %d failed\n", sim_pass, sim_fail);
     printf("touch targets: %d pressable things seen, %d smaller than %d px\n", touch_seen, touch_bad, MIN_TOUCH);
     if (sim_fail) return 3;

@@ -133,15 +133,13 @@ static void rules(void) {
     CHECK(paddy_state_parse(sj, strlen(sj), &st) && st.tips_hidden == 0);
     sj = "{\"printTips\":true,\"tipsHidden\":[\"abs\"";
     CHECK(!paddy_state_parse(sj, strlen(sj), &st));
-    char body[120];
-    paddy_body_print_tips(body, sizeof body, false);
-    CHECK(!strcmp(body, "{\"printTips\":false}"));
-    paddy_body_tips_hidden(body, sizeof body, 0);
-    CHECK(!strcmp(body, "{\"tipsHidden\":[]}"));
-    paddy_body_tips_hidden(body, sizeof body, (uint16_t)((1u << ia) | (1u << ip)));
-    CHECK(!strcmp(body, "{\"tipsHidden\":[\"pla\",\"abs\"]}") || !strcmp(body, "{\"tipsHidden\":[\"abs\",\"pla\"]}"));
-    paddy_body_tips_hidden(body, 12, 0xffff);
-    CHECK(strlen(body) < 12); /* never past the buffer */
+    char body[160];
+    paddy_body_tips(body, sizeof body, false, 0);
+    CHECK(!strcmp(body, "{\"printTips\":false,\"tipsHidden\":[]}"));
+    paddy_body_tips(body, sizeof body, true, (uint16_t)((1u << ia) | (1u << ip)));
+    CHECK(!strcmp(body, "{\"printTips\":true,\"tipsHidden\":[\"pla\",\"abs\"]}") || !strcmp(body, "{\"printTips\":true,\"tipsHidden\":[\"abs\",\"pla\"]}"));
+    paddy_body_tips(body, 30, true, 0xffff);
+    CHECK(strlen(body) < 30); /* never past the buffer */
     /* the tables stay small: flash is nearly full */
     CHECK(sizeof TIP_TXT + sizeof TIP_REC + sizeof TIP_IDX + sizeof TIP_MAT < 12 * 1024);
 }

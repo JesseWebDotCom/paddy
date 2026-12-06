@@ -5,7 +5,7 @@
 
 /* ---------- state ---------- */
 
-enum { F_SHEET_NONE, F_SHEET_CONFIRM, F_SHEET_START, F_SHEET_PLATE, F_SHEET_PPIN };
+enum { F_SHEET_NONE, F_SHEET_CONFIRM, F_SHEET_START, F_SHEET_PLATE, F_SHEET_PPIN, F_SHEET_TIP };
 
 /* sub-actions of A_F */
 enum {
@@ -13,7 +13,8 @@ enum {
     F_QSTART, F_QREMOVE, F_PLATE_YES, F_PLATE_NO, F_PFSTART, F_COSTS_STEP, F_COSTS_CUR, F_COSTS_TL, F_COSTS_LIGHT, F_PRINTER_PICK,
     F_OBJ_TOGGLE, F_OBJ_SKIP, F_TLDEL, F_APPROVE, F_APPROVE_VIEW, F_DENY, F_ROLE, F_DEVDEL,
     F_PTEST, F_PREMOVE, F_PADD, F_CONF_OK, F_SHEET_CLOSE, F_PPIN_DIGIT, F_PPIN_DEL, F_PPIN_GO,
-    F_TL_TAB, F_TV_SYNC, F_TVDEL
+    F_TL_TAB, F_TV_SYNC, F_TVDEL,
+    F_TIP_OPEN, F_TIP_GOT, F_TIP_HIDE, F_TIPS_SWITCH, F_TIPS_RESET
 };
 
 #ifndef EXT_RAM_BSS_ATTR
@@ -60,6 +61,12 @@ static struct {
     int poll;                  /* seconds since the queue and the waiting screens were asked about */
     bool lib_tried;            /* the library was asked for once while printing, for the filament chip */
     int last_pend;
+    paddy_tip_t tip;           /* the advice the details sheet shows */
+    bool tip_got;              /* "Got it" was tapped on the start card of this start sheet */
+    bool tip_hold;             /* a tips setting was changed here: keep it for a few seconds, a state on its way still has the old one */
+    bool tip_on_local;
+    uint16_t tip_hidden_local;
+    uint32_t tip_hold_at;
 } FT EXT_RAM_BSS_ATTR; /* PSRAM: internal RAM is scarce, see LESSONS.md */
 
 enum { PK_LIB, PK_PF, PK_QUEUE, PK_TL, PK_OBJ, PK_DEV, PK_TV };
@@ -89,6 +96,8 @@ static void f_confirm(const char *t, const char *b, const char *ok, bool dng, in
 /* ---------- small drawing helpers ---------- */
 
 static lv_obj_t *f_row(lv_obj_t *r, int y, int h) { return card(r, PADX, y, 1192, h); }
+static int f_tip_card(lv_obj_t *c, int y); /* print tips, below */
+static void f_tip_sheet(lv_obj_t *c);
 
 /* "< 1 / 2 >" at the right of a header; pages is how many pages the list has. */
 static void f_pager(lv_obj_t *r, int x, int key, int pages) {
@@ -671,6 +680,10 @@ static void f_start_sheet(lv_obj_t *c) {
     for (int i = 0; i < FT.chk.warnings; i++) { l = labw(c, FT.chk.warning[i], 26, P.warn, 48, y, 864); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
     if (FT.err[0]) { l = labw(c, FT.err, 26, P.err, 48, y, 864); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
     if (FT.chk_state == 3) { l = labw(c, "Could not check the print. Check the server and try again.", 26, P.err, 48, y, 864); lv_obj_update_layout(l); y += lv_obj_get_height(l) + 8; }
+    {   /* print tips: the short card for this material, under the findings */
+        int th = f_tip_card(c, y);
+        if (th) y += th + 12;
+    }
     if (y < 290) y = 290;
     if (y < 360) { /* a short list: the reminder fits; a long one drops it to make room */
         l = labw(c, "New and untested on real printers. Watch the first layer.", 26, P.dim, 48, y, 864);
@@ -742,6 +755,7 @@ static void feat_build_sheet(lv_obj_t *l) {
     } else if (FT.sheet == F_SHEET_START) f_start_sheet(c);
     else if (FT.sheet == F_SHEET_PLATE) f_plate_sheet(c);
     else if (FT.sheet == F_SHEET_PPIN) f_ppin_sheet(c);
+    else if (FT.sheet == F_SHEET_TIP) f_tip_sheet(c);
     if (FT.sheet != F_SHEET_PPIN) help_btn(c, 960 - 88 - 20, 16); /* the ? in the corner of every sheet (the PIN pad uses the corner for digits) */
 }
 
@@ -819,6 +833,206 @@ static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw) {
     lv_obj_set_width(b, cx < maxw ? cx : maxw);
 }
 
+/* ---------- print tips ---------- */
+
+/* The server keeps "Show print tips" and the materials told "don't show again", and sends both with every state. A change made here
+ * shows at once and is held for a few seconds: a state that was already on its way still carries the old values. An older server
+ * sends nothing, and then no tip is shown anywhere. */
+static bool tips_on(void) { return G.have_state && G.st.has_tips && G.st.tips_on; }
+
+static void tips_apply_hold(paddy_state_t *s) {
+    if (!FT.tip_hold) return;
+    if (!s->has_tips || (uint32_t)(lv_tick_get() - FT.tip_hold_at) >= 4000) { FT.tip_hold = false; return; }
+    s->tips_on = FT.tip_on_local;
+    s->tips_hidden = FT.tip_hidden_local;
+}
+
+static void tips_save(bool on, uint16_t hidden) {
+    char b[200];
+    FT.tip_on_local = on;
+    FT.tip_hidden_local = hidden;
+    FT.tip_hold = true;
+    FT.tip_hold_at = lv_tick_get();
+    G.st.tips_on = on;
+    G.st.tips_hidden = hidden;
+    paddy_body_tips(b, sizeof b, on, hidden);
+    f_post(PADDY_API_COSTS_SET, b);
+}
+
+static const char *tip_active_type(void) {
+    for (int i = 0; i < G.st.tray_count; i++)
+        if (G.st.trays[i].active && G.st.trays[i].type[0] && strcmp(G.st.trays[i].type, "Empty")) return G.st.trays[i].type;
+    if (G.st.has_ext && G.st.ext.active && G.st.ext.type[0]) return G.st.ext.type;
+    return NULL;
+}
+
+/* The material of the print that is running: the sliced file's filament types (GET /api/print/info), else the spool in use. With several
+ * filaments the most demanding wins (closed door first, then fresh air). An unknown material gives nothing. */
+static bool tip_of_print(paddy_tip_t *t) {
+    const paddy_pinfo_t *pi = pinfo_get();
+    const char *ty[PADDY_PINFO_FIL + 1];
+    int n = 0;
+    if (pi->loaded && pi->job[0] && !strcmp(pi->job, G.st.job))
+        for (int i = 0; i < pi->nfil && i < PADDY_PINFO_FIL; i++)
+            if (pi->fil[i].type[0]) ty[n++] = pi->fil[i].type;
+    if (n == 0 && tip_active_type()) ty[n++] = tip_active_type();
+    return n > 0 && paddy_tip_pick(ty, n, G.st.model, t);
+}
+
+/* The material a print would use, on the start sheet: the file's filament types for the chosen plate, else the spool it is mapped to
+ * (a file that is only on the printer says nothing about itself), else the spool in use. */
+static bool tip_of_start(paddy_tip_t *t) {
+    const char *ty[PADDY_FIL_MAX + 1];
+    int n = 0;
+    const paddy_plate_t *pl = FT.pfile < 0 ? f_plate() : NULL;
+    if (pl)
+        for (int i = 0; i < pl->fil_count && i < PADDY_FIL_MAX; i++)
+            if (pl->fil[i].type[0]) ty[n++] = pl->fil[i].type;
+    if (n == 0 && FT.st.use_ams)
+        for (int i = 0; i < G.st.tray_count; i++)
+            if (G.st.trays[i].unit * 4 + G.st.trays[i].slot == FT.st.ams[0] && G.st.trays[i].type[0]) ty[n++] = G.st.trays[i].type;
+    if (n == 0 && tip_active_type()) ty[n++] = tip_active_type();
+    return n > 0 && paddy_tip_pick(ty, n, G.st.model, t);
+}
+
+/* A spool on the Filaments page: tray i, or -1 for the external one. */
+static bool tip_of_spool(int i, paddy_tip_t *t) {
+    const paddy_tray_t *tr = i >= 0 && i < G.st.tray_count ? &G.st.trays[i] : i == -1 && G.st.has_ext ? &G.st.ext : NULL;
+    if (!tr || !tr->type[0] || !strcmp(tr->type, "Empty")) return false;
+    const char *ty[1] = {tr->type};
+    return paddy_tip_pick(ty, 1, G.st.model, t);
+}
+
+/* The chip on the printing screen shows while it prints, heats or is paused: not when it has ended (the safety bar has its own words then). */
+static bool tip_chip_model(paddy_tip_t *t) {
+    paddy_mode_t m = G.v.mode;
+    if (!tips_on() || (m != PADDY_MODE_PRINTING && m != PADDY_MODE_HEATING && m != PADDY_MODE_PAUSED)) return false;
+    return tip_of_print(t);
+}
+
+/* The tip chip: the one thing to do ("Door: crack open"), small, with a chevron. A tap opens the details. right puts it at the right end of the
+ * row that starts at x and is maxw wide; otherwise at x. Returns the width it took. */
+static int tip_chip_draw(lv_obj_t *p, const paddy_tip_t *t, int x, int y, int h, int maxw, bool right) {
+    char s[48];
+    paddy_tip_chip_text(t, G.st.bed_target, s, sizeof s);
+    lv_point_t sz;
+    lv_text_get_size(&sz, s, F(26), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    int w = 16 + 28 + 10 + sz.x + 14 + 24 + 14;
+    if (w > maxw) w = maxw;
+    lv_obj_t *b = btn(p, right ? x + maxw - w : x, y, w, h, NULL, 0, K_ICON, A_F, F_TIP_OPEN, 0);
+    lv_obj_set_style_radius(b, h / 2, 0);
+    lv_obj_set_style_bg_color(b, lv_color_mix(P.acc, P.card, 38), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_t *i = box(b, 14, (h - 28) / 2, 28, 28, P.acc, LV_RADIUS_CIRCLE);
+    lv_obj_remove_flag(i, LV_OBJ_FLAG_CLICKABLE);
+    lab(i, "i", 24, hx(0xffffff), 0, 0, 28, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *l = lab(b, s, 26, P.text, 14 + 28 + 10, (h - 32) / 2, w - 14 - 28 - 10 - 14 - 24, LV_TEXT_ALIGN_LEFT);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
+    lab(b, LV_SYMBOL_RIGHT, 24, P.dim, w - 14 - 24, (h - 30) / 2, 0, LV_TEXT_ALIGN_LEFT);
+    return w;
+}
+
+/* The details sheet: the headline, the 2 or 3 lines that matter, then plate, nozzle, drying and AMS. It grows to fit and shrinks the type to stay on the screen. */
+static void f_tip_sheet(lv_obj_t *c) {
+    const paddy_tip_t *t = &FT.tip;
+    char title[60];
+    snprintf(title, sizeof title, "%s tips", t->name);
+    const char *lines[7];
+    int nl = paddy_tip_lines(t, lines, 7);
+    static const char *const LAB[4] = {"Plate", "Nozzle", "Drying", "AMS"};
+    for (int pass = 0; pass < 3; pass++) {
+        static const int fa[3] = {28, 26, 24}, fb[3] = {26, 24, 24};
+        lv_obj_clean(c); /* a pass that does not fit is drawn again smaller */
+        lab(c, title, 46, P.text, 48, 28, 760, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *hl = labw(c, t->headline, 30, P.dim, 48, 92, 780);
+        lv_obj_update_layout(hl);
+        int y = 92 + lv_obj_get_height(hl) + 16;
+        int nd = 0;
+        for (int i = 0; i < 3; i++) if (t->details[i][0]) nd++;
+        for (int i = 0; i < nl; i++) {
+            bool note = i >= nd;
+            const char *label = NULL;
+            if (note) { /* which of plate, nozzle, drying, AMS this line is */
+                const char *all[4] = {t->plate, t->nozzle, t->dry, t->ams};
+                int seen = nd;
+                for (int k = 0; k < 4; k++) if (all[k][0] && seen++ == i) label = LAB[k];
+            }
+            char buf[200];
+            if (label) snprintf(buf, sizeof buf, "%s: %s", label, lines[i]);
+            else snprintf(buf, sizeof buf, "%s", lines[i]);
+            lv_obj_t *l = labw(c, buf, note ? fb[pass] : fa[pass], note ? P.dim : P.text, 48, y, 864);
+            lv_obj_update_layout(l);
+            y += lv_obj_get_height(l) + (note ? 6 : 8);
+            if (i == nd - 1 && nd > 0) y += 10;
+        }
+        y += 6;
+        lv_obj_t *src = labw(c, "From Bambu Lab's own guidance. Paddy is unofficial.", 24, P.dim, 48, y, 864);
+        lv_obj_update_layout(src);
+        y += lv_obj_get_height(src) + 14;
+        int total = y + 80 + 28, top = 150;
+        if (pass < 2 && total > 700) continue;
+        btn(c, 48, y, 864, 80, "Close", 32, K_PRI, A_F, F_SHEET_CLOSE, 0);
+        if (top + total > 708) top = 708 - total < 8 ? 8 : 708 - total;
+        lv_obj_set_size(c, 960, total);
+        lv_obj_set_y(c, top);
+        break;
+    }
+}
+
+/* The short card on the start sheet: "PLA: crack the door open", one line more, and two buttons. Not shown when tips are off, the material is
+ * unknown or hidden, or "Got it" was tapped. Returns the height it took (0 for none). */
+static int f_tip_card(lv_obj_t *c, int y) {
+    paddy_tip_t t;
+    if (!tips_on() || FT.tip_got || !tip_of_start(&t) || (G.st.tips_hidden & (1u << t.mat))) return 0;
+    lv_obj_t *cd = box(c, 48, y, 864, 10, lv_color_mix(P.acc, P.card, 40), 24);
+    lv_obj_t *i = box(cd, 20, 18, 28, 28, P.acc, LV_RADIUS_CIRCLE);
+    lab(i, "i", 24, hx(0xffffff), 0, 0, 28, LV_TEXT_ALIGN_CENTER);
+    lab(cd, t.headline, 30, P.text, 64, 12, 780, LV_TEXT_ALIGN_LEFT);
+    int h = 56;
+    if (t.details[0][0]) {
+        lv_obj_t *l = labw(cd, t.details[0], 26, P.dim, 64, h, 780);
+        lv_obj_update_layout(l);
+        h += lv_obj_get_height(l) + 8;
+    }
+    btn(cd, 20, h, 200, 80, "Got it", 30, K_PRI, A_F, F_TIP_GOT, 0);
+    btn(cd, 236, h, 520, 80, "Don't show again for this material", 26, K_NORM, A_F, F_TIP_HIDE, t.mat);
+    h += 80 + 16;
+    lv_obj_set_height(cd, h);
+    return h;
+}
+
+/* The Filaments page: a small "Print tips" under each spool that holds a material the tips know (n AMS spools, then the external one). */
+static void fil_tip_buttons(lv_obj_t *r, int n, int cols, int w, int gap, int y) {
+    if (!tips_on()) return;
+    paddy_tip_t tp;
+    for (int i = 0; i < cols; i++) {
+        bool is_ext = i >= n;
+        if (!tip_of_spool(is_ext ? -1 : i, &tp)) continue;
+        btn(r, PADX + i * (w + gap), y, w, 80, w >= 170 ? "Print tips" : "Tips", 26, K_NORM, A_F, F_TIP_OPEN, is_ext ? 100 : i + 1);
+    }
+}
+
+/* The Print tips settings screen. */
+static void feat_build_tips(lv_obj_t *r) {
+    top_sub(r, "Print tips", false);
+    lv_obj_t *c = f_row(r, 120, 176);
+    lab(c, "Show print tips", 34, P.text, 28, 26, 860, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *sw = btn(c, 1192 - 28 - 240, 8, 240, 80, tips_on() ? "On" : "Off", 32, tips_on() ? K_SEL : K_NORM, A_F, F_TIPS_SWITCH, 0);
+    if (!G.have_state || !G.st.has_tips) disable(sw);
+    labw(c, "Advice for the filament you print: door or lid, plate, nozzle, drying. It comes from Bambu Lab's own guidance.", 28, P.dim, 28, 100, 1136);
+    int hid = 0;
+    for (int i = 0; i < 16; i++) if (G.st.tips_hidden & (1u << i)) hid++;
+    lv_obj_t *h = f_row(r, 304, 96);
+    char t[80];
+    if (hid) snprintf(t, sizeof t, "Start cards are hidden for %d material%s", hid, hid == 1 ? "" : "s");
+    else snprintf(t, sizeof t, "No start card is hidden");
+    lab(h, t, 28, P.text, 28, 32, 700, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *rb = btn(h, 1192 - 28 - 300, 8, 300, 80, "Show them again", 28, K_NORM, A_F, F_TIPS_RESET, 0);
+    if (!hid) disable(rb);
+    labw(r, !G.have_state || !G.st.has_tips ? "This server is too old to keep the setting, so no tips are shown. Update the server."
+            : "The server keeps this setting. The web app shows the same switch.", 28, P.dim, PADX + 8, 420, 1176);
+}
+
 /* ---------- actions ---------- */
 
 /* What a view-only screen may not do. */
@@ -827,6 +1041,7 @@ static bool f_is_control(int s) {
     case F_START: case F_START_GO: case F_QUEUE_ADD: case F_LIBDEL: case F_QSTART: case F_QREMOVE: case F_PLATE_YES: case F_PFSTART:
     case F_COSTS_STEP: case F_COSTS_CUR: case F_COSTS_TL: case F_COSTS_LIGHT: case F_OBJ_SKIP: case F_TLDEL: case F_TV_SYNC: case F_TVDEL: case F_APPROVE: case F_APPROVE_VIEW:
     case F_DENY: case F_ROLE: case F_PTEST: case F_PREMOVE: case F_CONF_OK:
+    case F_TIP_HIDE: case F_TIPS_SWITCH: case F_TIPS_RESET:
         return true;
     default:
         return false;
@@ -912,12 +1127,14 @@ static void feat_act(int s, int k) {
         break;
     case F_START:
         FT.pfile = -1;
+        FT.tip_got = false;
         f_sheet(F_SHEET_START);
         f_asked_start();
         return;
     case F_PFSTART:
         if (k < 0 || k >= FT.pf_n) break;
         FT.pfile = k;
+        FT.tip_got = false;
         FT.st.use_ams = G.st.tray_count > 0;
         FT.st.ams[0] = G.st.tray_count ? G.st.trays[0].unit * 4 + G.st.trays[0].slot : 0;
         f_sheet(F_SHEET_START);
@@ -1087,6 +1304,27 @@ static void feat_act(int s, int k) {
         }
         return;
     case F_SHEET_CLOSE: f_close(); return;
+    case F_TIP_OPEN: { /* k: 0 the running print, 1 + n spool n of the AMS, 100 the external spool */
+        bool ok = k == 0 ? tip_of_print(&FT.tip) : k == 100 ? tip_of_spool(-1, &FT.tip) : tip_of_spool(k - 1, &FT.tip);
+        if (!ok) break;
+        f_sheet(F_SHEET_TIP);
+        return;
+    }
+    case F_TIP_GOT:
+        FT.tip_got = true;
+        f_sheet(F_SHEET_START);
+        return;
+    case F_TIP_HIDE:
+        if (k >= 0 && k < 16) tips_save(G.st.tips_on, (uint16_t)(G.st.tips_hidden | (1u << k)));
+        FT.tip_got = true;
+        f_sheet(F_SHEET_START);
+        return;
+    case F_TIPS_SWITCH:
+        tips_save(!tips_on(), G.st.tips_hidden);
+        break;
+    case F_TIPS_RESET:
+        tips_save(G.st.tips_on, 0);
+        break;
     case F_CONF_OK: {
         int a = FT.conf_act, arg = FT.conf_arg;
         f_close();

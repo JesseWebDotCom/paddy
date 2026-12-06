@@ -593,9 +593,8 @@ int paddy_tip_door_at(const paddy_tip_t *t, double bed_c);
 void paddy_tip_chip_text(const paddy_tip_t *t, double bed_c, char *out, size_t n);
 /* The index of a material key ("pla") in the table, -1 when there is none. */
 int paddy_tip_key_index(const char *key);
-/* Bodies for POST /api/settings: {"printTips":true} and {"tipsHidden":["abs","pla"]} (the mask is bit i for material i). */
-void paddy_body_print_tips(char *out, size_t n, bool on);
-void paddy_body_tips_hidden(char *out, size_t n, uint16_t mask);
+/* The body for POST /api/settings: {"printTips":true,"tipsHidden":["abs","pla"]} (the mask is bit i for material i). */
+void paddy_body_tips(char *out, size_t n, bool on, uint16_t hidden_mask);
 /* The sheet text, one thing per line: the detail lines, then plate, nozzle, drying and AMS notes, the ones that exist. Returns the number of lines. */
 int paddy_tip_lines(const paddy_tip_t *t, const char **out, int max);
 

@@ -84,7 +84,7 @@ static const lv_font_t *F(int px) {
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
-       S_PRESENCE, S_PRESTEST, S_COUNT };
+       S_PRESENCE, S_PRESTEST, S_TIPS, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
@@ -1098,6 +1098,9 @@ static bool skip_offered(void);
 static bool ext_shown(void);  /* the external spool has something loaded or is in use */ /* the file has at least two objects still printing */
 
 static const paddy_pinfo_t *pinfo_get(void); /* paddy_features.inc */
+static bool tip_chip_model(paddy_tip_t *t);  /* print tips, paddy_features.inc */
+static int tip_chip_draw(lv_obj_t *p, const paddy_tip_t *t, int x, int y, int h, int maxw, bool right);
+static void fil_tip_buttons(lv_obj_t *r, int n, int cols, int w, int gap, int y);
 /* The name to show for the print: the 3MF's own title, else the file name made readable (paddy_print_name). */
 static const char *jname(void) {
     static char b[160];
@@ -1315,11 +1318,13 @@ static void build_home(lv_obj_t *r) {
     if (fil_alarm() && !done && !failed) fil_chip(r, cx, ty + 88, 52, cw); /* only when the filament is low or short */
     /* the safety bar: can you touch it, can you open the door? Always there while the printer is not idle and cold. */
     bool about_on;
-    {   /* is there anything to say about the model? then the About row takes the space under the bar */
+    paddy_tip_t tp;
+    const bool tip_row = tip_chip_model(&tp); /* a print tip for this material (Show print tips is on, the material is known) */
+    {   /* is there anything to say about the model, or a tip? then the About row takes the space under the bar */
         const paddy_pinfo_t *pq = pinfo_get();
         char fq[160];
         paddy_pinfo_facts(pq, fq, sizeof fq);
-        about_on = (pq->title[0] && strcasecmp(pq->title, jname()) != 0) || pq->designer[0] || fq[0];
+        about_on = (pq->title[0] && strcasecmp(pq->title, jname()) != 0) || pq->designer[0] || fq[0] || tip_row;
     }
     if (sf.level != PADDY_SAFE_NONE) {
         lv_color_t fg = sf.level == PADDY_SAFE_OK ? P.ok : sf.level == PADDY_SAFE_WARM ? P.warn : P.err;
@@ -1343,7 +1348,7 @@ static void build_home(lv_obj_t *r) {
         bool rich = own_title || pi->designer[0];
         char fx[160];
         paddy_pinfo_facts(pi, fx, sizeof fx);
-        if (rich || fx[0]) { /* nothing known about this print: no card at all, never a box of filler */
+        if (rich || fx[0] || tip_row) { /* nothing known about this print: no card at all, never a box of filler */
         const int ah = rich ? 152 : 76, ay = rich ? 444 : 444 + (152 - 76) / 2; /* with no story to tell, only the facts: a slim row, never an empty box */
         card(r, PADX, ay, 1192, ah);
         int y = ay + 10;
@@ -1370,9 +1375,22 @@ static void build_home(lv_obj_t *r) {
             lv_obj_set_style_border_color(d, P.line, 0);
             fxp += 32;
         }
-        if (fx[0]) lab(r, fx, 24, P.text, fxp + (fxp > PADX + 28 ? 8 : 0), fy, 1136 - (fxp - PADX), LV_TEXT_ALIGN_LEFT);
-        lv_obj_t *tap = btn(r, PADX, ay, 1192, ah, NULL, 0, K_ICON, A_GO, S_DETAILS, 0); /* a tap on it opens the details, where the temperatures are */
-        lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
+        /* the tip chip sits at the right end of the facts row (alone in the row it sits at the left); the card's own tap stops short of it */
+        int chipw = 0;
+        if (tip_row) {
+            const int chh = 40, chy = rich ? ay + ah - 46 : ay + (ah - chh) / 2;
+            chipw = tip_chip_draw(r, &tp, PADX + 16, chy, chh, 1192 - 32, fx[0] || rich);
+        }
+        if (fx[0]) {
+            int lx = fxp + (fxp > PADX + 28 ? 8 : 0), lw = 1136 - (fxp - PADX) - (chipw ? chipw + 16 : 0);
+            lv_obj_t *fl = lab(r, fx, 24, P.text, lx, fy, lw, LV_TEXT_ALIGN_LEFT);
+            lv_label_set_long_mode(fl, LV_LABEL_LONG_MODE_DOTS); /* one line: a long list of filaments ends in dots, never under the chip */
+            lv_obj_add_flag(fl, LV_OBJ_FLAG_USER_1);
+        }
+        if (rich || fx[0]) {
+            lv_obj_t *tap = btn(r, PADX, ay, 1192 - (chipw ? chipw + 32 : 0), ah, NULL, 0, K_ICON, A_GO, S_DETAILS, 0); /* a tap on it opens the details, where the temperatures are */
+            lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
+        }
         }
     }
     {   /* buttons: Pause, Stop, Details; Cancel while it heats; Print again, Clear plate, Details when it has ended */
@@ -1696,6 +1714,7 @@ static void build_filaments(lv_obj_t *r) {
         fil_card(r, PADX + i * (w + gap), y, w, h, &G.st.trays[i], s, i);
     }
     if (ext) fil_card(r, PADX + n * (w + gap), y, w, h, &G.st.ext, "External", -1);
+    fil_tip_buttons(r, n, cols, w, gap, y + h + 12);
 }
 
 /* One temperature tile on the control page: the picture, the live number with its arrow, the target, and - / + for the target. */
@@ -1792,7 +1811,7 @@ static void build_alert(void);
 static void build_settings(lv_obj_t *r) {
     top_sub(r, "Menu", false);
     /* three columns; S_COUNT as the screen means an action instead of a page (Clean screen) */
-    static const struct { const char *sym, *name; int s; } rows[21] = {
+    static const struct { const char *sym, *name; int s; } rows[22] = {
         {LV_SYMBOL_DIRECTORY, "Find models", S_FIND}, {LV_SYMBOL_LIST, "Library", S_LIBRARY},
         {LV_SYMBOL_LIST, "Queue", S_QUEUE},
         {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},
@@ -1806,17 +1825,17 @@ static void build_settings(lv_obj_t *r) {
         {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},   {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
         {LV_SYMBOL_OK, "Signed-in screens", S_DEVICES},
         {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1},
-        {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}};
+        {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}, {"i", "Print tips", S_TIPS}};
     int w = (1192 - 2 * 16) / 3;
-    for (int i = 0; i < 21; i++) {
+    for (int i = 0; i < 22; i++) {
         if (!rows[i].name) continue;
         if (rows[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue; /* no usable front camera: the setting is hidden */
-        int x = PADX + (i % 3) * (w + 16), y = 120 + (i / 3) * 80;
-        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 72, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
-        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 72, NULL, 0, K_ICON, A_CLEAN, 0, 0);
-        else btn(r, x, y, w, 72, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
-        lab(r, rows[i].sym, 32, P.dim, x + 20, y + 20, 50, LV_TEXT_ALIGN_LEFT);
-        lab(r, rows[i].name, 32, P.text, x + 66, y + 19, w - 78, LV_TEXT_ALIGN_LEFT);
+        int x = PADX + (i % 3) * (w + 16), y = 120 + (i / 3) * 72; /* eight rows of 66 px, 6 px apart: they end at 690 */
+        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 66, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
+        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 66, NULL, 0, K_ICON, A_CLEAN, 0, 0);
+        else btn(r, x, y, w, 66, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
+        lab(r, rows[i].sym, 32, P.dim, x + 20, y + 17, 50, LV_TEXT_ALIGN_LEFT);
+        lab(r, rows[i].name, 32, P.text, x + 66, y + 16, w - 78, LV_TEXT_ALIGN_LEFT);
         if (rows[i].s == S_NETWORK && G.ota.state == PADDY_OTA_AVAILABLE && !G.view) {
             lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
             (void)dd;
@@ -2247,6 +2266,7 @@ static void build_page(void) {
     case S_DISPLAY: build_display(r); break;
     case S_PRESENCE: build_presence(r); break;
     case S_PRESTEST: build_prestest(r); break;
+    case S_TIPS: feat_build_tips(r); break;
     case S_NETWORK: feat_build_network(r); break;
     case S_MOVE: build_move(r); break;
     case S_HISTORY: build_history(r); break;
@@ -2796,6 +2816,15 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)(paddy_temp_state(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_state(G.v.bed_now, G.v.bed_target) * 16 +
                           paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
     h = h32(h, (uint32_t)(skip_offered() ? 1 : 0));
+    {   /* print tips: the setting, and on the front page the words of the chip (they follow the bed target) */
+        paddy_tip_t tq;
+        h = h32(h, (uint32_t)(G.st.has_tips * 3 + G.st.tips_on * 5 + G.st.tips_hidden * 7));
+        if (G.screen == S_HOME && tip_chip_model(&tq)) {
+            char cs[48];
+            paddy_tip_chip_text(&tq, G.st.bed_target, cs, sizeof cs);
+            for (const char *c = cs; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
+        }
+    }
     h = h32(h, G.rev);
     h = h32(h, (uint32_t)G.view);
     h = h32(h, (uint32_t)G.jog);
@@ -3677,6 +3706,7 @@ static void opt_overlay(paddy_state_t *st) {
         if (opt_match(st, i) || (uint32_t)(lv_tick_get() - OPT[i].t0) >= OPT_WAIT_MS) OPT[i].kind = 0;
         else opt_apply_one(st, i);
     }
+    tips_apply_hold(st); /* a print-tips setting changed on this screen is kept for a few seconds too */
 }
 static void opt_note(const char *action, const char *kind, int value, int on) {
     if (!G.have_state || !G.st.online) return;
@@ -3775,7 +3805,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -3916,6 +3946,7 @@ static void help_open_here(void) {
     else if (G.sheet == SH_MORE) key = "sheet:more";
     else if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_PLATE) key = "sheet:plate";
     else if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_START) key = "sheet:startconfirm";
+    else if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_TIP) key = "sheet:tip";
     else if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_CONFIRM) key = "sheet:confirm";
     else if (G.screen == S_HOME) key = modes[G.v.mode];
     else if (G.screen >= 0 && G.screen < S_COUNT) key = SCREEN_NAMES[G.screen];
@@ -4654,7 +4685,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {
