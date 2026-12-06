@@ -37,12 +37,14 @@ Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) 
 - Screens were redrawn many times: a calmer front page with a progress ring, a big time left and the plate picture, a Wi-Fi icon that shows signal and health, and a Reconnecting screen that waits 30 seconds before it replaces the last picture.
 - Fixes for a camera that restarted itself, and for two crashes found on the device. A boot report tells us why a Tab5 restarted.
 - The Tab5 screen is mirrored to a page on the server, and its real screens can be viewed in a browser.
+- Wake when someone is near: the Tab5 can light its screen when someone walks up, using its front camera as a motion sensor. Off by default, with a Low, Medium or High sensitivity and a Test it screen. The camera never saves or sends a picture. <span class="tag untested">Untested</span> The motion rules and the screens ran in tests and the simulator. The camera driver is built and has not run on a real Tab5. See [the Tab5 guide](tab5-guide.md#wake-near).
 
 ### Web app
 
 - One layout for phones, tablets and wall screens, light and dark themes, and installing it as an app. See [The web app](web-app.md).
 - The same front page as the Tab5, with the same names, colors and sounds. A checker keeps the two in step.
 - A **?** button on every screen opens a short lesson about it.
+- The Display screen has the Wake when someone is near switch and its sensitivity. They are saved on the server and apply to the Tab5.
 
 ### Install
 

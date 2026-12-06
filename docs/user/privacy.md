@@ -34,6 +34,25 @@ Nothing else in the code reaches an address that is not yours. We checked:
 
 So there is no usage reporting, no crash reporting, no update check and no account. <span class="tag untested">Untested</span> We have not captured real traffic to prove this, and we did not check where the server's log output goes.
 
+## The Tab5's front camera {#front-camera}
+
+<span class="tag untested">Untested</span> **Wake when someone is near** is off until you turn it on in **Menu, Wake when near** on the Tab5 or on the web app's **Display** screen. When it is on, the Tab5 uses its own front camera as a motion sensor. We read this from the code. We have not run it on a real Tab5 or watched its memory.
+
+What it does:
+
+- It looks only while the screen is off, dim or on the idle screen, and stops when the screen is on. The **Test it** screen is the one other time it looks.
+- It reads about 2 pictures a second. Each is shrunk to 80 by 60 gray values in memory and compared with the last few. Then the picture is overwritten by the next one.
+- The only thing it remembers is a running average of those gray values, in memory. It is gone when the Tab5 restarts.
+
+What it does not do:
+
+- It does not save a picture to the Tab5's flash or anywhere else.
+- It does not send a picture to the server or any other address. The camera has no connection to the network code.
+- It does not show a picture. The **Test it** screen shows a bar. The screen mirror on the server draws the Tab5's screen, which never holds a camera picture.
+- It does not know who anyone is, count people or listen. It only notices that something moved.
+
+The server keeps two things for this feature: whether it is on, and its sensitivity. They are in `settings.json`. To turn it off, flip the switch on either screen. The camera stops looking at once.
+
 ## Calls on your own network
 
 These stay inside your home network and are listed so nothing surprises you.
@@ -54,7 +73,7 @@ On the server, everything is in the data folder (`-data`, default `paddy-data`; 
 |---|---|---|
 | The sign-in PIN | `pin` | the server |
 | Signed-in screens and their keys | `devices.json` | `internal/auth` |
-| Settings: costs, light timer, time zone, model sites | `settings.json` | `internal/settings` |
+| Settings: costs, light timer, time zone, model sites, and whether Wake when someone is near is on | `settings.json` | `internal/settings` |
 | Print history | `history.jsonl` | `internal/history` |
 | Maintenance dates | `maintenance.json` | `internal/history` |
 | Who did what (pause, stop, sign-in) | `audit.jsonl` | `internal/audit` |
@@ -72,7 +91,7 @@ The audit log and the history include print and file names, so treat the data fo
 On each screen:
 
 - **Web app:** your theme, sound and display choices, in the browser's local storage under names that start with `paddy.`, and a copy of the app files so it opens quickly.
-- **Tab5:** your Wi-Fi name and password, the server address, its sign-in key and the display choices, in the Tab5's own memory. A software update does not erase them. <span class="tag untested">Untested</span> We have not confirmed what a factory reset removes.
+- **Tab5:** your Wi-Fi name and password, the server address, its sign-in key, the display choices and a copy of the Wake when someone is near switch, in the Tab5's own memory. No camera picture is kept there. A software update does not erase them. <span class="tag untested">Untested</span> We have not confirmed what a factory reset removes.
 
 ## Remove your data
 

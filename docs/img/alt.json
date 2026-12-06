@@ -16,5 +16,6 @@
   "tab5-filaments.png": "Tab5 Filaments screen: four AMS slots showing material and percent left; slot 1 is in use, slot 3 is low and slot 4 is empty.",
   "tab5-find-qr.png": "Tab5 Find something to print screen: QR codes for MakerWorld, Printables, Thingiverse, Thangs and web search, plus one to send a file to Paddy.",
   "tab5-settings.png": "Tab5 menu: buttons for finding models, library, queue, history, filaments, costs, display, sounds, printer and server, and help.",
+  "tab5-wake-near.png": "Tab5 Wake when near page: a switch that is on, the line Uses the Tab5 front camera on the Tab5 only, Low, Medium and High, and a Test it button.",
   "tab5-saver.png": "Tab5 screen saver: a dim clock with the printer status below it, a Tap to wake hint, and the Paddy mascot."
 }

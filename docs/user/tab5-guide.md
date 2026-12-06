@@ -117,6 +117,33 @@ Open **Menu, Display**. **Screen saver after** is Off, 2, 5 (the default) or 10 
 
 The saver is there for a reason. The Tab5's screen can't burn in for good, but it can keep a faint ghost of a picture that stays lit for hours.
 
+## Wake when someone is near {#wake-near}
+
+<span class="tag untested">Untested</span> The Tab5 can light its screen when someone walks up, using its own front camera. It is off until you turn it on. We have not run it on a real Tab5 yet. The motion rules ran in our tests on made-up pictures, and the screens ran in the simulator.
+
+Open **Menu, Wake when near**. The page says what the switch does: "Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent." Turn on **Wake when someone is near**.
+
+![The Tab5 Wake when near page: the switch is on under the line about the front camera, with Low, Medium and High sensitivity and a Test it button](../img/tab5-wake-near.png)
+
+*The Wake when near page, drawn by the same code that runs on the device.*
+
+Once it is on:
+
+- While the screen is off or on the dim saver, the Tab5 looks through the front camera about twice a second. It works out how much of the view changed, and nothing else.
+- A little motion, such as someone passing by, lifts a dark screen to a dim glow, about 15 percent of full brightness.
+- A touch lights the screen fully. So does a lot of motion at once, or motion that keeps going for about 4 seconds.
+- With no motion for the **Screen saver after** time (5 minutes if that is Off), a glowing screen goes dark again.
+- A finished print, a failure, a runout, an open door and the plate question still wake the screen, as before.
+- When the screen is on, the camera is off. The **Test it** screen is the one time it looks while the screen is on.
+
+**Sensitivity** is Low, Medium (the default) or High. Low needs a big change in front of the Tab5. High notices a wave of the hand. Pick Low if a TV or a pet keeps waking the screen.
+
+**Test it** opens a screen with a live bar. Walk in front of the Tab5 and watch it move. The line on the bar is where the screen starts to glow, and a full bar wakes it. The screen shows no picture, and none is kept.
+
+The setting is saved on your server, so it is the same on every screen. The web app's **Display** screen has the same switch and sensitivity. Change either one and the other follows. If your server is older and does not know this setting, the Tab5 keeps it for itself.
+
+If the Tab5 says **Restart the Tab5 to start the camera**, power it off and on. The camera needs memory that is only free at start-up, so the first time you turn the setting on it may ask for this. If the camera cannot start at all, the **Wake when near** row is hidden. The Tab5 notes why in its log, and it tries again after a software update. See [Privacy](privacy.md#front-camera) for exactly what the camera does and does not do.
+
 ## If something goes wrong
 
 See [If the Tab5 keeps losing its connection](troubleshooting.md#tab5-connection) and [If the PIN doesn't work](troubleshooting.md#pin). The Tab5 shows one big message that says what is wrong, and it reconnects by itself.

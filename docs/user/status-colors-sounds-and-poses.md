@@ -128,7 +128,7 @@ The mascot, Paddy, appears in a pose that matches the screen. We keep twelve pos
 | Updating | An update is installing. |
 | Camera | The camera screen. |
 | Filaments | The filaments screen. |
-| Sleeping | The screen saver. |
+| Sleeping | The screen saver, including the dim glow Wake when someone is near gives a dark screen. |
 | Empty library | The library has no files yet. |
 
 There is no pose for Paused. The paused screen keeps the built-in mascot. The mascot poses are new, and we are still placing them on screens, so a screen may not match this table yet.

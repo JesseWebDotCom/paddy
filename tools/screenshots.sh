@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Regenerates every image in docs/img that shows a screen: nine web screenshots from the demo server
-# (headless Chrome) and nine Tab5 screens drawn by the firmware's own code in the host simulator.
+# (headless Chrome) and ten Tab5 screens drawn by the firmware's own code in the host simulator.
 # Usage: tools/screenshots.sh        Needs: Go, Node 22+, Google Chrome, a C compiler, sips (macOS).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -44,6 +44,7 @@ png "$WORK/sim-main/filaments-ams.bmp"        tab5-filaments
 png "$WORK/sim-docs/docs-find-qr.bmp"         tab5-find-qr
 png "$WORK/sim-main/ref-light-menu.bmp"       tab5-settings
 png "$WORK/sim-main/saver-dim-first-spot.bmp" tab5-saver
+png "$WORK/sim-main/ref-light-wake-near.bmp"  tab5-wake-near
 
 # 5. keep files small
 for f in "$IMG"/web-*.png "$IMG"/tab5-*.png; do

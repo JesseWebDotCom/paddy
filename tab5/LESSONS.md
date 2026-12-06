@@ -76,6 +76,14 @@ touch, Wi-Fi or audio code.
 - Update time: about 20 s to download 4 MB over the C6 link, 50 s from boot-check to restart.
 - Test switches in Kconfig (all off): `PADDY_OTA_TEST_SERVER` (fetch from another host:port), `PADDY_OTA_TEST_AUTOUPDATE` (check and install 25 s after boot), `PADDY_OTA_TEST_CRASH`. Also: an existing `sdkconfig` keeps old values, so set the same symbols in it; esptool reset while a serial reader holds the port is flaky, so reset with an RTS toggle from the reader's own port.
 
+## Front camera (Wake when someone is near, 2026-12-06, written from the sources, never run on a device)
+
+- The Tab5's front camera is a MIPI-CSI sensor behind the board package's `bsp_camera_start` (SC2356 in M5Stack's words, listed as SC202CS by the package; the driver is `CONFIG_CAMERA_SC202CS`, off in an old `sdkconfig`). `main/presence.c` reads it through V4L2 on `/dev/video0`. Read the top of that file and the section in `TAB5.md` before changing it.
+- The camera takes no JPEG engine: `esp_video` is built without its JPEG devices, and the frames are RGB565 from the ISP. The hardware JPEG decoder (`camera_prepare`) and encoder (`mirror_prepare`) are still created first in `app_main`. `presence_boot` goes after them and before the display, and only when the setting is on, so a Tab5 that never turns it on spends nothing.
+- The camera needs internal memory that is only plentiful at start-up. `presence.c` measures it before and after and gives up (hides the setting) rather than starve Wi-Fi: `PADDY_PRESENCE_MIN_FREE_KB` and `PADDY_PRESENCE_MAX_USE_KB` are guesses. Check the `presence:` log lines on the first run and set them from real numbers.
+- The board package's calls abort on error (`CONFIG_BSP_ERROR_CHECK=y`). Everything else in `presence.c` checks its own allocations and return codes, and a flash marker (`pres_try`, `pres_bad`) stops a camera that crashed once from crashing every boot.
+- The compiler that ESP-IDF 6.1 ships rejects a positional struct initializer that leaves fields out (`-Werror=missing-field-initializers`). `main.c` fills `paddy_ui_prefs_t` by field name for that reason. A separate trap in the same checkout: `main/ota.c` includes `mbedtls/sha256.h`, which the mbedtls 4 in that IDF no longer ships publicly, so the whole firmware does not link there until `ota.c` uses the PSA hash calls or an older mbedtls.
+
 ## Audio
 
 - The microphone and speaker share one I2S bus. Set the DAC output to LINE1 at boot and keep the speaker-enable line on.

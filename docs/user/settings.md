@@ -11,7 +11,7 @@ Open the Menu with the gear in the top bar of the front page.
 ## Two kinds of setting
 
 - **Saved on the screen.** Theme, sounds, the screen saver and the other display choices belong to the one screen you set them on. Changing them on your phone does not change the Tab5. The web app keeps them in the browser, and the Tab5 keeps them in its own memory.
-- **Saved on the server.** Costs, the timelapse switch, the light timer, the time zone and the model sites are the same on every screen. Change one anywhere and every screen follows.
+- **Saved on the server.** Costs, the timelapse switch, the light timer, the time zone, the model sites and Wake when someone is near are the same on every screen. Change one anywhere and every screen follows.
 
 ## Display
 
@@ -26,6 +26,16 @@ Menu, **Display**.
 | Glow by status | Web and Tab5 | On or off. Default: off. | Tints the screen with the status color. See [Status colors, sounds and poses](status-colors-sounds-and-poses.md). |
 | Animations | Web and Tab5 | On or off. Default: on. | Turns the motion on screen on or off. |
 | Show camera on home | Tab5 only | On or off. Default: off. | Opens the Tab5 front page on the camera instead of the plate picture. The camera is one tap away either way. |
+
+## Wake when someone is near {#wake-near}
+
+Web: Menu, **Display**. Tab5: Menu, **Wake when near**. <span class="tag untested">Untested</span> The server keeps these two, in `settings.json`, and the Tab5 follows the server. The camera is on the Tab5 and stays there. See [the Tab5 guide](tab5-guide.md#wake-near) and [Privacy](privacy.md#front-camera).
+
+| Setting | Where | Choices and default | What it does |
+|---|---|---|---|
+| Wake when someone is near | Web and Tab5 | On or off. Default: off. | The Tab5 looks through its front camera while its screen is off, dim or on the idle screen. A little motion lifts a dark screen to a dim glow. A touch, or a lot of motion, lights it fully. It reads: "Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent." The web app shows this note too, and says it applies to the Tab5. |
+| Sensitivity | Web and Tab5 | Low, Medium, High. Default: Medium. | How much of the view has to change. Low needs a big change, High notices a wave of the hand. |
+| Test it | Tab5 only | A screen, not a setting. | Shows a live bar of how much the camera sees change. It shows no picture. |
 
 ## Sounds and units
 

@@ -2307,6 +2307,16 @@ int main(int argc, char **argv) {
         EXPECT(n_post == 0);
         paddy_ui_set_role(false);
         paddy_ui_goto("home");
+        { /* the picture for the docs (tools/screenshots.sh): light theme, on, Medium */
+            paddy_ui_prefs_t lp = {.theme = 1, .anim = false, .tint = false, .sound = 1, .idle_min = 5, .volume = 2, .off_min = 30, .dim = 2, .help = 100,
+                                   .tips = 0x7fffffff, .presence = true, .pres_level = 2};
+            paddy_ui_init(&cb, &lp);
+            paddy_ui_set_link(PADDY_LINK_LIVE);
+            feed(edit(PRINTING, "\"job\"", "\"presence\":true,\"presenceLevel\":2,\"job\""));
+            paddy_ui_goto("presence");
+            spin(40);
+            shot("ref-light-wake-near");
+        }
     }
 
     /* ===== the features that were planned for the Tab5 ===== */
