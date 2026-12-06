@@ -296,7 +296,10 @@ func (st *Store) Apply(raw []byte) bool {
 		}
 	}
 	if b, ok := p["hms"]; ok {
-		var hs []struct{ Attr, Code uint32 }
+		var hs []struct {
+			Attr, Code uint32
+			Timestamp  int64
+		}
 		if json.Unmarshal(b, &hs) == nil {
 			s.Alerts = []Alert{}
 			for _, h := range hs {
@@ -304,6 +307,15 @@ func (st *Store) Apply(raw []byte) bool {
 					break
 				}
 				c := hms.HMSCode(h.Attr, h.Code)
+				if hms.CommandRefused(c) {
+					// The printer says it rejected one command. Say it plainly, and only while it is fresh: a
+					// standing entry from minutes ago blocks nothing, because later commands are accepted.
+					if h.Timestamp > 0 && time.Since(time.Unix(h.Timestamp, 0)) > 10*time.Minute {
+						continue
+					}
+					s.Alerts = append(s.Alerts, Alert{Code: hms.Spaced(c), Text: hms.RefusedText})
+					continue
+				}
 				s.Alerts = append(s.Alerts, Alert{Code: hms.Spaced(c), Text: hms.Text(c)})
 			}
 		}

@@ -34,3 +34,9 @@ func TestCodeFormats(t *testing.T) {
 		t.Fatalf("hms lookup: %q %v", got, ok)
 	}
 }
+
+func TestCommandRefused(t *testing.T) {
+	if !CommandRefused("0500050000010007") || CommandRefused("0300940000030001") {
+		t.Fatal("wrong match")
+	}
+}
