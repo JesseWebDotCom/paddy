@@ -38,8 +38,19 @@ static size_t s_in_size, s_jpg_cap;
 static bool ready(void) {
     if (s_enc && s_in && s_jpg) return true;
     if (!s_enc) {
+        /* ESP-IDF's jpeg_new_encoder_engine dereferences a null handle on its out-of-memory path (a panic in jpeg_release_codec_handle,
+         * seen on the Tab5 as a restart), so never call it when the small DMA allocations it starts with could fail, and give up
+         * after two failures instead of trying every 2 s. */
+        static int s_tries;
+        if (s_tries >= 2) return false;
+        if (heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL) < 4096 ||
+            heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < 16384) {
+            ESP_LOGW(TAG, "not enough DMA memory for the JPEG encoder; the screen picture is off until the next restart");
+            s_tries++;
+            return false;
+        }
         jpeg_encode_engine_cfg_t ec = {.timeout_ms = 5000};
-        if (jpeg_new_encoder_engine(&ec, &s_enc) != ESP_OK) { ESP_LOGW(TAG, "no JPEG encoder"); return false; }
+        if (jpeg_new_encoder_engine(&ec, &s_enc) != ESP_OK) { ESP_LOGW(TAG, "no JPEG encoder"); s_tries++; return false; }
     }
     if (!s_in) {
         jpeg_encode_memory_alloc_cfg_t mc = {.buffer_direction = JPEG_ENC_ALLOC_INPUT_BUFFER};
@@ -133,6 +144,7 @@ static void send_picture(void) {
 
 static void mirror_task(void *arg) {
     (void)arg;
+    ready(); /* build the encoder now, while memory is free (Wi-Fi, the camera and the screens take it later) */
     vTaskDelay(pdMS_TO_TICKS(20000)); /* let Wi-Fi and the sign-in settle first */
     for (;;) {
         boot_tick();
