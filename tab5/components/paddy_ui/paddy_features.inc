@@ -374,7 +374,9 @@ static void feat_build_library(lv_obj_t *r) {
             help_sync();
             char su[120];
             find_send_url(su, sizeof su);
-            paddy_guide_ui_empty(r, 236, su); /* four ways to add a file, and a QR for the phone page */
+            const lv_image_dsc_t *ep = pose_get(POSE_EMPTY);
+            if (ep) pose_img(r, ep, PADX, 224, 160, true); /* the shrugging mascot beside the heading */
+            paddy_guide_ui_empty(r, 236, su, ep ? 176 : 0); /* four ways to add a file, and a QR for the phone page */
             return;
         }
         int from = FT.pg[PK_LIB] * LIB_PER, w = (1192 - 2 * 16) / 3;

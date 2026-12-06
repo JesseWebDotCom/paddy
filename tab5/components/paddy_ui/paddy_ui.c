@@ -169,7 +169,7 @@ static struct {
     paddy_cool_t cool;
     paddy_al_t al;
     paddy_idle_t idle;
-    lv_obj_t *ota_l, *ota_title, *ota_sub, *ota_stat, *ota_bar, *ota_fill, *ota_pct; /* the one calm screen shown while the update installs */
+    lv_obj_t *ota_l, *ota_title, *ota_sub, *ota_stat, *ota_bar, *ota_fill, *ota_pct, *ota_pose; /* the one calm screen shown while the update installs */
     uint32_t ota_drawn_ms;
     int ota_drawn_state;
     int home_page; /* the picture area of the front page: 0 the print, 1 the camera, 2 the details; it stays across events */
@@ -180,7 +180,7 @@ static struct {
     char objs_job[96]; /* the print whose skippable objects were asked for */
     uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
     lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
-    lv_obj_t *saver_clock, *saver_ap, *saver_line, *saver_bar, *saver_fill, *clean_count, *saver_blk, *saver_hint;
+    lv_obj_t *saver_clock, *saver_ap, *saver_line, *saver_bar, *saver_fill, *clean_count, *saver_blk, *saver_hint, *saver_pose, *saver_mi; /* saver_pose: the sleeping pose, once it has arrived */
     int saver_stage;          /* paddy_screen_t: FULL, DIM or OFF */
     uint32_t saver_hop;       /* which hop of the roaming clock, counted from the start of this saver */
     uint32_t saver_hop_at;    /* lv_tick_get() when the next hop is due */
@@ -765,6 +765,102 @@ static void printer_art(lv_obj_t *p, int x, int y, int s) {
     lv_obj_set_style_border_color(tray, P.line, 0);
 }
 
+/* ---------- mascot poses ---------- */
+
+/* Pose pictures (brand/poses) are not in the firmware: the server sends each as PADDY_POSE_PX square RGB565A8 data
+ * (GET /api/mascot/<state>, see TAB5.md) and pose.c keeps it in PSRAM for the session. A screen asks with pose_get, which
+ * answers NULL until the picture is there (or when the server has none), and draws the built-in mascot meanwhile. One request
+ * is in flight at a time; the ones every screen may need (offline, connecting, sleeping, updating) are fetched in the
+ * background once the server answers, so they are already here when the server is not. */
+enum { POSE_READY, POSE_FINISHED, POSE_FAILED, POSE_OFFLINE, POSE_CONNECTING, POSE_UPDATING, POSE_CAMERA, POSE_FILAMENTS, POSE_SLEEPING, POSE_EMPTY, POSE_N };
+static const char *const POSE_NAME[POSE_N] = {"ready", "finished", "failed", "offline", "connecting", "updating", "camera", "filaments", "sleeping", "empty-library"};
+static const int POSE_EARLY[] = {POSE_OFFLINE, POSE_CONNECTING, POSE_SLEEPING, POSE_UPDATING};
+#define POSE_RETRY_MS 30000
+static struct { const lv_image_dsc_t *dsc; bool want, gone; uint32_t retry; } PO[POSE_N];
+static int pose_busy = -1;
+static uint32_t pose_busy_ms;
+
+static bool pose_due(int i) { return !PO[i].dsc && !PO[i].gone && (int32_t)(lv_tick_get() - PO[i].retry) >= 0; }
+
+static void pose_pump(void) {
+    if (!G.cb.post || !G.have_state) return; /* the server has not answered yet: nothing to ask */
+    uint32_t now = lv_tick_get();
+    if (pose_busy >= 0) {
+        if ((uint32_t)(now - pose_busy_ms) < 30000) return;
+        pose_busy = -1; /* the network task never answered: ask again */
+    }
+    int pick = -1;
+    for (int i = 0; i < POSE_N && pick < 0; i++)
+        if (PO[i].want && pose_due(i)) pick = i;
+    for (unsigned k = 0; k < sizeof POSE_EARLY / sizeof POSE_EARLY[0] && pick < 0; k++)
+        if (pose_due(POSE_EARLY[k])) pick = POSE_EARLY[k];
+    if (pick < 0) return;
+    pose_busy = pick;
+    pose_busy_ms = now;
+    G.cb.post(PADDY_NET_POSE, POSE_NAME[pick], G.cb.user);
+}
+
+static const lv_image_dsc_t *pose_get(int i) {
+    PO[i].want = true;
+    if (!PO[i].dsc) pose_pump();
+    return PO[i].dsc;
+}
+
+static void pose_apply_extra(int i); /* the saver and the update page take a pose that arrives while they exist */
+
+static uint32_t pose_bits(void) {
+    uint32_t b = 0;
+    for (int i = 0; i < POSE_N; i++) b |= (uint32_t)(PO[i].dsc != NULL) << i;
+    return b;
+}
+
+static void bob_exec(void *o, int32_t v) { lv_obj_set_style_translate_y((lv_obj_t *)o, -v, 0); }
+
+/* A pose at (x, y), sz pixels square (the picture is PADDY_POSE_PX; smaller is scaled). bob: a slow float up and down while
+ * Animations are on; it is one long animation, so the screen stays still when they are off. */
+static lv_obj_t *pose_img(lv_obj_t *p, const lv_image_dsc_t *d, int x, int y, int sz, bool bob) {
+    lv_obj_t *im = lv_image_create(p);
+    lv_image_set_src(im, d);
+    lv_obj_remove_flag(im, LV_OBJ_FLAG_CLICKABLE);
+    if (sz != PADDY_POSE_PX) {
+        lv_image_set_pivot(im, 0, 0);
+        lv_image_set_scale(im, (uint32_t)(sz * 256 / PADDY_POSE_PX));
+    }
+    lv_obj_set_pos(im, x, y);
+    if (bob && G.pf.anim) {
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, im);
+        lv_anim_set_exec_cb(&a, bob_exec);
+        lv_anim_set_values(&a, 0, 10);
+        lv_anim_set_duration(&a, 1800);
+        lv_anim_set_reverse_duration(&a, 1800);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_start(&a);
+    }
+    return im;
+}
+
+void paddy_ui_set_pose(const char *state, const lv_image_dsc_t *img, int status) {
+    int i = -1;
+    for (int k = 0; k < POSE_N; k++)
+        if (state && !strcmp(state, POSE_NAME[k])) i = k;
+    if (i >= 0 && pose_busy == i) pose_busy = -1;
+    if (i < 0) { pose_pump(); return; }
+    if (img) {
+        PO[i].dsc = img;
+        pose_apply_extra(i);
+        G.rev++;
+        render(false);
+    } else if (status == 404) {
+        PO[i].gone = true; /* this server has none: the built-in mascot stays */
+    } else {
+        PO[i].retry = lv_tick_get() + POSE_RETRY_MS;
+    }
+    pose_pump();
+}
+
 /* ---------- plate pictures ---------- */
 
 /* The slicer's picture of what is on the plate (the model in its filament colors). The server converts it to a small JPEG;
@@ -823,6 +919,8 @@ static void cam_wait(lv_obj_t *c, int w, int h, int fs) {
         lv_obj_set_style_arc_color(sp, P.acc, LV_PART_INDICATOR);
         lab(c, "Connecting", fs, hx(0x8d939c), 0, h / 2 + 12, w, LV_TEXT_ALIGN_CENTER);
     } else {
+        const lv_image_dsc_t *cp = h >= 700 ? pose_get(POSE_CAMERA) : NULL; /* only on the full camera screen, where there is room */
+        if (cp) pose_img(c, cp, w / 2 - 112, h / 2 - 20 - 224 - 12, 224, true);
         lab(c, "Camera not available", fs, hx(0x8d939c), 0, h / 2 - 20, w, LV_TEXT_ALIGN_CENTER);
     }
 }
@@ -1055,6 +1153,10 @@ static void home_picture(lv_obj_t *r, int x, int y, int w, int h) {
                 lv_obj_t *img = lv_image_create(hld);
                 lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
                 place_img(img, pic, w - 32, h - 56, false);
+            } else if ((G.v.mode == PADDY_MODE_DONE || G.v.mode == PADDY_MODE_FAILED) &&
+                       pose_get(G.v.mode == PADDY_MODE_DONE ? POSE_FINISHED : POSE_FAILED)) { /* nothing to show of the print: the mascot says how it went */
+                int sz = h - 56 < w - 32 ? h - 56 : w - 32;
+                pose_img(c, pose_get(G.v.mode == PADDY_MODE_DONE ? POSE_FINISHED : POSE_FAILED), (w - sz) / 2, 12, sz, true);
             } else { /* no picture (yet) for this file: a quiet drawing of a model on a plate, never the file name (that is beside the ring) */
                 int pw2 = 190, ph = 22, bx0 = (w - pw2) / 2, by0 = (h - 28) / 2 + 36;
                 box(c, bx0, by0, pw2, ph, P.line, 11);                               /* the plate */
@@ -1124,7 +1226,9 @@ static void build_home(lv_obj_t *r) {
         guide_filament(fil, sizeof fil);
         help_sync();
         /* the printer picture, then its two temperatures under it: nothing sits on top of the picture */
-        printer_art(r, PADX + 40, midy - 14, 190);
+        const lv_image_dsc_t *rp = pose_get(POSE_READY);
+        if (rp) pose_img(r, rp, PADX + 40, midy - 14, 190, true);
+        else printer_art(r, PADX + 40, midy - 14, 190);
         lv_obj_t *pt = btn(r, PADX + 40, midy - 14, 190, 190, NULL, 0, K_ICON, A_GO, S_PRINTER, 0); /* a tap on the printer picture opens its details */
         lv_obj_set_style_bg_opa(pt, LV_OPA_TRANSP, 0);
         lab(r, "Nozzle", 22, P.dim, PADX + 6, midy + 184, 106, LV_TEXT_ALIGN_CENTER);
@@ -1541,8 +1645,11 @@ static void build_filaments(lv_obj_t *r) {
     int n = G.st.tray_count;
     if (n > 8) n = 8;
     if (n == 0 && !ext_shown()) {
-        lab(r, "No AMS found.", 32, P.dim, 0, 300, 1280, LV_TEXT_ALIGN_CENTER);
-        lab(r, "Filament shows here when the printer reports one.", 32, P.dim, 0, 350, 1280, LV_TEXT_ALIGN_CENTER);
+        const lv_image_dsc_t *fp = pose_get(POSE_FILAMENTS);
+        int ty = fp ? 336 : 300;
+        if (fp) pose_img(r, fp, 640 - 112, 104, 224, true);
+        lab(r, "No AMS found.", 32, P.dim, 0, ty, 1280, LV_TEXT_ALIGN_CENTER);
+        lab(r, "Filament shows here when the printer reports one.", 32, P.dim, 0, ty + 50, 1280, LV_TEXT_ALIGN_CENTER);
         return;
     }
     bool ext = ext_shown();
@@ -2158,16 +2265,21 @@ static bool splash_now(void) {
 
 /* The mascot in a tinted ring with a small symbol badge saying what is wrong (or what is happening). The art is
  * never redrawn: the tone comes from the ring behind it. The ring pulses only when pulse is true (Animations on). */
-static void halo_art(lv_obj_t *l, const char *sym, lv_color_t tone, bool pulse) {
+static void halo_art(lv_obj_t *l, const char *sym, lv_color_t tone, bool pulse, int pose) {
     lv_obj_t *halo = holder(l, 640 - 120, 30, 240, 240);
     lv_obj_set_style_radius(halo, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(halo, tone, 0);
     lv_obj_set_style_bg_opa(halo, LV_OPA_20, 0);
     lv_obj_set_style_border_width(halo, 4, 0);
     lv_obj_set_style_border_color(halo, tone, 0);
-    mascot_img(l, &paddy_mascot_big, 640, 30 + (240 - (int)paddy_mascot_big.header.h) / 2, false);
-    lv_obj_t *badge = box(l, 640 + 70, 30 + 240 - 84, 84, 84, tone, LV_RADIUS_CIRCLE);
-    lab(badge, sym, 40, hx(0xffffff), 0, 22, 84, LV_TEXT_ALIGN_CENTER);
+    const lv_image_dsc_t *pd = pose >= 0 ? pose_get(pose) : NULL;
+    if (pd) { /* the pose says what is wrong by itself: no badge on it */
+        pose_img(l, pd, 640 - 112, 30 + 120 - 112, 224, true);
+    } else {
+        mascot_img(l, &paddy_mascot_big, 640, 30 + (240 - (int)paddy_mascot_big.header.h) / 2, false);
+        lv_obj_t *badge = box(l, 640 + 70, 30 + 240 - 84, 84, 84, tone, LV_RADIUS_CIRCLE);
+        lab(badge, sym, 40, hx(0xffffff), 0, 22, 84, LV_TEXT_ALIGN_CENTER);
+    }
     if (pulse) {
         lv_anim_t a;
         lv_anim_init(&a);
@@ -2221,7 +2333,9 @@ static void build_offline(lv_obj_t *l) {
     lv_obj_t *g = holder(l, 0, 0, PADDY_W, PADDY_H); /* the icon, the title, the line and the button: one group, centered */
     if (splash_now()) { /* start-up: the mascot says hello while Wi-Fi connects and the first state arrives */
         lv_obj_set_style_bg_color(l, P.bg, 0);
-        mascot_img(g, &paddy_mascot_big, 640, 60, true);
+        const lv_image_dsc_t *pd = pose_get(POSE_CONNECTING);
+        if (pd) pose_img(g, pd, 640 - PADDY_POSE_PX / 2, 0, PADDY_POSE_PX, true);
+        else mascot_img(g, &paddy_mascot_big, 640, 60, true);
         lab(g, "Paddy", 76, P.text, 0, 258, 1280, LV_TEXT_ALIGN_CENTER);
         lab(g, head, OFFLINE_HEAD_PX, P.dim, 0, 350, 1280, LV_TEXT_ALIGN_CENTER);
         G.off_sub = lab(g, sub, OFFLINE_SUB_PX, P.dim, 0, 462, 1280, LV_TEXT_ALIGN_CENTER);
@@ -2234,7 +2348,7 @@ static void build_offline(lv_obj_t *l) {
     lv_color_t tone = warn ? P.warn : P.err;
     lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 40), 0);
     const char *sym = (G.show == PADDY_SHOW_SERVER_OFFLINE || G.show == PADDY_SHOW_NO_WIFI) ? LV_SYMBOL_WIFI : warn ? LV_SYMBOL_WARNING : LV_SYMBOL_CLOSE;
-    halo_art(g, sym, tone, G.pf.anim && !warn);
+    halo_art(g, sym, tone, G.pf.anim && !warn, warn ? POSE_FAILED : G.show == PADDY_SHOW_PRINTER_OFFLINE ? POSE_CONNECTING : POSE_OFFLINE);
     lab(g, head, OFFLINE_HEAD_PX, P.text, 0, 310, 1280, LV_TEXT_ALIGN_CENTER);
     G.off_sub = lab(g, sub, OFFLINE_SUB_PX, P.dim, 0, 420, 1280, LV_TEXT_ALIGN_CENTER);
     if (G.show != PADDY_SHOW_WRONG_CODE) blink_dots(g, 540);
@@ -2273,7 +2387,7 @@ static void build_pair(lv_obj_t *l) {
     lv_color_t tone = good ? P.ok : p->state == PADDY_PAIR_EXPIRED ? P.warn : busy_ ? P.acc : P.err;
     lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 30), 0);
     const char *sym = good ? LV_SYMBOL_OK : busy_ ? LV_SYMBOL_REFRESH : p->state == PADDY_PAIR_DENIED ? LV_SYMBOL_CLOSE : LV_SYMBOL_WARNING;
-    halo_art(l, sym, tone, G.pf.anim && busy_ && !good);
+    halo_art(l, sym, tone, G.pf.anim && busy_ && !good, -1);
     lab(l, head, OFFLINE_HEAD_PX, P.text, 0, 300, 1280, LV_TEXT_ALIGN_CENTER);
     lv_obj_t *s = labw(l, sub, OFFLINE_SUB_PX, P.dim, 140, 410, 1000);
     lv_obj_set_style_text_align(s, LV_TEXT_ALIGN_CENTER, 0);
@@ -2564,6 +2678,7 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)G.pf.sound);
     h = h32(h, (uint32_t)G.show);
     h = h32(h, (uint32_t)(G.cam != NULL));
+    h = h32(h, pose_bits());
     h = h32(h, (uint32_t)G.st.light);
     {
         paddy_chip_t cc; /* the filament chip redraws when what it says changes */
@@ -2630,6 +2745,7 @@ static uint32_t full_key(void) {
     h = h32(h, (uint32_t)EFF_THEME());
     h = h32(h, (uint32_t)G.pf.anim);
     h = h32(h, (uint32_t)(G.have_state ? G.st.name[0] : 0));
+    h = h32(h, pose_bits());
     h = h32(h, (uint32_t)G.use_pin);
     h = h32(h, (uint32_t)G.pair.state);
     for (const char *s = G.pair.code; *s; s++) h = h32(h, (uint32_t)(unsigned char)*s);
@@ -2778,7 +2894,7 @@ static void clean_init(void) {
  * one-line status. Stage 3 turns the backlight off. A touch wakes it and is used up by waking. */
 
 #define SAVER_W 680 /* the block that roams: clock, status line, progress bar, hint */
-#define SAVER_H 500
+#define SAVER_H 560
 
 static void sync_camera(void);
 
@@ -2923,8 +3039,9 @@ static void saver_init(void) {
     G.saver_fill = box(G.saver_bar, 0, 0, 0, 12, hx(0x17479c), 6); /* the accent, dimmed */
     G.saver_hint = lab(G.saver_blk, "Tap to wake", 30, hx(0x555b64), 0, 356, SAVER_W, LV_TEXT_ALIGN_CENTER);
     /* the small mascot roams with the clock, dimmed like everything else on this screen (nothing bright stays lit) */
-    lv_obj_t *mi = mascot_img(G.saver_blk, &paddy_mascot_small, SAVER_W / 2, 424, false);
-    lv_obj_set_style_image_opa(mi, LV_OPA_40, 0);
+    G.saver_mi = mascot_img(G.saver_blk, &paddy_mascot_small, SAVER_W / 2, 424, false);
+    lv_obj_set_style_image_opa(G.saver_mi, LV_OPA_40, 0);
+    pose_apply_extra(POSE_SLEEPING);
     lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -4043,6 +4160,7 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     G.st = *s;
     opt_overlay(&G.st);
     G.have_state = true;
+    pose_pump(); /* the server answers: fetch the poses the screens may need when it does not */
     if (G.v.mode != PADDY_MODE_PRINTING) G.dismissed = G.dismissed && G.v.mode == PADDY_MODE_LOWFIL;
     derive_view();
     paddy_mode_t m = G.v.mode;
@@ -4126,6 +4244,18 @@ static void ota_overlay_update(void) {
     lv_label_set_text(G.ota_stat, plain ? "" : G.ota.text); /* Waiting for Paddy... or Reconnecting... */
 }
 
+/* A pose that matters to something that is built once (the saver block, the update page) is added when it arrives. Both stay still:
+ * the saver already moves about and the update page is one calm picture. */
+static void pose_apply_extra(int i) {
+    if (!PO[i].dsc) return;
+    if (i == POSE_SLEEPING && G.saver_blk && !G.saver_pose) {
+        G.saver_pose = pose_img(G.saver_blk, PO[i].dsc, SAVER_W / 2 - 68, 404, 136, false);
+        lv_obj_set_style_image_opa(G.saver_pose, LV_OPA_40, 0);
+        if (G.saver_mi) lv_obj_add_flag(G.saver_mi, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (i == POSE_UPDATING && G.ota_l && !G.ota_pose) G.ota_pose = pose_img(G.ota_l, PO[i].dsc, 640 - 90, 40, 180, false);
+}
+
 void paddy_ui_set_update(int state, int pct, const char *text) {
     if (state == PADDY_OTA_FAILED && G.ota.state != PADDY_OTA_LOADING) G.ota_next_s = 300; /* a look that failed: try again in 5 minutes */
     bool was_busy = ota_busy();
@@ -4145,6 +4275,12 @@ void paddy_ui_set_update(int state, int pct, const char *text) {
         G.rev++;
         render(true);
     }
+}
+
+void paddy_ui_test_no_wifi(void) {
+    G.wifi_up = false;
+    G.rev++;
+    render(true);
 }
 
 void paddy_ui_set_role(bool view_only) {

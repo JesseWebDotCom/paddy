@@ -38,7 +38,8 @@ enum {
     PADDY_NET_THUMB,  /* POST: body is "slot\nplate\nname"; the plate picture comes back through paddy_ui_set_thumb */
     PADDY_NET_OTA_CHECK,   /* POST: ask the server for the newest Tab5 software; the answer comes through paddy_ui_set_update */
     PADDY_NET_OTA_INSTALL, /* POST: download it, check it, install it and restart */
-    PADDY_NET_PHOTO   /* POST: body is the photo name; the picture comes back through paddy_ui_set_photo, not paddy_ui_on_http */
+    PADDY_NET_PHOTO,  /* POST: body is the photo name; the picture comes back through paddy_ui_set_photo, not paddy_ui_on_http */
+    PADDY_NET_POSE    /* POST: body is a pose name (ready, offline, ...); the picture comes back through paddy_ui_set_pose */
 };
 
 typedef struct {
@@ -81,6 +82,11 @@ void paddy_ui_camera_updated(void);                 /* redraw the picture after 
 #define PADDY_THUMB_SLOTS 8 /* plate pictures held at once */
 #define PADDY_THUMB_PX 256  /* each at most this many pixels on a side */
 void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot); /* a plate picture decoded into a slot; NULL when there is none */
+/* Mascot poses come from the server (GET /api/mascot/<state>), never from flash: PADDY_POSE_PX square RGB565A8 pictures, the pose
+ * centered with transparent padding. state is the pose name; img is NULL when none arrived, with the HTTP status (404: the server
+ * has none, so do not ask again; anything else, including -1: ask again later). Until one arrives the screens show the built-in mascot. */
+#define PADDY_POSE_PX 256
+void paddy_ui_set_pose(const char *state, const lv_image_dsc_t *img, int status);
 /* How the Tab5's own software update is going (Printer & server screen). */
 enum { PADDY_OTA_IDLE, PADDY_OTA_CHECKING, PADDY_OTA_CURRENT, PADDY_OTA_AVAILABLE, PADDY_OTA_LOADING, PADDY_OTA_RESTART, PADDY_OTA_FAILED };
 void paddy_ui_set_update(int state, int pct, const char *text);
@@ -106,6 +112,7 @@ int paddy_ui_screen(void);                /* which screen is open (S_HOME is 0) 
 int paddy_ui_mode(void); /* the paddy_mode_t the home screen is showing (a dismissed done or failed print counts as idle) */
 void paddy_ui_open_sheet(const char *which); /* stop pause cancel home zdown (the confirm sheets) */
 void paddy_ui_open_alerts(const char *step);  /* ask pick pin name newpin method made: the alert prompt */
+void paddy_ui_test_no_wifi(void);            /* back to the "Connecting to Wi-Fi" start-up picture (as if this screen's own Wi-Fi had dropped) */
 void paddy_ui_set_pin_mode(bool pin);        /* choose the PIN pad (true) or the pairing screen (false) */
 
 /* Provided by font_idf.c (firmware) or the simulator: the embedded TTF. */

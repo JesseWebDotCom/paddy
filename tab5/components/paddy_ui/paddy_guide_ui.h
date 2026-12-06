@@ -41,7 +41,7 @@ bool paddy_guide_ui_hint(lv_obj_t *p, int x, int y, int w, const paddy_guide_fac
 
 /* The print library with no files: four ways to add one, each opening a short card, and a QR code for the phone page
  * (send_url). y is where it starts. */
-void paddy_guide_ui_empty(lv_obj_t *r, int y, const char *send_url);
+void paddy_guide_ui_empty(lv_obj_t *r, int y, const char *send_url, int indent); /* indent: room kept at the left for a picture */
 
 /* A QR code for text, drawn as one image that fits in a box of box pixels. Returns it (NULL when the text is too long). */
 lv_obj_t *paddy_guide_ui_qr(lv_obj_t *p, int x, int y, int box, const char *text);

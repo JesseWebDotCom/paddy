@@ -66,6 +66,7 @@ static void request(int what, const char *body) {
         {PADDY_NET_DISMISS, "POST", "/api/alerts/dismiss"},
     };
     if (what == PADDY_NET_THUMB) { js_call("thumb", body, "", 0); return; }  /* the page decodes the picture into a slot */
+    if (what == PADDY_NET_POSE) return; /* the browser view keeps the built-in mascot */
     if (what == PADDY_NET_PHOTO) { js_call("photo", body, "", 0); return; }
     if (what == PADDY_NET_OTA_CHECK || what == PADDY_NET_OTA_INSTALL) { /* the Tab5's own software: not in a browser */
         paddy_ui_set_update(PADDY_OTA_FAILED, 0, "Software updates are for the real Tab5, not this browser view.");

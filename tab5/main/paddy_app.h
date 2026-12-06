@@ -79,6 +79,9 @@ void camera_fetch_still(const char *name);
 void camera_fetch_thumb(const char *body); /* "slot\nplate\nname": the plate picture of a library file, into that slot */
 void camera_set_want(bool want);
 
+/* pose.c: a mascot pose picture from the server (GET /api/mascot/<state>), kept in PSRAM; the answer goes to paddy_ui_set_pose. */
+void pose_fetch(const char *state);
+
 /* sound.c: plays on its own task; the Sounds setting decides what is heard */
 void sound_start(int mode);
 void sound_set_mode(int mode);

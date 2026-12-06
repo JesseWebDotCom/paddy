@@ -279,10 +279,10 @@ void paddy_guide_ui_find(lv_obj_t *r, const paddy_site_t *sites, int n, const ch
 
 /* ---------- the library with nothing in it ---------- */
 
-void paddy_guide_ui_empty(lv_obj_t *r, int y, const char *send_url) {
+void paddy_guide_ui_empty(lv_obj_t *r, int y, const char *send_url, int indent) {
     const paddy_help_pal_t *c = &G.env->pal;
-    label(r, "Nothing to print yet", 52, c->text, PADX + 4, y, 800, false);
-    label(r, "There are four ways to add a file. Tap one to see how.", 30, c->dim, PADX + 6, y + 70, 860, false);
+    label(r, "Nothing to print yet", 52, c->text, PADX + 4 + indent, y, 800, false);
+    label(r, "There are four ways to add a file. Tap one to see how.", 30, c->dim, PADX + 6 + indent, y + 70, indent ? 820 : 860, false);
     static const struct { const char *sym, *title, *sub; } way[4] = {
         {LV_SYMBOL_UPLOAD, "Upload in Paddy", "On the web app"}, {LV_SYMBOL_DIRECTORY, "Bambu Studio", "Or Orca"},
         {LV_SYMBOL_SD_CARD, "Copy to the SD card", "Into the printer"}, {LV_SYMBOL_EYE_OPEN, "Find a model", "Scan a code"}};

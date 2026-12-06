@@ -373,6 +373,10 @@ static void req_task(void *arg) {
                 camera_fetch_thumb(r.body);
                 continue;
             }
+            if (r.what == PADDY_NET_POSE) { /* a mascot pose: raw picture data, not JSON */
+                pose_fetch(r.body);
+                continue;
+            }
             if (r.what == PADDY_NET_PHOTO) { /* a picture, not JSON: the camera module fetches and decodes it */
                 camera_fetch_still(r.body);
                 continue;

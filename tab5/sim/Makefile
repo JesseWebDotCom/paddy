@@ -65,5 +65,10 @@ $(BUILD)/font_data.c: $(UI)/fonts/Montserrat-Medium.ttf
 	{ echo '#include <stddef.h>'; echo 'static const unsigned char d[] = {'; xxd -i < $<; echo '};'; \
 	  echo 'const unsigned char *paddy_font_data(size_t *n) { *n = sizeof d; return d; }'; } > $@
 
+# The pose pictures exactly as the server sends them (GET /api/mascot/<state>), for `sim <dir> poses`.
+.PHONY: poses
+poses:
+	cd ../.. && go run ./tools/mkposebin tab5/sim/poses
+
 clean:
 	rm -rf $(BUILD)

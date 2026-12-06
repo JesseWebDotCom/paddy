@@ -101,6 +101,7 @@ static bool tap_label(const char *text) {
 }
 
 static void thumbs_deliver(void);
+static void poses_deliver(void);
 static void shot(const char *name) {
     thumbs_deliver();
     for (int i = 0; i < 40; i++) {
@@ -146,6 +147,7 @@ static void ptr_read(lv_indev_t *i, lv_indev_data_t *d) {
 }
 static void spin(int n) {
     for (int i = 0; i < n; i++) {
+        if (i == 3) poses_deliver();
         lv_tick_inc(30);
         lv_timer_handler();
     }
@@ -155,6 +157,7 @@ static void tap_up(void) { PD = false; spin(6); }
 /* the clock runs ms forward, a second at a time, so every timer and fade runs as it would on the device */
 static void advance(int ms) {
     for (int t = 0; t < ms; t += 1000) {
+        poses_deliver();
         lv_tick_inc(1000);
         lv_timer_handler();
     }
@@ -234,7 +237,44 @@ static void thumb_make(int slot) {
     th_dsc[slot].data = (const uint8_t *)th_pix[slot];
     th_dsc[slot].data_size = sizeof th_pix[slot];
 }
+/* Mascot poses: the server would send them (GET /api/mascot/<state>); the simulator reads the same bytes from files that
+ * `go run ./tools/mkposebin tab5/sim/poses` writes (make -C tab5/sim poses). Answers are held until pose_on, so every other
+ * check runs with the built-in mascot, as on a Tab5 whose server has no poses. */
+static int pose_on, n_pose_req;
+static char pose_pending[32], pose_asked[32][24];
+static lv_image_dsc_t pose_dsc[16];
+static char pose_have[16][24];
+static void pose_deliver_one(void) {
+    if (!pose_on || !pose_pending[0]) return;
+    char name[32];
+    snprintf(name, sizeof name, "%s", pose_pending);
+    pose_pending[0] = 0;
+    const char *dir = getenv("PADDY_POSES");
+    char path[256];
+    snprintf(path, sizeof path, "%s/%s.pose", dir ? dir : "poses", name);
+    FILE *f = fopen(path, "rb");
+    uint8_t hdr[8];
+    if (!f || fread(hdr, 1, 8, f) != 8 || memcmp(hdr, "PDYP", 4)) { if (f) fclose(f); paddy_ui_set_pose(name, NULL, 404); return; }
+    int k = 0;
+    while (k < 16 && pose_have[k][0]) k++;
+    if (k == 16) { fclose(f); return; }
+    size_t n = (size_t)3 * PADDY_POSE_PX * PADDY_POSE_PX;
+    uint8_t *buf = aligned_alloc(64, n);
+    if (fread(buf, 1, n, f) != n) { fprintf(stderr, "short pose file %s\n", path); exit(1); }
+    fclose(f);
+    snprintf(pose_have[k], sizeof pose_have[k], "%s", name);
+    memset(&pose_dsc[k], 0, sizeof pose_dsc[k]);
+    pose_dsc[k].header.magic = LV_IMAGE_HEADER_MAGIC;
+    pose_dsc[k].header.cf = LV_COLOR_FORMAT_RGB565A8;
+    pose_dsc[k].header.w = pose_dsc[k].header.h = PADDY_POSE_PX;
+    pose_dsc[k].header.stride = PADDY_POSE_PX * 2;
+    pose_dsc[k].data = buf;
+    pose_dsc[k].data_size = (uint32_t)n;
+    paddy_ui_set_pose(name, &pose_dsc[k], 200);
+}
+static void poses_deliver(void) { for (int g = 0; g < 24 && pose_on && pose_pending[0]; g++) pose_deliver_one(); }
 static void thumbs_deliver(void) {
+    poses_deliver();
     for (int i = 0; i < PADDY_THUMB_SLOTS; i++)
         if (th_pend[i]) {
             th_pend[i] = 0;
@@ -245,6 +285,13 @@ static void thumbs_deliver(void) {
 static int n_ota_check, n_ota_install;
 static void post(int what, const char *b, void *u) {
     (void)u;
+    if (what == PADDY_NET_POSE) {
+        if (n_pose_req < 32) snprintf(pose_asked[n_pose_req], sizeof pose_asked[0], "%s", b);
+        n_pose_req++;
+        printf("  pose request %s\n", b);
+        snprintf(pose_pending, sizeof pose_pending, "%s", b);
+        return;
+    }
     if (what == PADDY_NET_THUMB) {
         int sl = atoi(b);
         n_thumb_req++;
@@ -694,6 +741,232 @@ static void qmark_shots(void) {
     printf("? checks: %d passed, %d failed\n", sim_pass, sim_fail);
 }
 
+
+#define HAS(t) (find_label(lv_layer_top(), t) || find_label(lv_screen_active(), t) || find_plain_label(lv_screen_active(), t) || find_plain_label(lv_layer_top(), t))
+/* ===== mascot poses: where they show, that they never overlap anything, and that the screens work without them ===== */
+static bool is_pose(lv_obj_t *o) {
+    if (!lv_obj_check_type(o, &lv_image_class)) return false;
+    const lv_image_dsc_t *d = lv_image_get_src(o);
+    return d && ((const lv_image_dsc_t *)d)->header.cf == LV_COLOR_FORMAT_RGB565A8 && ((const lv_image_dsc_t *)d)->header.w == PADDY_POSE_PX;
+}
+static int pose_collect(lv_obj_t *o, lv_obj_t **out, int n) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (is_pose(c) && n < 8) out[n++] = c;
+        n = pose_collect(c, out, n);
+    }
+    return n;
+}
+/* the part of a pose that is drawn (alpha above a faint level), in screen pixels; the picture's transparent padding does not count */
+static void pose_art(lv_obj_t *im, lv_area_t *art) {
+    const lv_image_dsc_t *d = lv_image_get_src(im);
+    const uint8_t *al = d->data + 2 * PADDY_POSE_PX * PADDY_POSE_PX;
+    int x0 = PADDY_POSE_PX, y0 = PADDY_POSE_PX, x1 = -1, y1 = -1;
+    for (int y = 0; y < PADDY_POSE_PX; y++)
+        for (int x = 0; x < PADDY_POSE_PX; x++)
+            if (al[y * PADDY_POSE_PX + x] > 24) {
+                if (x < x0) x0 = x;
+                if (x > x1) x1 = x;
+                if (y < y0) y0 = y;
+                if (y > y1) y1 = y;
+            }
+    lv_area_t a;
+    lv_obj_update_layout(im);
+    lv_obj_get_coords(im, &a);
+    int sz = PADDY_POSE_PX * (int)lv_image_get_scale(im) / 256;
+    art->x1 = a.x1 + x0 * sz / PADDY_POSE_PX;
+    art->x2 = a.x1 + (x1 + 1) * sz / PADDY_POSE_PX;
+    art->y1 = a.y1 + y0 * sz / PADDY_POSE_PX - 10; /* the float moves it up to 10 px */
+    art->y2 = a.y1 + (y1 + 1) * sz / PADDY_POSE_PX;
+}
+static bool rect_hit(const lv_area_t *a, const lv_area_t *b) { return a->x1 < b->x2 && b->x1 < a->x2 && a->y1 < b->y2 && b->y1 < a->y2; }
+/* where the words of a label are (the label box can be as wide as the screen with the text in the middle) */
+static void text_rect(lv_obj_t *c, lv_area_t *r) {
+    lv_area_t a;
+    lv_obj_get_coords(c, &a);
+    lv_point_t sz;
+    const lv_font_t *f = lv_obj_get_style_text_font(c, 0);
+    lv_text_get_size(&sz, lv_label_get_text(c), f, 0, 0, lv_obj_get_width(c), LV_TEXT_FLAG_NONE);
+    int w = sz.x > lv_obj_get_width(c) ? lv_obj_get_width(c) : sz.x, al = lv_obj_get_style_text_align(c, 0);
+    r->y1 = a.y1;
+    r->y2 = a.y1 + sz.y;
+    if (al == LV_TEXT_ALIGN_CENTER) { r->x1 = (a.x1 + a.x2) / 2 - w / 2; r->x2 = r->x1 + w; }
+    else if (al == LV_TEXT_ALIGN_RIGHT) { r->x2 = a.x2; r->x1 = a.x2 - w; }
+    else { r->x1 = a.x1; r->x2 = a.x1 + w; }
+}
+static int pose_hits(lv_obj_t *o, lv_obj_t *im, const lv_area_t *art, const char *name) {
+    int bad = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_obj_update_layout(c);
+        lv_area_t a;
+        lv_obj_get_coords(c, &a);
+        if (c != im && !ov_kin(c, im)) {
+            bool contains = a.x1 <= art->x1 && a.y1 <= art->y1 && a.x2 + 1 >= art->x2 && a.y2 + 1 >= art->y2; /* a card or tap area the pose sits in */
+            if (lv_obj_check_type(c, &lv_label_class) && lv_label_get_text(c)[0]) {
+                lv_area_t t;
+                text_rect(c, &t);
+                if (rect_hit(art, &t)) { bad++; printf("   %s: pose art (%d,%d)-(%d,%d) is under the words \"%s\"\n", name, (int)art->x1, (int)art->y1, (int)art->x2, (int)art->y2, lv_label_get_text(c)); }
+            } else if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && !contains && lv_obj_get_width(c) < PADDY_W / 2 && lv_obj_get_width(c) > 0 && rect_hit(art, &a)) {
+                bad++;
+                printf("   %s: pose art (%d,%d)-(%d,%d) is under the button \"%s\" at (%d,%d)\n", name, (int)art->x1, (int)art->y1, (int)art->x2, (int)art->y2, label_of(c), (int)a.x1, (int)a.y1);
+            } else if (lv_obj_check_type(c, &lv_image_class) && !is_pose(c) && !contains && rect_hit(art, &a)) {
+                bad++;
+                printf("   %s: pose art is on top of another picture at (%d,%d)\n", name, (int)a.x1, (int)a.y1);
+            }
+        }
+        bad += pose_hits(c, im, art, name);
+    }
+    return bad;
+}
+/* what is in front: a full-screen layer on the top layer (the update page, the saver) hides everything; otherwise the page, or the
+ * full-screen layer over it (offline, sign-in), plus the top layer's small things */
+static int pose_roots(lv_obj_t **roots) {
+    lv_obj_t *top = lv_layer_top(), *front = NULL;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(top); i++) {
+        lv_obj_t *c = lv_obj_get_child(top, (int32_t)i);
+        if (!lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN) && lv_obj_get_width(c) >= W && lv_obj_get_height(c) >= H && lv_obj_get_style_bg_opa(c, 0) >= LV_OPA_90) front = c;
+    }
+    if (front) { roots[0] = front; return 1; }
+    roots[0] = ov_top_layer(lv_screen_active());
+    roots[1] = top;
+    return 2;
+}
+/* want: how many poses the screen shows (0 on the printing screen). Every one must sit inside the screen and over nothing. */
+static void pose_rule(const char *name, int want) {
+    spin(40);
+    lv_obj_t *im[8];
+    lv_obj_t *roots[2];
+    int nr = pose_roots(roots), n = 0;
+    for (int r = 0; r < nr; r++) n = pose_collect(roots[r], im, n);
+    int bad = 0;
+    for (int i = 0; i < n; i++) {
+        lv_area_t art;
+        pose_art(im[i], &art);
+        if (art.x1 < 0 || art.x2 > W || art.y1 < 0 || art.y2 > H) { bad++; printf("   %s: pose art leaves the screen\n", name); }
+        for (int r = 0; r < nr; r++) bad += pose_hits(roots[r], im[i], &art, name);
+    }
+    printf("  pose %s: %d shown, %d overlaps\n", name, n, bad);
+    EXPECT(n == want);
+    EXPECT(bad == 0);
+    if (want) layout_rule(name, 40, 60); /* nothing cut off, nothing crowded */
+    shot(name);
+}
+static int pose_asked_count(const char *name) {
+    int c = 0;
+    for (int i = 0; i < n_pose_req && i < 32; i++) if (!strcmp(pose_asked[i], name)) c++;
+    return c;
+}
+static void pose_shots(paddy_ui_cbs_t *cb) {
+    printf("  --- mascot poses\n");
+    const char *idle = strdup(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
+    /* before any state: no request, the built-in mascot */
+    pose_rule("pose-none-splash", 0);
+    EXPECT(n_pose_req == 0);
+    paddy_ui_set_wifi_status("Wi-Fi connected");
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    feed(idle);
+    paddy_ui_goto("home");
+    pose_rule("pose-none-idle", 0); /* asked for, not here yet: the printer drawing stays and nothing is drawn twice */
+    EXPECT(n_pose_req >= 1);
+    int asked_before = n_pose_req;
+    spin(20);
+    EXPECT(n_pose_req == asked_before); /* one request at a time: nothing more is asked while the first has no answer */
+    /* the server answers */
+    pose_on = 1;
+    spin(60);
+    const char *early[] = {"offline", "connecting", "sleeping", "updating", "ready"};
+    for (unsigned i = 0; i < sizeof early / sizeof early[0]; i++) { EXPECT(pose_asked_count(early[i]) == 1); }
+    printf("  poses asked: %d\n", n_pose_req);
+    pose_rule("pose-home-ready", 1);
+    /* the printing and paused screens stay clean */
+    feed(PRINTING);
+    paddy_ui_goto("home");
+    pose_rule("pose-none-printing", 0);
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""));
+    pose_rule("pose-none-paused", 0);
+    /* done and failed show a pose only when there is no picture of the print to show */
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
+    pose_rule("pose-none-done-with-picture", 0);
+    const char *nopic = "NoPic hull";
+    static char buf[4096];
+    snprintf(buf, sizeof buf, "%s", edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"), "Benchy hull", nopic));
+    feed(buf);
+    pose_rule("pose-home-done", 1);
+    snprintf(buf, sizeof buf, "%s", edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\""), "Benchy hull", nopic));
+    feed(buf);
+    pose_rule("pose-home-failed", 1);
+    feed(idle);
+    /* filaments with no AMS, and the camera that has nothing to show */
+    {
+        const char *t0 = strstr(idle, "\"trays\":[");
+        const char *t1 = strstr(idle, "\"ext\":");
+        snprintf(buf, sizeof buf, "%.*s\"trays\":[],%s", (int)(t0 - idle), idle, t1);
+        feed(buf);
+        paddy_ui_goto("filaments");
+        pose_rule("pose-filaments-empty", 1);
+        feed(idle);
+        paddy_ui_set_camera(NULL);
+        paddy_ui_goto("camera");
+        advance(21000);
+        pose_rule("pose-camera-unavailable", 1);
+        paddy_ui_goto("home");
+    }
+    /* an empty library, and one with files (no pose) */
+    on_http(PADDY_API_LIBRARY, 200, "[]");
+    paddy_ui_goto("library");
+    pose_rule("pose-library-empty", 1);
+    EXPECT(HAS("Nothing to print yet") && HAS("Upload in Paddy"));
+    on_http(PADDY_API_LIBRARY, 200, "[{\"name\":\"Calibration cube.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":900,\"grams\":6,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":6}],\"hasGcode\":true}]}]");
+    pose_rule("pose-none-library-files", 0);
+    paddy_ui_goto("home");
+    /* the printer is offline, the server is not reachable, and the very first screen once the poses are here */
+    feed(edit(idle, "\"online\":true", "\"online\":false"));
+    spin(60);
+    advance(30000);
+    pose_rule("pose-printer-offline", 1);
+    feed(idle);
+    paddy_ui_set_link(PADDY_LINK_DOWN);
+    advance(30000); /* the last screen is kept for a short loss; after that the Can't connect screen */
+    EXPECT(find_plain_label(lv_screen_active(), "connect") || find_plain_label(lv_layer_top(), "connect"));
+    pose_rule("pose-cant-connect", 1);
+    paddy_ui_test_no_wifi();
+    advance(30000);
+    EXPECT(HAS("Connecting to Wi-Fi"));
+    pose_rule("pose-splash", 1);
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    feed(idle);
+    paddy_ui_goto("home");
+    /* the update page */
+    paddy_ui_set_update(PADDY_OTA_LOADING, 40, "");
+    pose_rule("pose-updating", 1);
+    paddy_ui_set_update(PADDY_OTA_IDLE, 0, "");
+    /* the sleeping pose on the saver, after a restart of the screen code with the poses already held */
+    {
+        paddy_ui_prefs_t bp = {.theme = 0, .anim = false, .tint = true, .sound = 1, .idle_min = 2, .volume = 2, .off_min = 10, .dim = 2, .help = 100};
+        paddy_ui_init(cb, &bp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(idle);
+        paddy_ui_goto("home");
+        lv_display_trigger_activity(NULL);
+        advance(125000);
+    }
+    {
+        lv_obj_t *im[8];
+        int n = pose_collect(lv_layer_top(), im, 0);
+        printf("  pose saver: stage %d, %d shown\n", paddy_ui_stage(), n);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && n == 1);
+        if (n) {
+            lv_area_t art;
+            pose_art(im[0], &art);
+            EXPECT(art.x1 >= 0 && art.x2 <= W && art.y1 >= 0 && art.y2 <= H);
+            shot("pose-saver");
+        }
+    }
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc > 1) outdir = argv[1];
@@ -717,6 +990,11 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "guide")) { guide_shots(); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "docs")) { docs_shots(&cb); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "qmark")) { qmark_shots(); return sim_fail ? 1 : 0; }
+    if (argc > 2 && !strcmp(argv[2], "poses")) {
+        pose_shots(&cb);
+        printf("pose checks: %d passed, %d failed\n", sim_pass, sim_fail);
+        return sim_fail ? 1 : 0;
+    }
 
     shot("offline-server"); /* before this screen's own Wi-Fi is up: nothing about the server */
     paddy_ui_set_wifi_status("Wi-Fi connected");

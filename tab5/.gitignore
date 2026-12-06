@@ -10,3 +10,4 @@
 /sim/build*/
 /tests/guide_check
 /tests/qr_check
+/sim/poses/
