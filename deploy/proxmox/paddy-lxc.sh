@@ -13,6 +13,7 @@
 #   PADDY_RELEASE_BASE=URL        download from another place
 # Safe to read first: nothing changes until you answer the questions. Remove it later with: pct stop CTID && pct destroy CTID
 set -euo pipefail
+export LC_ALL=C LANG=C # the host's language setting would only make the container print locale warnings
 
 say() { printf '%s\n' "$*"; }
 die() { printf '%s\n' "$*" >&2; exit 1; }

@@ -12,6 +12,8 @@
 # up in the process list).
 #
 # Safe to run again: it keeps an existing settings file and your PIN.
+# A separate data volume goes at /var/lib/private/paddy (the service uses systemd's state folder, and /var/lib/paddy is a link to it);
+# remove the lost+found folder an ext4 volume starts with, or the service stops with status 238.
 # --dry-run shows what it would do and changes nothing.
 # --root DIR installs into DIR instead of / (for testing; no service is started).
 set -euo pipefail
@@ -69,6 +71,7 @@ elif [ -n "$URL" ]; then
 else
   # No file given: take the newest release from GitHub and check it against the checksum list published beside it.
   BASE="${PADDY_RELEASE_BASE:-https://github.com/JesseWebDotCom/paddy/releases/latest/download}"
+  command -v curl >/dev/null 2>&1 || { say "This installer needs curl to download Paddy. Install it (apt-get install curl) or pass --binary FILE." >&2; exit 1; }
   say "Downloading paddy-linux-$ARCH from $BASE"
   if [ "$DRY" = 1 ]; then
     say "  [dry run] download and check the checksum"
@@ -159,7 +162,10 @@ systemctl daemon-reload
 systemctl enable --now paddy
 say "Starting Paddy..."
 for _ in $(seq 1 20); do
-  if curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1; then OK=1; break; fi
+  # a bare Debian container has no curl: fall back to bash's own network access
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1 && { OK=1; break; }
+  elif (exec 3<>/dev/tcp/127.0.0.1/8080) 2>/dev/null; then OK=1; break; fi
   sleep 1
 done
 [ "${OK:-0}" = 1 ] || { say "Paddy did not answer in 20 seconds. See why with: journalctl -u paddy -n 30" >&2; exit 1; }
