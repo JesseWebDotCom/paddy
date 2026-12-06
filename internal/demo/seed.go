@@ -228,7 +228,7 @@ func Seed(st Stores) {
 		st.Files.Store("Calibration cube.gcode.3mf", bytes.NewReader(make([]byte, 1<<20)))
 	}
 	if st.Settings != nil {
-		st.Settings.Set(settings.Values{PricePerKg: 22, KWhPrice: 0.15, Watts: 110, Currency: "$", TLFetch: true, TLKeepDays: 30, TLMaxMB: 2048, PrintTips: true})
+		st.Settings.Set(settings.Values{PricePerKg: 22, KWhPrice: 0.15, Watts: 110, Currency: "$", TLFetch: true, TLKeepDays: 30, TLMaxMB: 2048, PrintTips: true, AutoBright: true, DarkFrom: 19, DarkTo: 7})
 	}
 	if st.Snap != nil {
 		clock := time.Now()

@@ -675,6 +675,10 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		s.logAction(r, fmt.Sprintf("Print tips: %s, hidden for %q", map[bool]string{true: "on", false: "off"}[nw.PrintTips], nw.TipsHidden))
 		s.Notify() // every screen hears the change at once
 	}
+	if nw := s.jobs.Settings.Get(); nw.AutoBright != old.AutoBright || nw.DarkFrom != old.DarkFrom || nw.DarkTo != old.DarkTo {
+		s.logAction(r, fmt.Sprintf("Tab5 Auto appearance: auto brightness %s, dark from %02d:00 to %02d:00 when no camera works", map[bool]string{true: "on", false: "off"}[nw.AutoBright], nw.DarkFrom, nw.DarkTo))
+		s.Notify() // every Tab5 hears the change at once
+	}
 	if v.Presence != old.Presence || v.PresenceLevel != old.PresenceLevel {
 		s.logAction(r, fmt.Sprintf("Wake when someone is near: %s, sensitivity %d", map[bool]string{true: "on", false: "off"}[v.Presence], v.PresenceLevel))
 		s.Notify() // every Tab5 hears the change at once

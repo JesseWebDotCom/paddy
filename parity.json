@@ -470,6 +470,9 @@
     "zoneName": "built",
     "presence": "built",
     "presenceLevel": "built",
+    "autoBright": "built",
+    "darkFrom": "built",
+    "darkTo": "built",
     "printTips": "built",
     "tipsHidden": "built"
   },
@@ -521,6 +524,7 @@
       "s-server",
       "s-display",
       "s-presence",
+      "s-auto",
       "s-sounds",
       "s-costs",
       "s-objects",

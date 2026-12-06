@@ -1,7 +1,7 @@
 {
  "about": "The one definition of Paddy's guided help. The web app (web/lessons.js) and the Tab5 (tab5/components/paddy_ui/paddy_lessons.h) are generated from this file by tools/genhelp.py. Scenes are drawn on a 320 by 200 canvas.",
  "limits": {"title": 28, "text": 120, "cards": 8, "minCards": 1},
- "context": {"idle": "s-ready", "heating": "s-printing", "printing": "s-printing", "paused": "s-paused", "done": "s-done", "failed": "s-failed", "lowfil": "s-lowfil", "runout": "s-runout", "details": "s-details", "camera": "s-camera", "controls": "s-controls", "move": "s-move", "filaments": "s-filaments", "settings": "s-settings", "display": "s-display", "network": "s-server", "wifi": "s-server", "printers": "s-server", "printer": "s-server", "history": "s-history", "maint": "s-maint", "notices": "s-notices", "activity": "s-activity", "sounds": "s-sounds", "photos": "s-photos", "library": "s-library", "filedetail": "s-filedetail", "queue": "s-queue", "objects": "s-objects", "timelapse": "s-timelapse", "costs": "s-costs", "devices": "s-devices", "people": "s-people", "alertppl": "s-people", "pair": "pairing", "pin": "pairing", "login": "pairing", "offline": "s-offline", "cantconnect": "s-cantconnect", "home": "s-ready", "sheet:stop": "s-sheet-stop", "sheet:confirm": "s-sheet-confirm", "sheet:plate": "s-sheet-plate", "sheet:qprompt": "s-sheet-plate", "sheet:pfpick": "s-sheet-pick", "sheet:alerts": "s-sheet-alerts", "sheet:tlplay": "s-timelapse:1", "sheet:sched": "s-filedetail:5", "sheet:startconfirm": "s-check", "sheet:photo": "s-photos:2", "default": "screens", "find": "s-find", "sites": "s-sites", "sheet:fetch": "s-sheet-fetch", "tlset": "s-timelapse:4", "presence": "s-presence", "prestest": "s-presence:2", "tips": "s-tips", "sheet:tip": "s-tips:1"},
+ "context": {"idle": "s-ready", "heating": "s-printing", "printing": "s-printing", "paused": "s-paused", "done": "s-done", "failed": "s-failed", "lowfil": "s-lowfil", "runout": "s-runout", "details": "s-details", "camera": "s-camera", "controls": "s-controls", "move": "s-move", "filaments": "s-filaments", "settings": "s-settings", "display": "s-display", "network": "s-server", "wifi": "s-server", "printers": "s-server", "printer": "s-server", "history": "s-history", "maint": "s-maint", "notices": "s-notices", "activity": "s-activity", "sounds": "s-sounds", "photos": "s-photos", "library": "s-library", "filedetail": "s-filedetail", "queue": "s-queue", "objects": "s-objects", "timelapse": "s-timelapse", "costs": "s-costs", "devices": "s-devices", "people": "s-people", "alertppl": "s-people", "pair": "pairing", "pin": "pairing", "login": "pairing", "offline": "s-offline", "cantconnect": "s-cantconnect", "home": "s-ready", "sheet:stop": "s-sheet-stop", "sheet:confirm": "s-sheet-confirm", "sheet:plate": "s-sheet-plate", "sheet:qprompt": "s-sheet-plate", "sheet:pfpick": "s-sheet-pick", "sheet:alerts": "s-sheet-alerts", "sheet:tlplay": "s-timelapse:1", "sheet:sched": "s-filedetail:5", "sheet:startconfirm": "s-check", "sheet:photo": "s-photos:2", "default": "screens", "find": "s-find", "sites": "s-sites", "sheet:fetch": "s-sheet-fetch", "tlset": "s-timelapse:4", "presence": "s-presence", "prestest": "s-presence:2", "tips": "s-tips", "auto": "s-auto", "sheet:tip": "s-tips:1"},
  "screens": ["idle", "heating", "printing", "paused", "done", "failed", "lowfil", "runout", "details", "camera", "controls", "move", "filaments", "settings", "display", "network", "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue", "objects", "timelapse", "costs", "devices", "people", "alertppl", "pair", "pin", "login", "offline", "cantconnect", "sheet:stop", "sheet:confirm", "sheet:plate", "sheet:qprompt", "sheet:pfpick", "sheet:alerts", "sheet:tlplay", "sheet:sched", "sheet:startconfirm", "sheet:photo", "find", "sites", "sheet:fetch"],
  "find": {
   "sites": [
@@ -552,7 +552,7 @@
   ]},
   {"id": "s-display", "title": "Display", "blurb": "How the screen looks", "cards": [
    {"title": "Display", "text": "These choices change how this screen looks.", "scene": "theme"},
-   {"title": "Light, dark or auto", "text": "Auto follows the time of day. Pick what is easiest on your eyes.", "scene": "theme"},
+   {"title": "Light, dark or auto", "text": "Auto follows the light in the room. Pick what is easiest on your eyes.", "scene": "theme"},
    {"title": "The glow", "text": "The soft color behind the page shows what the printer is doing.", "scene": "colors"},
    {"title": "Calm", "text": "Calm turns off most of the motion.", "scene": "wait"},
    {"title": "The saver", "text": "After a quiet spell the screen dims and shows a clock. A touch wakes it. A notice closes before that, on its own.", "scene": "wait"}
@@ -561,6 +561,12 @@
    {"title": "Wake when near", "text": "The Tab5 can light up when someone walks up. It uses its own front camera. It is off until you turn it on.", "scene": "camera"},
    {"title": "Nothing is kept", "text": "Pictures are never saved or sent. The camera looks only while the screen is off, dim or on the idle screen.", "scene": "camera"},
    {"title": "Test it", "text": "Walk in front of the Tab5. The bar moves with what the camera sees. No picture is shown.", "scene": "bar"}
+  ]},
+  {"id": "s-auto", "title": "Auto appearance", "blurb": "Dark in a dark room", "cards": [
+   {"title": "Auto appearance", "text": "With Theme on Auto, the Tab5 goes dark in a dark room and light in a bright one. It uses its own front camera.", "scene": "theme"},
+   {"title": "Nothing is kept", "text": "Pictures are never saved or sent. The camera gives one brightness number every few seconds.", "scene": "camera"},
+   {"title": "Auto brightness", "text": "The backlight follows the room too. It never goes below a level you can read.", "scene": "theme"},
+   {"title": "No camera", "text": "If the camera cannot be used, Auto goes by the clock. It is dark in the hours you pick.", "scene": "wait"}
   ]},
   {"id": "s-sounds", "title": "Sounds and units", "blurb": "Tones, volume, degrees", "cards": [
    {"title": "Sounds", "text": "Tones say that something happened before you look.", "scene": "sound"},

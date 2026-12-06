@@ -90,6 +90,9 @@ typedef struct {
     bool has_presence; /* the server sent its "Wake when someone is near" setting: it is the source and the Tab5 follows it. An older server sends nothing */
     bool presence;     /* the setting is on */
     int presence_level; /* its sensitivity: 1 Low, 2 Medium, 3 High; 0 when not sent */
+    bool has_ambient;  /* the server sent its Auto appearance settings (Auto brightness and the dark hours): it is the source and the Tab5 follows it. An older server sends nothing */
+    bool auto_bright;  /* "Auto brightness" is on */
+    int dark_from, dark_to; /* the dark window Auto uses when no camera works: hours 0..23 (from 19 to 7 means 19:00 up to 06:59) */
     bool has_tips;     /* the server sent its "Show print tips" setting. An older server sends nothing: then the Tab5 shows no tips */
     bool tips_on;      /* the setting is on */
     uint16_t tips_hidden; /* bit i set: the start card was told "don't show again" for material i (the table order of paddy_tip_t.mat) */
@@ -650,6 +653,9 @@ int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max
 
 /* {"presence":true,"presenceLevel":2} for POST /api/settings: "Wake when someone is near" and its sensitivity (1 Low, 2 Medium, 3 High). */
 void paddy_body_presence(char *out, size_t n, bool on, int level);
+
+/* {"autoBright":true,"darkFrom":19,"darkTo":7} for POST /api/settings: Auto brightness and the dark hours Auto uses when no camera works. An hour outside 0..23 becomes 19 (from) or 7 (to). */
+void paddy_body_ambient(char *out, size_t n, bool auto_bright, int dark_from, int dark_to);
 
 /* {"zone":"America/New_York"} for POST /api/settings: the time zone every screen shows ("" = automatic). */
 void paddy_body_zone(char *out, size_t n, const char *zone);

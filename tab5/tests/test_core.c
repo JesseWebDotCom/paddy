@@ -833,6 +833,23 @@ static void test_features(void) {
         paddy_body_presence(pb, sizeof pb, false, 9);
         CHECK(!strcmp(pb, "{\"presence\":false,\"presenceLevel\":2}"));
     }
+    /* Auto appearance: Auto brightness and the dark hours ride with every state; an older server sends nothing */
+    {
+        paddy_state_t as;
+        const char *on = "{\"phase\":\"idle\",\"autoBright\":true,\"darkFrom\":21,\"darkTo\":0}";
+        CHECK(paddy_state_parse(on, strlen(on), &as) && as.has_ambient && as.auto_bright && as.dark_from == 21 && as.dark_to == 0);
+        const char *off = "{\"phase\":\"idle\",\"autoBright\":false,\"darkFrom\":19,\"darkTo\":7}";
+        CHECK(paddy_state_parse(off, strlen(off), &as) && as.has_ambient && !as.auto_bright && as.dark_from == 19 && as.dark_to == 7);
+        const char *none = "{\"phase\":\"idle\"}";
+        CHECK(paddy_state_parse(none, strlen(none), &as) && !as.has_ambient && !as.auto_bright && as.dark_from == 0 && as.dark_to == 0);
+        char ab[96];
+        paddy_body_ambient(ab, sizeof ab, true, 20, 6);
+        CHECK(!strcmp(ab, "{\"autoBright\":true,\"darkFrom\":20,\"darkTo\":6}"));
+        paddy_body_ambient(ab, sizeof ab, false, 0, 23);
+        CHECK(!strcmp(ab, "{\"autoBright\":false,\"darkFrom\":0,\"darkTo\":23}"));
+        paddy_body_ambient(ab, sizeof ab, true, 99, -4);
+        CHECK(!strcmp(ab, "{\"autoBright\":true,\"darkFrom\":19,\"darkTo\":7}"));
+    }
     /* spool grams */
     {
         paddy_tray_t tr;

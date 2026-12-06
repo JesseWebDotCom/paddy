@@ -125,6 +125,12 @@ type State struct {
 	Presence      *bool `json:"presence,omitempty"`
 	PresenceLevel int   `json:"presenceLevel,omitempty"`
 
+	// AutoBright, DarkFrom and DarkTo are the Tab5's Auto appearance settings (Auto brightness, and the dark hours Auto uses when no camera
+	// works), filled in for each screen as the state is sent. Pointers, so an explicit false and an hour of 0 are sent.
+	AutoBright *bool `json:"autoBright,omitempty"`
+	DarkFrom   *int  `json:"darkFrom,omitempty"`
+	DarkTo     *int  `json:"darkTo,omitempty"`
+
 	// PrintTips and TipsHidden are the "Show print tips" setting and the materials whose start card was told "don't show again",
 	// filled in for each screen as the state is sent. PrintTips is a pointer so an explicit false is sent.
 	PrintTips  *bool    `json:"printTips,omitempty"`

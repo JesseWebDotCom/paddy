@@ -39,6 +39,13 @@ type Values struct {
 	// The camera and its pictures never leave the Tab5. PresenceLevel is how easily it notices: 1 Low, 2 Medium, 3 High.
 	Presence      bool `json:"presence"`
 	PresenceLevel int  `json:"presenceLevel"`
+	// AutoBright and DarkFrom/DarkTo belong to the Tab5's Appearance: Auto. With Auto the Tab5 uses its front camera as a light sensor (the
+	// camera and its pictures never leave the Tab5): light or dark by the room, and the backlight by the room when AutoBright is on. With no
+	// usable camera it uses the time of day on this server's clock: dark from DarkFrom to DarkTo (hours 0..23; 19 to 7 means 19:00 up to
+	// 06:59). The choice of Light, Dark or Auto itself stays on each screen (a Tab5 keeps its own, so does each browser). On by default.
+	AutoBright bool `json:"autoBright"`
+	DarkFrom   int  `json:"darkFrom"`
+	DarkTo     int  `json:"darkTo"`
 	// PrintTips is "Show print tips": material-aware advice (door, plate, nozzle, drying) on the start sheet, the printing screen and the
 	// Filaments page. On by default. TipsHidden lists the materials (keys of help/materials.json, such as "pla") whose start card was told
 	// "don't show again". The server keeps both and sends them with every state, so every screen follows.
@@ -58,7 +65,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2, PrintTips: true, TipsHidden: []string{}}}
+	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2, AutoBright: true, DarkFrom: 19, DarkTo: 7, PrintTips: true, TipsHidden: []string{}}}
 	if b, err := os.ReadFile(s.path); err == nil {
 		json.Unmarshal(b, &s.v)
 	}
@@ -87,6 +94,9 @@ func (s *Store) Set(v Values) error {
 	}
 	if v.PresenceLevel < 1 || v.PresenceLevel > 3 {
 		v.PresenceLevel = 2
+	}
+	if v.DarkFrom < 0 || v.DarkFrom > 23 || v.DarkTo < 0 || v.DarkTo > 23 || v.DarkFrom == v.DarkTo {
+		v.DarkFrom, v.DarkTo = 19, 7 // a window needs two different hours between 0 and 23
 	}
 	v.TipsHidden = cleanTipKeys(v.TipsHidden)
 	for _, z := range []*string{&v.Zone, &v.ZoneHint} {

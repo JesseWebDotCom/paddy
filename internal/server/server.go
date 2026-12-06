@@ -197,6 +197,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			cfg := s.jobs.Settings.Get()
 			on := cfg.Presence
 			sn.Presence, sn.PresenceLevel = &on, cfg.PresenceLevel
+			ab, df, dt := cfg.AutoBright, cfg.DarkFrom, cfg.DarkTo
+			sn.AutoBright, sn.DarkFrom, sn.DarkTo = &ab, &df, &dt
 			tips := cfg.PrintTips
 			sn.PrintTips, sn.TipsHidden = &tips, cfg.TipsHidden
 		}

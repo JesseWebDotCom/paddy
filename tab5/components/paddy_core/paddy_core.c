@@ -380,6 +380,9 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "zoneName")) return js_string(j, s->zone_name, sizeof s->zone_name);
     if (!strcmp(k, "presence")) { s->has_presence = true; return js_bool(j, &s->presence); }
     if (!strcmp(k, "presenceLevel")) return js_int(j, &s->presence_level);
+    if (!strcmp(k, "autoBright")) { s->has_ambient = true; return js_bool(j, &s->auto_bright); }
+    if (!strcmp(k, "darkFrom")) return js_int(j, &s->dark_from);
+    if (!strcmp(k, "darkTo")) return js_int(j, &s->dark_to);
     if (!strcmp(k, "printTips")) { s->has_tips = true; return js_bool(j, &s->tips_on); }
     if (!strcmp(k, "tipsHidden")) return tips_hidden_array(j, s);
     if (!strcmp(k, "nozzleMM")) { ws(j); return js_number(j, &s->nozzle_mm); }
@@ -2359,6 +2362,11 @@ static bool printers_key(const char *k, js_t *j, void *ctx) {
 }
 void paddy_body_presence(char *out, size_t n, bool on, int level) {
     snprintf(out, n, "{\"presence\":%s,\"presenceLevel\":%d}", on ? "true" : "false", level >= 1 && level <= 3 ? level : 2);
+}
+
+void paddy_body_ambient(char *out, size_t n, bool auto_bright, int dark_from, int dark_to) {
+    snprintf(out, n, "{\"autoBright\":%s,\"darkFrom\":%d,\"darkTo\":%d}", auto_bright ? "true" : "false", dark_from >= 0 && dark_from <= 23 ? dark_from : 19,
+             dark_to >= 0 && dark_to <= 23 ? dark_to : 7);
 }
 
 void paddy_body_zone(char *out, size_t n, const char *zone) {

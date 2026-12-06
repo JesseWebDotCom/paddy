@@ -79,13 +79,13 @@ static const lv_font_t *F(int px) {
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
-       S_PRESENCE, S_PRESTEST, S_TIPS, S_COUNT };
+       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -196,6 +196,8 @@ static struct {
     bool pt_seen;             /* a picture was judged since the Test screen opened */
     lv_obj_t *pt_fill, *pt_word, *pt_tick;
     lv_timer_t *pt_timer;
+    bool amb_hold;            /* Auto brightness or the dark hours were changed here and are on their way to the server */
+    uint32_t amb_hold_at;
     bool pres_hold;           /* a change made here is on its way to the server: do not let an older state undo it */
     uint32_t pres_hold_at;
     /* Auto appearance: the theme and the backlight follow the room's brightness (paddy_ambient.c), or the clock when no camera works */
@@ -1913,7 +1915,8 @@ static void half_toggle(lv_obj_t *r, int x, int y, const char *name, bool on, in
 static void build_display(lv_obj_t *r) {
     top_sub(r, "Display", false);
     lv_obj_t *c = card(r, PADX, 120, 1192, 96);
-    lab(c, "Theme", 32, P.text, 28, 28, 300, LV_TEXT_ALIGN_LEFT);
+    lab(c, "Theme", 32, P.text, 28, 28, 150, LV_TEXT_ALIGN_LEFT);
+    if (G.pf.theme == 2) btn(c, 196, 8, 300, 80, "Auto settings", 28, K_NORM, A_GO, S_AUTO, 0); /* how Auto decides, Auto brightness and the dark hours */
     btn(c, 1192 - 28 - 3 * 200 - 32, 8, 200, 80, "Light", 30, G.pf.theme == 1 ? K_SEL : K_NORM, A_THEME, 1, 0);
     btn(c, 1192 - 28 - 2 * 200 - 16, 8, 200, 80, "Dark", 30, G.pf.theme == 0 ? K_SEL : K_NORM, A_THEME, 0, 0);
     btn(c, 1192 - 28 - 200, 8, 200, 80, "Auto", 30, G.pf.theme == 2 ? K_SEL : K_NORM, A_THEME, 2, 0);
@@ -1961,6 +1964,61 @@ static void presence_post(void) {
     G.pres_hold = true; /* a state already on its way carries the old value: keep ours for a few seconds */
     G.pres_hold_at = lv_tick_get();
     if (G.cb.post) G.cb.post(PADDY_API_COSTS_SET, b, G.cb.user);
+}
+
+static void stepper(lv_obj_t *p, int x, int y, int w, const char *val, int a, int step, int k);
+
+/* Auto brightness and the dark hours go to the server the same way. */
+static void ambient_post(void) {
+    char b[96];
+    paddy_body_ambient(b, sizeof b, G.pf.auto_bright, G.pf.dark_from, G.pf.dark_to);
+    G.amb_hold = true;
+    G.amb_hold_at = lv_tick_get();
+    if (G.cb.post) G.cb.post(PADDY_API_COSTS_SET, b, G.cb.user);
+}
+
+/* Theme > Auto settings: how Auto decides, Auto brightness, and the hours it is dark when no camera works. */
+static void build_auto(lv_obj_t *r) {
+    top_sub(r, "Auto appearance", false);
+    bool is_auto = G.pf.theme == 2;
+    lv_obj_t *c = card(r, PADX, 120, 1192, 96);
+    lab(c, "Auto brightness", 34, P.text, 28, 26, 700, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *sw = lv_switch_create(c);
+    lv_obj_set_size(sw, 120, 80);
+    lv_obj_set_pos(sw, 1192 - 28 - 120, 8);
+    if (G.pf.auto_bright) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, P.line, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, hx(0xffffff), LV_PART_KNOB);
+    lv_obj_add_event_cb(sw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)6);
+
+    lv_obj_t *h = card(r, PADX, 224, 1192, 190);
+    lab(h, "Dark hours", 34, P.text, 28, 26, 260, LV_TEXT_ALIGN_LEFT);
+    lab(h, "Used when no camera works", 28, P.dim, 330, 30, 820, LV_TEXT_ALIGN_LEFT);
+    char t[16];
+    lab(h, "From", 32, P.dim, 28, 118, 120, LV_TEXT_ALIGN_LEFT);
+    snprintf(t, sizeof t, "%02d:00", G.pf.dark_from);
+    stepper(h, 150, 92, 330, t, A_ADARK, 1, 0);
+    lab(h, "To", 32, P.dim, 560, 118, 80, LV_TEXT_ALIGN_LEFT);
+    snprintf(t, sizeof t, "%02d:00", G.pf.dark_to);
+    stepper(h, 640, 92, 330, t, A_ADARK, 1, 1);
+
+    char st[160];
+    lv_color_t sc = P.dim;
+    if (!is_auto) snprintf(st, sizeof st, "Theme is not on Auto, so nothing here is used. Choose Auto on the Display screen.");
+    else if (G.pres_state == PADDY_PSTATE_UNAVAILABLE) { snprintf(st, sizeof st, "No usable front camera. Auto uses the clock: dark in the hours above."); sc = P.warn; }
+    else if (G.pres_state == PADDY_PSTATE_RESTART) { snprintf(st, sizeof st, "Restart the Tab5 to start the camera. Auto uses the clock until then."); sc = P.warn; }
+    else if (paddy_ui_ambient_live()) { snprintf(st, sizeof st, "Using the camera. The room reads as %s now.", EFF_THEME() ? "light" : "dark"); sc = P.text; }
+    else snprintf(st, sizeof st, "Waiting for the first brightness readings, about a minute. Auto uses the clock until then.");
+    labw(r, st, 28, sc, PADX + 8, 428, 1176);
+    char note[320];
+    snprintf(note, sizeof note, "%s %s", PRESENCE_OPTIN,
+             G.pf.presence ? "It reuses the pictures the camera already looks at for Wake when someone is near."
+                           : "Wake when someone is near is off, so it takes one short look about every 45 seconds, only while Theme is Auto.");
+    labw(r, note, 28, P.dim, PADX + 8, 512, 1176);
+    labw(r, G.st.has_ambient ? "The server keeps these settings. The web app shows the same ones."
+                             : "This server does not keep these settings yet, so they are saved on this Tab5 only.",
+         28, P.dim, PADX + 8, 630, 1176);
 }
 
 /* The Test screen needs the setting on and a camera that works. */
@@ -2311,6 +2369,7 @@ static void build_page(void) {
     case S_DISPLAY: build_display(r); break;
     case S_PRESENCE: build_presence(r); break;
     case S_PRESTEST: build_prestest(r); break;
+    case S_AUTO: build_auto(r); break;
     case S_TIPS: feat_build_tips(r); break;
     case S_NETWORK: feat_build_network(r); break;
     case S_MOVE: build_move(r); break;
@@ -2873,6 +2932,7 @@ static uint32_t root_key(void) {
     h = h32(h, G.rev);
     h = h32(h, (uint32_t)G.view);
     h = h32(h, (uint32_t)G.jog);
+    h = h32(h, (uint32_t)(G.pf.auto_bright * 3 + G.pf.dark_from * 5 + G.pf.dark_to * 7 + (G.screen == S_AUTO ? paddy_ui_ambient_live() * 11 + G.amb_want * 13 : 0)));
     h = h32(h, (uint32_t)(G.pf.units * 3 + G.pf.clock24 + G.pf.tz_min * 7 + G.pf.idle_min * 11 + G.pf.off_min * 5 + G.pf.dim * 17));
     h = h32(h, (uint32_t)(G.pf.quiet_on * 5 + G.pf.quiet_from * 31 + G.pf.quiet_to));
     h = h32(h, (uint32_t)(G.pf.presence * 3 + G.pf.pres_level * 5 + G.pres_state * 7 + G.st.has_presence * 11 + G.view * 13));
@@ -3421,6 +3481,7 @@ static void tick_cb(lv_timer_t *t) {
     presence_sync();
     theme_follow();
     bl_follow();
+    if (G.screen == S_AUTO) render(false); /* the page says whether the camera's readings are in use */
     bool blocked = paddy_saver_blocked(G.screen == S_CAMERA, busy()); /* a dialog, a done card or offline never hold the saver off */
     int stage = (int)paddy_idle_stage(G.pf.idle_min, G.pf.off_min, lv_display_get_inactive_time(NULL), blocked && !G.idle.saver, saver_keep_dim());
     if (G.idle.saver) {
@@ -3864,7 +3925,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -4112,6 +4173,19 @@ static void act(int a, int v, int k) {
         if (k) { G.pf.quiet_to = wrap24(G.pf.quiet_to + v); if (G.cb.save_pref) G.cb.save_pref("quiet_to", G.pf.quiet_to, G.cb.user); }
         else { G.pf.quiet_from = wrap24(G.pf.quiet_from + v); if (G.cb.save_pref) G.cb.save_pref("quiet_from", G.pf.quiet_from, G.cb.user); }
         break;
+    case A_ADARK: { /* the dark hours: the two hours are never the same */
+        if (G.view) {
+            paddy_ui_notice("This screen is view only. Sign in with the full PIN to change this.", true);
+            return;
+        }
+        int *me = k ? &G.pf.dark_to : &G.pf.dark_from, *other = k ? &G.pf.dark_from : &G.pf.dark_to;
+        int hh = wrap24(*me + v);
+        if (hh == *other) hh = wrap24(hh + v);
+        *me = hh;
+        if (G.cb.save_pref) G.cb.save_pref(k ? "dark_to" : "dark_from", hh, G.cb.user);
+        ambient_post();
+        break;
+    }
     case A_UNITS:
         G.pf.units = v;
         if (G.cb.save_pref) G.cb.save_pref("units", v, G.cb.user);
@@ -4308,6 +4382,18 @@ static void sw_cb(lv_event_t *e) {
         if (G.cb.save_pref) G.cb.save_pref("presence", on, G.cb.user);
         presence_post();
         presence_sync();
+        render(true);
+        return;
+    }
+    if (which == 6) { /* Auto brightness */
+        if (G.view) {
+            paddy_ui_notice("This screen is view only. Sign in with the full PIN to change this.", true);
+            render(true);
+            return;
+        }
+        G.pf.auto_bright = on;
+        if (G.cb.save_pref) G.cb.save_pref("auto_br", on, G.cb.user);
+        ambient_post();
         render(true);
         return;
     }
@@ -4537,6 +4623,25 @@ void paddy_ui_set_state(const paddy_state_t *s) {
             if (lv != G.pf.pres_level) {
                 G.pf.pres_level = lv;
                 if (G.cb.save_pref) G.cb.save_pref("pres_lvl", lv, G.cb.user);
+            }
+        }
+    }
+    if (s->has_ambient) { /* the server keeps Auto brightness and the dark hours; the Tab5 follows (not for a moment after a change made here) */
+        if (G.amb_hold && (uint32_t)(lv_tick_get() - G.amb_hold_at) >= 4000) G.amb_hold = false;
+        if (!G.amb_hold) {
+            int f = paddy_amb_hour_clamp(s->dark_from, G.pf.dark_from), t = paddy_amb_hour_clamp(s->dark_to, G.pf.dark_to);
+            if (f == t) { f = G.pf.dark_from; t = G.pf.dark_to; }
+            if (s->auto_bright != G.pf.auto_bright) {
+                G.pf.auto_bright = s->auto_bright;
+                if (G.cb.save_pref) G.cb.save_pref("auto_br", s->auto_bright, G.cb.user);
+            }
+            if (f != G.pf.dark_from) {
+                G.pf.dark_from = f;
+                if (G.cb.save_pref) G.cb.save_pref("dark_from", f, G.cb.user);
+            }
+            if (t != G.pf.dark_to) {
+                G.pf.dark_to = t;
+                if (G.cb.save_pref) G.cb.save_pref("dark_to", t, G.cb.user);
             }
         }
     }
@@ -4823,7 +4928,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {

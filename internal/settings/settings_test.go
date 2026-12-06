@@ -118,3 +118,37 @@ func TestLocationIsParsedOncePerName(t *testing.T) {
 		t.Fatal("an unknown name must fall back to the machine's zone")
 	}
 }
+
+// Auto appearance (the Tab5's Auto brightness and dark hours): on and 19 to 7 by default, kept for an old file that has none of the
+// fields, an hour of 0 is a real hour, and a window that is not two different hours between 0 and 23 becomes 19 to 7.
+func TestAutoAppearanceDefaultsAndLimits(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	if g := s.Get(); !g.AutoBright || g.DarkFrom != 19 || g.DarkTo != 7 {
+		t.Fatalf("defaults: %+v", g)
+	}
+	old := t.TempDir()
+	os.WriteFile(filepath.Join(old, "settings.json"), []byte(`{"pricePerKg":12,"watts":90,"presence":true}`), 0o600)
+	s2, _ := Open(old)
+	if g := s2.Get(); !g.AutoBright || g.DarkFrom != 19 || g.DarkTo != 7 || g.PricePerKg != 12 {
+		t.Fatalf("an old file lost the defaults: %+v", g)
+	}
+	v := s2.Get()
+	v.AutoBright, v.DarkFrom, v.DarkTo = false, 0, 6
+	if err := s2.Set(v); err != nil {
+		t.Fatal(err)
+	}
+	s3, _ := Open(old)
+	if g := s3.Get(); g.AutoBright || g.DarkFrom != 0 || g.DarkTo != 6 {
+		t.Fatalf("not kept: %+v", g)
+	}
+	for _, w := range [][2]int{{24, 7}, {19, -1}, {3, 3}, {99, 99}} {
+		v.DarkFrom, v.DarkTo = w[0], w[1]
+		if err := s3.Set(v); err != nil {
+			t.Fatal(err)
+		}
+		if g := s3.Get(); g.DarkFrom != 19 || g.DarkTo != 7 {
+			t.Fatalf("%v: %+v", w, g)
+		}
+	}
+}
