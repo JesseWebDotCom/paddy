@@ -79,6 +79,7 @@ static const lv_font_t *F(int px) {
 
 /* ---------- state ---------- */
 
+#define PADDY_DOWN_GRACE_MS 30000 /* a lost server or printer link shorter than this keeps the last screen (dimmed, with a note) */
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER, S_COUNT };
@@ -140,6 +141,8 @@ static struct {
     int pin_dot_n;
     lv_obj_t *pin_err_l, *found_btn, *status_l, *pin_go, *pin_spin;
     paddy_state_t raw; /* the last state the printer reported, without the taps still waiting for an answer */
+    bool pr_pending; uint32_t pr_at;     /* the printer stopped answering: its screen waits PADDY_DOWN_GRACE_MS too */
+    lv_obj_t *lost_l, *lost_txt;         /* dims the last screen and says so while a short loss is being waited out */
     bool down_pending; uint32_t down_at; /* the stream dropped: "Can't connect" waits PADDY_DOWN_GRACE_MS so a server restart is quiet */
     bool pin_busy; /* a PIN was sent and the answer has not come back */
     lv_obj_t *ta_ssid, *ta_pass, *ta_srv, *save_btn, *show_btn;
@@ -1652,6 +1655,8 @@ static void build_controls(lv_obj_t *r) {
 
 static void saver_wake_for_event(void);
 static void timeout_init(void);
+static void lost_init(void);
+static void lost_update(void);
 static void go(int s);
 static void build_alert(void);
 #include "paddy_features.inc"
@@ -2627,6 +2632,13 @@ static void rebuild_root(void) {
 static void render(bool force) {
     if (!G.root || ota_busy()) return;
     paddy_show_t sh = paddy_select_show(G.link, G.have_state ? &G.st : NULL);
+    /* a printer that stops answering for a moment keeps the last screen (dimmed, with a small note) for PADDY_DOWN_GRACE_MS */
+    if (sh == PADDY_SHOW_PRINTER_OFFLINE && (G.show == PADDY_SHOW_NORMAL || G.pr_pending)) {
+        if (!G.pr_pending) { G.pr_pending = true; G.pr_at = lv_tick_get(); }
+        if ((uint32_t)(lv_tick_get() - G.pr_at) < PADDY_DOWN_GRACE_MS) sh = PADDY_SHOW_NORMAL;
+    } else if (sh != PADDY_SHOW_PRINTER_OFFLINE) {
+        G.pr_pending = false;
+    }
     if (G.link != PADDY_LINK_DOWN) G.wifi_up = true;
     if (sh == PADDY_SHOW_SERVER_OFFLINE && !G.wifi_up) sh = PADDY_SHOW_NO_WIFI; /* say nothing about the server until this screen's own Wi-Fi is up */
     if (sh != G.show) {
@@ -2902,6 +2914,31 @@ static paddy_dlg_t dialog_now(void) {
     return PADDY_DLG_NONE;
 }
 
+/* The last screen stays while a short loss is waited out: a faint dim over it and a small note in the top row. */
+static void lost_init(void) {
+    G.lost_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
+    lv_obj_remove_flag(G.lost_l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *dim = box(G.lost_l, 0, 0, PADDY_W, PADDY_H, hx(0x000000), 0);
+    lv_obj_set_style_bg_opa(dim, LV_OPA_20, 0);
+    lv_obj_remove_flag(dim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *pill = box(G.lost_l, 474, 26, 244, 52, hx(0x3a3d44), LV_RADIUS_CIRCLE);
+    G.lost_txt = lab(pill, "Reconnecting...", 26, hx(0xffffff), 0, 10, 244, LV_TEXT_ALIGN_CENTER);
+    lv_obj_add_flag(G.lost_l, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void lost_update(void) {
+    if (!G.lost_l) return;
+    bool pr = G.pr_pending && G.show == PADDY_SHOW_NORMAL;
+    bool on = G.down_pending || pr;
+    if (on) {
+        lv_label_set_text(G.lost_txt, G.down_pending ? "Reconnecting..." : "Printer not answering");
+        lv_obj_remove_flag(G.lost_l, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(G.lost_l);
+    } else {
+        lv_obj_add_flag(G.lost_l, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 static void timeout_init(void) {
     G.to_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
     lv_obj_remove_flag(G.to_l, LV_OBJ_FLAG_CLICKABLE);
@@ -2951,7 +2988,6 @@ static void timeout_tick(void) {
 }
 
 /* One second: the cleaning countdown, the roaming clock, and the saver stages. */
-#define PADDY_DOWN_GRACE_MS 10000
 static void opt_tick(void);
 static void ota_quiet_check(void) {
     /* a quiet look for a newer Tab5 build: a minute after the link comes up, then every 6 hours; a failed look is tried again in 5 minutes */
@@ -2977,6 +3013,8 @@ static void tick_cb(lv_timer_t *t) {
         G.cam_gaveup = true;
         render(true);
     }
+    if (G.pr_pending && G.show == PADDY_SHOW_NORMAL && (uint32_t)(lv_tick_get() - G.pr_at) >= PADDY_DOWN_GRACE_MS) render(true);
+    lost_update();
     guide_tick(); /* a tip waits until the help, a sheet or the idle screen is out of the way */
     if (G.clean_until) {
         if ((int32_t)(G.clean_until - lv_tick_get()) <= 0) {
@@ -3902,6 +3940,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     toast_init();
     ota_overlay_init();
     timeout_init();
+    lost_init();
     G.full_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_HIDDEN);

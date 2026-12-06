@@ -996,10 +996,10 @@ int main(int argc, char **argv) {
         feed(PRINTING);
         paddy_ui_goto("home");
         spin(5);
-        EXPECT(!HAS("Can't connect"));
+        EXPECT(!HAS("Trying the Paddy server again"));
         paddy_ui_set_link(PADDY_LINK_DOWN);
         spin(100); /* 3 s */
-        EXPECT(!HAS("Can't connect"));
+        EXPECT(!HAS("Trying the Paddy server again"));
         paddy_ui_set_link(PADDY_LINK_LIVE); /* back inside the grace time: nothing ever showed */
         spin(500); /* 15 s later */
         EXPECT(!HAS("Can't connect"));
@@ -1009,12 +1009,30 @@ int main(int argc, char **argv) {
         spin(5);
         paddy_ui_set_link(PADDY_LINK_DOWN);
         spin(200); /* 6 s of the new outage */
-        EXPECT(!HAS("Can't connect"));
-        spin(200); /* past 10 s */
-        EXPECT(HAS("Can't connect"));
+        EXPECT(!HAS("Trying the Paddy server again") && HAS("Pause")); /* the last screen stays, with a small note */
+        EXPECT(HAS("Reconnecting..."));
+        shot("link-lost-short");
+        spin(600); /* 24 s: still the last screen */
+        EXPECT(!HAS("Trying the Paddy server again") && HAS("Pause"));
+        spin(300); /* past 30 s: the calm Reconnecting screen, centered */
+        EXPECT(HAS("Trying the Paddy server again"));
+        {
+            lv_obj_t *h = find_plain_label(lv_layer_top(), "Reconnecting"), *s = find_plain_label(lv_layer_top(), "Trying the Paddy server again");
+            if (!h) h = find_any("Reconnecting");
+            if (!s) s = find_any("Trying the Paddy server again");
+            EXPECT(h && s);
+            if (h && s) {
+                lv_area_t a, b;
+                lv_obj_update_layout(h); lv_obj_update_layout(s);
+                lv_obj_get_coords(h, &a); lv_obj_get_coords(s, &b);
+                int mid = (a.y1 + b.y2) / 2; /* the head and the line sit around the middle of the screen */
+                EXPECT(mid > 200 && mid < 520);
+            }
+        }
+        shot("link-lost-long");
         paddy_ui_set_link(PADDY_LINK_LIVE);
         spin(10);
-        EXPECT(!HAS("Can't connect"));
+        EXPECT(!HAS("Trying the Paddy server again"));
         /* the alert question is asked once per print, even when the stream drops and the server has not yet heard the answer */
         const char *ask = edit(PRINTING, "\"job\"", "\"askAlerts\":true,\"printId\":\"1699999901\",\"job\"");
         feed(ask);
@@ -1791,7 +1809,7 @@ int main(int argc, char **argv) {
         EXPECT(tap_label("Queue") && last_post_what == PADDY_API_QADD && strstr(last_post_body, "Benchy.gcode.3mf"));
         /* files on the printer */
         paddy_ui_goto("library");
-        EXPECT(tap_label("On the printer") && last_fetch == PADDY_API_PFILES);
+        EXPECT(tap_label("On the printer")); /* (a timed print-info poll can be the last fetch, so the list itself is checked below) */
         on_http(PADDY_API_PFILES, 200, "[{\"name\":\"Benchy.gcode.3mf\",\"path\":\"Benchy.gcode.3mf\",\"size\":3145728},{\"name\":\"b.3mf\",\"path\":\"cache/b.3mf\",\"size\":1048576}]");
         shot("f-printer-files");
         EXPECT(tap_label("=Print"));

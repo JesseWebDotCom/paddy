@@ -150,7 +150,7 @@ static void test_offline(void) {
     CHECK(paddy_select_show(PADDY_LINK_LIVE, &s) == PADDY_SHOW_NORMAL);
 
     CHECK(paddy_offline_text(PADDY_SHOW_SERVER_OFFLINE, NULL, 0, h, sizeof h, b, sizeof b));
-    CHECK(!strcmp(h, "Can't connect") && !strcmp(b, "Trying the Paddy server again"));
+    CHECK(!strcmp(h, "Reconnecting") && !strcmp(b, "Trying the Paddy server again"));
     CHECK(paddy_offline_text(PADDY_SHOW_NO_WIFI, NULL, 0, h, sizeof h, b, sizeof b) && !strcmp(h, "Connecting to Wi-Fi"));
     CHECK(paddy_offline_text(PADDY_SHOW_WRONG_CODE, &s, 0, h, sizeof h, b, sizeof b));
     CHECK(!strcmp(h, "Wrong access code") && !strcmp(b, "Update it on the Paddy server."));

@@ -478,7 +478,7 @@ bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now,
         snprintf(sub, sn, "Just a moment");
         return true;
     case PADDY_SHOW_SERVER_OFFLINE:
-        snprintf(head, hn, "Can't connect");
+        snprintf(head, hn, "Reconnecting");
         snprintf(sub, sn, "Trying the Paddy server again");
         return true;
     case PADDY_SHOW_WRONG_CODE:
