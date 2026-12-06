@@ -20,9 +20,20 @@ services:
       TZ: "${TZ:-UTC}"
     volumes:
       - paddy-data:/data
+    # The port is open to every machine that can reach this computer, and it is plain http: the PIN crosses your network in the
+    # clear. That is what lets phones and the Tab5 reach it. To keep it to this computer only, write "127.0.0.1:8080:8080" and
+    # put Tailscale or an https proxy in front (see the Security page of the docs).
     ports:
       - "8080:8080"
     # network_mode: host
+    # The program runs as an ordinary user (65532, set in the image) with nothing extra it does not need.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   paddy-data:

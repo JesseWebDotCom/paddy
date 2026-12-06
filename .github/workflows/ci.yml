@@ -9,11 +9,22 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          go-version: "1.22"
-      - uses: actions/setup-node@v4
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
       - run: make test
+      - name: Race detector on the server and the start-up wiring
+        run: go test -race . ./internal/server ./internal/auth
+      # The two checks below were added without being run on a runner; they report but do not fail the build until they have run clean once.
+      - name: Shell scripts
+        continue-on-error: true
+        run: shellcheck --severity=warning deploy/install.sh deploy/install-macos.sh scripts/release.sh tools/publish-firmware.sh
+      - name: Known vulnerabilities in the Go code
+        continue-on-error: true
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...

@@ -1,44 +1,71 @@
 name: Release
 # Runs when a version tag such as v0.4.0 is pushed. It tests, builds every binary and checksum,
-# attaches them to a GitHub release, and publishes the multi-architecture Docker image.
+# attaches them to a GitHub release with a signed build provenance record, and publishes the multi-architecture Docker image.
+# The test job can only read the repository. Only the release job can write, and only after the tests pass.
 on:
   push:
     tags: ["v*"]
 permissions:
-  contents: write
-  packages: write
+  contents: read
 jobs:
-  release:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.22"
-      - uses: actions/setup-node@v4
+          go-version-file: go.mod
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
       - run: make test
+      # The Tab5 installer image must be rebuilt for this release (TAB5.md, "Release image"); the build stops here if it is not.
+      - run: python3 tools/check_installer.py --source
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the release
+      packages: write       # push the Docker image
+      id-token: write       # sign the provenance record
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
       - run: bash scripts/release.sh "${GITHUB_REF_NAME}"
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: "dist/*"
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${GITHUB_REF_NAME}" dist/* --title "${GITHUB_REF_NAME}" --generate-notes
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - uses: docker/build-push-action@v6
+      - id: docker
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
+          provenance: mode=max
           build-args: VERSION=${{ github.ref_name }}
           tags: |
             ghcr.io/jessewebdotcom/paddy:${{ github.ref_name }}
             ghcr.io/jessewebdotcom/paddy:latest
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-name: ghcr.io/jessewebdotcom/paddy
+          subject-digest: ${{ steps.docker.outputs.digest }}
+          push-to-registry: true
