@@ -1,0 +1,25 @@
+# Run Paddy with Docker:
+#   1. Copy deploy/paddy.env.example to .env and fill in your printer's address, serial number and access code.
+#   2. docker compose up -d
+#   3. Open http://<this machine's address>:8080. The first start prints your PIN in the log (docker compose logs paddy), or set PADDY_PIN in .env to choose one.
+#
+# Printer discovery on the network: the Tab5 finds Paddy by mDNS, and mDNS does not cross Docker's own network.
+# If you use the Tab5, uncomment "network_mode: host" and delete the "ports" lines (Linux only). A phone or a browser
+# works either way, because you type the address.
+services:
+  paddy:
+    image: ghcr.io/jessewebdotcom/paddy:latest
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PADDY_DATA: /data
+      PADDY_LISTEN: ":8080"
+    volumes:
+      - paddy-data:/data
+    ports:
+      - "8080:8080"
+    # network_mode: host
+
+volumes:
+  paddy-data:

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the Paddy server as a service on Linux (systemd). Run it as root.
 #
+#   curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/install.sh | sudo bash
 #   sudo bash install.sh --binary ./paddy-linux-arm64
 #   sudo bash install.sh --url https://example.com/paddy-linux-arm64 --sha256 <hash>
 #   sudo bash install.sh --uninstall
@@ -26,7 +27,7 @@ while [ $# -gt 0 ]; do
     --model) MODEL="$2"; shift 2 ;;
     --dry-run) DRY=1; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1. Run with --help." >&2; exit 2 ;;
   esac
 done
@@ -66,11 +67,20 @@ elif [ -n "$URL" ]; then
   say "Downloading $URL"
   if [ "$DRY" = 1 ]; then say "  [dry run] download"; else curl -fsSL "$URL" -o "$TMP"; fi
 else
-  say "There is no download yet. Pass --binary FILE (build one with 'make dist'; this machine needs paddy-linux-$ARCH) or --url URL." >&2
-  exit 1
+  # No file given: take the newest release from GitHub and check it against the checksum list published beside it.
+  BASE="${PADDY_RELEASE_BASE:-https://github.com/JesseWebDotCom/paddy/releases/latest/download}"
+  say "Downloading paddy-linux-$ARCH from $BASE"
+  if [ "$DRY" = 1 ]; then
+    say "  [dry run] download and check the checksum"
+  else
+    curl -fsSL "$BASE/paddy-linux-$ARCH" -o "$TMP" || { say "Could not download Paddy. Check this machine's internet connection, or pass --binary FILE." >&2; exit 1; }
+    SUMS="$(curl -fsSL "$BASE/SHA256SUMS")" || { say "Could not download the checksum list, so nothing was installed." >&2; exit 1; }
+    SHA="$(printf '%s\n' "$SUMS" | awk -v f="paddy-linux-$ARCH" '$2 == f {print $1}')"
+    [ -n "$SHA" ] || { say "The checksum list has no entry for paddy-linux-$ARCH. Nothing was installed." >&2; exit 1; }
+  fi
 fi
 if [ -n "$SHA" ] && [ "$DRY" = 0 ]; then
-  GOT="$(sha256sum "$TMP" 2>/dev/null | cut -d' ' -f1 || shasum -a 256 "$TMP" | cut -d' ' -f1)"
+  if command -v sha256sum >/dev/null 2>&1; then GOT="$(sha256sum "$TMP" | cut -d' ' -f1)"; else GOT="$(shasum -a 256 "$TMP" | cut -d' ' -f1)"; fi
   [ "$GOT" = "$SHA" ] || { say "The file's checksum does not match. Not installing." >&2; exit 1; }
   say "Checksum matches."
 fi
