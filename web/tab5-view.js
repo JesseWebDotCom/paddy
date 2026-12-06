@@ -242,7 +242,7 @@
 
   /* ---- pickers: any screen, any sheet, any mocked state ---- */
   const SCREENS = ['home', 'details', 'camera', 'controls', 'filaments', 'settings', 'display', 'network', 'move', 'history', 'maint', 'notices', 'activity',
-    'sounds', 'photos', 'library', 'file', 'queue', 'objects', 'timelapse', 'costs', 'devices', 'people', 'find'];
+    'sounds', 'photos', 'library', 'file', 'queue', 'objects', 'timelapse', 'costs', 'devices', 'people', 'find', 'presence', 'prestest'];
   const SHEETS = ['stop', 'pause', 'cancel', 'home', 'zdown'];
   const ALERTS = ['ask', 'pick', 'pin', 'name', 'newpin', 'method', 'made', 'close'];
   const BASE = {
