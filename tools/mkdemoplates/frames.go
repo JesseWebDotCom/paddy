@@ -50,7 +50,7 @@ func printerHead(x, y, z float64) *Mesh {
 	return m
 }
 
-// writeFrames draws the demo camera's pictures: the boat on the plate at 14 stages of its print, with the toolhead on top.
+// writeFrames draws the demo camera's pictures: the boat on the plate at 14 stages of its print, from a third of the way up to done, with the toolhead on top.
 func writeFrames(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -76,10 +76,10 @@ func writeFrames(dir string) error {
 	cam.cy += 40
 	cols := []rgb{hex("1F74FF"), hex("1F74FF"), hex("3A3F47"), hex("8C9199")}
 	for f := 0; f < frameCount; f++ {
-		h := top * float64(f+1) / frameCount
+		h := top * (0.34 + 0.66*float64(f)/(frameCount-1)) // the first picture already shows a hull, the last the finished boat
 		m := &Mesh{}
 		m.add(clipZ(boat, h))
-		m.add(printerHead(10*math.Sin(float64(f)*1.3), 0, h))
+		m.add(printerHead(22*math.Sin(float64(f)*1.3), 5, h))
 		img := render(m, cols, cam)
 		var buf bytes.Buffer
 		if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 74}); err != nil {
