@@ -2,6 +2,7 @@
 const $=s=>document.querySelector(s);
 const P={
  wifi:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>',
+ more:'<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
  bulb:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
  pause:'<path d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z" fill="currentColor"/>', play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>',
@@ -250,15 +251,16 @@ function home(){
  if(S.mode==='idle')return gIdle();
  const heat=S.mode==='heating',paused=S.mode==='paused';
  const steps=['Warming the build plate','Checking the bed is level','Cleaning the nozzle','Warming the nozzle'];
- const left=heat?`<div class="steps grow">${steps.map((s,i)=>`<div class="st ${i<S.stage?'done':i===S.stage?'now':''}"><span class="o">${i<S.stage?ic('check',26):''}</span>${s}</div>`).join('')}<div style="margin-top:10px">${fChip()}</div></div>`:
-  `${ring()}<div class="grow"><button class="jn jlink" data-act="go" data-v="details">${S.job}${ic('right',34)}</button><div class="big">${fmt(rem())}<small>left · ${S.total?'Layer '+S.layer+'/'+S.total:eta()}</small></div><div class="row" style="gap:14px;flex-wrap:wrap;align-items:center">${paused?'<span class="pill warn">Paused</span>':''}${fChip()}</div></div>`;
- const cam=`<button class="prev" data-act="go" data-v="camera">${camBox('sq')}<span class="cm">${ic('camera',34)}</span></button>`;
- const cell=(l,v)=>`<div class="dcell"><span>${l}</span><b>${v}</b></div>`;
- const act=AMS.find(t=>t.act)||(EXT&&EXT.active?{t:EXT.type}:null);
- const cells=`<div class="dcells">${cell('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${cell('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${S.caps.chamber?cell('Chamber',deg(S.chamber)):cell('Time',fmt(rem()))}${cell('Speed',SPEEDS[S.speed-1]||'-')}${cell('Fan',(S.fan||0)+'%')}${cell('Filament',act&&act.t&&act.t!=='Empty'?esc(act.t):'-')}</div>`;
- const cam2=`<button class="btn cmp" data-act="go" data-v="camera">${ic('camera',34)}Camera</button>`,spd=`<button class="btn cmp" data-act="go" data-v="controls">${ic('pulse',34)}Speed</button>`;
- const acts=heat?`<div class="acts cmpr"><button class="btn cmp" data-act="stopask">${ic('stop',34)}Stop</button>${spd}${cam2}</div>`:`<div class="acts cmpr">${paused?`<button class="btn pri cmp" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri cmp" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn cmp" data-act="stopask">${ic('stop',34)}Stop</button>${spd}${skipOffered()?`<button class="btn cmp" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}${cam2}</div>`;
- return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${cells}${acts}</div>`}
+ // One skeleton, the same as the Tab5: a card tinted with the filament color on the left (the camera, or the plate picture), the time left
+ // and the temperatures on the right, three compact buttons. The camera stays the default here, since a phone is usually far from the printer.
+ const act=AMS.find(t=>t.act)||(EXT&&EXT.active?EXT:null),tint=act&&act.c&&act.c[0]==='#'?act.c:'#00ae42';
+ const pic=!S.cam?plateImg():'';
+ const left=`<button class="hcard" data-act="go" data-v="camera" style="--tint:${esc(tint)}"><span class="hl">${!heat&&S.total?'Layer '+S.layer+' of '+S.total:''}</span><span class="hc">${ic('camera',34)}</span><div class="hbody">${S.cam?camBox('sq'):pic||`<div class="nocam">${ic('printer',96)}</div>`}</div></button>`;
+ const chip=(i,a,v,t)=>`<span class="tchip t-${tst(a)}">${tIc(i,40,a)}<b>${deg(v)}</b></span>`;
+ const temps=`<div class="tchips">${chip('nozzle',S.nozzle,S.nozzle[0])}${chip('heat',S.bed,S.bed[0])}${S.caps.chamber?chip('chamber',chA(),S.chamber):''}</div>`;
+ const hero=heat?`<div class="hhero st4">${steps[S.stage]||steps[0]}</div>`:`<div class="hhero">${fmt(rem())}<small>${paused?'paused':'left'}</small><div class="hbar"><i style="width:${S.pct}%"></i></div><span class="hpct">${S.pct}%</span></div>`;
+ const right=`<div class="hright"><button class="hjob" data-act="go" data-v="details">${esc(S.job)}</button>${hero}${temps}${fChip()}<div class="acts cmpr">${heat?'':paused?`<button class="btn pri cmp" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri cmp" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn cmp" data-act="stopask">${ic('stop',34)}Stop</button><button class="btn cmp" data-act="more">${ic('more',34)}More</button></div></div>`;
+ return `<div class="scr">${homeTop()}<div class="hmain">${left}${right}</div></div>`}
 function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?`Slot ${S.sel+1} (${esc(a.t)}) has ${a.r}% left.`:'Check the spool.';
  const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${S.job} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;
@@ -497,6 +499,7 @@ function sheet(){
  {const x=startSheets(s);if(x!==null)return x}
  if(s==='photo'&&S.photo)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/snapshots/get?name=${encodeURIComponent(S.photo)}" alt=""></div>`;
  if(s==='alerts'&&S.al)return alertSheet();
+ if(s==='more')return `<div class="ovl" data-act="close"><div class="sheet wide" ><h3>More</h3><div class="moregrid"><button class="btn" data-act="go" data-v="controls">${ic('pulse',34)}Speed</button><button class="btn" data-act="go" data-v="controls">${ic('fan',34)}Fans</button>${skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}<button class="btn" data-act="go" data-v="camera">${ic('camera',34)}Camera</button><button class="btn" data-act="light">${ic('bulb',34)}Light ${S.light?'off':'on'}</button><button class="btn" data-act="go" data-v="filaments">${ic('spool',34)}Filaments</button></div></div></div>`
  if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${S.job} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i></button></div></div></div>`;
  if(s==='confirm'){const c=S.confirm;return `<div class="ovl"><div class="sheet"><h3>${c.t}</h3><p>${c.b}</p><div class="row" style="gap:64px"><button class="btn" data-act="close">Not now</button><button class="btn ${c.d?'dng':'pri'}" data-act="okconf">${c.ok}</button></div></div></div>`}
  return ''}
@@ -616,6 +619,7 @@ function act(a,v,k){
     break}
   case 'close':S.sheet=null;break;
   case 'stopask':S.sheet='stop';break;
+  case 'more':S.sheet='more';break;
   case 'resume':cmd({action:'resume'});return;
   case 'dismiss':S.dismissed=true;S.mode='printing';break;
   case 'done':S.ack=S.endKey||'';S.mode='idle';S.screen='home';break;

@@ -1038,7 +1038,7 @@ int main(int argc, char **argv) {
         EXPECT(HAS("Update ready"));
         shot("update-banner");
         overlap_rule("update banner");
-        layout_rule("front page with update banner", 14, 40);
+        layout_rule("front page with update banner", 8, 16);
         EXPECT(tap_label("Update ready"));
         spin(10);
         EXPECT(n_ota_install == 1);
@@ -1056,7 +1056,7 @@ int main(int argc, char **argv) {
         spin(40);
         EXPECT(n_cam_on == 0); /* no camera stream while the front page is showing */
         EXPECT(HAS("42%"));
-        layout_rule("front page with the plate picture", 14, 40);
+        layout_rule("front page with the plate picture", 9, 20);
         overlap_rule("front page plate picture");
         shot("home-spool-strip");
         tap_down(810, 68); tap_up(); spin(20); /* the spool strip left of the light opens Filaments */
@@ -1077,6 +1077,30 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         spin(40);
         EXPECT(n_cam_on >= 1); /* "Show camera on home" is on */
+    }
+    {   /* More: Speed, Fans, Skip, Camera, Light and Filaments are one tap away */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        paddy_ui_goto("home");
+        spin(10);
+        EXPECT(tap_label("More"));
+        spin(10);
+        EXPECT(HAS("Speed") && HAS("Fans") && HAS("Camera") && HAS("Filaments") && HAS("Light"));
+        overlap_rule("more sheet");
+        EXPECT(tap_label("Filaments"));
+        spin(10);
+        EXPECT(paddy_ui_screen() == 4);
+        paddy_ui_goto("home");
+        spin(10);
+        EXPECT(tap_label("More"));
+        spin(10);
+        last_cmd[0] = 0;
+        EXPECT(tap_label("Light"));
+        spin(10);
+        EXPECT(strstr(last_cmd, "light") != NULL);
+        paddy_ui_goto("home");
+        spin(10);
     }
     paddy_ui_notice("This screen is view only. Sign in with the full PIN to control the printer.", true);
     shot("b-toast");
@@ -1182,7 +1206,7 @@ int main(int argc, char **argv) {
         printf("  --- the filament chip: ok, short, low, spool holder, heating, paused\n");
         with(p1s, "home", "chip-printing-ok");
         EXPECT(find_plain_label(lv_screen_active(), "Slot 1") == NULL); /* a calm front page: no filament chip while all is well */
-        layout_rule("front page, printing", 14, 40);
+        layout_rule("front page, printing", 9, 19);
         static const char *LIB =
             "[{\"name\":\"Big vase.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":30000,\"grams\":900,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"usedG\":900}],\"hasGcode\":true}]}]";
         paddy_ui_goto("library");
@@ -1194,9 +1218,9 @@ int main(int argc, char **argv) {
         with(edit(p1s, "\"active\":true", "\"active\":false"), "home", "chip-printing-holder");
         EXPECT(find_plain_label(lv_screen_active(), "Spool holder") == NULL && find_plain_label(lv_screen_active(), "unknown") == NULL);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "home", "chip-heating");
-        layout_rule("front page, heating", 14, 40);
+        layout_rule("front page, heating", 8, 16);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "home", "chip-paused");
-        layout_rule("front page, paused", 14, 40);
+        layout_rule("front page, paused", 9, 19);
         with(p1s, "filaments", "filaments-calm");
         layout_rule("filaments", 12, 24);
         with(p1s, "settings", "me-sizes");

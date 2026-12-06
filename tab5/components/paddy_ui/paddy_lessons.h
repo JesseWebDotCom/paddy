@@ -1552,6 +1552,7 @@ static const help_ctx_t HELP_CTX[] = {
     {"home", 16, 0},
     {"sheet:stop", 47, 0},
     {"sheet:confirm", 48, 0},
+    {"sheet:more", 17, 0},
     {"sheet:plate", 49, 0},
     {"sheet:qprompt", 49, 0},
     {"sheet:pfpick", 50, 0},

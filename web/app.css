@@ -490,3 +490,24 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .acts.cmpr{gap:16px;justify-content:flex-start;flex-wrap:wrap}
 .btn.cmp{flex:none;width:200px;height:96px;padding:0 12px;font-size:32px;gap:10px}
 .pt .dcells{grid-template-columns:repeat(2,1fr)}
+
+/* the front page skeleton, same as the Tab5: a tinted card, the time left and the temperatures, three compact buttons */
+.hmain{display:flex;gap:44px;flex:1;min-height:0;align-items:stretch}
+.hcard{position:relative;flex:0 0 55%;border-radius:40px;background:color-mix(in srgb,var(--tint) 30%,var(--card));overflow:hidden;padding:0;display:block}
+.hcard .hl{position:absolute;left:28px;top:20px;font-size:28px;z-index:2}
+.hcard .hc{position:absolute;right:24px;top:18px;z-index:2;opacity:.9}
+.hcard .hbody{position:absolute;left:24px;right:24px;top:76px;bottom:24px;border-radius:28px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.hcard .hbody img,.hcard .hbody video{width:100%;height:100%;object-fit:contain}
+.hright{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;min-width:0}
+.hjob{background:none;padding:0;font-size:28px;color:var(--dim);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hhero{font-size:84px;font-weight:700;line-height:1.05;position:relative}
+.hhero small{display:block;font-size:28px;font-weight:400;color:var(--dim);margin-top:2px}
+.hhero.st4{font-size:44px}
+.hbar{height:12px;border-radius:6px;background:color-mix(in srgb,#808080 40%,var(--card));margin:14px 110px 0 0;overflow:hidden}
+.hbar i{display:block;height:100%;background:var(--acc);border-radius:6px}
+.hpct{position:absolute;right:0;bottom:-6px;font-size:28px;font-weight:400}
+.tchips{display:flex;gap:22px}.tchip{display:inline-flex;align-items:center;gap:8px;font-size:34px}
+.moregrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}.moregrid .btn{height:100px;font-size:32px}
+.pt .hmain{flex-direction:column}.pt .hcard{flex:0 0 46%}
+.hright .btn.cmp{width:160px;height:88px;font-size:30px;padding:0 8px}
+.hright .acts.cmpr{flex-wrap:nowrap;gap:16px}

@@ -282,7 +282,7 @@ Measured on Jesse's Bambu Handy screenshots (1320 x 2868 px, 460 ppi). The Tab5 
 | Tile inner padding | 38 | 24 | 24 |
 | Skip / Pause / Stop height | 119 | 76 | 96 |
 | Smallest tap target (44 pt) | 132 | 84 | 80 (sim rule) |
-| Action button height | 119 | 76 | 96 (200 px wide, not full width) |
+| Action button height | 119 | 76 | 88 (160 px wide, not full width) |
 
 The bottom tab bar is gone; the gear in the top bar opens the Menu.
 
@@ -299,6 +299,6 @@ The bottom tab bar is gone; the gear in the top bar opens the Menu.
 
 While a print runs or heats, the front page shows the slicer's picture of the plate (the model in its filament colors) big on the right, with percent and layer over it. A file with no picture shows the printer with its heat pills. The round camera button on the picture opens the live camera. Display has "Show camera on home" (default off): when on, the front page shows the live camera there as before. With it off the Tab5 opens no camera stream while it sits on the front page.
 
-## No tab bar: the front page is the printer
+## The front page: one skeleton
 
-The front page shows what people look at: status dot and name, spool dots, light, help and a gear; the plate picture with percent and layer; temperatures, time, speed, fan and the spool in use; and compact action buttons (Pause or Resume, Stop, Speed, Skip when there are objects, Camera), 200 px wide. The gear opens the Menu: Find models, Library, Queue, History, Photos, Timelapse, Details, Maintenance, Device control, Move, Filaments, and the settings pages. The Menu has a back arrow instead of a tab bar. The web does the same.
+Top bar: status dot and printer name; right side the spool dots (the one in use ringed in green), light, ? and the gear. Body: on the left one big rounded card tinted with the main filament color, holding the plate picture (or the live camera when "Show camera on home" is on) with "Layer 72 of 192" top left and a camera icon top right (a tap opens the camera). On the right, centered: the job name small and gray, the time left as the hero number, a thin green progress bar with the percent, and an icon and a number each for the nozzle, the bed and (when the printer has one) the chamber, orange while heating, blue while cooling, white when steady. Bottom right: three buttons, Pause (green), Stop, and More. More opens a sheet with Speed, Fans, Skip (when the file has objects), Camera, Light and Filaments. There is no tab bar, no step strip, no pills. Idle shows the printer and "Ready" with "Start something" and "Find a model". The gear opens the Menu: Find models, Library, Queue, History, Photos, Timelapse, Maintenance, Details and the settings pages. The web follows the same skeleton (its card shows the camera by default).

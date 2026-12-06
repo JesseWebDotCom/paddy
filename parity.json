@@ -193,7 +193,7 @@
       "title": "No tab bar: the front page is the printer; a gear in the top bar opens the Menu (find models, library, queue, history, photos, timelapse, maintenance, details, settings)",
       "routes": [],
       "tab5": "built",
-      "note": "Replaces the old bottom bar. The front page shows temperatures, time, speed, fan and the spool in use, and compact Pause, Stop, Speed, Skip and Camera buttons."
+      "note": "Replaces the old bottom bar. The front page is one skeleton: a tinted card with the model (web: the camera by default), the time left, temperatures, and Pause, Stop and More (Speed, Fans, Skip, Camera, Light, Filaments)."
     },
     {
       "id": "device-control-tiles",
