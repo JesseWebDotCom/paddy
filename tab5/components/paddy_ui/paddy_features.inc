@@ -867,6 +867,23 @@ static void feat_act(int s, int k) {
         f_post(PADDY_API_QDISMISS, "");
         f_close();
         return;
+    case F_AGAIN: { /* Print again: the file page of the file that just finished */
+        int idx = -1;
+        size_t jl = strlen(G.st.job);
+        for (int i = 0; i < FT.lib.count && jl; i++)
+            if (!strncmp(FT.lib.files[i].name, G.st.job, jl) && (FT.lib.files[i].name[jl] == 0 || FT.lib.files[i].name[jl] == '.')) idx = i;
+        if (idx < 0) { f_refresh_lists(S_LIBRARY); go(S_LIBRARY); break; }
+        paddy_start_init(&FT.st, idx, &FT.lib, &G.st);
+        FT.pfile = -1;
+        go(S_FILE);
+        break;
+    }
+    case F_CLEAR: /* the plate is clear: the end is answered and the waiting queue is told */
+        FT.plate_dismissed = true;
+        FT.queue.awaiting_clear = false;
+        f_post(PADDY_API_QDISMISS, "");
+        act(A_DONE, 0, 0);
+        break;
     case F_COSTS_STEP: paddy_costs_step(&FT.costs, k / 2, (k & 1) ? 1 : -1); f_save_costs(); break;
     case F_COSTS_CUR: {
         static const char *sym[3] = {"$", "\xE2\x82\xAC", "\xC2\xA3"};

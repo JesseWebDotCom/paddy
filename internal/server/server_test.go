@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -20,9 +21,17 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/snap"
 )
 
-type rec struct{ got [][]byte }
+type rec struct {
+	mu  sync.Mutex
+	got [][]byte
+}
 
-func (r *rec) Send(b []byte) error { r.got = append(r.got, b); return nil }
+func (r *rec) Send(b []byte) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.got = append(r.got, b)
+	return nil
+}
 
 func TestCmdSendsAndRejects(t *testing.T) {
 	p := &rec{}
@@ -42,8 +51,12 @@ func TestCmdSendsAndRejects(t *testing.T) {
 	if c := post(`{"action":"nope"}`); c != 400 {
 		t.Fatalf("unknown: %d", c)
 	}
-	if len(p.got) != 1 {
-		t.Fatalf("want 1 sent, got %d", len(p.got))
+	time.Sleep(100 * time.Millisecond) // the full report asked for after a control command goes out on its own
+	p.mu.Lock()
+	n := len(p.got)
+	p.mu.Unlock()
+	if n < 1 || n > 2 { // the pause, and the full report asked for after it
+		t.Fatalf("want the pause (and its full report) sent, got %d", n)
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("GET", "/api/state", nil))

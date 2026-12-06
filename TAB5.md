@@ -310,3 +310,10 @@ The home screen follows the reference picture Jesse chose (saved in data-scratch
 - **Shapes:** cards 28 px radius, buttons 26, pills fully round, 12 px gaps inside a group, 24 px between groups.
 - **Buttons:** one style function, `btn()` in paddy_ui.c (kinds primary, secondary, outlined, danger, icon); `btn_icon_text()` for an icon in its own color beside a dark label. A pressed button darkens and shrinks slightly.
 - **Rule for new elements:** does it help someone waiting for the print? If not, put it on the Details page or leave it out. No tip bars float over a running print.
+
+### Safety bar, heat colors and the strip
+
+- **Safety bar** (full width under the picture row, an icon, a line in the state's color and a short explanation; never color alone): red "Hot inside / Keep door closed" while it prints, heats or is paused; red "Too hot to touch / Wait about N min" after a print ends (or a stop or failure) while the nozzle is 50 C or more or the bed 45 C or more (N from the observed cooling rate, rounded to 5, "about"); amber "Warm" when only the chamber is 40 C or more; green "Safe to touch / Door can be opened" when all are below. The limits are constants in `paddy_core.h` (`PADDY_SAFE_*`) with tests. The P1S has no door sensor, so "Door" is advice, worded "Door can be opened".
+- **Heat colors** (`temp_color()`, tokens `heat` orange and `cool` blue): cold is neutral gray, heating is orange with an up arrow, at the target orange with a green check dot, cooling from hot is blue with a down arrow until it is safe to touch, then neutral.
+- **The strip** says what matters in the moment: heating shows Nozzle, Bed and Filament ("Starts in about N min" under the name); printing shows Layer, Filament and Speed; done or failed shows Nozzle, Bed and Door. Full temperatures stay on the Details page.
+- **Buttons:** Pause (Resume), Stop, Details while it prints; Cancel and Details while it heats; Print again, Clear plate and Details when it has ended. Clear plate answers the end of the print and the plate question.

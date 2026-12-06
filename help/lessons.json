@@ -430,16 +430,16 @@
    {"title": "Change it", "text": "Tap Continue to keep going for now. Change the spool soon.", "scene": "unload"}
   ]},
   {"id": "s-done", "title": "Print complete", "blurb": "What to do now", "cards": [
-   {"title": "It is finished", "text": "The print is done and the plate is still hot.", "scene": "done"},
+   {"title": "It is finished", "text": "The print is done. The red bar says Too hot to touch until it cools.", "scene": "done"},
    {"title": "Plate cooling", "text": "The number is how hot the plate is. Wait until it cools before you touch it.", "scene": "cool"},
    {"title": "Take the part off", "text": "Bend the plate a little. The part pops off.", "scene": "remove"},
-   {"title": "Done", "text": "Tap Done when the plate is clear. After a minute it goes back to Ready by itself.", "scene": "start"}
+   {"title": "Clear plate", "text": "Tap Clear plate when the plate is clear, or Print again to make another.", "scene": "start"}
   ]},
   {"id": "s-failed", "title": "Print failed", "blurb": "What went wrong", "cards": [
    {"title": "The print failed", "text": "It came loose or broke, so the printer stopped.", "scene": "failed"},
    {"title": "What the printer says", "text": "The words say what went wrong. The code helps if you look it up.", "scene": "msg"},
    {"title": "Clean up", "text": "Wait until the plate is cool. Take out the mess.", "scene": "clearafter"},
-   {"title": "Dismiss", "text": "Tap Dismiss when the plate is clear. Then you can try again.", "scene": "start"}
+   {"title": "Clear plate", "text": "Tap Clear plate when the plate is clear. Then you can try again.", "scene": "start"}
   ]},
   {"id": "s-controls", "title": "Device control", "blurb": "Heat, speed and fans", "cards": [
    {"title": "Controls", "text": "This screen changes the heat, the fans and the speed.", "scene": "controlsS"},

@@ -465,6 +465,22 @@ void paddy_cool_feed(paddy_cool_t *c, paddy_mode_t mode, double bed_now, int64_t
 /* "Plate cooling: about 12 min until it is safe to take off", "The plate is cool. Ready to take off.", or "". */
 void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, int units, char *out, size_t n);
 
+/* ---------- the safety bar: can you touch it, can you open the door? ---------- */
+
+#define PADDY_SAFE_NOZZLE_C 50  /* at or above: too hot to touch */
+#define PADDY_SAFE_BED_C 45
+#define PADDY_SAFE_CHAMBER_C 40 /* above this (with a chamber sensor) it is only warm */
+typedef enum { PADDY_SAFE_NONE, PADDY_SAFE_HOT_INSIDE, PADDY_SAFE_TOO_HOT, PADDY_SAFE_WARM, PADDY_SAFE_OK } paddy_safety_t;
+typedef struct {
+    paddy_safety_t level;
+    char head[24]; /* "Hot inside", "Too hot to touch", "Warm", "Safe to touch" */
+    char line[64]; /* "Keep door closed", "Wait about 15 min", "Careful, still warm", "Door can be opened" */
+    int wait_min;  /* the estimate, rounded to 5, or -1 when it cannot be said yet */
+} paddy_safety_info_t;
+/* Minutes until the plate reaches goal_c, from the cooling samples, rounded to 5; -1 when there is not enough to say. */
+int paddy_cool_minutes_to(const paddy_cool_t *c, double bed_now, double goal_c);
+void paddy_safety(const paddy_state_t *s, paddy_mode_t mode, const paddy_cool_t *cool, paddy_safety_info_t *o);
+
 /* ---------- the alert prompt ("Want alerts about this print?") ---------- */
 
 typedef enum {

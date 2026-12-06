@@ -1487,9 +1487,60 @@ static void test_server_clock(void) {
     CHECK(!s.has_utc);
 }
 
+static void test_safety(void) {
+    paddy_state_t s;
+    memset(&s, 0, sizeof s);
+    s.online = true;
+    s.caps_chamber = true;
+    paddy_safety_info_t o;
+    s.nozzle_now = 215; s.bed_now = 60; s.chamber_now = 38;
+    paddy_safety(&s, PADDY_MODE_PRINTING, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_HOT_INSIDE && !strcmp(o.head, "Hot inside") && !strcmp(o.line, "Keep door closed"));
+    paddy_safety(&s, PADDY_MODE_HEATING, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_HOT_INSIDE);
+    paddy_safety(&s, PADDY_MODE_DONE, NULL, &o); /* done and hot, no samples yet: it is still too hot, no number promised */
+    CHECK(o.level == PADDY_SAFE_TOO_HOT && o.wait_min == -1 && strstr(o.line, "cooling"));
+    s.nozzle_now = 49; s.bed_now = 44; s.chamber_now = 30; /* just under both limits */
+    paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_OK && !strcmp(o.head, "Safe to touch") && !strcmp(o.line, "Door can be opened"));
+    s.nozzle_now = 50; /* the nozzle limit */
+    paddy_safety(&s, PADDY_MODE_FAILED, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_TOO_HOT);
+    s.nozzle_now = 30; s.bed_now = 45; /* the bed limit */
+    paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_TOO_HOT);
+    s.bed_now = 30; s.chamber_now = 40; /* only the chamber is warm */
+    paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_WARM && !strcmp(o.line, "Careful, still warm"));
+    s.caps_chamber = false; /* a printer without a chamber sensor: advice from the nozzle and bed alone */
+    paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_OK);
+    paddy_safety(&s, PADDY_MODE_IDLE, NULL, &o); /* idle and cold: no bar */
+    CHECK(o.level == PADDY_SAFE_NONE);
+    s.nozzle_now = 120; s.bed_now = 80;
+    paddy_safety(&s, PADDY_MODE_IDLE, NULL, &o); /* idle but hot (just after a stop): say so */
+    CHECK(o.level == PADDY_SAFE_TOO_HOT);
+    s.online = false;
+    paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_NONE);
+    /* the estimate: the plate cools from 80 toward the room; about 5 min steps, never a promise */
+    paddy_cool_t c;
+    paddy_cool_init(&c);
+    s.online = true;
+    for (int i = 0; i < 6; i++) paddy_cool_feed(&c, PADDY_MODE_DONE, 25 + 55 * exp(-0.04 * i * 0.25 * 1.0), (int64_t)i * 20000 + 1000);
+    int m = paddy_cool_minutes_to(&c, 80, 44);
+    CHECK(m == -1 || m % 5 == 0); /* too little time has passed to say: -1; or a multiple of 5 */
+    paddy_cool_init(&c);
+    for (int i = 0; i < 8; i++) paddy_cool_feed(&c, PADDY_MODE_DONE, 25 + 55 * exp(-0.05 * i), (int64_t)i * 60000 + 1000);
+    m = paddy_cool_minutes_to(&c, 25 + 55 * exp(-0.05 * 7), 44);
+    CHECK(m >= 5 && m % 5 == 0);
+    CHECK(paddy_cool_minutes_to(&c, 40, 44) == 0);
+}
+
 int main(void) {
     test_chip_and_temps();
     test_server_clock();
+    test_safety();
     test_sse();
     test_state();
     test_view();

@@ -1039,7 +1039,7 @@ int main(int argc, char **argv) {
         EXPECT(HAS("Update ready"));
         shot("update-banner");
         overlap_rule("update banner");
-        layout_rule("front page with update banner", 10, 30);
+        layout_rule("front page with update banner", 11, 30);
         EXPECT(tap_label("Update ready"));
         spin(10);
         EXPECT(n_ota_install == 1);
@@ -1077,7 +1077,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         spin(40);
         EXPECT(n_cam_on == 0); /* no camera stream while the front page is showing */
-        layout_rule("front page with the plate picture", 9, 26);
+        layout_rule("front page with the plate picture", 9, 30);
         overlap_rule("front page plate picture");
         shot("home-picture-page");
         tap_down(1100, 250); PX = 900; spin(6); tap_up(); spin(20); /* swipe left: the camera */
@@ -1124,7 +1124,37 @@ int main(int argc, char **argv) {
         feed(edit(PRINTING, "Benchy hull", "Desk organizer with a very long name that must wrap onto two lines"));
         spin(20);
         shot("ref-light-longname");
-        layout_rule("light long name", 9, 26);
+        layout_rule("light long name", 9, 30);
+        {   /* the four moments: heating, printing, done and hot, done and cool; each with its strip, its safety bar and its buttons */
+            const char *hotn = "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}";
+            feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), hotn, "\"nozzle\":{\"now\":120,\"target\":220},\"bed\":{\"now\":40,\"target\":60}"));
+            spin(20);
+            shot("moment-heating");
+            EXPECT(HAS("Hot inside") && HAS("Keep door closed") && HAS("Starts in about") && HAS("Cancel") && HAS("Nozzle") && HAS("Bed") && HAS("Filament"));
+            overlap_rule("moment heating");
+            feed(PRINTING);
+            spin(20);
+            shot("moment-printing");
+            EXPECT(HAS("Hot inside") && HAS("Layer") && HAS("Filament") && HAS("Speed") && HAS("Pause") && HAS("Stop") && HAS("Details"));
+            EXPECT(!HAS("Nozzle")); /* temperatures stay on the Details page while it prints */
+            const char *done0 = edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100");
+            feed(edit(done0, hotn, "\"nozzle\":{\"now\":160,\"target\":0},\"bed\":{\"now\":70,\"target\":0}"));
+            spin(20);
+            shot("moment-done-hot");
+            EXPECT(HAS("Too hot to touch") && HAS("Nozzle") && HAS("Bed") && HAS("Door") && HAS("Keep closed") && HAS("Print again") && HAS("Clear plate") && HAS("Details"));
+            overlap_rule("moment done hot");
+            feed(edit(done0, hotn, "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":28,\"target\":0}"));
+            spin(20);
+            shot("moment-done-cool");
+            EXPECT(HAS("Safe to touch") && HAS("Door can be opened") && HAS("Safe") && HAS("Print again"));
+            overlap_rule("moment done cool");
+            feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\""), hotn, "\"nozzle\":{\"now\":150,\"target\":0},\"bed\":{\"now\":55,\"target\":0}"));
+            spin(20);
+            shot("moment-failed");
+            EXPECT(HAS("Too hot to touch") && HAS("The nozzle is clogged.") && HAS("Print again"));
+            feed(PRINTING);
+            spin(20);
+        }
         feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
         spin(20);
         shot("ref-light-idle");
@@ -1269,7 +1299,7 @@ int main(int argc, char **argv) {
         printf("  --- the filament chip: ok, short, low, spool holder, heating, paused\n");
         with(p1s, "home", "chip-printing-ok");
         EXPECT(find_plain_label(lv_screen_active(), "Slot 1") == NULL); /* a calm front page: no filament chip while all is well */
-        layout_rule("front page, printing", 9, 26);
+        layout_rule("front page, printing", 8, 30);
         static const char *LIB =
             "[{\"name\":\"Big vase.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":30000,\"grams\":900,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"usedG\":900}],\"hasGcode\":true}]}]";
         paddy_ui_goto("library");
@@ -1281,9 +1311,9 @@ int main(int argc, char **argv) {
         with(edit(p1s, "\"active\":true", "\"active\":false"), "home", "chip-printing-holder");
         EXPECT(find_plain_label(lv_screen_active(), "Spool holder") == NULL && find_plain_label(lv_screen_active(), "unknown") == NULL);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "home", "chip-heating");
-        layout_rule("front page, heating", 8, 24);
+        layout_rule("front page, heating", 8, 28);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "home", "chip-paused");
-        layout_rule("front page, paused", 9, 26);
+        layout_rule("front page, paused", 8, 30);
         with(p1s, "filaments", "filaments-calm");
         layout_rule("filaments", 12, 24);
         with(p1s, "settings", "me-sizes");
@@ -1444,8 +1474,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         EXPECT(paddy_ui_mode() == PADDY_MODE_DONE);
         spin(10); /* let the screen finish drawing before a finger lands on it */
-        tap_down(300, 620); /* the Done button */
-        tap_up();
+        EXPECT(tap_label("Clear plate")); /* answers the end of the print */
         EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
         feed(fin);
         EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
@@ -1459,8 +1488,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         EXPECT(paddy_ui_mode() == PADDY_MODE_FAILED);
         shot("home-failed");
-        tap_down(300, 620);
-        tap_up();
+        EXPECT(tap_label("Clear plate"));
         EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
     }
 

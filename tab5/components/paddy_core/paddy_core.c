@@ -2581,3 +2581,64 @@ double paddy_plate_grams(const paddy_library_t *lib, const char *job, int plate,
     }
     return 0;
 }
+
+/* ---------- the safety bar ---------- */
+
+static double cool_k(const paddy_cool_t *c) {
+    if (c->n < 3 || c->t_ms[c->n - 1] - c->t_ms[0] < 60000) return 0;
+    double mx = 0, my = 0, num = 0, den = 0, xs[PADDY_COOL_MAX], ys[PADDY_COOL_MAX];
+    for (int i = 0; i < c->n; i++) {
+        xs[i] = (double)(c->t_ms[i] - c->t_ms[0]) / 60000.0;
+        double v = c->bed[i] - 25;
+        ys[i] = log(v < 1 ? 1 : v);
+        mx += xs[i];
+        my += ys[i];
+    }
+    mx /= c->n;
+    my /= c->n;
+    for (int i = 0; i < c->n; i++) {
+        num += (xs[i] - mx) * (ys[i] - my);
+        den += (xs[i] - mx) * (xs[i] - mx);
+    }
+    double k = den != 0 ? -num / den : 0;
+    return k > 0.002 ? k : 0;
+}
+
+int paddy_cool_minutes_to(const paddy_cool_t *c, double bed_now, double goal_c) {
+    double k = cool_k(c);
+    if (k <= 0) return -1;
+    if (bed_now <= goal_c) return 0;
+    double m = log((bed_now - 25) / (goal_c - 25 < 1 ? 1 : goal_c - 25)) / k;
+    int r = ((int)(m + 2.5) / 5) * 5;
+    return r < 5 ? 5 : r;
+}
+
+void paddy_safety(const paddy_state_t *s, paddy_mode_t mode, const paddy_cool_t *cool, paddy_safety_info_t *o) {
+    memset(o, 0, sizeof *o);
+    o->wait_min = -1;
+    if (!s->online) return;
+    if (mode == PADDY_MODE_PRINTING || mode == PADDY_MODE_HEATING || mode == PADDY_MODE_PAUSED) {
+        o->level = PADDY_SAFE_HOT_INSIDE;
+        snprintf(o->head, sizeof o->head, "Hot inside");
+        snprintf(o->line, sizeof o->line, "Keep door closed");
+        return;
+    }
+    bool hot = s->nozzle_now >= PADDY_SAFE_NOZZLE_C || s->bed_now >= PADDY_SAFE_BED_C;
+    bool warm = s->caps_chamber && s->chamber_now >= PADDY_SAFE_CHAMBER_C;
+    bool ended = mode == PADDY_MODE_DONE || mode == PADDY_MODE_FAILED;
+    if (hot) {
+        o->level = PADDY_SAFE_TOO_HOT;
+        snprintf(o->head, sizeof o->head, "Too hot to touch");
+        o->wait_min = cool ? paddy_cool_minutes_to(cool, s->bed_now, PADDY_SAFE_BED_C - 1) : -1;
+        if (o->wait_min > 0) snprintf(o->line, sizeof o->line, "Wait about %d min", o->wait_min);
+        else snprintf(o->line, sizeof o->line, "Wait, it is still cooling");
+    } else if (warm) {
+        o->level = PADDY_SAFE_WARM;
+        snprintf(o->head, sizeof o->head, "Warm");
+        snprintf(o->line, sizeof o->line, "Careful, still warm");
+    } else if (ended) { /* idle and cold shows no bar; a finished print says it is safe */
+        o->level = PADDY_SAFE_OK;
+        snprintf(o->head, sizeof o->head, "Safe to touch");
+        snprintf(o->line, sizeof o->line, "Door can be opened");
+    }
+}

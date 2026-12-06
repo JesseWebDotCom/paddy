@@ -244,12 +244,20 @@ function fChip(){
  return `<button class="fchip ${cls}" data-act="go" data-v="filaments" aria-label="Filament: ${esc(a.t)}, ${slot}${amt}${note}">${low||short?ic('warn',30):''}<i class="sw" style="background:${a.c}"></i>${esc(a.t)}<span>${slot}${amtS}</span></button>`;
 }
 function skipOffered(){const o=S.objs;return !!(o&&o.found&&(o.objects||[]).filter(x=>!x.skipped).length>=2)}
+// The safety bar and the heat colors: the same thresholds as paddy_core (nozzle 50, bed 45, chamber 40).
+function safety(){
+ if(S.conn!=='ok')return null;
+ if(['printing','heating','paused'].includes(S.mode))return{k:'err',h:'Hot inside',t:'Keep door closed'};
+ const hot=S.nozzle[0]>=50||S.bed[0]>=45,warm=S.caps.chamber&&S.chamber>=40,ended=S.mode==='done'||S.mode==='failed';
+ if(hot)return{k:'err',h:'Too hot to touch',t:'Wait, it is still cooling'};
+ if(warm)return{k:'warn',h:'Warm',t:'Careful, still warm'};
+ return ended?{k:'ok',h:'Safe to touch',t:'Door can be opened'}:null}
+const tcol=a=>'tc-'+tst(a);
+function startsIn(){const gn=S.nozzle[1]-S.nozzle[0],gb=S.bed[1]-S.bed[0],m=Math.ceil(Math.max(gn>0?gn/3:0,gb>0?gb/0.35:0)/60);return m>=1?'Starts in about '+m+' min':'Starting now'}
 function home(){
  if(S.mode==='lowfil'||S.mode==='runout')return alertScr();
- if(S.mode==='done')return doneScr();
- if(S.mode==='failed')return failScr();
  if(S.mode==='idle')return gIdle();
- const heat=S.mode==='heating',paused=S.mode==='paused';
+ const heat=S.mode==='heating',paused=S.mode==='paused',done=S.mode==='done',failed=S.mode==='failed';
  const steps=['Warming the build plate','Checking the bed','Cleaning the nozzle','Warming the nozzle'];
  // The picture area: the print (default), the camera, the details. Swipe sideways; a tap opens the bigger view. Same as the Tab5.
  const hp=S.hp||0,act0=AMS.find(t=>t.act),tint=act0&&act0.c&&act0.c[0]==='#'?act0.c:'#2a2d33';
@@ -257,13 +265,20 @@ function home(){
  const dro=(l,v)=>`<div class="dro"><span>${l}</span><b>${v}</b></div>`;
  const pbody=hp===1?camBox('sq'):hp===0?`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(S.job||'Print')}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
  const cam=`<button class="prev" data-act="go" data-v="${hp===1?'camera':'details'}">${pbody}${dots}</button>`;
- const pill=`<span class="spill ${paused?'pa':''}">${heat?'Preparing':paused?'Paused':'Printing'}</span>`;
- const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div>`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready at')}</div>`;
+ const pill=`<span class="spill ${paused?'pa':done?'ok':failed?'er':''}">${heat?'Preparing':paused?'Paused':done?'Done':failed?'Failed':'Printing'}</span>`;
+ const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Done':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready at')}</div>`;
  const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(S.job)}</button>${mid}${pill}${fChip()}</div>`;
- const cell=(i,a,l,v)=>`<div class="tcell">${tIc(i,48,a)}<span><i>${l}</i><b>${v}</b></span></div>`;
- const strip=`<div class="tstrip">${cell('nozzle',S.nozzle,'Nozzle',deg(S.nozzle[0]))}${cell('heat',S.bed,'Bed',deg(S.bed[0]))}${S.caps.chamber?cell('chamber',chA(),'Chamber',deg(S.chamber)):`<div class="tcell"><span><i>Speed</i><b style="font-size:40px">${SPEEDS[S.speed-1]||'-'}</b></span></div>`}</div>`;
- const acts=`<div class="acts a3">${heat?'':paused?`<button class="btn pri f1" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f1" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1 stp" data-act="stopask"><i class="sq"></i>Stop</button>${!heat&&skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}<button class="btn f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`;
- return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${strip}${acts}</div>`}
+ const sf=safety();
+ const sbar=sf?`<div class="sbar ${sf.k}">${ic(sf.k==='ok'?'check':'alert',40)}<b>${sf.h}</b><span>${sf.t}</span></div>`:'';
+ const cell=(i,a,l,v,ar)=>`<div class="tcell ${tcol(a)}">${i?tIc(i,48,a):''}<span><i>${l}</i><b>${v}</b></span>${ar?tAr(a):''}</div>`;
+ const plain=(l,v,c)=>`<div class="tcell"><span><i>${l}</i><b style="font-size:40px;${c?'color:var(--'+c+')':''}">${v}</b></span></div>`;
+ const act1=AMS.find(t=>t.act),filv=act1&&act1.t&&act1.t!=='Empty'?esc(act1.t)+(act1.r>=0?'  '+act1.r+'%':''):'-';
+ const cells=heat?cell('nozzle',S.nozzle,'Nozzle',deg(S.nozzle[0]),1)+cell('heat',S.bed,'Bed',deg(S.bed[0]),1)+plain('Filament',filv)
+  :(done||failed)?cell('nozzle',[S.nozzle[0],0],'Nozzle',deg(S.nozzle[0]),1)+cell('heat',[S.bed[0],0],'Bed',deg(S.bed[0]),1)+plain('Door',sf&&sf.k==='ok'?'Safe':'Keep closed',sf&&sf.k==='ok'?'ok':'err')
+  :plain('Layer',S.total?S.layer+' / '+S.total:'-')+plain('Filament',filv)+plain('Speed',SPEEDS[S.speed-1]||'-');
+ const strip=`<div class="tstrip">${cells}</div>`;
+ const acts=`<div class="acts a3">${done||failed?`<button class="btn pri f1" data-act="go" data-v="library">${ic('play',34)}Print again</button><button class="btn f1" data-act="done">Clear plate</button>`:`${heat?'':paused?`<button class="btn pri f1" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f1" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1 stp" data-act="stopask"><i class="sq"></i>${heat?'Cancel':'Stop'}</button>${!heat&&skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}`}<button class="btn f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`;
+ return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${sbar}${strip}${acts}</div>`}
 function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?`Slot ${S.sel+1} (${esc(a.t)}) has ${a.r}% left.`:'Check the spool.';
  const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${S.job} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;

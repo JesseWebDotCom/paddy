@@ -1243,16 +1243,16 @@ static const help_card_t HL_s_lowfil[] = {
     {"Change it", "Tap Continue to keep going for now. Change the spool soon.", 31},
 };
 static const help_card_t HL_s_done[] = {
-    {"It is finished", "The print is done and the plate is still hot.", 19},
+    {"It is finished", "The print is done. The red bar says Too hot to touch until it cools.", 19},
     {"Plate cooling", "The number is how hot the plate is. Wait until it cools before you touch it.", 20},
     {"Take the part off", "Bend the plate a little. The part pops off.", 21},
-    {"Done", "Tap Done when the plate is clear. After a minute it goes back to Ready by itself.", 11},
+    {"Clear plate", "Tap Clear plate when the plate is clear, or Print again to make another.", 11},
 };
 static const help_card_t HL_s_failed[] = {
     {"The print failed", "It came loose or broke, so the printer stopped.", 27},
     {"What the printer says", "The words say what went wrong. The code helps if you look it up.", 94},
     {"Clean up", "Wait until the plate is cool. Take out the mess.", 22},
-    {"Dismiss", "Tap Dismiss when the plate is clear. Then you can try again.", 11},
+    {"Clear plate", "Tap Clear plate when the plate is clear. Then you can try again.", 11},
 };
 static const help_card_t HL_s_controls[] = {
     {"Controls", "This screen changes the heat, the fans and the speed.", 50},
