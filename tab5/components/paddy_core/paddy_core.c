@@ -374,6 +374,8 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     }
     if (!strcmp(k, "errorCode")) return js_string(j, s->error_code, sizeof s->error_code);
     if (!strcmp(k, "alerts")) return notices_array(j, s);
+    if (!strcmp(k, "now")) { int v = 0; if (!js_int(j, &v)) return false; s->server_now = v; return true; }
+    if (!strcmp(k, "utcOffset")) { if (!js_int(j, &s->utc_offset)) return false; s->has_utc = true; return true; }
     if (!strcmp(k, "askAlerts")) return js_bool(j, &s->ask_alerts);
     if (!strcmp(k, "plate")) return js_int(j, &s->plate);
     if (!strcmp(k, "printId")) { /* a string of unix seconds; a bare number is accepted too */

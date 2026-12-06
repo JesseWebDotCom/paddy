@@ -105,15 +105,19 @@ type Tray struct {
 
 // State is everything the UI needs, and nothing it does not.
 type State struct {
-	Online    bool   `json:"online"`
-	Model     string `json:"model"`
-	Name      string `json:"name"` // what the owner calls it, defaults to the model
-	Caps      Caps   `json:"caps"`
-	PrintID   string `json:"printId,omitempty"` // changes with each print
-	AskAlerts bool   `json:"askAlerts"`         // a print just started and nobody has answered "want alerts?"
-	Plate     int    `json:"plate,omitempty"`   // which plate is printing
-	Skipped   []int  `json:"skipped"`           // object ids already skipped
-	Phase     string `json:"phase"`             // idle, prepare, printing, paused, done, failed, offline
+	Online  bool   `json:"online"`
+	Model   string `json:"model"`
+	Name    string `json:"name"` // what the owner calls it, defaults to the model
+	Caps    Caps   `json:"caps"`
+	PrintID string `json:"printId,omitempty"` // changes with each print
+	// Now and UTCOffset are filled in for each screen as the state is sent: the server's clock and its zone, DST included.
+	Now       int64  `json:"now,omitempty"`
+	UTCOffset *int   `json:"utcOffset,omitempty"`
+	Zone      string `json:"zone,omitempty"`
+	AskAlerts bool   `json:"askAlerts"`       // a print just started and nobody has answered "want alerts?"
+	Plate     int    `json:"plate,omitempty"` // which plate is printing
+	Skipped   []int  `json:"skipped"`         // object ids already skipped
+	Phase     string `json:"phase"`           // idle, prepare, printing, paused, done, failed, offline
 	Job       string `json:"job"`
 	Percent   int    `json:"percent"`
 	Layer     int    `json:"layer"`

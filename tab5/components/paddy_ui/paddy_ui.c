@@ -151,6 +151,9 @@ static struct {
     paddy_cool_t cool;
     paddy_al_t al;
     paddy_idle_t idle;
+    lv_obj_t *ota_l, *ota_title, *ota_sub, *ota_stat, *ota_bar, *ota_fill, *ota_pct; /* the one calm screen shown while the update installs */
+    uint32_t ota_drawn_ms;
+    int ota_drawn_state;
     int ota_next_s; /* seconds until the next quiet check for a newer Tab5 build */
     struct { int state, pct; char text[96]; } ota; /* the Tab5's own software update (Printer & server screen) */
     paddy_mode_t last_mode;
@@ -171,6 +174,11 @@ static struct {
     uint32_t dlg_since;            /* lv_tick_get() when that dialog opened */
     uint32_t toast_since;
 } G;
+
+/* While the update downloads and installs the screen stays still: one static page, nothing rebuilt, no prompts, no saver. */
+static bool ota_busy(void) { return G.ota.state == PADDY_OTA_LOADING || G.ota.state == PADDY_OTA_RESTART; }
+static void ota_overlay_init(void);
+static void ota_overlay_update(void);
 
 /* Each layer keeps its own button table, so rebuilding the page never overwrites what a sheet's buttons point to. */
 enum { POOL_ROOT, POOL_SHEET, POOL_FULL, POOL_ALERT, POOL_PHOTO };
@@ -2346,7 +2354,7 @@ static void rebuild_root(void) {
 }
 
 static void render(bool force) {
-    if (!G.root) return;
+    if (!G.root || ota_busy()) return;
     paddy_show_t sh = paddy_select_show(G.link, G.have_state ? &G.st : NULL);
     if (G.link != PADDY_LINK_DOWN) G.wifi_up = true;
     if (sh == PADDY_SHOW_SERVER_OFFLINE && !G.wifi_up) sh = PADDY_SHOW_NO_WIFI; /* say nothing about the server until this screen's own Wi-Fi is up */
@@ -2675,6 +2683,7 @@ static void ota_quiet_check(void) {
 static void tick_cb(lv_timer_t *t) {
     (void)t;
     ota_quiet_check();
+    if (ota_busy()) { paddy_idle_touch(&G.idle); return; } /* no saver, no tips, no prompts while it installs */
     if (G.down_pending && (uint32_t)(lv_tick_get() - G.down_at) >= PADDY_DOWN_GRACE_MS) {
         G.down_pending = false;
         G.link = PADDY_LINK_DOWN;
@@ -3460,7 +3469,7 @@ static void act(int a, int v, int k) {
         G.ota.pct = 0;
         snprintf(G.ota.text, sizeof G.ota.text, "%s", v ? "Starting the download..." : "Checking...");
         if (G.cb.post) G.cb.post(v ? PADDY_NET_OTA_INSTALL : PADDY_NET_OTA_CHECK, "", G.cb.user);
-        if (v) paddy_ui_notice("Downloading the update. The Tab5 restarts when it is done.", false);
+        if (v) ota_overlay_update(); /* the one calm screen, at once */
         G.rev++;
         break;
     case A_SETUP: G.setup = true; G.first_boot = false; break;
@@ -3588,6 +3597,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     alert_init();
     photo_init();
     toast_init();
+    ota_overlay_init();
     timeout_init();
     G.full_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H);
     lv_obj_add_flag(G.full_l, LV_OBJ_FLAG_CLICKABLE);
@@ -3635,6 +3645,13 @@ static int64_t mono_ms(void) {
 }
 
 void paddy_ui_set_state(const paddy_state_t *s) {
+    if (s->has_utc) { /* the server knows the zone and the daylight saving shift: the Tab5 follows it */
+        int m = s->utc_offset / 60;
+        if (m >= -720 && m <= 840 && m != G.pf.tz_min) {
+            G.pf.tz_min = m;
+            if (G.cb.save_pref) G.cb.save_pref("tz", m, G.cb.user);
+        }
+    }
     G.raw = *s;
     G.st = *s;
     opt_overlay(&G.st);
@@ -3662,7 +3679,7 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     /* "Want alerts about this print?" for a print that just started */
     if (paddy_al_should_close(&G.al, &G.st)) {
         al_close_now();
-    } else if (G.show == PADDY_SHOW_NORMAL && paddy_al_should_open(&G.al, &G.st, now_s()) && G.sheet == SH_NONE && !G.setup &&
+    } else if (!ota_busy() && G.show == PADDY_SHOW_NORMAL && paddy_al_should_open(&G.al, &G.st, now_s()) && G.sheet == SH_NONE && !G.setup &&
                G.link == PADDY_LINK_LIVE) {
         paddy_al_open(&G.al, &G.st);
         G.people_state = 0;
@@ -3680,12 +3697,58 @@ void paddy_ui_set_photo(const lv_image_dsc_t *img) {
     build_photo();
 }
 
+static void ota_overlay_init(void) {
+    G.ota_l = box(lv_layer_top(), 0, 0, PADDY_W, PADDY_H, hx(0x0b0c0e), 0);
+    G.ota_title = lab(G.ota_l, "Installing update", 64, hx(0xffffff), 0, 230, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    G.ota_sub = lab(G.ota_l, "Keep the power on.", 34, hx(0xa6adb8), 0, 320, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    G.ota_bar = box(G.ota_l, 340, 410, 600, 16, hx(0x33363e), 8);
+    G.ota_fill = box(G.ota_bar, 0, 0, 0, 16, hx(0x00ae42), 8);
+    G.ota_pct = lab(G.ota_l, "", 30, hx(0xa6adb8), 0, 446, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    G.ota_stat = lab(G.ota_l, "", 28, hx(0xa6adb8), 0, 500, PADDY_W, LV_TEXT_ALIGN_CENTER);
+    lv_obj_add_flag(G.ota_l, LV_OBJ_FLAG_HIDDEN);
+}
+/* Redrawn at most twice a second, and only the bar and two small texts: never the page under it. */
+static void ota_overlay_update(void) {
+    if (!G.ota_l) return;
+    bool first = lv_obj_has_flag(G.ota_l, LV_OBJ_FLAG_HIDDEN);
+    uint32_t now = lv_tick_get();
+    static char last_txt[96];
+    bool same_txt = !strcmp(last_txt, G.ota.text);
+    if (!first && same_txt && G.ota.state == G.ota_drawn_state && (uint32_t)(now - G.ota_drawn_ms) < 500) return;
+    snprintf(last_txt, sizeof last_txt, "%s", G.ota.text);
+    G.ota_drawn_ms = now;
+    G.ota_drawn_state = G.ota.state;
+    if (first) {
+        lv_obj_remove_flag(G.ota_l, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(G.ota_l);
+    }
+    bool restart = G.ota.state == PADDY_OTA_RESTART;
+    lv_label_set_text(G.ota_title, restart ? "Restarting" : "Installing update");
+    lv_label_set_text(G.ota_sub, restart ? "The Tab5 starts again by itself." : "Keep the power on.");
+    int pct = restart ? 100 : G.ota.pct < 0 ? 0 : G.ota.pct > 100 ? 100 : G.ota.pct;
+    lv_obj_set_width(G.ota_fill, 600 * pct / 100);
+    char t[16];
+    snprintf(t, sizeof t, "%d%%", pct);
+    lv_label_set_text(G.ota_pct, t);
+    bool plain = !G.ota.text[0] || !strcmp(G.ota.text, "Downloading...") || restart;
+    lv_label_set_text(G.ota_stat, plain ? "" : G.ota.text); /* Waiting for Paddy... or Reconnecting... */
+}
+
 void paddy_ui_set_update(int state, int pct, const char *text) {
     if (state == PADDY_OTA_FAILED && G.ota.state != PADDY_OTA_LOADING) G.ota_next_s = 300; /* a look that failed: try again in 5 minutes */
+    bool was_busy = ota_busy();
     bool badge = (state == PADDY_OTA_AVAILABLE) != (G.ota.state == PADDY_OTA_AVAILABLE) || (state == PADDY_OTA_LOADING && G.ota.state == PADDY_OTA_AVAILABLE);
     G.ota.state = state;
     G.ota.pct = pct;
     snprintf(G.ota.text, sizeof G.ota.text, "%s", text ? text : "");
+    if (ota_busy()) { ota_overlay_update(); return; }
+    if (was_busy) { /* it ended: give the pages back */
+        if (G.ota_l) lv_obj_add_flag(G.ota_l, LV_OBJ_FLAG_HIDDEN);
+        G.rev++;
+        render(true);
+        if (state == PADDY_OTA_FAILED) paddy_ui_notice(G.ota.text[0] ? G.ota.text : "The update did not install.", true);
+        return;
+    }
     if (G.screen == S_NETWORK || badge) {
         G.rev++;
         render(true);
@@ -3700,7 +3763,7 @@ void paddy_ui_set_role(bool view_only) {
 }
 
 void paddy_ui_notice(const char *msg, bool bad) {
-    if (!G.toast_l || !msg || !msg[0]) return;
+    if (!G.toast_l || !msg || !msg[0] || ota_busy()) return;
     char t[200];
     paddy_trim_text(msg, t, sizeof t);
     lv_label_set_text(G.toast_txt, t);

@@ -75,6 +75,9 @@ typedef struct {
     char firmware_new[24];              /* a newer printer firmware is available, "" for none */
     paddy_notice_t alerts[PADDY_MAX_NOTICES]; /* printer notices (HMS entries in plain words) */
     int alert_count;
+    bool has_utc;      /* the server sent its clock: server_now (unix seconds) and utc_offset (seconds east of UTC, DST included) */
+    int64_t server_now;
+    int utc_offset;
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
     int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
 } paddy_state_t;

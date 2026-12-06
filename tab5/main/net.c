@@ -244,6 +244,12 @@ void ota_report(int state, int pct, const char *text) {
     UI_UNLOCK();
 }
 
+void ota_notice(const char *text) {
+    UI_LOCK();
+    paddy_ui_notice(text, false);
+    UI_UNLOCK();
+}
+
 static void clear_token(void) {
     xSemaphoreTake(mu, portMAX_DELAY);
     C.token[0] = 0;
@@ -398,6 +404,10 @@ static void on_event(const char *data, size_t len, void *user) {
     (void)user;
     static paddy_state_t st;
     if (!paddy_state_parse(data, len, &st)) return;
+    if (st.has_utc && st.server_now > 1600000000) { /* the server's own clock, every few seconds: no internet time needed */
+        s_clock_off = st.server_now - esp_timer_get_time() / 1000000;
+        s_clock_ok = true;
+    }
     paddy_tone_t link_tone = PADDY_TONE_NONE;
     UI_LOCK();
     if (!s_live) {

@@ -201,7 +201,8 @@ static int n_login; static size_t last_login_len;
 static void login(const char *pin, void *u) { (void)u; n_login++; last_login_len = strlen(pin); printf("  login with %zu digits\n", strlen(pin)); }
 static int n_cam_on;
 static void camera(bool on, void *u) { (void)u; if (on) n_cam_on++; printf("  camera stream %s\n", on ? "on" : "off"); }
-static void pref(const char *k, int v, void *u) { (void)u; printf("  pref %s=%d\n", k, v); }
+static int last_tz_pref = 99999;
+static void pref(const char *k, int v, void *u) { (void)u; if (!strcmp(k, "tz")) last_tz_pref = v; printf("  pref %s=%d\n", k, v); }
 static void setup(const char *a, const char *b, const char *c, void *u) { (void)u; (void)b; printf("  setup ssid=%s server=%s\n", a, c); }
 static void signout(void *u) { (void)u; printf("  sign out\n"); }
 static int64_t now(void *u) { (void)u; return NOW; }
@@ -1042,9 +1043,30 @@ int main(int argc, char **argv) {
         EXPECT(tap_label("Update ready"));
         spin(10);
         EXPECT(n_ota_install == 1);
-        EXPECT(!HAS("Update ready"));
+        EXPECT(HAS("Installing update") && HAS("Keep the power on.")); /* one calm screen, at once */
+        /* nothing else may show while it installs: no saver, no "Can't connect", no alert question, no toast */
+        paddy_ui_set_update(PADDY_OTA_LOADING, 10, "Downloading...");
+        paddy_ui_set_link(PADDY_LINK_DOWN);
+        spin(400);
+        EXPECT(!HAS("Can't connect"));
+        feed(edit(PRINTING, "\"job\"", "\"askAlerts\":true,\"printId\":\"1699999990\",\"job\""));
+        spin(10);
+        EXPECT(!HAS("No thanks"));
+        paddy_ui_notice("A toast", false);
+        EXPECT(!HAS("A toast"));
+        spin(8000); /* four minutes: the saver would have started */
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
+        for (int p2 = 11; p2 <= 60; p2++) paddy_ui_set_update(PADDY_OTA_LOADING, p2, "Downloading..."); /* a burst of progress: still calm */
+        paddy_ui_set_update(PADDY_OTA_LOADING, 0, "Reconnecting...");
+        spin(20);
+        EXPECT(HAS("Reconnecting..."));
+        paddy_ui_set_update(PADDY_OTA_RESTART, 100, "Installed. Restarting...");
+        spin(20);
+        EXPECT(HAS("Restarting"));
         paddy_ui_set_update(PADDY_OTA_FAILED, 0, "The download did not finish. Try again.");
         spin(10);
+        EXPECT(!HAS("Restarting") && !HAS("Installing update")); /* it ended: the pages are back */
+        paddy_ui_set_link(PADDY_LINK_LIVE);
     }
     {   /* the front page shows the plate picture, not the camera; the camera is one tap away, or always there when the setting is on */
         paddy_ui_prefs_t off = {0, false, true, 0};
@@ -1101,6 +1123,24 @@ int main(int argc, char **argv) {
         EXPECT(strstr(last_cmd, "light") != NULL);
         paddy_ui_goto("home");
         spin(10);
+    }
+    {   /* the Tab5 follows the server's zone, daylight saving included */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        last_tz_pref = 99999;
+        feed(edit(PRINTING, "\"job\"", "\"now\":1700000000,\"utcOffset\":7200,\"job\""));
+        EXPECT(last_tz_pref == 120);
+        feed(edit(PRINTING, "\"job\"", "\"now\":1700000000,\"utcOffset\":-18000,\"job\""));
+        EXPECT(last_tz_pref == -300); /* New York in winter */
+        feed(edit(PRINTING, "\"job\"", "\"now\":1720000000,\"utcOffset\":-14400,\"job\""));
+        EXPECT(last_tz_pref == -240); /* the same city in summer */
+        feed(edit(PRINTING, "\"job\"", "\"now\":1700000000,\"utcOffset\":19800,\"job\""));
+        EXPECT(last_tz_pref == 330); /* a half hour zone */
+        last_tz_pref = 99999;
+        feed(edit(PRINTING, "\"job\"", "\"now\":1700000000,\"utcOffset\":19800,\"job\""));
+        EXPECT(last_tz_pref == 99999); /* unchanged: nothing is saved again */
+        feed(PRINTING); /* an older server sends no clock: the last zone stays */
+        EXPECT(last_tz_pref == 99999);
     }
     paddy_ui_notice("This screen is view only. Sign in with the full PIN to control the printer.", true);
     shot("b-toast");

@@ -173,7 +173,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); delete(s.subs, c); s.mu.Unlock() }()
 	send := func() {
-		b, _ := json.Marshal(s.Store.Snapshot())
+		sn := s.Store.Snapshot()
+		now := time.Now()
+		zn, off := now.Zone()
+		sn.Now, sn.UTCOffset, sn.Zone = now.Unix(), &off, zn // the Tab5 has no zone of its own: it takes the server's clock and offset
+		b, _ := json.Marshal(sn)
 		fmt.Fprintf(w, "data: %s\n\n", b)
 		fl.Flush()
 		s.tmu.Lock()

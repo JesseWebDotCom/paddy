@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/audit"
 	"github.com/JesseWebDotCom/paddy/internal/auth"
@@ -291,5 +293,29 @@ func TestPhotosNeedSignInAndSaveFromTheCamera(t *testing.T) {
 		if w.Code != 401 && w.Code != 404 {
 			t.Fatalf("%s open to strangers: %d", p, w.Code)
 		}
+	}
+}
+
+// The Tab5 has no time zone of its own: every state event carries the server's clock and its offset.
+func TestEventsCarryServerClock(t *testing.T) {
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	ctx, cancel := context.WithCancel(context.Background())
+	r := httptest.NewRequest("GET", "/api/events", nil).WithContext(ctx)
+	w := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() { s.Handler().ServeHTTP(w, r); close(done) }()
+	time.Sleep(150 * time.Millisecond)
+	cancel()
+	<-done
+	line := strings.TrimSpace(strings.TrimPrefix(strings.SplitN(w.Body.String(), "\n", 2)[0], "data: "))
+	var m map[string]any
+	if err := json.Unmarshal([]byte(line), &m); err != nil {
+		t.Fatalf("not json: %q", line)
+	}
+	if n, _ := m["now"].(float64); n < 1.6e9 {
+		t.Fatalf("no server time: %v", m["now"])
+	}
+	if _, ok := m["utcOffset"]; !ok {
+		t.Fatal("no utcOffset in the event")
 	}
 }

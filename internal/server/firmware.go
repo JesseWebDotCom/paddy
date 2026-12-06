@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
+	"time"
 )
 
 // The Tab5 updates itself over the home network from this server. tools/publish-firmware.sh copies a build into
@@ -72,5 +74,25 @@ func (s *Server) firmwareFile(w http.ResponseWriter, r *http.Request) {
 	st, _ := f.Stat()
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "no-store")
-	http.ServeContent(w, r, firmwareImage, st.ModTime(), f)
+	cw := &countWriter{ResponseWriter: w}
+	start := time.Now()
+	http.ServeContent(cw, r, firmwareImage, st.ModTime(), f)
+	want, _ := strconv.ParseInt(cw.Header().Get("Content-Length"), 10, 64)
+	state := "stopped early (the Tab5 disconnected)"
+	if want > 0 && cw.n >= want {
+		state = "complete"
+	}
+	log.Printf("firmware: image to %s: %d of %d bytes in %s, %s", r.RemoteAddr, cw.n, want, time.Since(start).Round(time.Millisecond), state)
+}
+
+// countWriter counts the bytes a download really sent, so the log shows whether an install finished.
+type countWriter struct {
+	http.ResponseWriter
+	n int64
+}
+
+func (c *countWriter) Write(b []byte) (int, error) {
+	k, err := c.ResponseWriter.Write(b)
+	c.n += int64(k)
+	return k, err
 }

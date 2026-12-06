@@ -19,6 +19,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "mbedtls/sha256.h"
+#include "nvs.h"
 #include "paddy_app.h"
 #include "paddy_ui.h"
 
@@ -34,6 +35,20 @@ typedef struct {
 } manifest_t;
 
 void ota_report(int state, int pct, const char *text); /* net.c: tells the Settings screen, under the display lock */
+void ota_notice(const char *text);                      /* net.c: a short message at the bottom, under the display lock */
+
+/* The manifest the last Check fetched: Install uses it when it is fresh, so the server is asked once, not twice. */
+static manifest_t s_cached;
+static int64_t s_cached_at;
+
+/* Progress goes to the screen at most twice a second: every call takes the display lock and the screen only needs to look alive. */
+static void report_loading(int pct, const char *text) {
+    static int64_t last;
+    int64_t now = esp_timer_get_time();
+    if (now - last < 500000 && pct < 100) return;
+    last = now;
+    ota_report(PADDY_OTA_LOADING, pct, text);
+}
 
 static bool json_str(const char *j, const char *key, char *out, size_t n) {
     char pat[32];
@@ -141,6 +156,8 @@ bool ota_check(void) {
         ota_report(PADDY_OTA_FAILED, 0, why);
         return false;
     }
+    s_cached = m;
+    s_cached_at = esp_timer_get_time();
     if (!strcmp(m.version, running_version())) {
         snprintf(msg, sizeof msg, "Up to date (%s).", m.version);
         ota_report(PADDY_OTA_CURRENT, 0, msg);
@@ -164,7 +181,9 @@ void ota_install(void) {
         ota_report(PADDY_OTA_FAILED, 0, "No second app slot. Flash once with a cable.");
         return;
     }
-    if (get_manifest(&m, why, sizeof why) != 0) {
+    if (s_cached_at && esp_timer_get_time() - s_cached_at < 600 * 1000000LL) {
+        m = s_cached; /* the Check a moment ago already asked */
+    } else if (get_manifest(&m, why, sizeof why) != 0) {
         ota_report(PADDY_OTA_FAILED, 0, why);
         return;
     }
@@ -231,7 +250,7 @@ void ota_install(void) {
                 mbedtls_sha256_update(&sha, buf, (size_t)n);
                 total += n;
                 int pct = (int)(total * 100 / m.size);
-                if (pct != last_pct) { last_pct = pct; if (pct % 2 == 0) ota_report(PADDY_OTA_LOADING, pct, "Downloading..."); }
+                if (pct != last_pct) { last_pct = pct; report_loading(pct, "Downloading..."); }
             } else if ((n < 0 && n != -ESP_ERR_HTTP_EAGAIN) || esp_timer_get_time() - last_data > 20 * 1000000LL ||
                        (n == 0 && esp_http_client_is_complete_data_received(c) && total < m.size)) {
                 esp_http_client_close(c); /* drop it and reconnect from where we are */
@@ -311,6 +330,15 @@ static void crash_task(void *arg) {
 }
 #endif
 
+static void updated_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(7000)); /* the screens are up by then */
+    char msg[80];
+    snprintf(msg, sizeof msg, "Updated to %s", running_version());
+    ota_notice(msg);
+    vTaskDelete(NULL);
+}
+
 void ota_boot(void) {
     esp_ota_img_states_t st;
     const esp_partition_t *run = esp_ota_get_running_partition();
@@ -329,4 +357,17 @@ void ota_boot(void) {
     boot_history_text(hist, sizeof hist);
     snprintf(msg, sizeof msg, "This Tab5 runs %s.%s%s", running_version(), hist[0] ? " Last restarts: " : "", hist);
     ota_report(PADDY_OTA_IDLE, 0, msg);
+    /* the first start after an update says so once */
+    nvs_handle_t h;
+    if (nvs_open("paddy", NVS_READWRITE, &h) == ESP_OK) {
+        char last[40] = "";
+        size_t n = sizeof last;
+        nvs_get_str(h, "lastver", last, &n);
+        if (strcmp(last, running_version()) != 0) {
+            nvs_set_str(h, "lastver", running_version());
+            nvs_commit(h);
+            if (last[0]) xTaskCreate(updated_task, "ota_note", 3072, NULL, 2, NULL);
+        }
+        nvs_close(h);
+    }
 }

@@ -1474,8 +1474,22 @@ static void test_chip_and_temps(void) {
     CHECK(paddy_plate_grams(&lib, "Nope", 1, "PLA") == 0 && paddy_plate_grams(NULL, "Two colors", 1, "PLA") == 0);
 }
 
+static void test_server_clock(void) {
+    paddy_state_t s;
+    const char *j = "{\"online\":true,\"phase\":\"idle\",\"now\":1700000000,\"utcOffset\":-18000,\"zone\":\"EST\"}";
+    CHECK(paddy_state_parse(j, strlen(j), &s));
+    CHECK(s.has_utc && s.utc_offset == -18000 && s.server_now == 1700000000);
+    const char *k = "{\"online\":true,\"phase\":\"idle\",\"now\":1700000000,\"utcOffset\":0}";
+    CHECK(paddy_state_parse(k, strlen(k), &s));
+    CHECK(s.has_utc && s.utc_offset == 0); /* UTC itself is still a zone the server sent */
+    const char *o = "{\"online\":true,\"phase\":\"idle\"}";
+    CHECK(paddy_state_parse(o, strlen(o), &s));
+    CHECK(!s.has_utc);
+}
+
 int main(void) {
     test_chip_and_temps();
+    test_server_clock();
     test_sse();
     test_state();
     test_view();
