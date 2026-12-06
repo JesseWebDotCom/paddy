@@ -38,6 +38,8 @@ type Info struct {
 	Port    string // for example ":8080"
 	HTTPS   bool
 	Started time.Time
+	// The printer this server talks to (shown on the Tab5's printer picker; the access code is never sent).
+	PrinterIP, PrinterSerial string
 }
 
 const (
@@ -153,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux.HandleFunc("/healthz", s.healthz)
 	mux.Handle("/api/server", guard(http.HandlerFunc(s.serverInfo)))
+	mux.Handle("/api/printers", guard(http.HandlerFunc(s.printers)))
 	return secure(mux)
 }
 
@@ -472,6 +475,20 @@ func (s *Server) serverInfo(w http.ResponseWriter, r *http.Request) {
 		"urls": urls, "https": s.Info.HTTPS, "devices": devices,
 		"camera": s.Camera != nil, "signin": s.Auth != nil && !s.Auth.Open(),
 	})
+}
+
+// printers lists the printers this server knows: today one, shown on the Tab5's printer picker with what identifies it.
+func (s *Server) printers(w http.ResponseWriter, r *http.Request) {
+	st := s.Store.Snapshot()
+	tail := s.Info.PrinterSerial
+	if len(tail) > 4 {
+		tail = tail[len(tail)-4:]
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"printers": []map[string]any{{
+		"id": "main", "name": st.Name, "model": st.Model, "serialTail": tail, "ip": s.Info.PrinterIP,
+		"online": st.Online, "firmware": st.Firmware, "current": true,
+	}}})
 }
 
 // EnablePrintJobs turns on the library, queue, settings and timelapse.

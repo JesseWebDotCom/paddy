@@ -81,6 +81,7 @@ typedef struct {
     char zone[12];     /* the server's zone name, like EST */
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
     int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
+    double nozzle_mm;  /* the nozzle diameter the printer reports, 0 when it has not said */
     int64_t ended_at;  /* unix seconds when the server saw this print finish or fail; 0 = not seen (old news after a restart) */
 } paddy_state_t;
 
@@ -553,7 +554,7 @@ enum {
     PADDY_API_OBJECTS, PADDY_API_SKIP, PADDY_API_TLIST, PADDY_API_TDELETE,
     PADDY_API_PENDING, PADDY_API_APPROVE, PADDY_API_DENY, PADDY_API_DEVICES, PADDY_API_ROLE, PADDY_API_DEVDEL,
     PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_SITES,
-    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_PRINTINFO, PADDY_API_LAST
+    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_PRINTINFO, PADDY_API_PRINTERS, PADDY_API_LAST
 };
 /* The HTTP method ("GET", "POST" or "DELETE") and path for a request. arg is added to the path for the ones that take
  * one (a screen to remove). false for a number that is not one of the above. */
@@ -606,6 +607,12 @@ typedef struct { bool loaded; paddy_file_t files[PADDY_LIB_MAX]; int count, tota
 bool paddy_library_parse(const char *json, size_t len, paddy_library_t *out);
 typedef struct { char name[64]; char path[80]; int64_t size; } paddy_pfile_t;
 int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max); /* -1 when not a list */
+
+/* GET /api/printers: the printers the server knows (today one). */
+#define PADDY_PRINTERS_MAX 4
+typedef struct { char id[16], name[32], model[16], tail[8], ip[24], firmware[24]; bool online, current; } paddy_printer_t;
+typedef struct { bool loaded; paddy_printer_t items[PADDY_PRINTERS_MAX]; int count; } paddy_printers_t;
+bool paddy_printers_parse(const char *json, size_t len, paddy_printers_t *out);
 
 /* The model sites of GET /api/sites ({"sites":[{"name","url","note"}],"custom":bool}): the Find something to print screen. */
 #define PADDY_SITE_MAX 12

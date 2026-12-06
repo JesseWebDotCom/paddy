@@ -311,7 +311,7 @@ func main() {
 		log.Printf("Home Assistant: connecting to the broker at %s", *haBroker)
 	}
 	_, port, _ := net.SplitHostPort(*listen)
-	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now()}
+	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now(), PrinterIP: *ip, PrinterSerial: *serial}
 	handler := srv.Handler()
 	if demoSim != nil {
 		handler = demo.Handler(demoSim, handler) // only in demo mode: pick a scenario for the fake printer

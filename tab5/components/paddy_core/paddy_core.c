@@ -348,6 +348,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "fanAux")) return js_int(j, &s->fan_aux);
     if (!strcmp(k, "fanExhaust")) return js_int(j, &s->fan_exhaust);
     if (!strcmp(k, "speed")) return js_int(j, &s->speed);
+    if (!strcmp(k, "nozzleMM")) { ws(j); return js_number(j, &s->nozzle_mm); }
     if (!strcmp(k, "endedAt")) {
         ws(j);
         if (!js_number(j, &d)) return false;
@@ -1877,6 +1878,7 @@ static const struct { int what; const char *method, *path; } API_ROUTES[] = {
     {PADDY_API_PTEST, "POST", "/api/people/test"},
     {PADDY_API_PREMOVE, "POST", "/api/people/remove"},
     {PADDY_API_SITES, "GET", "/api/sites"},
+    {PADDY_API_PRINTERS, "GET", "/api/printers"},
 };
 
 bool paddy_api_route(int what, const char *arg, const char **method, char *path, size_t path_n) {
@@ -2294,6 +2296,40 @@ static bool sites_key(const char *k, js_t *j, void *ctx) {
     if (strcmp(k, "sites")) return false;
     return js_array(j, site_item, ctx);
 }
+static bool printer_key(const char *k, js_t *j, void *ctx) {
+    paddy_printer_t *p = ctx;
+    if (!strcmp(k, "id")) return js_string(j, p->id, sizeof p->id);
+    if (!strcmp(k, "name")) return js_string(j, p->name, sizeof p->name);
+    if (!strcmp(k, "model")) return js_string(j, p->model, sizeof p->model);
+    if (!strcmp(k, "serialTail")) return js_string(j, p->tail, sizeof p->tail);
+    if (!strcmp(k, "ip")) return js_string(j, p->ip, sizeof p->ip);
+    if (!strcmp(k, "firmware")) return js_string(j, p->firmware, sizeof p->firmware);
+    if (!strcmp(k, "online")) return js_bool(j, &p->online);
+    if (!strcmp(k, "current")) return js_bool(j, &p->current);
+    return false;
+}
+static bool printer_item(js_t *j, int i, void *ctx) {
+    paddy_printers_t *a = ctx;
+    paddy_printer_t p;
+    memset(&p, 0, sizeof p);
+    if (!js_object(j, printer_key, &p)) return false;
+    if (i < PADDY_PRINTERS_MAX && p.id[0]) a->items[a->count++] = p;
+    return true;
+}
+static bool printers_key(const char *k, js_t *j, void *ctx) {
+    if (strcmp(k, "printers")) return false;
+    return js_array(j, printer_item, ctx);
+}
+bool paddy_printers_parse(const char *json, size_t len, paddy_printers_t *out) {
+    paddy_printers_t a;
+    memset(&a, 0, sizeof a);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, printers_key, &a)) return false;
+    a.loaded = true;
+    *out = a;
+    return true;
+}
+
 int paddy_sites_parse(const char *json, size_t len, paddy_site_t *out, int max) {
     site_ctx_t a = {out, max, 0};
     js_t j = {json, json + len, 0};

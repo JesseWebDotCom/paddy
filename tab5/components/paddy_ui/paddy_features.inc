@@ -10,7 +10,7 @@ enum { F_SHEET_NONE, F_SHEET_CONFIRM, F_SHEET_START, F_SHEET_PLATE, F_SHEET_PPIN
 /* sub-actions of A_F */
 enum {
     F_LIB_TAB, F_PG, F_OPEN_FILE, F_PLATE_SEL, F_MAP, F_OPT, F_START, F_START_GO, F_QUEUE_ADD, F_LIBDEL,
-    F_QSTART, F_QREMOVE, F_PLATE_YES, F_PLATE_NO, F_PFSTART, F_COSTS_STEP, F_COSTS_CUR, F_COSTS_TL, F_COSTS_LIGHT,
+    F_QSTART, F_QREMOVE, F_PLATE_YES, F_PLATE_NO, F_PFSTART, F_COSTS_STEP, F_COSTS_CUR, F_COSTS_TL, F_COSTS_LIGHT, F_PRINTER_PICK,
     F_OBJ_TOGGLE, F_OBJ_SKIP, F_TLDEL, F_APPROVE, F_APPROVE_VIEW, F_DENY, F_ROLE, F_DEVDEL,
     F_PTEST, F_PREMOVE, F_PADD, F_CONF_OK, F_SHEET_CLOSE, F_PPIN_DIGIT, F_PPIN_DEL, F_PPIN_GO,
     F_TL_TAB, F_TV_SYNC, F_TVDEL
@@ -21,6 +21,7 @@ enum {
 #endif
 static struct {
     paddy_server_t server;
+    paddy_printers_t printers; /* the printer picker */
     paddy_site_t sites[PADDY_SITE_MAX]; /* the model sites on the Find something to print screen */
     int sites_n;
     paddy_costs_t costs;
@@ -161,6 +162,91 @@ static void feat_build_network(lv_obj_t *r) {
         else btn(u, 1192 - 28 - 300, 8, 300, 76, "Check for update", 28, K_NORM, A_OTA, 0, 0);
     }
     lab(r, "Unofficial. Not endorsed by Bambu Lab.", 26, P.dim, PADX + 8, y + 196, 1180, LV_TEXT_ALIGN_LEFT);
+}
+
+/* ---------- connection info, the printer picker, printer details ---------- */
+
+static const char *f_signal_word(int rssi) {
+    return rssi >= -55 ? "Strong" : rssi >= -67 ? "Good" : rssi >= -78 ? "Fair" : "Weak";
+}
+
+static void feat_build_wifi(lv_obj_t *r) {
+    top_sub(r, "Connection", false);
+    lv_obj_t *p = card(r, PADX, 128, 584, 5 * 62 + 28);
+    char sig[48];
+    if (G.net.ssid[0]) snprintf(sig, sizeof sig, "%s (%d dBm)", f_signal_word(G.net.rssi), G.net.rssi);
+    else snprintf(sig, sizeof sig, "-");
+    f_kv(p, 0, "Wi-Fi", G.net.ssid[0] ? G.net.ssid : "-", P.text);
+    f_kv(p, 1, "Signal", sig, G.net.ssid[0] && G.net.rssi < -78 ? P.warn : P.text);
+    f_kv(p, 2, "Address", G.net.ip[0] ? G.net.ip : "-", P.text);
+    f_kv(p, 3, "Paddy server", FT.server.url[0] ? FT.server.url : (G.server_label[0] ? G.server_label : "-"), P.text);
+    char up[40] = "-";
+    if (G.link_up_at > 0 && now_s() >= G.link_up_at) paddy_ago(up, sizeof up, G.link_up_at, now_s());
+    f_kv(p, 4, "Last reconnect", G.link == PADDY_LINK_LIVE ? up : "Not connected", G.link == PADDY_LINK_LIVE ? P.ok : P.err);
+    lv_obj_t *q = card(r, PADX + 608, 128, 584, 5 * 62 + 28);
+    const paddy_printer_t *pr = FT.printers.count > 0 ? &FT.printers.items[G.printer_sel < FT.printers.count ? G.printer_sel : 0] : NULL;
+    f_kv(q, 0, "Printer", online_ok() ? "Connected" : "Not connected", online_ok() ? P.ok : P.err);
+    f_kv(q, 1, "Printer address", pr && pr->ip[0] ? pr->ip : "-", P.text);
+    f_kv(q, 2, "Printer Wi-Fi", G.st.wifi[0] ? G.st.wifi : "-", P.text);
+    char ls[40] = "-";
+    if (G.st.last_seen > 0 && now_s() >= G.st.last_seen) paddy_ago(ls, sizeof ls, G.st.last_seen, now_s());
+    f_kv(q, 3, "Last report", ls, P.text);
+    f_kv(q, 4, "Server link", G.link == PADDY_LINK_LIVE ? "Live" : G.link == PADDY_LINK_401 ? "Needs sign-in" : "Down", G.link == PADDY_LINK_LIVE ? P.ok : P.err);
+    int y = 128 + 5 * 62 + 28 + 20;
+    btn(r, PADX, y, 584, 76, "Printer details", 30, K_NORM, A_GO, S_PRINTER, 0);
+    btn(r, PADX + 608, y, 584, 76, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);
+}
+
+static void feat_build_printers(lv_obj_t *r) {
+    top_sub(r, "Printers", false);
+    const paddy_printers_t *pl = &FT.printers;
+    if (!pl->loaded) { f_loading(r, "Loading..."); return; }
+    for (int i = 0; i < pl->count; i++) {
+        const paddy_printer_t *pr = &pl->items[i];
+        bool sel = i == G.printer_sel || pl->count == 1;
+        lv_obj_t *c = btn(r, PADX, 128 + i * 108, 1192, 96, NULL, 0, K_ICON, A_F, F_PRINTER_PICK, i);
+        lv_obj_set_style_bg_color(c, sel ? P.card2 : P.card, 0);
+        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(c, 28, 0);
+        dot(c, 30, 33, 28, pr->online ? P.ok : P.err);
+        char sub[96];
+        snprintf(sub, sizeof sub, "%s%s%s%s%s", pr->model, pr->tail[0] ? "  |  serial ends " : "", pr->tail, pr->ip[0] ? "  |  " : "", pr->ip);
+        lab(c, pr->name[0] ? pr->name : pr->model, 34, P.text, 84, 10, 800, LV_TEXT_ALIGN_LEFT);
+        lab(c, sub, 26, P.dim, 84, 54, 900, LV_TEXT_ALIGN_LEFT);
+        lab(c, sel ? "Selected  " LV_SYMBOL_RIGHT : "Select", 28, sel ? P.acc : P.dim, 1192 - 28 - 260, 30, 260, LV_TEXT_ALIGN_RIGHT);
+    }
+    if (pl->count <= 1) labw(r, "Paddy talks to one printer. Tap it for its details.", 26, P.dim, PADX + 8, 128 + 108 + 8, 1180);
+}
+
+static void feat_build_printer(lv_obj_t *r) {
+    top_sub(r, "Printer details", false);
+    const paddy_printers_t *pl = &FT.printers;
+    const paddy_printer_t *pr = pl->count > 0 ? &pl->items[G.printer_sel < pl->count ? G.printer_sel : 0] : NULL;
+    lv_obj_t *p = card(r, PADX, 128, 584, 5 * 62 + 28);
+    f_kv(p, 0, "Name", pr && pr->name[0] ? pr->name : (G.st.name[0] ? G.st.name : "-"), P.text);
+    f_kv(p, 1, "Model", pr && pr->model[0] ? pr->model : (G.st.model[0] ? G.st.model : "-"), P.text);
+    char sn[16];
+    snprintf(sn, sizeof sn, "...%s", pr && pr->tail[0] ? pr->tail : "-");
+    f_kv(p, 2, "Serial", sn, P.text);
+    f_kv(p, 3, "Address", pr && pr->ip[0] ? pr->ip : "-", P.text);
+    char fw[64];
+    if (G.st.firmware_new[0]) snprintf(fw, sizeof fw, "%s  (update %s)", G.st.firmware[0] ? G.st.firmware : "-", G.st.firmware_new);
+    else snprintf(fw, sizeof fw, "%s", G.st.firmware[0] ? G.st.firmware : "-");
+    f_kv(p, 4, "Firmware", fw, G.st.firmware_new[0] ? P.warn : P.text);
+    lv_obj_t *q = card(r, PADX + 608, 128, 584, 5 * 62 + 28);
+    char st[40], nz[40], wf[24];
+    snprintf(st, sizeof st, "%s", !online_ok() ? "Not connected" : G.v.mode == PADDY_MODE_IDLE ? "Ready" : G.v.mode == PADDY_MODE_PRINTING ? "Printing" : G.v.mode == PADDY_MODE_PAUSED ? "Paused" : G.v.mode == PADDY_MODE_DONE ? "Finished" : G.v.mode == PADDY_MODE_FAILED ? "Failed" : "Busy");
+    if (G.st.nozzle_mm > 0) snprintf(nz, sizeof nz, "%.1f mm", G.st.nozzle_mm);
+    else snprintf(nz, sizeof nz, "-");
+    snprintf(wf, sizeof wf, "%s", G.st.wifi[0] ? G.st.wifi : "-");
+    f_kv(q, 0, "State", st, online_ok() ? P.ok : P.err);
+    f_kv(q, 1, "Nozzle", nz, P.text);
+    f_kv(q, 2, "Wi-Fi signal", wf, P.text);
+    f_kv(q, 3, "Light", G.st.light ? "On" : "Off", P.text);
+    f_kv(q, 4, "AMS slots", G.st.tray_count > 0 ? "Yes" : "No", P.text);
+    int y = 128 + 5 * 62 + 28 + 20;
+    btn(r, PADX, y, 584, 76, "All printers", 30, K_NORM, A_GO, S_PRINTERS, 0);
+    btn(r, PADX + 608, y, 584, 76, "Connection info", 30, K_NORM, A_GO, S_WIFI, 0);
 }
 
 /* ---------- costs and timelapse ---------- */
@@ -765,6 +851,8 @@ static void f_refresh_lists(int screen) {
     else if (screen == S_DEVICES) { f_get(PADDY_API_PENDING); f_get(PADDY_API_DEVICES); }
     else if (screen == S_PEOPLE) { G.people_state = 1; f_get(PADDY_NET_PEOPLE); }
     else if (screen == S_NETWORK) f_get(PADDY_API_SERVER);
+    else if (screen == S_WIFI) { f_get(PADDY_API_SERVER); f_get(PADDY_API_PRINTERS); }
+    else if (screen == S_PRINTERS || screen == S_PRINTER) f_get(PADDY_API_PRINTERS);
     else if (screen == S_FIND) { f_get(PADDY_API_SITES); f_get(PADDY_API_SERVER); }
     for (int i = 0; i < 8; i++) FT.pg[i] = 0;
 }
@@ -902,6 +990,7 @@ static void feat_act(int s, int k) {
         f_save_costs();
         break;
     }
+    case F_PRINTER_PICK: G.printer_sel = k; go(S_PRINTER); break;
     case F_COSTS_TL: FT.costs.timelapse = !FT.costs.timelapse; f_save_costs(); break;
     case F_COSTS_LIGHT: /* k: 0 never, else the idle minutes */
         FT.costs.light_off = k > 0;
@@ -1069,6 +1158,9 @@ static void feat_http(int what, int status, const char *body, size_t len) {
     switch (what) {
     case PADDY_API_SERVER:
         if (status == 200) paddy_server_parse(body, len, &FT.server);
+        break;
+    case PADDY_API_PRINTERS:
+        if (status == 200) paddy_printers_parse(body, len, &FT.printers);
         break;
     case PADDY_API_SITES:
         if (status == 200) {

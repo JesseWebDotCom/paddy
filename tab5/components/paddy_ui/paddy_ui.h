@@ -73,6 +73,9 @@ void paddy_ui_set_link(paddy_link_t link);          /* events flowing, down, or 
 void paddy_ui_set_state(const paddy_state_t *s);    /* one SSE event */
 void paddy_ui_set_login_error(const char *msg);     /* shown under the PIN dots; NULL clears */
 void paddy_ui_set_pair(const paddy_pair_t *p);      /* pairing progress: shows the code, or why it stopped */
+/* What the Tab5 knows about its own Wi-Fi: filled by the network code every few seconds, shown on the connection screen. */
+typedef struct { char ssid[36]; int rssi; char ip[20]; } paddy_netinfo_t;
+void paddy_ui_set_netinfo(const paddy_netinfo_t *n);
 void paddy_ui_set_camera(const lv_image_dsc_t *img);/* newest frame, or NULL when there is none */
 void paddy_ui_camera_updated(void);                 /* redraw the picture after writing into img */
 #define PADDY_THUMB_SLOTS 8 /* plate pictures held at once */

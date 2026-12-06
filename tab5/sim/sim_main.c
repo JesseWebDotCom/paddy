@@ -1087,7 +1087,7 @@ int main(int argc, char **argv) {
         EXPECT(HAS("Update ready"));
         shot("update-banner");
         overlap_rule("update banner");
-        layout_rule("front page with update banner", 11, 30);
+        layout_rule("front page with update banner", 13, 30);
         EXPECT(tap_label("Update ready"));
         spin(10);
         EXPECT(n_ota_install == 1);
@@ -1192,7 +1192,7 @@ int main(int argc, char **argv) {
             shot("moment-printing-about");
             EXPECT(HAS("Desk organizer") && HAS("by Sam Maker") && HAS("Three trays for pens") && HAS("Red PLA") && HAS("42 g") && HAS("Plate 1") && !HAS("300 layers"));
             overlap_rule("about row");
-            layout_rule("front page with the about row", 10, 30);
+            layout_rule("front page with the about row", 12, 30);
             feed(edit(PRINTING, "Benchy hull", "auto_cali_for_user_param"));
             spin(20);
             shot("moment-printing-calibration");
@@ -1248,9 +1248,47 @@ int main(int argc, char **argv) {
         spin(20);
         EXPECT(HAS("Scan to pick a model on your phone") && HAS("Find something to print") && HAS("Library"));
         EXPECT(!HAS("Pick something to print") && !HAS("Pick a model from your library"));
-        layout_rule("idle with a QR code", 10, 30);
+        layout_rule("idle with a QR code", 12, 30);
         overlap_rule("idle with a QR code");
         shot("idle-qr");
+        printf("  --- the top row opens the connection info and the printer picker; the printer picture opens its details\n");
+        {
+            paddy_netinfo_t ni = {"HomeNet", -61, "192.0.2.44"};
+            paddy_ui_set_netinfo(&ni);
+            tap_down(60, 52); /* the Wi-Fi icon */
+            tap_up();
+            spin(20);
+            EXPECT(paddy_ui_screen() == 24 && HAS("Connection") && HAS("HomeNet") && HAS("Good (-61 dBm)") && HAS("192.0.2.44"));
+            on_http(PADDY_API_PRINTERS, 200, "{\"printers\":[{\"id\":\"main\",\"name\":\"Bench P1S\",\"model\":\"P1S\",\"serialTail\":\"6789\",\"ip\":\"192.0.2.5\",\"online\":true,\"firmware\":\"01.08\",\"current\":true}]}");
+            spin(20);
+            EXPECT(HAS("192.0.2.5") && HAS("Printer address"));
+            layout_rule("connection info", 10, 30);
+            shot("wifi-info");
+            paddy_ui_goto("home");
+            spin(20);
+            tap_down(300, 52); /* the printer's name */
+            tap_up();
+            spin(20);
+            EXPECT(paddy_ui_screen() == 25 && HAS("Printers"));
+            on_http(PADDY_API_PRINTERS, 200, "{\"printers\":[{\"id\":\"main\",\"name\":\"Bench P1S\",\"model\":\"P1S\",\"serialTail\":\"6789\",\"ip\":\"192.0.2.5\",\"online\":true,\"firmware\":\"01.08\",\"current\":true}]}");
+            spin(20);
+            EXPECT(HAS("serial ends 6789"));
+            shot("printer-picker");
+            tap_down(500, 176); /* the printer in the list */
+            tap_up();
+            spin(20);
+            EXPECT(paddy_ui_screen() == 26 && HAS("Printer details") && HAS("...6789") && HAS("01.08"));
+            layout_rule("printer details", 10, 30);
+            shot("printer-details");
+            paddy_ui_goto("home");
+            spin(20);
+            tap_down(110, 300); /* the printer picture left of Ready */
+            tap_up();
+            spin(20);
+            EXPECT(paddy_ui_screen() == 26);
+            paddy_ui_goto("home");
+            spin(20);
+        }
         paddy_ui_goto("settings");
         spin(20);
         shot("ref-light-menu");

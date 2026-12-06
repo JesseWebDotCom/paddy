@@ -800,6 +800,15 @@ static void test_features(void) {
     paddy_uptime_text(t, sizeof t, 12000); CHECK(!strcmp(t, "3 h 20 min"));
     paddy_uptime_text(t, sizeof t, 3 * 86400); CHECK(!strcmp(t, "3 days"));
 
+    /* printers */
+    {
+        paddy_printers_t pr;
+        const char *pj = "{\"printers\":[{\"id\":\"main\",\"name\":\"Bench\",\"model\":\"P1S\",\"serialTail\":\"6789\",\"ip\":\"192.0.2.5\",\"online\":true,\"firmware\":\"01.08\",\"current\":true}]}";
+        CHECK(paddy_printers_parse(pj, strlen(pj), &pr) && pr.loaded && pr.count == 1 && !strcmp(pr.items[0].tail, "6789") && pr.items[0].online && pr.items[0].current);
+        CHECK(!paddy_printers_parse("nope", 4, &pr));
+        const char *r1; char path[40];
+        CHECK(paddy_api_route(PADDY_API_PRINTERS, "", &r1, path, sizeof path) && !strcmp(path, "/api/printers"));
+    }
     /* costs */
     paddy_costs_t c;
     const char *cj = "{\"pricePerKg\":22,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"\xE2\x82\xAC\",\"timelapse\":true}";

@@ -81,7 +81,7 @@ static const lv_font_t *F(int px) {
 
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
-       S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_COUNT };
+       S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
@@ -116,6 +116,9 @@ static struct {
     paddy_pair_t pair;
     bool use_pin; /* the PIN pad instead of the pairing screen */
     const lv_image_dsc_t *cam;
+    paddy_netinfo_t net;   /* the Tab5's own Wi-Fi: network name, signal, address */
+    int64_t link_up_at;    /* server time when the link to Paddy last came up (the connection screen's last reconnect) */
+    int printer_sel;       /* which printer of the picker is selected */
     bool want_cam;
     bool cam_gaveup;   /* the stream had CAM_WARM_MS and sent nothing: say so instead of "Connecting" */
     uint32_t cam_t0;   /* lv_tick_get() when the stream was last wanted and had no frame */
@@ -660,6 +663,8 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
 
 static void top_home(lv_obj_t *p) {
     /* Wi-Fi, a hairline, a dot and the connection; then the printer's name small */
+    btn(p, PADX - 12, 12, 130, 80, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* Wi-Fi and the dot: the connection screen */
+    if (G.st.name[0]) btn(p, PADX + 126, 12, 292, 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
     lab(p, LV_SYMBOL_WIFI, 30, online_ok() ? P.text : P.err, PADX, 38, 0, LV_TEXT_ALIGN_LEFT);
     box(p, PADX + 58, 38, 2, 32, P.line, 0);
     home_status(p, PADX + 80, 36); /* the state: a colored dot (and the word Offline when it is) */
@@ -1103,6 +1108,7 @@ static void build_home(lv_obj_t *r) {
         guide_filament(fil, sizeof fil);
         help_sync();
         printer_art(r, PADX, midy - 2, 290);
+        btn(r, PADX, midy - 2, 170, 290, NULL, 0, K_ICON, A_GO, S_PRINTER, 0); /* a tap on the printer picture opens its details */
         art_pill(r, PADX + 172, midy + 40, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target); /* nozzle, over the toolhead */
         art_pill(r, PADX + 172, midy + 198, B_TILE_B, G.v.bed_now, G.v.bed_target);   /* bed, over the plate */
         char furl[120];
@@ -1979,6 +1985,9 @@ static void build_page(void) {
     case S_PHOTOS: build_photos(r); break;
     case S_LIBRARY: feat_build_library(r); break;
     case S_FIND: build_find(r); break;
+    case S_WIFI: feat_build_wifi(r); break;
+    case S_PRINTERS: feat_build_printers(r); break;
+    case S_PRINTER: feat_build_printer(r); break;
     case S_FILE: feat_build_file(r); break;
     case S_QUEUE: feat_build_queue(r); break;
     case S_OBJECTS: feat_build_objects(r); break;
@@ -3359,7 +3368,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people", "find"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -3882,6 +3891,7 @@ void paddy_ui_set_link(paddy_link_t link) {
         paddy_pair_init(&G.pair);
     }
     G.link = link;
+    if (link == PADDY_LINK_LIVE) G.link_up_at = now_s();
     if (link == PADDY_LINK_401 && G.idle.saver) { /* a sign-in is needed: wake the screen */
         paddy_idle_touch(&G.idle);
         saver_hide();
@@ -4117,6 +4127,12 @@ void paddy_ui_set_pin_mode(bool pin) {
     render(true);
 }
 
+void paddy_ui_set_netinfo(const paddy_netinfo_t *n) {
+    bool changed = !n || memcmp(&G.net, n, sizeof G.net) != 0;
+    if (n) G.net = *n;
+    if (changed && G.screen == S_WIFI) render(true);
+}
+
 void paddy_ui_set_camera(const lv_image_dsc_t *img) {
     bool had = G.cam != NULL;
     G.cam = img;
@@ -4166,7 +4182,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people", "find"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {

@@ -95,6 +95,27 @@ static void on_wifi(void *arg, esp_event_base_t base, int32_t id, void *data) {
 
 void c6_ota_run(void);
 static bool wifi_ready;
+static esp_netif_t *s_sta;
+
+/* The Tab5's own Wi-Fi (network name, signal, address) for the connection screen, every few seconds. */
+static void info_task(void *arg) {
+    (void)arg;
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(6000));
+        paddy_netinfo_t n;
+        memset(&n, 0, sizeof n);
+        wifi_ap_record_t ap;
+        if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+            snprintf(n.ssid, sizeof n.ssid, "%s", (const char *)ap.ssid);
+            n.rssi = ap.rssi;
+        }
+        esp_netif_ip_info_t ip;
+        if (s_sta && esp_netif_get_ip_info(s_sta, &ip) == ESP_OK && ip.ip.addr) snprintf(n.ip, sizeof n.ip, IPSTR, IP2STR(&ip.ip));
+        UI_LOCK();
+        paddy_ui_set_netinfo(&n);
+        UI_UNLOCK();
+    }
+}
 
 static bool wifi_init_once(void) {
     if (wifi_ready) return true;
@@ -120,7 +141,7 @@ static bool wifi_init_once(void) {
     if (!base_done) {
         ESP_ERROR_CHECK(esp_netif_init());
         ESP_ERROR_CHECK(esp_event_loop_create_default());
-        esp_netif_create_default_wifi_sta();
+        s_sta = esp_netif_create_default_wifi_sta();
         base_done = true;
     }
     wifi_init_config_t wc = WIFI_INIT_CONFIG_DEFAULT();
@@ -684,4 +705,5 @@ void net_start(const paddy_cfg_t *cfg) {
     if (!s_big) ESP_LOGW(TAG, "No memory for the history buffer; History, Maintenance and Activity will not load.");
     xTaskCreate(req_task, "paddy_req", 12288, NULL, 5, NULL); /* it builds screens when an answer arrives */
     xTaskCreate(net_task, "paddy_net", 10240, NULL, 5, NULL);
+    xTaskCreate(info_task, "paddy_info", 3072, NULL, 3, NULL);
 }

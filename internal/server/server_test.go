@@ -343,3 +343,18 @@ func TestColorNames(t *testing.T) {
 		t.Error("a bad color has no name")
 	}
 }
+
+func TestPrintersRoute(t *testing.T) {
+	s := &Server{Store: bambu.NewStore("P1S"), Info: Info{PrinterIP: "192.0.2.5", PrinterSerial: "01P00A123456789"}}
+	w := httptest.NewRecorder()
+	s.printers(w, httptest.NewRequest("GET", "/api/printers", nil))
+	b := w.Body.String()
+	for _, want := range []string{`"serialTail":"6789"`, `"ip":"192.0.2.5"`, `"model":"P1S"`, `"current":true`} {
+		if !strings.Contains(b, want) {
+			t.Fatalf("missing %s in %s", want, b)
+		}
+	}
+	if strings.Contains(b, "01P00A123456789") {
+		t.Fatal("the whole serial must not be sent")
+	}
+}

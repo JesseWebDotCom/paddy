@@ -381,6 +381,14 @@
       "title": "Idle screen: a QR code to the web app's find page, 'Find something to print' and Library buttons",
       "routes": [],
       "tab5": "built"
+    },
+    {
+      "id": "printers",
+      "title": "Printer picker and printer details; connection info (Tab5 top row)",
+      "routes": [
+        "/api/printers"
+      ],
+      "tab5": "built"
     }
   ],
   "internalRoutes": {
@@ -424,7 +432,7 @@
     "problem": "built",
     "door": "built",
     "firmwareNew": "built",
-    "nozzleMM": "planned"
+    "nozzleMM": "built"
   },
   "help": {
     "about": "Guided help. The lessons are written once in help/lessons.json; tools/genhelp.py makes web/lessons.js and tab5/components/paddy_ui/paddy_lessons.h from it. Every lesson listed here must exist on the web app and on the Tab5, with the same cards.",
