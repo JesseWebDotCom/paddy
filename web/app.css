@@ -564,3 +564,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .mid .ring{width:256px;height:256px}.mid .ring b{font-size:76px}.sbar{height:64px}
 
 .sbar.big{height:auto;flex:1;gap:36px;padding:0 56px}.sbar.big div{display:flex;flex-direction:column;gap:6px}.sbar.big b{font-size:60px}.sbar.big span{font-size:36px}
+
+/* Keyboard focus is always visible (a mouse or a touch does not show it). */
+:focus-visible{outline:4px solid var(--acc,#00ae42);outline-offset:3px}
+input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-offset:2px}

@@ -25,5 +25,34 @@ if(!/document\.addEventListener\('error'[\s\S]*?\},true\)/.test(src))fail('no de
 // 5. the service worker keeps only good answers: a 401, 404 or 500 saved in the cache would be shown back when the server is down
 const sw=fs.readFileSync(__dirname+'/../web/sw.js','utf8');
 if(!/if\s*\(\s*r\.ok\s*\)/.test(sw))fail('web/sw.js caches answers without checking r.ok');
+// 6. accessibility basics: zoom is not locked, keyboard focus is visible, icon-only buttons get a spoken name
+const html=fs.readFileSync(__dirname+'/../web/index.html','utf8'),css=fs.readFileSync(__dirname+'/../web/app.css','utf8');
+if(/user-scalable\s*=\s*no|maximum-scale\s*=\s*1\b/.test(html))fail('web/index.html locks the zoom (maximum-scale=1 or user-scalable=no)');
+if(!/:focus-visible/.test(css))fail('web/app.css has no :focus-visible style');
+const am=src.match(/\/\/ a11y begin([\s\S]*?)\/\/ a11y end/);
+if(!am)fail('a11y block not found');
+else{
+  const mk=(act,v,txt,cls)=>({tagName:'BUTTON',dataset:{act,v},textContent:txt||'',classList:{contains:c=>c===(cls||'')},attrs:{},getAttribute(k){return this.attrs[k]},setAttribute(k,x){this.attrs[k]=x},hasAttribute(k){return k in this.attrs},closest(){return {textContent:'Quiet hours'}}});
+  const S={speed:2};
+  const a11yName=new Function('S',am[1]+';return a11yName')(S);
+  for(const [b,want] of [[mk('back'),'Back'],[mk('pg','-1'),'Previous page'],[mk('pg','1'),'Next page'],[mk('cfg','-5'),'Decrease'],[mk('cfg','5'),'Increase'],[mk('homeall'),'Home all axes'],[mk('spd','1'),'Slower'],[mk('spd','4'),'Faster'],[mk('quiet','', '', 'tg'),'Quiet hours']])
+    if(a11yName(b)!==want)fail(`a11yName(${b.dataset.act}) gave ${JSON.stringify(a11yName(b))}, wanted ${want}`);
+}
+// 7. timers that poll the server stop while the page is hidden
+src.split('\n').forEach((l,i)=>{
+  const timers=(l.match(/setInterval\(/g)||[]).length,guards=(l.match(/document\.hidden/g)||[]).length;
+  if(/load(Pend|Queue|Hist)\b/.test(l)&&/setInterval/.test(l)&&guards<timers)fail(`line ${i+1}: a polling timer does not check document.hidden`)});
+// 8. the phone page (send.js) shows a sentence, never a raw server page or a bare status line
+const send=fs.readFileSync(__dirname+'/../web/send.js','utf8');
+const pm=send.match(/\/\/ plain begin([\s\S]*?)\/\/ plain end/);
+if(!pm)fail('send.js: plain() block not found');
+else{
+  const plain=new Function(pm[1]+';return plain')();
+  for(const [t,st,want] of [['Too many wrong PINs. Wait 30s and try again.',429,'Too many wrong PINs. Wait 30s and try again.'],
+    ['<html><body>Bad Gateway</body></html>',502,/could not be reached/],['404 page not found\n',404,/did not work/],['',500,/did not work/],
+    ['x'.repeat(500),400,/did not work/],['http: request body too large',413,/too big/],['That file is too big.',413,/too big/],['',401,/Sign in/]])
+    {const got=plain(t,st);if(want instanceof RegExp?!want.test(got):got!==want)fail(`plain(${JSON.stringify(t.slice(0,30))}, ${st}) gave ${JSON.stringify(got)}`)}
+}
+if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upload answer');
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

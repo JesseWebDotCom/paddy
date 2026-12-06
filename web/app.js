@@ -173,7 +173,7 @@ async function askJoin(){try{const r=await fetch('/api/pair/request',{method:'PO
 async function pollJoin(){const j=S.join;if(!j)return;try{const r=await (await fetch('/api/pair/poll?id='+j.id)).json();if(S.join!==j)return;if(r.status==='approved'){S.join=null;S.authed=true;S.cam=true;play('pairok');await loadSession();loadHist();start();render();return}if(r.status==='denied'||r.status==='expired'){S.join=null;S.pinErr=r.status==='denied'?'That screen said no.':'The request timed out. Try again.';play('pairno');render();return}}catch(e){}setTimeout(pollJoin,2000)}
 async function loadPend(){if(!S.authed||S.open)return;try{const r=await fetch('/api/pair/pending');if(!r.ok)return;const l=await r.json();if(l.length>S.pend.length){toast('A screen wants to join. Open Settings, then Signed-in screens.',true);play('ask')}S.pend=l;render()}catch(e){}}
 setInterval(()=>{if(S.clean){if(Date.now()>=S.clean)S.clean=0;render()}},500);
-setInterval(loadPend,4000);setInterval(()=>{if(S.authed&&S.role==='control')loadQueue()},10000);setInterval(()=>{if(S.authed)loadHist()},300000);
+setInterval(()=>{if(!document.hidden)loadPend()},4000);setInterval(()=>{if(!document.hidden&&S.authed&&S.role==='control')loadQueue()},10000);setInterval(()=>{if(!document.hidden&&S.authed)loadHist()},300000);
 async function decide(id,yes,role){await fetch('/api/pair/'+(yes?'approve':'deny'),{method:'POST',headers:H,body:JSON.stringify({id,role:role||'control'})});loadPend();loadDevs()}
 async function post(path,body){const r=await fetch(path,{method:'POST',headers:H,body:JSON.stringify(body||{})});if(r.status===401){S.authed=false;render();throw new Error('Signed out. Sign in again.')}const t=await r.text();if(!r.ok)throw new Error(t.trim());return t?JSON.parse(t):null}
 async function loadPeople(){try{const r=await fetch('/api/people');if(r.ok)S.people=await r.json()}catch(e){}}
@@ -605,6 +605,25 @@ const GLOW={printing:'var(--acc)',heating:'var(--acc)',paused:'var(--warn)',lowf
 const camEl=document.createElement('img');camEl.className='live';camEl.alt='';
 camEl.onerror=()=>{if(S.cam){S.cam=false;camEl.removeAttribute('src');render()}};
 let last='',dragging=false,lastSk='';
+// a11y begin
+// Buttons that hold only a picture get a spoken name from what they do (data-act) and which way (data-v); toggles say what they switch.
+function a11yName(b){
+ const act=b.dataset.act,v=Number(b.dataset.v);
+ const fixed={back:'Back',pinx:'Delete the last digit',pingo:'Sign in',fsdel:'Remove',qremove:'Remove from the queue',homeall:'Home all axes',ask:'Pause',resume:'Resume',stopask:'Stop'};
+ if(fixed[act])return fixed[act];
+ if(act==='pg')return v<0?'Previous page':'Next page';
+ if(act==='spd')return v<S.speed?'Slower':'Faster';
+ if(['step','cfg','qh','schstep'].includes(act))return v<0?'Decrease':'Increase';
+ if(b.classList.contains('tg')){const c=b.closest('.card,.li,.row');return c?String(c.textContent).trim().slice(0,60):'Switch'}
+ return '';
+}
+function a11y(root){
+ root.querySelectorAll('button').forEach(b=>{
+  if(b.classList.contains('tg')){b.setAttribute('role','switch');b.setAttribute('aria-checked',b.classList.contains('on')?'true':'false')}
+  if(b.hasAttribute('aria-label')||b.textContent.trim())return;
+  const n=a11yName(b);if(n)b.setAttribute('aria-label',n)})
+}
+// a11y end
 function render(){
  if(dragging)return;
  {const ae=document.activeElement;if(S.sheet==='alerts'&&ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName))return}
@@ -616,7 +635,7 @@ function render(){
  const html=gWrap(html0);
  const key=T+glow+PT+S.anim+html;if(key===last)return;last=key;
  st.className=(T==='light'?'light':'')+(PT?' pt':'')+(S.anim?'':' calm');st.style.setProperty('--tint',tint);st.style.setProperty('--glow',glow);st.style.setProperty('--gmix',live?(S.mode==='idle'?(T==='light'?'9%':'12%'):(T==='light'?'16%':'24%')):'0%');
- st.innerHTML=html;
+ st.innerHTML=html;a11y(st);
  const sk=[S.screen,S.mode,S.sheet,S.authed,S.conn,S.srv,S.problem,S.saver].join('|');
  if(sk!==lastSk){lastSk=sk;st.querySelector('.scr,.cam')?.classList.add('enter');st.querySelector('.sheet')?.classList.add('pop');st.querySelector('.offl')?.classList.add('enter')}
 
@@ -783,7 +802,7 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold
 addEventListener('online',()=>{S.srv=true;render()});addEventListener('offline',()=>render());addEventListener('resize',fit);addEventListener('orientationchange',fit);dark.addEventListener&&dark.addEventListener('change',render);
 fit();render();
 let es=null;
-setInterval(()=>{if(S.conn==='offline'||S.mode==='printing')render()},30000);
+setInterval(()=>{if(!document.hidden&&(S.conn==='offline'||S.mode==='printing'))render()},30000);
 function start(){
  if(es)es.close();
  es=new EventSource('/api/events');
