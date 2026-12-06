@@ -1242,6 +1242,15 @@ int main(int argc, char **argv) {
         feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
         spin(20);
         shot("ref-light-idle");
+        printf("  --- idle: a QR code to the web app, plain words, no \"pick\"\n");
+        paddy_ui_set_server_label("192.0.2.10:8080");
+        paddy_ui_goto("home");
+        spin(20);
+        EXPECT(HAS("Scan to pick a model on your phone") && HAS("Find something to print") && HAS("Library"));
+        EXPECT(!HAS("Pick something to print") && !HAS("Pick a model from your library"));
+        layout_rule("idle with a QR code", 10, 30);
+        overlap_rule("idle with a QR code");
+        shot("idle-qr");
         paddy_ui_goto("settings");
         spin(20);
         shot("ref-light-menu");

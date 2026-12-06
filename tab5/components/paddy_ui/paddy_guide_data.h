@@ -42,7 +42,7 @@ static const guide_ready_t GUIDE_READY[] = {
     {GC_3, "No filament is loaded. The printer needs it to print.", "Load filament", "filaments", "fix-filament"},
     {GC_4, "Start a print from Bambu Studio, Orca or the web app.", "How to start a print", 0, "fix-slicer"},
     {GC_5, "Nothing to print yet. Add a file first.", "Add a file to print", "library", "fix-nofiles"},
-    {GC_6, "Pick a model from your library to print.", "Pick something to print", "library", 0},
+    {GC_6, "Find a model to print.", "Find something to print", "library", 0},
 };
 #define GUIDE_READY_N ((int)(sizeof GUIDE_READY / sizeof GUIDE_READY[0]))
 static const guide_check_t GUIDE_CHECKS[] = {

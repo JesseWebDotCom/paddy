@@ -106,23 +106,33 @@ static lv_obj_t *button(lv_obj_t *p, int x, int y, int w, int h, const char *tex
 
 /* ---------- the front page ---------- */
 
-int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, const char *filament) {
+int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, const char *filament, const char *find_url) {
     const paddy_help_pal_t *p = &G.env->pal;
     paddy_guide_ready_t rd = paddy_guide_ready(f);
     bool notready = !f->online || (f->doorcap && f->door) || f->filament == 0;
     int x = 344, w = W - PADX - x;
     label(r, notready ? "Not ready yet" : "Ready", 80, p->text, x, midy - 6, w, false);
-    label(r, rd.say, 32, p->text, x + 4, midy + 94, w, false);
+    bool phone = rd.go && !rd.fix && find_url && find_url[0]; /* ready, nothing to fix: people pick a model on their phone */
+    if (phone) {
+        /* a code to the web app's find page, and the words that say what it is for */
+        const int qs = 196, qy = midy - 30, qx = W - PADX - qs - 20;
+        lv_obj_t *wb = box(r, qx, qy, qs, qs, lv_color_hex(0xffffff), 18);
+        (void)wb;
+        paddy_guide_ui_qr(r, qx, qy, qs, find_url);
+        label(r, "Scan to pick a model on your phone", 32, p->text, x + 4, midy + 94, qx - x - 24, true);
+    } else {
+        label(r, rd.say, 32, p->text, x + 4, midy + 94, w, false);
+    }
     int whaty = midy + 140;
     int by = midy + 186;
-    if (rd.go && rd.fix) {
+    if (rd.go && !rd.fix) { /* ready: find something to print, or open the library on the screen */
+        int pw = w * 3 / 5;
+        button(r, x, by, pw, 100, "Find something to print", 36, 1, PADDY_GUIDE_GO, "find", 0);
+        button(r, x + pw + 20, by, w - pw - 20, 100, "Library", 34, 2, PADDY_GUIDE_GO, "library", 0);
+    } else if (rd.go && rd.fix) {
         int pw = w * 2 / 3;
         button(r, x, by, pw, 100, rd.button, 36, 1, PADDY_GUIDE_GO, rd.go, 0);
         button(r, x + pw + 20, by, w - pw - 20, 100, "How?", 34, 2, PADDY_GUIDE_LESSON, rd.fix, 0);
-    } else if (rd.go) {
-        int pw = w * 3 / 5;
-        button(r, x, by, pw, 100, rd.button, 36, 1, PADDY_GUIDE_GO, rd.go, 0);
-        button(r, x + pw + 20, by, w - pw - 20, 100, "Find a model", 34, 2, PADDY_GUIDE_GO, "find", 0);
     } else {
         button(r, x, by, w, 100, rd.button, 36, 1, PADDY_GUIDE_LESSON, rd.fix, 0);
     }

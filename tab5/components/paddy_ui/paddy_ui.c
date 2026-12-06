@@ -253,6 +253,7 @@ static void guide_filament(char *out, size_t n);
 static void guide_tick(void);
 static void build_find(lv_obj_t *r);
 static void find_send_url(char *out, size_t n);
+static void find_web_url(char *out, size_t n);
 static void help_sync(void);
 static paddy_guide_env_t GE; /* what paddy_guide_ui.c needs from this file */
 static void rebuild_root(void);
@@ -1104,7 +1105,9 @@ static void build_home(lv_obj_t *r) {
         printer_art(r, PADX, midy - 2, 290);
         art_pill(r, PADX + 172, midy + 40, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target); /* nozzle, over the toolhead */
         art_pill(r, PADX + 172, midy + 198, B_TILE_B, G.v.bed_now, G.v.bed_target);   /* bed, over the plate */
-        int wy = paddy_guide_ui_idle(r, &gf, midy, fil);
+        char furl[120];
+        find_web_url(furl, sizeof furl);
+        int wy = paddy_guide_ui_idle(r, &gf, midy, fil, furl);
         bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
         bound(lab(r, "", 26, P.dim, 348, wy, 880, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
         G.bind[G.nbind - 1].cache[0] = 0;
@@ -3430,6 +3433,13 @@ static void guide_sound(void *u) { (void)u; play(PADDY_TONE_TAP); }
 static void find_send_url(char *out, size_t n) {
     if (FT.server.loaded && FT.server.url[0]) snprintf(out, n, "%s/send", FT.server.url);
     else if (G.server_label[0]) snprintf(out, n, "%s://%s/send", FT.server.https ? "https" : "http", G.server_label);
+    else out[0] = 0;
+}
+
+/* The address a phone opens to find something to print: the web app, straight to its find page. */
+static void find_web_url(char *out, size_t n) {
+    if (FT.server.loaded && FT.server.url[0]) snprintf(out, n, "%s/#find", FT.server.url);
+    else if (G.server_label[0]) snprintf(out, n, "%s://%s/#find", FT.server.https ? "https" : "http", G.server_label);
     else out[0] = 0;
 }
 

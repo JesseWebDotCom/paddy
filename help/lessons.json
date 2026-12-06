@@ -94,8 +94,8 @@
    },
    {
     "if": [],
-    "say": "Pick a model from your library to print.",
-    "button": "Pick something to print",
+    "say": "Find a model to print.",
+    "button": "Find something to print",
     "go": "library"
    }
   ],

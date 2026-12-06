@@ -768,7 +768,7 @@ function start(){
  es.onmessage=e=>sync(JSON.parse(e.data));
  es.onerror=async()=>{try{const r=await (await fetch('/api/session')).json();S.srv=true;if(!r.authed){S.authed=false;es.close()}}catch(e){S.srv=false;S.conn='offline'}render()};
 }
-(async()=>{try{const r=await (await fetch('/api/session')).json();S.open=r.open;S.authed=r.authed;S.role=r.role||'control'}catch(e){S.authed=true}render();if(S.authed){start();loadHist()}})();
+(async()=>{try{const r=await (await fetch('/api/session')).json();S.open=r.open;S.authed=r.authed;S.role=r.role||'control'}catch(e){S.authed=true}render();if(S.authed){start();loadHist();if(location.hash==='#find')go('find')}})();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 // Keep the screen on while Paddy is showing, like a dedicated printer display.
 let wl=null;

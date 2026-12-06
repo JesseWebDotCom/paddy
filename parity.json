@@ -375,6 +375,12 @@
       "title": "Turn the light off when the printer has been idle (server setting: Never, 1, 5 or 15 minutes)",
       "routes": [],
       "tab5": "built"
+    },
+    {
+      "id": "idle-find-qr",
+      "title": "Idle screen: a QR code to the web app's find page, 'Find something to print' and Library buttons",
+      "routes": [],
+      "tab5": "built"
     }
   ],
   "internalRoutes": {
