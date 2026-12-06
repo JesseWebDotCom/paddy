@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -32,5 +33,16 @@ func TestStopsOnTermSignal(t *testing.T) {
 	}
 	if !found {
 		t.Error("SIGTERM is not in stopSignals")
+	}
+}
+
+// Home Assistant commands (pause, stop, light) arrive over the broker. Without TLS and without broker rules, anyone who can
+// reach the broker can send them, so the start-up log says so.
+func TestHomeAssistantWithoutTLSIsWarnedAbout(t *testing.T) {
+	if w := haWarning("192.0.2.9:1883", false); !strings.Contains(w, "paddy/") || !strings.Contains(w, "--ha-tls") {
+		t.Errorf("no useful warning without TLS: %q", w)
+	}
+	if w := haWarning("192.0.2.9:8883", true); !strings.Contains(w, "paddy/") || strings.Contains(w, "--ha-tls") {
+		t.Errorf("with TLS the warning should still name the rule but not ask for TLS: %q", w)
 	}
 }

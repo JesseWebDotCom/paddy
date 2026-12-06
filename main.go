@@ -115,6 +115,16 @@ func makeChanged(lk *links, store *bambu.Store, det *events.Detector, hist *hist
 	}
 }
 
+// haWarning says what protects the Home Assistant commands. The broker is trusted: whoever may publish to paddy/<id>/cmd/ can pause,
+// stop or switch the light, so the broker needs rules (ACLs) for that topic, and the link should use TLS.
+func haWarning(broker string, useTLS bool) string {
+	w := "Home Assistant commands (pause, resume, stop, light) are accepted from anyone who can publish to " + broker + " on the topics paddy/<id>/cmd/. Give those topics a rule on the broker so only Home Assistant may publish to them."
+	if !useTLS {
+		w += " This link is not encrypted: add --ha-tls if your broker has TLS."
+	}
+	return w
+}
+
 func main() {
 	listen := flag.String("listen", env("PADDY_LISTEN", ":8080"), "address to serve the touch UI on")
 	ip := flag.String("printer", env("PADDY_PRINTER_IP", ""), "printer IP address")
@@ -354,6 +364,7 @@ func main() {
 		ha = b
 		go ha.Run(ctx)
 		log.Printf("Home Assistant: connecting to the broker at %s", *haBroker)
+		log.Print("WARNING: " + haWarning(*haBroker, *haTLS))
 	}
 	_, port, _ := net.SplitHostPort(*listen)
 	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now(), PrinterIP: *ip, PrinterSerial: *serial}
