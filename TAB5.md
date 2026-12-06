@@ -341,3 +341,11 @@ One table of the printer's own jobs: help/jobnames.txt (server log, web and Tab5
 - **Top row.** Wi-Fi icon: connection info (Tab5 network, signal, address, server, printer link and address, last reconnect). Printer name: printer picker (`/api/printers`). Tap the printer picture on the idle screen: printer details.
 - **Filaments page.** A header over each AMS unit (humidity, temperature when the unit reports one), percent and about how many grams are left per spool (server sends the tag's weight), back arrow left and ? and gear right.
 - **Sounds.** Louder tones and codec level, unmute and amplifier enable on every open, and the first tone reports how the speaker started to `POST /api/tab5/sound` (read with `GET`). `POST /api/tab5/sound?test=1` makes every Tab5 screen play its success chime. Tap clicks play only in "All taps" mode (Settings, Sounds & units); the default "Alerts" keeps taps silent.
+
+## Round three (photos of 8e4cf88)
+
+- **Print screen.** The status pill sits under the ring, centered on it. The title (two lines, ellipsis), the big time and "Ready at" fill the column to the right of the ring.
+- **Camera root cause.** The server only answered `/api/camera` after the first picture; the printer's camera takes several seconds to wake, the Tab5 gave up after 3 s, hung up and started the wait over for ever. The server now answers at once, keeps the stream warm 12 s after the last viewer, and the Tab5 waits up to 12 s.
+- **Short link loss.** A lost server or printer link under 30 s keeps the last screen (dimmed, small note in the top row). After 30 s the calm "Reconnecting" screen.
+- **Wi-Fi icon.** Four bars for the signal, color for the overall health (green all good, amber server or printer degraded, red no Wi-Fi or no server). No status dot. Tap: connection info.
+- **Centered.** The offline, connecting and reconnecting screens are one group centered on the screen.

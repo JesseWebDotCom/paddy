@@ -2196,16 +2196,34 @@ static void blink_dots(lv_obj_t *l, int y) {
     }
 }
 
+/* Centers what was built inside g as one group on the screen (top and bottom margins equal). */
+static void center_group(lv_obj_t *g) {
+    lv_obj_update_layout(g);
+    int ymin = 100000, ymax = -100000;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(g); i++) {
+        lv_obj_t *c = lv_obj_get_child(g, (int32_t)i);
+        lv_area_t a;
+        lv_obj_get_coords(c, &a);
+        if (a.y1 < ymin) ymin = a.y1;
+        if (a.y2 > ymax) ymax = a.y2;
+    }
+    if (ymax < ymin) return;
+    int top = (PADDY_H - (ymax - ymin)) / 2;
+    lv_obj_set_y(g, top - ymin);
+}
+
 static void build_offline(lv_obj_t *l) {
     char head[64], sub[96];
     paddy_offline_text(G.show, G.have_state ? &G.st : NULL, now_s(), head, sizeof head, sub, sizeof sub);
+    lv_obj_t *g = holder(l, 0, 0, PADDY_W, PADDY_H); /* the icon, the title, the line and the button: one group, centered */
     if (splash_now()) { /* start-up: the mascot says hello while Wi-Fi connects and the first state arrives */
         lv_obj_set_style_bg_color(l, P.bg, 0);
-        mascot_img(l, &paddy_mascot_big, 640, 60, true);
-        lab(l, "Paddy", 76, P.text, 0, 258, 1280, LV_TEXT_ALIGN_CENTER);
-        lab(l, head, OFFLINE_HEAD_PX, P.dim, 0, 350, 1280, LV_TEXT_ALIGN_CENTER);
-        G.off_sub = lab(l, sub, OFFLINE_SUB_PX, P.dim, 0, 462, 1280, LV_TEXT_ALIGN_CENTER);
-        blink_dots(l, 580);
+        mascot_img(g, &paddy_mascot_big, 640, 60, true);
+        lab(g, "Paddy", 76, P.text, 0, 258, 1280, LV_TEXT_ALIGN_CENTER);
+        lab(g, head, OFFLINE_HEAD_PX, P.dim, 0, 350, 1280, LV_TEXT_ALIGN_CENTER);
+        G.off_sub = lab(g, sub, OFFLINE_SUB_PX, P.dim, 0, 462, 1280, LV_TEXT_ALIGN_CENTER);
+        blink_dots(g, 580);
+        center_group(g);
         return;
     }
     help_btn(l, 1148, 24);
@@ -2213,16 +2231,17 @@ static void build_offline(lv_obj_t *l) {
     lv_color_t tone = warn ? P.warn : P.err;
     lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 40), 0);
     const char *sym = (G.show == PADDY_SHOW_SERVER_OFFLINE || G.show == PADDY_SHOW_NO_WIFI) ? LV_SYMBOL_WIFI : warn ? LV_SYMBOL_WARNING : LV_SYMBOL_CLOSE;
-    halo_art(l, sym, tone, G.pf.anim && !warn);
-    lab(l, head, OFFLINE_HEAD_PX, P.text, 0, 310, 1280, LV_TEXT_ALIGN_CENTER);
-    G.off_sub = lab(l, sub, OFFLINE_SUB_PX, P.dim, 0, 420, 1280, LV_TEXT_ALIGN_CENTER);
-    if (G.show != PADDY_SHOW_WRONG_CODE) blink_dots(l, 540);
+    halo_art(g, sym, tone, G.pf.anim && !warn);
+    lab(g, head, OFFLINE_HEAD_PX, P.text, 0, 310, 1280, LV_TEXT_ALIGN_CENTER);
+    G.off_sub = lab(g, sub, OFFLINE_SUB_PX, P.dim, 0, 420, 1280, LV_TEXT_ALIGN_CENTER);
+    if (G.show != PADDY_SHOW_WRONG_CODE) blink_dots(g, 540);
     if (G.show == PADDY_SHOW_PRINTER_OFFLINE) {
         paddy_guide_facts_t gf;
         guide_facts(&gf);
         help_sync();
-        paddy_guide_ui_how(l, 440, 588, 400, 90, &gf);
+        paddy_guide_ui_how(g, 440, 588, 400, 90, &gf);
     }
+    center_group(g);
 }
 
 /* The pairing screen: a code to match on a signed-in screen, or why pairing stopped. */

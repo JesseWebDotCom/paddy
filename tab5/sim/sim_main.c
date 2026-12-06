@@ -1045,6 +1045,7 @@ int main(int argc, char **argv) {
                 lv_obj_get_coords(h, &a); lv_obj_get_coords(s, &b);
                 int mid = (a.y1 + b.y2) / 2; /* the head and the line sit around the middle of the screen */
                 EXPECT(mid > 200 && mid < 520);
+                EXPECT(a.y1 >= 370 && a.y1 <= 420); /* the group (picture, title, line, dots) is centered, so the title sits in the lower middle */
             }
         }
         shot("link-lost-long");
