@@ -278,7 +278,8 @@ function home(){
  const sw=fl.filter(f=>f.color&&f.color[0]==='#').map(f=>`<i class="sw" style="background:${esc(f.color)}"></i>`).join('');
  const strip=!rich&&!facts?'':`<button class="about ${rich?'':'slim'}" data-act="go" data-v="details">${rich?`<div class="ab1">${own?`<b>${esc(pi.title)}</b>`:''}${pi.designer?`<span>by ${esc(pi.designer)}</span>`:''}</div>${pi.description?`<p class="abd">${esc(pi.description)}</p>`:''}`:''}<div class="abf">${sw}<span>${esc(facts)}</span></div></button>`;
  const acts=`<div class="acts a3">${done||failed?`<button class="btn pri f1" data-act="go" data-v="library">${ic('play',34)}Print again</button><button class="btn f1" data-act="done">Clear plate</button>`:`${heat?'':paused?`<button class="btn pri f1" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f1" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1 stp" data-act="stopask"><i class="sq"></i>${heat?'Cancel':'Stop'}</button>${!heat&&skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}`}<button class="btn f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`;
- return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${sbar}${strip}${acts}</div>`}
+ const sbarBig=sf?`<div class="sbar big ${sf.k}">${ic(sf.k==='ok'?'check':'alert',84)}<div><b>${sf.h}</b><span>${sf.t}</span></div></div>`:'';
+ return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${strip?sbar+strip:sbarBig}${acts}</div>`}
 function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?`Slot ${S.sel+1} (${esc(a.t)}) has ${a.r}% left.`:'Check the spool.';
  const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${S.job} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;

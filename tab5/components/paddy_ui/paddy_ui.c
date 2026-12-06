@@ -1126,15 +1126,28 @@ static void build_home(lv_obj_t *r) {
     home_picture(r, picx, ringy - 4, picw, pich);
     if (fil_alarm() && !done && !failed) fil_chip(r, cx + 200, ringy + RG - 60, 52, cw - 200); /* only when the filament is low or short */
     /* the safety bar: can you touch it, can you open the door? Always there while the printer is not idle and cold. */
+    bool about_on;
+    {   /* is there anything to say about the model? then the About row takes the space under the bar */
+        const paddy_pinfo_t *pq = pinfo_get();
+        char fq[160];
+        paddy_pinfo_facts(pq, fq, sizeof fq);
+        about_on = (pq->title[0] && strcasecmp(pq->title, G.st.job) != 0) || pq->desc[0] || pq->designer[0] || fq[0];
+    }
     if (sf.level != PADDY_SAFE_NONE) {
-        const int by0 = 372, bh0 = 64;
         lv_color_t fg = sf.level == PADDY_SAFE_OK ? P.ok : sf.level == PADDY_SAFE_WARM ? P.warn : P.err;
-        lv_obj_t *bar = box(r, PADX, by0, 1192, bh0, lv_color_mix(fg, P.card, 46), 28);
-        lab(bar, sf.level == PADDY_SAFE_OK ? LV_SYMBOL_OK : LV_SYMBOL_WARNING, 34, fg, 28, 16, 0, LV_TEXT_ALIGN_LEFT);
-        lv_point_t hs;
-        lv_text_get_size(&hs, sf.head, F(34), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        lab(bar, sf.head, 34, fg, 84, 13, 0, LV_TEXT_ALIGN_LEFT);
-        lab(bar, sf.line, 28, P.dim, 84 + hs.x + 28, 17, 1192 - 84 - hs.x - 28 - 24, LV_TEXT_ALIGN_LEFT);
+        if (about_on) { /* a slim bar: the icon, the headline, the advice */
+            lv_obj_t *bar = box(r, PADX, 372, 1192, 64, lv_color_mix(fg, P.card, 46), 28);
+            lab(bar, sf.level == PADDY_SAFE_OK ? LV_SYMBOL_OK : LV_SYMBOL_WARNING, 34, fg, 28, 16, 0, LV_TEXT_ALIGN_LEFT);
+            lv_point_t hs;
+            lv_text_get_size(&hs, sf.head, F(34), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            lab(bar, sf.head, 34, fg, 84, 13, 0, LV_TEXT_ALIGN_LEFT);
+            lab(bar, sf.line, 28, P.dim, 84 + hs.x + 28, 17, 1192 - 84 - hs.x - 28 - 24, LV_TEXT_ALIGN_LEFT);
+        } else { /* nothing else to say: the safety message gets the whole space, big enough to read from across the room */
+            lv_obj_t *bar = box(r, PADX, 372, 1192, 216, lv_color_mix(fg, P.card, 46), 28);
+            lab(bar, sf.level == PADDY_SAFE_OK ? LV_SYMBOL_OK : LV_SYMBOL_WARNING, 84, fg, 56, 62, 0, LV_TEXT_ALIGN_LEFT);
+            lab(bar, sf.head, 60, fg, 190, 40, 960, LV_TEXT_ALIGN_LEFT);
+            lab(bar, sf.line, 36, P.dim, 192, 122, 960, LV_TEXT_ALIGN_LEFT);
+        }
     }
     {   /* About what is being printed: the model's name, a short description, who made it, and the facts. Temperatures stay on Details. */
         const paddy_pinfo_t *pi = pinfo_get();
