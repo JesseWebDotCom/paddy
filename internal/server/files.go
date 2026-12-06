@@ -191,7 +191,7 @@ func (s *Server) libThumb(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Query().Get("fmt") == "jpg" { // the Tab5 decodes JPEG in hardware, not PNG
 		max, _ := strconv.Atoi(r.URL.Query().Get("w"))
-		j, jerr := pngToJPEG(b, max)
+		j, jerr := s.thumbJPEG(b, name, plate, max)
 		if jerr != nil {
 			http.NotFound(w, r)
 			return
@@ -700,4 +700,26 @@ func (s *Server) PrintTick(st bambu.State) {
 		s.jobs.lastLayer = st.Layer
 		s.jobs.lastFrameAt = time.Now()
 	}
+}
+
+// thumbJPEG converts a plate picture to a JPEG once and keeps the result (the Tab5 asks for the same pictures again and again).
+func (s *Server) thumbJPEG(png []byte, name string, plate, max int) ([]byte, error) {
+	key := fmt.Sprintf("%s|%d|%d|%d", name, plate, max, len(png))
+	s.thumbMu.Lock()
+	if j, ok := s.thumbs[key]; ok {
+		s.thumbMu.Unlock()
+		return j, nil
+	}
+	s.thumbMu.Unlock()
+	j, err := pngToJPEG(png, max)
+	if err != nil {
+		return nil, err
+	}
+	s.thumbMu.Lock()
+	if s.thumbs == nil || len(s.thumbs) >= 96 {
+		s.thumbs = map[string][]byte{} // small: a few dozen pictures of a few KB each
+	}
+	s.thumbs[key] = j
+	s.thumbMu.Unlock()
+	return j, nil
 }

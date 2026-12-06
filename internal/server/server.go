@@ -49,9 +49,11 @@ const (
 )
 
 type Server struct {
-	camGrace    *time.Timer  // set while a stream with no viewers is kept warm
-	soundTestAt atomic.Int64 // when the Tab5 test chime was last asked for (unix ms)
-	tmu         sync.Mutex   // the timing of the last control tap, for the log
+	thumbMu     sync.Mutex
+	thumbs      map[string][]byte // converted plate pictures (see thumbJPEG)
+	camGrace    *time.Timer       // set while a stream with no viewers is kept warm
+	soundTestAt atomic.Int64      // when the Tab5 test chime was last asked for (unix ms)
+	tmu         sync.Mutex        // the timing of the last control tap, for the log
 	cmdName     string
 	cmdAt       time.Time
 	cmdStep     int // 0 none, 1 sent, waiting for the printer's report, 2 report in, waiting for the push to the screen
