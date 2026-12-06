@@ -74,10 +74,13 @@ type Server struct {
 	Snap            *snap.Store
 	// FirmwareDir holds the Tab5 build the screens may download (paddy-tab5.bin and manifest.json). Empty: no update route.
 	FirmwareDir string
-	jobs        printJobs
-	tab5        tab5Screen
-	tab5Boot_   tab5Boots
-	soundRep    map[string]any // the last speaker report from a Tab5 (guarded by tab5Boot_.mu)
+	// TestHooks turns on POST /api/tab5/nav (switch a Tab5 screen, start an install) for verification on a unit. Off unless
+	// PADDY_TEST_HOOKS=1; the release firmware has the matching hook compiled out.
+	TestHooks bool
+	jobs      printJobs
+	tab5      tab5Screen
+	tab5Boot_ tab5Boots
+	soundRep  map[string]any // the last speaker report from a Tab5 (guarded by tab5Boot_.mu)
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}

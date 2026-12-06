@@ -71,6 +71,10 @@ func (t *tab5Screen) pendingNav(now time.Time) (int, string, bool) {
 // tab5Nav is a test hook: POST {"screen":"find"} asks the Tab5 to show that screen the way a tap would. It also counts as
 // watching, so the picture starts. Signed-in sessions only, never a view-only one (see auth.go).
 func (s *Server) tab5Nav(w http.ResponseWriter, r *http.Request) {
+	if !s.TestHooks {
+		http.NotFound(w, r)
+		return
+	}
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return

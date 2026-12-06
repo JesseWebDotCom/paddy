@@ -324,6 +324,7 @@ func main() {
 	srv.Alerts = nt
 	srv.Audit, srv.Snap = alog, sn
 	srv.FirmwareDir = filepath.Join(*data, "firmware")
+	srv.TestHooks = os.Getenv("PADDY_TEST_HOOKS") == "1"
 	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
 	srv.StartTimelapseSync(ctx)
 	if *demoMode {

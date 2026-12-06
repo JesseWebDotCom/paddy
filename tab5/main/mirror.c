@@ -114,10 +114,13 @@ static esp_http_client_handle_t open_client(const char *path, int timeout_ms, bo
     return c;
 }
 
+#if CONFIG_PADDY_TEST_HOOKS
 extern void ota_install(void);
 extern bool ota_check(void);
-extern void paddy_ui_goto_live(const char *name); /* the browser view's own jump: show a screen and load what it shows */
+extern void paddy_ui_goto_live(const char *name);
+#endif /* the browser view's own jump: show a screen and load what it shows */
 
+#if CONFIG_PADDY_TEST_HOOKS
 static void nav_cb(void *p) {
     paddy_ui_goto_live((const char *)p);
     free(p);
@@ -129,10 +132,13 @@ static void install_task(void *arg) {
     if (ota_check()) ota_install();
     vTaskDelete(NULL);
 }
+#endif
 
 /* The answer is "0", "1", or "1|<seq>|<screen>" when a signed-in test asked for a screen (POST /api/tab5/nav): show it once per seq. */
 static bool wanted(void) {
+#if CONFIG_PADDY_TEST_HOOKS
     static int last_seq;
+#endif
     esp_http_client_handle_t c = open_client("/api/tab5/want", 4000, false);
     if (!c) return false;
     bool yes = false;
@@ -145,6 +151,7 @@ static bool wanted(void) {
             b[n] = 0;
             yes = n > 0 && b[0] == '1';
         }
+#if CONFIG_PADDY_TEST_HOOKS
         int seq = 0;
         char name[24] = "";
         if (yes && sscanf(b, "1|%d|%23s", &seq, name) == 2 && seq != last_seq) {
@@ -164,6 +171,7 @@ static bool wanted(void) {
                 ESP_LOGI(TAG, "test hook: show \"%s\"", name);
             }
         }
+#endif
     }
     esp_http_client_cleanup(c);
     return yes;

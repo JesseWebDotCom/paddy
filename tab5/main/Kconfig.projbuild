@@ -22,6 +22,12 @@ menu "Paddy"
         default 85
         range 0 100
 
+    config PADDY_TEST_HOOKS
+        bool "Test hooks: the server can switch screens and start an install (POST /api/tab5/nav)"
+        default n
+        help
+            For development and verification on a unit only. Off in every release build.
+
     config PADDY_OTA_TEST_SERVER
         string "Update test: fetch software updates from this host:port instead of the paired server"
         default ""

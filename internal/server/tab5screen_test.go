@@ -12,7 +12,7 @@ import (
 )
 
 func TestTab5Mirror(t *testing.T) {
-	s := &Server{}
+	s := &Server{TestHooks: true}
 	mux := http.NewServeMux()
 	s.tab5Routes(mux, func(h http.Handler) http.Handler { return h })
 	do := func(method, path string, body []byte) *httptest.ResponseRecorder {
@@ -52,7 +52,7 @@ func TestTab5Mirror(t *testing.T) {
 }
 
 func TestTab5NavTestHook(t *testing.T) {
-	s := &Server{}
+	s := &Server{TestHooks: true}
 	mux := http.NewServeMux()
 	s.tab5Routes(mux, func(h http.Handler) http.Handler { return h })
 	do := func(method, path, body string) *httptest.ResponseRecorder {
@@ -83,7 +83,7 @@ func TestTab5NavTestHook(t *testing.T) {
 func TestTab5InstallHookRefusesWrongVersionAndBusyPrinter(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "firmware")
 	st := bambu.NewStore("P1S")
-	s := &Server{FirmwareDir: dir, Store: st}
+	s := &Server{FirmwareDir: dir, Store: st, TestHooks: true}
 	mux := http.NewServeMux()
 	s.tab5Routes(mux, func(h http.Handler) http.Handler { return h })
 	publish(t, dir, []byte("image"), "abc1234")
@@ -101,5 +101,16 @@ func TestTab5InstallHookRefusesWrongVersionAndBusyPrinter(t *testing.T) {
 	st.SetOnline(true)
 	if c := post(`{"screen":"install","version":"abc1234"}`); c != 204 {
 		t.Fatalf("idle printer, right version: %d", c)
+	}
+}
+
+func TestTab5NavIsOffUnlessTheTestHooksAreOn(t *testing.T) {
+	s := &Server{}
+	mux := http.NewServeMux()
+	s.tab5Routes(mux, func(h http.Handler) http.Handler { return h })
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/tab5/nav", strings.NewReader(`{"screen":"find"}`)))
+	if w.Code != 404 {
+		t.Fatalf("the test hook must not exist in a normal server: %d", w.Code)
 	}
 }
