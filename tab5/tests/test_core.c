@@ -800,6 +800,18 @@ static void test_features(void) {
     paddy_uptime_text(t, sizeof t, 12000); CHECK(!strcmp(t, "3 h 20 min"));
     paddy_uptime_text(t, sizeof t, 3 * 86400); CHECK(!strcmp(t, "3 days"));
 
+    /* spool grams */
+    {
+        paddy_tray_t tr;
+        memset(&tr, 0, sizeof tr);
+        tr.weight = 1000; tr.remain = 72;
+        CHECK(paddy_tray_grams(&tr) == 720);
+        tr.remain = -1; CHECK(paddy_tray_grams(&tr) == -1);
+        tr.remain = 50; tr.weight = 0; CHECK(paddy_tray_grams(&tr) == -1);
+        paddy_state_t ts;
+        const char *tj = "{\"trays\":[{\"unit\":1,\"slot\":2,\"type\":\"PLA\",\"remain\":40,\"humidity\":4,\"weight\":1000,\"temp\":24.5}]}";
+        CHECK(paddy_state_parse(tj, strlen(tj), &ts) && ts.trays[0].weight == 1000 && ts.trays[0].temp > 24.4 && ts.trays[0].temp < 24.6);
+    }
     /* printers */
     {
         paddy_printers_t pr;

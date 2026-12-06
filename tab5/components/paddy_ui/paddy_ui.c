@@ -1486,7 +1486,12 @@ static void fil_card(lv_obj_t *r, int x, int y, int w, int h, const paddy_tray_t
         char s[40];
         if (t->remain >= 0) {
             snprintf(s, sizeof s, "%d%% left", t->remain);
-            lab(in, s, 26, P.dim, 20, 308, w - 40, LV_TEXT_ALIGN_LEFT);
+            lab(in, s, 28, low ? P.err : P.text, 20, 308, w - 40, LV_TEXT_ALIGN_LEFT);
+            int g = paddy_tray_grams(t);
+            if (g >= 0) {
+                snprintf(s, sizeof s, "about %d g", g);
+                lab(in, s, 26, P.dim, 20, 346, w - 40, LV_TEXT_ALIGN_LEFT);
+            }
         }
     }
     if (t->active && !empty) {
@@ -1498,8 +1503,32 @@ static void fil_card(lv_obj_t *r, int x, int y, int w, int h, const paddy_tray_t
     }
 }
 
+/* The Filaments page's top row: the back arrow alone on the left, then ? and the gear on the right, as on the home page (no status words). */
+static void top_fil(lv_obj_t *p) {
+    btn(p, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
+    lab(p, "Filaments", 46, P.text, PADX + 88 + 24, 24 + 20, 700, LV_TEXT_ALIGN_LEFT);
+    if (G.view) view_tag(p, 1280 - PADX - 80 * 2 - 12 - 24 - 170, 24 + 21, 170);
+    lv_obj_t *hp = btn(p, 1280 - PADX - 80 * 2 - 12, 12, 80, 80, "?", 40, K_ICON, A_HELP, 0, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(hp, 0), P.dim, 0);
+    lv_obj_t *gear = btn(p, 1280 - PADX - 80, 12, 80, 80, LV_SYMBOL_SETTINGS, 36, K_ICON, A_GO, S_SETTINGS, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), P.dim, 0);
+}
+
+/* "AMS 1  |  Humidity 4/5 (Dry)  |  24 C": what the unit itself says. Humidity is the printer's 1 to 5 scale, 5 is driest. */
+static void ams_head_text(char *out, size_t n, const paddy_tray_t *t, int units) {
+    char hum[40] = "", tmp[24] = "";
+    if (t->humidity > 0) snprintf(hum, sizeof hum, "  |  Humidity %d/5 (%s)", t->humidity, t->humidity >= 4 ? "Dry" : t->humidity == 3 ? "OK" : "Humid");
+    if (t->temp > 0) {
+        char d[16];
+        paddy_temp_text(d, sizeof d, t->temp, G.pf.units);
+        snprintf(tmp, sizeof tmp, "  |  %s", d);
+    }
+    if (units > 1) snprintf(out, n, "AMS %d%s%s", t->unit + 1, hum, tmp);
+    else snprintf(out, n, "AMS%s%s", hum, tmp);
+}
+
 static void build_filaments(lv_obj_t *r) {
-    top_sub(r, "Filaments", true);
+    top_fil(r);
     int n = G.st.tray_count;
     if (n > 8) n = 8;
     if (n == 0 && !ext_shown()) {
@@ -1507,22 +1536,33 @@ static void build_filaments(lv_obj_t *r) {
         lab(r, "Filament shows here when the printer reports one.", 32, P.dim, 0, 350, 1280, LV_TEXT_ALIGN_CENTER);
         return;
     }
-    int hum = 0;
-    for (int i = 0; i < n; i++)
-        if (G.st.trays[i].humidity > 0) { hum = G.st.trays[i].humidity; break; }
-    int y = 132;
-    if (hum > 0 && hum <= 2) { /* the printer's 1 to 5 scale (5 is driest): only a humid AMS is worth a chip */
-        lv_obj_t *pill = box(r, PADX, y, 230, 56, P.warnbg, LV_RADIUS_CIRCLE);
-        lab(pill, LV_SYMBOL_TINT, 30, P.warn, 22, 12, 0, LV_TEXT_ALIGN_LEFT);
-        lab(pill, "Humid", 28, P.warn, 72, 12, 140, LV_TEXT_ALIGN_LEFT);
-        y += 72;
-    }
     bool ext = ext_shown();
     int cols = n + (ext ? 1 : 0);
-    int gap = 20, w = (1192 - gap * (cols - 1)) / cols, h = 360;
+    int gap = 20, w = (1192 - gap * (cols - 1)) / cols, h = 400, y = 176;
+    int units = 0;
+    for (int i = 0; i < n; i++)
+        if (i == 0 || G.st.trays[i].unit != G.st.trays[i - 1].unit) units++;
+    /* one header over each AMS unit: its name, how dry it is and how warm */
+    for (int i = 0; i < n;) {
+        int k = i;
+        while (k + 1 < n && G.st.trays[k + 1].unit == G.st.trays[i].unit) k++;
+        int x0 = PADX + i * (w + gap), x1 = PADX + k * (w + gap) + w;
+        const paddy_tray_t *t = &G.st.trays[i];
+        bool humid = t->humidity > 0 && t->humidity <= 2;
+        lv_obj_t *hd = box(r, x0, 116, x1 - x0, 52, humid ? P.warnbg : P.card, LV_RADIUS_CIRCLE);
+        char ht[96];
+        ams_head_text(ht, sizeof ht, t, units);
+        lv_obj_t *hl = lab(hd, ht, 24, humid ? P.warn : P.dim, 0, 12, x1 - x0, LV_TEXT_ALIGN_CENTER);
+        lv_label_set_long_mode(hl, LV_LABEL_LONG_CLIP);
+        i = k + 1;
+    }
+    if (ext) {
+        lv_obj_t *hd = box(r, PADX + n * (w + gap), 116, w, 52, P.card, LV_RADIUS_CIRCLE);
+        lab(hd, "Outside", 24, P.dim, 0, 12, w, LV_TEXT_ALIGN_CENTER);
+    }
     for (int i = 0; i < n; i++) {
         char s[24];
-        snprintf(s, sizeof s, "Slot %d", i + 1);
+        snprintf(s, sizeof s, "Slot %d", G.st.trays[i].slot + 1);
         fil_card(r, PADX + i * (w + gap), y, w, h, &G.st.trays[i], s, i);
     }
     if (ext) fil_card(r, PADX + n * (w + gap), y, w, h, &G.st.ext, "External", -1);

@@ -191,3 +191,12 @@ func TestPlateAndSkippedObjects(t *testing.T) {
 		t.Fatal("plate forgotten by a report that did not mention it")
 	}
 }
+
+func TestAMSWeightAndTemp(t *testing.T) {
+	st := NewStore("X1C")
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":"0","ams":[{"id":"0","humidity":"4","temp":"24.5","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF","remain":60,"tray_weight":"1000"},{"id":"1","tray_type":"PETG","remain":-1}]}]}}}`))
+	s := st.Snapshot()
+	if s.Trays[0].Weight != 1000 || s.Trays[0].Temp != 24.5 || s.Trays[1].Weight != 0 || s.Trays[1].Temp != 24.5 {
+		t.Fatalf("weight and unit temperature: %+v", s.Trays)
+	}
+}

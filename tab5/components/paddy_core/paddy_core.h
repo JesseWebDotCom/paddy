@@ -46,6 +46,8 @@ typedef struct {
     int remain;     /* percent, -1 unknown */
     bool active;
     int humidity;   /* the AMS unit's dryness, 1 to 5 (5 is driest), 0 unknown */
+    int weight;     /* the spool's full weight in grams from its tag, 0 unknown */
+    double temp;    /* the AMS unit's temperature in degrees C, 0 unknown */
 } paddy_tray_t;
 
 typedef struct {
@@ -607,6 +609,9 @@ typedef struct { bool loaded; paddy_file_t files[PADDY_LIB_MAX]; int count, tota
 bool paddy_library_parse(const char *json, size_t len, paddy_library_t *out);
 typedef struct { char name[64]; char path[80]; int64_t size; } paddy_pfile_t;
 int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max); /* -1 when not a list */
+
+/* About how many grams are left on a spool: remain percent of its full weight; -1 when either is unknown. */
+int paddy_tray_grams(const paddy_tray_t *t);
 
 /* GET /api/printers: the printers the server knows (today one). */
 #define PADDY_PRINTERS_MAX 4

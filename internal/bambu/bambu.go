@@ -101,6 +101,10 @@ type Tray struct {
 	Active bool   `json:"active"`
 	// Humidity is the AMS unit's dryness reading, 1 to 5 as the printer reports it (5 is the driest); 0 when it did not say.
 	Humidity int `json:"humidity,omitempty"`
+	// Weight is the spool's full weight in grams as its tag says (0 when unknown); with Remain it gives about how many grams are left.
+	Weight int `json:"weight,omitempty"`
+	// Temp is the AMS unit's own temperature in degrees C, when the unit reports one.
+	Temp float64 `json:"temp,omitempty"`
 }
 
 // State is everything the UI needs, and nothing it does not.
@@ -454,8 +458,10 @@ func (st *Store) applyAMS(b json.RawMessage) {
 		Units   []struct {
 			ID       string `json:"id"`
 			Humidity string `json:"humidity"`
+			Temp     string `json:"temp"`
 			Trays    []struct {
 				ID     string      `json:"id"`
+				Weight string      `json:"tray_weight"`
 				Type   string      `json:"tray_type"`
 				Color  string      `json:"tray_color"`
 				Remain json.Number `json:"remain"`
@@ -474,6 +480,11 @@ func (st *Store) applyAMS(b json.RawMessage) {
 		if hum < 1 || hum > 5 {
 			hum = 0
 		}
+		var utemp float64
+		fmt.Sscanf(u.Temp, "%g", &utemp)
+		if utemp < 0 || utemp > 100 {
+			utemp = 0
+		}
 		for _, t := range u.Trays {
 			var slot int
 			fmt.Sscanf(t.ID, "%d", &slot)
@@ -485,7 +496,12 @@ func (st *Store) applyAMS(b json.RawMessage) {
 			if len(t.Color) >= 6 {
 				col = "#" + strings.ToLower(t.Color[:6])
 			}
-			st.trays[unit*4+slot] = Tray{Unit: unit, Slot: slot, Type: t.Type, Color: col, Remain: int(rem), Humidity: hum}
+			var wt int
+			fmt.Sscanf(t.Weight, "%d", &wt)
+			if wt < 0 || wt > 20000 {
+				wt = 0
+			}
+			st.trays[unit*4+slot] = Tray{Unit: unit, Slot: slot, Type: t.Type, Color: col, Remain: int(rem), Humidity: hum, Weight: wt, Temp: utemp}
 		}
 	}
 	out := make([]Tray, 0, len(st.trays))

@@ -270,6 +270,8 @@ static bool tray_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "remain")) return js_int(j, &t->remain);
     if (!strcmp(k, "active")) return js_bool(j, &t->active);
     if (!strcmp(k, "humidity")) return js_int(j, &t->humidity);
+    if (!strcmp(k, "weight")) return js_int(j, &t->weight);
+    if (!strcmp(k, "temp")) { ws(j); return js_number(j, &t->temp); }
     if (!strcmp(k, "type")) return js_string(j, t->type, sizeof t->type);
     if (!strcmp(k, "color")) return js_string(j, t->color, sizeof t->color);
     return false;
@@ -2320,6 +2322,11 @@ static bool printers_key(const char *k, js_t *j, void *ctx) {
     if (strcmp(k, "printers")) return false;
     return js_array(j, printer_item, ctx);
 }
+int paddy_tray_grams(const paddy_tray_t *t) {
+    if (t->weight <= 0 || t->remain < 0 || t->remain > 100) return -1;
+    return (t->weight * t->remain + 50) / 100;
+}
+
 bool paddy_printers_parse(const char *json, size_t len, paddy_printers_t *out) {
     paddy_printers_t a;
     memset(&a, 0, sizeof a);

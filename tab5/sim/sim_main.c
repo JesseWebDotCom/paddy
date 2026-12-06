@@ -1251,6 +1251,26 @@ int main(int argc, char **argv) {
         layout_rule("idle with a QR code", 12, 30);
         overlap_rule("idle with a QR code");
         shot("idle-qr");
+        printf("  --- Filaments: the AMS unit (dryness, temperature), grams per spool, a plain top row\n");
+        {
+            char *fj = strdup(edit(edit(PRINTING, "\"remain\":80,\"active\":true,\"humidity\":4", "\"remain\":80,\"active\":true,\"humidity\":4,\"weight\":1000,\"temp\":24.5"),
+                                   "\"remain\":55,", "\"remain\":55,\"weight\":750,"));
+            feed(fj);
+            free(fj);
+            paddy_ui_goto("filaments");
+            spin(20);
+            EXPECT(HAS("AMS") && HAS("Humidity 4/5 (Dry)") && HAS("about 800 g") && HAS("about 413 g") && HAS("80% left"));
+            EXPECT(!HAS("Online") && !HAS("Offline"));
+            layout_rule("filaments", 12, 40);
+            shot("filaments-ams");
+            tap_down(1196, 52); /* the gear */
+            tap_up();
+            spin(20);
+            EXPECT(paddy_ui_screen() == 5);
+            feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
+            paddy_ui_goto("home");
+            spin(20);
+        }
         printf("  --- the top row opens the connection info and the printer picker; the printer picture opens its details\n");
         {
             paddy_netinfo_t ni = {"HomeNet", -61, "192.0.2.44"};
