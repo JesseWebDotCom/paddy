@@ -3,8 +3,8 @@ package bambu
 import (
 	"errors"
 	"runtime"
-	"time"
 	"testing"
+	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/certpin"
 	"github.com/JesseWebDotCom/paddy/internal/certpin/certpintest"

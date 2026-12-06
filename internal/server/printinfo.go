@@ -41,9 +41,55 @@ type piEntry struct {
 }
 
 var (
-	piMu    sync.Mutex
-	piCache = map[string]piEntry{}
+	piMu     sync.Mutex
+	piCache  = map[string]piEntry{}
+	piFlight sync.Mutex // one lookup at a time: screens that ask together share the answer
 )
+
+const (
+	piMax     = 64            // entries kept
+	piHitTTL  = 6 * time.Hour // a file that was found
+	piMissTTL = time.Minute   // a file that was not found: the printer may only have been offline
+)
+
+func (e piEntry) fresh() bool {
+	ttl := piHitTTL
+	if e.out.Source == "none" {
+		ttl = piMissTTL
+	}
+	return time.Since(e.at) < ttl
+}
+
+func piGet(key string) (printInfoOut, bool) {
+	piMu.Lock()
+	defer piMu.Unlock()
+	e, ok := piCache[key]
+	return e.out, ok && e.fresh()
+}
+
+// piPut keeps an answer and drops old ones so the cache cannot grow without end.
+func piPut(key string, out printInfoOut) {
+	piMu.Lock()
+	defer piMu.Unlock()
+	piCache[key] = piEntry{out, time.Now()}
+	for k, e := range piCache {
+		if !e.fresh() {
+			delete(piCache, k)
+		}
+	}
+	for len(piCache) > piMax {
+		oldest, at := "", time.Now()
+		for k, e := range piCache {
+			if e.at.Before(at) {
+				oldest, at = k, e.at
+			}
+		}
+		if oldest == "" {
+			break
+		}
+		delete(piCache, oldest)
+	}
+}
 
 const maxPrinterFile = 150 << 20
 
@@ -146,13 +192,16 @@ func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key := sn.Job + "|" + sn.PrintID
-	piMu.Lock()
-	if e, ok := piCache[key]; ok && time.Since(e.at) < 6*time.Hour {
-		piMu.Unlock()
-		writeJSON(w, e.out)
+	if o, ok := piGet(key); ok {
+		writeJSON(w, o)
 		return
 	}
-	piMu.Unlock()
+	piFlight.Lock()
+	defer piFlight.Unlock()
+	if o, ok := piGet(key); ok { // another screen asked first and has just filled it
+		writeJSON(w, o)
+		return
+	}
 	info := s.printFile(sn.Job)
 	if info != nil {
 		out.Source = "library"
@@ -176,9 +225,7 @@ func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	piMu.Lock()
-	piCache[key] = piEntry{out, time.Now()}
-	piMu.Unlock()
+	piPut(key, out)
 	writeJSON(w, out)
 }
 
