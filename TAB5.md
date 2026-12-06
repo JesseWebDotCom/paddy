@@ -283,9 +283,9 @@ Measured on Jesse's Bambu Handy screenshots (1320 x 2868 px, 460 ppi). The Tab5 
 | Skip / Pause / Stop height | 119 | 76 | 96 |
 | Smallest tap target (44 pt) | 132 | 84 | 80 (sim rule) |
 | Skip / Pause / Stop height | 119 | 76 | 96 |
-| Tab bar height | about 145 | about 93 | 80 |
+| Smallest top bar button | 132 | 84 | 80 |
 
-Not changed: the tab bar (80 px against about 93).
+The tab bar is gone; the gear opens the Menu.
 
 ## Quiet restarts, instant controls, updates by themselves
 
@@ -300,12 +300,13 @@ Not changed: the tab bar (80 px against about 93).
 
 While a print runs or heats, the front page shows the slicer's picture of the plate (the model in its filament colors) big on the right, with percent and layer over it. A file with no picture shows the printer with its heat pills. The round camera button on the picture opens the live camera. Display has "Show camera on home" (default off): when on, the front page shows the live camera there as before. With it off the Tab5 opens no camera stream while it sits on the front page.
 
-## The front page: the thing you are waiting for
+## Visual rules (the reference look, light by default)
 
-The principle: the focus is the single thing you will soon get and how long until you get it. The picture of the print (large, on the right, with a quiet progress bar along its bottom edge) and the time left (the biggest text on the page, 120 px) dominate. "Ready at 2:40 PM" and the percent are one small line under the time, then the print name (44 px, two lines at most, never cut with dots). Heat, speed and the layer count are one quiet low-contrast line. Pause, Stop and Skip are compact (72 px high) and quiet; the bottom bar (Models, Devices, Me) stays. The top row is the status dot and name, the spool dots, the light, ? and the gear.
+The home screen follows the reference picture Jesse chose (saved in data-scratch/reports/home-restore/reference.png).
 
-The picture area swipes sideways between the print (the slicer's picture of the plate; with none, the file name big on the filament color), the camera and the details. The dots show where you are, the page stays across events, and a tap opens the bigger view. "Show camera on home" (Display) makes the camera the page it starts on; the camera stream runs only while that page shows. While a print runs no tip bars float over the page.
-
-Rule for new elements: does it help someone who is waiting for the print? If not, demote it to the quiet line or the Details page, or remove it.
-
-Buttons: one style function, `btn()` in paddy_ui.c, with the kinds primary, secondary, outlined, danger and icon. Same radius everywhere, a pressed state that darkens and shrinks slightly; sheets, dialogs and menus use the same function. Text never goes below 24 px.
+- **Theme:** Light is the default (page #f5f6f9, cards #eceef2, one blue accent #0a7aff). Dark keeps the old dark palette with the green accent. Display, Theme: Light, Dark or Auto (Auto is light from 07:00 to 19:00 on the server's clock). All colors are tokens in `load_pal()`; never write a color into a screen.
+- **Skeleton, the same for every state:** top bar (Wi-Fi icon, hairline, a dot and Online, the printer name small; at the right the spool dots, light, ? and gear, 80 px squares, quiet), then a thick ring with the percent (320 px), the print name (54 px, 44 when it takes two lines, wraps, never cut with dots), the time left (84 px), "Ready at 2:40 PM" (24 px), a pill with the state (Printing blue, Preparing blue, Paused amber), and the picture card on the right (the print; swipe sideways for the camera and the details; dots show the page). Then one rounded strip with three cells split by hairlines: nozzle, bed, chamber (the speed when the printer has no chamber sensor), a 22 px label over a 56 px number. Then three buttons, 96 px high, 24 px apart: Pause (accent, filled), Stop (quiet, a red square), Details (quiet, a chevron); Skip joins as a fourth only when the file has objects. No tab bar: the gear opens the Menu.
+- **Text:** nothing under 24 px except the 22 px labels in the strip; sizes used on the home page: 22, 24, 28, 30, 36, 44, 54, 56, 84, 100.
+- **Shapes:** cards 28 px radius, buttons 26, pills fully round, 12 px gaps inside a group, 24 px between groups.
+- **Buttons:** one style function, `btn()` in paddy_ui.c (kinds primary, secondary, outlined, danger, icon); `btn_icon_text()` for an icon in its own color beside a dark label. A pressed button darkens and shrinks slightly.
+- **Rule for new elements:** does it help someone waiting for the print? If not, put it on the Details page or leave it out. No tip bars float over a running print.

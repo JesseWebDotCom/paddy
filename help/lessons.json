@@ -537,10 +537,10 @@
    {"title": "Test", "text": "Tap Test to send a pretend alert and check that it arrives.", "scene": "sound"},
    {"title": "Every print", "text": "Every print means that person hears about all prints, not only some.", "scene": "people"}
   ]},
-  {"id": "s-settings", "title": "Me", "blurb": "Everything else", "cards": [
-   {"title": "The tab bar", "text": "Models finds files, Devices is the printer, Me holds the rest. The gear at the top right also opens Me.", "scene": "settingsS"},
-   {"title": "Me", "text": "This page opens the other screens, like History and Sounds.", "scene": "settingsS"},
-   {"title": "Print and queue", "text": "Print opens the library. Queue lists prints waiting their turn.", "scene": "queue"},
+  {"id": "s-settings", "title": "Menu", "blurb": "Everything else", "cards": [
+   {"title": "The gear", "text": "The gear at the top right of the front page opens this menu. The front page itself shows the print.", "scene": "settingsS"},
+   {"title": "The menu", "text": "This page opens the other screens, like History and Sounds. The back arrow returns to the printer.", "scene": "settingsS"},
+   {"title": "Print and queue", "text": "Find models and Library choose what to print. Queue lists prints waiting their turn.", "scene": "queue"},
    {"title": "Clean screen", "text": "Clean screen locks the touch for 30 seconds so you can wipe it.", "scene": "wipe"},
    {"title": "Help", "text": "Help lists every lesson. Open it any time.", "scene": "help"}
   ]},

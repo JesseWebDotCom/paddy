@@ -1351,9 +1351,9 @@ static const help_card_t HL_s_people[] = {
     {"Every print", "Every print means that person hears about all prints, not only some.", 81},
 };
 static const help_card_t HL_s_settings[] = {
-    {"The tab bar", "Models finds files, Devices is the printer, Me holds the rest. The gear at the top right also opens Me.", 52},
-    {"Me", "This page opens the other screens, like History and Sounds.", 52},
-    {"Print and queue", "Print opens the library. Queue lists prints waiting their turn.", 80},
+    {"The gear", "The gear at the top right of the front page opens this menu. The front page itself shows the print.", 52},
+    {"The menu", "This page opens the other screens, like History and Sounds. The back arrow returns to the printer.", 52},
+    {"Print and queue", "Find models and Library choose what to print. Queue lists prints waiting their turn.", 80},
     {"Clean screen", "Clean screen locks the touch for 30 seconds so you can wipe it.", 9},
     {"Help", "Help lists every lesson. Open it any time.", 6},
 };
@@ -1490,7 +1490,7 @@ static const help_lesson_t HELP_LESSONS[] = {
     {"s-details", "Print details", "The print in numbers", HL_s_details, (int)(sizeof HL_s_details / sizeof HL_s_details[0])},
     {"s-notices", "Printer notices", "News from the printer", HL_s_notices, (int)(sizeof HL_s_notices / sizeof HL_s_notices[0])},
     {"s-people", "Alert people", "Who hears about prints", HL_s_people, (int)(sizeof HL_s_people / sizeof HL_s_people[0])},
-    {"s-settings", "Me", "Everything else", HL_s_settings, (int)(sizeof HL_s_settings / sizeof HL_s_settings[0])},
+    {"s-settings", "Menu", "Everything else", HL_s_settings, (int)(sizeof HL_s_settings / sizeof HL_s_settings[0])},
     {"s-server", "Printer and server", "Is everything linked", HL_s_server, (int)(sizeof HL_s_server / sizeof HL_s_server[0])},
     {"s-display", "Display", "How the screen looks", HL_s_display, (int)(sizeof HL_s_display / sizeof HL_s_display[0])},
     {"s-sounds", "Sounds and units", "Tones, volume, degrees", HL_s_sounds, (int)(sizeof HL_s_sounds / sizeof HL_s_sounds[0])},

@@ -190,10 +190,10 @@
     },
     {
       "id": "tab-bar",
-      "title": "Bottom tab bar: Models, Devices, Me; green accent; a gear in the front page top bar also opens Me",
+      "title": "No tab bar: the gear in the front page top bar opens the Menu; light theme by default with one blue accent (dark and auto in Display)",
       "routes": [],
       "tab5": "built",
-      "note": "Three root screens (front page, Find, Me) share one bar. The front page picture area swipes between the print, the camera and the details."
+      "note": "The front page follows the reference picture: ring, name, time, state pill, the print (swipes to the camera and the details), a temperature strip, Pause, Stop and Details."
     },
     {
       "id": "device-control-tiles",

@@ -52,6 +52,7 @@ function gWatch(m){ /* called as the printer state arrives, before S.mode change
 }
 function gTip(){
  if(S.authed!==true||S.sheet||S.saver||S.clean>Date.now())return '';
+ if(S.screen==='home'&&['printing','heating','paused'].includes(S.mode))return ''; // the page of a running print stays clean
  const f=gFacts(),t=gTipFor(f,gGet('tips',[]));
  if(!t){GS.shown=null;return ''}
  const key=t.id+'|'+f.screen+'|'+f.mode;
