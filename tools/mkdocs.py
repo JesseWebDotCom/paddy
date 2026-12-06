@@ -11,7 +11,7 @@ SITE = 'Paddy'
 NAV = [('index', 'Home'), ('quickstart', 'Quickstart'), ('connect-printer', 'Connect your printer'), ('server', 'Set up the server'),
        ('clients', 'Set up a screen'), ('web-app', 'Web app'), ('tab5-guide', 'Tab5'), ('tab5-install', 'Tab5 installer'),
        ('printing', 'Print'), ('library-and-timelapse', 'Library and timelapse'), ('using-paddy', 'Using Paddy'), ('alerts', 'Alerts'),
-       ('remote-access', 'Away from home'), ('security', 'Security'), ('api', 'API'), ('printers', 'Printers'),
+       ('remote-access', 'Away from home'), ('security', 'Security'), ('api', 'API'), ('printers', 'Printers'), ('screens', 'Screens'),
        ('troubleshooting', 'Troubleshooting'), ('faq', 'FAQ'), ('develop', 'Develop')]
 
 CSS = """

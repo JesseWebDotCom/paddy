@@ -60,6 +60,10 @@ Proxmox, macOS, Windows and the Tab5 are in the [install docs](https://jessewebd
 
 The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's table but untested, and the X1 and H2 cameras aren't supported yet. Tell us what works in an [issue](https://github.com/JesseWebDotCom/paddy/issues). See [Printers](https://jessewebdotcom.github.io/paddy/printers.html).
 
+## Supported screens
+
+The M5Stack Tab5 V2 is tested. Safari on iPhone and Mac is tested, and headless Chrome made the screenshots. The Tab5 V1, other ESP32-P4 boards, other browsers, installing as an app and wall tablets are untested, and other touch screens aren't supported. Tell us what works in an [issue](https://github.com/JesseWebDotCom/paddy/issues). See [Screens](https://jessewebdotcom.github.io/paddy/screens.html).
+
 ## Privacy
 
 Paddy has no cloud account, no analytics and no update check. The web app loads nothing from other sites. The only calls that leave your home are the ones you turn on, and the [Security page](https://jessewebdotcom.github.io/paddy/security.html#privacy) lists each one.
