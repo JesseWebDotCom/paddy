@@ -80,7 +80,7 @@ func Text(code string) string {
 
 // RefusedText replaces the printer's "MQTT Command verification failed" wording, which tells people to
 // update Studio, with what Paddy's owner can actually do.
-const RefusedText = "The printer refused a command from Paddy. On the printer, turn on LAN Only Mode and Developer Mode (Settings, WLAN), then check the access code in Settings, Printer."
+const RefusedText = "The printer refused a command from Paddy. If it keeps happening, check the access code in Settings, Printer."
 
 // CommandRefused reports whether a 16 digit hms code is the printer rejecting a command (0500 0500 0001 xxxx).
 func CommandRefused(code string) bool {
