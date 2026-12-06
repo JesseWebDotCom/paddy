@@ -1,4 +1,4 @@
-.PHONY: build test demo dist icons release parity sim docs preview preview-stop
+.PHONY: build test demo dist icons plates release parity sim docs preview preview-stop
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
@@ -7,6 +7,9 @@ demo: build
 	./paddy --demo
 icons:
 	go run ./tools/mkicons
+# Redraws the demo's plate pictures (internal/demo/plates) from the small models in tools/mkdemoplates.
+plates:
+	go run ./tools/mkdemoplates
 # Static binaries for a Pi, an LXC container, a NAS or a Mac.
 dist:
 	mkdir -p dist

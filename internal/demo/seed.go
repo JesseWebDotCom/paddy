@@ -3,11 +3,9 @@ package demo
 import (
 	"archive/zip"
 	"bytes"
+	"embed"
 	"encoding/json"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"os"
 	"path/filepath"
 	"time"
@@ -36,10 +34,10 @@ type Stores struct {
 	Files     *Files
 }
 
+// objDef is one object on a plate. Its box in the picture comes from the plate's drawing (plates/scenes.json).
 type objDef struct {
 	ID   int
 	Name string
-	Box  [4]float64 // x1, y1, x2, y2 in picture pixels
 }
 
 type plateDef struct {
@@ -47,6 +45,7 @@ type plateDef struct {
 	Grams   float64
 	Fils    [][3]string // type, color, grams
 	Objs    []objDef
+	Scene   string // the drawn plate picture to use: a name from plates/scenes.json (tools/mkdemoplates draws them)
 }
 
 // projDef is what a file says about the printer it was sliced for. The zero value means a P1S with a
@@ -60,6 +59,32 @@ type projDef struct {
 }
 
 func threeMF(plates []plateDef) []byte { return threeMFWith(plates, projDef{}) }
+
+//go:embed plates/*.png plates/scenes.json
+var plateFS embed.FS
+
+// scenePicture is the drawn plate picture (a PNG) and the boxes of the n objects on it, in picture pixels.
+func scenePicture(scene string, n int) ([]byte, [][4]int) {
+	raw, err := plateFS.ReadFile("plates/scenes.json")
+	if err != nil {
+		panic(err)
+	}
+	var all map[string]struct {
+		Boxes [][4]int `json:"boxes"`
+	}
+	if err := json.Unmarshal(raw, &all); err != nil {
+		panic(err)
+	}
+	sc, ok := all[scene]
+	if !ok || len(sc.Boxes) < n {
+		panic("demo: no plate picture named " + scene + " with " + fmt.Sprint(n) + " objects (run go run ./tools/mkdemoplates)")
+	}
+	pic, err := plateFS.ReadFile("plates/" + scene + ".png")
+	if err != nil {
+		panic(err)
+	}
+	return pic, sc.Boxes
+}
 
 // threeMFWith builds a small sliced .gcode.3mf with a drawn preview, so the library,
 // the start sheet, Skip objects and the "will this work" check can all be tried.
@@ -93,30 +118,14 @@ func threeMFWith(plates []plateDef, pr projDef) []byte {
 			cfg += fmt.Sprintf("<filament id=\"%d\" type=\"%s\" color=\"#%s\" used_m=\"%.1f\" used_g=\"%.1f\"/>\n", k+1, f[0], f[1], g/3, g)
 		}
 		cfg += "</plate>\n"
-		img := image.NewRGBA(image.Rect(0, 0, 512, 384))
-		for y := 0; y < 384; y++ {
-			for x := 0; x < 512; x++ {
-				img.Set(x, y, color.RGBA{0x2a, 0x2d, 0x33, 255})
-			}
-		}
-		boxes := []map[string]any{}
+		pic, boxes := scenePicture(p.Scene, len(p.Objs))
+		bb := []map[string]any{}
 		for k, o := range p.Objs {
-			c := color.RGBA{0x1f, 0x74, 0xff, 255}
-			if k%2 == 1 {
-				c = color.RGBA{0xe2, 0x4b, 0x4b, 255}
-			}
-			for y := int(o.Box[1]); y < int(o.Box[3]); y++ {
-				for x := int(o.Box[0]); x < int(o.Box[2]); x++ {
-					img.Set(x, y, c)
-				}
-			}
-			boxes = append(boxes, map[string]any{"id": o.ID, "name": o.Name, "bbox": o.Box})
+			bb = append(bb, map[string]any{"id": o.ID, "name": o.Name, "bbox": boxes[k]})
 		}
-		var pb bytes.Buffer
-		png.Encode(&pb, img)
-		add(fmt.Sprintf("Metadata/plate_%d.png", n), pb.Bytes())
+		add(fmt.Sprintf("Metadata/plate_%d.png", n), pic)
 		add(fmt.Sprintf("Metadata/plate_%d.gcode", n), []byte("; demo\nG1 X0\n"))
-		js, _ := json.Marshal(map[string]any{"bbox_objects": boxes})
+		js, _ := json.Marshal(map[string]any{"bbox_objects": bb})
 		add(fmt.Sprintf("Metadata/plate_%d.json", n), js)
 	}
 	cfg += "</config>\n"
@@ -172,13 +181,13 @@ var demoFiles = []struct {
 	Name   string
 	Plates []plateDef
 }{
-	{"Benchy.gcode.3mf", []plateDef{{4300, 18.4, [][3]string{{"PLA", "1F74FF", "18.4"}}, []objDef{{101, "Hull", [4]float64{150, 120, 330, 260}}}}}},
-	{"Calibration cube.gcode.3mf", []plateDef{{1500, 6.2, [][3]string{{"PETG", "E8E8E8", "6.2"}}, []objDef{{201, "Cube", [4]float64{200, 140, 300, 240}}}}}},
+	{"Benchy.gcode.3mf", []plateDef{{4300, 18.4, [][3]string{{"PLA", "1F74FF", "18.4"}}, []objDef{{101, "Hull"}}, "boat"}}},
+	{"Calibration cube.gcode.3mf", []plateDef{{1500, 6.2, [][3]string{{"PETG", "E8E8E8", "6.2"}}, []objDef{{201, "Cube"}}, "cube"}}},
 	{"Cable clip set.gcode.3mf", []plateDef{
-		{3100, 21.0, [][3]string{{"PLA", "E24B4B", "21"}}, []objDef{{301, "Clip A", [4]float64{60, 90, 150, 170}}, {302, "Clip B", [4]float64{200, 90, 290, 170}}, {303, "Clip C", [4]float64{340, 90, 430, 170}}, {304, "Clip D", [4]float64{130, 220, 220, 300}}}},
-		{900, 4.0, [][3]string{{"PLA", "E24B4B", "4"}}, []objDef{{311, "Spare", [4]float64{200, 150, 300, 240}}}},
+		{3100, 21.0, [][3]string{{"PLA", "E24B4B", "21"}}, []objDef{{301, "Clip A"}, {302, "Clip B"}, {303, "Clip C"}, {304, "Clip D"}}, "clips"},
+		{900, 4.0, [][3]string{{"PLA", "E24B4B", "4"}}, []objDef{{311, "Spare"}}, "clip"},
 	}},
-	{"Phone stand two colors.gcode.3mf", []plateDef{{9400, 52.5, [][3]string{{"PLA", "1F74FF", "40"}, {"PLA", "F5C542", "12.5"}}, []objDef{{401, "Stand", [4]float64{120, 100, 380, 280}}}}}},
+	{"Phone stand two colors.gcode.3mf", []plateDef{{9400, 52.5, [][3]string{{"PLA", "1F74FF", "40"}, {"PLA", "F5C542", "12.5"}}, []objDef{{401, "Stand"}}, "stand"}}},
 }
 
 // demoOther are files that will not simply work on the demo printer (a P1S, 0.4 mm nozzle, PLA and PETG in the
@@ -189,15 +198,15 @@ var demoOther = []struct {
 	Proj   projDef
 }{
 	{Name: "Mini bracket (for A1 mini).gcode.3mf", Proj: projDef{Model: "N1", Bed: 180},
-		Plates: []plateDef{{1800, 8.0, [][3]string{{"PLA", "1F74FF", "8"}}, []objDef{{501, "Bracket", [4]float64{180, 130, 320, 250}}}}}},
+		Plates: []plateDef{{1800, 8.0, [][3]string{{"PLA", "1F74FF", "8"}}, []objDef{{501, "Bracket"}}, "bracket-blue"}}},
 	{Name: "Big vase (needs 900 g).gcode.3mf",
-		Plates: []plateDef{{30000, 900, [][3]string{{"PLA", "E8E8E8", "900"}}, []objDef{{511, "Vase", [4]float64{150, 60, 360, 330}}}}}},
+		Plates: []plateDef{{30000, 900, [][3]string{{"PLA", "E8E8E8", "900"}}, []objDef{{511, "Vase"}}, "vase"}}},
 	{Name: "Sturdy gear (0.6 nozzle).gcode.3mf", Proj: projDef{Nozzle: 0.6},
-		Plates: []plateDef{{5400, 35, [][3]string{{"PLA", "1F74FF", "35"}}, []objDef{{521, "Gear", [4]float64{160, 110, 350, 270}}}}}},
+		Plates: []plateDef{{5400, 35, [][3]string{{"PLA", "1F74FF", "35"}}, []objDef{{521, "Gear"}}, "gear"}}},
 	{Name: "ABS bracket.gcode.3mf",
-		Plates: []plateDef{{7200, 40, [][3]string{{"ABS", "808080", "40"}}, []objDef{{531, "Bracket", [4]float64{170, 120, 340, 260}}}}}},
+		Plates: []plateDef{{7200, 40, [][3]string{{"ABS", "808080", "40"}}, []objDef{{531, "Bracket"}}, "bracket-gray"}}},
 	{Name: "Tree with supports.gcode.3mf", Proj: projDef{Support: true, Brim: true},
-		Plates: []plateDef{{4000, 22, [][3]string{{"PLA", "1F74FF", "22"}}, []objDef{{541, "Tree", [4]float64{190, 80, 320, 300}}}}}},
+		Plates: []plateDef{{4000, 22, [][3]string{{"PLA", "1F74FF", "22"}}, []objDef{{541, "Tree"}}, "tree"}}},
 }
 
 // Seed fills the stores with example data the first time the demo runs: a few

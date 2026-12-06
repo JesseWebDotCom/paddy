@@ -36,7 +36,7 @@ func (fetchRT) RoundTrip(req *http.Request) (*http.Response, error) {
 	switch {
 	case strings.HasSuffix(p, "cube.gcode.3mf"):
 		return reply(req, 200, "application/octet-stream", threeMF([]plateDef{{1500, 6.2, [][3]string{{"PLA", "1F74FF", "6.2"}},
-			[]objDef{{601, "Cube", [4]float64{200, 140, 300, 240}}}}}))
+			[]objDef{{601, "Cube"}}, "cube"}}))
 	case strings.HasSuffix(p, "model.3mf"):
 		return reply(req, 200, "application/octet-stream", zipOf("3D/3dmodel.model", "<model/>"))
 	case strings.HasSuffix(p, ".stl"):
