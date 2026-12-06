@@ -35,7 +35,9 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const ago=iso=>{const m=Math.round((Date.now()-new Date(iso))/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
 const logo=(sz=64)=>`<svg class="logo" width="${sz}" height="${sz}" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" stroke="var(--card2)" stroke-width="7"/><circle cx="32" cy="32" r="22" stroke="var(--acc)" stroke-width="7" stroke-linecap="round" stroke-dasharray="99.5 138.2" transform="rotate(-90 32 32)"/><circle cx="32" cy="32" r="5.4" fill="var(--text)"/></svg>`;
 const mascot=(h=120,cls='')=>`<img class="mascot ${cls}" src="icons/mascot.png" height="${h}" alt="" draggable="false">`;
-const empty=t=>`<div class="empty">${mascot(150)}<div class="lbl">${t}</div></div>`;
+// A mascot pose (brand/poses, built by tools/mkmascot.py): webp with a png fallback, 1x and 2x. The server serves the same set to the Tab5.
+const pose=(n,h=150,cls='')=>`<picture class="pose ${cls}"><source type="image/webp" srcset="img/poses/${n}.webp 1x,img/poses/${n}@2x.webp 2x"><img src="img/poses/${n}.png" srcset="img/poses/${n}@2x.png 2x" height="${h}" alt="" draggable="false"></picture>`;
+const empty=(t,p='empty-library')=>`<div class="empty">${pose(p,170,'mascot')}<div class="lbl">${t}</div></div>`;
 const brand=()=>`<div class="brand">${mascot(96)}<div><b>Paddy</b><span>for Bambu Lab printers</span></div></div>`;
 const ic=(n,s=40)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${P[n]||''}</svg>`;
 // The chamber light as a bulb: filled with a warm glow when on, an outline when off. The label is for screen readers.
@@ -67,7 +69,10 @@ function printName(raw,title){
 }
 // printName end
 const jn=()=>printName(S.job,typeof PI!=='undefined'&&PI&&PI.job===S.job?PI.title:'');
-const plateImg=()=>S.job?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="" onerror="this.parentNode.classList.remove('haspic');this.remove()">`:'';
+const NOPIC=new Set(); // files whose plate picture did not load: remembered so the page does not try (and flash) again
+const picKey=()=>S.job+'|'+(S.plate||1);
+const plateFail=()=>{NOPIC.add(picKey());render()};
+const plateImg=()=>S.job&&!NOPIC.has(picKey())?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="" onerror="this.parentNode.classList.remove('haspic');this.remove();plateFail()">`:'';
 function jobSub(){const a=AMS.find(x=>x.act&&x.t!=='Empty')||AMS.find(x=>x.t!=='Empty');return [S.plate?'Plate '+S.plate:'',a?a.t:'',S.model||''].filter(Boolean).join(', ')}
 function ring(np){const r=118,c=2*Math.PI*r,from=shownPct===null?S.pct:shownPct;const pic=np?'':plateImg();return `<div class="ring m-${S.mode}${pic?' haspic':''}"><svg viewBox="0 0 280 280"><circle cx="140" cy="140" r="${r}" fill="none" stroke="var(--card2)" stroke-width="26"/><circle class="arc" cx="140" cy="140" r="${r}" fill="none" stroke="currentColor" stroke-width="26" stroke-linecap="round" stroke-dasharray="${c}" style="stroke-dashoffset:${c*(1-from/100)}" data-off="${c*(1-S.pct/100)}" transform="rotate(-90 140 140)"/></svg>${pic}<b>${S.pct}%</b></div>`}
 
@@ -236,7 +241,7 @@ const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">$
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
 const tileB=(i,l,v,a)=>`<button class="tile" data-act="go" data-v="controls" aria-label="${l} ${deg(v)}">${tIc(i,56,a)}<div>${sr(l)}<b>${deg(v)}</b></div>${tAr(a)}</button>`;
 const tilesRow=()=>`<div class="tiles">${tileB('nozzle','Nozzle',S.nozzle[0],S.nozzle)}${tileB('heat','Bed',S.bed[0],S.bed)}${S.caps.chamber?tileB('chamber','Chamber',S.chamber,chA()):''}</div>`;
-const camBox=cls=>S.cam?`<span data-cam="${cls}"></span>`:`<div class="nocam">Camera not available</div>`;
+const camBox=cls=>S.cam?`<span data-cam="${cls}"></span>`:`<div class="nocam">${cls==='full'?pose('camera',200,'bob'):''}<div>Camera not available</div></div>`;
 
 /* ---------- screens ---------- */
 // The filament chip on the print screen: the spool in use (swatch, material, slot and % left). Red when low, amber when the print needs more than is left; it opens Filaments.
@@ -283,12 +288,12 @@ function home(){
  const hp=S.hp||0,act0=AMS.find(t=>t.act),tint=act0&&act0.c&&act0.c[0]==='#'?act0.c:'#2a2d33';
  const dots=`<span class="hdots">${[0,1,2].map(i=>`<i class="${i===hp?'on':''}"></i>`).join('')}</span>`;
  const dro=(l,v)=>`<div class="dro"><span>${l}</span><b>${v}</b></div>`;
- const pbody=hp===1?camBox('sq'):hp===0?`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(jn())}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
+ const pbody=hp===1?camBox('sq'):hp===0?(done||failed)&&!plateImg()?`<div class="pprev" style="--tint:${esc(tint)}">${pose(done?'finished':'failed',230,'bob')}</div>`:`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(jn())}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
  const cam=`<button class="prev" data-act="go" data-v="${hp===1?'camera':'details'}">${pbody}${dots}</button>`;
  const pill=`<span class="spill ${paused?'pa':done?'ok':failed?'er':''}">${heat?'Preparing':paused?'Paused':done?'Done':failed?'Failed':'Printing'}</span>`;
+ const sf=safety(); // before mid: the done line reads it
  const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready at')}</div>`;
  const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(jn())}</button>${mid}${pill}${fChip()}</div>`;
- const sf=safety();
  const sbar=sf?`<div class="sbar ${sf.k}">${ic(sf.k==='ok'?'check':'alert',40)}<b>${sf.h}</b><span>${sf.t}</span></div>`:'';
  const pi=pinfo()||{},fl=pi.filaments||[];
  const facts=[fl.map(f=>((f.name?f.name+' ':'')+(f.type||'')).trim()).filter(Boolean).join(', '),pi.grams?Math.round(pi.grams)+' g':'',pi.plate?'Plate '+pi.plate:''].filter(Boolean).join('  ·  ');
@@ -322,7 +327,7 @@ function camera(){
  return `<div class="cam" data-act="ovt">${camBox('full')}${o?`<div class="ov t"><div class="glass row" style="flex:1;height:96px;padding:0 12px;gap:20px"><button class="ibtn" style="background:transparent" data-act="back">${ic('left',44)}</button><div style="font-size:40px;font-weight:700">Live camera</div><span class="sp"></span><div class="stat" style="font-size:30px"><span class="dot"></span>${S.conn==='ok'?'Online':'Offline'}</div></div>${lampBtn()}${helpBtn()}</div>
  ${camHud()}<div class="ov b"><div class="glass row" style="flex:1;height:112px;padding:0 20px 0 36px;gap:24px"><div class="grow"><div style="font-size:34px;margin-bottom:12px">${busy()?esc(jn())+' · '+S.pct+'%':'Idle'}</div><div class="pbar"><i style="width:${S.pct}%"></i></div></div>${busy()?`<button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="${run?'resume':'ask'}" data-v="pause">${ic(run?'play':'pause',44)}</button>`:''}<button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="camfs" aria-label="Full screen">${ic('expand',44)}</button><button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="ovt" aria-label="Hide the controls">${ic('eye',44)}</button></div></div>`:''}</div>`}
 function filaments(){
- if(!AMS.length&&!(EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)))return `<div class="scr">${sub('Filaments',onl())}<div class="nocam" style="position:static;flex:1;color:var(--dim)">No AMS found.<br>Filament shows here when the printer reports one.</div></div>`;
+ if(!AMS.length&&!(EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)))return `<div class="scr">${sub('Filaments',onl())}<div class="nocam" style="position:static;flex:1;color:var(--dim)">${pose('filaments',200,'bob')}<div>No AMS found.<br>Filament shows here when the printer reports one.</div></div></div>`;
  const hum=(AMS.find(a=>a.h)||{}).h||0;
  const card=(a,label,i)=>{const empty=!a.t||a.t==='Empty';const low=!empty&&a.r>=0&&a.r<=12;const inner=`${low?'<span class="badge">Low</span>':a.act&&!empty?'<span class="badge use">In use</span>':''}${spoolSvg(a.c,empty)}<span class="lbl">${label}</span><span class="nm"${empty?' style="color:var(--dim)"':''}>${empty?'Empty':a.t}</span>${empty?'':`${a.r>=0?`<div class="mini"><i style="width:${a.r}%;${low?'background:var(--err)':''}"></i></div>`:''}${a.r>=0?`<span class="lbl">${a.r}% left</span>`:''}`}`;
   return i>=0?`<button class="slot ${S.sel===i?'sel':''}" data-act="slot" data-v="${i}">${inner}</button>`:`<div class="slot">${inner}</div>`};
@@ -342,7 +347,7 @@ function controls(){
  <button class="card cs" data-act="go" data-v="move" style="text-align:left"><span class="lbl">Motion</span><div class="row" style="flex-wrap:nowrap;justify-content:space-between;font-size:30px"><b>${ic('move',34)} Move &amp; extrude</b>${ic('right',34)}</div></button></div>
  <div class="row" style="gap:20px"><button class="btn sm ${d.n===215&&d.b===60?'sel':''}" data-act="pre" data-v="pla">PLA</button><button class="btn sm ${d.n===250&&d.b===70?'sel':''}" data-act="pre" data-v="petg">PETG</button><button class="btn sm" data-act="pre" data-v="cool">Cooldown</button><span class="sp"></span><button class="btn sm pri" data-act="apply" ${chg?'':'disabled'}>Apply changes</button></div></div>`}
 function joinScr(){return `<div class="scr" style="align-items:center;justify-content:center">${helpFab()}<div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Approve this screen</div><div class="dim" style="font-size:30px;margin-top:8px;line-height:1.35">On a screen that is already signed in, open Settings, then Signed-in screens, and tap Approve.</div><div class="pcode">${esc(S.join.code)}</div><div class="dim" style="font-size:28px">Check that the code matches.</div><div class="retry" style="margin-top:22px">Waiting<span class="dots"><i></i><i></i><i></i></span></div></div><div style="display:flex;flex-direction:column;gap:20px;min-width:300px"><button class="btn" data-act="canceljoin">Cancel</button></div></div></div>`}
-const SB_W=640,SB_H=380; // the block that roams: clock, status line, progress bar, hint
+const SB_W=640,SB_H=540; // the block that roams: clock, status line, progress bar, hint
 function saverScr(){
  if(S.sstage==='off')return `<div class="scr saver off"></div>`;
  const d=new Date(),hm=S.clock24?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s?[AP]M/i,'');
@@ -354,7 +359,7 @@ function saverScr(){
  else if(S.mode==='failed')line='Print failed';
  else line='Ready';
  const bar=busy()&&S.conn==='ok'?`<div class="saverbar"><i style="width:${S.pct}%"></i></div>`:'';
- return `<div class="scr saver" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="sblk" style="left:${S.sx}px;top:${S.sy}px"><div class="sclock">${hm}<small>${ap}</small></div><div class="sline">${line}</div>${bar}<div class="shint">Tap to wake</div></div></div>`}
+ return `<div class="scr saver" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="sblk" style="left:${S.sx}px;top:${S.sy}px"><div class="sclock">${hm}<small>${ap}</small></div><div class="sline">${line}</div>${bar}<div class="shint">Tap to wake</div>${pose('sleeping',150,'sleepy')}</div></div>`}
 // ---------- the saver stages: full, dim (a clock that roams), off ----------
 const keepDim=()=>busy()||S.alerts.length>0||S.mode==='failed'||S.sheet==='qprompt';
 function placeSaver(){const st=$('#stage'),p=spot(S.hop,SB_W,SB_H,st.offsetWidth,st.offsetHeight);S.sx=p.x;S.sy=p.y}
@@ -407,7 +412,7 @@ function loginScr(){
  const dots=Array.from({length:Math.max(6,S.pin.length)},(_,i)=>`<i class="${i<S.pin.length?'on':i===S.pin.length?'cur':''}"></i>`).join('');
  const keys=[1,2,3,4,5,6,7,8,9].map(n=>`<button class="btn" data-act="pin" data-v="${n}">${n}</button>`).join('')+`<button class="btn" data-act="pinx">${ic('left',40)}</button><button class="btn" data-act="pin" data-v="0">0</button><button class="btn pri" data-act="pingo" ${S.pin.length<6?'disabled':''}>${ic('check',40)}</button>`;
  return `<div class="scr" style="align-items:center;justify-content:center">${helpFab()}<div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Enter your PIN</div><div class="dim" style="font-size:30px;margin-top:8px">The PIN you were shown when Paddy first started.</div><div class="pdots">${dots}</div><div class="pinerr">${esc(S.pinErr)}</div><button class="btn out" style="margin-top:6px" data-act="askjoin">Ask a signed-in screen</button></div><div class="pad">${keys}</div></div></div>`}
-function notices(){return `<div class="scr">${sub('Printer notices')}<div class="list">${S.alerts.map(a=>`<div class="li" style="height:auto;min-height:92px;padding:14px 26px;gap:18px;align-items:flex-start"><span style="color:var(--warn);margin-top:4px">${ic('warn',40)}</span><div class="grow"><div style="font-size:32px;line-height:1.3">${esc(a.text)}</div><div class="lbl">Code ${esc(a.code)}</div></div></div>`).join('')||empty('No notices.')}</div></div>`}
+function notices(){return `<div class="scr">${sub('Printer notices')}<div class="list">${S.alerts.map(a=>`<div class="li" style="height:auto;min-height:92px;padding:14px 26px;gap:18px;align-items:flex-start"><span style="color:var(--warn);margin-top:4px">${ic('warn',40)}</span><div class="grow"><div style="font-size:32px;line-height:1.3">${esc(a.text)}</div><div class="lbl">Code ${esc(a.code)}</div></div></div>`).join('')||empty('No notices.','ready')}</div></div>`}
 const money=x=>(S.cfg.currency||'$')+x.toFixed(2);
 const durStr=sec=>{const m=Math.round(sec/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' m'};
 const adjSecs=sec=>S.hist&&S.hist.samples>=3?Math.round(sec*S.hist.ratio):sec;
@@ -462,7 +467,7 @@ function timelapseScr(){
   return `<div class="scr" style="gap:12px">${sub('Timelapse',pager(g,'tv'))}<div class="row" style="gap:14px;flex-wrap:nowrap;flex:none">${tabs}<span class="sp"></span><button class="btn sm" data-act="go" data-v="tlset">${ic('gear',32)}Settings</button><button class="btn sm" data-act="tlsync">${ic('refresh',32)}Fetch now</button></div><div class="tlst ${bad?'bad':''}">${esc(st.message||'')}${d.fetch?'':' Automatic download is off. Turn it on in Settings.'}</div><div class="col" style="gap:10px">${vs.slice(g.from,g.to).map(v=>`<div class="card row tlv" style="flex-wrap:nowrap;gap:14px;padding:12px 18px"><div class="grow" style="min-width:0"><div style="font-size:32px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(vidName(v.name))}</div><div class="lbl">${mb(v.size)} · saved ${new Date(v.when).toLocaleDateString()}</div></div><button class="btn sm pri" data-act="tlvplay" data-v="${esc(v.name)}">${ic('play',32)}Play</button><a class="btn sm" href="/api/timelapse/video?name=${encodeURIComponent(v.name)}&dl=1" download>${ic('download',32)}Save</a><button class="btn sm dng" data-act="tlvdel" data-v="${esc(v.name)}" aria-label="Delete">${ic('x',32)}</button></div>`).join('')||empty('No saved videos yet. They appear here after a print ends.')}</div></div>`;
  }
  const g=pgOf('tl',l.length,PT?8:6);
- return `<div class="scr">${sub('Timelapse',pager(g,'tl'))}<div class="row" style="flex:none">${tabs}</div><div class="pgrid">${l.slice(g.from,g.to).map(t=>`<button class="ph" data-act="tlplay" data-v="${esc(t.id)}"><img src="/api/timelapse/thumb?id=${encodeURIComponent(t.id)}&n=0" alt=""><span>${esc(t.name.replace(/-/g,' '))}${t.live?' (recording)':''}<small>${t.frames} pictures</small></span></button>`).join('')||empty('No timelapses yet. Turn on Record timelapses in Costs &amp; timelapse.')}</div></div>`}
+ return `<div class="scr">${sub('Timelapse',pager(g,'tl'))}<div class="row" style="flex:none">${tabs}</div><div class="pgrid">${l.slice(g.from,g.to).map(t=>`<button class="ph" data-act="tlplay" data-v="${esc(t.id)}"><img src="/api/timelapse/thumb?id=${encodeURIComponent(t.id)}&n=0" alt=""><span>${esc(t.name.replace(/-/g,' '))}${t.live?' (recording)':''}<small>${t.frames} pictures</small></span></button>`).join('')||empty('No timelapses yet. Turn on Record timelapses in Costs &amp; timelapse.','camera')}</div></div>`}
 function objectsScr(){
  const o=S.objs;if(!o)return `<div class="scr">${sub('Skip objects')}<div class="lbl">Loading...</div></div>`;
  if(!o.found)return `<div class="scr">${sub('Skip objects')}<div class="lbl" style="font-size:32px;line-height:1.4">Paddy does not have this print's file, so it cannot show what is on the plate. Add the file to the library (Settings, Print) before you start a print to skip objects.</div></div>`;
@@ -478,7 +483,7 @@ function photos(){
  const l=S.snaps;if(!l)return `<div class="scr">${sub('Photos')}<div class="lbl">Loading...</div></div>`;
  const word={done:'finished',failed:'failed',runout:'ran out of filament'};
  const g=pgOf('ph',l.length,PT?8:6);
- return `<div class="scr">${sub('Photos',pager(g,'ph'))}<div class="pgrid">${l.slice(g.from,g.to).map(p=>`<button class="ph" data-act="photo" data-v="${esc(p.name)}"><img src="/api/snapshots/get?name=${encodeURIComponent(p.name)}" alt=""><span>${esc((p.job||'Print').replace(/-/g,' '))} ${word[p.label]||p.label}<small>${ago(snapDate(p.when))}</small></span></button>`).join('')||empty('No photos yet. Paddy takes one when a print finishes or fails.')}</div></div>`}
+ return `<div class="scr">${sub('Photos',pager(g,'ph'))}<div class="pgrid">${l.slice(g.from,g.to).map(p=>`<button class="ph" data-act="photo" data-v="${esc(p.name)}"><img src="/api/snapshots/get?name=${encodeURIComponent(p.name)}" alt=""><span>${esc((p.job||'Print').replace(/-/g,' '))} ${word[p.label]||p.label}<small>${ago(snapDate(p.when))}</small></span></button>`).join('')||empty('No photos yet. Paddy takes one when a print finishes or fails.','camera')}</div></div>`}
 function cleanScr(){const left=Math.max(0,Math.ceil((S.clean-Date.now())/1000));return `<div class="scr" style="align-items:center;justify-content:center;text-align:center"><div class="big2">Cleaning mode</div><div class="cnt">${left}</div><div class="dim" style="font-size:34px">Touch is off. Wipe the screen.</div></div>`}
 function devices(){
  const pend=S.pend.map(p=>`<div class="li" style="height:auto;min-height:92px;padding:14px 30px;gap:18px;background:var(--warnbg)"><div class="grow"><b>${esc(p.name)} wants to join</b><div class="lbl">Code <b style="color:var(--text);font-size:38px;letter-spacing:4px">${esc(p.code)}</b> · from ${esc(p.ip)}</div></div><button class="btn sm" data-act="deny" data-v="${p.id}">Deny</button><button class="btn sm" data-act="approve" data-v="${p.id}" data-k="view">View only</button><button class="btn sm pri" data-act="approve" data-v="${p.id}" data-k="control">Approve</button></div>`).join('');
@@ -576,13 +581,15 @@ function alertSheet(){
    return wrap(`<h3>${ic('check',44)} ${esc(a.person.name)} is set up</h3>`,body,(m&&!a.pushErr?b('Send a test','test2'):'')+b('Done','done','pri'))}
  }return ''}
 function alertppl(){return `<div class="scr">${sub('Alert people')}<div class="list">${S.people.map(p=>`<div class="li" style="height:auto;min-height:92px;padding:12px 26px;gap:12px"><div class="grow" style="min-width:0"><b>${esc(p.name)}</b>${p.always?' <span class="pill" style="margin:0 0 0 8px;font-size:24px;padding:2px 12px">every print</span>':''}<div class="lbl">${p.methods.length?esc(p.methods.join(', ')):'No phone alerts yet'}</div></div><button class="btn sm" data-act="alp" data-v="test" data-k="${p.id}">Test</button><button class="btn sm" data-act="alp" data-v="addway" data-k="${p.id}">Add way</button><button class="btn sm dng" data-act="alp" data-v="remove" data-k="${p.id}">Remove</button></div>`).join('')||'<div class="lbl">Nobody yet. Add a person to get alerts about prints.</div>'}</div><button class="btn pri" style="flex:none" data-act="alp" data-v="new">${ic('plus',36)}Add a person</button></div>`}
+// What shows for the moment before the server has said whether this screen is signed in.
+function splash(){return `<div class="splash">${pose('connecting',260,'bob')}<b>Paddy</b><span>Connecting<span class="dots"><i></i><i></i><i></i></span></span></div>`}
 function offline(){
  const nm=esc(S.name||'Printer');
  let h,p,art,tone='err',busyDots=true;
- if(navigator.onLine===false){h='Connecting to Wi-Fi';p='Just a moment';art=`<span class="big-ic">${ic('wifi',120)}</span>`}
- else if(!S.srv){h='Can\'t connect';p='Trying the Paddy server again';art=`<span class="big-ic">${ic('net',120)}</span>`}
- else if(S.problem==='code'){h='Wrong access code';p='Update it on the Paddy server.';busyDots=false;tone='warn';art=printerArt().replace('width="280" height="280"','width="250" height="250"')+`<span class="badge" style="background:var(--warn)">${ic('lock',48)}</span>`}
- else{h=nm+' is offline';p=S.lastSeen?'Last seen '+ago(new Date(S.lastSeen)):'Waiting for it to answer';art=printerArt().replace('width="280" height="280"','width="250" height="250"')+`<span class="badge">${ic('wifioff',48)}</span>`}
+ if(navigator.onLine===false){h='Connecting to Wi-Fi';p='Just a moment';art=pose('connecting',250,'bob')}
+ else if(!S.srv){h='Can\'t connect';p='Trying the Paddy server again';art=pose('offline',250,'bob')}
+ else if(S.problem==='code'){h='Wrong access code';p='Update it on the Paddy server.';busyDots=false;tone='warn';art=pose('failed',250)}
+ else{h=nm+' is offline';p=S.lastSeen?'Last seen '+ago(new Date(S.lastSeen)):'Waiting for it to answer';art=pose('connecting',250,'bob')}
  return `<div class="ovl"><div class="offl ${tone}"><div class="offart">${busyDots?'<i class="pulse"></i><i class="pulse p2"></i>':''}<div class="artbox">${art}</div></div><h3>${h}</h3><p>${p}</p>${gHow()}${busyDots?'<div class="retry">Reconnecting<span class="dots"><i></i><i></i><i></i></span></div>':''}</div></div>`}
 
 /* ---------- render ---------- */
@@ -597,7 +604,7 @@ function render(){
  const T=eff(),st=$('#stage');
  const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,tlset:tlsetScr,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
  const tint=T==='light'?'#f4f6f9':'#101114',live=S.tint&&S.authed!==false&&S.conn==='ok',glow=live?(GLOW[S.mode]||GLOW.idle):'var(--bg)';
- const html0=S.authed===null?'':S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+tabBar()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?offline():''));
+ const html0=S.authed===null?splash():S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+tabBar()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?offline():''));
  const html=gWrap(html0);
  const key=T+glow+PT+S.anim+html;if(key===last)return;last=key;
  st.className=(T==='light'?'light':'')+(PT?' pt':'')+(S.anim?'':' calm');st.style.setProperty('--tint',tint);st.style.setProperty('--glow',glow);st.style.setProperty('--gmix',live?(S.mode==='idle'?(T==='light'?'9%':'12%'):(T==='light'?'16%':'24%')):'0%');

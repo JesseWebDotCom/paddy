@@ -107,12 +107,12 @@ function gIdle(){
   const go=s==='bad'?(c.go?`data-act="ggo" data-v="${c.go}"`:`data-act="gfix" data-v="${c.fix}"`):'';
   return `<${s==='bad'?'button':'div'} class="gchk ${s}" ${go}><span class="gi">${ic(s==='ok'?'check':'warn',34)}</span><span class="gt"><span class="lbl">${c.name}</span><b>${esc(txt)}</b>${s==='bad'?'<small>How do I fix this?</small>':''}</span></${s==='bad'?'button':'div'}>`;
  }).join('');
- return `<div class="scr">${homeTop()}<div class="mid gmid"><div class="breathe artw" style="width:240px;flex:none">${printerArt()}<span class="apill n ${tst(S.nozzle)}">${deg(S.nozzle[0])}${tAr(S.nozzle)}</span><span class="apill b ${tst(S.bed)}">${deg(S.bed[0])}${tAr(S.bed)}</span></div><div class="grow"><div class="big" style="font-size:84px">${notReady?'Not ready yet':'Ready'}</div><div class="gsay">${esc(r.say)}</div><div class="gwhat">${esc(cool||(notReady?'':GD.what))}</div><div class="row gact">${main}</div></div></div><div class="gchks">${cards}</div><div class="acts"><button class="btn f1" data-act="go" data-v="filaments">${ic('spool',40)}Filaments</button><button class="btn f1" data-act="go" data-v="controls">${ic('fan',40)}Controls</button><button class="btn f1" data-act="go" data-v="move">${ic('move',40)}Move</button></div></div>`;
+ return `<div class="scr">${homeTop()}<div class="mid gmid"><div class="breathe artw" style="width:240px;flex:none">${pose('ready',150,'bob')}<div class="apills"><span class="apill n ${tst(S.nozzle)}">${deg(S.nozzle[0])}${tAr(S.nozzle)}</span><span class="apill b ${tst(S.bed)}">${deg(S.bed[0])}${tAr(S.bed)}</span></div></div><div class="grow"><div class="big" style="font-size:84px">${notReady?'Not ready yet':'Ready'}</div><div class="gsay">${esc(r.say)}</div><div class="gwhat">${esc(cool||(notReady?'':GD.what))}</div><div class="row gact">${main}</div></div></div><div class="gchks">${cards}</div><div class="acts"><button class="btn f1" data-act="go" data-v="filaments">${ic('spool',40)}Filaments</button><button class="btn f1" data-act="go" data-v="controls">${ic('fan',40)}Controls</button><button class="btn f1" data-act="go" data-v="move">${ic('move',40)}Move</button></div></div>`;
 }
 
 /* the library with nothing in it teaches the three ways to add a file */
 function gEmpty(){
- return `<div class="gempty"><div class="gh">Nothing to print yet</div><div class="gs">There are four ways to add a file. Tap one to see how.</div><div class="gways"><button class="gway" data-act="pickfile"><span>${ic('upload',56)}</span><b>Upload in Paddy</b><small>From this screen</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:1"><span>${ic('print',56)}</span><b>From Bambu Studio</b><small>Or Orca</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:2"><span>${ic('file',56)}</span><b>Copy to the SD card</b><small>Into the printer</small></button><button class="gway" data-act="go" data-v="find"><span>${ic('download',56)}</span><b>Find a model online</b><small>Scan a code</small></button></div></div>`;
+ return `<div class="gempty"><div class="ghead">${pose('empty-library',160,'bob')}<div><div class="gh">Nothing to print yet</div><div class="gs">There are four ways to add a file. Tap one to see how.</div></div></div><div class="gways"><button class="gway" data-act="pickfile"><span>${ic('upload',56)}</span><b>Upload in Paddy</b><small>From this screen</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:1"><span>${ic('print',56)}</span><b>From Bambu Studio</b><small>Or Orca</small></button><button class="gway" data-act="gfixc" data-v="fix-nofiles:2"><span>${ic('file',56)}</span><b>Copy to the SD card</b><small>Into the printer</small></button><button class="gway" data-act="go" data-v="find"><span>${ic('download',56)}</span><b>Find a model online</b><small>Scan a code</small></button></div></div>`;
 }
 
 /* The ? button on overlays: inside a sheet (top right corner), or in the corner of a full-screen overlay (offline, photo, video). */
@@ -134,7 +134,7 @@ function gAct(a,v){
 }
 
 (()=>{const s=document.createElement('style');s.textContent=`
-.gempty{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.gempty{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:16px}.ghead{display:flex;align-items:center;gap:26px}
 .gh{font-size:56px;font-weight:800;letter-spacing:-1px}
 .gs{font-size:32px;color:var(--dim)}
 .gways{display:flex;gap:20px;margin-top:12px}
