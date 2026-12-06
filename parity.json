@@ -321,11 +321,7 @@
     {
       "id": "tab5-install-safety",
       "title": "Tab5 install: no change under a running download, printer firmware shown",
-      "routes": [
-        "/api/firmware",
-        "/api/firmware/image",
-        "/api/server"
-      ],
+      "routes": [],
       "tab5": "built",
       "note": "The Tab5 asks for the update details again, once, when the server's file changed since its Check, instead of showing an error. The server marks firmware.active (beside the firmware folder) on every download and tools/publish-firmware.sh refuses to replace the image within 2 minutes of one. The server asks the printer for get_version at connect so Printer & server shows the printer firmware; the screen asks for the server details itself when they are missing. No web page."
     },
