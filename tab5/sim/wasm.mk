@@ -7,7 +7,7 @@ OUTJS ?= ../../web/tab5-view
 CC = emcc
 CFLAGS = -std=gnu11 -O2 -w -I. -I$(LVGL) -I$(LVGL)/include -I$(LVGL)/include/lvgl -I$(UI) -I$(CORE) -DLV_CONF_INCLUDE_SIMPLE
 LVSRC = $(shell find $(LVGL)/src -name '*.c' -not -path '*/arm2d/*' -not -path '*/nxp/*' -not -path '*/renesas/*' -not -path '*/stm32/*' -not -path '*/opengles/*' -not -path '*/dave2d/*' -not -path '*/sdl/*' -not -path '*/draw/vg_lite/*' -not -path '*/draw/eve/*' -not -path '*/draw/opengles/*' -not -path '*/drivers/*' -not -path '*/libs/*' -not -path '*/draw/nema_gfx/*' -not -path '*/draw/espressif/*' -not -path '*/draw/sw/blend/neon/*' -not -path '*/draw/sw/blend/helium/*' -not -path '*/draw/nanovg/*' -not -path '*/draw/dma2d/*' -not -path '*/draw/pxp/*' -not -path '*/draw/g2d/*' -not -path '*/draw/ppa/*' -not -path '*/draw/vglite/*' -not -path '*/draw/sw/blend/riscv_v/*' -not -path '*/draw/renesas/*')
-OBJS = $(patsubst %.c,$(BUILD)/%.o,$(subst $(LVGL)/,lvgl/,$(LVSRC))) $(BUILD)/ui.o $(BUILD)/help.o $(BUILD)/guide.o $(BUILD)/guideui.o $(BUILD)/qr.o $(BUILD)/mascot.o $(BUILD)/core.o $(BUILD)/motion.o $(BUILD)/wasm.o $(BUILD)/font.o
+OBJS = $(patsubst %.c,$(BUILD)/%.o,$(subst $(LVGL)/,lvgl/,$(LVSRC))) $(BUILD)/ui.o $(BUILD)/help.o $(BUILD)/guide.o $(BUILD)/guideui.o $(BUILD)/qr.o $(BUILD)/mascot.o $(BUILD)/core.o $(BUILD)/motion.o $(BUILD)/ambient.o $(BUILD)/wasm.o $(BUILD)/font.o
 
 all: $(OUTJS)/tab5.js
 
@@ -41,6 +41,10 @@ $(BUILD)/core.o: $(CORE)/paddy_core.c $(CORE)/paddy_core.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(BUILD)/motion.o: $(CORE)/paddy_motion.c $(CORE)/paddy_motion.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(BUILD)/ambient.o: $(CORE)/paddy_ambient.c $(CORE)/paddy_ambient.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(BUILD)/wasm.o: wasm_main.c $(UI)/paddy_ui.h $(CORE)/paddy_core.h

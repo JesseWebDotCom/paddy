@@ -23,6 +23,14 @@
  *     build is installed.
  * If the camera cannot start for any reason, the setting is hidden (paddy_ui_set_presence_state) and the reason is logged.
  *
+ * Auto appearance (Theme: Auto) uses the same camera as a light sensor. Every picture this file already judges also gives one number, the
+ * mean brightness of the 80 x 60 values; about every 10 seconds the mean of those goes to paddy_ui_ambient. When the camera is not
+ * streaming for presence (the screen is lit, or "Wake when someone is near" is off), a short look is taken every PADDY_AMB_SLOW_MS
+ * (45 s): the stream starts, 3 pictures are skipped, 2 are averaged, the stream stops. It happens only while the screens say it is wanted
+ * (presence_ambient), which is only while Theme is Auto. The camera is prepared at boot when Theme is Auto even if the presence setting
+ * is off (the camera needs internal memory that is only plentiful at start-up). When the camera cannot work the screens fall back to the
+ * time of day (presence_ui_state tells them). No picture is kept: only the one number leaves this file.
+ *
  * NOT RUN ON A DEVICE: this file was written against the esp_video and board package sources in tab5/managed_components and
  * compile checked, never run. Expect to tune it on a real Tab5. */
 #include <errno.h>
@@ -48,6 +56,7 @@
 #include "freertos/task.h"
 #include "linux/videodev2.h"
 #include "nvs.h"
+#include "paddy_ambient.h"
 #include "paddy_app.h"
 #include "paddy_motion.h"
 #include "paddy_ui.h"
@@ -68,6 +77,12 @@ static const char *TAG = "presence";
 static volatile int s_state = PRESENCE_UNTRIED;
 static volatile int s_mode = PADDY_PMODE_OFF;
 static volatile bool s_on;
+static volatile bool s_amb_want;     /* the screens want brightness samples (Theme is Auto) */
+static volatile bool s_amb_boot;     /* Theme was Auto at boot: the camera is prepared even if the presence setting is off */
+static int64_t s_amb_due_us;         /* the next short look, when the camera is not streaming for presence */
+static int64_t s_amb_report_us;      /* when the last number was handed over (while streaming) */
+static uint32_t s_amb_sum, s_amb_n;  /* the pictures since then */
+static bool s_quiet_log;             /* the short looks do not log every start and stop */
 static volatile int s_level = 2;
 static volatile bool s_prep_req;
 static bool s_booted_ui; /* the screens exist, so a change of state can be told to them */
@@ -251,10 +266,11 @@ static int prepare(bool at_boot) {
 #endif
 }
 
-void presence_boot(bool setting_on, int level) {
+void presence_boot(bool setting_on, bool ambient, int level) {
     s_on = setting_on;
+    s_amb_boot = ambient;
     s_level = paddy_motion_level_clamp(level);
-    if (!setting_on) return; /* nothing is started, and no memory is used, until the setting is on */
+    if (!setting_on && !ambient) return; /* nothing is started, and no memory is used, until the presence setting is on or Theme is Auto */
     prepare(true);
 }
 
@@ -287,7 +303,9 @@ static bool stream_start(void) {
     }
     paddy_motion_reset(s_mo); /* the room may have changed while the camera was off */
     s_streaming = true;
-    ESP_LOGI(TAG, "front camera streaming (mode %d)", (int)s_mode);
+    s_amb_report_us = esp_timer_get_time(); /* the first number comes after a full period of pictures */
+    s_amb_sum = s_amb_n = 0;
+    if (!s_quiet_log) ESP_LOGI(TAG, "front camera streaming (mode %d)", (int)s_mode);
     return true;
 }
 
@@ -295,7 +313,7 @@ static void stream_stop(void) {
     const int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     if (s_streaming) ioctl(s_fd, VIDIOC_STREAMOFF, &type);
     s_streaming = false;
-    ESP_LOGI(TAG, "front camera stopped");
+    if (!s_quiet_log) ESP_LOGI(TAG, "front camera stopped");
 }
 
 static void fail_streaming(const char *why) {
@@ -307,9 +325,32 @@ static void fail_streaming(const char *why) {
     tell_screens();
 }
 
+/* One brightness number for the screens (Theme: Auto). The log line is how the thresholds in paddy_ambient.h get tuned on a real unit. */
+static void ambient_report(int luma) {
+    ESP_LOGI(TAG, "ambient: luma %d (dark below %d, light above %d)", luma, PADDY_AMB_DARK_BELOW, PADDY_AMB_LIGHT_ABOVE);
+    bsp_display_lock(0);
+    paddy_ui_ambient(luma);
+    bsp_display_unlock();
+}
+
+/* A picture already reduced to 80 x 60 values counts toward the next number while the screens want them. */
+static void ambient_feed(void) {
+    if (!s_amb_want) return;
+    s_amb_sum += (uint32_t)paddy_amb_mean(s_small, PADDY_MOTION_PIXELS);
+    s_amb_n++;
+    int64_t now = esp_timer_get_time();
+    if (now - s_amb_report_us >= (int64_t)PADDY_AMB_SAMPLE_MS * 1000 && s_amb_n > 0) {
+        int luma = (int)(s_amb_sum / s_amb_n);
+        s_amb_sum = s_amb_n = 0;
+        s_amb_report_us = now;
+        ambient_report(luma);
+    }
+}
+
 /* Judges one frame and tells the screens. */
 static void judge(const uint8_t *frame) {
     if (!paddy_motion_downscale(frame, (int)s_w, (int)s_h, (int)s_stride, s_pix, s_small, PADDY_MOTION_W, PADDY_MOTION_H)) return;
+    ambient_feed();
     paddy_motion_info_t info;
     int cls = paddy_motion_step(s_mo, s_small, &info);
     static int last_cls;
@@ -343,12 +384,41 @@ static void capture_loop(void) {
     }
 }
 
+/* A short look for the room's brightness while nothing else runs the camera: start the stream, skip 3 pictures (the sensor has no auto
+ * exposure, but the first pictures after STREAMON can still be dark), average the next 2, stop. About a second. */
+static void ambient_slow_sample(void) {
+    const int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+    s_quiet_log = true;
+    if (!stream_start()) { s_quiet_log = false; fail_streaming("the camera would not start streaming"); return; }
+    uint32_t sum = 0;
+    int got = 0, seen = 0, errs = 0;
+    while (got < 2 && seen < 12 && s_mode == PADDY_PMODE_OFF && s_amb_want) {
+        struct v4l2_buffer b = {.type = type, .memory = V4L2_MEMORY_MMAP};
+        if (ioctl(s_fd, VIDIOC_DQBUF, &b) != 0) {
+            if (++errs >= 3) { s_quiet_log = false; fail_streaming("the camera stopped sending pictures"); return; }
+            continue;
+        }
+        errs = 0;
+        seen++;
+        if (!s_first_frame_seen) { s_first_frame_seen = true; guard_set(0); ESP_LOGI(TAG, "first front camera picture arrived"); }
+        if (seen > 3 && (b.flags & V4L2_BUF_FLAG_DONE) && b.index < BUF_COUNT && s_buf[b.index] &&
+            paddy_motion_downscale((const uint8_t *)s_buf[b.index], (int)s_w, (int)s_h, (int)s_stride, s_pix, s_small, PADDY_MOTION_W, PADDY_MOTION_H)) {
+            sum += (uint32_t)paddy_amb_mean(s_small, PADDY_MOTION_PIXELS);
+            got++;
+        }
+        ioctl(s_fd, VIDIOC_QBUF, &b);
+    }
+    stream_stop();
+    s_quiet_log = false;
+    if (got > 0) ambient_report((int)(sum / (uint32_t)got));
+}
+
 static void presence_task(void *arg) {
     (void)arg;
     for (;;) {
         if (s_prep_req) {
             s_prep_req = false;
-            if (s_on) {
+            if (s_on || s_amb_want) {
                 prepare(false);
                 tell_screens();
             }
@@ -360,6 +430,11 @@ static void presence_task(void *arg) {
             continue;
         }
         if (s_streaming) stream_stop();
+        if (s_amb_want && s_state == PRESENCE_READY && s_fd >= 0 && s_mode == PADDY_PMODE_OFF && esp_timer_get_time() >= s_amb_due_us) {
+            ambient_slow_sample();
+            s_amb_due_us = esp_timer_get_time() + (int64_t)PADDY_AMB_SLOW_MS * 1000;
+            continue;
+        }
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000));
     }
 }
@@ -382,6 +457,17 @@ void presence_configure(bool on, int level) {
         s_prep_req = true; /* the task does it: the caller holds the screen lock */
         xTaskNotifyGive(s_task);
     }
+}
+
+/* The screens say whether they want the room's brightness (Theme is Auto and the screen can show a change). Turning it on takes a look at once. */
+void presence_ambient(bool want) {
+    bool was = s_amb_want;
+    s_amb_want = want;
+    if (want && !was) {
+        s_amb_due_us = 0;
+        if (s_state == PRESENCE_UNTRIED && s_task) s_prep_req = true; /* Auto was chosen while the app runs: try the camera now */
+    }
+    if (s_task) xTaskNotifyGive(s_task);
 }
 
 void presence_mode(int mode) {

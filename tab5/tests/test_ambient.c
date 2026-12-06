@@ -226,6 +226,13 @@ int main(void) {
         CHECK(!paddy_amb_live(&r.a, last + PADDY_AMB_STALE_MS + 1));
         CHECK(paddy_amb_theme(&r.a, last + PADDY_AMB_STALE_MS + 1, 1) == 1); /* the clock's answer is used */
         CHECK(paddy_amb_brightness(&r.a, last + PADDY_AMB_STALE_MS + 1, 100) == 100);
+        /* numbers return after a long gap: the old room is forgotten, a new first verdict comes after three numbers */
+        uint32_t back = last + PADDY_AMB_STALE_MS + 5 * SEC;
+        paddy_amb_sample(&r.a, 150, back);
+        CHECK(r.a.theme == -1 && !paddy_amb_live(&r.a, back));
+        paddy_amb_sample(&r.a, 150, back + 10 * SEC);
+        paddy_amb_sample(&r.a, 150, back + 20 * SEC);
+        CHECK(r.a.theme == 1 && paddy_amb_live(&r.a, back + 20 * SEC) && r.a.flips == 0);
         paddy_amb_reset(&r.a);
         CHECK(!paddy_amb_live(&r.a, r.t) && paddy_amb_theme(&r.a, r.t, 1) == 1 && paddy_amb_smooth(&r.a) == -1);
     }

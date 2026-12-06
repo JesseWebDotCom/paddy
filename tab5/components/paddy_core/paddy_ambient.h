@@ -48,6 +48,12 @@ extern "C" {
 #ifndef PADDY_AMB_STALE_MS
 #define PADDY_AMB_STALE_MS 600000u /* no number for this long: the camera answer is not trusted */
 #endif
+#ifndef PADDY_AMB_SAMPLE_MS
+#define PADDY_AMB_SAMPLE_MS 10000u /* while the camera already runs for "Wake when someone is near": one number about this often */
+#endif
+#ifndef PADDY_AMB_SLOW_MS
+#define PADDY_AMB_SLOW_MS 45000u /* otherwise: one short look this often, only while Appearance is Auto (30 to 60 seconds) */
+#endif
 #ifndef PADDY_AMB_BR_MIN_PCT
 #define PADDY_AMB_BR_MIN_PCT 25 /* the readable minimum of the backlight */
 #endif
@@ -96,6 +102,7 @@ void paddy_amb_init(paddy_amb_t *a);
 /* Forget everything (Auto was turned off, or the camera was away for long). */
 void paddy_amb_reset(paddy_amb_t *a);
 /* One number: the mean luma 0..255 of a camera picture, taken at now_ms (a millisecond clock that may wrap). */
+/* After PADDY_AMB_STALE_MS without a number the module starts over: old numbers say nothing about the room now. */
 void paddy_amb_sample(paddy_amb_t *a, int luma, uint32_t now_ms);
 /* The smoothed luma, or -1 when fewer than PADDY_AMB_MIN_SAMPLES numbers are in the window. */
 int paddy_amb_smooth(const paddy_amb_t *a);

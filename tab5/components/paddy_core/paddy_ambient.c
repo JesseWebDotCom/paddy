@@ -38,6 +38,7 @@ int paddy_amb_map_pct(int luma) {
 void paddy_amb_sample(paddy_amb_t *a, int luma, uint32_t now_ms) {
     if (luma < 0) luma = 0;
     if (luma > 255) luma = 255;
+    if (a->any && (uint32_t)(now_ms - a->sample_ms) >= PADDY_AMB_STALE_MS) paddy_amb_reset(a); /* the screen was off, or the camera away, for long */
     a->ring[a->head] = (uint8_t)luma;
     a->head = (a->head + 1) % PADDY_AMB_WINDOW;
     if (a->count < PADDY_AMB_WINDOW) a->count++;

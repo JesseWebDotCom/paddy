@@ -31,6 +31,9 @@ void cfg_load(paddy_cfg_t *c) {
     c->off_min = 30;
     c->dim = 2;
     c->pres_level = 2;
+    c->auto_bright = 1;
+    c->dark_from = 19;
+    c->dark_to = 7;
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) {
         size_t n;
@@ -56,6 +59,9 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "dim", &v) == ESP_OK) c->dim = paddy_dim_clamp(v);
         if (nvs_get_i32(h, "presence", &v) == ESP_OK) c->presence = v != 0;
         if (nvs_get_i32(h, "pres_lvl", &v) == ESP_OK) c->pres_level = paddy_motion_level_clamp(v);
+        if (nvs_get_i32(h, "auto_br", &v) == ESP_OK) c->auto_bright = v != 0;
+        if (nvs_get_i32(h, "dark_from", &v) == ESP_OK && v >= 0 && v <= 23) c->dark_from = v;
+        if (nvs_get_i32(h, "dark_to", &v) == ESP_OK && v >= 0 && v <= 23) c->dark_to = v;
         if (nvs_get_i32(h, "help", &v) == ESP_OK && v >= 0 && v <= 100) c->help = v;
         if (nvs_get_i32(h, "tips", &v) == ESP_OK) c->tips = v;
         if (nvs_get_i32(h, "tipn", &v) == ESP_OK) c->tipn = v;
@@ -167,6 +173,7 @@ static void ui_post(int what, const char *body, void *u) {
 }
 static void ui_backlight(int pct, void *u) { (void)u; s_bl_pct = pct; bsp_display_brightness_set(pct); } /* the idle screen dims it, a touch restores it */
 static void ui_presence(int mode, void *u) { (void)u; presence_mode(mode); } /* the idle screen says when the front camera may look for someone */
+static void ui_ambient(bool want, void *u) { (void)u; presence_ambient(want); } /* Theme: Auto wants the room's brightness from the front camera */
 
 void app_main(void) {
     esp_err_t e = nvs_flash_init();
@@ -178,7 +185,7 @@ void app_main(void) {
     cfg_load(&cfg);
     camera_prepare(); /* before the display: it needs internal DMA memory */
     mirror_prepare(); /* the JPEG encoder for the screen picture, built before Wi-Fi, the camera and the screens use up the internal heap */
-    presence_boot(cfg.presence != 0, cfg.pres_level); /* the front camera, only when "Wake when someone is near" is on; after the two JPEG users above, before the display (LESSONS.md) */
+    presence_boot(cfg.presence != 0, cfg.theme == 2, cfg.pres_level); /* the front camera, only when "Wake when someone is near" is on or Theme is Auto; after the two JPEG users above, before the display (LESSONS.md) */
 
     /* LVGL's draw and rotation buffers go in PSRAM. The board package's default puts them in internal DMA memory,
      * which the JPEG decoder and Wi-Fi also need; with all three there was not enough ("Not enough memory for LVGL
@@ -198,7 +205,7 @@ void app_main(void) {
     bsp_display_rotate(disp, LV_DISPLAY_ROTATION_90);
 
     paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
-                         ui_fetch, ui_post, ui_backlight, ui_presence, NULL};
+                         ui_fetch, ui_post, ui_backlight, ui_presence, ui_ambient, NULL};
     /* by field name: a positional list with fields missing is an error with the compiler that ESP-IDF 6.1 ships (-Wmissing-field-initializers) */
     paddy_ui_prefs_t pf = {.theme = cfg.theme, .anim = cfg.anim != 0, .tint = cfg.tint != 0, .sound = cfg.sound, .units = cfg.units,
                            .clock24 = cfg.clock24 != 0, .quiet_on = cfg.quiet_on != 0, .quiet_from = cfg.quiet_from, .quiet_to = cfg.quiet_to,
@@ -209,6 +216,9 @@ void app_main(void) {
     pf.tipn = cfg.tipn;
     pf.presence = cfg.presence != 0;
     pf.pres_level = cfg.pres_level;
+    pf.auto_bright = cfg.auto_bright != 0;
+    pf.dark_from = cfg.dark_from;
+    pf.dark_to = cfg.dark_to;
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
     paddy_ui_set_presence_state(presence_ui_state()); /* hides the setting when the camera did not start */

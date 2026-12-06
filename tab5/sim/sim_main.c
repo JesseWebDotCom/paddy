@@ -319,6 +319,9 @@ static void backlight(int pct, void *u) { (void)u; last_backlight = pct; printf(
 /* what the screens asked the front camera to do (Wake when someone is near) */
 static int pres_mode_last = -1;
 static void presence_cb(int mode, void *u) { (void)u; pres_mode_last = mode; printf("  front camera mode %d\n", mode); }
+/* whether the screens want brightness samples for Auto appearance */
+static int amb_want_last = -1, n_amb_calls;
+static void ambient_cb(bool want, void *u) { (void)u; amb_want_last = want; n_amb_calls++; printf("  ambient samples %s\n", want ? "wanted" : "not wanted"); }
 
 static const char *PRINTING =
     "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"printing\",\"job\":\"Benchy hull\",\"percent\":42,"
@@ -993,7 +996,7 @@ int main(int argc, char **argv) {
     lv_indev_set_type(ptr, LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(ptr, ptr_read);
     lv_indev_set_display(ptr, d);
-    paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, fetch, post, backlight, presence_cb, NULL};
+    paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, fetch, post, backlight, presence_cb, ambient_cb, NULL};
     paddy_ui_prefs_t pf = {0, true, true, 1};
     pf.help = (argc > 2 && !strcmp(argv[2], "help")) ? 0 : 100; /* the welcome offer only shows in the help run */
     paddy_ui_init(&cb, &pf);

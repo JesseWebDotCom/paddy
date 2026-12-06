@@ -2,6 +2,7 @@
  * Motion follows TAB5.md: a flat status tint, small-area motion only, an Animations switch. */
 #include "paddy_ui.h"
 #include "paddy_help.h"
+#include "paddy_ambient.h"
 #include "paddy_guide_ui.h"
 #include "paddy_mascot.h"
 #include "paddy_motion.h"
@@ -31,15 +32,9 @@ static pal_t P;
 
 static lv_color_t hx(uint32_t v) { return lv_color_hex(v); }
 
-/* The theme the screen shows: 0 dark, 1 light, 2 auto (light from 07:00 to 19:00 on the server's clock; light until the clock is known). */
+/* The theme the screen shows: 0 dark, 1 light, 2 auto. Auto is worked out by auto_target (see "Auto appearance" below): the room's brightness
+ * from the front camera, or the time of day on the server's clock when no camera works. */
 static int64_t now_s(void);
-static int eff_theme_of(int pref, int64_t now, int tz_min) {
-    if (pref != 2) return pref == 1 ? 1 : 0;
-    if (now <= 0) return 1;
-    int h = (int)(((now + (int64_t)tz_min * 60) / 3600) % 24);
-    if (h < 0) h += 24;
-    return h >= 7 && h < 19 ? 1 : 0;
-}
 static void load_pal(int light) {
     if (!light) {
         P = (pal_t){hx(0x101114), hx(0x1c1e23), hx(0x282b31), hx(0x33363e), hx(0xf5f6f8), hx(0xa6adb8), hx(0x00ae42),
@@ -203,6 +198,15 @@ static struct {
     lv_timer_t *pt_timer;
     bool pres_hold;           /* a change made here is on its way to the server: do not let an older state undo it */
     uint32_t pres_hold_at;
+    /* Auto appearance: the theme and the backlight follow the room's brightness (paddy_ambient.c), or the clock when no camera works */
+    paddy_amb_t amb;          /* the last few brightness numbers from the front camera, and the verdicts */
+    int auto_shown;           /* the palette Auto has on screen (1 light, 0 dark); -1 when not worked out yet. It changes only inside the fade */
+    bool amb_want;            /* the camera code was asked for ambient samples */
+    bool fading;              /* the cross fade is running */
+    int fade_to;              /* the palette the fade is heading for */
+    lv_obj_t *fade_l;         /* the cover that fades in over the old palette and out over the new one */
+    int bl_cur, bl_tgt;       /* the backlight percent last set, and the one the ramp is heading for */
+    lv_timer_t *bl_timer;
     lv_obj_t *to_l, *to_fill, *to_txt; /* the timeout indicator: a thin shrinking bar and "Closes in 20 s" */
     paddy_dlg_t dlg_kind;          /* which timed dialog the indicator is for */
     uint32_t dlg_since;            /* lv_tick_get() when that dialog opened */
@@ -211,9 +215,50 @@ static struct {
 
 /* While the update downloads and installs the screen stays still: one static page, nothing rebuilt, no prompts, no saver. */
 static bool ota_busy(void) { return G.ota.state == PADDY_OTA_LOADING || G.ota.state == PADDY_OTA_RESTART; }
-#define EFF_THEME() eff_theme_of(G.pf.theme, now_s(), G.pf.tz_min)
+static int eff_theme(void);
+#define EFF_THEME() eff_theme()
 static void ota_overlay_init(void);
 static void ota_overlay_update(void);
+
+/* ---------- Auto appearance: the theme and the backlight follow the room ----------
+ * With Theme on Auto the front camera stands in for a light sensor (paddy_ambient.c; the camera code gives one brightness number every
+ * 10 to 45 seconds). The numbers become light or dark with hysteresis, and a backlight level. With no usable camera, or no number yet,
+ * Auto uses the time of day on the server's clock: dark from dark_from to dark_to. A change of palette fades (see theme_follow);
+ * G.auto_shown is the palette on screen and changes only inside that fade. */
+static bool amb_camera_ok(void) { return G.pres_state == PADDY_PSTATE_READY; }
+static int auto_target(void) {
+    int tod = paddy_amb_tod_theme(now_s(), G.pf.tz_min, G.pf.dark_from, G.pf.dark_to);
+    return amb_camera_ok() ? paddy_amb_theme(&G.amb, lv_tick_get(), tod) : tod;
+}
+static int eff_theme(void) {
+    if (G.pf.theme != 2) return G.pf.theme == 1;
+    if (G.auto_shown < 0) G.auto_shown = auto_target();
+    return G.auto_shown;
+}
+/* The backlight a lit screen uses: full, or the room's level when Theme is Auto and Auto brightness is on. The saver's own levels
+ * (Saver brightness, the 15 percent glow) never go through here, so they win. */
+static int full_pct(void) {
+    if (G.pf.theme != 2 || !G.pf.auto_bright) return 100;
+    int tod = paddy_amb_tod_pct(now_s(), G.pf.tz_min, G.pf.dark_from, G.pf.dark_to);
+    return amb_camera_ok() ? paddy_amb_brightness(&G.amb, lv_tick_get(), tod) : tod;
+}
+/* Set the backlight now (the saver and a wake use this; it ends any ramp). */
+static void bl_set(int pct) {
+    if (G.bl_timer) { lv_timer_delete(G.bl_timer); G.bl_timer = NULL; }
+    G.bl_cur = G.bl_tgt = pct;
+    if (G.cb.backlight) G.cb.backlight(pct, G.cb.user);
+}
+/* A change of the room's level moves the backlight in small steps (2 percent every 50 ms), not in one jump. */
+static void bl_ramp_cb(lv_timer_t *t) {
+    int d = G.bl_tgt - G.bl_cur;
+    if (d == 0) { lv_timer_delete(t); G.bl_timer = NULL; return; }
+    G.bl_cur += d > 0 ? (d > 2 ? 2 : d) : (d < -2 ? -2 : d);
+    if (G.cb.backlight) G.cb.backlight(G.bl_cur, G.cb.user);
+}
+static void bl_head_to(int pct) {
+    G.bl_tgt = pct;
+    if (G.bl_cur != pct && !G.bl_timer) G.bl_timer = lv_timer_create(bl_ramp_cb, 50, NULL);
+}
 
 /* Each layer keeps its own button table, so rebuilding the page never overwrites what a sheet's buttons point to. */
 enum { POOL_ROOT, POOL_SHEET, POOL_FULL, POOL_ALERT, POOL_PHOTO };
@@ -3118,10 +3163,10 @@ static void saver_set_stage(int stage) {
     G.idle.stage = (paddy_screen_t)stage;
     if (stage == PADDY_SCREEN_OFF) {
         lv_obj_add_flag(G.saver_blk, LV_OBJ_FLAG_HIDDEN); /* nothing is lit: black, and the backlight off */
-        if (G.cb.backlight) G.cb.backlight(0, G.cb.user);
+        bl_set(0);
     } else if (stage == PADDY_SCREEN_DIM) {
         lv_obj_remove_flag(G.saver_blk, LV_OBJ_FLAG_HIDDEN);
-        if (G.cb.backlight) G.cb.backlight(saver_dim_pct(), G.cb.user);
+        bl_set(saver_dim_pct());
     }
 }
 
@@ -3152,7 +3197,7 @@ static void saver_hide(void) {
     lv_anim_delete(G.saver_blk, fade_exec);
     lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(G.root, LV_OBJ_FLAG_HIDDEN);
-    if (G.cb.backlight) G.cb.backlight(100, G.cb.user);
+    bl_set(full_pct());
     sync_camera();
     presence_sync(); /* the screen is on: the front camera stops */
 }
@@ -3162,7 +3207,7 @@ static void saver_hide(void) {
 static void saver_touch(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
     if (c == LV_EVENT_PRESSED) {
-        if (G.cb.backlight) G.cb.backlight(100, G.cb.user);
+        bl_set(full_pct());
         G.saver_waking = true;
     } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
         if (G.saver_waking) {
@@ -3201,7 +3246,17 @@ static bool saver_keep_dim(void) {
 
 /* Wake when someone is near: the front camera runs only while the idle screen is up (and the setting is on), and stops the moment
  * the screen wakes. A person on the Test screen also runs it, while the screen is on. */
+/* The camera code takes brightness samples only while Theme is Auto, the camera works, and a lit or dim screen can show the result.
+ * (With the screen off nobody sees a change; the first sample after a wake comes at once.) */
+static void ambient_sync(void) {
+    bool want = G.pf.theme == 2 && amb_camera_ok() && !G.setup && !ota_busy() && G.saver_stage != PADDY_SCREEN_OFF;
+    if (want == G.amb_want) return;
+    G.amb_want = want;
+    if (G.cb.ambient) G.cb.ambient(want, G.cb.user);
+}
+
 static void presence_sync(void) {
+    ambient_sync();
     int mode = PADDY_PMODE_OFF;
     if (G.pres_state == PADDY_PSTATE_READY && !G.setup && !ota_busy()) {
         if (G.idle.saver && G.pf.presence) mode = PADDY_PMODE_WATCH;
@@ -3322,6 +3377,8 @@ static void timeout_tick(void) {
 
 /* One second: the cleaning countdown, the roaming clock, and the saver stages. */
 static void opt_tick(void);
+static void theme_follow(void);
+static void bl_follow(void);
 static void ota_quiet_check(void) {
     /* a quiet look for a newer Tab5 build: a minute after the link comes up, then every 6 hours; a failed look is tried again in 5 minutes */
     if (G.view || G.link != PADDY_LINK_LIVE || !G.have_state || G.show != PADDY_SHOW_NORMAL) return;
@@ -3362,6 +3419,8 @@ static void tick_cb(lv_timer_t *t) {
     feat_tick();
     timeout_tick();
     presence_sync();
+    theme_follow();
+    bl_follow();
     bool blocked = paddy_saver_blocked(G.screen == S_CAMERA, busy()); /* a dialog, a done card or offline never hold the saver off */
     int stage = (int)paddy_idle_stage(G.pf.idle_min, G.pf.off_min, lv_display_get_inactive_time(NULL), blocked && !G.idle.saver, saver_keep_dim());
     if (G.idle.saver) {
@@ -4068,7 +4127,7 @@ static void act(int a, int v, int k) {
     case A_DIM:
         G.pf.dim = paddy_dim_clamp(v);
         if (G.cb.save_pref) G.cb.save_pref("dim", G.pf.dim, G.cb.user);
-        if (G.idle.saver && G.saver_stage == PADDY_SCREEN_DIM && G.cb.backlight) G.cb.backlight(saver_dim_pct(), G.cb.user);
+        if (G.idle.saver && G.saver_stage == PADDY_SCREEN_DIM) bl_set(saver_dim_pct());
         break;
     case A_PLEVEL:
         G.pf.pres_level = paddy_motion_level_clamp(v);
@@ -4120,7 +4179,10 @@ static void act(int a, int v, int k) {
     case A_AL: alert_action(v, k); return;
     case A_THEME:
         G.pf.theme = v;
+        G.auto_shown = -1; /* Auto works its answer out again; a tap on a button changes the palette at once, without the fade */
+        if (v == 2) paddy_amb_reset(&G.amb); /* numbers from an earlier time say nothing about the room now */
         if (G.cb.save_pref) G.cb.save_pref("theme", v, G.cb.user);
+        ambient_sync();
         break;
     case A_VOLUME:
         G.pf.volume = paddy_volume_clamp(v);
@@ -4266,14 +4328,79 @@ static void sw_cb(lv_event_t *e) {
     render(true);
 }
 
+/* ---------- Auto appearance: the fade between the two palettes, and the backlight following the room ---------- */
+/* A change of palette never redraws in one hard step. A cover in the new page color fades in over the old screen (260 ms), the screens
+ * are rebuilt under it in the new palette, and the cover fades out (380 ms). While the saver or the update page is up nobody sees the
+ * change, so it is made at once. */
+static void cover_exec(void *o, int32_t v) { lv_obj_set_style_bg_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
+static void theme_fade_done(lv_anim_t *a) {
+    (void)a;
+    G.fading = false;
+    lv_obj_add_flag(G.fade_l, LV_OBJ_FLAG_HIDDEN);
+}
+static void theme_fade_mid(lv_anim_t *a) {
+    (void)a;
+    G.auto_shown = G.fade_to; /* the cover hides everything: swap the palette now */
+    G.rev++;
+    render(true);
+    lv_obj_move_foreground(G.fade_l);
+    lv_anim_t out;
+    lv_anim_init(&out);
+    lv_anim_set_var(&out, G.fade_l);
+    lv_anim_set_exec_cb(&out, cover_exec);
+    lv_anim_set_values(&out, 255, 0);
+    lv_anim_set_duration(&out, 380);
+    lv_anim_set_completed_cb(&out, theme_fade_done);
+    lv_anim_start(&out);
+}
+static void theme_fade_start(int to) {
+    G.fading = true;
+    G.fade_to = to;
+    lv_obj_set_style_bg_color(G.fade_l, to ? hx(0xf5f6f9) : hx(0x101114), 0); /* the new page color */
+    lv_obj_set_style_bg_opa(G.fade_l, 0, 0);
+    lv_obj_remove_flag(G.fade_l, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(G.fade_l);
+    lv_anim_t in;
+    lv_anim_init(&in);
+    lv_anim_set_var(&in, G.fade_l);
+    lv_anim_set_exec_cb(&in, cover_exec);
+    lv_anim_set_values(&in, 0, 255);
+    lv_anim_set_duration(&in, 260);
+    lv_anim_set_completed_cb(&in, theme_fade_mid);
+    lv_anim_start(&in);
+}
+
+/* Once a second: Auto's answer changed (the room, or the clock): fade to it. */
+static void theme_follow(void) {
+    if (G.pf.theme != 2 || G.fading || !G.root || !G.fade_l) return;
+    int want = auto_target();
+    if (G.auto_shown < 0) { G.auto_shown = want; return; }
+    if (want == G.auto_shown) return;
+    if (G.idle.saver || ota_busy()) {
+        G.auto_shown = want;
+        G.rev++;
+        render(true);
+        return;
+    }
+    theme_fade_start(want);
+}
+
+/* Once a second: a lit screen heads for the room's backlight level (not while the saver, a wake or the update owns the light). */
+static void bl_follow(void) {
+    if (G.idle.saver || G.saver_waking || ota_busy()) return;
+    int t = full_pct();
+    if (t != G.bl_tgt) bl_head_to(t);
+}
+
+void paddy_ui_ambient(int luma) { paddy_amb_sample(&G.amb, luma, lv_tick_get()); }
+int paddy_ui_theme_shown(void) { return eff_theme(); }
+bool paddy_ui_fading(void) { return G.fading; }
+int paddy_ui_backlight_target(void) { return G.idle.saver ? G.bl_cur : G.bl_tgt; }
+bool paddy_ui_ambient_wanted(void) { return G.amb_want; }
+bool paddy_ui_ambient_live(void) { return G.pf.theme == 2 && amb_camera_ok() && paddy_amb_live(&G.amb, lv_tick_get()); }
+
 static void clock_tick(lv_timer_t *t) {
     (void)t;
-    {
-        static int last_eff = -1;
-        int e = EFF_THEME();
-        if (last_eff >= 0 && e != last_eff && !ota_busy()) { G.rev++; render(true); } /* Auto: the day turned light or dark */
-        last_eff = e;
-    }
     if (G.show == PADDY_SHOW_NO_WIFI && G.off_sub) {
         const char *w = G.wifi_status;
         const char *want = (!strncmp(w, "Could not", 9) || !strncmp(w, "The Wi-Fi radio", 15)) ? w : "Just a moment";
@@ -4294,9 +4421,16 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     if (G.tick_timer) lv_timer_delete(G.tick_timer);
     if (G.toast_timer) lv_timer_delete(G.toast_timer);
     if (G.hold_timer) lv_timer_delete(G.hold_timer);
+    if (G.bl_timer) lv_timer_delete(G.bl_timer);
     memset(&G, 0, sizeof G);
     G.cb = *cbs;
     G.pf = *prefs;
+    G.auto_shown = -1;
+    G.bl_cur = G.bl_tgt = 100; /* main.c turns the light on at full */
+    paddy_amb_init(&G.amb);
+    G.pf.dark_from = paddy_amb_hour_clamp(G.pf.dark_from, PADDY_AMB_DARK_FROM);
+    G.pf.dark_to = paddy_amb_hour_clamp(G.pf.dark_to, PADDY_AMB_DARK_TO);
+    if (G.pf.dark_from == G.pf.dark_to) { G.pf.dark_from = PADDY_AMB_DARK_FROM; G.pf.dark_to = PADDY_AMB_DARK_TO; } /* an empty window (also 0 and 0 from an old caller): the usual one */
     G.link = PADDY_LINK_DOWN;
     G.show = PADDY_SHOW_NO_WIFI;
     G.overlays = true;
@@ -4336,6 +4470,10 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     help_init(); /* the lessons sit above the pages and the sign-in screens, under the idle screen */
     saver_init(); /* the idle screen and cleaning mode sit above everything */
     clean_init();
+    G.fade_l = holder(lv_layer_top(), 0, 0, PADDY_W, PADDY_H); /* the Auto appearance cross fade; it never takes a touch */
+    lv_obj_remove_flag(G.fade_l, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_opa(G.fade_l, 0, 0);
+    lv_obj_add_flag(G.fade_l, LV_OBJ_FLAG_HIDDEN);
     /* the confirm sheet sits above the full-screen layer's own content only for the page; keep it under offline/PIN */
     lv_obj_move_background(G.sheet_l);
     G.clock_timer = lv_timer_create(clock_tick, 30000, NULL);

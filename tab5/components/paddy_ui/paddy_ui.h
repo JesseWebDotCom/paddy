@@ -28,6 +28,7 @@ typedef struct {
     void (*post)(int what, const char *body, void *user); /* POST: a PADDY_NET_MAINT, _SUBSCRIBE, _CREATE, _METHOD or _DISMISS */
     void (*backlight)(int percent, void *user);       /* the idle screen dims it (PADDY_IDLE_DIM_PCT) and wakes it (100) */
     void (*presence)(int mode, void *user);           /* the front camera may run (PADDY_PMODE_WATCH, TEST) or must stop (OFF); see "Wake when someone is near" */
+    void (*ambient)(bool want, void *user);           /* Appearance is Auto and the room's brightness is wanted: the camera code takes samples (true) or stops (false) */
     void *user;
 } paddy_ui_cbs_t;
 
@@ -62,6 +63,8 @@ typedef struct {
     int tips, tipn;           /* tips: bit i set once tip i is retired; tipn: two bits per tip, how many times it was shown */
     bool presence;            /* "Wake when someone is near": off by default. The server's setting is the source, this is the Tab5's copy */
     int pres_level;           /* its sensitivity: 1 Low, 2 Medium, 3 High; 0 means Medium */
+    bool auto_bright;         /* "Auto brightness": with Appearance on Auto, the backlight follows the room. The server's setting is the source */
+    int dark_from, dark_to;   /* the dark window hours (0..23) Auto uses when no camera works; 0 and 0 mean 19 and 7. The server's setting is the source */
 } paddy_ui_prefs_t;
 
 /* "Wake when someone is near". The screens tell the camera code (cbs.presence) what it may do: OFF stops it, WATCH runs it while the
@@ -73,6 +76,10 @@ enum { PADDY_PSTATE_READY = 0, PADDY_PSTATE_RESTART = 1, PADDY_PSTATE_UNAVAILABL
  * motion bar (0..100). Call it with the screen lock held. */
 void paddy_ui_motion(int cls, int bar, int tick);
 void paddy_ui_set_presence_state(int state);
+/* "Theme: Auto" by the room's brightness. The camera code gives one number (0..255, the mean brightness of a downscaled picture) every
+ * 10 to 45 seconds while cbs.ambient said it was wanted; paddy_ambient.c turns them into light or dark and a backlight level. Call it
+ * with the screen lock held. */
+void paddy_ui_ambient(int luma);
 
 /* What the pairing screen asks the network task to do. */
 enum {
@@ -120,6 +127,11 @@ void paddy_ui_goto(const char *screen);
 void paddy_ui_goto_live(const char *screen); /* the same, and it asks the server for what the screen shows (the browser view) */
 int paddy_ui_dialog(void);                /* the timed dialog that is up: paddy_dlg_t, PADDY_DLG_NONE for none */
 int paddy_ui_stage(void);                 /* the saver's stage: paddy_screen_t FULL, DIM or OFF */
+int paddy_ui_theme_shown(void);           /* the palette on screen: 1 light, 0 dark (Auto included) */
+bool paddy_ui_fading(void);               /* the cross fade between the two palettes is running */
+int paddy_ui_backlight_target(void);      /* the percent the backlight is heading for (the saver's own levels win while it is up) */
+bool paddy_ui_ambient_wanted(void);       /* the screens asked the camera code for ambient samples */
+bool paddy_ui_ambient_live(void);         /* the camera's verdict is in use (and not the time of day) */
 void paddy_ui_saver_pos(int *x, int *y);  /* where the roaming clock block is now */
 int paddy_ui_screen(void);                /* which screen is open (S_HOME is 0) */
 int paddy_ui_mode(void); /* the paddy_mode_t the home screen is showing (a dismissed done or failed print counts as idle) */

@@ -31,6 +31,8 @@ typedef struct {
     int tips, tipn;  /* guidance tips: retired bits, and how often each was shown (two bits each) */
     int presence;    /* "Wake when someone is near": 0 off (default), 1 on. The server's setting is the source; this is the copy the Tab5 keeps */
     int pres_level;  /* its sensitivity: 1 Low, 2 Medium (default), 3 High */
+    int auto_bright; /* "Auto brightness" (with Theme: Auto): 1 on (default), 0 off. The server's setting is the source; this is the copy the Tab5 keeps */
+    int dark_from, dark_to; /* the dark window Auto uses when no camera works: hours 0..23, default 19 and 7. The server's setting is the source */
 } paddy_cfg_t;
 
 void cfg_load(paddy_cfg_t *c);
@@ -86,10 +88,11 @@ void camera_set_want(bool want);
  * setting is on; presence_start makes the task once the screens exist; the screens call presence_mode (PADDY_PMODE_*) to say when
  * the camera may run and presence_configure when the setting or its sensitivity changes. */
 enum { PRESENCE_UNTRIED, PRESENCE_READY, PRESENCE_NEEDS_RESTART, PRESENCE_UNAVAILABLE };
-void presence_boot(bool setting_on, int level);
+void presence_boot(bool setting_on, bool ambient, int level); /* ambient: Theme is Auto, so the camera is prepared even when the presence setting is off */
 void presence_start(void);
 void presence_configure(bool on, int level);
 void presence_mode(int mode);
+void presence_ambient(bool want); /* the screens want (or no longer want) the room's brightness for Theme: Auto; see paddy_ambient.h */
 int presence_ui_state(void); /* a PADDY_PSTATE_* for paddy_ui_set_presence_state */
 
 /* pose.c: a mascot pose picture from the server (GET /api/mascot/<state>), kept in PSRAM; the answer goes to paddy_ui_set_pose. */
