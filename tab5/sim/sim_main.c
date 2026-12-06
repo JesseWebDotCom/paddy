@@ -312,6 +312,13 @@ static char *edit(const char *base, const char *from, const char *to) {
     if (!p) { printf("no %s\n", from); exit(1); }
     size_t a = (size_t)(p - base);
     snprintf(o, 4096, "%.*s%s%s", (int)a, base, to, p + strlen(from));
+    if ((strstr(to, "\"phase\":\"done\"") || strstr(to, "\"phase\":\"failed\"")) && !strstr(o, "endedAt")) {
+        /* a result the server just saw end: fresh news */
+        char *q = strchr(o, '{');
+        char tmp[4096];
+        snprintf(tmp, sizeof tmp, "{\"endedAt\":%lld,%s", (long long)(NOW - 5), q + 1);
+        snprintf(o, 4096, "%s", tmp);
+    }
     return o;
 }
 
@@ -1441,6 +1448,41 @@ int main(int argc, char **argv) {
         EXPECT(paddy_ui_mode() == PADDY_MODE_DONE);
         advance(33000);
         EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
+        printf("  --- the finished card counts down once per print: leaving and coming back does not restart it\n");
+        const char *fin2 = strdup(edit(fin, "Benchy hull", "Second part"));
+        lv_display_trigger_activity(NULL);
+        feed(fin2);
+        paddy_ui_goto("home");
+        advance(2000);
+        EXPECT(paddy_ui_mode() == PADDY_MODE_DONE);
+        advance(40000);
+        paddy_ui_goto("move");
+        advance(3000);
+        paddy_ui_goto("home");
+        advance(2000);
+        lv_display_trigger_activity(NULL); /* a touch does not restart the finished card either */
+        feed(fin2); /* a state push changes nothing */
+        advance(20000);
+        EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
+        printf("  --- an old or unseen result is Ready, with no countdown\n");
+        {
+            const char *old1 = strdup(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""), "{\"endedAt\":", "{\"now\":1700000000,\"endedAt\":"));
+            char *old = strdup(old1);
+            char *e = strstr(old, "\"endedAt\":");
+            memcpy(e + 10, "1699990000", 10); /* about 2.7 hours ago */
+            feed(old);
+            paddy_ui_goto("home");
+            advance(2000);
+            EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE && paddy_ui_dialog() == PADDY_DLG_NONE);
+            free(old);
+            char *unseen = strdup(fin);
+            char *u = strstr(unseen, "\"endedAt\":");
+            memcpy(u, "\"endedBt\":", 10); /* an older server, or a restart: unknown */
+            feed(unseen);
+            advance(2000);
+            EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE && paddy_ui_dialog() == PADDY_DLG_NONE);
+            free(unseen);
+        }
         printf("  --- the plate question never closes by itself, and the saver still starts over it\n");
         feed(edit(idle, "\"askAlerts\":true", "\"askAlerts\":false"));
         on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"}],\"awaitingClear\":true}");

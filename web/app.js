@@ -113,6 +113,8 @@ function sync(d){
  let m={printing:'printing',prepare:'heating',paused:'paused',done:'done',failed:'failed'}[d.phase]||'idle';
  // "Done" and "Dismiss" stick until the next print: the printer keeps saying FINISH, so remember which end was answered.
  if((m==='done'||m==='failed')&&S.ack===d.phase+'|'+(d.printId||'')+'|'+(d.job||''))m='idle';
+ // A result is news for ten minutes after the server saw it end; older (or already there at server start) it is just Ready.
+ if((m==='done'||m==='failed')&&(!d.endedAt||(d.now&&d.now-d.endedAt>600)))m='idle';
  S.endKey=d.phase+'|'+(d.printId||'')+'|'+(d.job||'');
  AMS=(d.trays||[]).map(t=>({t:t.type||'Empty',n:'',c:t.color||'#555',r:t.remain,low:t.remain>=0&&t.remain<=12,act:t.active,h:t.humidity||0}));EXT=d.ext||null;
  const low=AMS.findIndex(a=>a.act&&a.low);

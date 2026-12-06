@@ -81,6 +81,7 @@ typedef struct {
     char zone[12];     /* the server's zone name, like EST */
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
     int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
+    int64_t ended_at;  /* unix seconds when the server saw this print finish or fail; 0 = not seen (old news after a restart) */
 } paddy_state_t;
 
 /* Parse one state object. Unknown keys are ignored, missing keys keep zero.
@@ -88,6 +89,8 @@ typedef struct {
 bool paddy_state_parse(const char *json, size_t len, paddy_state_t *out);
 
 /* ---------- what the screens show ---------- */
+
+#define PADDY_RESULT_FRESH_S 600 /* a finished or failed print is news for this long after it ended */
 
 typedef enum { PADDY_MODE_IDLE, PADDY_MODE_HEATING, PADDY_MODE_PRINTING, PADDY_MODE_PAUSED,
                PADDY_MODE_DONE, PADDY_MODE_LOWFIL, PADDY_MODE_RUNOUT, PADDY_MODE_FAILED } paddy_mode_t;

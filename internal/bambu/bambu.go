@@ -118,20 +118,22 @@ type State struct {
 	Plate     int    `json:"plate,omitempty"` // which plate is printing
 	Skipped   []int  `json:"skipped"`         // object ids already skipped
 	Phase     string `json:"phase"`           // idle, prepare, printing, paused, done, failed, offline
-	Job       string `json:"job"`
-	Percent   int    `json:"percent"`
-	Layer     int    `json:"layer"`
-	Layers    int    `json:"layers"`
-	Minutes   int    `json:"minutes"` // remaining
-	Nozzle    Temp   `json:"nozzle"`
-	Bed       Temp   `json:"bed"`
-	Chamber   Temp   `json:"chamber"`
-	Part      int    `json:"fanPart"` // percent
-	Aux       int    `json:"fanAux"`
-	Exhaust   int    `json:"fanExhaust"`
-	Speed     int    `json:"speed"` // 1 silent .. 4 ludicrous
-	Light     bool   `json:"light"`
-	Trays     []Tray `json:"trays"`
+	// EndedAt is when the server saw the print finish or fail (unix seconds); 0 when it did not see it happen, so the result is old news.
+	EndedAt int64  `json:"endedAt,omitempty"`
+	Job     string `json:"job"`
+	Percent int    `json:"percent"`
+	Layer   int    `json:"layer"`
+	Layers  int    `json:"layers"`
+	Minutes int    `json:"minutes"` // remaining
+	Nozzle  Temp   `json:"nozzle"`
+	Bed     Temp   `json:"bed"`
+	Chamber Temp   `json:"chamber"`
+	Part    int    `json:"fanPart"` // percent
+	Aux     int    `json:"fanAux"`
+	Exhaust int    `json:"fanExhaust"`
+	Speed   int    `json:"speed"` // 1 silent .. 4 ludicrous
+	Light   bool   `json:"light"`
+	Trays   []Tray `json:"trays"`
 	// Ext is the external spool (the one that feeds without an AMS); nil when the printer does not report one.
 	Ext       *Tray   `json:"ext,omitempty"`
 	Error     string  `json:"error,omitempty"`
@@ -206,10 +208,27 @@ func (st *Store) SetOnline(on bool) {
 		st.s.Problem = ""
 	}
 	if !on {
-		st.s.Phase = "offline"
+		st.setPhase("offline")
 	} else {
-		st.s.Phase = phase(st.state, st.errCode)
+		st.setPhase(phase(st.state, st.errCode))
 	}
+}
+
+// setPhase changes the phase and keeps EndedAt honest: stamped only when a print is seen ending, cleared when the result goes away.
+func (st *Store) setPhase(p string) {
+	was := st.s.Phase
+	ended := func(x string) bool { return x == "done" || x == "failed" }
+	switch {
+	case ended(p) && !ended(was) && was != "offline": // seen happening, not already there when the server came up
+		st.s.EndedAt = time.Now().Unix()
+	case ended(p) && ended(was):
+		if was == "done" && p == "failed" || was == "failed" && p == "done" {
+			st.s.EndedAt = time.Now().Unix()
+		}
+	case !ended(p) && p != "offline":
+		st.s.EndedAt = 0
+	}
+	st.s.Phase = p
 }
 
 // ResetTrays forgets every filament slot, so the next report starts the list over.
@@ -421,9 +440,10 @@ func (st *Store) Apply(raw []byte) bool {
 	if b, ok := p["vt_tray"]; ok {
 		st.applyExt(b)
 	}
-	s.Phase = phase(st.state, st.errCode)
 	if !s.Online {
-		s.Phase = "offline"
+		st.setPhase("offline")
+	} else {
+		st.setPhase(phase(st.state, st.errCode))
 	}
 	return true
 }

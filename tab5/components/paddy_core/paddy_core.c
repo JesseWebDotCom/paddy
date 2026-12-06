@@ -348,6 +348,12 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "fanAux")) return js_int(j, &s->fan_aux);
     if (!strcmp(k, "fanExhaust")) return js_int(j, &s->fan_exhaust);
     if (!strcmp(k, "speed")) return js_int(j, &s->speed);
+    if (!strcmp(k, "endedAt")) {
+        ws(j);
+        if (!js_number(j, &d)) return false;
+        s->ended_at = (int64_t)d;
+        return true;
+    }
     if (!strcmp(k, "lastSeen")) {
         ws(j);
         if (!js_number(j, &d)) return false;
@@ -414,6 +420,8 @@ void paddy_view_derive(const paddy_state_t *s, bool dismissed, paddy_view_t *v) 
     else if (!strcmp(s->phase, "paused")) m = PADDY_MODE_PAUSED;
     else if (!strcmp(s->phase, "done")) m = PADDY_MODE_DONE;
     else if (!strcmp(s->phase, "failed")) m = PADDY_MODE_FAILED;
+    /* a result is news for ten minutes after the server saw it happen; after that (or when it was already there when the server started) it is Ready */
+    if ((m == PADDY_MODE_DONE || m == PADDY_MODE_FAILED) && (s->ended_at <= 0 || (s->server_now > 0 && s->server_now - s->ended_at > PADDY_RESULT_FRESH_S))) m = PADDY_MODE_IDLE;
     int low = -1, act = -1;
     for (int i = 0; i < s->tray_count; i++) {
         const paddy_tray_t *t = &s->trays[i];

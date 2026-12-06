@@ -408,6 +408,7 @@
     "firmware": "built",
     "wifi": "built",
     "lastSeen": "built",
+    "endedAt": "built",
     "problem": "built",
     "door": "built",
     "firmwareNew": "built",

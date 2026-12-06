@@ -107,6 +107,7 @@ static struct {
     paddy_link_t link;
     paddy_show_t show;
     bool dismissed;
+    uint32_t done_key; /* end_key() of the print whose finished card has started its countdown */
     uint32_t end_ack; /* end_key() of the finished or failed print the person has dismissed, 0 for none */
     int screen, stack[8], sp;
     int sheet, conf;
@@ -2838,14 +2839,21 @@ static void timeout_tick(void) {
     paddy_dlg_t k = G.idle.saver ? PADDY_DLG_NONE : dialog_now();
     if (k != G.dlg_kind) {
         G.dlg_kind = k;
-        G.dlg_since = lv_tick_get();
+        /* the finished card counts down once per print: opening a sheet and coming back, or a state push, never starts it again */
+        if (k != PADDY_DLG_NONE && !(k == PADDY_DLG_DONE && G.done_key == end_key())) G.dlg_since = lv_tick_get();
+        if (k == PADDY_DLG_DONE) G.done_key = end_key();
     }
     if (k == PADDY_DLG_NONE || paddy_dialog_timeout_s(k) <= 0) {
         if (G.to_l) lv_obj_add_flag(G.to_l, LV_OBJ_FLAG_HIDDEN);
         return;
     }
     uint32_t since = lv_tick_get() - (k == PADDY_DLG_TOAST ? G.toast_since : G.dlg_since);
-    uint32_t quiet = k == PADDY_DLG_TOAST ? since : (since < lv_display_get_inactive_time(NULL) ? since : lv_display_get_inactive_time(NULL));
+    uint32_t quiet = (k == PADDY_DLG_TOAST || k == PADDY_DLG_DONE) ? since : (since < lv_display_get_inactive_time(NULL) ? since : lv_display_get_inactive_time(NULL));
+    if (k == PADDY_DLG_DONE && G.st.ended_at > 0 && now_s() > G.st.ended_at) {
+        /* the time already spent since the print ended counts too: after a reboot or a late wake an old result closes at once */
+        uint32_t age = (uint32_t)(now_s() - G.st.ended_at) * 1000u;
+        if (age > quiet) quiet = age;
+    }
     int left = paddy_dialog_left_s(k, quiet);
     if (left <= 0) {
         if (G.to_l) lv_obj_add_flag(G.to_l, LV_OBJ_FLAG_HIDDEN);
