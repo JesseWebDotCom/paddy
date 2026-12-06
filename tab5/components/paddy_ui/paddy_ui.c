@@ -612,18 +612,29 @@ static void help_btn(lv_obj_t *p, int x, int y) {
 }
 
 /* The printer's own state in a colored dot: Ready green, Busy orange, Paused amber, Failed or Offline red. */
-static void home_status(lv_obj_t *p, int x, int y) {
-    /* the state as a colored dot only: the pill on the page already says Printing, Paused, Done or Failed. Only Offline gets a word, as there is no pill then. */
-    lv_color_t c = P.heat;
-    if (!online_ok()) c = P.err;
-    else switch (G.v.mode) {
-    case PADDY_MODE_IDLE: case PADDY_MODE_DONE: c = P.ok; break;
-    case PADDY_MODE_PAUSED: case PADDY_MODE_LOWFIL: case PADDY_MODE_RUNOUT: c = P.warn; break;
-    case PADDY_MODE_FAILED: c = P.err; break;
-    default: break;
+/* Overall health in one number: 0 all good (Wi-Fi, server and printer link), 1 something is degraded or reconnecting, 2 no Wi-Fi or no server. */
+static int net_health(void) {
+    if (G.show == PADDY_SHOW_NO_WIFI || G.show == PADDY_SHOW_SERVER_OFFLINE || !G.wifi_up) return 2;
+    if (G.down_pending || G.pr_pending || G.link != PADDY_LINK_LIVE || !G.have_state || !G.st.online) return 1;
+    if (G.show != PADDY_SHOW_NORMAL) return 1;
+    return 0;
+}
+static const char *net_health_words(void) {
+    switch (net_health()) {
+    case 0: return "Everything is connected";
+    case 1: return G.down_pending ? "Reconnecting to the server" : G.link == PADDY_LINK_401 ? "This screen needs to sign in" : "The printer is not answering";
+    default: return G.show == PADDY_SHOW_NO_WIFI || !G.wifi_up ? "No Wi-Fi" : "Cannot reach the server";
     }
-    dot(p, x, y + 8, 20, c);
-    if (!online_ok()) lab(p, "Offline", 32, P.text, x + 32, y, 0, LV_TEXT_ALIGN_LEFT);
+}
+/* The Wi-Fi icon: four bars for the signal, in the color of the overall health (green, amber or red). */
+static int wifi_bars(void) {
+    if (!G.net.ssid[0]) return 3; /* this screen has not measured it yet */
+    return G.net.rssi >= -55 ? 4 : G.net.rssi >= -67 ? 3 : G.net.rssi >= -78 ? 2 : 1;
+}
+static void wifi_icon(lv_obj_t *p, int x, int y) {
+    int h = net_health(), bars = wifi_bars();
+    lv_color_t on = h == 0 ? P.ok : h == 1 ? P.warn : P.err, off = lv_color_mix(P.dim, P.bg, 80);
+    for (int i = 0; i < 4; i++) box(p, x + i * 12, y + 34 - (12 + i * 7), 8, 12 + i * 7, i < bars ? on : off, 3);
 }
 
 static lv_color_t parse_color(const char *s);
@@ -668,10 +679,9 @@ static void top_home(lv_obj_t *p) {
     /* Wi-Fi, a hairline, a dot and the connection; then the printer's name small */
     btn(p, PADX - 12, 12, 130, 80, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* Wi-Fi and the dot: the connection screen */
     if (G.st.name[0]) btn(p, PADX + 126, 12, 292, 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
-    lab(p, LV_SYMBOL_WIFI, 30, online_ok() ? P.text : P.err, PADX, 38, 0, LV_TEXT_ALIGN_LEFT);
-    box(p, PADX + 58, 38, 2, 32, P.line, 0);
-    home_status(p, PADX + 80, 36); /* the state: a colored dot (and the word Offline when it is) */
-    if (G.st.name[0]) lab(p, G.st.name, 32, P.dim, PADX + 80 + (online_ok() ? 40 : 140), 36, 330, LV_TEXT_ALIGN_LEFT);
+    wifi_icon(p, PADX + 4, 36); /* bars: the signal; color: Wi-Fi, server and printer link together */
+    box(p, PADX + 64, 38, 2, 32, P.line, 0);
+    if (G.st.name[0]) lab(p, G.st.name, 32, P.dim, PADX + 88, 36, 330, LV_TEXT_ALIGN_LEFT);
     if (G.view) view_tag(p, 470, 24 + 11, 140);
     if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
         lv_obj_t *dc = box(p, 470, 24, 140, 56, P.errbg, LV_RADIUS_CIRCLE);
@@ -3957,9 +3967,12 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
 }
 
 void paddy_ui_set_link(paddy_link_t link) {
-    if (link != PADDY_LINK_DOWN) G.down_pending = false; /* it came back (or needs a sign-in) inside the grace time: nothing was ever shown */
+    if (link != PADDY_LINK_DOWN && G.down_pending) { /* it came back (or needs a sign-in) inside the grace time: nothing was ever shown */
+        G.down_pending = false;
+        render(true); /* the Wi-Fi icon goes back to green */
+    }
     if (link == PADDY_LINK_DOWN && G.link == PADDY_LINK_LIVE && G.have_state) {
-        if (!G.down_pending) { G.down_pending = true; G.down_at = lv_tick_get(); }
+        if (!G.down_pending) { G.down_pending = true; G.down_at = lv_tick_get(); render(true); } /* the icon turns amber */
         return;
     }
     if (link == G.link) return;

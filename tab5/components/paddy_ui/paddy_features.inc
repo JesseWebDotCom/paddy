@@ -172,6 +172,10 @@ static const char *f_signal_word(int rssi) {
 
 static void feat_build_wifi(lv_obj_t *r) {
     top_sub(r, "Connection", false);
+    {   /* the health in plain words, in the color of the icon */
+        int hh = net_health();
+        lab(r, net_health_words(), 32, hh == 0 ? P.ok : hh == 1 ? P.warn : P.err, 500, 44, 640, LV_TEXT_ALIGN_RIGHT);
+    }
     lv_obj_t *p = card(r, PADX, 128, 584, 5 * 62 + 28);
     char sig[48];
     if (G.net.ssid[0]) snprintf(sig, sizeof sig, "%s (%d dBm)", f_signal_word(G.net.rssi), G.net.rssi);
@@ -185,13 +189,13 @@ static void feat_build_wifi(lv_obj_t *r) {
     f_kv(p, 4, "Last reconnect", G.link == PADDY_LINK_LIVE ? up : "Not connected", G.link == PADDY_LINK_LIVE ? P.ok : P.err);
     lv_obj_t *q = card(r, PADX + 608, 128, 584, 5 * 62 + 28);
     const paddy_printer_t *pr = FT.printers.count > 0 ? &FT.printers.items[G.printer_sel < FT.printers.count ? G.printer_sel : 0] : NULL;
-    f_kv(q, 0, "Printer", online_ok() ? "Connected" : "Not connected", online_ok() ? P.ok : P.err);
+    f_kv(q, 0, "Printer", G.st.online && !G.pr_pending ? "Connected" : G.pr_pending ? "Not answering" : "Not connected", G.st.online && !G.pr_pending ? P.ok : G.pr_pending ? P.warn : P.err);
     f_kv(q, 1, "Printer address", pr && pr->ip[0] ? pr->ip : "-", P.text);
     f_kv(q, 2, "Printer Wi-Fi", G.st.wifi[0] ? G.st.wifi : "-", P.text);
     char ls[40] = "-";
     if (G.st.last_seen > 0 && now_s() >= G.st.last_seen) paddy_ago(ls, sizeof ls, G.st.last_seen, now_s());
     f_kv(q, 3, "Last report", ls, P.text);
-    f_kv(q, 4, "Server link", G.link == PADDY_LINK_LIVE ? "Live" : G.link == PADDY_LINK_401 ? "Needs sign-in" : "Down", G.link == PADDY_LINK_LIVE ? P.ok : P.err);
+    f_kv(q, 4, "Server link", G.down_pending ? "Reconnecting" : G.link == PADDY_LINK_LIVE ? "Connected" : G.link == PADDY_LINK_401 ? "Needs sign-in" : "Not connected", G.link == PADDY_LINK_LIVE && !G.down_pending ? P.ok : G.down_pending ? P.warn : P.err);
     int y = 128 + 5 * 62 + 28 + 20;
     btn(r, PADX, y, 584, 76, "Printer details", 30, K_NORM, A_GO, S_PRINTER, 0);
     btn(r, PADX + 608, y, 584, 76, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);

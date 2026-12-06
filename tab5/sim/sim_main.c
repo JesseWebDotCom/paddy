@@ -549,6 +549,24 @@ static lv_obj_t *find_any(const char *t) {
     if (!o) o = find_plain_label(lv_screen_active(), t);
     return o;
 }
+
+/* the object at an absolute spot with an exact size (a bar of the Wi-Fi icon, the old status dot) */
+static lv_obj_t *find_box(lv_obj_t *o, int x, int w, int h, int ymax) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        lv_area_t a;
+        lv_obj_get_coords(c, &a);
+        if (a.x1 == x && a.x2 - a.x1 + 1 == w && a.y2 - a.y1 + 1 == h && a.y1 < ymax) return c;
+        lv_obj_t *f = find_box(c, x, w, h, ymax);
+        if (f) return f;
+    }
+    return NULL;
+}
+static bool has_status_dot(void) { /* a 20 px round dot in the top row left of the printer name, where the old orange dot was */
+    for (int x = 100; x <= 140; x++)
+        if (find_box(lv_screen_active(), x, 20, 20, 100)) return true;
+    return false;
+}
 static void apart_rule(const char *what, const char *ta, const char *tb) {
     lv_obj_t *a = find_any(ta), *b = find_any(tb);
     EXPECT(a && b);
@@ -1213,6 +1231,20 @@ int main(int argc, char **argv) {
                     EXPECT(b.x1 >= 60 + 216 && b.x2 <= 850 - 8 && b.y1 < c.y1); /* title right of the ring, inside its column, above the time */
                     EXPECT(c.x1 >= 60 + 216);                              /* the time sits right of the ring too */
                 }
+            }
+            EXPECT(!has_status_dot()); /* the Wi-Fi icon does both jobs: no dot beside the printer name */
+            {
+                lv_obj_t *b3 = find_box(lv_screen_active(), 44 + 4, 8, 12, 100); /* the first bar is always lit */
+                EXPECT(b3 != NULL);
+                lv_color_t good = b3 ? lv_obj_get_style_bg_color(b3, 0) : lv_color_hex(0);
+                feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"printing\""));
+                paddy_ui_set_link(PADDY_LINK_DOWN); /* a short loss: amber */
+                spin(40);
+                lv_obj_t *b3b = find_box(lv_screen_active(), 44 + 4, 8, 12, 100);
+                lv_color_t amber = b3b ? lv_obj_get_style_bg_color(b3b, 0) : lv_color_hex(0);
+                EXPECT(lv_color_to_u32(good) != lv_color_to_u32(amber));
+                paddy_ui_set_link(PADDY_LINK_LIVE);
+                spin(40);
             }
             shot("moment-printing");
             EXPECT(HAS("Hot inside") && HAS("Pause") && HAS("Stop") && HAS("Details"));
