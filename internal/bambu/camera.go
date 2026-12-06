@@ -26,7 +26,15 @@ func StreamCameraVerified(addr, code string, verify func([][]byte, [][]*x509.Cer
 		return err
 	}
 	defer conn.Close()
-	go func() { <-stop; conn.Close() }()
+	done := make(chan struct{})
+	defer close(done) // without this, every failed connection left a goroutine waiting on stop for good
+	go func() {
+		select {
+		case <-stop:
+			conn.Close()
+		case <-done:
+		}
+	}()
 
 	auth := make([]byte, 80)
 	binary.LittleEndian.PutUint32(auth[0:], 0x40)
