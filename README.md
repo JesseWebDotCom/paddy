@@ -1,4 +1,4 @@
-<p align="center"><img src="web/img/poses/ready@2x.png" width="200" alt="Paddy, a smiling touch screen with raised arms"></p>
+<p align="center"><img src="docs/img/paddy-ready.png" width="200" alt="Paddy, a smiling touch screen with raised arms"></p>
 
 <h3 align="center">A touch screen for your Bambu Lab printer.</h3>
 

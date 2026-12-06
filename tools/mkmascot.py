@@ -13,6 +13,7 @@ only cropped, scaled and placed.
 Builds the pose pictures from brand/poses/<state>.png (see brand/poses/README.md):
   web/img/poses/<state>.png, <state>@2x.png, <state>.webp, <state>@2x.webp   web app, 1x = 240 px and 2x = 480 px on the long side,
                                                                               with a thin white sticker edge (see sticker())
+  docs/img/paddy-ready.png                                                    the ready pose for the README header
   internal/server/poses/<state>.png                                           embedded in the Go binary (go:embed), 384 px on the
                                                                               long side, 256 colors with alpha, about 40 KB each
 The Tab5 gets its poses from the server, not from flash (the OTA slot is nearly full): GET /api/mascot/<state> turns the
@@ -116,6 +117,8 @@ def build_poses():
             palette_png(r, os.path.join(web, f'{n}{suffix}.png'))
             r.save(os.path.join(web, f'{n}{suffix}.webp'), 'WEBP', quality=88, method=6)
         palette_png(sticker(im, 384), os.path.join(srv, n + '.png'))
+        if n == 'ready':  # the README header and the docs read this one
+            palette_png(sticker(im, 480), os.path.join(ROOT, 'docs/img/paddy-ready.png'))
     total = sum(os.path.getsize(os.path.join(srv, f)) for f in os.listdir(srv))
     print(f'{len(names)} poses: web/img/poses, internal/server/poses ({total // 1024} KB embedded)')
 
