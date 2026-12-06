@@ -13,4 +13,6 @@
 /sim/poses/
 /tests/test_motion
 /tests/test_motion.dSYM/
+/tests/test_ambient
+/tests/test_ambient.dSYM/
 /tests/tips_check
