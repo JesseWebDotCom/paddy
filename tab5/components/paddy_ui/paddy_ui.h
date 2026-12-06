@@ -56,6 +56,7 @@ typedef struct {
     int off_min;              /* minutes after the saver starts before the screen turns off: 0 never, 10, 30, 60 */
     int dim;                  /* saver brightness: 1 Low, 2 Medium, 3 High; 0 means Medium */
     int help;                 /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
+    bool cam_home;            /* "Show camera on home": default off on the Tab5; the front page shows the plate picture instead */
     int tips, tipn;           /* tips: bit i set once tip i is retired; tipn: two bits per tip, how many times it was shown */
 } paddy_ui_prefs_t;
 

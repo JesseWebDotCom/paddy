@@ -294,3 +294,7 @@ Not changed: the tab bar (80 px against about 93).
 - The server log prints `timing:` lines per control tap: published, printer report applied, pushed to a screen.
 - The OTA download resumes from the last byte if the connection drops (up to about 80 s of retries) instead of failing.
 - The Tab5 looks for a newer build a minute after it connects, then every 6 hours. When one is ready the front page shows "Update ready, tap to install" (when no door or notice chip is in that spot) and Me gets an orange dot.
+
+## Front page: the plate picture, camera one tap away
+
+While a print runs or heats, the front page shows the slicer's picture of the plate (the model in its filament colors) big on the right, with percent and layer over it. A file with no picture shows the printer with its heat pills. The round camera button on the picture opens the live camera. Display has "Show camera on home" (default off): when on, the front page shows the live camera there as before. With it off the Tab5 opens no camera stream while it sits on the front page.

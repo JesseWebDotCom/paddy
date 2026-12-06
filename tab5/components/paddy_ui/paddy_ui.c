@@ -818,21 +818,6 @@ static void ring(lv_obj_t *p, int x, int y, lv_color_t c) {
     lv_arc_set_value(arc, G.st.percent);
     bound(arc, B_ARC, 0);
     G.bind[G.nbind - 1].num = G.st.percent;
-    const lv_image_dsc_t *pic = thumb_get(G.st.job, G.st.plate);
-    if (pic) { /* the plate picture fills the ring; the percent sits on it */
-        lv_obj_t *c = holder(p, x + 30, y + 30, 220, 220);
-        lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_clip_corner(c, true, 0);
-        lv_obj_set_style_bg_color(c, hx(0x15171a), 0);
-        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
-        lv_obj_t *img = lv_image_create(c);
-        lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
-        place_img(img, pic, 220, 220, true);
-        lv_obj_t *pl = box(p, x + 80, y + 186, 120, 52, hx(0x000000), LV_RADIUS_CIRCLE);
-        lv_obj_set_style_bg_opa(pl, LV_OPA_70, 0);
-        bound(lab(pl, "0%", 36, hx(0xffffff), 0, 6, 120, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
-        return;
-    }
     bound(lab(p, "0%", 84, P.text, x, y + 92, 280, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
 }
 
@@ -925,7 +910,6 @@ static void build_home(lv_obj_t *r) {
         ring(r, PADX, midy, paused ? P.warn : P.acc);
         lab(r, G.st.job[0] ? G.st.job : "Print", 48, P.text, 364, midy - 8, 440, LV_TEXT_ALIGN_LEFT);
         bound(lab(r, "0 min", 80, P.text, 364, midy + 56, 470, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
-        bound(lab(r, "", 30, P.dim, 368, midy + 150, 470, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 0);
         int px = 364;
         if (paused) { /* only a pause needs saying; the ring and the status dot already say it is printing */
             lv_obj_t *pill = box(r, 364, midy + 200, 150, 50, P.warn, LV_RADIUS_CIRCLE);
@@ -934,12 +918,38 @@ static void build_home(lv_obj_t *r) {
         }
         if (fil_alarm()) fil_chip(r, px, midy + 197, 56, 856 - 8 - px); /* only when the filament is low or short */
     }
-    lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, 252, 28, &G.cam_prev);
-    lv_obj_add_flag(prev, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(prev, on_click, LV_EVENT_CLICKED, ab_new(A_GO, S_CAMERA, 0));
-    lv_obj_t *cm = box(prev, 380 - 14 - 64, 252 - 14 - 64, 64, 64, hx(0x000000), LV_RADIUS_CIRCLE);
-    lv_obj_set_style_bg_opa(cm, LV_OPA_60, 0);
-    lab(cm, LV_SYMBOL_VIDEO, 34, hx(0xffffff), 12, 14, 0, LV_TEXT_ALIGN_LEFT);
+    if (G.pf.cam_home) { /* "Show camera on home" is on: the live picture, as before */
+        lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, 252, 28, &G.cam_prev);
+        lv_obj_add_flag(prev, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(prev, on_click, LV_EVENT_CLICKED, ab_new(A_GO, S_CAMERA, 0));
+        lv_obj_t *cm = box(prev, 380 - 14 - 64, 252 - 14 - 64, 64, 64, hx(0x000000), LV_RADIUS_CIRCLE);
+        lv_obj_set_style_bg_opa(cm, LV_OPA_60, 0);
+        lab(cm, LV_SYMBOL_VIDEO, 34, hx(0xffffff), 12, 14, 0, LV_TEXT_ALIGN_LEFT);
+    } else { /* the plate: the slicer's picture of the model in its filament colors, big, with the progress over it */
+        const int px = 1280 - PADX - 380, ph = 340;
+        const lv_image_dsc_t *pic = thumb_get(G.st.job, G.st.plate);
+        lv_obj_t *pb = box(r, px, midy, 380, ph, hx(0x15171a), 28);
+        lv_obj_set_style_clip_corner(pb, true, 0);
+        if (pic) {
+            lv_obj_t *img = lv_image_create(pb);
+            lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+            place_img(img, pic, 380, ph, true);
+        } else { /* no picture (a file without one, or it has not come yet): the printer, with its heat pills */
+            printer_art(pb, 70, 40, 240);
+            art_pill(pb, 70 + 142, 40 + 36, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target);
+            art_pill(pb, 70 + 142, 40 + 166, B_TILE_B, G.v.bed_now, G.v.bed_target);
+        }
+        if (!heat) { /* progress over the picture: percent and layer */
+            lv_obj_t *bar = box(pb, 0, ph - 70, 380, 70, hx(0x000000), 0);
+            lv_obj_set_style_bg_opa(bar, LV_OPA_60, 0);
+            bound(lab(bar, "0%", 40, hx(0xffffff), 20, 12, 150, LV_TEXT_ALIGN_LEFT), B_CELL, 1);
+            bound(lab(bar, "0 / 0", 30, hx(0xffffff), 170, 20, 190, LV_TEXT_ALIGN_RIGHT), B_CELL, 2);
+        }
+        lv_obj_t *cb = btn(pb, 380 - 14 - 72, 14, 72, 72, LV_SYMBOL_VIDEO, 34, K_ICON, A_GO, S_CAMERA, 0); /* the camera is one tap away */
+        lv_obj_set_style_bg_color(cb, hx(0x000000), 0);
+        lv_obj_set_style_bg_opa(cb, LV_OPA_60, 0);
+        lv_obj_set_style_radius(cb, LV_RADIUS_CIRCLE, 0);
+    }
     int y = 524;
     if (!heat) { /* Pause or Resume, Stop, and Skip only when the file has objects to skip. The job name opens the details. */
         bool sk = skip_offered();
@@ -1437,7 +1447,16 @@ static void build_display(lv_obj_t *r) {
         btn(d, 1192 - 28 - (3 - k) * 190 - (2 - k) * 12, 8, 190, 80, dn[k], 28, paddy_dim_clamp(G.pf.dim) == k + 1 ? K_SEL : K_NORM, A_DIM, k + 1, 0);
     half_toggle(r, PADX, 536, "Glow by status", G.pf.tint, 1);
     half_toggle(r, PADX + 602, 536, "Animations", G.pf.anim, 2);
-    lab(r, "A touch wakes the saver. During a print it stays dim and never goes black.", 26, P.dim, PADX + 8, 650, 1180, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *cc = card(r, PADX, 640, 1192, 72); /* the front page shows the plate picture; the camera is one tap away, or always here */
+    lab(cc, "Show camera on home", 30, P.text, 24, 20, 700, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *csw = lv_switch_create(cc);
+    lv_obj_set_size(csw, 100, 56);
+    lv_obj_set_pos(csw, 1192 - 24 - 100, 8);
+    if (G.pf.cam_home) lv_obj_add_state(csw, LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(csw, P.line, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(csw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(csw, hx(0xffffff), LV_PART_KNOB);
+    lv_obj_add_event_cb(csw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)4);
 }
 
 /* [-] value [+] */
@@ -2274,7 +2293,7 @@ static uint32_t full_key(void) {
 
 static void sync_camera(void) {
     bool want = G.show == PADDY_SHOW_NORMAL && !G.setup && !G.idle.saver &&
-                ((G.screen == S_HOME && busy() && G.v.mode != PADDY_MODE_LOWFIL && G.v.mode != PADDY_MODE_RUNOUT) || G.screen == S_CAMERA);
+                ((G.screen == S_HOME && G.pf.cam_home && busy() && G.v.mode != PADDY_MODE_LOWFIL && G.v.mode != PADDY_MODE_RUNOUT) || G.screen == S_CAMERA);
     if (want != G.want_cam) {
         G.want_cam = want;
         if (G.cb.camera) G.cb.camera(want, G.cb.user);
@@ -3468,6 +3487,9 @@ static void sw_cb(lv_event_t *e) {
     if (which == 3) {
         G.pf.quiet_on = on;
         if (G.cb.save_pref) G.cb.save_pref("quiet_on", on, G.cb.user);
+    } else if (which == 4) {
+        G.pf.cam_home = on;
+        if (G.cb.save_pref) G.cb.save_pref("camhome", on, G.cb.user);
     } else if (which == 1) {
         G.pf.tint = on;
         if (G.cb.save_pref) G.cb.save_pref("tint", on, G.cb.user);

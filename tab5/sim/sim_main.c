@@ -199,7 +199,8 @@ static void layout_rule(const char *what, int max_press, int max_labels) {
 static void cmd(const char *b, void *u) { (void)u; snprintf(last_cmd, sizeof last_cmd, "%s", b); printf("  cmd -> %s\n", b); }
 static int n_login; static size_t last_login_len;
 static void login(const char *pin, void *u) { (void)u; n_login++; last_login_len = strlen(pin); printf("  login with %zu digits\n", strlen(pin)); }
-static void camera(bool on, void *u) { (void)u; printf("  camera stream %s\n", on ? "on" : "off"); }
+static int n_cam_on;
+static void camera(bool on, void *u) { (void)u; if (on) n_cam_on++; printf("  camera stream %s\n", on ? "on" : "off"); }
 static void pref(const char *k, int v, void *u) { (void)u; printf("  pref %s=%d\n", k, v); }
 static void setup(const char *a, const char *b, const char *c, void *u) { (void)u; (void)b; printf("  setup ssid=%s server=%s\n", a, c); }
 static void signout(void *u) { (void)u; printf("  sign out\n"); }
@@ -1043,6 +1044,33 @@ int main(int argc, char **argv) {
         EXPECT(!HAS("Update ready"));
         paddy_ui_set_update(PADDY_OTA_FAILED, 0, "The download did not finish. Try again.");
         spin(10);
+    }
+    {   /* the front page shows the plate picture, not the camera; the camera is one tap away, or always there when the setting is on */
+        paddy_ui_prefs_t off = {0, false, true, 0};
+        paddy_ui_init(&cb, &off);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        n_cam_on = 0;
+        feed(PRINTING);
+        paddy_ui_goto("home");
+        spin(40);
+        EXPECT(n_cam_on == 0); /* no camera stream while the front page is showing */
+        EXPECT(HAS("42%"));
+        layout_rule("front page with the plate picture", 10, 16);
+        overlap_rule("front page plate picture");
+        EXPECT(tap_label(LV_SYMBOL_VIDEO)); /* the camera button on the picture */
+        spin(40);
+        EXPECT(n_cam_on == 1);
+        paddy_ui_goto("home");
+        spin(40);
+        paddy_ui_prefs_t on = {0, false, true, 0};
+        on.cam_home = true;
+        paddy_ui_init(&cb, &on);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        n_cam_on = 0;
+        feed(PRINTING);
+        paddy_ui_goto("home");
+        spin(40);
+        EXPECT(n_cam_on >= 1); /* "Show camera on home" is on */
     }
     paddy_ui_notice("This screen is view only. Sign in with the full PIN to control the printer.", true);
     shot("b-toast");

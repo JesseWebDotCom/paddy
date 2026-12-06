@@ -323,7 +323,7 @@
    {"title": "Watch the start", "text": "The first few layers matter most. Look at the camera. Lines should be flat and neat.", "scene": "watch"},
    {"title": "Keep the door shut", "text": "Do not open the door. Do not touch the nozzle. Hot parts and moving parts can hurt you.", "scene": "door"},
    {"title": "Pause and Stop", "text": "Pause holds the print so you can start it again. Stop ends it for good. It cannot be started again.", "scene": "buttons"},
-   {"title": "Look from afar", "text": "Tap the camera picture to watch the print. You do not have to stand next to the printer.", "scene": "camera"}
+   {"title": "Look from afar", "text": "Tap the camera button on the picture to watch the print. You do not have to stand next to the printer.", "scene": "camera"}
   ]},
   {"id": "finished", "title": "When it finishes", "blurb": "Cool, remove, clear the plate", "cards": [
    {"title": "It is done", "text": "You will hear a tone and see a green check. The print is finished, but it is still hot.", "scene": "done"},
@@ -411,7 +411,7 @@
    {"title": "Nozzle and bed", "text": "Green dot: at target. Red glow: heating. Orange up arrow: heating. Blue down arrow: cooling.", "scene": "temps"},
    {"title": "The filament warning", "text": "A chip shows only when the spool is low (red) or may run out (amber). Tap it for Filaments.", "scene": "inuse"},
    {"title": "Pause, Stop, Skip", "text": "Pause holds the print. Stop ends it. Skip shows only when the file has objects you can leave out.", "scene": "buttons"},
-   {"title": "The camera picture", "text": "Tap the small picture to watch the print big.", "scene": "camera"}
+   {"title": "The camera picture", "text": "Tap the camera button on the picture to watch the print big. The Display page can show the camera here instead.", "scene": "camera"}
   ]},
   {"id": "s-paused", "title": "Paused", "blurb": "The printer is waiting", "cards": [
    {"title": "It is on hold", "text": "The printer stopped safely and keeps its place. Nothing is lost.", "scene": "alert"},

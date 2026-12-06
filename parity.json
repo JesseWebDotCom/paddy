@@ -214,7 +214,7 @@
       "title": "Printer state dot (Ready, Busy, Paused), temperature pills on the idle picture, Skip / Pause / Stop row",
       "routes": [],
       "tab5": "built",
-      "note": "Job name opens the details. Page dots between camera and printer picture are not built: the printing page already shows the camera."
+      "note": "Job name opens the details. The Tab5 front page shows the big plate picture (progress over it) with a camera button; web shows the camera. Setting \"Show camera on home\" (Display) is Tab5 only for now: default off there, web keeps the camera."
     },
     {
       "id": "plate-picture",

@@ -1136,7 +1136,7 @@ static const help_card_t HL_printing[] = {
     {"Watch the start", "The first few layers matter most. Look at the camera. Lines should be flat and neat.", 15},
     {"Keep the door shut", "Do not open the door. Do not touch the nozzle. Hot parts and moving parts can hurt you.", 16},
     {"Pause and Stop", "Pause holds the print so you can start it again. Stop ends it for good. It cannot be started again.", 17},
-    {"Look from afar", "Tap the camera picture to watch the print. You do not have to stand next to the printer.", 18},
+    {"Look from afar", "Tap the camera button on the picture to watch the print. You do not have to stand next to the printer.", 18},
 };
 static const help_card_t HL_finished[] = {
     {"It is done", "You will hear a tone and see a green check. The print is finished, but it is still hot.", 19},
@@ -1224,7 +1224,7 @@ static const help_card_t HL_s_printing[] = {
     {"Nozzle and bed", "Green dot: at target. Red glow: heating. Orange up arrow: heating. Blue down arrow: cooling.", 65},
     {"The filament warning", "A chip shows only when the spool is low (red) or may run out (amber). Tap it for Filaments.", 93},
     {"Pause, Stop, Skip", "Pause holds the print. Stop ends it. Skip shows only when the file has objects you can leave out.", 17},
-    {"The camera picture", "Tap the small picture to watch the print big.", 18},
+    {"The camera picture", "Tap the camera button on the picture to watch the print big. The Display page can show the camera here instead.", 18},
 };
 static const help_card_t HL_s_paused[] = {
     {"It is on hold", "The printer stopped safely and keeps its place. Nothing is lost.", 24},

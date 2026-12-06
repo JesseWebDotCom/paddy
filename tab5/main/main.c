@@ -37,6 +37,7 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "theme", &v) == ESP_OK) c->theme = v;
         if (nvs_get_i32(h, "anim", &v) == ESP_OK) c->anim = v;
         if (nvs_get_i32(h, "tint", &v) == ESP_OK) c->tint = v;
+        if (nvs_get_i32(h, "camhome", &v) == ESP_OK) c->cam_home = v != 0;
         if (nvs_get_i32(h, "sound", &v) == ESP_OK) c->sound = paddy_sound_mode_clamp(v);
         if (nvs_get_i32(h, "units", &v) == ESP_OK) c->units = v == PADDY_UNITS_F ? PADDY_UNITS_F : PADDY_UNITS_C;
         if (nvs_get_i32(h, "clock24", &v) == ESP_OK) c->clock24 = v != 0;
