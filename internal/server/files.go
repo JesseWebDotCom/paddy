@@ -161,9 +161,29 @@ func (s *Server) libThumb(w http.ResponseWriter, r *http.Request) {
 	if plate == 0 {
 		plate = 1
 	}
-	b, err := s.jobs.Library.Thumb(r.URL.Query().Get("name"), plate)
+	name := r.URL.Query().Get("name")
+	b, err := s.jobs.Library.Thumb(name, plate)
+	if err != nil { // a job name has no extension: try the file it came from
+		for _, ext := range []string{".gcode.3mf", ".3mf"} {
+			if b, err = s.jobs.Library.Thumb(name+ext, plate); err == nil {
+				break
+			}
+		}
+	}
 	if err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	if r.URL.Query().Get("fmt") == "jpg" { // the Tab5 decodes JPEG in hardware, not PNG
+		max, _ := strconv.Atoi(r.URL.Query().Get("w"))
+		j, jerr := pngToJPEG(b, max)
+		if jerr != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.Write(j)
 		return
 	}
 	w.Header().Set("Content-Type", "image/png")

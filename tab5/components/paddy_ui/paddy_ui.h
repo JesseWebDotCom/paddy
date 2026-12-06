@@ -35,6 +35,7 @@ enum {
     PADDY_NET_HISTORY = 1, PADDY_NET_AUDIT, PADDY_NET_PEOPLE,
     PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS,
     PADDY_NET_SNAPS,  /* GET: the photo list */
+    PADDY_NET_THUMB,  /* POST: body is "slot\nplate\nname"; the plate picture comes back through paddy_ui_set_thumb */
     PADDY_NET_PHOTO   /* POST: body is the photo name; the picture comes back through paddy_ui_set_photo, not paddy_ui_on_http */
 };
 
@@ -71,6 +72,9 @@ void paddy_ui_set_login_error(const char *msg);     /* shown under the PIN dots;
 void paddy_ui_set_pair(const paddy_pair_t *p);      /* pairing progress: shows the code, or why it stopped */
 void paddy_ui_set_camera(const lv_image_dsc_t *img);/* newest frame, or NULL when there is none */
 void paddy_ui_camera_updated(void);                 /* redraw the picture after writing into img */
+#define PADDY_THUMB_SLOTS 8 /* plate pictures held at once */
+#define PADDY_THUMB_PX 256  /* each at most this many pixels on a side */
+void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot); /* a plate picture decoded into a slot; NULL when there is none */
 void paddy_ui_set_photo(const lv_image_dsc_t *img); /* a photo the person asked for, decoded; NULL when it could not be loaded */
 void paddy_ui_show_setup(const char *ssid, const char *server, bool first_boot);
 void paddy_ui_set_found_server(const char *host_port); /* offered by mDNS, shown as a button */

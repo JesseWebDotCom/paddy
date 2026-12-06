@@ -99,8 +99,11 @@ static bool tap_label(const char *text) {
     return true;
 }
 
+static void thumbs_deliver(void);
 static void shot(const char *name) {
+    thumbs_deliver();
     for (int i = 0; i < 40; i++) {
+        if (i == 20) thumbs_deliver();
         lv_tick_inc(30);
         lv_timer_handler();
     }
@@ -171,8 +174,44 @@ static void pair(int c, void *u) { (void)u; printf("  pairing command %d\n", c);
 static int last_fetch, last_post_what, n_fetch, n_post;
 static char last_post_body[800];
 static void fetch(int what, void *u) { (void)u; last_fetch = what; n_fetch++; printf("  fetch %d\n", what); }
+/* plate pictures: a red boat on a dark plate, delivered the way the net task would (after the call, not inside it) */
+static lv_image_dsc_t th_dsc[PADDY_THUMB_SLOTS];
+static uint16_t th_pix[PADDY_THUMB_SLOTS][256 * 256];
+static int th_pend[PADDY_THUMB_SLOTS], n_thumb_req;
+static void thumb_make(int slot) {
+    for (int y = 0; y < 256; y++)
+        for (int x = 0; x < 256; x++) {
+            uint16_t c = 0x10a3; /* dark plate */
+            if (y > 150 && y < 175 && x > 40 && x < 216 - (y - 150)) c = 0xe0a2;                  /* hull */
+            if (y >= 175 && y < 200 && x > 40 + (y - 175) && x < 190 - (y - 175)) c = 0xc882;      /* lower hull */
+            if (y > 100 && y <= 150 && x > 100 && x < 150) c = 0xf0e4;                            /* cabin */
+            if (y > 60 && y <= 100 && x > 118 && x < 132) c = 0xffff;                              /* chimney */
+            th_pix[slot][y * 256 + x] = c;
+        }
+    th_dsc[slot].header.magic = LV_IMAGE_HEADER_MAGIC;
+    th_dsc[slot].header.cf = LV_COLOR_FORMAT_RGB565;
+    th_dsc[slot].header.w = th_dsc[slot].header.h = 256;
+    th_dsc[slot].header.stride = 512;
+    th_dsc[slot].data = (const uint8_t *)th_pix[slot];
+    th_dsc[slot].data_size = sizeof th_pix[slot];
+}
+static void thumbs_deliver(void) {
+    for (int i = 0; i < PADDY_THUMB_SLOTS; i++)
+        if (th_pend[i]) {
+            th_pend[i] = 0;
+            thumb_make(i);
+            paddy_ui_set_thumb(&th_dsc[i], i);
+        }
+}
 static void post(int what, const char *b, void *u) {
     (void)u;
+    if (what == PADDY_NET_THUMB) {
+        int sl = atoi(b);
+        n_thumb_req++;
+        printf("  thumb request %s\n", b);
+        if (sl >= 0 && sl < PADDY_THUMB_SLOTS) th_pend[sl] = 1;
+        return;
+    }
     last_post_what = what;
     n_post++;
     snprintf(last_post_body, sizeof last_post_body, "%s", b);

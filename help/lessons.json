@@ -406,9 +406,9 @@
    {"title": "Light and settings", "text": "The bulb is lit when the chamber light is on. Tap it to switch. The gear opens Settings.", "scene": "settingsS"}
   ]},
   {"id": "s-printing", "title": "While it prints", "blurb": "Ring, time, layers, heat", "cards": [
-   {"title": "The ring", "text": "The ring shows how much of the print is done. The number is the percent.", "scene": "ring"},
+   {"title": "The ring", "text": "The ring shows how much is done. The picture is the plate. Under the name: plate, filament, printer.", "scene": "ring"},
    {"title": "Time left", "text": "Time left is a guess that gets better as the print goes. Layers count up as the print grows.", "scene": "clock"},
-   {"title": "Nozzle and bed", "text": "Icons sit beside the heat numbers: nozzle, bed, and chamber if there is one. Green is at target, amber is heating.", "scene": "temps"},
+   {"title": "Nozzle and bed", "text": "Green dot: at target. Red glow: heating. Orange up arrow: heating. Blue down arrow: cooling.", "scene": "temps"},
    {"title": "The filament chip", "text": "The chip shows the spool in use: color, type, percent left. Red is low, amber may run out. Tap it for Filaments.", "scene": "inuse"},
    {"title": "Pause and Stop", "text": "Pause holds the print so it can restart. Stop ends it for good.", "scene": "buttons"},
    {"title": "The camera picture", "text": "Tap the small picture to watch the print big.", "scene": "camera"}
@@ -514,6 +514,7 @@
   {"id": "s-camera", "title": "Live camera", "blurb": "Watch inside the printer", "cards": [
    {"title": "The live camera", "text": "This shows the inside of the printer right now.", "scene": "camera"},
    {"title": "Hide the buttons", "text": "Tap the picture to hide or show the buttons.", "scene": "camera"},
+   {"title": "The side panel", "text": "The side panel shows percent, nozzle and bed. Tap its arrow to fold it away.", "scene": "camera"},
    {"title": "The light", "text": "Tap the bulb to turn the chamber light on or off. A lit bulb means the light is on.", "scene": "bulb"},
    {"title": "Many can watch", "text": "Several screens can watch at once. It does not slow the print.", "scene": "camera"}
   ]},

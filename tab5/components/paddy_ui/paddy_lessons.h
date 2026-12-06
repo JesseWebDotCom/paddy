@@ -1219,9 +1219,9 @@ static const help_card_t HL_s_ready[] = {
     {"Light and settings", "The bulb is lit when the chamber light is on. Tap it to switch. The gear opens Settings.", 52},
 };
 static const help_card_t HL_s_printing[] = {
-    {"The ring", "The ring shows how much of the print is done. The number is the percent.", 61},
+    {"The ring", "The ring shows how much is done. The picture is the plate. Under the name: plate, filament, printer.", 61},
     {"Time left", "Time left is a guess that gets better as the print goes. Layers count up as the print grows.", 13},
-    {"Nozzle and bed", "Icons sit beside the heat numbers: nozzle, bed, and chamber if there is one. Green is at target, amber is heating.", 65},
+    {"Nozzle and bed", "Green dot: at target. Red glow: heating. Orange up arrow: heating. Blue down arrow: cooling.", 65},
     {"The filament chip", "The chip shows the spool in use: color, type, percent left. Red is low, amber may run out. Tap it for Filaments.", 93},
     {"Pause and Stop", "Pause holds the print so it can restart. Stop ends it for good.", 17},
     {"The camera picture", "Tap the small picture to watch the print big.", 18},
@@ -1327,6 +1327,7 @@ static const help_card_t HL_s_timelapse[] = {
 static const help_card_t HL_s_camera[] = {
     {"The live camera", "This shows the inside of the printer right now.", 18},
     {"Hide the buttons", "Tap the picture to hide or show the buttons.", 18},
+    {"The side panel", "The side panel shows percent, nozzle and bed. Tap its arrow to fold it away.", 18},
     {"The light", "Tap the bulb to turn the chamber light on or off. A lit bulb means the light is on.", 90},
     {"Many can watch", "Several screens can watch at once. It does not slow the print.", 18},
 };

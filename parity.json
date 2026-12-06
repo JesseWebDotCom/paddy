@@ -214,6 +214,26 @@
       "note": "Job name opens the details. Page dots between camera and printer picture are not built: the printing page already shows the camera."
     },
     {
+      "id": "plate-picture",
+      "title": "Plate picture inside the print ring, with a subtitle (plate, filament, printer) under the job name",
+      "routes": [],
+      "tab5": "built",
+      "note": "A job name without an extension matches its library file on the server."
+    },
+    {
+      "id": "temp-marks",
+      "title": "Green dot on the nozzle, bed and chamber pictures at target; red glow while heating",
+      "routes": [],
+      "tab5": "built"
+    },
+    {
+      "id": "camera-side-panel",
+      "title": "Camera side panel: percent ring, nozzle and bed, foldable; web adds a full-screen toggle",
+      "routes": [],
+      "tab5": "built",
+      "note": "The Tab5 camera page already fills the whole 1280x720 screen, so it has no separate full-screen toggle."
+    },
+    {
       "id": "light-button",
       "title": "Chamber light button on the home screen",
       "routes": [],
@@ -240,8 +260,8 @@
       "routes": [
         "/api/library/thumb"
       ],
-      "tab5": "planned",
-      "note": "The previews are PNG files and the Tab5 build does not decode PNG yet. The library and the start sheet show the filament colors instead."
+      "tab5": "built",
+      "note": "The server converts the PNG to a small JPEG (fmt=jpg) that the Tab5 decodes in hardware. Used on the print card, the library and the file page; the filament-color dots stay as the fallback."
     },
     {
       "id": "queue-schedule",

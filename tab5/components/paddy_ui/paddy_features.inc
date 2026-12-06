@@ -226,6 +226,17 @@ static void f_dots(lv_obj_t *c, const paddy_plate_t *p, int x, int y) {
     }
 }
 
+/* the plate's picture in a rounded square, when it has arrived; the filament dots say the rest */
+static void f_pic(lv_obj_t *p, const char *file, int plate, int x, int y, int sz) {
+    const lv_image_dsc_t *pic = thumb_get(file, plate);
+    if (!pic) return;
+    lv_obj_t *c = box(p, x, y, sz, sz, hx(0x15171a), 16);
+    lv_obj_set_style_clip_corner(c, true, 0);
+    lv_obj_t *img = lv_image_create(c);
+    lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+    place_img(img, pic, sz, sz, false);
+}
+
 static void feat_build_library(lv_obj_t *r) {
     top_sub(r, "Print", false);
     btn(r, PADX, 128, 270, 80, "Library", 32, FT.tab == 0 ? K_SEL : K_NORM, A_F, F_LIB_TAB, 0);
@@ -258,7 +269,10 @@ static void feat_build_library(lv_obj_t *r) {
             paddy_file_line(f, G.hist.ratio, G.hist.samples, ln, sizeof ln);
             lab(b, nm, 32, P.text, 22, 24, w - 44, LV_TEXT_ALIGN_LEFT);
             lab(b, ln, 26, f->error[0] ? P.warn : P.dim, 22, 76, w - 44, LV_TEXT_ALIGN_LEFT);
-            if (f->plate_count > 0) f_dots(b, &f->plates[0], 22, 128);
+            if (f->plate_count > 0) {
+                f_dots(b, &f->plates[0], 22, 128);
+                f_pic(b, f->name, f->plates[0].index, w - 22 - 92, 112, 92);
+            }
             else lab(b, "Export it as .gcode.3mf.", 26, P.dim, 22, 120, w - 44, LV_TEXT_ALIGN_LEFT);
         }
     } else {
@@ -322,6 +336,7 @@ static void feat_build_file(lv_obj_t *r) {
         y += 92;
     }
     int ntray = G.st.tray_count > 8 ? 8 : G.st.tray_count;
+    if (ntray <= 4) f_pic(r, f->name, p->index, 1280 - PADX - 168, 212, 160); /* room beside the slot buttons */
     for (int i = 0; i < p->fil_count; i++) {
         char t[48];
         snprintf(t, sizeof t, "%s  %d g", p->fil[i].type[0] ? p->fil[i].type : "?", (int)(p->fil[i].used_g + 0.5));

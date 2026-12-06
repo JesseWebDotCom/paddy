@@ -77,7 +77,7 @@ enum { SH_NONE, SH_STOP, SH_CONFIRM };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
-       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
+       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
        A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
@@ -108,6 +108,7 @@ static struct {
     const lv_image_dsc_t *cam;
     bool want_cam;
     bool overlays;
+    bool hud_off; /* the camera's side panel is folded to a chip */
     /* setup */
     bool setup, first_boot;
     bool wifi_up;
@@ -414,8 +415,8 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     case B_LAYERLINE: {
         char at[32];
         paddy_done_at(at, sizeof at, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24);
-        if (at[0]) snprintf(out, n, "remaining  |  %s", at);
-        else snprintf(out, n, "remaining  |  layer %d of %d", s->layer, s->layers);
+        if (s->layers > 0) snprintf(out, n, "left  |  Layer %d/%d", s->layer, s->layers);
+        else snprintf(out, n, "left  |  %s", at);
         break;
     }
     case B_COOL:
@@ -630,6 +631,29 @@ static void printer_art(lv_obj_t *p, int x, int y, int s) {
     lv_obj_set_style_border_color(tray, P.line, 0);
 }
 
+/* ---------- plate pictures ---------- */
+
+/* The slicer's picture of what is on the plate (the model in its filament colors). The server converts it to a small JPEG;
+ * the net task decodes it into a slot. Asking again for the same file and plate answers from the slot. */
+static struct { char name[96]; int plate; const lv_image_dsc_t *dsc; } TH[PADDY_THUMB_SLOTS];
+static int th_next;
+
+static const lv_image_dsc_t *thumb_get(const char *name, int plate) {
+    if (!name || !name[0]) return NULL;
+    if (plate < 1) plate = 1;
+    for (int i = 0; i < PADDY_THUMB_SLOTS; i++)
+        if (TH[i].name[0] && TH[i].plate == plate && !strcmp(TH[i].name, name)) return TH[i].dsc; /* NULL while it loads or if there is none */
+    if (!G.cb.post) return NULL;
+    int s = th_next++ % PADDY_THUMB_SLOTS;
+    snprintf(TH[s].name, sizeof TH[s].name, "%s", name);
+    TH[s].plate = plate;
+    TH[s].dsc = NULL;
+    char b[200];
+    snprintf(b, sizeof b, "%d\n%d\n%s", s, plate, name);
+    G.cb.post(PADDY_NET_THUMB, b, G.cb.user);
+    return NULL;
+}
+
 /* ---------- camera pictures ---------- */
 
 static void place_img(lv_obj_t *img, const lv_image_dsc_t *dsc, int bw, int bh, bool cover) {
@@ -680,7 +704,8 @@ static void temp_arrow(lv_obj_t *p, int x, int y, int now, int target) {
     if (a) lab(p, a > 0 ? LV_SYMBOL_UP : LV_SYMBOL_DOWN, 34, temp_color(now, target), x, y, 0, LV_TEXT_ALIGN_LEFT);
 }
 
-static void temp_icon(lv_obj_t *p, int x, int y, int kind, lv_color_t c) {
+static void temp_icon(lv_obj_t *p, int x, int y, int kind, int now, int target) {
+    lv_color_t c = temp_color(now, target);
     if (kind == 0) { /* nozzle: a stepped funnel with a tip */
         box(p, x + 6, y + 4, 36, 12, c, 4);
         box(p, x + 12, y + 16, 24, 10, c, 3);
@@ -700,12 +725,24 @@ static void temp_icon(lv_obj_t *p, int x, int y, int kind, lv_color_t c) {
         box(p, x + 22, y + 18, 5, 16, c, 3);
         box(p, x + 31, y + 14, 5, 20, c, 3);
     }
+    /* at target: a green dot on the picture. Heating: a red glow on the nozzle tip (the heat on the bed's plate). */
+    paddy_temp_state_t ts = paddy_temp_state(now, target);
+    if (ts == PADDY_TEMP_AT) {
+        dot(p, x + 34, y - 4, 16, P.ok);
+    } else if (ts == PADDY_TEMP_HEATING) {
+        int gx = kind == 0 ? x + 18 : kind == 1 ? x + 14 : x + 16, gy = kind == 0 ? y + 38 : y + 34;
+        lv_obj_t *g = dot(p, gx, gy, 14, P.err);
+        lv_obj_set_style_shadow_width(g, 22, 0);
+        lv_obj_set_style_shadow_spread(g, 4, 0);
+        lv_obj_set_style_shadow_color(g, P.err, 0);
+        lv_obj_set_style_shadow_opa(g, LV_OPA_70, 0);
+    }
 }
 
 /* one tile: the icon and the number. The name is not drawn; it is only for people who use a screen reader on the web. */
 static void tile(lv_obj_t *p, int x, int y, int w, int kind, int bkind, int now, int target) {
     btn(p, x, y, w, 120, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0);
-    temp_icon(p, x + 28, y + 36, kind, temp_color(now, target));
+    temp_icon(p, x + 28, y + 36, kind, now, target);
     bound(lab(p, "0", 56, P.text, x + 28 + 48 + 20, y + 30, w - 56 - 68, LV_TEXT_ALIGN_LEFT), bkind, 0);
     temp_arrow(p, x + w - 64, y + 40, now, target);
 }
@@ -770,7 +807,29 @@ static void ring(lv_obj_t *p, int x, int y, lv_color_t c) {
     lv_arc_set_value(arc, G.st.percent);
     bound(arc, B_ARC, 0);
     G.bind[G.nbind - 1].num = G.st.percent;
+    const lv_image_dsc_t *pic = thumb_get(G.st.job, G.st.plate);
+    if (pic) { /* the plate picture fills the ring; the percent sits on it */
+        lv_obj_t *c = holder(p, x + 30, y + 30, 220, 220);
+        lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_clip_corner(c, true, 0);
+        lv_obj_set_style_bg_color(c, hx(0x15171a), 0);
+        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+        lv_obj_t *img = lv_image_create(c);
+        lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+        place_img(img, pic, 220, 220, true);
+        lv_obj_t *pl = box(p, x + 80, y + 186, 120, 52, hx(0x000000), LV_RADIUS_CIRCLE);
+        lv_obj_set_style_bg_opa(pl, LV_OPA_70, 0);
+        bound(lab(pl, "0%", 36, hx(0xffffff), 0, 6, 120, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
+        return;
+    }
     bound(lab(p, "0%", 84, P.text, x, y + 92, 280, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
+}
+
+void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot) {
+    if (slot < 0 || slot >= PADDY_THUMB_SLOTS) return;
+    TH[slot].dsc = img;
+    G.rev++;
+    render(false);
 }
 
 static void spinner_step(lv_obj_t *p, int x, int y, int state) {
@@ -799,6 +858,18 @@ static void spinner_step(lv_obj_t *p, int x, int y, int state) {
 }
 
 static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw); /* paddy_features.inc */
+
+/* "Plate 1, PLA, P1S": which plate, the filament in use and the printer, under the job name */
+static void job_sub(char *out, size_t n) {
+    out[0] = 0;
+    const char *type = "";
+    for (int i = 0; i < G.st.tray_count; i++)
+        if (G.st.trays[i].type[0] && (!type[0] || G.st.trays[i].active)) type = G.st.trays[i].type;
+    size_t o = 0;
+    if (G.st.plate > 0) o += (size_t)snprintf(out + o, n - o, "Plate %d", G.st.plate);
+    if (type[0] && o < n) o += (size_t)snprintf(out + o, n - o, "%s%s", o ? ", " : "", type);
+    if (G.st.model[0] && o < n) snprintf(out + o, n - o, "%s%s", o ? ", " : "", G.st.model);
+}
 
 static void build_home(lv_obj_t *r) {
     top_home(r);
@@ -837,9 +908,12 @@ static void build_home(lv_obj_t *r) {
         fil_chip(r, 364, midy + 224, 46, 856 - 8 - 364);
     } else {
         ring(r, PADX, midy, paused ? P.warn : P.acc);
-        lab(r, G.st.job[0] ? G.st.job : "Print", 56, P.text, 364, midy - 4, 470, LV_TEXT_ALIGN_LEFT);
-        bound(lab(r, "0 min", 88, P.text, 364, midy + 54, 470, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
-        bound(lab(r, "", 30, P.dim, 368, midy + 156, 470, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 0);
+        char sub[96];
+        job_sub(sub, sizeof sub);
+        lab(r, G.st.job[0] ? G.st.job : "Print", 48, P.text, 364, midy - 8, 440, LV_TEXT_ALIGN_LEFT);
+        lab(r, sub, 26, P.dim, 366, midy + 44, 470, LV_TEXT_ALIGN_LEFT);
+        bound(lab(r, "0 min", 80, P.text, 364, midy + 72, 470, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
+        bound(lab(r, "", 30, P.dim, 368, midy + 160, 470, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 0);
         lv_obj_t *pill = box(r, 364, midy + 206, paused ? 150 : 170, 50, paused ? P.warn : P.acc, LV_RADIUS_CIRCLE);
         lab(pill, paused ? "Paused" : "Printing", 30, paused ? hx(0x241800) : hx(0xffffff), 0, 6, paused ? 150 : 170, LV_TEXT_ALIGN_CENTER);
         fil_chip(r, 364 + (paused ? 150 : 170) + 14, midy + 203, 56, 856 - 8 - (364 + (paused ? 150 : 170) + 14));
@@ -1003,7 +1077,7 @@ static void build_details(lv_obj_t *r) {
             static const int kind[3] = {2, 0, 1};
             int now = i == 3 ? G.v.chamber_now : i == 4 ? G.v.nozzle_now : G.v.bed_now;
             int tgt = i == 3 ? (int)(G.st.chamber_target + 0.5) : i == 4 ? G.v.nozzle_target : G.v.bed_target;
-            temp_icon(g, x, y + 20, kind[i - 3], temp_color(now, tgt));
+            temp_icon(g, x, y + 20, kind[i - 3], now, tgt);
         } else lab(g, names[i], 30, P.dim, x, y + 26, 300, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *v = lab(g, "", 40, P.text, x + 240, y + 20, 300, LV_TEXT_ALIGN_RIGHT);
         bound(v, B_CELL, i);
@@ -1016,6 +1090,44 @@ static lv_obj_t *glass(lv_obj_t *p, int x, int y, int w, int h) {
     lv_obj_t *g = box(p, x, y, w, h, hx(0x1e2024), 26);
     lv_obj_set_style_bg_opa(g, LV_OPA_80, 0);
     return g;
+}
+
+/* The camera's side panel: the percent ring, the nozzle and the bed, in the same heat colors. The arrow folds it to a chip. */
+static void cam_hud(lv_obj_t *r) {
+    if (G.hud_off) {
+        lv_obj_t *g = glass(r, 1280 - PADX - 170, 136, 170, 88);
+        bound(lab(g, "0%", 40, hx(0xffffff), 20, 20, 90, LV_TEXT_ALIGN_LEFT), B_PCT, 0);
+        btn(g, 170 - 72, 12, 64, 64, LV_SYMBOL_LEFT, 30, K_NORM, A_HUD, 0, 0);
+        return;
+    }
+    int w = 270, h = 420;
+    lv_obj_t *g = glass(r, 1280 - PADX - w, 136, w, h);
+    btn(g, w - 72, 8, 64, 64, LV_SYMBOL_RIGHT, 30, K_NORM, A_HUD, 0, 0);
+    lv_obj_t *arc = lv_arc_create(g);
+    lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(arc, 170, 170);
+    lv_obj_set_pos(arc, 50, 64);
+    lv_arc_set_rotation(arc, 270);
+    lv_arc_set_bg_angles(arc, 0, 360);
+    lv_arc_set_range(arc, 0, 100);
+    lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
+    lv_obj_set_style_arc_width(arc, 18, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(arc, 18, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(arc, P.card2, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(arc, G.v.mode == PADDY_MODE_PAUSED ? P.warn : P.acc, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(arc, true, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_pad_all(arc, 0, 0);
+    lv_arc_set_value(arc, G.st.percent);
+    bound(arc, B_ARC, 0);
+    G.bind[G.nbind - 1].num = G.st.percent;
+    bound(lab(g, "0%", 48, hx(0xffffff), 50, 64 + 56, 170, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
+    temp_icon(g, 24, 262, 0, G.v.nozzle_now, G.v.nozzle_target);
+    bound(lab(g, "0", 44, temp_color(G.v.nozzle_now, G.v.nozzle_target), 92, 256, 130, LV_TEXT_ALIGN_LEFT), B_TILE_N, 0);
+    temp_arrow(g, 224, 262, G.v.nozzle_now, G.v.nozzle_target);
+    temp_icon(g, 24, 336, 1, G.v.bed_now, G.v.bed_target);
+    bound(lab(g, "0", 44, temp_color(G.v.bed_now, G.v.bed_target), 92, 330, 130, LV_TEXT_ALIGN_LEFT), B_TILE_B, 0);
+    temp_arrow(g, 224, 336, G.v.bed_now, G.v.bed_target);
 }
 
 static void build_camera(lv_obj_t *r) {
@@ -1039,6 +1151,7 @@ static void build_camera(lv_obj_t *r) {
     status_dot(g, 1192 - 112 - 112 - 190, 30, 30);
     light_btn(r, 1280 - PADX - 88 - 24 - 88, 24, 88, 88);
     help_btn(r, 1148, 24);
+    cam_hud(r);
     bool run = G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_RUNOUT;
     lv_obj_t *b = glass(r, PADX, 720 - 24 - 112, 1192, 112);
     if (busy()) {
@@ -1148,7 +1261,7 @@ static void ctl_temp(lv_obj_t *r, int x, int y, int w, int h, int i) {
     static const char *names[2] = {"Nozzle", "Heatbed"};
     int now = i ? G.v.bed_now : G.v.nozzle_now, tgt = i ? G.v.bed_target : G.v.nozzle_target;
     lv_obj_t *c = card(r, x, y, w, h);
-    temp_icon(c, 24, 20, i ? 1 : 0, temp_color(now, tgt));
+    temp_icon(c, 24, 20, i ? 1 : 0, now, tgt);
     lab(c, names[i], 30, P.dim, 24 + 48 + 16, 24, 200, LV_TEXT_ALIGN_LEFT);
     bound(lab(c, "", 64, P.text, 24, 74, w - 120, LV_TEXT_ALIGN_LEFT), i ? B_CUR_B : B_CUR_N, 0);
     temp_arrow(c, w - 70, 92, now, tgt);
@@ -2043,7 +2156,7 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)G.v.mode);
     h = h32(h, (uint32_t)G.v.stage);
     h = h32(h, (uint32_t)(G.v.sel_tray + 1));
-    h = h32(h, (uint32_t)G.overlays);
+    h = h32(h, (uint32_t)(G.overlays + G.hud_off * 2));
     h = h32(h, (uint32_t)G.pf.theme);
     h = h32(h, (uint32_t)G.pf.tint);
     h = h32(h, (uint32_t)G.pf.anim);
@@ -3139,6 +3252,7 @@ static void act(int a, int v, int k) {
         G.pin[0] = 0;
         break;
     case A_OVT: G.overlays = !G.overlays; break;
+    case A_HUD: G.hud_off = !G.hud_off; break;
     case A_SETUP: G.setup = true; G.first_boot = false; break;
     case A_SETUPCANCEL: G.setup = false; break;
     case A_SHOWPW:

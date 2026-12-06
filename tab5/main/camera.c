@@ -1,5 +1,6 @@
 /* Camera: reads the server's MJPEG stream and decodes each frame with the ESP32-P4 hardware JPEG decoder
  * into an RGB565 buffer in PSRAM that the screens show. Not yet measured on a real Tab5. */
+#include <stdlib.h>
 #include <string.h>
 
 #include "bsp/m5stack_tab5.h"
@@ -80,6 +81,103 @@ static void still_fail(const char *msg) {
     bsp_display_lock(0);
     paddy_ui_notice(msg, true);
     paddy_ui_set_photo(NULL);
+    bsp_display_unlock();
+}
+
+/* Downloads one path into s_still_in. Returns the byte count, or 0 on any failure. */
+static size_t download_still(const char *path, int *status_out) {
+    paddy_addr_t a;
+    char token[80], url[260], auth[100];
+    *status_out = -1;
+    if (!net_snapshot(&a, token, sizeof token)) return 0;
+    paddy_addr_url(&a, path, url, sizeof url);
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 6000, .buffer_size = 4096, .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return 0;
+    if (token[0]) {
+        snprintf(auth, sizeof auth, "Bearer %s", token);
+        esp_http_client_set_header(c, "Authorization", auth);
+    }
+    size_t got = 0;
+    int status = -1;
+    int64_t t0 = esp_timer_get_time();
+    if (esp_http_client_open(c, 0) == ESP_OK) {
+        esp_http_client_fetch_headers(c);
+        status = esp_http_client_get_status_code(c);
+        while (status == 200) {
+            if (esp_timer_get_time() - t0 > 15 * 1000000LL) { status = -1; break; }
+            int n = esp_http_client_read(c, (char *)s_still_in + got, (int)(STILL_IN_CAP - got));
+            if (n > 0) { got += (size_t)n; continue; }
+            if (n == 0 && esp_http_client_is_complete_data_received(c)) break;
+            if (n < 0 && n != -ESP_ERR_HTTP_EAGAIN) { status = -1; break; }
+            if (got >= STILL_IN_CAP) { status = -1; break; }
+        }
+    }
+    esp_http_client_cleanup(c);
+    *status_out = status;
+    return status == 200 ? got : 0;
+}
+
+/* Plate pictures: the server converts the slicer's PNG to a JPEG of at most THUMB_PX, which the hardware decoder reads. They
+ * have their own output buffer, so a photo never overwrites the picture on the print card. The body is "name\nplate". */
+#define THUMB_PX PADDY_THUMB_PX
+static uint8_t *s_thumb_out[PADDY_THUMB_SLOTS];
+static size_t s_thumb_cap[PADDY_THUMB_SLOTS];
+static lv_image_dsc_t s_thumb_dsc[PADDY_THUMB_SLOTS];
+
+void camera_fetch_thumb(const char *body) {
+    char name[120], enc[200], path[320];
+    int slot = atoi(body), plate = 1;
+    const char *l2 = strchr(body, '\n');
+    const char *l3 = l2 ? strchr(l2 + 1, '\n') : NULL;
+    if (!l3 || slot < 0 || slot >= PADDY_THUMB_SLOTS) return;
+    plate = atoi(l2 + 1);
+    if (plate < 1) plate = 1;
+    snprintf(name, sizeof name, "%s", l3 + 1);
+    if (!s_dec || !s_still_in || !s_thumb_out[slot]) {
+        bsp_display_lock(0);
+        paddy_ui_set_thumb(NULL, slot);
+        bsp_display_unlock();
+        return;
+    }
+    size_t o = 0;
+    for (const char *p = name; *p && o + 4 < sizeof enc; p++) {
+        unsigned char ch = (unsigned char)*p;
+        if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '.' || ch == '_' || ch == '-') enc[o++] = (char)ch;
+        else o += (size_t)snprintf(enc + o, 4, "%%%02X", ch);
+    }
+    enc[o] = 0;
+    snprintf(path, sizeof path, "/api/library/thumb?name=%s&plate=%d&fmt=jpg&w=%d", enc, plate, THUMB_PX);
+    int status;
+    size_t got = download_still(path, &status);
+    jpeg_decode_picture_info_t info = {0};
+    bool ok = got > 4 && jpeg_decoder_get_info(s_still_in, (uint32_t)got, &info) == ESP_OK && info.width && info.height &&
+              info.width <= THUMB_PX && info.height <= THUMB_PX;
+    if (ok) {
+        jpeg_decode_cfg_t dc = {
+            .output_format = JPEG_DECODE_OUT_FORMAT_RGB565,
+            .rgb_order = JPEG_DEC_RGB_ELEMENT_ORDER_BGR,
+            .conv_std = JPEG_YUV_RGB_CONV_STD_BT601,
+        };
+        uint32_t out_size = 0;
+        ok = jpeg_decoder_process(s_dec, &dc, s_still_in, (uint32_t)got, s_thumb_out[slot], (uint32_t)s_thumb_cap[slot], &out_size) == ESP_OK;
+    }
+    if (!ok) ESP_LOGW(TAG, "plate picture %s: HTTP %d, %u bytes", name, status, (unsigned)got);
+    bsp_display_lock(0);
+    if (ok) {
+        uint32_t aw = ALIGN16(info.width), ah = ALIGN16(info.height);
+        lv_image_dsc_t *d = &s_thumb_dsc[slot];
+        d->header.magic = LV_IMAGE_HEADER_MAGIC;
+        d->header.cf = LV_COLOR_FORMAT_RGB565;
+        d->header.w = info.width;
+        d->header.h = info.height;
+        d->header.stride = aw * 2;
+        d->data = s_thumb_out[slot];
+        d->data_size = aw * ah * 2;
+        paddy_ui_set_thumb(d, slot);
+    } else {
+        paddy_ui_set_thumb(NULL, slot); /* no picture for this one: the card keeps its fallback */
+    }
     bsp_display_unlock();
 }
 
@@ -223,6 +321,10 @@ void camera_prepare(void) {
     s_still_in = jpeg_alloc_decoder_mem(STILL_IN_CAP, &in_cfg, &got);
     s_still_out = jpeg_alloc_decoder_mem((size_t)ALIGN16(STILL_MAX_W) * ALIGN16(STILL_MAX_H) * 2, &out_cfg, &s_still_out_cap);
     if (!s_still_in || !s_still_out) ESP_LOGW(TAG, "Not enough memory for photo buffers; Photos will not open.");
+    for (int i = 0; i < PADDY_THUMB_SLOTS; i++) {
+        s_thumb_out[i] = jpeg_alloc_decoder_mem((size_t)ALIGN16(THUMB_PX) * ALIGN16(THUMB_PX) * 2, &out_cfg, &s_thumb_cap[i]);
+        if (!s_thumb_out[i]) ESP_LOGW(TAG, "Not enough memory for plate picture %d; the card keeps its fallback.", i);
+    }
 }
 
 /* Starts the camera task. camera_prepare() must have run, and the display must be up. */
