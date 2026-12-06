@@ -1,0 +1,25 @@
+name: My printer works (or doesn't)
+description: Tell us which printer models you tried.
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Printer model
+      placeholder: A1 mini
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Printer firmware version
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options: [Everything works, Mostly works, Does not connect]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What worked and what didn't (camera, AMS, printing from the library)

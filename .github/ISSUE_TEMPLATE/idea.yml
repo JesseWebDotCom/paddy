@@ -1,0 +1,10 @@
+name: An idea
+description: Something you'd like Paddy to do.
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like, and what would it do for you?
+      description: A sentence or two is plenty.
+    validations:
+      required: true

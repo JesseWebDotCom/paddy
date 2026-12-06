@@ -1,0 +1,33 @@
+name: Something doesn't work
+description: Paddy did something you didn't expect.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: One or two sentences. Copy any error text exactly.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Numbered steps from a fresh start.
+  - type: input
+    id: version
+    attributes:
+      label: Paddy version
+      description: Shown on the Printer and server screen.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer model and firmware
+      placeholder: P1S, 01.08.02.00
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you see it?
+      options: [Web browser, Phone, Tab5, Server log]
+  - type: markdown
+    attributes:
+      value: Please remove your printer's address, serial number and access code from anything you paste.
