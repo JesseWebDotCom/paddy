@@ -349,3 +349,11 @@ One table of the printer's own jobs: help/jobnames.txt (server log, web and Tab5
 - **Short link loss.** A lost server or printer link under 30 s keeps the last screen (dimmed, small note in the top row). After 30 s the calm "Reconnecting" screen.
 - **Wi-Fi icon.** Four bars for the signal, color for the overall health (green all good, amber server or printer degraded, red no Wi-Fi or no server). No status dot. Tap: connection info.
 - **Centered.** The offline, connecting and reconnecting screens are one group centered on the screen.
+
+## Round four (photos of 41dc525)
+
+- **Demo data in the real data dir.** The data folder had been seeded with `--demo` data (queue entries Calibration cube and Cable clip set, five demo library files, demo people, history and snapshots). Queue and library were backed up to `~/Library/Application Support/paddy-backup-demo-20261206` and emptied. People, history, snapshots and timelapse are still demo and were left alone. "Next in the queue" only ever names a real queued item.
+- **Ready screen.** The two temperatures sit under the printer picture; nothing is on top of it. No QR code on the front page: the QR codes live on "Find something to print" ("Scan to pick a model on your phone").
+- **Plate pictures.** The server converts each 3MF picture to JPEG once and keeps it.
+- **No description.** The finished and printing cards show the title and "by <author>" only. Model names, authors and job names are cleaned of HTML entities and tags (`threemf.CleanText` on the server, `paddy_html_text` on the Tab5).
+- **Title placement.** The ring starts at y 112 and the title starts at the ring's top, clear of the top row.

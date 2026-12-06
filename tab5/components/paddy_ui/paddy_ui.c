@@ -1145,7 +1145,7 @@ static void build_home(lv_obj_t *r) {
     /* One skeleton for every state, as in the reference: the ring and the name, time and state in the middle, the print on the right;
      * a safety bar; a strip that says what matters in this moment; the buttons. Light and calm, one accent. */
     bool done = G.v.mode == PADDY_MODE_DONE, failed = G.v.mode == PADDY_MODE_FAILED;
-    const int RG = 216, ringx = 60, ringy = 98, cx = 316, cw = 510, picx = 850, picw = 1280 - PADX - 850, pich = 256;
+    const int RG = 200, ringx = 60, ringy = 112, cx = 300, cw = 526, picx = 850, picw = 1280 - PADX - 850, pich = 256;
     ring_sized(r, ringx, ringy, RG, done ? P.ok : failed ? P.err : paused ? P.warn : P.acc);
     paddy_safety_info_t sf;
     paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
@@ -1153,7 +1153,7 @@ static void build_home(lv_obj_t *r) {
     lv_point_t sz;
     lv_text_get_size(&sz, nm, F(54), 0, 0, cw, LV_TEXT_FLAG_NONE);
     bool two = sz.y > 70;
-    int nfs = two ? 44 : 54, ny = 96, nh = two ? 2 * lv_font_get_line_height(F(44)) + 2 : 64;
+    int nfs = two ? 44 : 54, ny = ringy + 4, nh = two ? 2 * lv_font_get_line_height(F(44)) + 2 : 64;
     lv_obj_t *nl = labw(r, nm, nfs, P.text, cx, ny, cw);
     lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS); /* two lines at most, then three dots */
     lv_obj_add_flag(nl, LV_OBJ_FLAG_USER_1); /* a long name may end in dots on purpose (the sim's cut-off rule skips these) */

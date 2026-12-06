@@ -1227,10 +1227,11 @@ int main(int argc, char **argv) {
                     lv_obj_update_layout(pl); lv_obj_update_layout(nm); lv_obj_update_layout(tm);
                     lv_obj_get_coords(pl, &a); lv_obj_get_coords(nm, &b); lv_obj_get_coords(tm, &c);
                     int pc = (a.x1 + a.x2) / 2;
-                    EXPECT(pc >= 60 + 108 - 3 && pc <= 60 + 108 + 3);      /* centered under the ring (ring x 60, size 216) */
-                    EXPECT(a.y1 >= 98 + 216);                              /* below the ring */
-                    EXPECT(b.x1 >= 60 + 216 && b.x2 <= 850 - 8 && b.y1 < c.y1); /* title right of the ring, inside its column, above the time */
-                    EXPECT(c.x1 >= 60 + 216);                              /* the time sits right of the ring too */
+                    EXPECT(pc >= 60 + 100 - 3 && pc <= 60 + 100 + 3);      /* centered under the ring (ring x 60, size 200) */
+                    EXPECT(a.y1 >= 112 + 200);                             /* below the ring */
+                    EXPECT(b.x1 >= 60 + 200 && b.x2 <= 850 - 8 && b.y1 < c.y1); /* title right of the ring, inside its column, above the time */
+                    EXPECT(b.y1 >= 92 + 16);                               /* clear space under the top row (its buttons end at 92) */
+                    EXPECT(c.x1 >= 60 + 200);                              /* the time sits right of the ring too */
                 }
             }
             EXPECT(!has_status_dot()); /* the Wi-Fi icon does both jobs: no dot beside the printer name */
