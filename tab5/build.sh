@@ -35,7 +35,7 @@ idf.py -B "$build" -D SDKCONFIG="$build/sdkconfig" -D DEPENDENCIES_LOCK="$build/
   -D IDF_TARGET=esp32p4 -D SDKCONFIG_DEFAULTS=sdkconfig.defaults reconfigure build
 
 mkdir -p "$out"
-(cd "$build" && python -m esptool --chip esp32p4 merge-bin --output "$out/paddy-tab5.bin" @flash_args)
+(cd "$build" && python -m esptool --chip esp32p4 merge_bin --output "$out/paddy-tab5.bin" @flash_args)
 
 size=$(wc -c <"$out/paddy-tab5.bin" | tr -d ' ')
 sha=$(shasum -a 256 "$out/paddy-tab5.bin" | cut -d' ' -f1)
