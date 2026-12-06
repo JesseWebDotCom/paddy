@@ -505,12 +505,35 @@ func (s *Server) serverInfo(w http.ResponseWriter, r *http.Request) {
 	if s.Auth != nil {
 		devices = s.Auth.DeviceCount()
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	out := map[string]any{
 		"version": version.String(), "uptime": int(time.Since(s.Info.Started).Seconds()),
 		"urls": urls, "https": s.Info.HTTPS, "devices": devices,
 		"camera": s.Camera != nil, "signin": s.Auth != nil && !s.Auth.Open(),
-	})
+	}
+	if h := movedHome(r.Host, LANAddrs(), s.Info.Port, scheme); h != "" && len(urls) > 0 {
+		out["home"] = h // a screen that reached this server through another address (a forwarder, an old IP) is told where the server really is
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(out)
+}
+
+// movedHome returns this server's own address (scheme://ip:port) when the request came in under an IP address that is not one of
+// this machine's own: a forwarder or a moved server. A name (paddy.local, a Tailscale name) and the server's own IPs return "".
+func movedHome(reqHost string, own []string, port, scheme string) string {
+	h := reqHost
+	if i := strings.LastIndex(h, ":"); i >= 0 && !strings.Contains(h[i:], "]") {
+		h = h[:i]
+	}
+	ip := net.ParseIP(strings.Trim(h, "[]"))
+	if ip == nil || len(own) == 0 {
+		return ""
+	}
+	for _, a := range own {
+		if a == ip.String() {
+			return ""
+		}
+	}
+	return scheme + "://" + own[0] + port
 }
 
 // printers lists the printers this server knows: today one, shown on the Tab5's printer picker with what identifies it.

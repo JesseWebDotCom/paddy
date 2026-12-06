@@ -18,6 +18,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "mdns.h"
+#include "nvs.h"
 #include "paddy_app.h"
 #include "paddy_ui.h"
 
@@ -510,6 +511,68 @@ static int stream_events(void) {
 
 /* Is this device signed in? Asks /api/session, which never needs a token. It also says whether this screen
  * is view only, so the screens can hide the control buttons. */
+/* ---------- the server moved: it tells a screen that reached it under a stale address where it really is ---------- */
+
+static bool probe_server(const char *hostport) {
+    paddy_addr_t a;
+    char url[160];
+    if (!paddy_addr_parse(hostport, &a)) return false;
+    paddy_addr_url(&a, "/healthz", url, sizeof url);
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 3000, .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return false;
+    bool ok = esp_http_client_perform(c) == ESP_OK && esp_http_client_get_status_code(c) == 200;
+    esp_http_client_cleanup(c);
+    return ok;
+}
+
+/* After a good sign-in: /api/server carries "home" when this screen came in through another address (a forwarder, an old IP).
+ * Switch to it if it answers, keeping the old address so the screen can go back after 3 failed tries. Returns true if it switched. */
+static bool follow_moved_server(void) {
+    char resp[420], home[64];
+    if (http_small(HTTP_METHOD_GET, "/api/server", NULL, resp, sizeof resp) != 200) return false;
+    const char *k = strstr(resp, "\"home\":\"");
+    if (!k) return false;
+    k += 8;
+    size_t i = 0;
+    while (k[i] && k[i] != '"' && i + 1 < sizeof home) { home[i] = k[i]; i++; }
+    home[i] = 0;
+    paddy_addr_t na, ca;
+    xSemaphoreTake(mu, portMAX_DELAY);
+    bool have_cur = paddy_addr_parse(C.server, &ca);
+    char old[64];
+    strlcpy(old, C.server, sizeof old);
+    xSemaphoreGive(mu);
+    if (!have_cur || !paddy_addr_parse(home, &na)) return false;
+    if (!strcmp(na.host, ca.host) && na.port == ca.port) return false;
+    if (!probe_server(home)) { ESP_LOGW(TAG, "server says it lives at %s but that does not answer; staying on %s", home, old); return false; }
+    ESP_LOGW(TAG, "server moved: %s -> %s", old, home);
+    cfg_save_str("server_prev", old);
+    cfg_save_str("server", home);
+    xSemaphoreTake(mu, portMAX_DELAY);
+    strlcpy(C.server, home, sizeof C.server);
+    xSemaphoreGive(mu);
+    return true;
+}
+
+/* Back to the address before a move when the new one fails three times in a row. */
+static bool revert_moved_server(void) {
+    nvs_handle_t h;
+    char prev[64] = "";
+    size_t n = sizeof prev;
+    if (nvs_open("paddy", NVS_READWRITE, &h) != ESP_OK) return false;
+    bool ok = nvs_get_str(h, "server_prev", prev, &n) == ESP_OK && prev[0];
+    nvs_close(h);
+    if (!ok) return false;
+    ESP_LOGW(TAG, "the moved server did not answer 3 times; going back to %s", prev);
+    cfg_save_str("server", prev);
+    cfg_save_str("server_prev", "");
+    xSemaphoreTake(mu, portMAX_DELAY);
+    strlcpy(C.server, prev, sizeof C.server);
+    xSemaphoreGive(mu);
+    return true;
+}
+
 static int session_authed(void) {
     char resp[128];
     int s = http_small(HTTP_METHOD_GET, "/api/session", NULL, resp, sizeof resp);
@@ -668,6 +731,7 @@ static void net_task(void *arg) {
                 ui_link(PADDY_LINK_DOWN);
                 fails++;
                 backoff = paddy_backoff_next(backoff);
+                if (fails >= 3 && revert_moved_server()) { fails = 0; xEventGroupSetBits(ev, EV_RESTART); continue; }
                 if (fails % 3 == 0 && have_found) { /* the server may have moved: switch to what mDNS sees */
                     xSemaphoreTake(mu, portMAX_DELAY);
                     if (strcmp(C.server, found) != 0) {
@@ -685,6 +749,8 @@ static void net_task(void *arg) {
                 continue;
             }
             fails = 0;
+            if (follow_moved_server()) { xEventGroupSetBits(ev, EV_RESTART); continue; }
+            cfg_save_str("server_prev", ""); /* a good connection settles a move */
             int st = stream_events();
             s_live = false;
             if (st == 401) {

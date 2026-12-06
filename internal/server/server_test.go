@@ -422,3 +422,15 @@ func TestCameraAnswersBeforeTheFirstPicture(t *testing.T) {
 	close(s.stopCam)
 	s.mu.Unlock()
 }
+
+func TestMovedHome(t *testing.T) {
+	own := []string{"192.0.2.9"}
+	if got := movedHome("192.0.2.50:8090", own, ":8090", "http"); got != "http://192.0.2.9:8090" {
+		t.Fatalf("forwarded address: %q", got)
+	}
+	for _, h := range []string{"192.0.2.9:8090", "paddy.local:8090", "printer-hub.example:8090"} {
+		if got := movedHome(h, own, ":8090", "http"); got != "" {
+			t.Fatalf("%s must not be told to move: %q", h, got)
+		}
+	}
+}
