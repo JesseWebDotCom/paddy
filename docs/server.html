@@ -21,13 +21,12 @@
 <h2 id="linux">Linux or Raspberry Pi</h2>
 <p>This installs Paddy as a service that starts at boot. It works on any Linux with systemd, on arm64 (Raspberry Pi 4 and 5 with a 64-bit system), armv7 and amd64.</p>
 <ol>
-<li>Download the installer and run it. It asks for the three printer details:
-<pre><code>curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/install.sh -o install.sh
-sudo bash install.sh</code></pre></li>
+<li>Run the installer. It asks for the three printer details:
+<pre><code>curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/install.sh | sudo bash</code></pre></li>
 <li>Read the end of the output. It lists the addresses to open and your PIN.</li>
 </ol>
 <p>The installer checks the download against the release's checksum list before it installs anything. You'll know it worked when it prints <b>Paddy is running</b> and <code>curl http://localhost:8080/healthz</code> answers.</p>
-<p>A pipe can't ask questions. If you run <code>curl ... | sudo bash</code> instead, give the answers first by setting <code>PADDY_PRINTER_IP</code>, <code>PADDY_SERIAL</code> and <code>PADDY_ACCESS_CODE</code> (for example with <code>sudo env</code> in front of <code>bash</code>), otherwise it stops and says the details are missing.</p>
+<p>Prefer to read it first? Download it with <code>-o install.sh</code>, read it, then run <code>sudo bash install.sh</code>. It asks its questions the same way. To skip the questions, set <code>PADDY_PRINTER_IP</code>, <code>PADDY_SERIAL</code> and <code>PADDY_ACCESS_CODE</code> first.</p>
 <p>Run the installer again any time: it keeps your settings and your PIN. Add <code>--dry-run</code> to see what it would do. To remove Paddy, run <code>sudo bash install.sh --uninstall</code>. That keeps <code>/etc/paddy.env</code> (your printer settings) and <code>/var/lib/paddy</code> (your PIN and signed-in screens), so delete those too if you want everything gone.</p>
 <h3>By hand</h3>
 <ol>
@@ -46,7 +45,7 @@ sudo systemctl enable --now paddy</code></pre></li>
 <p>Run this in the Proxmox shell (your node, then <b>Shell</b>), as root:</p>
 <pre><code>bash -c "$(curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/paddy-lxc.sh)"</code></pre>
 <p>It asks for the three printer details, makes a small Debian 12 container (1 core, 256 MB of memory, 2 GB of disk, started at boot), installs Paddy in it, and prints the address and PIN. Nothing changes until you answer the questions. You can change the defaults, such as <code>CTID</code>, <code>BRIDGE</code> and <code>STORAGE</code>, by setting them first. The top of the script lists them all.</p>
-<p>Give the container a fixed address in Proxmox or on your router so the address doesn't change. To remove it later: <code>pct stop CTID</code> then <code>pct destroy CTID</code>, with your container's number.</p>
+<p>Give the container a fixed address in Proxmox or on your router so the address doesn't change. The container takes the Proxmox host's time zone. If you add a separate data volume, mount it at <code>/var/lib/private/paddy</code> and delete the <code>lost+found</code> folder an ext4 volume starts with, or the service stops with status 238. To remove it later: <code>pct stop CTID</code> then <code>pct destroy CTID</code>, with your container's number.</p>
 
 <h2 id="docker">Docker</h2>
 <ol>

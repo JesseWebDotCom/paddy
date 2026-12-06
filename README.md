@@ -30,11 +30,10 @@ Paddy shows your printer's progress and controls on a phone, a tablet, a wall sc
 
 ## Getting started
 
-Linux or Raspberry Pi, about 5 minutes. The installer asks for your printer's IP address, serial number and access code, so download it first:
+Linux or Raspberry Pi, about 5 minutes. The installer asks for your printer's IP address, serial number and access code:
 
 ```
-curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/install.sh -o install.sh
-sudo bash install.sh
+curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/install.sh | sudo bash
 ```
 
 Docker, after you copy `deploy/paddy.env.example` to `.env` and fill it in:
