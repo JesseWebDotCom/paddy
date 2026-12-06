@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -9,9 +10,19 @@ import (
 	_ "image/png"
 )
 
+const maxPlateSide = 4096 // plate pictures are about 512 pixels; nothing real is larger than this
+
 // pngToJPEG flattens a plate picture onto the dark plate color and shrinks it to fit max pixels (0 keeps the size),
 // as a JPEG the Tab5's hardware decoder reads.
 func pngToJPEG(b []byte, max int) ([]byte, error) {
+	// A small file can claim a huge picture (a decompression bomb). Read the size first and refuse before decoding any pixel.
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxPlateSide || cfg.Height > maxPlateSide {
+		return nil, errors.New("the plate picture is too large")
+	}
 	src, _, err := image.Decode(bytes.NewReader(b))
 	if err != nil {
 		return nil, err
@@ -44,20 +55,20 @@ func pngToJPEG(b []byte, max int) ([]byte, error) {
 			if x1 <= x0 {
 				x1 = x0 + 1
 			}
-			var r, g, bl, a, n uint32
+			var r, g, bl, a, n uint64 // 64 bit: a large picture shrunk to a few pixels adds up millions of values
 			for yy := y0; yy < y1; yy++ {
 				for xx := x0; xx < x1; xx++ {
 					cr, cg, cb, ca := src.At(xx, yy).RGBA() // premultiplied
-					r, g, bl, a, n = r+cr, g+cg, bl+cb, a+ca, n+1
+					r, g, bl, a, n = r+uint64(cr), g+uint64(cg), bl+uint64(cb), a+uint64(ca), n+1
 				}
 			}
 			r, g, bl, a = r/n, g/n, bl/n, a/n
 			bg := dst.RGBAAt(x, y)
 			inv := 0xffff - a
 			dst.SetRGBA(x, y, color.RGBA{
-				uint8((r + uint32(bg.R)*257*inv/0xffff) >> 8),
-				uint8((g + uint32(bg.G)*257*inv/0xffff) >> 8),
-				uint8((bl + uint32(bg.B)*257*inv/0xffff) >> 8), 0xff})
+				uint8((r + uint64(bg.R)*257*inv/0xffff) >> 8),
+				uint8((g + uint64(bg.G)*257*inv/0xffff) >> 8),
+				uint8((bl + uint64(bg.B)*257*inv/0xffff) >> 8), 0xff})
 		}
 	}
 	var out bytes.Buffer

@@ -78,6 +78,7 @@ type Info struct {
 }
 
 const maxPart = 8 << 20 // no single part we read may exceed 8 MB
+const maxPlates = 64    // a real project has a handful; each plate reads its picture and boxes
 
 var ErrNotSliced = errors.New("This file has no print information. Slice it in Bambu Studio and export the .gcode.3mf file.")
 
@@ -150,6 +151,9 @@ func ReadFrom(r io.ReaderAt, size int64) (*Info, error) {
 	var cfg xmlConfig
 	if err := xml.Unmarshal(raw, &cfg); err != nil || len(cfg.Plates) == 0 {
 		return nil, ErrNotSliced
+	}
+	if len(cfg.Plates) > maxPlates {
+		return nil, errors.New("This .3mf has too many plates.")
 	}
 	info := &Info{}
 	for i, xp := range cfg.Plates {

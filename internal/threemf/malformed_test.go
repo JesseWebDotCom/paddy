@@ -3,6 +3,7 @@ package threemf
 import (
 	"archive/zip"
 	"bytes"
+	"strconv"
 	"testing"
 )
 
@@ -81,3 +82,22 @@ func FuzzRead(f *testing.F) {
 		}
 	})
 }
+
+// A file with thousands of plates would make the server decode thousands of pictures. A real project has a handful.
+func TestTooManyPlatesAreRefused(t *testing.T) {
+	plates := func(n int) []byte {
+		s := ""
+		for i := 1; i <= n; i++ {
+			s += `<plate><metadata key="index" value="` + itoa(i) + `"/></plate>`
+		}
+		return zipOf(map[string]string{"Metadata/slice_info.config": "<config>" + s + "</config>"})
+	}
+	if _, err := Read(plates(64)); err != nil {
+		t.Fatalf("64 plates: %v", err)
+	}
+	if _, err := Read(plates(65)); err == nil {
+		t.Fatal("65 plates were accepted")
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
