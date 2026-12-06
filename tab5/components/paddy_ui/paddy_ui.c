@@ -2029,7 +2029,7 @@ static void build_sheet(void) {
     char buf[240];
     if (G.sheet == SH_STOP) {
         t = "Stop this print?";
-        snprintf(buf, sizeof buf, "%s will stop at layer %d. This cannot be undone. Hold Stop to confirm.", G.st.job[0] ? jname() : "The print", G.st.layer);
+        snprintf(buf, sizeof buf, "%.80s will stop at layer %d. This cannot be undone. Hold Stop to confirm.", G.st.job[0] ? jname() : "The print", G.st.layer);
         b = buf;
     } else {
         t = CONF[G.conf].t;
@@ -2664,7 +2664,7 @@ static void saver_line_text(char *out, size_t n) {
     else if (busy()) {
         char d[24];
         fmt_min(d, sizeof d, rem_min());
-        snprintf(out, n, "%s  |  %d%%  |  %s left", G.st.job[0] ? jname() : "Print", G.st.percent, d);
+        snprintf(out, n, "%.60s  |  %d%%  |  %.24s left", G.st.job[0] ? jname() : "Print", G.st.percent, d);
     } else if (G.v.mode == PADDY_MODE_DONE) snprintf(out, n, "Print complete");
     else if (G.v.mode == PADDY_MODE_FAILED) snprintf(out, n, "Print failed");
     else snprintf(out, n, "Ready");
@@ -2677,7 +2677,7 @@ static void saver_line_text(char *out, size_t n) {
 }
 
 static void saver_refresh(void) {
-    char t[24], ap[3], line[160];
+    char t[24], ap[3], line[200];
     paddy_clock_big(t, sizeof t, ap, now_s(), G.pf.tz_min, G.pf.clock24);
     lv_label_set_text(G.saver_clock, t);
     lv_label_set_text(G.saver_ap, ap);
@@ -2980,7 +2980,7 @@ static void build_alert(void) {
     switch (a->step) {
     case PADDY_AL_ASK: {
         lv_obj_t *c = box(l, 160, 150, 960, 420, P.card, 32);
-        snprintf(t, sizeof t, LV_SYMBOL_BELL "  %s started", G.st.job[0] ? jname() : "A print");
+        snprintf(t, sizeof t, LV_SYMBOL_BELL "  %.80s started", G.st.job[0] ? jname() : "A print");
         lab(c, t, 50, P.text, 48, 36, 860, LV_TEXT_ALIGN_LEFT);
         labw(c, "Want alerts about this print? You will hear when it finishes or has a problem.", 34, P.dim, 48, 130, 860);
         btn(c, 48, 290, 420, 100, "No thanks", 34, K_NORM, A_AL, AL_NO, 0);
