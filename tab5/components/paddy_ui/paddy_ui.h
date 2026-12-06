@@ -94,6 +94,7 @@ void paddy_ui_on_http(int what, int status, const char *body, size_t len);
  * history maint notices activity sounds photos clean saver (the last two are overlays) */
 void paddy_ui_open_photo(const lv_image_dsc_t *img); /* opens the photo viewer on a picture (for the simulator) */
 void paddy_ui_goto(const char *screen);
+void paddy_ui_goto_live(const char *screen); /* the same, and it asks the server for what the screen shows (the browser view) */
 int paddy_ui_dialog(void);                /* the timed dialog that is up: paddy_dlg_t, PADDY_DLG_NONE for none */
 int paddy_ui_stage(void);                 /* the saver's stage: paddy_screen_t FULL, DIM or OFF */
 void paddy_ui_saver_pos(int *x, int *y);  /* where the roaming clock block is now */

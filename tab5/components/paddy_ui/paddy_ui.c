@@ -2870,11 +2870,8 @@ static void post(const char *action, const char *kind, int value, int on) {
     if (G.cb.cmd) G.cb.cmd(b, G.cb.user);
 }
 
-static void go(int s) {
-    if (G.sp < 8) G.stack[G.sp++] = G.screen;
-    G.screen = s;
-    G.d.touched = false;
-    if (s == S_CAMERA) G.overlays = true;
+/* what a screen asks the server for when it opens */
+static void enter_fetch(int s) {
     if (s == S_HISTORY || s == S_MAINT) { /* these two read the same answer; ask again each time they open */
         G.hist_state = 1;
         if (G.cb.fetch) G.cb.fetch(PADDY_NET_HISTORY, G.cb.user);
@@ -2888,6 +2885,14 @@ static void go(int s) {
         G.snap_state = 1;
         if (G.cb.fetch) G.cb.fetch(PADDY_NET_SNAPS, G.cb.user);
     }
+}
+
+static void go(int s) {
+    if (G.sp < 8) G.stack[G.sp++] = G.screen;
+    G.screen = s;
+    G.d.touched = false;
+    if (s == S_CAMERA) G.overlays = true;
+    enter_fetch(s);
 }
 
 /* What a view-only screen may not do: anything that moves, heats or stops the printer. */
@@ -3651,6 +3656,12 @@ void paddy_ui_goto(const char *name) {
             return;
         }
     }
+}
+
+/* The browser view of the Tab5: jump to a screen and load what it shows, as opening it by touch would. */
+void paddy_ui_goto_live(const char *name) {
+    paddy_ui_goto(name);
+    if (G.screen != S_HOME) enter_fetch(G.screen);
 }
 
 void paddy_ui_open_sheet(const char *which) {
