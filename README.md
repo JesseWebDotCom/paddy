@@ -45,8 +45,8 @@ The server is one program of about 12 MB. It holds the printer connection, serve
 
 | Where it runs | Status |
 |---|---|
-| Linux or Raspberry Pi (4 or 5, 64-bit), as a service that starts at boot | Untested |
-| Proxmox, in a small container the script makes | Untested |
+| Linux (Debian) as a service that starts at boot | Tested: it runs the author's server this way. The installer ran from a local build, not yet from a release download. Raspberry Pi is Untested. |
+| Proxmox, in a small container the script makes | Tested on one Proxmox host, with a local build |
 | Docker | Untested |
 | macOS, as a background program that starts when you log in | Untested |
 | Windows | Untested. No download: use Docker Desktop, or build it with Go. |

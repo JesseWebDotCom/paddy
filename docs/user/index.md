@@ -58,8 +58,8 @@ Pick where the Paddy server will run. It needs a machine that stays on and sits 
 
 | Where | Good for | Status | Steps |
 |---|---|---|---|
-| Linux or Raspberry Pi | One command. Paddy starts at boot. | Untested | [Linux install](server.md#linux) |
-| Proxmox | One script makes a small container for Paddy. | Untested | [Proxmox script](server.md#proxmox) |
+| Linux or Raspberry Pi | One command. Paddy starts at boot. | Tested on Debian (local build). Raspberry Pi is Untested. | [Linux install](server.md#linux) |
+| Proxmox | One script makes a small container for Paddy. | Tested on one host (local build) | [Proxmox script](server.md#proxmox) |
 | Docker | You already run containers. | Untested | [Docker steps](server.md#docker) |
 | Mac | One command. Paddy starts when you log in. | Untested | [Mac install](server.md#mac) |
 | Windows or anything else | Run the program yourself. | Untested | [Other systems](server.md#other) |
