@@ -21,7 +21,10 @@
 #include "mbedtls/sha256.h"
 #include "nvs.h"
 #include "paddy_app.h"
+#include "mbedtls/pk.h"
+#include "mbedtls/sha256.h"
 #include "paddy_ui.h"
+#include "update_pubkey.h"
 
 static const char *TAG = "ota";
 
@@ -32,6 +35,7 @@ typedef struct {
     char version[40];
     long size;
     char sha[65];
+    char sig[200]; /* hex DER ECDSA signature over "paddy-tab5|version|size|sha256", or empty */
 } manifest_t;
 
 void ota_report(int state, int pct, const char *text); /* net.c: tells the Settings screen, under the display lock */
@@ -116,7 +120,7 @@ static int get_manifest(manifest_t *m, char *why, size_t why_n) {
         snprintf(why, why_n, "Can't reach Paddy. Check the server is running.");
         return -1;
     }
-    char body[320];
+    char body[640];
     int got = 0;
     if (status == 200) {
         for (;;) {
@@ -143,6 +147,7 @@ static int get_manifest(manifest_t *m, char *why, size_t why_n) {
         snprintf(why, why_n, "The server's update details are not readable.");
         return -1;
     }
+    json_str(body, "sig", m->sig, sizeof m->sig); /* optional */
     return 0;
 }
 
@@ -175,6 +180,32 @@ static void to_hex(const unsigned char *d, char *out) {
     for (int i = 0; i < 32; i++) sprintf(out + 2 * i, "%02x", d[i]);
 }
 
+/* Checks the manifest's signature against the baked-in public key. Returns "ok", "bad", "missing" or "nokey". Log-only for now. */
+static const char *check_signature(const manifest_t *m) {
+    if (!UPDATE_PUBKEY_PEM[0]) return "nokey";
+    if (!m->sig[0]) return "missing";
+    unsigned char der[128], hash[32];
+    size_t dl = strlen(m->sig) / 2;
+    if (strlen(m->sig) % 2 || dl == 0 || dl > sizeof der) return "bad";
+    for (size_t k = 0; k < dl; k++) {
+        unsigned v;
+        if (sscanf(m->sig + 2 * k, "%2x", &v) != 1) return "bad";
+        der[k] = (unsigned char)v;
+    }
+    char msg[160];
+    int n = snprintf(msg, sizeof msg, "paddy-tab5|%s|%ld|%s", m->version, m->size, m->sha);
+    if (n <= 0 || n >= (int)sizeof msg) return "bad";
+    if (mbedtls_sha256((const unsigned char *)msg, (size_t)n, hash, 0) != 0) return "bad";
+    mbedtls_pk_context pk;
+    mbedtls_pk_init(&pk);
+    const char *res = "bad";
+    if (mbedtls_pk_parse_public_key(&pk, (const unsigned char *)UPDATE_PUBKEY_PEM, sizeof UPDATE_PUBKEY_PEM) == 0 &&
+        mbedtls_pk_verify(&pk, MBEDTLS_MD_SHA256, hash, sizeof hash, der, dl) == 0)
+        res = "ok";
+    mbedtls_pk_free(&pk);
+    return res;
+}
+
 void ota_install(void) {
     char why[120];
     manifest_t m;
@@ -194,6 +225,11 @@ again:
     if ((size_t)m.size > slot->size) {
         ota_report(PADDY_OTA_FAILED, 0, "The update does not fit the app slot.");
         return;
+    }
+    {
+        const char *sg = check_signature(&m);
+        ESP_LOGW(TAG, "update signature: %s (not enforced yet)", sg);
+        cfg_save_str("lastsig", sg); /* the boot report after the restart carries it */
     }
     ota_report(PADDY_OTA_LOADING, 0, "Downloading...");
     boot_stage(1);

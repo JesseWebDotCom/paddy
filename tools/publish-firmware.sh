@@ -38,8 +38,53 @@ tmp = img + ".part"
 shutil.copyfile(src, tmp)
 os.replace(tmp, img)  # the image first, the manifest last: the server offers nothing until both match
 m = {"version": version, "size": len(b), "sha256": hashlib.sha256(b).hexdigest()}
+
+def signing_key():
+    """PADDY_SIGN_KEY (a PEM file), else the macOS keychain item paddy-tab5-signing-key (base64 of the PEM); None if neither exists."""
+    import base64, subprocess, tempfile
+    k = os.environ.get("PADDY_SIGN_KEY")
+    if k:
+        return k, False
+    try:
+        out = subprocess.run(["security", "find-generic-password", "-s", "paddy-tab5-signing-key", "-w"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        fd, path = tempfile.mkstemp(suffix=".pem")
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(base64.b64decode(out))
+        return path, True
+    except Exception:
+        return None
+
+signed = "not signed (no key: set PADDY_SIGN_KEY or create the keychain item paddy-tab5-signing-key)"
+sk = signing_key()
+if sk:
+    import subprocess
+    keyfile, temp = sk
+    try:
+        msg = ("paddy-tab5|%s|%d|%s" % (m["version"], m["size"], m["sha256"])).encode()
+        sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", keyfile], input=msg, capture_output=True, check=True).stdout
+        pub = subprocess.run(["openssl", "pkey", "-in", keyfile, "-pubout"], capture_output=True, check=True).stdout
+        pf = keyfile + ".pub"
+        open(pf, "wb").write(pub)
+        sf = keyfile + ".sig"
+        open(sf, "wb").write(sig)
+        mf = keyfile + ".msg"
+        open(mf, "wb").write(msg)
+        ok = subprocess.run(["openssl", "dgst", "-sha256", "-verify", pf, "-signature", sf, mf], capture_output=True).returncode == 0
+        for f in (pf, sf, mf):
+            os.unlink(f)
+        if not ok:
+            sys.exit("The signature did not verify against its own public key. Not publishing.")
+        m["sig"] = sig.hex()
+        signed = "signed"
+    except subprocess.CalledProcessError as e:
+        sys.exit("Signing failed: " + (e.stderr or b"").decode()[:200])
+    finally:
+        if temp:
+            os.unlink(keyfile)
 mt = os.path.join(dest, "manifest.json.part")
 open(mt, "w").write(json.dumps(m) + "\n")
 os.replace(mt, os.path.join(dest, "manifest.json"))
-print("published %s (%d bytes, sha256 %s...) to %s" % (version, len(b), m["sha256"][:12], dest))
+print("published %s (%d bytes, sha256 %s...) to %s; %s" % (version, len(b), m["sha256"][:12], dest, signed))
 PY

@@ -62,3 +62,22 @@ func TestFirmwareRoutesOffWithoutDir(t *testing.T) {
 		t.Fatalf("got %d", w.Code)
 	}
 }
+
+func TestFirmwareManifestCarriesTheSignature(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "firmware")
+	s := &Server{FirmwareDir: dir}
+	mux := http.NewServeMux()
+	s.firmwareRoutes(mux, func(h http.Handler) http.Handler { return h })
+	body := []byte("signed image")
+	sum := sha256.Sum256(body)
+	m, _ := json.Marshal(firmwareInfo{Version: "abc1234", Size: int64(len(body)), SHA256: hex.EncodeToString(sum[:]), Sig: "3045022100aa"})
+	os.MkdirAll(dir, 0o755)
+	os.WriteFile(filepath.Join(dir, firmwareImage), body, 0o644)
+	os.WriteFile(filepath.Join(dir, firmwareManifest), m, 0o644)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest("GET", "/api/firmware", nil))
+	var fi firmwareInfo
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &fi) != nil || fi.Sig != "3045022100aa" {
+		t.Fatalf("the signature must reach the Tab5 untouched: %d %s", w.Code, w.Body.String())
+	}
+}

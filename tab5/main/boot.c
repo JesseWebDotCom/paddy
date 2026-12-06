@@ -78,6 +78,7 @@ static const char *const LABEL[] = {"Power on", "Update", "Restart", "Crash", "W
 static hist_t s_h;
 static int s_reset, s_rom, s_prev_up, s_prev_stage;
 static bool s_expected, s_sent, s_panic;
+static char s_sig[12] = "none"; /* the last install's signature check: ok, bad, missing, nokey; "none" if never recorded */
 static uint32_t s_p_pc, s_p_ra, s_p_sp, s_p_cause, s_p_tval, s_p_nbt, s_p_bt[BT_MAX];
 static char s_p_task[16];
 static int s_tries;
@@ -159,6 +160,14 @@ void boot_early(void) {
         nvs_commit(h);
         nvs_close(h);
     }
+    {
+        nvs_handle_t ph;
+        size_t sl = sizeof s_sig;
+        if (nvs_open("paddy", NVS_READONLY, &ph) == ESP_OK) {
+            if (nvs_get_str(ph, "lastsig", s_sig, &sl) != ESP_OK) strcpy(s_sig, "none");
+            nvs_close(ph);
+        }
+    }
     ESP_LOGW(TAG, "boot %u: reset=%s expected=%d stage=%s previous run %d s", (unsigned)s_h.n, reset_name(s_reset), s_expected,
              stage_name(s_prev_stage), s_prev_up);
 }
@@ -205,7 +214,7 @@ static void post_report(void) {
     if (bad && esp_ota_get_partition_description(bad, &d) == ESP_OK) snprintf(inv, sizeof inv, "%s", d.version);
     char body[900];
     int n = snprintf(body, sizeof body,
-                     "{\"version\":\"%s\",\"reset\":\"%s\",\"reset_code\":%d,\"rom_reset\":%d,\"flash_mode\":\"%s\",\"expected\":%s,\"stage\":\"%s\",\"slot\":\"%s\","
+                     "{\"version\":\"%s\",\"reset\":\"%s\",\"reset_code\":%d,\"rom_reset\":%d,\"flash_mode\":\"%s\",\"update_sig\":\"%s\",\"expected\":%s,\"stage\":\"%s\",\"slot\":\"%s\","
                      "\"ota_state\":\"%s\",\"rolled_back_from\":\"%s\",\"free_internal\":%u,\"free_psram\":%u,"
                      "\"prev_uptime_s\":%d,\"boots\":%u,\"uptime_s\":%d}",
                      esp_app_get_description()->version, reset_name(s_reset), s_reset, s_rom,
@@ -214,6 +223,7 @@ static void post_report(void) {
 #else
                      "backlight-off",
 #endif
+                     s_sig,
                      s_expected ? "true" : "false",
                      stage_name(s_prev_stage), run ? run->label : "?", sn, inv,
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),

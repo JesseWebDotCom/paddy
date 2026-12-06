@@ -25,6 +25,7 @@ type firmwareInfo struct {
 	Version string `json:"version"`
 	Size    int64  `json:"size"`
 	SHA256  string `json:"sha256"`
+	Sig     string `json:"sig,omitempty"` // hex DER ECDSA signature over "paddy-tab5|version|size|sha256", from tools/publish-firmware.sh when a signing key exists
 }
 
 // firmwareRoutes adds the manifest and the image, behind the same sign-in as everything else.
