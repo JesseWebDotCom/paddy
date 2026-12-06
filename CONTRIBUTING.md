@@ -33,3 +33,11 @@ make docs
 ```
 
 That builds the site into `docs-site/out`, checks the links, pictures and wording, and tells you what to fix. Open `docs-site/out/index.html` to read your page. Never edit the built pages. To add a page, follow "Add a page" in `docs/STYLE.md`.
+
+To see the README and every other Markdown file the way GitHub shows them, next to the built docs site, run:
+
+```
+make preview
+```
+
+It prints a web address for this machine and, when Tailscale is on, one for your tailnet. It is read-only and shows edits when you refresh. `make preview-stop` stops it.
