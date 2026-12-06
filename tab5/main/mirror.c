@@ -73,17 +73,18 @@ static inline uint16_t avg4(uint16_t a, uint16_t b, uint16_t c, uint16_t d) {
     return (uint16_t)(((r >> 2) << 11) | ((g >> 2) << 5) | (bl >> 2));
 }
 
-/* Landscape pixel (x, y) is at panel row x, column SRC_W-1-y (the app is rotated 90 degrees clockwise). */
+/* The picture comes out turned 180 degrees if landscape pixel (x, y) is read at panel row x, column SRC_W-1-y (seen on the real
+ * panel, 2026-12-06), so it is read from the opposite corner: row OUT_W-1-xo, column 2*yo+1. */
 static bool grab(void) {
     void *fbv = NULL;
     esp_lcd_panel_handle_t p = bsp_display_panel();
     if (!p || esp_lcd_dpi_panel_get_frame_buffer(p, 1, &fbv) != ESP_OK || !fbv) return false;
     const uint16_t *fb = fbv;
     for (int xo = 0; xo < OUT_W; xo++) {
-        const uint16_t *r0 = fb + (size_t)(2 * xo) * SRC_W, *r1 = r0 + SRC_W;
+        const uint16_t *r0 = fb + (size_t)(2 * (OUT_W - 1 - xo)) * SRC_W, *r1 = r0 + SRC_W;
         uint16_t *dst = s_in + xo;
         for (int yo = 0; yo < OUT_H; yo++) {
-            int c = SRC_W - 1 - 2 * yo; /* column of landscape row 2*yo; the next landscape row is column c-1 */
+            int c = 2 * yo + 1; /* the columns 2*yo and 2*yo+1 feed this output row */
             *dst = avg4(r0[c], r0[c - 1], r1[c], r1[c - 1]);
             dst += OUT_W;
         }
