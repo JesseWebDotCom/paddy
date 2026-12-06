@@ -23,7 +23,7 @@ Paddy shows your printer's progress and controls on a phone, a tablet, a wall sc
 - **Alerts:** done, failed, filament runout, low filament and offline, by ntfy, browser push or a web address.
 - **Sign-in:** a PIN, one key per screen, a view-only PIN, and a list where you remove a lost screen.
 - **Web app:** installs from the browser, fits phones, tablets and wall screens, light and dark.
-- **Tab5 app:** a wall screen with the same features, updated over your Wi-Fi from your server.
+- **Tab5 app:** a wall screen with most of the web app's features, updated over your Wi-Fi from your server.
 - **Help built in:** the front page names the next step, and every screen has a **?** lesson.
 - **Home Assistant:** the printer shows up through MQTT discovery.
 - **Demo:** a fake printer with 20 named situations, so you can try every screen.
@@ -51,6 +51,12 @@ go run . --demo
 
 Proxmox, macOS, Windows and the Tab5 are in the [install docs](https://jessewebdotcom.github.io/paddy/server.html). The [connect your printer](https://jessewebdotcom.github.io/paddy/connect-printer.html) page shows where to find the three printer details.
 
+## How it fits together
+
+- **The server** runs on a machine that stays on, such as a Raspberry Pi, a NAS or a Proxmox container. It holds the one connection to your printer.
+- **The screens** are a phone, tablet or computer browser, or the Tab5 app. They talk to the server, never to the printer.
+- **Your data** (PIN, signed-in screens, library, queue, photos) stays in the server's data folder.
+
 ## Supported printers
 
 The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's table but untested, and the X1 and H2 cameras aren't supported yet. Tell us what works in an [issue](https://github.com/JesseWebDotCom/paddy/issues). See [Printers](https://jessewebdotcom.github.io/paddy/printers.html).
@@ -70,9 +76,19 @@ Paddy is pre-1.0. It runs the author's printer every day, so it works, but expec
 - [API](https://jessewebdotcom.github.io/paddy/api.html): the web API behind every screen.
 - [Issues](https://github.com/JesseWebDotCom/paddy/issues): bugs, questions and what works on your printer. Security problems go private: see [SECURITY.md](SECURITY.md).
 
+## Build from source
+
+```
+make test     # vet, tests, the web and Tab5 parity check, the docs check
+make build    # one static program
+make release  # programs for Linux and macOS, install scripts and checksums
+```
+
+The Tab5 app is in [tab5/](tab5/README.md). You need Go 1.22 or newer.
+
 ## How it was built
 
-AI helped build Paddy. All code is tested before a release, and `make test` runs on every change.
+AI helped build Paddy. All code is tested before a release.
 
 <details>
 <summary>Legal notice</summary>
