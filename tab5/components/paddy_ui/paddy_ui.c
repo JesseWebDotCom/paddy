@@ -1201,7 +1201,7 @@ static void build_home(lv_obj_t *r) {
         const paddy_pinfo_t *pq = pinfo_get();
         char fq[160];
         paddy_pinfo_facts(pq, fq, sizeof fq);
-        about_on = (pq->title[0] && strcasecmp(pq->title, jname()) != 0) || pq->desc[0] || pq->designer[0] || fq[0];
+        about_on = (pq->title[0] && strcasecmp(pq->title, jname()) != 0) || pq->designer[0] || fq[0];
     }
     if (sf.level != PADDY_SAFE_NONE) {
         lv_color_t fg = sf.level == PADDY_SAFE_OK ? P.ok : sf.level == PADDY_SAFE_WARM ? P.warn : P.err;
@@ -1222,7 +1222,7 @@ static void build_home(lv_obj_t *r) {
     {   /* About what is being printed: the model's name, a short description, who made it, and the facts. Temperatures stay on Details. */
         const paddy_pinfo_t *pi = pinfo_get();
         bool own_title = pi->title[0] && strcasecmp(pi->title, jname()) != 0;
-        bool rich = own_title || pi->desc[0] || pi->designer[0];
+        bool rich = own_title || pi->designer[0];
         char fx[160];
         paddy_pinfo_facts(pi, fx, sizeof fx);
         if (rich || fx[0]) { /* nothing known about this print: no card at all, never a box of filler */
@@ -1242,14 +1242,6 @@ static void build_home(lv_obj_t *r) {
             snprintf(by, sizeof by, "by %s", pi->designer);
             lab(r, by, 24, P.dim, PADX + 28, y + 4, 900, LV_TEXT_ALIGN_LEFT);
             y += 36;
-        }
-        if (pi->desc[0]) {
-            char dd[300];
-            clamp_words(dd, sizeof dd, pi->desc, 24, 1136, 2);
-            lv_obj_t *dl = labw(r, dd, 24, P.dim, PADX + 28, y, 1136);
-            lv_label_set_long_mode(dl, LV_LABEL_LONG_MODE_WRAP);
-            lv_obj_set_height(dl, 58);
-            y += 62;
         }
         /* the facts: color swatches, then "Red PLA  ·  42 g  ·  Plate 1" */
         int fy = rich ? ay + ah - 38 : ay + (ah - 30) / 2, fxp = PADX + 28;

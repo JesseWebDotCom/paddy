@@ -2064,7 +2064,10 @@ static const char *job_plain_name(const char *name) {
 /* The name a person should see for a print: the 3MF's own title when it has one; else the file name without .gcode/.3mf and a plate suffix,
  * underscores and dashes as spaces, and a lower-case name capitalized. The printer's own jobs get plain names. Same rule in web/app.js
  * (printName); tab5/tests/names.txt holds the examples both are tested with. */
-void paddy_print_name(const char *raw, const char *title, char *out, size_t n) {
+void paddy_print_name(const char *raw0, const char *title, char *out, size_t n) {
+    char rawb[160];
+    paddy_html_text(raw0, rawb, sizeof rawb);
+    const char *raw = rawb;
     char b[160];
     size_t k = 0;
     if (n == 0) return;
@@ -2812,7 +2815,6 @@ static bool pinfo_key(const char *k, js_t *j, void *ctx) {
     paddy_pinfo_t *p = ctx;
     if (!strcmp(k, "job")) return js_string(j, p->job, sizeof p->job);
     if (!strcmp(k, "title")) return js_string(j, p->title, sizeof p->title);
-    if (!strcmp(k, "description")) return js_string(j, p->desc, sizeof p->desc);
     if (!strcmp(k, "designer")) return js_string(j, p->designer, sizeof p->designer);
     if (!strcmp(k, "grams")) return js_number(j, &p->grams);
     if (!strcmp(k, "plate")) return js_int(j, &p->plate);
@@ -2825,12 +2827,48 @@ static bool pinfo_key(const char *k, js_t *j, void *ctx) {
     return false;
 }
 
+void paddy_html_text(const char *in, char *out, size_t n) {
+    char a[256], b[256];
+    snprintf(a, sizeof a, "%s", in);
+    for (int pass = 0; pass < 4; pass++) { /* escaped twice happens: decode until nothing changes */
+        size_t o = 0;
+        bool changed = false;
+        for (const char *s = a; *s && o + 1 < sizeof b;) {
+            static const struct { const char *e; char c; } ENT[] = {{"&amp;", '&'}, {"&lt;", '<'}, {"&gt;", '>'}, {"&quot;", '"'}, {"&#39;", '\''}, {"&apos;", '\''}, {"&nbsp;", ' '}};
+            bool hit = false;
+            if (*s == '&')
+                for (size_t k = 0; k < sizeof ENT / sizeof ENT[0]; k++) {
+                    size_t l = strlen(ENT[k].e);
+                    if (!strncmp(s, ENT[k].e, l)) { b[o++] = ENT[k].c; s += l; hit = changed = true; break; }
+                }
+            if (!hit) b[o++] = *s++;
+        }
+        b[o] = 0;
+        memcpy(a, b, o + 1);
+        if (!changed) break;
+    }
+    size_t o = 0; /* drop tags, collapse white space */
+    bool tag = false, sp = true;
+    for (const char *s = a; *s && o + 1 < n; s++) {
+        if (*s == '<') { tag = true; if (!sp) { if (o + 1 < n) out[o++] = ' '; sp = true; } continue; }
+        if (*s == '>' && tag) { tag = false; continue; }
+        if (tag) continue;
+        if (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') { if (!sp) out[o++] = ' '; sp = true; continue; }
+        out[o++] = *s;
+        sp = false;
+    }
+    while (o > 0 && out[o - 1] == ' ') o--;
+    out[o] = 0;
+}
+
 bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out) {
     static paddy_pinfo_t p;
     memset(&p, 0, sizeof p);
     js_t j = {json, json + len, 0};
     if (!js_object(&j, pinfo_key, &p)) return false;
     p.loaded = true;
+    paddy_html_text(p.title, p.title, sizeof p.title); /* a name or an author never shows "&lt;p&gt;" */
+    paddy_html_text(p.designer, p.designer, sizeof p.designer);
     *out = p;
     return true;
 }

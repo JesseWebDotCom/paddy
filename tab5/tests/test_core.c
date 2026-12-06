@@ -1606,14 +1606,20 @@ static void test_pinfo(void) {
     CHECK(!strcmp(f, "Red PLA, Blue PETG  \xC2\xB7  42 g  \xC2\xB7  Plate 1")); /* the layer count is not told: it is on Details */
     const char *e = "{\"job\":\"Ghost\",\"filaments\":[],\"source\":\"none\"}"; /* no file: nothing is made up */
     CHECK(paddy_pinfo_parse(e, strlen(e), &p));
-    CHECK(p.title[0] == 0 && p.desc[0] == 0 && p.nfil == 0);
+    CHECK(p.title[0] == 0 && p.nfil == 0);
     paddy_pinfo_facts(&p, f, sizeof f);
     CHECK(f[0] == 0);
     const char *n = "{\"job\":\"X\",\"filaments\":null,\"grams\":0}";
     CHECK(paddy_pinfo_parse(n, strlen(n), &p) && p.nfil == 0);
     const char *u = "{\"title\":\"Caf\\u00e9 stand\",\"description\":\"" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}";
     CHECK(paddy_pinfo_parse(u, strlen(u), &p)); /* a long description is clamped, not refused */
-    CHECK(strlen(p.desc) < sizeof p.desc);
+    char hb[96];
+    paddy_html_text("&lt;p&gt;The Tab5 from M5Stack &amp;amp; more&lt;/p&gt;", hb, sizeof hb);
+    CHECK(!strcmp(hb, "The Tab5 from M5Stack & more"));
+    paddy_html_text("Tom &amp; Jerry", hb, sizeof hb); CHECK(!strcmp(hb, "Tom & Jerry"));
+    paddy_html_text("  plain   name ", hb, sizeof hb); CHECK(!strcmp(hb, "plain name"));
+    const char *he = "{\"title\":\"M5Stack &lt;b&gt;Tab5&lt;/b&gt; Mount\",\"designer\":\"A &amp;amp; B\"}";
+    CHECK(paddy_pinfo_parse(he, strlen(he), &p) && !strcmp(p.title, "M5Stack Tab5 Mount") && !strcmp(p.designer, "A & B"));
 }
 
 int main(void) {

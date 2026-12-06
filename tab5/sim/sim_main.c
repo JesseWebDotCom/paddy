@@ -1255,8 +1255,13 @@ int main(int argc, char **argv) {
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"description\":\"Three trays for pens, clips and the small things that gather on a desk, printed in one piece with no supports and a smooth base that will not scratch your table.\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"layers\":300,\"source\":\"library\"}");
             spin(10);
             shot("moment-printing-about");
-            EXPECT(HAS("Desk organizer") && HAS("by Sam Maker") && HAS("Three trays for pens") && HAS("Red PLA") && HAS("42 g") && HAS("Plate 1") && !HAS("300 layers"));
+            EXPECT(HAS("Desk organizer") && HAS("by Sam Maker") && !HAS("Three trays for pens") && !HAS("&lt;") && !HAS("<p>") && HAS("Red PLA") && HAS("42 g") && HAS("Plate 1") && !HAS("300 layers"));
             overlap_rule("about row");
+            on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"&lt;p&gt;M5Stack Tab5 &amp;amp; Wall Mount&lt;/p&gt;\",\"designer\":\"A &amp;amp; B\",\"filaments\":[],\"source\":\"library\"}");
+            spin(10);
+            EXPECT(HAS("M5Stack Tab5 & Wall Mount") && HAS("by A & B") && !HAS("&lt;") && !HAS("&amp;"));
+            on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"source\":\"library\"}");
+            spin(10);
             layout_rule("front page with the about row", 12, 30);
             feed(edit(PRINTING, "Benchy hull", "auto_cali_for_user_param"));
             spin(20);

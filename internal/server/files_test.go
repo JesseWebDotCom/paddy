@@ -373,7 +373,7 @@ func TestPrintInfoFromTheLibraryAndWithoutAFile(t *testing.T) {
 	}
 	e.st.Apply([]byte(`{"print":{"subtask_name":"Desk"}}`))
 	o = get()
-	if o.Source != "library" || o.Title != "Desk organizer" || o.Designer != "Sam Maker" || o.Description != "Trays for pens." || o.Grams != 12.5 || len(o.Filaments) != 1 || o.Filaments[0].Name != "Blue" {
+	if o.Source != "library" || o.Title != "Desk organizer" || o.Designer != "Sam Maker" || o.Grams != 12.5 || len(o.Filaments) != 1 || o.Filaments[0].Name != "Blue" {
 		t.Fatalf("library: %+v", o)
 	}
 }

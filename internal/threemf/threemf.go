@@ -15,9 +15,11 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"image"
 	_ "image/png"
 	"io"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -350,7 +352,7 @@ func readModel(raw []byte) Model {
 		if dec.DecodeElement(&val, &se) != nil {
 			return m
 		}
-		val = strings.TrimSpace(val)
+		val = CleanText(val)
 		if len(val) > 600 {
 			val = val[:600]
 		}
@@ -365,4 +367,20 @@ func readModel(raw []byte) Model {
 			m.License = val
 		}
 	}
+}
+
+var htmlTag = regexp.MustCompile(`<[^>]*>`)
+
+// CleanText makes text from a model's metadata fit to show: HTML entities are decoded (even when they were escaped twice),
+// tags are dropped and white space is collapsed. A name, an author or a summary never shows "&lt;p&gt;".
+func CleanText(s string) string {
+	for i := 0; i < 4; i++ {
+		u := html.UnescapeString(s)
+		if u == s {
+			break
+		}
+		s = u
+	}
+	s = htmlTag.ReplaceAllString(s, " ")
+	return strings.Join(strings.Fields(s), " ")
 }

@@ -580,6 +580,8 @@ void paddy_money_text(char *out, size_t n, const char *currency, double v);
 
 /* ---------- the file name shown to people ---------- */
 void paddy_print_name(const char *raw, const char *title, char *out, size_t n); /* the name to show for a print; see names.txt */
+/* Text from a model's metadata made fit to show: HTML entities decoded (even twice), tags dropped, spaces collapsed. out may be in. */
+void paddy_html_text(const char *in, char *out, size_t n);
 void paddy_title_text(const char *file, char *out, size_t n); /* "Benchy.gcode.3mf" -> "Benchy" */
 
 /* ---------- GET /api/queue ---------- */
@@ -651,7 +653,7 @@ bool paddy_check_parse(const char *json, size_t len, paddy_check_t *out);
 typedef struct { char type[12], color[10], name[14]; } paddy_pfil_t;
 typedef struct {
     bool loaded;
-    char job[96], title[64], desc[240], designer[40];
+    char job[96], title[64], designer[40];
     paddy_pfil_t fil[PADDY_PINFO_FIL];
     int nfil, plate, layers;
     double grams;
