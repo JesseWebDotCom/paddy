@@ -127,3 +127,28 @@ func TestAFileThatSaysNothingAboutThePrinterIsFine(t *testing.T) {
 		t.Fatalf("%+v", info.Project)
 	}
 }
+
+func TestReadsWhoMadeTheModel(t *testing.T) {
+	model := `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US">
+ <metadata name="Title">Desk organizer</metadata>
+ <metadata name="Designer">Sam Maker</metadata>
+ <metadata name="Description">Three trays for pens and small things.</metadata>
+ <metadata name="License">CC-BY</metadata>
+ <resources><object id="1"><mesh/></object></resources>
+ <metadata name="Title">late metadata must be ignored</metadata>
+</model>`
+	data := makeFile(t, map[string][]byte{"Metadata/slice_info.config": []byte(slice), "3D/3dmodel.model": []byte(model)})
+	info, err := Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := info.Model
+	if m.Title != "Desk organizer" || m.Designer != "Sam Maker" || m.License != "CC-BY" || m.Description != "Three trays for pens and small things." {
+		t.Fatalf("model: %+v", m)
+	}
+	plain := makeFile(t, map[string][]byte{"Metadata/slice_info.config": []byte(slice)}) // a file with no model details is fine
+	if info, err = Read(plain); err != nil || info.Model != (Model{}) {
+		t.Fatalf("plain: %v %+v", err, info)
+	}
+}

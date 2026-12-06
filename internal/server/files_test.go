@@ -340,3 +340,40 @@ func TestPlateQuestionOnlyWhenThePrinterIsFree(t *testing.T) {
 		t.Fatal("the busy start changed the queue or reached the printer")
 	}
 }
+
+// What the screens say about the running print: from the library file when there is one, otherwise only the name and the spools.
+func TestPrintInfoFromTheLibraryAndWithoutAFile(t *testing.T) {
+	e := newEnv(t)
+	get := func() (out struct {
+		Job, Source, Title, Designer, Description string
+		Grams                                     float64
+		Filaments                                 []struct{ Type, Name string }
+	}) {
+		w := httptest.NewRecorder()
+		e.h.ServeHTTP(w, httptest.NewRequest("GET", "/api/print/info", nil))
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err, w.Body.String())
+		}
+		return
+	}
+	e.st.Apply([]byte(`{"print":{"gcode_state":"RUNNING","subtask_name":"Ghost","ams":{"tray_now":"0","ams":[{"id":"0","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF","remain":90}]}]}}}`))
+	o := get() // no such file anywhere: the name and the spool in use, nothing invented
+	if o.Job != "Ghost" || o.Source != "none" || o.Title != "" || o.Description != "" || len(o.Filaments) != 1 || o.Filaments[0].Name != "Red" {
+		t.Fatalf("no file: %+v", o)
+	}
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	w, _ := zw.Create("Metadata/slice_info.config")
+	w.Write([]byte(`<config><plate><metadata key="index" value="1"/><metadata key="weight" value="12.5"/><filament id="1" type="PLA" color="#2266ff" used_g="12.5" used_m="3"/></plate></config>`))
+	w, _ = zw.Create("3D/3dmodel.model")
+	w.Write([]byte(`<model><metadata name="Title">Desk organizer</metadata><metadata name="Designer">Sam Maker</metadata><metadata name="Description">Trays for pens.</metadata><resources/></model>`))
+	zw.Close()
+	if code, body := e.upload(t, "Desk.gcode.3mf", b.Bytes()); code != 200 {
+		t.Fatalf("upload: %d %s", code, body)
+	}
+	e.st.Apply([]byte(`{"print":{"subtask_name":"Desk"}}`))
+	o = get()
+	if o.Source != "library" || o.Title != "Desk organizer" || o.Designer != "Sam Maker" || o.Description != "Trays for pens." || o.Grams != 12.5 || len(o.Filaments) != 1 || o.Filaments[0].Name != "Blue" {
+		t.Fatalf("library: %+v", o)
+	}
+}

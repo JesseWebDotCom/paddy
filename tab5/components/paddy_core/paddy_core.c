@@ -1853,6 +1853,7 @@ static const struct { int what; const char *method, *path; } API_ROUTES[] = {
     {PADDY_API_START, "POST", "/api/print/start"},
     {PADDY_API_PSTART, "POST", "/api/print/start"},
     {PADDY_API_OBJECTS, "GET", "/api/print/objects"},
+    {PADDY_API_PRINTINFO, "GET", "/api/print/info"},
     {PADDY_API_SKIP, "POST", "/api/print/skip"},
     {PADDY_API_TLIST, "GET", "/api/timelapse"},
     {PADDY_API_TDELETE, "POST", "/api/timelapse/delete"},
@@ -2641,4 +2642,61 @@ void paddy_safety(const paddy_state_t *s, paddy_mode_t mode, const paddy_cool_t 
         snprintf(o->head, sizeof o->head, "Safe to touch");
         snprintf(o->line, sizeof o->line, "Door can be opened");
     }
+}
+
+/* ---------- /api/print/info ---------- */
+
+static bool pfil_key(const char *k, js_t *j, void *ctx) {
+    paddy_pfil_t *f = ctx;
+    if (!strcmp(k, "type")) return js_string(j, f->type, sizeof f->type);
+    if (!strcmp(k, "color")) return js_string(j, f->color, sizeof f->color);
+    if (!strcmp(k, "name")) return js_string(j, f->name, sizeof f->name);
+    return false;
+}
+static bool pfil_item(js_t *j, int i, void *ctx) {
+    paddy_pinfo_t *p = ctx;
+    paddy_pfil_t f;
+    memset(&f, 0, sizeof f);
+    if (!js_object(j, pfil_key, &f)) return false;
+    if (i < PADDY_PINFO_FIL) { p->fil[i] = f; p->nfil = i + 1; }
+    return true;
+}
+static bool pinfo_key(const char *k, js_t *j, void *ctx) {
+    paddy_pinfo_t *p = ctx;
+    if (!strcmp(k, "job")) return js_string(j, p->job, sizeof p->job);
+    if (!strcmp(k, "title")) return js_string(j, p->title, sizeof p->title);
+    if (!strcmp(k, "description")) return js_string(j, p->desc, sizeof p->desc);
+    if (!strcmp(k, "designer")) return js_string(j, p->designer, sizeof p->designer);
+    if (!strcmp(k, "grams")) return js_number(j, &p->grams);
+    if (!strcmp(k, "plate")) return js_int(j, &p->plate);
+    if (!strcmp(k, "layers")) return js_int(j, &p->layers);
+    if (!strcmp(k, "filaments")) {
+        ws(j);
+        if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }
+        return js_array(j, pfil_item, p);
+    }
+    return false;
+}
+
+bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out) {
+    static paddy_pinfo_t p;
+    memset(&p, 0, sizeof p);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, pinfo_key, &p)) return false;
+    p.loaded = true;
+    *out = p;
+    return true;
+}
+
+void paddy_pinfo_facts(const paddy_pinfo_t *p, char *out, size_t n) {
+    out[0] = 0;
+    size_t o = 0;
+    for (int i = 0; i < p->nfil && o + 40 < n; i++) {
+        const paddy_pfil_t *f = &p->fil[i];
+        if (!f->type[0] && !f->name[0]) continue;
+        o += (size_t)snprintf(out + o, n - o, "%s%s%s%s", o ? ", " : "", f->name, f->name[0] && f->type[0] ? " " : "", f->type);
+    }
+    if (p->grams > 0 && o + 24 < n) o += (size_t)snprintf(out + o, n - o, "%s%d g", o ? "  \xC2\xB7  " : "", (int)(p->grams + 0.5));
+    if (p->plate > 0 && o + 24 < n) o += (size_t)snprintf(out + o, n - o, "%sPlate %d", o ? "  \xC2\xB7  " : "", p->plate);
+    if (p->layers > 0 && o + 24 < n) o += (size_t)snprintf(out + o, n - o, "%s%d layers", o ? "  \xC2\xB7  " : "", p->layers);
 }

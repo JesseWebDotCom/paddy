@@ -332,3 +332,14 @@ func TestEventsCarryServerClock(t *testing.T) {
 		t.Fatal("no utcOffset in the event")
 	}
 }
+
+func TestColorNames(t *testing.T) {
+	for hex, want := range map[string]string{"#ff0000": "Red", "#FF8800": "Orange", "#22aa66": "Green", "#2266ff": "Blue", "#000000": "Black", "#ffffff": "White", "#888888": "Gray", "#7a4a1a": "Brown", "#ffee00": "Yellow", "#a020f0": "Purple"} {
+		if got := colorName(hex); got != want {
+			t.Errorf("%s: %q, want %q", hex, got, want)
+		}
+	}
+	if colorName("x") != "" {
+		t.Error("a bad color has no name")
+	}
+}

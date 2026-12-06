@@ -1537,10 +1537,33 @@ static void test_safety(void) {
     CHECK(paddy_cool_minutes_to(&c, 40, 44) == 0);
 }
 
+static void test_pinfo(void) {
+    static paddy_pinfo_t p;
+    const char *j = "{\"job\":\"Desk\",\"title\":\"Desk organizer\",\"description\":\"Trays for pens.\",\"designer\":\"Sam Maker\","
+                    "\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"},{\"type\":\"PETG\",\"color\":\"#2266ff\",\"name\":\"Blue\"}],"
+                    "\"grams\":42.4,\"plate\":1,\"layers\":300,\"source\":\"library\"}";
+    CHECK(paddy_pinfo_parse(j, strlen(j), &p));
+    CHECK(p.loaded && !strcmp(p.title, "Desk organizer") && !strcmp(p.designer, "Sam Maker") && p.nfil == 2 && p.layers == 300);
+    char f[200];
+    paddy_pinfo_facts(&p, f, sizeof f);
+    CHECK(!strcmp(f, "Red PLA, Blue PETG  \xC2\xB7  42 g  \xC2\xB7  Plate 1  \xC2\xB7  300 layers"));
+    const char *e = "{\"job\":\"Ghost\",\"filaments\":[],\"source\":\"none\"}"; /* no file: nothing is made up */
+    CHECK(paddy_pinfo_parse(e, strlen(e), &p));
+    CHECK(p.title[0] == 0 && p.desc[0] == 0 && p.nfil == 0);
+    paddy_pinfo_facts(&p, f, sizeof f);
+    CHECK(f[0] == 0);
+    const char *n = "{\"job\":\"X\",\"filaments\":null,\"grams\":0}";
+    CHECK(paddy_pinfo_parse(n, strlen(n), &p) && p.nfil == 0);
+    const char *u = "{\"title\":\"Caf\\u00e9 stand\",\"description\":\"" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}";
+    CHECK(paddy_pinfo_parse(u, strlen(u), &p)); /* a long description is clamped, not refused */
+    CHECK(strlen(p.desc) < sizeof p.desc);
+}
+
 int main(void) {
     test_chip_and_temps();
     test_server_clock();
     test_safety();
+    test_pinfo();
     test_sse();
     test_state();
     test_view();

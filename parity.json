@@ -217,6 +217,15 @@
       "note": "Job name opens the details. The Tab5 front page shows the big plate picture (progress over it) with a camera button; web shows the camera. Setting \"Show camera on home\" (Display) is Tab5 only for now: default off there, web keeps the camera."
     },
     {
+      "id": "print-about",
+      "title": "About what is being printed: the model's name, description and designer from its 3MF, filament swatches, weight, plate and layers; nothing invented when there is no file",
+      "routes": [
+        "/api/print/info"
+      ],
+      "tab5": "built",
+      "note": "The server reads the 3MF from the library, or once from the printer's storage over FTPS (cache and top folder), and keeps it in memory by job and print id. The same file gives the picture of a print that did not start from Paddy."
+    },
+    {
       "id": "safety-bar",
       "title": "Safety bar: Hot inside, Too hot to touch (with an estimate), Warm, Safe to touch; heat colors; a context strip per moment; Print again and Clear plate when a print ends",
       "routes": [],

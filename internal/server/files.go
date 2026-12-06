@@ -62,6 +62,7 @@ func (s *Server) jobRoutes(mux *http.ServeMux, guard func(http.Handler) http.Han
 	mux.Handle("/api/library/fetch", h(s.libFetch))
 	mux.Handle("/api/sites", h(s.sitesHandler))
 	mux.Handle("/api/library/thumb", h(s.libThumb))
+	mux.Handle("/api/print/info", h(s.printInfo))
 	mux.Handle("/api/library/delete", h(s.libDelete))
 	mux.Handle("/api/printer-files", h(s.printerFiles))
 	mux.Handle("/api/print/check", h(s.printCheck))
@@ -176,6 +177,12 @@ func (s *Server) libThumb(w http.ResponseWriter, r *http.Request) {
 			if b, err = s.jobs.Library.Thumb(name+ext, plate); err == nil {
 				break
 			}
+		}
+	}
+	if err != nil { // a print that did not come from the library: its picture is in the file on the printer
+		var ok bool
+		if b, ok = s.printerThumb(name, plate); ok {
+			err = nil
 		}
 	}
 	if err != nil {

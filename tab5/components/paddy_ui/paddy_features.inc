@@ -36,6 +36,7 @@ static struct {
     char err[160];
     bool plate_dismissed;      /* "Not yet" was said for this question */
     paddy_objects_t obj;
+    paddy_pinfo_t pinfo; /* what the running print is: model name, description, designer, filaments, weight */
     bool objsel[PADDY_OBJ_MAX];
     paddy_tl_t tl[PADDY_TL_MAX];
     int tl_n, tl_state;
@@ -650,6 +651,8 @@ static void chip_model(paddy_chip_t *c) {
     paddy_chip(&G.st, paddy_plate_grams(&FT.lib, G.st.job, G.st.plate, type), c);
 }
 
+static const paddy_pinfo_t *pinfo_get(void) { return &FT.pinfo; }
+
 static bool fil_alarm(void) {
     paddy_chip_t c;
     chip_model(&c);
@@ -1134,6 +1137,12 @@ static void feat_http(int what, int status, const char *body, size_t len) {
             f_sheet(F_SHEET_START);
             return;
         }
+        break;
+    case PADDY_API_PRINTINFO:
+        if (status == 200) paddy_pinfo_parse(body, len, &FT.pinfo);
+        else { memset(&FT.pinfo, 0, sizeof FT.pinfo); FT.pinfo.loaded = true; }
+        G.rev++;
+        render(false);
         break;
     case PADDY_API_OBJECTS:
         if (status == 200) paddy_objects_parse(body, len, &FT.obj);

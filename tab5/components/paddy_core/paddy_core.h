@@ -550,7 +550,7 @@ enum {
     PADDY_API_OBJECTS, PADDY_API_SKIP, PADDY_API_TLIST, PADDY_API_TDELETE,
     PADDY_API_PENDING, PADDY_API_APPROVE, PADDY_API_DENY, PADDY_API_DEVICES, PADDY_API_ROLE, PADDY_API_DEVDEL,
     PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_SITES,
-    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_LAST
+    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_PRINTINFO, PADDY_API_LAST
 };
 /* The HTTP method ("GET", "POST" or "DELETE") and path for a request. arg is added to the path for the ones that take
  * one (a screen to remove). false for a number that is not one of the above. */
@@ -628,6 +628,20 @@ void paddy_body_start(char *out, size_t n, const paddy_start_t *s, const paddy_l
 void paddy_body_pstart(char *out, size_t n, const char *path, bool use_ams, int slot); /* a file that is only on the printer */
 typedef struct { bool ok; char problem[3][140]; int problems; char warning[3][140]; int warnings; } paddy_check_t;
 bool paddy_check_parse(const char *json, size_t len, paddy_check_t *out);
+
+/* ---------- GET /api/print/info: what the running print is ---------- */
+#define PADDY_PINFO_FIL 4
+typedef struct { char type[12], color[10], name[14]; } paddy_pfil_t;
+typedef struct {
+    bool loaded;
+    char job[96], title[64], desc[240], designer[40];
+    paddy_pfil_t fil[PADDY_PINFO_FIL];
+    int nfil, plate, layers;
+    double grams;
+} paddy_pinfo_t;
+bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out);
+/* The one line of facts under the description: "Red PLA  ·  42 g  ·  Plate 1  ·  300 layers"; only what is known. */
+void paddy_pinfo_facts(const paddy_pinfo_t *p, char *out, size_t n);
 
 /* ---------- GET /api/print/objects, POST /api/print/skip ---------- */
 #define PADDY_OBJ_MAX 24

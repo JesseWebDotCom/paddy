@@ -61,9 +61,18 @@ type Project struct {
 	Brim         bool    `json:"brim,omitempty"`
 }
 
+// Model is what the model's author wrote in 3D/3dmodel.model. Any of it may be empty.
+type Model struct {
+	Title       string `json:"title,omitempty"`
+	Description string `json:"description,omitempty"`
+	Designer    string `json:"designer,omitempty"`
+	License     string `json:"license,omitempty"`
+}
+
 type Info struct {
 	Plates  []Plate `json:"plates"`
 	Project Project `json:"project"`
+	Model   Model   `json:"model"`
 }
 
 const maxPart = 8 << 20 // no single part we read may exceed 8 MB
@@ -198,6 +207,11 @@ func ReadFrom(r io.ReaderAt, size int64) (*Info, error) {
 		info.Plates = append(info.Plates, p)
 	}
 	sort.Slice(info.Plates, func(i, j int) bool { return info.Plates[i].Index < info.Plates[j].Index })
+	if mf := parts["3D/3dmodel.model"]; mf != nil {
+		if b, err := readPart(mf); err == nil {
+			info.Model = readModel(b)
+		}
+	}
 	if pf := parts["Metadata/project_settings.config"]; pf != nil {
 		if b, err := readPart(pf); err == nil {
 			readProject(&info.Project, b)
@@ -305,4 +319,50 @@ func (i *Info) Plate(n int) (*Plate, bool) {
 		}
 	}
 	return nil, false
+}
+
+// readModel takes the Title, Description, Designer and License metadata from 3D/3dmodel.model. It stops at the first mesh, so a big model costs nothing.
+func readModel(raw []byte) Model {
+	var m Model
+	dec := xml.NewDecoder(bytes.NewReader(raw))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return m
+		}
+		se, ok := tok.(xml.StartElement)
+		if !ok {
+			continue
+		}
+		if se.Name.Local == "resources" {
+			return m
+		}
+		if se.Name.Local != "metadata" {
+			continue
+		}
+		name := ""
+		for _, a := range se.Attr {
+			if a.Name.Local == "name" {
+				name = a.Value
+			}
+		}
+		var val string
+		if dec.DecodeElement(&val, &se) != nil {
+			return m
+		}
+		val = strings.TrimSpace(val)
+		if len(val) > 600 {
+			val = val[:600]
+		}
+		switch strings.ToLower(name) {
+		case "title":
+			m.Title = val
+		case "description":
+			m.Description = val
+		case "designer":
+			m.Designer = val
+		case "license":
+			m.License = val
+		}
+	}
 }

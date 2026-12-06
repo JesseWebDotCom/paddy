@@ -543,3 +543,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .tcell.tc-heat b{color:var(--heat)}.tcell.tc-hot b{color:var(--cool)}.tcell.tc-cold b{color:var(--dim)}.tcell.tc-at b{color:var(--heat)}
 .tcell .tar{margin-left:auto;margin-right:24px}
 .mid .ring{width:288px;height:288px}.tstrip{height:108px}
+
+/* about what is being printed: the model's name, a short description, who made it, and the facts */
+.about{display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:28px;padding:12px 28px;text-align:left;height:152px;flex:none;justify-content:space-between}
+.about.slim{height:76px;justify-content:center}
+.ab1{display:flex;justify-content:space-between;align-items:baseline}.ab1 b{font-size:32px;font-weight:600}.ab1 span{font-size:24px;color:var(--dim)}
+.abd{font-size:24px;color:var(--dim);line-height:1.2;margin:0;max-height:2.45em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent);word-break:normal}
+.abf{display:flex;align-items:center;gap:8px;font-size:24px}.sw{display:inline-block;width:24px;height:24px;border-radius:50%;border:2px solid var(--line)}
+.mid .ring{width:256px;height:256px}.mid .ring b{font-size:76px}.sbar{height:64px}

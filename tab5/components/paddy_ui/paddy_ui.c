@@ -167,6 +167,7 @@ static struct {
     int ota_next_s; /* seconds until the next quiet check for a newer Tab5 build */
     struct { int state, pct; char text[96]; } ota; /* the Tab5's own software update (Printer & server screen) */
     paddy_mode_t last_mode;
+    char pinfo_job[96]; /* the print whose model information was asked for */
     char objs_job[96]; /* the print whose skippable objects were asked for */
     uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
     lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
@@ -897,7 +898,7 @@ static void ring_sized(lv_obj_t *p, int x, int y, int d, lv_color_t c) { /* a th
     lv_arc_set_value(arc, G.st.percent);
     bound(arc, B_ARC, 0);
     G.bind[G.nbind - 1].num = G.st.percent;
-    bound(lab(p, "0%", 92, P.text, x, y + (d - 108) / 2, d, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
+    bound(lab(p, "0%", 76, P.text, x, y + (d - 90) / 2, d, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
 }
 
 void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot) {
@@ -936,6 +937,27 @@ static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw); /* paddy_featu
 static bool fil_alarm(void);   /* the filament is low or will not last the print */
 static bool skip_offered(void);
 static bool ext_shown(void);  /* the external spool has something loaded or is in use */ /* the file has at least two objects still printing */
+
+static const paddy_pinfo_t *pinfo_get(void); /* paddy_features.inc */
+
+/* Cuts a text to whole words so it fits max_lines at this size and width, and says "..." after a word, never in the middle of one. */
+static void clamp_words(char *out, size_t n, const char *text, int px, int width, int max_lines) {
+    snprintf(out, n, "%s", text);
+    lv_point_t sz;
+    int lh = px + px / 4;
+    lv_text_get_size(&sz, out, F(px), 0, 0, width, LV_TEXT_FLAG_NONE);
+    if (sz.y <= lh * max_lines + 2) return;
+    size_t len = strlen(out);
+    while (len > 0) {
+        while (len > 0 && out[len - 1] != ' ') len--; /* back to the end of the word before */
+        if (len == 0) break;
+        out[--len] = 0;
+        char tmp[300];
+        snprintf(tmp, sizeof tmp, "%s...", out);
+        lv_text_get_size(&sz, tmp, F(px), 0, 0, width, LV_TEXT_FLAG_NONE);
+        if (sz.y <= lh * max_lines + 2) { snprintf(out, n, "%s", tmp); return; }
+    }
+}
 
 /* The picture area of the front page: the print (the slicer's picture in the filament color; with none, the file name big on the color),
  * the camera, or the details. Swipe sideways to change; the dots show where you are; a tap opens the bigger view. */
@@ -1057,8 +1079,10 @@ static void build_home(lv_obj_t *r) {
     /* One skeleton for every state, as in the reference: the ring and the name, time and state in the middle, the print on the right;
      * a safety bar; a strip that says what matters in this moment; the buttons. Light and calm, one accent. */
     bool done = G.v.mode == PADDY_MODE_DONE, failed = G.v.mode == PADDY_MODE_FAILED;
-    const int RG = 288, ringx = 60, ringy = 104, cx = 396, cw = 430, picx = 850, picw = 1280 - PADX - 850, pich = 288;
+    const int RG = 256, ringx = 60, ringy = 104, cx = 380, cw = 450, picx = 850, picw = 1280 - PADX - 850, pich = 256;
     ring_sized(r, ringx, ringy, RG, done ? P.ok : failed ? P.err : paused ? P.warn : P.acc);
+    paddy_safety_info_t sf;
+    paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
     const char *nm = G.st.job[0] ? G.st.job : "Print";
     lv_point_t sz;
     lv_text_get_size(&sz, nm, F(54), 0, 0, cw, LV_TEXT_FLAG_NONE);
@@ -1070,19 +1094,21 @@ static void build_home(lv_obj_t *r) {
     int ty = ny + nh + 4;
     if (heat) {
         static const char *steps[4] = {"Warming the build plate", "Checking the bed", "Cleaning the nozzle", "Warming the nozzle"};
-        labw(r, steps[G.v.stage >= 0 && G.v.stage < 4 ? G.v.stage : 0], 36, P.text, cx, ty + 4, cw);
+        labw(r, steps[G.v.stage >= 0 && G.v.stage < 4 ? G.v.stage : 0], 32, P.text, cx, ty + 6, cw);
         /* about when it starts: the slower of the nozzle (about 3 degrees a second) and the bed (about a third of a degree) */
         double gn = G.v.nozzle_target - G.v.nozzle_now, gb = G.v.bed_target - G.v.bed_now;
         int mn = (int)(((gn > 0 ? gn / 3.0 : 0) > (gb > 0 ? gb / 0.35 : 0) ? (gn > 0 ? gn / 3.0 : 0) : (gb > 0 ? gb / 0.35 : 0)) / 60.0 + 0.99);
         char st[40];
         if (mn >= 1) snprintf(st, sizeof st, "Starts in about %d min", mn); else snprintf(st, sizeof st, "Starting now");
-        lab(r, st, 24, P.dim, cx + 2, ty + 56, cw, LV_TEXT_ALIGN_LEFT);
+        lab(r, st, 24, P.dim, cx + 2, ty + 54, cw, LV_TEXT_ALIGN_LEFT);
     } else if (done || failed) {
-        lab(r, done ? "Done" : "Failed", 84, done ? P.ok : P.err, cx - 2, ty - 6, cw, LV_TEXT_ALIGN_LEFT);
+        lab(r, done ? "Finished" : "Failed", 84, done ? P.ok : P.err, cx - 2, ty - 6, cw, LV_TEXT_ALIGN_LEFT);
         if (failed && G.st.error[0]) {
             lv_obj_t *el = labw(r, G.st.error, 24, P.dim, cx + 2, ty + 94, cw);
             lv_label_set_long_mode(el, LV_LABEL_LONG_MODE_WRAP);
             lv_obj_set_height(el, 56);
+        } else if (done && sf.level == PADDY_SAFE_OK) {
+            lab(r, "Take your print off", 24, P.dim, cx + 2, ty + 94, cw, LV_TEXT_ALIGN_LEFT);
         }
     } else {
         bound(lab(r, "0 min", 84, P.text, cx - 2, ty - 6, cw, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0); /* the time left */
@@ -1100,10 +1126,8 @@ static void build_home(lv_obj_t *r) {
     home_picture(r, picx, ringy - 4, picw, pich);
     if (fil_alarm() && !done && !failed) fil_chip(r, cx + 200, ringy + RG - 60, 52, cw - 200); /* only when the filament is low or short */
     /* the safety bar: can you touch it, can you open the door? Always there while the printer is not idle and cold. */
-    paddy_safety_info_t sf;
-    paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
     if (sf.level != PADDY_SAFE_NONE) {
-        const int by0 = 404, bh0 = 68;
+        const int by0 = 372, bh0 = 64;
         lv_color_t fg = sf.level == PADDY_SAFE_OK ? P.ok : sf.level == PADDY_SAFE_WARM ? P.warn : P.err;
         lv_obj_t *bar = box(r, PADX, by0, 1192, bh0, lv_color_mix(fg, P.card, 46), 28);
         lab(bar, sf.level == PADDY_SAFE_OK ? LV_SYMBOL_OK : LV_SYMBOL_WARNING, 34, fg, 28, 16, 0, LV_TEXT_ALIGN_LEFT);
@@ -1112,44 +1136,61 @@ static void build_home(lv_obj_t *r) {
         lab(bar, sf.head, 34, fg, 84, 13, 0, LV_TEXT_ALIGN_LEFT);
         lab(bar, sf.line, 28, P.dim, 84 + hs.x + 28, 17, 1192 - 84 - hs.x - 28 - 24, LV_TEXT_ALIGN_LEFT);
     }
-    {   /* the strip: what matters in this moment (temperatures always stay on the Details page) */
-        enum { C_NOZ, C_BED, C_LAYER, C_FIL, C_SPEED, C_DOOR };
-        const int sy = 484, sh = 108, cwid = 1192 / 3;
-        int cells[3];
-        if (heat) { cells[0] = C_NOZ; cells[1] = C_BED; cells[2] = C_FIL; }
-        else if (done || failed) { cells[0] = C_NOZ; cells[1] = C_BED; cells[2] = C_DOOR; }
-        else { cells[0] = C_LAYER; cells[1] = C_FIL; cells[2] = C_SPEED; }
-        card(r, PADX, sy, 1192, sh);
-        for (int i = 0; i < 3; i++) {
-            int cxx = PADX + i * cwid, k = cells[i];
-            if (i) box(r, cxx, sy + 26, 2, sh - 52, P.line, 0);
-            const char *lbl = k == C_NOZ ? "Nozzle" : k == C_BED ? "Bed" : k == C_LAYER ? "Layer" : k == C_FIL ? "Filament" : k == C_SPEED ? "Speed" : "Door";
-            int nowv = k == C_NOZ ? (int)G.v.nozzle_now : (int)G.v.bed_now, tgt = k == C_NOZ ? (int)G.v.nozzle_target : (int)G.v.bed_target;
-            lv_color_t vc = P.text;
-            if (k == C_NOZ || k == C_BED) {
-                lv_obj_t *ic_ = holder(r, cxx + 44, sy + 28, 52, 52);
-                temp_icon(ic_, 0, 0, k == C_NOZ ? 0 : 1, nowv, tgt);
-                vc = temp_color(nowv, tgt);
-                int a = paddy_temp_arrow(nowv, tgt);
-                if (a) lab(r, a > 0 ? LV_SYMBOL_UP : LV_SYMBOL_DOWN, 30, vc, cxx + cwid - 70, sy + 50, 0, LV_TEXT_ALIGN_LEFT);
-            } else if (k == C_FIL) {
-                lv_color_t fc = P.dim;
-                for (int j = 0; j < G.st.tray_count; j++) if (G.st.trays[j].active && G.st.trays[j].color[0] == '#') fc = parse_color(G.st.trays[j].color);
-                lv_obj_t *d = dot(r, cxx + 52, sy + 36, 40, fc);
+    {   /* About what is being printed: the model's name, a short description, who made it, and the facts. Temperatures stay on Details. */
+        const paddy_pinfo_t *pi = pinfo_get();
+        bool own_title = pi->title[0] && strcasecmp(pi->title, G.st.job) != 0;
+        bool rich = own_title || pi->desc[0] || pi->designer[0];
+        const int ah = rich ? 152 : 76, ay = rich ? 444 : 444 + (152 - 76) / 2; /* with no story to tell, only the facts: a slim row, never an empty box */
+        card(r, PADX, ay, 1192, ah);
+        int y = ay + 10;
+        if (own_title) {
+            lab(r, pi->title, 32, P.text, PADX + 28, y, 760, LV_TEXT_ALIGN_LEFT);
+            if (pi->designer[0]) {
+                char by[64];
+                snprintf(by, sizeof by, "by %s", pi->designer);
+                lab(r, by, 24, P.dim, PADX + 28 + 800, y + 8, 340, LV_TEXT_ALIGN_RIGHT);
+            }
+            y += 44;
+        } else if (pi->designer[0]) {
+            char by[64];
+            snprintf(by, sizeof by, "by %s", pi->designer);
+            lab(r, by, 24, P.dim, PADX + 28, y + 4, 900, LV_TEXT_ALIGN_LEFT);
+            y += 36;
+        }
+        if (pi->desc[0]) {
+            char dd[300];
+            clamp_words(dd, sizeof dd, pi->desc, 24, 1136, 2);
+            lv_obj_t *dl = labw(r, dd, 24, P.dim, PADX + 28, y, 1136);
+            lv_label_set_long_mode(dl, LV_LABEL_LONG_MODE_WRAP);
+            lv_obj_set_height(dl, 58);
+            y += 62;
+        }
+        /* the facts: color swatches, then "Red PLA  ·  42 g  ·  Plate 1  ·  300 layers" */
+        char fx[160];
+        paddy_pinfo_facts(pi, fx, sizeof fx);
+        if (!fx[0]) { /* the file is not known: what the printer is using, and the layers */
+            for (int i = 0; i < G.st.tray_count && !fx[0]; i++)
+                if (G.st.trays[i].active && G.st.trays[i].type[0]) snprintf(fx, sizeof fx, "%s", G.st.trays[i].type);
+            if (G.st.layers > 0) { size_t k = strlen(fx); snprintf(fx + k, sizeof fx - k, "%s%d layers", k ? "  \xC2\xB7  " : "", G.st.layers); }
+        }
+        int fy = rich ? ay + ah - 38 : ay + (ah - 30) / 2, fxp = PADX + 28;
+        for (int i = 0; i < pi->nfil && i < PADDY_PINFO_FIL; i++) {
+            if (pi->fil[i].color[0] != '#') continue;
+            lv_obj_t *d = dot(r, fxp, fy + 4, 24, parse_color(pi->fil[i].color));
+            lv_obj_set_style_border_width(d, 2, 0);
+            lv_obj_set_style_border_color(d, P.line, 0);
+            fxp += 32;
+        }
+        if (fxp == PADX + 28) for (int i = 0; i < G.st.tray_count; i++) /* no file: the swatch of the spool in use */
+            if (G.st.trays[i].active && G.st.trays[i].color[0] == '#') {
+                lv_obj_t *d = dot(r, fxp, fy + 4, 24, parse_color(G.st.trays[i].color));
                 lv_obj_set_style_border_width(d, 2, 0);
                 lv_obj_set_style_border_color(d, P.line, 0);
-            } else if (k == C_LAYER) lab(r, LV_SYMBOL_LIST, 36, P.dim, cxx + 48, sy + 36, 0, LV_TEXT_ALIGN_LEFT);
-            else if (k == C_SPEED) lab(r, LV_SYMBOL_LOOP, 36, P.dim, cxx + 48, sy + 36, 0, LV_TEXT_ALIGN_LEFT);
-            else lab(r, LV_SYMBOL_HOME, 36, P.dim, cxx + 48, sy + 36, 0, LV_TEXT_ALIGN_LEFT);
-            lab(r, lbl, 22, P.dim, cxx + 116, sy + 14, cwid - 130, LV_TEXT_ALIGN_LEFT);
-            if (k == C_DOOR) { /* advice only: this printer has no door sensor */
-                lab(r, sf.level == PADDY_SAFE_OK ? "Safe" : "Keep closed", 40, sf.level == PADDY_SAFE_OK ? P.ok : P.err, cxx + 116, sy + 44, cwid - 130, LV_TEXT_ALIGN_LEFT);
-            } else {
-                int bk = k == C_NOZ ? B_TILE_N : k == C_BED ? B_TILE_B : B_CELL, ba = k == C_LAYER ? 2 : k == C_FIL ? 15 : k == C_SPEED ? 6 : 0;
-                int fs = (k == C_NOZ || k == C_BED) ? 48 : 36;
-                bound(lab(r, "-", fs, vc, cxx + 116, sy + (fs == 48 ? 38 : 48), cwid - (k == C_NOZ || k == C_BED ? 200 : 130), LV_TEXT_ALIGN_LEFT), bk, ba);
+                fxp += 32;
             }
-        }
+        if (fx[0]) lab(r, fx, 24, P.text, fxp + (fxp > PADX + 28 ? 8 : 0), fy, 1136 - (fxp - PADX), LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *tap = btn(r, PADX, ay, 1192, ah, NULL, 0, K_ICON, A_GO, S_DETAILS, 0); /* a tap on it opens the details, where the temperatures are */
+        lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
     }
     {   /* buttons: Pause, Stop, Details; Cancel while it heats; Print again, Clear plate, Details when it has ended */
         const int by = 608, bh = 84, gap = 24;
@@ -3804,6 +3845,11 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     derive_view();
     paddy_mode_t m = G.v.mode;
     paddy_cool_feed(&G.cool, m, G.st.bed_now, mono_ms());
+    if (G.cb.fetch && G.st.job[0] && strcmp(G.pinfo_job, G.st.job) && m != PADDY_MODE_IDLE) { /* the front page tells about the model: ask once per print */
+        snprintf(G.pinfo_job, sizeof G.pinfo_job, "%s", G.st.job);
+        FT.pinfo.loaded = false;
+        f_get(PADDY_API_PRINTINFO);
+    }
     if ((m == PADDY_MODE_PRINTING || m == PADDY_MODE_PAUSED) && G.cb.fetch && strcmp(G.objs_job, G.st.job)) {
         snprintf(G.objs_job, sizeof G.objs_job, "%s", G.st.job); /* ask once per print whether it has objects to skip */
         FT.obj.loaded = false;
