@@ -2,7 +2,7 @@
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
-	go vet ./... && go test ./... && python3 tools/parity.py && $(MAKE) -C tab5/tests test
+	go vet ./... && go test ./... && python3 tools/parity.py && node tools/names_check.js && $(MAKE) -C tab5/tests test
 demo: build
 	./paddy --demo
 icons:

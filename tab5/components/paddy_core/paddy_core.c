@@ -2002,6 +2002,67 @@ void paddy_title_text(const char *file, char *out, size_t n) {
     }
 }
 
+/* The name a person should see for a print: the 3MF's own title when it has one; else the file name without .gcode/.3mf and a plate suffix,
+ * underscores and dashes as spaces, and a lower-case name capitalized. The printer's own jobs get plain names. Same rule in web/app.js
+ * (printName); tab5/tests/names.txt holds the examples both are tested with. */
+void paddy_print_name(const char *raw, const char *title, char *out, size_t n) {
+    char b[160];
+    size_t k = 0;
+    if (n == 0) return;
+    if (!raw) raw = "";
+    snprintf(b, sizeof b, "%s", raw);
+    for (int again = 1; again;) { /* .gcode.3mf, .3mf, .gcode, in any case, any number of times */
+        again = 0;
+        size_t l = strlen(b);
+        static const char *ext[] = {".gcode", ".3mf"};
+        for (int i = 0; i < 2; i++) {
+            size_t e = strlen(ext[i]);
+            if (l >= e && !strcasecmp(b + l - e, ext[i])) { b[l - e] = 0; again = 1; break; }
+        }
+    }
+    for (char *c = b; *c; c++) if (*c == '_' || *c == '-') *c = ' ';
+    char w[160];
+    bool sp = true;
+    for (const char *c = b; *c; c++) { /* one space between words, none at the ends */
+        if (*c == ' ') { if (!sp && k + 1 < sizeof w) w[k++] = ' '; sp = true; }
+        else if (k + 1 < sizeof w) { w[k++] = *c; sp = false; }
+    }
+    while (k > 0 && w[k - 1] == ' ') k--;
+    w[k] = 0;
+    {   /* a plate suffix: "plate 1" at the end */
+        size_t l = strlen(w);
+        size_t d = l;
+        while (d > 0 && w[d - 1] >= '0' && w[d - 1] <= '9') d--;
+        if (d < l && d >= 6 && !strncasecmp(w + d - 6, "plate ", 6) && (d == 6 || w[d - 7] == ' ')) {
+            l = d - 6;
+            while (l > 0 && w[l - 1] == ' ') l--;
+            if (l > 0) w[l] = 0;
+        }
+    }
+    {   /* the printer's own jobs: calibration and leveling runs */
+        char lw[160];
+        size_t l = strlen(w);
+        for (size_t i = 0; i <= l; i++) lw[i] = (char)((w[i] >= 'A' && w[i] <= 'Z') ? w[i] + 32 : w[i]);
+        bool cal = false;
+        if (!strncmp(lw, "auto cali for user param", 24)) { snprintf(out, n, "Printer calibration"); return; }
+        char *save = lw, *tok;
+        char prev[40] = "";
+        for (tok = strtok_r(save, " ", &save); tok; tok = strtok_r(NULL, " ", &save)) {
+            if (!strcmp(tok, "cali") || !strcmp(tok, "calib") || !strcmp(tok, "calibration") || !strcmp(tok, "leveling") ||
+                !strcmp(tok, "levelling") || !strcmp(tok, "vibration") || (!strcmp(prev, "bed") && !strcmp(tok, "level")))
+                cal = true;
+            snprintf(prev, sizeof prev, "%s", tok);
+        }
+        if (cal) { snprintf(out, n, "Calibration"); return; }
+    }
+    if (title && title[0]) { snprintf(out, n, "%s", title); return; }
+    if (!w[0]) { snprintf(out, n, "Print"); return; }
+    bool lower = true;
+    for (const char *c = w; *c; c++) if (*c >= 'A' && *c <= 'Z') lower = false;
+    if (lower && w[0] >= 'a' && w[0] <= 'z') w[0] = (char)(w[0] - 32);
+    snprintf(out, n, "%s", w);
+}
+
 static void dur_text(char *out, size_t n, int seconds) {
     int m = (seconds + 30) / 60;
     if (m < 60) snprintf(out, n, "%d min", m);

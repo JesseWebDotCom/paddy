@@ -1186,6 +1186,13 @@ int main(int argc, char **argv) {
             EXPECT(HAS("Desk organizer") && HAS("by Sam Maker") && HAS("Three trays for pens") && HAS("Red PLA") && HAS("42 g") && HAS("Plate 1") && !HAS("300 layers"));
             overlap_rule("about row");
             layout_rule("front page with the about row", 10, 30);
+            feed(edit(PRINTING, "Benchy hull", "auto_cali_for_user_param"));
+            spin(20);
+            shot("moment-printing-calibration");
+            EXPECT(HAS("Printer calibration") && !HAS("auto_cali"));
+            feed(edit(PRINTING, "Benchy hull", "desk_organizer_plate_1"));
+            spin(20);
+            EXPECT(HAS("Desk organizer") && !HAS("_"));
             feed(edit(PRINTING, "Benchy hull", "NoPic"));
             spin(40);
             shot("moment-printing-nopic");

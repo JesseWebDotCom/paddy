@@ -51,6 +51,23 @@ function org(w='100%'){return `<svg width="${w}" height="${w==='100%'?'100%':w}"
 function spoolSvg(c,empty){return `<svg width="150" height="150" viewBox="0 0 150 150" style="display:block;margin:0 auto"><circle cx="75" cy="75" r="75" fill="#2a2c31"/>${empty?'<circle cx="75" cy="75" r="61" fill="none" stroke="var(--line)" stroke-width="4"/>':`<circle cx="75" cy="75" r="61" fill="${c}"/><circle cx="75" cy="75" r="43" fill="#000" fill-opacity=".25"/>`}<circle cx="75" cy="75" r="25" fill="#15171a"/><circle cx="75" cy="75" r="12" fill="var(--card)"/></svg>`}
 function printerArt(){return `<svg width="280" height="280" viewBox="0 0 300 300"><rect x="30" y="40" width="240" height="230" rx="18" fill="var(--card2)" stroke="var(--line)" stroke-width="4"/><rect x="50" y="62" width="200" height="170" rx="10" fill="#15171a"/><rect x="62" y="68" width="176" height="6" rx="3" fill="${S.light?'#cfe6ff':'#3b3e44'}"/><rect x="84" y="86" width="132" height="10" rx="3" fill="#43474e"/><rect x="132" y="96" width="36" height="26" rx="5" fill="#575b63"/><path d="M62 218h176l10 14H52z" fill="#8b9097"/><rect x="88" y="14" width="124" height="30" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="3"/>${AMS.map((a,i)=>`<circle cx="${112+i*28}" cy="29" r="8" fill="${a.c}" stroke="#7777" stroke-width="1.500"/>`).join('')}</svg>`}
 let shownPct=null;
+// printName begin
+function printName(raw,title){
+ let b=String(raw||'');
+ for(;;){const t=b.replace(/\.(gcode|3mf)$/i,'');if(t===b)break;b=t}
+ let w=b.replace(/[_-]/g,' ').replace(/\s+/g,' ').trim();
+ const pl=w.replace(/(^|\s)plate \d+$/i,'').trim();if(pl)w=pl;
+ const lw=w.toLowerCase();
+ if(lw.startsWith('auto cali for user param'))return 'Printer calibration';
+ const tk=lw.split(' ');
+ if(tk.some((t,i)=>['cali','calib','calibration','leveling','levelling','vibration'].includes(t)||(t==='level'&&tk[i-1]==='bed')))return 'Calibration';
+ if(title)return title;
+ if(!w)return 'Print';
+ if(w===lw)w=w[0].toUpperCase()+w.slice(1);
+ return w;
+}
+// printName end
+const jn=()=>printName(S.job,typeof PI!=='undefined'&&PI&&PI.job===S.job?PI.title:'');
 const plateImg=()=>S.job?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="" onerror="this.parentNode.classList.remove('haspic');this.remove()">`:'';
 function jobSub(){const a=AMS.find(x=>x.act&&x.t!=='Empty')||AMS.find(x=>x.t!=='Empty');return [S.plate?'Plate '+S.plate:'',a?a.t:'',S.model||''].filter(Boolean).join(', ')}
 function ring(np){const r=118,c=2*Math.PI*r,from=shownPct===null?S.pct:shownPct;const pic=np?'':plateImg();return `<div class="ring m-${S.mode}${pic?' haspic':''}"><svg viewBox="0 0 280 280"><circle cx="140" cy="140" r="${r}" fill="none" stroke="var(--card2)" stroke-width="26"/><circle class="arc" cx="140" cy="140" r="${r}" fill="none" stroke="currentColor" stroke-width="26" stroke-linecap="round" stroke-dasharray="${c}" style="stroke-dashoffset:${c*(1-from/100)}" data-off="${c*(1-S.pct/100)}" transform="rotate(-90 140 140)"/></svg>${pic}<b>${S.pct}%</b></div>`}
@@ -167,7 +184,7 @@ async function alAct(v,k){
   case 'mile':a.mile=!a.mile;break;
   case 'type':a.form=a.form||{};a.form.type=k;break;
   case 'go':{
-   if(a.next==='subscribe'){const p=await post('/api/people/subscribe',{id:a.person.id,pin:a.pin,always:!!a.always,milestones:!!a.mile});a.person=p;if(!p.methods.length){a.step='method';a.form={type:'ntfy',target:''}}else{S.sheet=null;toast("You'll get alerts about "+S.job+'.',true)}}
+   if(a.next==='subscribe'){const p=await post('/api/people/subscribe',{id:a.person.id,pin:a.pin,always:!!a.always,milestones:!!a.mile});a.person=p;if(!p.methods.length){a.step='method';a.form={type:'ntfy',target:''}}else{S.sheet=null;toast("You'll get alerts about "+jn()+'.',true)}}
    else if(a.next==='test'){await post('/api/people/test',{id:a.person.id,pin:a.pin});S.sheet=null;toast('Test sent. Check your phone.',true)}
    else if(a.next==='remove'){await post('/api/people/remove',{id:a.person.id,pin:a.pin});S.sheet=null;await loadPeople();toast('Removed '+a.person.name+'.',true)}
    else if(a.next==='addway'){a.step='method';a.form={type:'ntfy',target:''}}
@@ -265,16 +282,16 @@ function home(){
  const hp=S.hp||0,act0=AMS.find(t=>t.act),tint=act0&&act0.c&&act0.c[0]==='#'?act0.c:'#2a2d33';
  const dots=`<span class="hdots">${[0,1,2].map(i=>`<i class="${i===hp?'on':''}"></i>`).join('')}</span>`;
  const dro=(l,v)=>`<div class="dro"><span>${l}</span><b>${v}</b></div>`;
- const pbody=hp===1?camBox('sq'):hp===0?`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(S.job||'Print')}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
+ const pbody=hp===1?camBox('sq'):hp===0?`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(jn())}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
  const cam=`<button class="prev" data-act="go" data-v="${hp===1?'camera':'details'}">${pbody}${dots}</button>`;
  const pill=`<span class="spill ${paused?'pa':done?'ok':failed?'er':''}">${heat?'Preparing':paused?'Paused':done?'Done':failed?'Failed':'Printing'}</span>`;
  const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready at')}</div>`;
- const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(S.job)}</button>${mid}${pill}${fChip()}</div>`;
+ const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(jn())}</button>${mid}${pill}${fChip()}</div>`;
  const sf=safety();
  const sbar=sf?`<div class="sbar ${sf.k}">${ic(sf.k==='ok'?'check':'alert',40)}<b>${sf.h}</b><span>${sf.t}</span></div>`:'';
  const pi=pinfo()||{},fl=pi.filaments||[];
  const facts=[fl.map(f=>((f.name?f.name+' ':'')+(f.type||'')).trim()).filter(Boolean).join(', '),pi.grams?Math.round(pi.grams)+' g':'',pi.plate?'Plate '+pi.plate:''].filter(Boolean).join('  ·  ');
- const own=pi.title&&pi.title.toLowerCase()!==(S.job||'').toLowerCase(),rich=own||pi.description||pi.designer;
+ const own=pi.title&&pi.title.toLowerCase()!==jn().toLowerCase(),rich=own||pi.description||pi.designer;
  const sw=fl.filter(f=>f.color&&f.color[0]==='#').map(f=>`<i class="sw" style="background:${esc(f.color)}"></i>`).join('');
  const strip=!rich&&!facts?'':`<button class="about ${rich?'':'slim'}" data-act="go" data-v="details">${rich?`<div class="ab1">${own?`<b>${esc(pi.title)}</b>`:''}${pi.designer?`<span>by ${esc(pi.designer)}</span>`:''}</div>${pi.description?`<p class="abd">${esc(pi.description)}</p>`:''}`:''}<div class="abf">${sw}<span>${esc(facts)}</span></div></button>`;
  const acts=`<div class="acts a3">${done||failed?`<button class="btn pri f1" data-act="go" data-v="library">${ic('play',34)}Print again</button><button class="btn f1" data-act="done">Clear plate</button>`:`${heat?'':paused?`<button class="btn pri f1" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f1" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1 stp" data-act="stopask"><i class="sq"></i>${heat?'Cancel':'Stop'}</button>${!heat&&skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}`}<button class="btn f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`;
@@ -282,18 +299,18 @@ function home(){
  return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${strip?sbar+strip:sbarBig}${acts}</div>`}
 function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?`Slot ${S.sel+1} (${esc(a.t)}) has ${a.r}% left.`:'Check the spool.';
- const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${S.job} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;
+ const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${esc(jn())} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;
  const btns=low?`<button class="btn pri f1" data-act="dismiss">Continue</button><button class="btn f1" data-act="go" data-v="filaments">Filaments</button>`:`<button class="btn pri f1" data-act="resume">Resume print</button><button class="btn f1" data-act="ask" data-v="cancel">Cancel print</button>`;
  return `<div class="scr">${helpFab()}<div class="alert ${c}"><h1>${ic(low?'warn':'alert',64)}${low?'Filament is running low':'Print paused'}</h1>${low?`<p>${rem}</p>`:`<p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer needs attention.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}${S.door?'Close the door, then resume.':'The print is paused safely. Fix the problem, then resume.'}</p>${S.alerts.length?`<button class="btn sm out" style="align-self:flex-start" data-act="go" data-v="notices">${ic('warn',34)}${S.alerts.length} printer ${S.alerts.length>1?'notices':'notice'}</button>`:''}`}<div style="align-self:flex-start">${fChip()}</div>${gHow()}<span class="sp"></span>${jr}<div class="row" style="gap:28px;margin-top:6px">${btns}</div></div></div>`}
 const confetti=()=>Array.from({length:10},(_,i)=>{const a=i*36*Math.PI/180,c=['var(--acc)','var(--ok)','var(--warn)','var(--err)'][i%4];return `<i class="cf" style="--x:${Math.round(Math.cos(a)*118)}px;--y:${Math.round(Math.sin(a)*118)}px;background:${c}"></i>`}).join('');
-function doneScr(){return `<div class="scr" style="align-items:stretch">${helpFab()}<div style="display:flex;align-items:center;justify-content:center;gap:24px;height:96px;flex:none;color:var(--ok)"><span class="okpulse">${ic('check',84)}${confetti()}</span><div class="big2" style="color:var(--text)">Print complete</div></div><div style="flex:1;min-height:0;display:flex;justify-content:center"><div style="width:440px;height:100%;border-radius:28px;overflow:hidden">${org()}</div></div><div class="dim" style="text-align:center;font-size:38px">${S.job}</div><div class="dim" style="text-align:center;font-size:32px;min-height:40px">${esc(coolText())}</div>${gBar()}<div class="acts"><button class="btn pri f1" data-act="done">Done</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
+function doneScr(){return `<div class="scr" style="align-items:stretch">${helpFab()}<div style="display:flex;align-items:center;justify-content:center;gap:24px;height:96px;flex:none;color:var(--ok)"><span class="okpulse">${ic('check',84)}${confetti()}</span><div class="big2" style="color:var(--text)">Print complete</div></div><div style="flex:1;min-height:0;display:flex;justify-content:center"><div style="width:440px;height:100%;border-radius:28px;overflow:hidden">${org()}</div></div><div class="dim" style="text-align:center;font-size:38px">${esc(jn())}</div><div class="dim" style="text-align:center;font-size:32px;min-height:40px">${esc(coolText())}</div>${gBar()}<div class="acts"><button class="btn pri f1" data-act="done">Done</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
 function failScr(){
  const cool=coolText();
- return `<div class="scr" style="align-items:stretch">${helpFab()}<div class="failhd">${ic('alert',84)}<div class="big2">Print failed</div></div><div class="failbody"><div class="jn">${esc(S.job)}${S.pct?` <span class="dim">· stopped at ${S.pct}%</span>`:''}</div><p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer stopped this print.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}${esc(cool||'Check the plate and the nozzle before you print again.')}</p>${gHow()}${S.alerts.length?`<button class="btn sm out" data-act="go" data-v="notices">${ic('warn',34)}${S.alerts.length} printer ${S.alerts.length>1?'notices':'notice'}</button>`:''}</div>${gBar()}<div class="acts"><button class="btn pri f1" data-act="done">Dismiss</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
+ return `<div class="scr" style="align-items:stretch">${helpFab()}<div class="failhd">${ic('alert',84)}<div class="big2">Print failed</div></div><div class="failbody"><div class="jn">${esc(jn())}${S.pct?` <span class="dim">· stopped at ${S.pct}%</span>`:''}</div><p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer stopped this print.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}${esc(cool||'Check the plate and the nozzle before you print again.')}</p>${gHow()}${S.alerts.length?`<button class="btn sm out" data-act="go" data-v="notices">${ic('warn',34)}${S.alerts.length} printer ${S.alerts.length>1?'notices':'notice'}</button>`:''}</div>${gBar()}<div class="acts"><button class="btn pri f1" data-act="done">Dismiss</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
 function details(){
  const done=S.mode==='done',failed=S.mode==='failed',el=S.pct>0&&S.pct<100?Math.round(S.remain*S.pct/(100-S.pct)):0;
  const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;const tcell=(i,l,a)=>`<div class="dc">${tIc(i,40,a)}${sr(l)}<b>${deg(a[0])}</b></div>`;
- return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none">${org()}</div><div class="grow"><div class="jn" style="font-size:46px">${S.job}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(S.remain)+' remaining'}</span></div></div></div>
+ return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none">${org()}</div><div class="grow"><div class="jn" style="font-size:46px">${esc(jn())}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(S.remain)+' remaining'}</span></div></div></div>
  <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?tcell('chamber','Chamber',chA()):cell('spool','Filament',AMS.length?AMS.map(a=>a.t).join(' '):'-')}${tcell('nozzle','Nozzle',S.nozzle)}${tcell('heat','Bed',S.bed)}</div>
  <div class="row" style="gap:16px;flex-wrap:nowrap;margin-top:auto;flex:none"><button class="btn out f1" style="height:96px" data-act="go" data-v="camera">${ic('camera',40)}View camera</button>${S.mode==='printing'||S.mode==='paused'?`<button class="btn out f1" style="height:96px" data-act="go" data-v="objects">${ic('skip',40)}Skip objects</button>`:''}</div></div>`}
 function camHud(){
@@ -302,7 +319,7 @@ function camHud(){
 function camera(){
  const o=S.overlays,run=S.mode==='paused'||S.mode==='runout';
  return `<div class="cam" data-act="ovt">${camBox('full')}${o?`<div class="ov t"><div class="glass row" style="flex:1;height:96px;padding:0 12px;gap:20px"><button class="ibtn" style="background:transparent" data-act="back">${ic('left',44)}</button><div style="font-size:40px;font-weight:700">Live camera</div><span class="sp"></span><div class="stat" style="font-size:30px"><span class="dot"></span>${S.conn==='ok'?'Online':'Offline'}</div></div>${lampBtn()}${helpBtn()}</div>
- ${camHud()}<div class="ov b"><div class="glass row" style="flex:1;height:112px;padding:0 20px 0 36px;gap:24px"><div class="grow"><div style="font-size:34px;margin-bottom:12px">${busy()?S.job+' · '+S.pct+'%':'Idle'}</div><div class="pbar"><i style="width:${S.pct}%"></i></div></div>${busy()?`<button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="${run?'resume':'ask'}" data-v="pause">${ic(run?'play':'pause',44)}</button>`:''}<button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="camfs" aria-label="Full screen">${ic('expand',44)}</button><button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="ovt" aria-label="Hide the controls">${ic('eye',44)}</button></div></div>`:''}</div>`}
+ ${camHud()}<div class="ov b"><div class="glass row" style="flex:1;height:112px;padding:0 20px 0 36px;gap:24px"><div class="grow"><div style="font-size:34px;margin-bottom:12px">${busy()?esc(jn())+' · '+S.pct+'%':'Idle'}</div><div class="pbar"><i style="width:${S.pct}%"></i></div></div>${busy()?`<button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="${run?'resume':'ask'}" data-v="pause">${ic(run?'play':'pause',44)}</button>`:''}<button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="camfs" aria-label="Full screen">${ic('expand',44)}</button><button class="ibtn" style="background:rgba(255,255,255,.12)" data-act="ovt" aria-label="Hide the controls">${ic('eye',44)}</button></div></div>`:''}</div>`}
 function filaments(){
  if(!AMS.length&&!(EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)))return `<div class="scr">${sub('Filaments',onl())}<div class="nocam" style="position:static;flex:1;color:var(--dim)">No AMS found.<br>Filament shows here when the printer reports one.</div></div>`;
  const hum=(AMS.find(a=>a.h)||{}).h||0;
@@ -331,7 +348,7 @@ function saverScr(){
  const ap=S.clock24?'':(d.getHours()<12?'AM':'PM');
  let line;
  if(S.conn!=='ok')line='Printer offline';
- else if(busy())line=`${esc(S.job)} · ${S.pct}% · ${fmt(rem())} left`;
+ else if(busy())line=`${esc(jn())} · ${S.pct}% · ${fmt(rem())} left`;
  else if(S.mode==='done')line='Print complete';
  else if(S.mode==='failed')line='Print failed';
  else line='Ready';
@@ -518,7 +535,7 @@ function sheet(){
  {const x=startSheets(s);if(x!==null)return x}
  if(s==='photo'&&S.photo)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/snapshots/get?name=${encodeURIComponent(S.photo)}" alt=""></div>`;
  if(s==='alerts'&&S.al)return alertSheet();
- if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${S.job} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i></button></div></div></div>`;
+ if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${esc(jn())} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i></button></div></div></div>`;
  if(s==='confirm'){const c=S.confirm;return `<div class="ovl"><div class="sheet"><h3>${c.t}</h3><p>${c.b}</p><div class="row" style="gap:64px"><button class="btn" data-act="close">Not now</button><button class="btn ${c.d?'dng':'pri'}" data-act="okconf">${c.ok}</button></div></div></div>`}
  return ''}
 function startSheets(s){
@@ -544,7 +561,7 @@ function alertSheet(){
  const f=a.form||{type:'ntfy'};
  const urlBox=f.type==='webhook'?`<input class="fld" data-f="target" placeholder="https://..." value="${esc(f.target||'')}" autocapitalize="off" autocorrect="off" spellcheck="false">`:'';
  switch(a.step){
-  case 'ask':return wrap(`<h3>${ic('bell',44)} ${esc(S.job)} started</h3>`,`<p>Want alerts about this print? You will hear when it finishes or has a problem.</p>`,b('No thanks','no','')+b('Yes, alert me','pick','pri'));
+  case 'ask':return wrap(`<h3>${ic('bell',44)} ${esc(jn())} started</h3>`,`<p>Want alerts about this print? You will hear when it finishes or has a problem.</p>`,b('No thanks','no','')+b('Yes, alert me','pick','pri'));
   case 'pick':return wrap(`<h3>Who should get alerts?</h3>`,`<div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px">${S.people.map(p=>`<button class="btn" data-act="al" data-v="who" data-k="${p.id}">${esc(p.name)}</button>`).join('')}<button class="btn out" data-act="al" data-v="new">${ic('plus',34)}Someone new</button></div>`,b(a.intent==='print'?'No thanks':'Close',a.intent==='print'?'no':'cancel'));
   case 'pin':{const dots=Array.from({length:Math.max(4,(a.pin||'').length)},(_,i)=>`<i class="${i<(a.pin||'').length?'on':i===(a.pin||'').length?'cur':''}"></i>`).join('');
    const label={subscribe:'Alert me',test:'Send test',remove:'Remove',addway:'Continue'}[a.next]||'Continue';

@@ -810,6 +810,25 @@ static void test_features(void) {
     CHECK(!paddy_costs_parse("nope", 4, &c));
     CHECK(paddy_costs_parse("{\"pricePerKg\":-5}", 17, &c) && c.price_kg == 0);
 
+    /* names: the shared examples (tab5/tests/names.txt), the same file the web test reads */
+    {
+        FILE *nf = fopen("names.txt", "r");
+        if (!nf) nf = fopen("tab5/tests/names.txt", "r");
+        CHECK(nf != NULL);
+        char ln[400];
+        while (nf && fgets(ln, sizeof ln, nf)) {
+            if (ln[0] == '#' || ln[0] == '\n') continue;
+            ln[strcspn(ln, "\n")] = 0;
+            char *p1 = strchr(ln, '|'), *p2 = p1 ? strchr(p1 + 1, '|') : NULL;
+            if (!p2) continue;
+            *p1 = *p2 = 0;
+            char got[160];
+            paddy_print_name(ln, p1 + 1, got, sizeof got);
+            if (strcmp(got, p2 + 1)) printf("  name \"%s\" gave \"%s\", wanted \"%s\"\n", ln, got, p2 + 1);
+            CHECK(!strcmp(got, p2 + 1));
+        }
+        if (nf) fclose(nf);
+    }
     /* names */
     paddy_title_text("Benchy.gcode.3mf", t, sizeof t); CHECK(!strcmp(t, "Benchy"));
     paddy_title_text("a.3mf", t, sizeof t); CHECK(!strcmp(t, "a"));

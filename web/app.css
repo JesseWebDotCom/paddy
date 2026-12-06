@@ -524,7 +524,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 /* the front page, the reference look: a ring, the name, time and state, the print; a strip of temperatures; three buttons */
 .mid .ring{width:320px;height:320px}.mid .ring b{font-size:100px}
 .hcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.hcol .jn{font-size:54px;text-align:left;line-height:1.05;background:none;padding:0;display:block}
+.hcol .jn{font-size:54px;text-align:left;line-height:1.05;background:none;padding:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;word-break:break-word}
 .hcol .big{font-size:84px;font-weight:700;line-height:1.05}.hcol .rdy{font-size:24px;color:var(--dim)}
 .hcol .hstep{font-size:36px;margin:8px 0 14px}
 .spill{align-self:flex-start;background:var(--acc);color:#fff;font-size:30px;padding:10px 28px;border-radius:999px;margin-top:6px}

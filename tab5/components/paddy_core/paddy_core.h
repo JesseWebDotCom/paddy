@@ -572,6 +572,7 @@ void paddy_costs_step(paddy_costs_t *c, int field, int dir);
 void paddy_money_text(char *out, size_t n, const char *currency, double v);
 
 /* ---------- the file name shown to people ---------- */
+void paddy_print_name(const char *raw, const char *title, char *out, size_t n); /* the name to show for a print; see names.txt */
 void paddy_title_text(const char *file, char *out, size_t n); /* "Benchy.gcode.3mf" -> "Benchy" */
 
 /* ---------- GET /api/queue ---------- */

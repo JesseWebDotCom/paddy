@@ -326,3 +326,6 @@ The home screen follows the reference picture Jesse chose (saved in data-scratch
 - The picture card never shows the file name: with no picture it draws a quiet model-on-a-plate; the page dots are dim gray, the current one blue.
 - The buttons end at y 680. The bottom 28 px belong to the "Closes in N s" bar; the sim fails if anything reaches into it.
 - Ready: with nothing to fix, the printer drawing (bigger) and the words sit in the middle of the free space; the three buttons share one row at y 604.
+
+## Print names
+One rule (paddy_print_name in paddy_core.c, printName in web/app.js, examples in tab5/tests/names.txt, both tested): the 3MF title if there is one; else the file name without .gcode/.3mf and plate suffix, underscores and dashes as spaces, lower case capitalized. Printer jobs: auto_cali_for_user_param is Printer calibration; other calibration, leveling and vibration jobs are Calibration. Two lines at most, then dots.

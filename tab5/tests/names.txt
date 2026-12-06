@@ -1,0 +1,14 @@
+# raw job name | 3MF title | friendly name (one rule, in paddy_core.c and web/app.js; both tests read this file)
+auto_cali_for_user_param||Printer calibration
+auto_cali_for_user_param.gcode||Printer calibration
+bed_leveling_test.gcode||Calibration
+Flow_Calibration_Pass1.gcode.3mf||Calibration
+vibration_compensation||Calibration
+desk_organizer_plate_1.gcode.3mf||Desk organizer
+Desk-Organizer.3mf||Desk Organizer
+Benchy hull||Benchy hull
+xyz-cube_v2.gcode||Xyz cube v2
+two__spaces--and__dashes||Two spaces and dashes
+Cable_Clip.gcode.3mf|Cable clip set|Cable clip set
+||Print
+auto_cali_for_user_param|Whatever|Printer calibration

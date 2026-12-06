@@ -939,6 +939,13 @@ static bool skip_offered(void);
 static bool ext_shown(void);  /* the external spool has something loaded or is in use */ /* the file has at least two objects still printing */
 
 static const paddy_pinfo_t *pinfo_get(void); /* paddy_features.inc */
+/* The name to show for the print: the 3MF's own title, else the file name made readable (paddy_print_name). */
+static const char *jname(void) {
+    static char b[160];
+    const paddy_pinfo_t *pi = pinfo_get();
+    paddy_print_name(G.st.job, pi && pi->job[0] && !strcmp(pi->job, G.st.job) ? pi->title : NULL, b, sizeof b);
+    return b;
+}
 
 /* Cuts a text to whole words so it fits max_lines at this size and width, and says "..." after a word, never in the middle of one. */
 static void clamp_words(char *out, size_t n, const char *text, int px, int width, int max_lines) {
@@ -1090,7 +1097,7 @@ static void build_home(lv_obj_t *r) {
     ring_sized(r, ringx, ringy, RG, done ? P.ok : failed ? P.err : paused ? P.warn : P.acc);
     paddy_safety_info_t sf;
     paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
-    const char *nm = G.st.job[0] ? G.st.job : "Print";
+    const char *nm = G.st.job[0] ? jname() : "Print";
     lv_point_t sz;
     lv_text_get_size(&sz, nm, F(54), 0, 0, cw, LV_TEXT_FLAG_NONE);
     bool two = sz.y > 70;
@@ -1143,7 +1150,7 @@ static void build_home(lv_obj_t *r) {
         const paddy_pinfo_t *pq = pinfo_get();
         char fq[160];
         paddy_pinfo_facts(pq, fq, sizeof fq);
-        about_on = (pq->title[0] && strcasecmp(pq->title, G.st.job) != 0) || pq->desc[0] || pq->designer[0] || fq[0];
+        about_on = (pq->title[0] && strcasecmp(pq->title, jname()) != 0) || pq->desc[0] || pq->designer[0] || fq[0];
     }
     if (sf.level != PADDY_SAFE_NONE) {
         lv_color_t fg = sf.level == PADDY_SAFE_OK ? P.ok : sf.level == PADDY_SAFE_WARM ? P.warn : P.err;
@@ -1163,7 +1170,7 @@ static void build_home(lv_obj_t *r) {
     }
     {   /* About what is being printed: the model's name, a short description, who made it, and the facts. Temperatures stay on Details. */
         const paddy_pinfo_t *pi = pinfo_get();
-        bool own_title = pi->title[0] && strcasecmp(pi->title, G.st.job) != 0;
+        bool own_title = pi->title[0] && strcasecmp(pi->title, jname()) != 0;
         bool rich = own_title || pi->desc[0] || pi->designer[0];
         char fx[160];
         paddy_pinfo_facts(pi, fx, sizeof fx);
@@ -1291,7 +1298,7 @@ static void build_details(lv_obj_t *r) {
     lv_obj_t *c = card(r, PADX, 132, 1192, 166);
     lv_obj_t *th = box(c, 22, 18, 130, 130, hx(0x15171a), 20);
     printer_art(th, 12, 12, 106);
-    lab(c, G.st.job[0] ? G.st.job : "Print", 46, P.text, 178, 22, 960, LV_TEXT_ALIGN_LEFT);
+    lab(c, G.st.job[0] ? jname() : "Print", 46, P.text, 178, 22, 960, LV_TEXT_ALIGN_LEFT);
     const char *ptxt = done ? "Complete" : failed ? "Failed" : G.v.mode == PADDY_MODE_PAUSED ? "Paused" : busy() ? "Printing" : "Idle";
     lv_color_t pc = done ? P.ok : failed ? P.err : G.v.mode == PADDY_MODE_PAUSED ? P.warn : P.acc;
     lv_obj_t *pill = box(c, 178, 92, 170, 48, pc, LV_RADIUS_CIRCLE);
@@ -2022,7 +2029,7 @@ static void build_sheet(void) {
     char buf[240];
     if (G.sheet == SH_STOP) {
         t = "Stop this print?";
-        snprintf(buf, sizeof buf, "%s will stop at layer %d. This cannot be undone. Hold Stop to confirm.", G.st.job[0] ? G.st.job : "The print", G.st.layer);
+        snprintf(buf, sizeof buf, "%s will stop at layer %d. This cannot be undone. Hold Stop to confirm.", G.st.job[0] ? jname() : "The print", G.st.layer);
         b = buf;
     } else {
         t = CONF[G.conf].t;
@@ -2657,7 +2664,7 @@ static void saver_line_text(char *out, size_t n) {
     else if (busy()) {
         char d[24];
         fmt_min(d, sizeof d, rem_min());
-        snprintf(out, n, "%s  |  %d%%  |  %s left", G.st.job[0] ? G.st.job : "Print", G.st.percent, d);
+        snprintf(out, n, "%s  |  %d%%  |  %s left", G.st.job[0] ? jname() : "Print", G.st.percent, d);
     } else if (G.v.mode == PADDY_MODE_DONE) snprintf(out, n, "Print complete");
     else if (G.v.mode == PADDY_MODE_FAILED) snprintf(out, n, "Print failed");
     else snprintf(out, n, "Ready");
@@ -2973,7 +2980,7 @@ static void build_alert(void) {
     switch (a->step) {
     case PADDY_AL_ASK: {
         lv_obj_t *c = box(l, 160, 150, 960, 420, P.card, 32);
-        snprintf(t, sizeof t, LV_SYMBOL_BELL "  %s started", G.st.job[0] ? G.st.job : "A print");
+        snprintf(t, sizeof t, LV_SYMBOL_BELL "  %s started", G.st.job[0] ? jname() : "A print");
         lab(c, t, 50, P.text, 48, 36, 860, LV_TEXT_ALIGN_LEFT);
         labw(c, "Want alerts about this print? You will hear when it finishes or has a problem.", 34, P.dim, 48, 130, 860);
         btn(c, 48, 290, 420, 100, "No thanks", 34, K_NORM, A_AL, AL_NO, 0);
