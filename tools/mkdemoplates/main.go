@@ -4,6 +4,8 @@
 //
 //	go run ./tools/mkdemoplates            writes internal/demo/plates/*.png and scenes.json
 //	go run ./tools/mkdemoplates -out DIR   writes them somewhere else
+//	go run ./tools/mkdemoplates -thumbs DIR   turns the pictures in internal/demo/plates into what the Tab5 gets from
+//	                                       /api/library/thumb?fmt=jpg&w=256 (256 px wide, RGB565) for the host simulator
 //
 // Everything here is drawn from boxes, lathes and extruded profiles in mesh.go. No one else's model or picture is used.
 package main
@@ -56,8 +58,16 @@ type sceneInfo struct {
 }
 
 func main() {
-	out := flag.String("out", "internal/demo/plates", "folder for the pictures")
+	out := flag.String("out", "internal/demo/plates", "folder for the pictures (with -thumbs: where to read them)")
+	thumbs := flag.String("thumbs", "", "write the Tab5 simulator's picture files to this folder instead of drawing")
 	flag.Parse()
+	if *thumbs != "" {
+		if err := writeThumbs(*out, *thumbs); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

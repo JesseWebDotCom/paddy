@@ -18,7 +18,7 @@ all: $(BUILD)/sim
 	for f in $(OUT)/*.bmp; do sips -s format png $$f --out $${f%.bmp}.png >/dev/null && rm $$f; done
 	@echo PNGs are in $(OUT)
 
-$(BUILD)/sim: $(OBJS)
+$(BUILD)/sim: $(OBJS) thumbs/boat.thumb
 	$(CC) -o $@ $(OBJS) -lm
 
 $(BUILD)/lvgl/%.o: $(LVGL)/%.c
@@ -77,6 +77,12 @@ $(BUILD)/font_data.c: $(UI)/fonts/Montserrat-Medium.ttf
 .PHONY: poses
 poses:
 	cd ../.. && go run ./tools/mkposebin tab5/sim/poses
+
+# The plate pictures as the Tab5 gets them (the demo's drawn pictures, 256 px wide), for the picture card.
+.PHONY: thumbs
+thumbs: thumbs/boat.thumb
+thumbs/boat.thumb: $(wildcard ../../internal/demo/plates/*.png) ../../tools/mkdemoplates/thumbs.go
+	cd ../.. && go run ./tools/mkdemoplates -thumbs tab5/sim/thumbs
 
 clean:
 	rm -rf $(BUILD)

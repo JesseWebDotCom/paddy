@@ -229,26 +229,51 @@ static int last_fetch, last_post_what, n_fetch, n_post;
 static char last_post_body[800];
 static int n_costs_get;
 static void fetch(int what, void *u) { (void)u; if (what == PADDY_API_COSTS_GET) n_costs_get++; last_fetch = what; n_fetch++; printf("  fetch %d\n", what); }
-/* plate pictures: a red boat on a dark plate, delivered the way the net task would (after the call, not inside it) */
+/* plate pictures: the demo's own drawn plate pictures, shrunk to 256 px wide as the server sends them (GET /api/library/thumb with
+ * fmt=jpg&w=256), delivered the way the net task would (after the call, not inside it). `go run ./tools/mkdemoplates -thumbs
+ * tab5/sim/thumbs` (make -C tab5/sim thumbs) writes the files this reads. Which one: by the job's name, the boat by default. */
 static lv_image_dsc_t th_dsc[PADDY_THUMB_SLOTS];
 static uint16_t th_pix[PADDY_THUMB_SLOTS][256 * 256];
 static int th_pend[PADDY_THUMB_SLOTS], n_thumb_req;
+static char th_job[PADDY_THUMB_SLOTS][96];
+static int ci_has(const char *s, const char *w) { /* s contains w, ignoring case */
+    for (; *s; s++) {
+        const char *a = s, *b = w;
+        while (*a && *b && (*a | 32) == (*b | 32)) a++, b++;
+        if (!*b) return 1;
+    }
+    return 0;
+}
 static void thumb_make(int slot) {
-    for (int y = 0; y < 256; y++)
-        for (int x = 0; x < 256; x++) {
-            uint16_t c = 0x10a3; /* dark plate */
-            if (y > 150 && y < 175 && x > 40 && x < 216 - (y - 150)) c = 0xe0a2;                  /* hull */
-            if (y >= 175 && y < 200 && x > 40 + (y - 175) && x < 190 - (y - 175)) c = 0xc882;      /* lower hull */
-            if (y > 100 && y <= 150 && x > 100 && x < 150) c = 0xf0e4;                            /* cabin */
-            if (y > 60 && y <= 100 && x > 118 && x < 132) c = 0xffff;                              /* chimney */
-            th_pix[slot][y * 256 + x] = c;
-        }
+    const char *job = th_job[slot], *scene = "boat";
+    if (ci_has(job, "cube")) scene = "cube";
+    else if (ci_has(job, "vase")) scene = "vase";
+    else if (ci_has(job, "gear")) scene = "gear";
+    else if (ci_has(job, "clip")) scene = "clips";
+    else if (ci_has(job, "stand")) scene = "stand";
+    const char *dir = getenv("PADDY_THUMBS");
+    char path[256];
+    snprintf(path, sizeof path, "%s/%s.thumb", dir ? dir : "thumbs", scene);
+    FILE *f = fopen(path, "rb");
+    uint8_t hdr[8];
+    if (!f || fread(hdr, 1, 8, f) != 8 || memcmp(hdr, "PDYT", 4)) {
+        fprintf(stderr, "no plate picture %s: run make -C tab5/sim thumbs\n", path);
+        exit(1);
+    }
+    int w = hdr[4] | hdr[5] << 8, h = hdr[6] | hdr[7] << 8;
+    if (w < 1 || h < 1 || w > 256 || h > 256 || fread(th_pix[slot], 2, (size_t)w * h, f) != (size_t)w * h) {
+        fprintf(stderr, "bad plate picture %s\n", path);
+        exit(1);
+    }
+    fclose(f);
+    memset(&th_dsc[slot], 0, sizeof th_dsc[slot]);
     th_dsc[slot].header.magic = LV_IMAGE_HEADER_MAGIC;
     th_dsc[slot].header.cf = LV_COLOR_FORMAT_RGB565;
-    th_dsc[slot].header.w = th_dsc[slot].header.h = 256;
-    th_dsc[slot].header.stride = 512;
+    th_dsc[slot].header.w = w;
+    th_dsc[slot].header.h = h;
+    th_dsc[slot].header.stride = w * 2;
     th_dsc[slot].data = (const uint8_t *)th_pix[slot];
-    th_dsc[slot].data_size = sizeof th_pix[slot];
+    th_dsc[slot].data_size = (uint32_t)(w * h * 2);
 }
 /* Mascot poses: the server would send them (GET /api/mascot/<state>); the simulator reads the same bytes from files that
  * `go run ./tools/mkposebin tab5/sim/poses` writes (make -C tab5/sim poses). Answers are held until pose_on, so every other
@@ -309,7 +334,12 @@ static void post(int what, const char *b, void *u) {
         int sl = atoi(b);
         n_thumb_req++;
         printf("  thumb request %s\n", b);
-        if (sl >= 0 && sl < PADDY_THUMB_SLOTS && !strstr(b, "NoPic")) th_pend[sl] = 1; /* a file with no picture never gets one */
+        if (sl >= 0 && sl < PADDY_THUMB_SLOTS && !strstr(b, "NoPic")) { /* a file with no picture never gets one */
+            const char *nm = strchr(b, '\n');
+            nm = nm ? strchr(nm + 1, '\n') : NULL;
+            snprintf(th_job[sl], sizeof th_job[sl], "%s", nm ? nm + 1 : "");
+            th_pend[sl] = 1;
+        }
         return;
     }
     if (what == PADDY_NET_OTA_CHECK) n_ota_check++;
