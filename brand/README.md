@@ -12,7 +12,7 @@ These files are cleaned-alpha versions of the first drawing: the body is fully o
 
 ## Where it is used
 
-- README header, docs site logo and favicon (`docs/img/`, built by `tools/mkdocs.py`).
+- README header, docs site logo and favicon (`docs/img/`, built by `make docs`).
 - Web app: favicon, PWA and home-screen icons, sign-in screens, empty lists, the help welcome (`web/icons/`).
 - Tab5: start-up screen, offline screens, setup header, screen saver, print-complete screen (`tab5/components/paddy_ui/paddy_mascot.c`).
 
@@ -21,7 +21,7 @@ These files are cleaned-alpha versions of the first drawing: the body is fully o
 ```
 go run ./tools/mkicons --src brand/Paddy-Touchscreen-Mascot-1024.png
 python3 tools/mkmascot.py --src brand/Paddy-Touchscreen-Mascot-1024.png
-python3 tools/mkdocs.py
+make docs
 ```
 
 `tools/mkmascot.py` needs Pillow (`pip install pillow`). `go test ./brand` checks that the generated files exist and still match the source picture.

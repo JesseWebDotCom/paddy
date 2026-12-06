@@ -57,13 +57,23 @@ The Tab5 app is in `tab5/`: ESP-IDF 6.1.1, LVGL 9.6 and Espressif's board packag
 make test
 ```
 
-It runs, in order: `go vet`, `go test ./...`, `tools/parity.py`, `tools/genjobnames.py --check`, `tools/names_check.js`, the Tab5 unit tests in `tab5/tests` (built with address and undefined-behavior checks) and `tools/docs_check.py`. It must pass before a change is merged, and the CI workflow runs it on every push.
+It runs, in order: `go vet`, `go test ./...`, `tools/parity.py`, `tools/genjobnames.py --check`, `tools/names_check.js`, the Tab5 unit tests in `tab5/tests` (built with address and undefined-behavior checks), then the docs check (`scripts/docs-check.py`) and the docs site tests (`scripts/docs-site/test_docs_site.py`, `scripts/docs-site/test_docs_check.py`). It must pass before a change is merged, and the CI workflow runs it on every push.
 
 You'll know it worked when the command ends without an error. `bash tab5/tests/live.sh` goes further: it runs the Tab5 logic against a real server in demo mode.
 
-### The docs check
+### The docs {#docs}
 
-`tools/docs_check.py` reads `README.md`, `SECURITY.md`, `CONTRIBUTING.md` and `docs/*.html` and fails on an em dash, a banned word, a broken local link, an image with no alt text, a LAN address that isn't a documentation address, and any line that tells people to put the printer in LAN Only mode. If screenshots are still being made, run it with `DOCS_ALLOW_MISSING_IMG=1`. The pages are built from `tools/docs-src` by `python3 tools/mkdocs.py`, so edit the source files and rebuild.
+The docs are Markdown. People who use Paddy read `docs/user/*.md`; people who change it read `docs/dev/*.md`. `docs/STYLE.md` is the style guide: voice, page shape, screenshots, tags and how to add a page. Each page starts with a small front matter block (`group` and `order`) that places it in the left list of the site.
+
+1. Edit the Markdown. Never edit the built pages: the folder `docs-site/out` is made by the builder and is not committed.
+2. Run `make docs`. It builds the site with `scripts/docs-site/build.py` (Python 3, no packages), checks the pages with `scripts/docs-site/check-site.py`, and runs the hygiene check `scripts/docs-check.py`.
+3. Open `docs-site/out/index.html` in a browser and read your page once as a reader would.
+
+`scripts/docs-check.py` reads the Markdown, `README.md`, `SECURITY.md` and `CONTRIBUTING.md`, and the built site. It fails on an em dash, a banned word, a British spelling, a broken local link or heading, an image with no alt text, a LAN address that isn't a documentation address, any line that asks people to change the printer's LAN Only setting, and a user page that doesn't end with "Still need help?". `scripts/docs-site/test_docs_check.py` proves it by injecting each fault into a copy and expecting a failure.
+
+Screenshots come from the demo: `tools/screenshots.sh` rewrites every image in `docs/img` that shows a screen.
+
+The site is published by `.github/workflows/pages.yml`, which builds it on a push to `main` and deploys it with GitHub Pages (the repository's Pages source must be set to GitHub Actions). The old page addresses such as `server.html` are small redirect pages the builder writes.
 
 ## Keep the web app, the Tab5 and the server in step {#parity}
 

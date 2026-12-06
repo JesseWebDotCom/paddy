@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts the Paddy software on an M5Stack Tab5 from a computer, over USB. Most people can use the browser installer
-# instead (docs/tab5-install.html); use this when you prefer the command line.
+# instead (docs/user/tab5-install.md); use this when you prefer the command line.
 #
 #   bash tools/flash-tab5.sh                       newest release from GitHub
 #   bash tools/flash-tab5.sh --file paddy-tab5.bin a file you already have

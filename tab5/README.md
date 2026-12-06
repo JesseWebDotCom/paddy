@@ -2,13 +2,13 @@
 
 The Tab5 app puts Paddy on an M5Stack Tab5, a 5 inch touch computer, so it can sit on the wall next to your printer. It has no browser, so it runs its own app. It talks only to your Paddy server, never to the printer.
 
-The guide for people is [docs/tab5-guide.html](../docs/tab5-guide.html). This page is the signpost for the code.
+The guide for people is [docs/user/tab5-guide.md](../docs/user/tab5-guide.md). This page is the signpost for the code.
 
 ## Install it
 
 Pick one. The Tab5 needs to be in download mode (hold the power button until the green light blinks) for the first two.
 
-1. **Browser installer.** Open the Tab5 installer page of the docs site in Chrome or Edge and press **Install**. The page and its files are in [docs/tab5-install.html](../docs/tab5-install.html) and [docs/firmware](../docs/firmware).
+1. **Browser installer.** Open the Tab5 installer page of the docs site in Chrome or Edge and press **Install**. The page and its files are in [docs/user/tab5-install.md](../docs/user/tab5-install.md) and [docs/firmware](../docs/firmware).
 2. **Command line.** `bash tools/flash-tab5.sh` downloads the newest `paddy-tab5.bin` from the release, checks its checksum and writes it to a connected Tab5. It needs `esptool` (`pip install esptool`).
 3. **Build from source.** With ESP-IDF 6.1 installed for the ESP32-P4 (tested with v6.1.1):
 

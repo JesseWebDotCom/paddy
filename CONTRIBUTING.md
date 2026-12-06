@@ -20,8 +20,16 @@ You need Go. For the Tab5 tests you also need a C compiler and Node.
 make test
 ```
 
-That runs the Go tests, the web and Tab5 parity check, the Tab5 unit tests and the docs check. It must pass before any change is merged. To look at the Tab5 screens without a device, see the Develop page in `docs/`.
+That runs the Go tests, the web and Tab5 parity check, the Tab5 unit tests and the docs checks. It must pass before any change is merged. To look at the Tab5 screens without a device, see the Develop page in `docs/dev/develop.md`.
 
 ## Writing style
 
-Docs use plain words, short sentences and no em dashes. Say what happened, then what to do. See `docs/` for the tone.
+Docs use plain words, short sentences and no em dashes. Say what happened, then what to do. The rules are in `docs/STYLE.md`.
+
+The docs are Markdown. Edit a page in `docs/user` (for people who use Paddy) or `docs/dev` (for people who change it), then run:
+
+```
+make docs
+```
+
+That builds the site into `docs-site/out`, checks the links, pictures and wording, and tells you what to fix. Open `docs-site/out/index.html` to read your page. Never edit the built pages. To add a page, follow "Add a page" in `docs/STYLE.md`.

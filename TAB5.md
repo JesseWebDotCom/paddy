@@ -10,7 +10,7 @@ Only the Paddy server (found by mDNS as `_paddy._tcp`, or typed in): `GET /api/e
 `POST /api/cmd`, `GET /api/camera` (MJPEG), and `POST /api/login` once, with
 the PIN. Keep the returned token in flash and send it as
 `Authorization: Bearer <token>` with the header `X-Paddy: 1` on POSTs.
-See docs/security.html.
+See docs/user/security.md.
 
 ## Offline screens (required)
 
