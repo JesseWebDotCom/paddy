@@ -603,17 +603,17 @@ static void help_btn(lv_obj_t *p, int x, int y) {
 
 /* The printer's own state in a colored dot: Ready green, Busy orange, Paused amber, Failed or Offline red. */
 static void home_status(lv_obj_t *p, int x, int y) {
-    const char *w = "Busy";
+    /* the state as a colored dot only: the pill on the page already says Printing, Paused, Done or Failed. Only Offline gets a word, as there is no pill then. */
     lv_color_t c = P.heat;
-    if (!online_ok()) { w = "Offline"; c = P.err; }
+    if (!online_ok()) c = P.err;
     else switch (G.v.mode) {
-    case PADDY_MODE_IDLE: case PADDY_MODE_DONE: w = G.v.mode == PADDY_MODE_DONE ? "Done" : "Ready"; c = P.ok; break;
-    case PADDY_MODE_PAUSED: case PADDY_MODE_LOWFIL: case PADDY_MODE_RUNOUT: w = "Paused"; c = P.warn; break;
-    case PADDY_MODE_FAILED: w = "Failed"; c = P.err; break;
+    case PADDY_MODE_IDLE: case PADDY_MODE_DONE: c = P.ok; break;
+    case PADDY_MODE_PAUSED: case PADDY_MODE_LOWFIL: case PADDY_MODE_RUNOUT: c = P.warn; break;
+    case PADDY_MODE_FAILED: c = P.err; break;
     default: break;
     }
-    dot(p, x, y + 8, 18, c);
-    lab(p, w, 32, P.text, x + 32, y, 0, LV_TEXT_ALIGN_LEFT);
+    dot(p, x, y + 8, 20, c);
+    if (!online_ok()) lab(p, "Offline", 32, P.text, x + 32, y, 0, LV_TEXT_ALIGN_LEFT);
 }
 
 static lv_color_t parse_color(const char *s);
@@ -658,8 +658,8 @@ static void top_home(lv_obj_t *p) {
     /* Wi-Fi, a hairline, a dot and the connection; then the printer's name small */
     lab(p, LV_SYMBOL_WIFI, 30, online_ok() ? P.text : P.err, PADX, 38, 0, LV_TEXT_ALIGN_LEFT);
     box(p, PADX + 58, 38, 2, 32, P.line, 0);
-    home_status(p, PADX + 80, 36); /* the state: a dot and one word (Ready, Busy, Paused, Failed, Offline) */
-    if (G.st.name[0]) lab(p, G.st.name, 32, P.dim, PADX + 80 + 190, 36, 230, LV_TEXT_ALIGN_LEFT);
+    home_status(p, PADX + 80, 36); /* the state: a colored dot (and the word Offline when it is) */
+    if (G.st.name[0]) lab(p, G.st.name, 32, P.dim, PADX + 80 + (online_ok() ? 40 : 140), 36, 330, LV_TEXT_ALIGN_LEFT);
     if (G.view) view_tag(p, 470, 24 + 11, 140);
     if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
         lv_obj_t *dc = box(p, 470, 24, 140, 56, P.errbg, LV_RADIUS_CIRCLE);
