@@ -2,16 +2,17 @@
 CC ?= cc
 CFLAGS = -std=c99 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -I../components/paddy_core
 
-test: test_core guide_check qr_check
+test: test_core guide_check qr_check qr_stack
 	./test_core
 	./guide_check
 	./qr_check
+	./qr_stack
 
 test_core: test_core.c ../components/paddy_core/paddy_core.c ../components/paddy_core/paddy_core.h
 	$(CC) $(CFLAGS) -o $@ test_core.c ../components/paddy_core/paddy_core.c -lm
 
 clean:
-	rm -f live_check guide_check qr_check
+	rm -f live_check guide_check qr_check qr_stack
 	rm -f test_core
 	rm -rf test_core.dSYM
 
@@ -20,6 +21,9 @@ guide_check: guide_check.c guide_fixtures.h ../components/paddy_ui/paddy_guide.c
 	$(CC) $(CFLAGS) -I../components/paddy_ui -I. -o guide_check guide_check.c ../components/paddy_ui/paddy_guide.c
 
 # The Tab5's QR encoder against web/qr.js (qr_fixtures.h comes from tools/genqr.py).
+qr_stack: qr_stack.c ../components/paddy_ui/paddy_qr.c ../components/paddy_ui/paddy_qr.h
+	$(CC) -std=c99 -Wall -Wextra -O0 -I../components/paddy_ui -o qr_stack qr_stack.c ../components/paddy_ui/paddy_qr.c
+
 qr_check: qr_check.c qr_fixtures.h ../components/paddy_ui/paddy_qr.c ../components/paddy_ui/paddy_qr.h
 	$(CC) $(CFLAGS) -I../components/paddy_ui -I. -o qr_check qr_check.c ../components/paddy_ui/paddy_qr.c
 

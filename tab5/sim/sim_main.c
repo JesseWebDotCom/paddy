@@ -1348,6 +1348,29 @@ int main(int argc, char **argv) {
         tap_label("2"); tap_label("4"); tap_label("6"); tap_label("8");
         EXPECT(tap_label("Remove") && last_post_what == PADDY_API_PREMOVE);
 
+        printf("  --- tapping Models in the bottom bar, in every state (it crashed the unit once)\n");
+        {
+            const char *offl = strdup(edit(PRINTING, "\"online\":true", "\"online\":false,\"problem\":\"network\",\"lastSeen\":1699999500"));
+            const char *st[4] = {idle, PRINTING, offl, strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""))};
+            for (int i = 0; i < 4; i++)
+                for (int lib = 0; lib < 3; lib++) { /* no library list, an empty one, a full one with pictures arriving */
+                    paddy_ui_goto("home");
+                    feed(st[i]);
+                    on_http(PADDY_API_LIBRARY, 200, lib == 0 ? "" : lib == 1 ? "[]" : LIB);
+                    if (lib == 2) thumbs_deliver();
+                    spin(30);
+                    paddy_ui_goto("home");
+                    spin(10);
+                    EXPECT(tap_label("Models"));
+                    spin(30);
+                    if (i != 2) EXPECT(paddy_ui_screen() != 0); /* the printer-offline layer covers the bar by design */
+                    if (lib == 2) thumbs_deliver(); /* a picture lands while Models is open */
+                    on_http(PADDY_API_SITES, 200, "{\"sites\":[],\"custom\":false}");
+                    spin(30);
+                    EXPECT(tap_label("Devices"));
+                    spin(10);
+                }
+        }
         printf("  --- a view-only screen cannot start, queue, skip, delete or approve\n");
         paddy_ui_set_role(true);
         paddy_ui_goto("library");

@@ -1,5 +1,6 @@
 #include "paddy_qr.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #define MAXV 10
@@ -143,7 +144,19 @@ static int penalty(const grid_t *g) {
     return score;
 }
 
+/* The big arrays live in one heap block, not on the stack: the LVGL task has only 7 KB of stack and these need about 7 KB. */
+typedef struct { uint8_t fnbuf[PADDY_QR_MAX_SIZE * PADDY_QR_MAX_SIZE], bitbuf[2600], data[400], cw[400], blocks[5][80]; } qr_work_t;
+static int qr_encode(const char *text, uint8_t *modules, qr_work_t *W);
+
 int paddy_qr_encode(const char *text, uint8_t *modules) {
+    qr_work_t *w = malloc(sizeof *w);
+    if (!w) return 0;
+    int r = qr_encode(text, modules, w);
+    free(w);
+    return r;
+}
+
+static int qr_encode(const char *text, uint8_t *modules, qr_work_t *W) {
     size_t len = text ? strlen(text) : 0;
     if (len == 0) return 0;
     int ver = 1;
@@ -154,7 +167,7 @@ int paddy_qr_encode(const char *text, uint8_t *modules) {
     }
     if (ver > MAXV) return 0;
     int size = ver * 4 + 17;
-    uint8_t fnbuf[PADDY_QR_MAX_SIZE * PADDY_QR_MAX_SIZE];
+    uint8_t *fnbuf = W->fnbuf;
     memset(modules, 0, (size_t)size * size);
     memset(fnbuf, 0, (size_t)size * size);
     grid_t g = {size, modules, fnbuf};
@@ -201,7 +214,7 @@ int paddy_qr_encode(const char *text, uint8_t *modules) {
     }
 
     /* the data bits */
-    uint8_t bitbuf[2600], data[400], cw[400];
+    uint8_t *bitbuf = W->bitbuf, *data = W->data, *cw = W->cw;
     bits_t s = {bitbuf, 0};
     put(&s, 4, 4);
     put(&s, (unsigned)len, ver < 10 ? 8 : 16);
@@ -223,7 +236,7 @@ int paddy_qr_encode(const char *text, uint8_t *modules) {
     int num_short = nb - raw % nb, short_len = raw / nb;
     uint8_t divisor[32];
     rs_divisor(ecc_len, divisor);
-    uint8_t blocks[5][80];
+    uint8_t (*blocks)[80] = W->blocks;
     int blen[5], k = 0;
     for (int i = 0; i < nb; i++) {
         int dn = short_len - ecc_len + (i < num_short ? 0 : 1);
