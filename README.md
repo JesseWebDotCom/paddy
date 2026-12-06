@@ -1,6 +1,8 @@
 <p align="center"><img src="docs/img/mascot.png" width="140" alt="Paddy, a smiling touch screen with raised arms"></p>
 
-<h3 align="center">A touch screen and web app for Bambu Lab 3D printers.</h3>
+<h3 align="center">A touch screen for your Bambu Lab printer.</h3>
+
+<p align="center">Open source touch screen and web app for Bambu Lab printers. Runs on your own network. Nothing leaves home.</p>
 
 <p align="center"><a href="https://jessewebdotcom.github.io/paddy/">Documentation</a> · <a href="https://jessewebdotcom.github.io/paddy/server.html">Install</a> · <a href="https://github.com/JesseWebDotCom/paddy/releases">Releases</a></p>
 
