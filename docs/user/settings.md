@@ -11,7 +11,7 @@ Open the Menu with the gear in the top bar of the front page.
 ## Two kinds of setting
 
 - **Saved on the screen.** Theme, sounds, the screen saver and the other display choices belong to the one screen you set them on. Changing them on your phone does not change the Tab5. The web app keeps them in the browser, and the Tab5 keeps them in its own memory.
-- **Saved on the server.** Costs, the timelapse switch, the light timer, the time zone, the model sites and Wake when someone is near are the same on every screen. Change one anywhere and every screen follows.
+- **Saved on the server.** Costs, the timelapse switch, the light timer, the time zone, the model sites, Print tips and Wake when someone is near are the same on every screen. Change one anywhere and every screen follows.
 
 ## Display
 
@@ -64,6 +64,17 @@ Web: Menu, **Costs & timelapse**. Tab5: Menu, **Costs**. These are saved on the 
 | Time zone | Web (Costs & timelapse) and Tab5 (Sounds & units) | A zone name such as `America/New_York`. Default: automatic. | Sets the clock, "Ready at" and quiet hours on every screen. Automatic uses the zone the first signed-in browser reported, then the server's own zone. On the Tab5 you step through the zones and it shows "Set on the server". |
 
 If a number is out of range, the screen says "Those numbers are out of range." Enter a value inside the range above and save again. If a time zone is not known, it says "That time zone is not known." Pick one from the list.
+
+## Print tips {#print-tips}
+
+Web: Menu, **Print tips**. Tab5: Menu, **Print tips**. Both are saved on the server, so every screen follows. <span class="tag untested">Untested</span> The screens ran in tests and the simulator, and we have not seen them on a real Tab5.
+
+| Setting | Where | Choices and default | What it does |
+|---|---|---|---|
+| Show print tips | Web and Tab5 | On or off. Default: on. | Shows advice for the material you print: a card on the start sheet, a small chip on the print screen and a **Print tips** button under each spool. Off hides all of it. |
+| Start cards hidden | Web and Tab5 | A list of materials. Default: none. | On the start card, **Don't show again for this material** hides that card for that material. The chip and the Print tips buttons stay. **Show them again** clears the list. |
+
+The tips come from [the Materials guide](materials.md). A tip shows only for a material Paddy knows. An older server that does not keep the setting shows no tips.
 
 ## Printer videos {#videos}
 

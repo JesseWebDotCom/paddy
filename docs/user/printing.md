@@ -27,7 +27,7 @@ You'll know it worked when the file shows in the library with its picture and ti
 1. Tap the file. If it has several plates, pick one.
 2. For each color, pick the AMS slot that holds it. Paddy suggests a slot with the same material. A single-color print can use the **Spool holder**.
 3. Turn the options on or off: bed leveling, flow calibration, vibration compensation, layer inspection and a timelapse on the printer.
-4. Tap **Start print**. Paddy runs the [start check](library-and-timelapse.md#check). Read it, make sure the plate is clear, and confirm.
+4. Tap **Start print**. Paddy runs the [start check](library-and-timelapse.md#check). Read it, make sure the plate is clear, and confirm. Below the check, a card may give a [print tip](materials.md) for the material, such as "PLA: crack the door open". Tap **Got it**, or **Don't show again for this material**.
 
 Paddy sends the file to the printer if it isn't already there, and tells the printer to start. If something fails you get a plain message and nothing starts. You'll know it worked when the front page shows the print warming up. The cost under the time (filament and power) shows once you enter your prices in **Menu, Costs & timelapse**.
 

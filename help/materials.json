@@ -533,7 +533,7 @@
           "value": "crack",
           "text": "Take off the top lid, or open the door. Bambu lists TPU as a lid-off material."
         },
-        "chamber": "TPU softens easily, so keep the chamber cool.",
+        "chamber": "TPU softens with only a little heat, so keep the chamber cool.",
         "ventilation": {
           "needed": true,
           "text": "Print in a room with fresh air."

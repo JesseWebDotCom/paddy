@@ -19,6 +19,7 @@ Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) 
 - See the printer's own errors in plain words, with the code underneath.
 - Find something to print: scan a QR code for a model site, or send a link or file to Paddy.
 - Turn the light off by itself when the printer isn't printing (after 1, 5 or 15 minutes).
+- Get print tips for the material you print, such as the door cracked open for PLA or kept closed for ABS. A card shows when you start a print, a chip shows on the print screen, and a button sits under each spool. Turn them off in Settings. <span class="tag untested">Untested</span> Built and run in tests and the Tab5 simulator, not seen on a real Tab5. See [the Materials guide](materials.md) and [Settings](settings.md#print-tips).
 - Pick a time zone in Settings. If you don't, Paddy uses the first browser's zone, then the machine's.
 - Try everything with a pretend printer (`--demo`) and its scenarios before you connect a real one.
 

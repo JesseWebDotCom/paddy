@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Makes the Print tips tables from help/materials.json (see help/materials.schema.md).
 
-    python3 tools/genmaterials.py          write web/materials.js, tab5/components/paddy_core/paddy_materials.h
-                                           and tab5/tests/materials_all.txt
+    python3 tools/genmaterials.py          write web/materials.js, tab5/components/paddy_core/paddy_materials.h,
+                                           tab5/tests/materials_all.txt and docs/user/materials.md (the Materials guide)
     python3 tools/genmaterials.py --check  fail if they are out of date, or if the reference resolver in this
                                            file disagrees with the shared examples in tab5/tests/materials.txt
 
@@ -274,6 +274,117 @@ def make_all():
     return "\n".join(o) + "\n"
 
 
+# ---------- docs/user/materials.md ----------
+
+MODEL_NAME = {"P1S": "P1S", "P1P": "P1P", "A1": "A1", "A1M": "A1 mini", "X1C": "X1 Carbon", "X1E": "X1E", "H2D": "H2D"}
+LABEL = [("door_lid", "Door or lid"), ("chamber", "Chamber"), ("ventilation", "Fresh air"), ("plate", "Plate"), ("nozzle", "Nozzle"),
+         ("dry", "Drying"), ("ams", "AMS"), ("first_layer_cooling", "First layer"), ("cooldown", "Cooling down")]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
+def long_date(iso):
+    y, m, d = iso.split("-")
+    return "%d %s %s" % (int(d), MONTHS[int(m) - 1], y)
+
+
+def field_text(v):
+    """The one sentence a field says (door_lid, plate and the others are objects with a text; the rest are plain text)."""
+    if v is None:
+        return ""
+    return v["text"] if isinstance(v, dict) else v
+
+
+def page_title(url):
+    return url.split("://", 1)[-1]  # the page as the reader would find it: wiki.bambulab.com/en/filament/pla
+
+
+ACRONYMS = {"pla", "petg", "pet", "pa", "abs", "asa", "pc", "cf", "gf", "ams", "tpu", "pva", "bvoh"}
+
+
+def variant_name(vn):
+    """"pla-cf" -> PLA-CF, "tpu-for-ams" -> TPU for AMS, "silk" -> Silk."""
+    w = vn.split("-")
+    if all(x in ACRONYMS for x in w):
+        return "-".join(x.upper() for x in w)
+    out = [x.upper() if x in ACRONYMS else x for x in w]
+    out[0] = out[0] if out[0] in {x.upper() for x in ACRONYMS} else out[0].capitalize()
+    return " ".join(out)
+
+
+def make_doc():
+    d = DATA
+    o = ["---", "group: Use Paddy", "order: 105", "---", "# Materials guide", "",
+         "Which door, plate, nozzle and drying each filament likes, in plain words. "
+         "<span class=\"tag untested\">Untested</span> This page is a short version of Bambu Lab's own guidance, taken from their wiki on %s, "
+         "with a link under every material. Paddy is unofficial and is not endorsed by Bambu Lab. If a Bambu Lab page and this page differ, trust the Bambu Lab page. "
+         "We have not checked these tips against each printer." % long_date(d["fetched"]), "",
+         "Paddy shows the same advice on the screen as **Print tips**: a card when you start a print, a small chip on the print screen and a button under each spool on the Filaments page. "
+         "You can turn them off. See [Settings](settings.md#print-tips). The words below are the words on the screens.", "",
+         "![The Tab5 print screen with a Door: crack open chip at the right end of the model row, under the Hot inside bar](../img/tab5-print-tips.png)", "",
+         "*The tip chip on the print screen, drawn by the same code that runs on the Tab5. Tap it for the sheet below.*", "",
+         "![The PLA tips sheet on the Tab5: a headline, three short lines, then plate, nozzle, drying and AMS notes and a Close button](../img/tab5-print-tips-sheet.png)", "",
+         "*The details sheet for PLA on a P1S.*", "",
+         "## How to read this page", "",
+         "- Paddy picks the material from the filament type in the file (for example PLA, PETG-CF or TPU 95A), or from the spool in use. Carbon and glass fiber types (CF, GF) win over the base material, so PETG-CF follows the carbon fiber section.",
+         "- With more than one filament in a print, Paddy shows the tip for the most demanding one: a closed door first, then fresh air.",
+         "- A material with no section here shows no tip.",
+         "- The advice for your printer comes first. The last part of each section lists what changes by printer model.",
+         "- A line that depends on the bed says so. The door line for PLA changes with the bed temperature, and the chip on the print screen follows it.", ""]
+    for key in d["order"][::-1]:  # the order of the file is the test order; the page goes from the most common material down
+        pass
+    page = ["pla", "petg", "tpu", "abs", "asa", "pc", "pa", "cf-gf", "pva-support"]
+    assert sorted(page) == sorted(d["materials"]), "a material is missing from the page order"
+    for key in page:
+        m = d["materials"][key]
+        r = m["default"]
+        o += ["## " + m["name"], "", "**" + r["headline"] + ".**", ""]
+        for f, lab in LABEL:
+            t = field_text(r.get(f))
+            if t:
+                o.append("- **%s:** %s" % (lab, t))
+        o.append("")
+        if m.get("variants"):
+            o += ["### Types that differ", ""]
+            for vn, v in m["variants"].items():
+                words = " or ".join("`%s`" % w for w in v["match"])
+                parts = []
+                for f, lab in LABEL:
+                    if f in v and field_text(v[f]):
+                        parts.append("%s: %s" % (lab, field_text(v[f])))
+                if parts:
+                    o.append("- **%s** (names with %s): %s" % (variant_name(vn), words, " ".join(parts)))
+            o.append("")
+        groups = []
+        for mo in MODELS:
+            ov = m["models"].get(mo)
+            if not ov:
+                continue
+            texts = tuple((lab, field_text(ov[f])) for f, lab in LABEL if f in ov and field_text(ov[f]))
+            if not texts:
+                continue
+            for g in groups:
+                if g[1] == texts:
+                    g[0].append(mo)
+                    break
+            else:
+                groups.append(([mo], texts))
+        if groups:
+            o += ["### By printer", ""]
+            for names, texts in groups:
+                nm = [MODEL_NAME[x] for x in names]
+                who = nm[0] if len(nm) == 1 else ", ".join(nm[:-1]) + " and " + nm[-1]
+                o.append("- **%s:** %s" % (who, " ".join("%s: %s" % (lab, t) if lab != "Door or lid" else t for lab, t in texts)))
+            o.append("")
+        o += ["### Sources", ""]
+        for s in m["source"]:
+            cov = ", ".join(dict.fromkeys(dict(LABEL)[c].lower() for c in s["covers"] if c in dict(LABEL)))
+            o.append("- [%s](%s), read %s (%s)" % (page_title(s["url"]), s["url"], long_date(s["fetched"]), cov))
+        o.append("")
+    o += ["## Still need help?", "",
+          "If a tip looks wrong for your printer, check it against the Bambu Lab page linked under that material, then [open an issue](https://github.com/JesseWebDotCom/paddy/issues) and tell us the material, your printer model and the line you doubt.", ""]
+    return "\n".join(o)
+
+
 # ---------- main ----------
 
 def outputs():
@@ -282,6 +393,7 @@ def outputs():
         os.path.join(ROOT, "web", "materials.js"): make_js(),
         os.path.join(ROOT, "tab5", "components", "paddy_core", "paddy_materials.h"): c,
         os.path.join(ROOT, "tab5", "tests", "materials_all.txt"): make_all(),
+        os.path.join(ROOT, "docs", "user", "materials.md"): make_doc(),
     }
 
 

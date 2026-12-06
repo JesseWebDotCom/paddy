@@ -78,6 +78,10 @@ The 8-digit number every screen types once to sign in. The server makes it the f
 
 The slicer's own picture of the plate, with the model in its filament colors. The server keeps a small copy of each, and the front page shows it during a print. See [Library, queue and timelapse](library-and-timelapse.md#plate-pictures).
 
+## Print tips {#print-tips}
+
+Short advice for the material you are printing, such as "PLA: crack the door open". It shows on the start card, as a chip on the print screen and under each spool. It is a summary of Bambu Lab's own guidance, and you can turn it off in Settings. See [the Materials guide](materials.md) and [Settings](settings.md#print-tips).
+
 ## Printer serial number
 
 The number on the printer's sticker or in its device information. Paddy needs it to talk to the right printer. See [Connect your printer](connect-printer.md).
