@@ -9,22 +9,30 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/netguard"
 	"github.com/JesseWebDotCom/paddy/internal/webpush"
 )
 
-// Target is one place to send an alert.
-type Target struct{ Type, URL string }
+// Target is one place to send an alert. Own is set for the addresses the owner put on the command line (-ntfy, -webhook): those
+// are trusted and may be on this machine. Every other target was typed in by a person on a screen and may not be.
+type Target struct {
+	Type, URL string
+	Own       bool
+}
 
 type Notifier struct {
 	NtfyURL, WebhookURL string
 	Printer             string
-	OfflineAfter        time.Duration // how long offline before alerting
-	Client              *http.Client
+	OfflineAfter        time.Duration                // how long offline before alerting
+	Client              *http.Client                 // for the owner's own addresses
+	Guarded             *http.Client                 // for addresses people typed in: refuses this machine, link-local and multicast addresses
+	AllowLocal          bool                         // tests only: lets people's targets reach this machine
 	Extra               func(t events.Type) []Target // people's own alert methods, asked at send time
 	Push                *webpush.Sender              // sends "push" targets (a Target.URL is the subscription JSON); nil: push targets are skipped
 	OnPushGone          func(target string)          // called with the Target.URL when the push service says the phone is gone
@@ -35,7 +43,14 @@ type Notifier struct {
 
 func New(ntfy, webhook, printer string) *Notifier {
 	return &Notifier{NtfyURL: ntfy, WebhookURL: webhook, Printer: printer, OfflineAfter: 2 * time.Minute,
-		Client: &http.Client{Timeout: 8 * time.Second}}
+		Client: &http.Client{Timeout: 8 * time.Second}, Guarded: netguard.Client(netguard.Local, 8*time.Second)}
+}
+
+func (n *Notifier) clientFor(t Target) *http.Client {
+	if t.Own || n.AllowLocal {
+		return n.Client
+	}
+	return n.Guarded
 }
 
 // Enabled says whether anything will be sent.
@@ -97,10 +112,10 @@ func (n *Notifier) Handle(e events.Event) {
 func (n *Notifier) targets(typ events.Type) []Target {
 	var t []Target
 	if n.NtfyURL != "" {
-		t = append(t, Target{"ntfy", n.NtfyURL})
+		t = append(t, Target{"ntfy", n.NtfyURL, true})
 	}
 	if n.WebhookURL != "" {
-		t = append(t, Target{"webhook", n.WebhookURL})
+		t = append(t, Target{"webhook", n.WebhookURL, true})
 	}
 	if n.Extra != nil {
 		t = append(t, n.Extra(typ)...)
@@ -120,12 +135,12 @@ func (n *Notifier) send(e events.Event, targets []Target) {
 			req.Header.Set("Title", "Paddy: "+n.Printer)
 			req.Header.Set("Tags", m.tags)
 			req.Header.Set("Priority", m.priority)
-			n.do(req)
+			n.do(n.clientFor(t), req)
 		case "webhook":
 			b, _ := json.Marshal(map[string]any{"event": string(e.Type), "printer": n.Printer, "job": e.Job, "message": m.text, "time": e.At.UTC().Format(time.RFC3339)})
 			req, _ := http.NewRequest("POST", t.URL, bytes.NewReader(b))
 			req.Header.Set("Content-Type", "application/json")
-			n.do(req)
+			n.do(n.clientFor(t), req)
 		case "push":
 			if err := n.push(t.URL, m.text, time.Hour); err != nil {
 				log.Printf("Alert not sent: %v", err)
@@ -152,10 +167,10 @@ func (n *Notifier) push(target, text string, ttl time.Duration) error {
 	return err
 }
 
-func (n *Notifier) do(req *http.Request) {
-	resp, err := n.Client.Do(req)
+func (n *Notifier) do(c *http.Client, req *http.Request) {
+	resp, err := c.Do(req)
 	if err != nil {
-		log.Printf("Alert not sent: %v", err)
+		log.Printf("Alert not sent: %v", bare(err))
 		return
 	}
 	resp.Body.Close()
@@ -176,7 +191,8 @@ func (n *Notifier) Test(targets []Target) error {
 		case "push":
 			err := n.push(t.URL, "This is a test from Paddy. Alerts are working.", 5*time.Minute)
 			if err != nil && first == nil {
-				first = errors.New("Could not reach the phone: " + err.Error())
+				log.Printf("Test alert to a phone failed: %v", err)
+				first = errors.New("Could not reach the phone. Turn alerts off and on again on that phone.")
 			}
 			continue
 		case "ntfy":
@@ -188,16 +204,27 @@ func (n *Notifier) Test(targets []Target) error {
 			req, _ = http.NewRequest("POST", t.URL, bytes.NewReader(b))
 			req.Header.Set("Content-Type", "application/json")
 		}
-		resp, err := n.Client.Do(req)
+		resp, err := n.clientFor(t).Do(req)
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode >= 300 {
-				err = errors.New("the address answered " + resp.Status)
+				err = errors.New("not accepted")
 			}
 		}
 		if err != nil && first == nil {
-			first = errors.New("Could not reach " + t.Type + ": " + err.Error())
+			// A fixed sentence on purpose: the real reason ("dial tcp 10.0.0.7:22: refused") would let a screen map the network.
+			log.Printf("Test alert to a %s address failed: %v", t.Type, bare(err))
+			first = errors.New("Could not send to that address. Check that it is right and that the service is running.")
 		}
 	}
 	return first
+}
+
+// bare drops the address from an HTTP client error. A webhook address or ntfy topic is a secret; it must not reach the log.
+func bare(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
 }

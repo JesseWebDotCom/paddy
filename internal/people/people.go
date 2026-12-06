@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/netguard"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
 	"github.com/JesseWebDotCom/paddy/internal/webpush"
 )
@@ -54,7 +55,9 @@ type Store struct {
 	dir      string
 	NtfyBase string // where new ntfy topics go, for example https://ntfy.sh
 	PushKey  string // VAPID public key for browser push, empty when push is not set up
-	Now      func() time.Time
+	// AllowLocal lets an alert address point at this machine. Tests only: in the program it is always false.
+	AllowLocal bool
+	Now        func() time.Time
 
 	mu    sync.Mutex
 	list  []*Person
@@ -151,10 +154,13 @@ func (s *Store) check(id, pin string) (*Person, error) { // caller holds s.mu
 	return p, nil
 }
 
-func validTarget(t, typ string) error {
+func (s *Store) validTarget(t, typ string) error {
 	u, err := url.Parse(t)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return errors.New("Enter a web address that starts with http:// or https://")
+	}
+	if !s.AllowLocal && netguard.BlockedHost(u.Hostname(), netguard.Local) {
+		return errors.New("That address points at this server itself. Use the address of another device.")
 	}
 	return nil
 }
@@ -201,11 +207,11 @@ func (s *Store) addMethod(p *Person, typ, target string) (Method, error) {
 	case "ntfy":
 		if target == "" {
 			target = s.topic()
-		} else if err := validTarget(target, typ); err != nil {
+		} else if err := s.validTarget(target, typ); err != nil {
 			return Method{}, err
 		}
 	case "webhook":
-		if err := validTarget(target, typ); err != nil {
+		if err := s.validTarget(target, typ); err != nil {
 			return Method{}, err
 		}
 	case "push":

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -158,5 +159,47 @@ func TestPushWithoutSenderIsSkipped(t *testing.T) {
 	n.Handle(events.Event{Type: events.Done}) // must not panic
 	if err := n.Test([]Target{{Type: "push", URL: "{}"}}); err == nil {
 		t.Fatal("expected an error when push is not set up")
+	}
+}
+
+// A person's own alert address must not be a way to reach this machine or probe it: a webhook that points at the server itself is
+// refused when it is used, and the answer says nothing about why (no "dial tcp 127.0.0.1:..." text).
+func TestPersonTargetsCannotReachThisMachine(t *testing.T) {
+	hit := make(chan struct{}, 2)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit <- struct{}{} }))
+	defer srv.Close()
+	n := New("", "", "x")
+	for _, typ := range []string{"webhook", "ntfy"} {
+		err := n.Test([]Target{{Type: typ, URL: srv.URL + "/x"}})
+		if err == nil {
+			t.Fatalf("%s: a loopback target was reached", typ)
+		}
+		for _, leak := range []string{"dial", "tcp", "127.0.0.1", "connect", "refused"} {
+			if strings.Contains(err.Error(), leak) {
+				t.Errorf("%s: the error %q leaks %q", typ, err, leak)
+			}
+		}
+	}
+	select {
+	case <-hit:
+		t.Fatal("the server was called")
+	default:
+	}
+	// The owner's own flag URLs are trusted and may be local (they are set on the command line).
+	n = New(srv.URL, "", "x")
+	if err := n.Test(n.targets(events.Done)); err != nil {
+		t.Fatalf("owner address: %v", err)
+	}
+}
+
+// What the owner types as an address stays out of the error: a wrong host must not be mapped by reading the message.
+func TestTestErrorsAreFixedSentences(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(404) }))
+	defer srv.Close()
+	n := New("", "", "x")
+	n.AllowLocal = true
+	err := n.Test([]Target{{Type: "webhook", URL: srv.URL + "/missing"}})
+	if err == nil || strings.Contains(err.Error(), "404") || strings.Contains(err.Error(), srv.URL) {
+		t.Fatalf("error = %v", err)
 	}
 }

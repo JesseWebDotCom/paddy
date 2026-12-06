@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -254,5 +255,16 @@ func TestSubscriptionValidation(t *testing.T) {
 	}
 	if err := ValidEndpoint("http://127.0.0.1:9/x"); err != nil {
 		t.Errorf("loopback http should be allowed: %v", err)
+	}
+}
+
+// A push service is on the open internet. The sender must not be steerable at the home network or the link-local range
+// through a subscription address. Loopback stays allowed because Validate only lets plain http through for loopback (tests).
+func TestPushSenderRefusesHomeNetworkAddresses(t *testing.T) {
+	for ip, want := range map[string]bool{"10.0.0.1": true, "192.168.1.1": true, "169.254.169.254": true, "172.16.0.9": true,
+		"127.0.0.1": false, "8.8.8.8": false, "2606:4700::1111": false} {
+		if got := pushBlocked(net.ParseIP(ip)); got != want {
+			t.Errorf("pushBlocked(%s) = %v, want %v", ip, got, want)
+		}
 	}
 }

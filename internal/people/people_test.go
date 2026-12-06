@@ -178,3 +178,22 @@ func TestPushMethodAddRemoveAndPersist(t *testing.T) {
 		t.Fatal("RemovePush was not saved")
 	}
 }
+
+// A person's alert address may not point at the server itself or at the link-local range (where cloud services keep secrets),
+// but ordinary home addresses stay allowed: a self-hosted ntfy or Home Assistant lives there.
+func TestAlertAddressesCannotPointAtThisMachine(t *testing.T) {
+	s, _ := Open(t.TempDir(), "https://ntfy.example.com")
+	for _, u := range []string{"http://127.0.0.1:8090/api/cmd", "http://localhost/x", "http://[::1]/x", "http://169.254.169.254/latest/meta-data",
+		"http://0.0.0.0:80/x", "https://LOCALHOST./x"} {
+		for _, typ := range []string{"webhook", "ntfy"} {
+			if _, _, err := s.Create("Sage", "1234", typ, u); err == nil {
+				t.Errorf("%s %s was accepted", typ, u)
+			}
+		}
+	}
+	for _, u := range []string{"http://192.168.1.20:8123/api/webhook/x", "http://10.0.0.5/x", "https://hooks.example.com/x", "http://homeassistant.local:8123/x"} {
+		if _, _, err := s.Create("Pat"+u[len(u)-3:], "1234", "webhook", u); err != nil {
+			t.Errorf("%s was refused: %v", u, err)
+		}
+	}
+}

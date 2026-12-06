@@ -241,9 +241,11 @@ func TestTestAlertReachesThePersonsMethod(t *testing.T) {
 	}))
 	defer hook.Close()
 	ps, _ := people.Open(t.TempDir(), "")
+	ps.AllowLocal = true // the test hook is on this machine
 	p, _, _ := ps.Create("Sage", "1234", "webhook", hook.URL)
 	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
 	s.People, s.Alerts = ps, notify.New("", "", "Garage printer")
+	s.Alerts.AllowLocal = true
 	post := func(body string) int {
 		w := httptest.NewRecorder()
 		s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/api/people/test", strings.NewReader(body)))

@@ -35,6 +35,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/fetch"
+	"github.com/JesseWebDotCom/paddy/internal/netguard"
 )
 
 // MaxPayload is the largest message a push service must accept (RFC 8291).
@@ -187,10 +190,13 @@ func Open(dir string) (*Sender, error) {
 	return newSender(priv), nil
 }
 
+// pushBlocked refuses every address that is not on the open internet, except loopback (Validate allows plain http only there).
+func pushBlocked(ip net.IP) bool { return !ip.IsLoopback() && !fetch.Public(ip) }
+
 func newSender(priv *ecdsa.PrivateKey) *Sender {
 	return &Sender{
 		Subject: "https://github.com/JesseWebDotCom/paddy",
-		Client:  &http.Client{Timeout: 10 * time.Second},
+		Client:  netguard.Client(pushBlocked, 10*time.Second),
 		Now:     time.Now,
 		priv:    priv,
 	}
