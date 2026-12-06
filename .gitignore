@@ -3,3 +3,6 @@
 *.test
 .DS_Store
 .env
+
+# Working mock-ups that are not part of the project
+/data-scratch-mockups/
