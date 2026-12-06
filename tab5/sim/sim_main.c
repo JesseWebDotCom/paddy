@@ -408,6 +408,16 @@ static char *edit(const char *base, const char *from, const char *to) {
     if (!p) { printf("no %s\n", from); exit(1); }
     size_t a = (size_t)(p - base);
     snprintf(o, 4096, "%.*s%s%s", (int)a, base, to, p + strlen(from));
+    if (strstr(to, "\"percent\":100")) { /* a finished print says 100: the old percent further on would win, so make it 100 too */
+        char *q = strstr(o + a + strlen(to), "\"percent\":");
+        if (q) {
+            char tmp[4096];
+            const char *after = q + 10;
+            while (*after >= '0' && *after <= '9') after++;
+            snprintf(tmp, sizeof tmp, "%.*s100%s", (int)(q + 10 - o), o, after);
+            snprintf(o, 4096, "%s", tmp);
+        }
+    }
     if ((strstr(to, "\"phase\":\"done\"") || strstr(to, "\"phase\":\"failed\"")) && !strstr(o, "endedAt")) {
         /* a result the server just saw end: fresh news */
         char *q = strchr(o, '{');

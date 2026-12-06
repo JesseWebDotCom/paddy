@@ -1104,7 +1104,9 @@ static void ring_sized(lv_obj_t *p, int x, int y, int d, lv_color_t c) { /* a th
     lv_arc_set_value(arc, G.st.percent);
     bound(arc, B_ARC, 0);
     G.bind[G.nbind - 1].num = G.st.percent;
-    bound(lab(p, "0%", 76, P.text, x, y + (d - 90) / 2, d, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
+    /* "100%" is wider than the hole in the ring at the usual size: a finished print shows it smaller so it stays inside */
+    int fs = G.st.percent >= 100 ? 44 : 76, fh = G.st.percent >= 100 ? 54 : 90;
+    bound(lab(p, "0%", fs, P.text, x, y + (d - fh) / 2, d, LV_TEXT_ALIGN_CENTER), B_PCT, 0);
 }
 
 void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot) {
