@@ -1,0 +1,60 @@
+# filament type | printer model | material key | headline | bed C | door advice | chip text
+# Read by the C host test (test_core.c), the Go test (help/materials_test.go) and tools/tips_check.js for the web app.
+# Several filaments are written with ; between them (the most demanding wins). No key and no headline means nothing is shown.
+# The last three columns are optional. A bed of 0 means the printer has not said what the bed target is.
+# The rule is in tools/genmaterials.py. tab5/tests/materials_all.txt (made by that tool) adds every material, variant and model.
+PLA|P1S|pla|PLA: door open or top lid off
+PLA Basic|P1S|pla|PLA: door open or top lid off
+PLA Silk|P1S|pla|PLA: door open or top lid off
+PLA Silk|A1|pla|PLA: no door or lid needed
+PLA+|X1C|pla|PLA: door open or top lid off
+PLA Aero|X1C|pla|PLA: door open or top lid off
+Matte PLA|P1S|pla|PLA: door open or top lid off
+pla|H2D|pla|PLA: H2D vents itself
+PLA||pla|PLA: crack the door open
+PLA|X2D|pla|PLA: crack the door open
+PLA-CF|P1S|cf-gf|PLA-CF: hard nozzle, door cracked
+PETG|P1S|petg|PETG: door shut, hot room open
+PET-G|P1S|petg|PETG: door shut, hot room open
+PETG HF|A1M|petg|PETG: avoid drafts
+PETG-CF|P1S|cf-gf|PETG-CF: hard nozzle, dry it
+PA6-GF|P1S|cf-gf|CF/GF: hard nozzle, door closed
+PAHT-CF|X1C|cf-gf|CF/GF: hard nozzle, door closed
+PA-CF|P1P|cf-gf|CF/GF: needs an enclosed printer
+ASA-CF|A1|cf-gf|CF/GF: needs an enclosed printer
+ABS|P1S|abs|ABS: keep the door closed
+ABS||abs|ABS: keep the door closed
+ASA|H2D|asa|ASA: keep the door closed
+PC|P1S|pc|PC: door closed, glue stick on
+Polycarbonate|X1C|pc|PC: door closed, glue stick on
+Nylon|P1S|pa|PA: door closed, dry it first
+TPU 95A|P1S|tpu|TPU: lid off, keep default speed
+TPU for AMS|A1|tpu|TPU for AMS: lid off
+PVA|P1S|pva-support|PVA: lid off, keep it bone dry
+BVOH|H2D|pva-support|PVA: lid off, keep it bone dry
+Support for PLA|P1S|pva-support|PLA support: little drying
+Support for PA/PET|X1C|pva-support|PA/PET support: door closed
+PLA;ABS|P1S|abs|ABS: keep the door closed
+PETG;PLA|P1S|petg|PETG: door shut, hot room open
+PLA;PLA-CF|P1S|cf-gf|PLA-CF: hard nozzle, door cracked
+TPU;PLA|P1P|tpu|TPU: lid off, keep default speed
+PLA;PETG|P1P|petg|PETG: avoid drafts
+PLA;;PETG|P1S|petg|PETG: door shut, hot room open
+|P1S||
+Generic|P1S||
+PEEK|P1S||
+Unknown;Generic|P1S||
+PL|P1S||
+# bed temperature: the door advice changes where the material's bed_over_c says
+PLA|P1S|pla|PLA: door open or top lid off|60|crack|Door: crack open
+PLA|P1S|pla|PLA: door open or top lid off|45|shut_ok|Door can stay shut
+PLA|P1S|pla|PLA: door open or top lid off|35|shut_ok|Door can stay shut
+PLA|P1S|pla|PLA: door open or top lid off|0|crack|Door: crack open
+PLA|P1S|pla|PLA: door open or top lid off|-1|crack|Door: crack open
+PETG|P1S|petg|PETG: door shut, hot room open|0|closed|Keep door closed, ventilate
+PETG|P1S|petg|PETG: door shut, hot room open|70|closed|Keep door closed, ventilate
+PETG|P1S|petg|PETG: door shut, hot room open|80|crack|Door: crack open
+ABS|P1S|abs|ABS: keep the door closed|100|closed|Keep door closed, ventilate
+PLA|A1|pla|PLA: no door or lid needed|60|off|Print in fresh air
+PLA|P1P|pla|PLA: no door or lid needed|0|off|Print in fresh air
+TPU|P1S|tpu|TPU: lid off, keep default speed|0|crack|Door: crack open

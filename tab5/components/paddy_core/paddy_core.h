@@ -567,6 +567,30 @@ enum {
  * one (a screen to remove). false for a number that is not one of the above. */
 bool paddy_api_route(int what, const char *arg, const char **method, char *path, size_t path_n);
 
+/* ---------- Print tips: material-aware advice (help/materials.json, made into paddy_materials.h by tools/genmaterials.py) ---------- */
+/* The rule is the same as help/materials.go and web/tips.js; tab5/tests/materials.txt and materials_all.txt test all three. */
+enum { PADDY_TIP_DOOR_UNSPEC, PADDY_TIP_DOOR_OPEN, PADDY_TIP_DOOR_CRACK, PADDY_TIP_DOOR_CLOSED, PADDY_TIP_DOOR_OFF, PADDY_TIP_DOOR_SHUT_OK };
+typedef struct {
+    int mat;                 /* index into the table, -1 for none */
+    const char *key, *name;  /* "pla", "PLA" */
+    const char *headline;    /* "PLA: crack the door open" */
+    const char *details[3];  /* 2 or 3 short lines, "" for none */
+    const char *plate, *nozzle, *dry, *ams; /* one sentence each, "" when Bambu Lab's pages do not say */
+    int door;                /* PADDY_TIP_DOOR_*, before the bed temperature is taken into account */
+    int bed_over;            /* the door advice depends on the bed: see paddy_tip_door_at. 0 when it does not */
+    bool vent;               /* print with fresh air */
+} paddy_tip_t;
+/* The advice for one filament type string ("PLA", "PETG-CF", "TPU 95A") on a printer model key (P1S, A1M, ...; anything else gets the default). false for no match. */
+bool paddy_tip_resolve(const char *type, const char *model, paddy_tip_t *out);
+/* The most demanding of several types (closed door first, then fresh air, then the table order). false when none is known. */
+bool paddy_tip_pick(const char *const *types, int n, const char *model, paddy_tip_t *out);
+/* The door advice for a bed target in C (0 or less: not known). Over bed_over a closed door opens a crack; at or under it crack and open become SHUT_OK. */
+int paddy_tip_door_at(const paddy_tip_t *t, double bed_c);
+/* The text of the tip chip on the printing screen: "Door: crack open", "Keep door closed, ventilate". Never empty. */
+void paddy_tip_chip_text(const paddy_tip_t *t, double bed_c, char *out, size_t n);
+/* The sheet text, one thing per line: the detail lines, then plate, nozzle, drying and AMS notes, the ones that exist. Returns the number of lines. */
+int paddy_tip_lines(const paddy_tip_t *t, const char **out, int max);
+
 /* ---------- GET /api/server ---------- */
 typedef struct { bool loaded; char version[24]; int uptime; char url[64]; bool https; int devices; } paddy_server_t;
 bool paddy_server_parse(const char *json, size_t len, paddy_server_t *out);

@@ -2874,6 +2874,135 @@ void paddy_html_text(const char *in, char *out, size_t n) {
     out[o] = 0;
 }
 
+/* ---------- Print tips ---------- */
+#include "paddy_materials.h" /* made from help/materials.json by tools/genmaterials.py */
+
+#define TIP_TOK_MAX 12
+static int tip_tokens(const char *s, char tok[][16]) {
+    int n = 0;
+    while (*s && n < TIP_TOK_MAX) {
+        while (*s && !((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9'))) s++;
+        if (!*s) break;
+        int k = 0;
+        while ((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9')) {
+            if (k < 15) tok[n][k++] = (char)((*s >= 'A' && *s <= 'Z') ? *s + 32 : *s);
+            s++;
+        }
+        tok[n++][k] = 0;
+    }
+    return n;
+}
+
+/* a match word (its parts separated by spaces) hits when the parts are consecutive tokens */
+static bool tip_hit(const char *word, char tok[][16], int nt) {
+    for (int i = 0; i < nt; i++) {
+        const char *w = word;
+        int k = i;
+        bool ok = true;
+        while (*w) {
+            const char *e = w;
+            while (*e && *e != ' ') e++;
+            size_t l = (size_t)(e - w);
+            if (k >= nt || strlen(tok[k]) != l || strncmp(tok[k], w, l)) { ok = false; break; }
+            k++;
+            w = *e ? e + 1 : e;
+        }
+        if (ok && *word) return true;
+    }
+    return false;
+}
+
+static bool tip_any(const char *const *words, char tok[][16], int nt) {
+    for (; *words; words++)
+        if (tip_hit(*words, tok, nt)) return true;
+    return false;
+}
+
+static void tip_fill(int mat, int variant, const char *model, paddy_tip_t *o) {
+    int mi = 7;
+    if (model) {
+        const char *m = TIP_MODELS;
+        for (int i = 0; i < 7; i++) {
+            const char *e = strchr(m, ' ');
+            size_t l = e ? (size_t)(e - m) : strlen(m);
+            if (strlen(model) == l && !strncmp(model, m, l)) { mi = i; break; }
+            m = e ? e + 1 : m + l;
+        }
+    }
+    const tip_rec_t *r = &TIP_REC[TIP_IDX[TIP_MAT[mat].idx + variant * 8 + mi]];
+    memset(o, 0, sizeof *o);
+    o->mat = mat;
+    o->key = TIP_MAT[mat].key;
+    o->name = TIP_MAT[mat].name;
+    o->headline = TIP_TXT + r->head;
+    for (int i = 0; i < 3; i++) o->details[i] = TIP_TXT + r->det[i];
+    o->plate = TIP_TXT + r->plate;
+    o->nozzle = TIP_TXT + r->nozzle;
+    o->dry = TIP_TXT + r->dry;
+    o->ams = TIP_TXT + r->ams;
+    o->door = r->door;
+    o->bed_over = r->bed_over;
+    o->vent = r->vent != 0;
+}
+
+bool paddy_tip_resolve(const char *type, const char *model, paddy_tip_t *out) {
+    char tok[TIP_TOK_MAX][16];
+    int nt = tip_tokens(type ? type : "", tok);
+    for (size_t i = 0; i < sizeof TIP_MAT / sizeof TIP_MAT[0]; i++) {
+        if (!tip_any(TIP_MAT[i].match, tok, nt)) continue;
+        int variant = 0;
+        for (int v = 0; v < TIP_MAT[i].nvar; v++)
+            if (tip_any(TIP_MAT[i].vmatch[v], tok, nt)) { variant = v + 1; break; }
+        tip_fill((int)i, variant, model, out);
+        return true;
+    }
+    return false;
+}
+
+static int tip_rank(const paddy_tip_t *t) { /* lower is more demanding */
+    int d = t->door == PADDY_TIP_DOOR_CLOSED ? 2 : (t->door == PADDY_TIP_DOOR_CRACK || t->door == PADDY_TIP_DOOR_OPEN) ? 1 : 0;
+    return (2 - d) * 1000 + (t->vent ? 0 : 1) * 100 + t->mat;
+}
+
+bool paddy_tip_pick(const char *const *types, int n, const char *model, paddy_tip_t *out) {
+    bool found = false;
+    paddy_tip_t best, t;
+    memset(&best, 0, sizeof best);
+    for (int i = 0; i < n; i++) {
+        if (!types[i] || !paddy_tip_resolve(types[i], model, &t)) continue;
+        if (!found || tip_rank(&t) < tip_rank(&best)) { best = t; found = true; }
+    }
+    if (found) *out = best;
+    return found;
+}
+
+int paddy_tip_door_at(const paddy_tip_t *t, double bed_c) {
+    int v = t->door;
+    if (t->bed_over == 0 || !(bed_c > 0)) return v;
+    if (bed_c > t->bed_over) return v == PADDY_TIP_DOOR_CLOSED ? PADDY_TIP_DOOR_CRACK : v;
+    return (v == PADDY_TIP_DOOR_CRACK || v == PADDY_TIP_DOOR_OPEN) ? PADDY_TIP_DOOR_SHUT_OK : v;
+}
+
+void paddy_tip_chip_text(const paddy_tip_t *t, double bed_c, char *out, size_t n) {
+    switch (paddy_tip_door_at(t, bed_c)) {
+    case PADDY_TIP_DOOR_CRACK: snprintf(out, n, "Door: crack open"); break;
+    case PADDY_TIP_DOOR_OPEN: snprintf(out, n, "Door: open"); break;
+    case PADDY_TIP_DOOR_CLOSED: snprintf(out, n, "%s", t->vent ? "Keep door closed, ventilate" : "Keep door closed"); break;
+    case PADDY_TIP_DOOR_SHUT_OK: snprintf(out, n, "Door can stay shut"); break;
+    default:
+        if (t->vent) snprintf(out, n, "Print in fresh air");
+        else snprintf(out, n, "%s tips", t->name);
+    }
+}
+
+int paddy_tip_lines(const paddy_tip_t *t, const char **out, int max) {
+    const char *all[7] = {t->details[0], t->details[1], t->details[2], t->plate, t->nozzle, t->dry, t->ams};
+    int n = 0;
+    for (int i = 0; i < 7 && n < max; i++)
+        if (all[i][0]) out[n++] = all[i];
+    return n;
+}
+
 bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out) {
     static paddy_pinfo_t p;
     memset(&p, 0, sizeof p);

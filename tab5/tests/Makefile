@@ -2,18 +2,19 @@
 CC ?= cc
 CFLAGS = -std=c99 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -I../components/paddy_core
 
-test: test_core test_motion guide_check qr_check qr_stack
+test: test_core test_motion guide_check qr_check qr_stack tips_check
 	./test_core
 	./test_motion
 	./guide_check
 	./qr_check
 	./qr_stack
+	./tips_check
 
 test_core: test_core.c ../components/paddy_core/paddy_core.c ../components/paddy_core/paddy_core.h
 	$(CC) $(CFLAGS) -o $@ test_core.c ../components/paddy_core/paddy_core.c -lm
 
 clean:
-	rm -f live_check guide_check qr_check qr_stack
+	rm -f live_check guide_check qr_check qr_stack tips_check
 	rm -f test_core test_motion
 	rm -rf test_core.dSYM
 
@@ -31,6 +32,10 @@ qr_stack: qr_stack.c ../components/paddy_ui/paddy_qr.c ../components/paddy_ui/pa
 
 qr_check: qr_check.c qr_fixtures.h ../components/paddy_ui/paddy_qr.c ../components/paddy_ui/paddy_qr.h
 	$(CC) $(CFLAGS) -I../components/paddy_ui -I. -o qr_check qr_check.c ../components/paddy_ui/paddy_qr.c
+
+# Print tips: the C resolver against tab5/tests/materials.txt and materials_all.txt (tools/genmaterials.py makes the tables and the second file).
+tips_check: tips_check.c ../components/paddy_core/paddy_core.c ../components/paddy_core/paddy_core.h ../components/paddy_core/paddy_materials.h
+	$(CC) $(CFLAGS) -o $@ tips_check.c ../components/paddy_core/paddy_core.c -lm
 
 # Needs a real Paddy server: `bash live.sh` starts one in demo mode and runs this.
 live_check: live_check.c ../components/paddy_core/paddy_core.c ../components/paddy_core/paddy_core.h
