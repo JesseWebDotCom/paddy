@@ -293,6 +293,16 @@
       "note": "The Tab5 sends a 640x360 JPEG of its own display about every 2 s, only while a browser has /tab5.html open (the server's want answer). tools/tab5-screenshot.sh saves one to a file. A tap-through from the browser is not built."
     },
     {
+      "id": "tab5-boot",
+      "title": "Tab5 boot report: why it restarted, history",
+      "routes": [
+        "/api/tab5/boot",
+        "/api/tab5/boots"
+      ],
+      "tab5": "built",
+      "note": "On every boot the Tab5 posts its version, reset reason, OTA slot and state, free memory, the last run's uptime and what the update was doing when it restarted. The server logs one line and keeps the last 50 (tab5-boots.json beside the firmware folder). The Tab5 keeps the last 5 reasons and shows them on Printer & server, Tab5 software. No web page."
+    },
+    {
       "id": "queue-schedule",
       "title": "Schedule a queued print for a time",
       "routes": [

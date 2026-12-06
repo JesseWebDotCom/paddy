@@ -116,6 +116,7 @@ void app_main(void) {
         nvs_flash_erase();
         nvs_flash_init();
     }
+    boot_early();
     cfg_load(&cfg);
     camera_prepare(); /* before the display: it needs internal DMA memory */
 

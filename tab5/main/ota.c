@@ -173,6 +173,7 @@ void ota_install(void) {
         return;
     }
     ota_report(PADDY_OTA_LOADING, 0, "Downloading...");
+    boot_stage(1);
     int status = -1;
     int64_t len = 0;
     esp_http_client_handle_t c = NULL;
@@ -255,21 +256,26 @@ void ota_install(void) {
         err = "The download is damaged. Nothing was installed.";
     }
     if (began) {
+        boot_stage(2);
         esp_err_t e = ok ? esp_ota_end(oh) : esp_ota_abort(oh);
         if (ok && e != ESP_OK) { ok = false; err = "The update failed its own check. Nothing installed."; }
     }
     if (!ok) {
+        boot_stage(0);
         ESP_LOGW(TAG, "update failed: %s (got %ld of %ld)", err, total, m.size);
         ota_report(PADDY_OTA_FAILED, 0, err);
         return;
     }
+    boot_stage(3);
     if (esp_ota_set_boot_partition(slot) != ESP_OK) {
+        boot_stage(0);
         ota_report(PADDY_OTA_FAILED, 0, "The update could not be selected. Try again.");
         return;
     }
     ESP_LOGI(TAG, "installed %s into %s, restarting", m.version, slot->label);
     ota_report(PADDY_OTA_RESTART, 100, "Installed. Restarting...");
     vTaskDelay(pdMS_TO_TICKS(2500));
+    boot_stage(4);
     esp_restart();
 }
 
@@ -319,7 +325,8 @@ void ota_boot(void) {
 #ifdef CONFIG_PADDY_OTA_TEST_CRASH
     xTaskCreate(crash_task, "ota_crash", 3072, NULL, 3, NULL);
 #endif
-    char msg[80];
-    snprintf(msg, sizeof msg, "This Tab5 runs %s.", running_version());
+    char msg[96], hist[60];
+    boot_history_text(hist, sizeof hist);
+    snprintf(msg, sizeof msg, "This Tab5 runs %s.%s%s", running_version(), hist[0] ? " Last restarts: " : "", hist);
     ota_report(PADDY_OTA_IDLE, 0, msg);
 }

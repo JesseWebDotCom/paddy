@@ -1,0 +1,178 @@
+/* Boot report: why did the Tab5 restart? Nobody watches the serial port, so each boot records its own reason.
+ *
+ *  - boot_early() runs first thing in app_main: reads the reset reason, keeps the last 5 in NVS (namespace "boot") and a boot
+ *    counter, and works out whether the restart was one this firmware asked for (an update) or a surprise.
+ *  - A small RTC_NOINIT block survives a software reset or a crash (not a power cut): the last run's uptime and the "stage" the
+ *    update was in. A boot after a crash in the middle of a download says "reset=panic stage=download".
+ *  - boot_tick() (called from the mirror task, no extra stack) updates the uptime and, once the server is reachable, POSTs the
+ *    report to /api/tab5/boot. The server logs one line and keeps a history at /api/tab5/boots.
+ *  - boot_history_text() gives "Last restarts: Update, Power on" for Printer & server > Tab5 software. */
+#include <stdio.h>
+#include <string.h>
+
+#include "esp_app_desc.h"
+#include "esp_attr.h"
+#include "esp_heap_caps.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "nvs.h"
+#include "paddy_app.h"
+
+static const char *TAG = "boot";
+
+#define MAGIC 0x50414431u
+#define KEEP 5
+
+static RTC_NOINIT_ATTR struct { uint32_t magic, uptime_s, stage; } s_rtc;
+
+typedef struct {
+    uint32_t n;                     /* boots counted since the first flash */
+    uint8_t why[KEEP], up_min[KEEP]; /* newest first: label index, minutes the run before it lasted (capped at 255) */
+} hist_t;
+
+enum { L_POWER, L_UPDATE, L_RESTART, L_CRASH, L_WATCHDOG, L_LOWPOWER, L_OTHER, L_NONE };
+static const char *const LABEL[] = {"Power on", "Update", "Restart", "Crash", "Watchdog", "Low power", "Other"};
+
+static hist_t s_h;
+static int s_reset, s_prev_up, s_prev_stage;
+static bool s_expected, s_sent;
+static int s_tries;
+
+static const char *reset_name(int r) {
+    switch (r) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_EXT: return "external reset";
+    case ESP_RST_SW: return "software restart";
+    case ESP_RST_PANIC: return "panic";
+    case ESP_RST_INT_WDT: return "interrupt watchdog";
+    case ESP_RST_TASK_WDT: return "task watchdog";
+    case ESP_RST_WDT: return "other watchdog";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_BROWNOUT: return "brownout";
+    case ESP_RST_USB: return "USB";
+    case ESP_RST_JTAG: return "JTAG";
+    case ESP_RST_EFUSE: return "efuse";
+    case ESP_RST_PWR_GLITCH: return "power glitch";
+    case ESP_RST_CPU_LOCKUP: return "cpu lockup";
+    default: return "unknown";
+    }
+}
+
+static const char *stage_name(int s) {
+    switch (s) {
+    case 1: return "download";
+    case 2: return "verify";
+    case 3: return "select";
+    case 4: return "restart";
+    default: return "none";
+    }
+}
+
+static int label_for(int r, bool expected) {
+    switch (r) {
+    case ESP_RST_POWERON: case ESP_RST_EXT: return L_POWER;
+    case ESP_RST_SW: return expected ? L_UPDATE : L_RESTART;
+    case ESP_RST_PANIC: case ESP_RST_CPU_LOCKUP: return L_CRASH;
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return L_WATCHDOG;
+    case ESP_RST_BROWNOUT: case ESP_RST_PWR_GLITCH: return L_LOWPOWER;
+    default: return L_OTHER;
+    }
+}
+
+void boot_stage(int stage) { s_rtc.magic = MAGIC; s_rtc.stage = (uint32_t)stage; }
+
+void boot_early(void) {
+    s_reset = (int)esp_reset_reason();
+    bool rtc_ok = s_rtc.magic == MAGIC && s_reset != ESP_RST_POWERON;
+    s_prev_up = rtc_ok ? (int)s_rtc.uptime_s : -1;
+    s_prev_stage = rtc_ok ? (int)s_rtc.stage : 0;
+    s_expected = rtc_ok && s_reset == ESP_RST_SW && s_prev_stage == 4;
+    s_rtc.magic = MAGIC;
+    s_rtc.uptime_s = 0;
+    s_rtc.stage = 0;
+
+    nvs_handle_t h;
+    size_t len = sizeof s_h;
+    memset(&s_h, 0, sizeof s_h);
+    if (nvs_open("boot", NVS_READWRITE, &h) == ESP_OK) {
+        if (nvs_get_blob(h, "log", &s_h, &len) != ESP_OK || len != sizeof s_h) memset(&s_h, 0, sizeof s_h);
+        memmove(s_h.why + 1, s_h.why, KEEP - 1);
+        memmove(s_h.up_min + 1, s_h.up_min, KEEP - 1);
+        s_h.why[0] = (uint8_t)label_for(s_reset, s_expected);
+        s_h.up_min[0] = (uint8_t)(s_prev_up < 0 ? 0 : (s_prev_up / 60 > 255 ? 255 : s_prev_up / 60));
+        s_h.n++;
+        nvs_set_blob(h, "log", &s_h, sizeof s_h);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+    ESP_LOGW(TAG, "boot %u: reset=%s expected=%d stage=%s previous run %d s", (unsigned)s_h.n, reset_name(s_reset), s_expected,
+             stage_name(s_prev_stage), s_prev_up);
+}
+
+void boot_history_text(char *out, size_t n) {
+    size_t o = 0;
+    out[0] = 0;
+    for (int i = 0; i < KEEP && i < (int)s_h.n && s_h.why[i] < L_NONE; i++) {
+        int w = snprintf(out + o, n - o, "%s%s", i ? ", " : "", LABEL[s_h.why[i]]);
+        if (w < 0 || (size_t)w >= n - o) break;
+        o += (size_t)w;
+    }
+}
+
+static esp_http_client_handle_t open_post(void) {
+    paddy_addr_t a;
+    char token[80], url[260], auth[100];
+    if (!net_snapshot(&a, token, sizeof token)) return NULL;
+    paddy_addr_url(&a, "/api/tab5/boot", url, sizeof url);
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 5000, .buffer_size = 512, .buffer_size_tx = 1024,
+                                    .method = HTTP_METHOD_POST, .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return NULL;
+    if (token[0]) {
+        snprintf(auth, sizeof auth, "Bearer %s", token);
+        esp_http_client_set_header(c, "Authorization", auth);
+    }
+    esp_http_client_set_header(c, "X-Paddy", "1");
+    esp_http_client_set_header(c, "Content-Type", "application/json");
+    return c;
+}
+
+static void post_report(void) {
+    esp_http_client_handle_t c = open_post();
+    if (!c) return;
+    const esp_partition_t *run = esp_ota_get_running_partition();
+    const esp_partition_t *bad = esp_ota_get_last_invalid_partition();
+    esp_ota_img_states_t st = ESP_OTA_IMG_UNDEFINED;
+    if (run) esp_ota_get_state_partition(run, &st);
+    const char *sn = st == ESP_OTA_IMG_NEW ? "new" : st == ESP_OTA_IMG_PENDING_VERIFY ? "pending verify" : st == ESP_OTA_IMG_VALID ? "valid"
+                   : st == ESP_OTA_IMG_INVALID ? "invalid" : st == ESP_OTA_IMG_ABORTED ? "aborted" : "undefined";
+    char inv[40] = "";
+    esp_app_desc_t d;
+    if (bad && esp_ota_get_partition_description(bad, &d) == ESP_OK) snprintf(inv, sizeof inv, "%s", d.version);
+    char body[560];
+    int n = snprintf(body, sizeof body,
+                     "{\"version\":\"%s\",\"reset\":\"%s\",\"reset_code\":%d,\"expected\":%s,\"stage\":\"%s\",\"slot\":\"%s\","
+                     "\"ota_state\":\"%s\",\"rolled_back_from\":\"%s\",\"free_internal\":%u,\"free_psram\":%u,"
+                     "\"prev_uptime_s\":%d,\"boots\":%u,\"uptime_s\":%d}",
+                     esp_app_get_description()->version, reset_name(s_reset), s_reset, s_expected ? "true" : "false",
+                     stage_name(s_prev_stage), run ? run->label : "?", sn, inv,
+                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                     s_prev_up, (unsigned)s_h.n, (int)(esp_timer_get_time() / 1000000));
+    if (n > 0 && n < (int)sizeof body) {
+        esp_http_client_set_post_field(c, body, n);
+        if (esp_http_client_perform(c) == ESP_OK && esp_http_client_get_status_code(c) == 204) s_sent = true;
+    }
+    esp_http_client_cleanup(c);
+}
+
+void boot_tick(void) {
+    s_rtc.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000);
+    if (!s_sent && s_tries < 40) {
+        s_tries++;
+        post_report();
+        if (s_sent) ESP_LOGI(TAG, "boot report sent");
+    }
+}

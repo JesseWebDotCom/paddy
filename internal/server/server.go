@@ -68,6 +68,7 @@ type Server struct {
 	FirmwareDir string
 	jobs        printJobs
 	tab5        tab5Screen
+	tab5Boot_   tab5Boots
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -144,6 +145,7 @@ func (s *Server) Handler() http.Handler {
 	s.extraRoutes(mux, guard)
 	s.firmwareRoutes(mux, guard)
 	s.tab5Routes(mux, guard)
+	s.tab5BootRoutes(mux, guard)
 	if s.jobs.Library != nil {
 		s.jobRoutes(mux, guard)
 	}

@@ -135,9 +135,10 @@ static void mirror_task(void *arg) {
     (void)arg;
     vTaskDelay(pdMS_TO_TICKS(20000)); /* let Wi-Fi and the sign-in settle first */
     for (;;) {
+        boot_tick();
         bool yes = wanted();
         if (yes) send_picture();
-        vTaskDelay(pdMS_TO_TICKS(yes ? SEND_MS : IDLE_MS));
+        vTaskDelay(pdMS_TO_TICKS(yes ? SEND_MS : IDLE_MS)); /* boot_tick wants a call about every 3 s */
     }
 }
 

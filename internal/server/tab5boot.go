@@ -1,0 +1,95 @@
+package server
+
+import (
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+// The Tab5 boot report. On every boot the Tab5 says what it is running and why it restarted, so a restart that nobody saw
+// (a crash, a watchdog, a rollback, the two restarts of an update) can be read here instead of needing a cable. One line
+// goes to the log per boot, and the last maxBoots reports are kept in memory and in tab5-boots.json beside the firmware
+// folder so a server restart does not lose them.
+const (
+	maxBoots     = 50
+	maxBootBytes = 4 << 10
+)
+
+type tab5Boots struct {
+	mu   sync.Mutex
+	list []map[string]any
+	file string
+	load bool
+}
+
+func (s *Server) bootsFile() string {
+	if s.FirmwareDir == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(s.FirmwareDir), "tab5-boots.json")
+}
+
+func (b *tab5Boots) ensure(file string) {
+	if b.load {
+		return
+	}
+	b.load, b.file = true, file
+	if file == "" {
+		return
+	}
+	if raw, err := os.ReadFile(file); err == nil {
+		json.Unmarshal(raw, &b.list)
+	}
+}
+
+func (s *Server) tab5BootRoutes(mux *http.ServeMux, guard func(http.Handler) http.Handler) {
+	mux.Handle("/api/tab5/boot", guard(http.HandlerFunc(s.tab5Boot)))
+	mux.Handle("/api/tab5/boots", guard(http.HandlerFunc(s.tab5BootList)))
+}
+
+func (s *Server) tab5Boot(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBootBytes))
+	var rec map[string]any
+	if err != nil || json.Unmarshal(b, &rec) != nil || rec == nil {
+		http.Error(w, "That is not a boot report. It is a small JSON object.", http.StatusBadRequest)
+		return
+	}
+	rec["at"] = time.Now().UTC().Format(time.RFC3339)
+	t := &s.tab5Boot_
+	t.mu.Lock()
+	t.ensure(s.bootsFile())
+	t.list = append(t.list, rec)
+	if len(t.list) > maxBoots {
+		t.list = t.list[len(t.list)-maxBoots:]
+	}
+	if t.file != "" {
+		if raw, err := json.Marshal(t.list); err == nil {
+			os.WriteFile(t.file, raw, 0o600)
+		}
+	}
+	t.mu.Unlock()
+	log.Printf("tab5 boot: version=%v reset=%v slot=%v ota=%v stage=%v expected=%v prev_up=%vs boots=%v int=%v psram=%v",
+		rec["version"], rec["reset"], rec["slot"], rec["ota_state"], rec["stage"], rec["expected"], rec["prev_uptime_s"],
+		rec["boots"], rec["free_internal"], rec["free_psram"])
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) tab5BootList(w http.ResponseWriter, r *http.Request) {
+	t := &s.tab5Boot_
+	t.mu.Lock()
+	t.ensure(s.bootsFile())
+	out := append([]map[string]any{}, t.list...)
+	t.mu.Unlock()
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]any{"boots": out})
+}
