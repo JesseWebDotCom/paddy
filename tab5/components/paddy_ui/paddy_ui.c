@@ -3993,26 +3993,6 @@ static void act(int a, int v, int k) {
     render(true);
 }
 
-/* Test hook: show a screen by name (the names in SCREEN_NAMES) through the same code a tap on its button runs. The caller holds the
- * display lock. Used by the server's POST /api/tab5/nav so a screen can be checked without touching the Tab5. */
-bool paddy_ui_goto(const char *name) {
-    if (!name) return false;
-    for (int i = 0; i < S_COUNT; i++) {
-        if (!SCREEN_NAMES[i] || strcmp(SCREEN_NAMES[i], name)) continue;
-        if (i == S_HOME) {
-            G.sp = 0;
-            G.sheet = SH_NONE;
-            G.screen = S_HOME;
-            enter_fetch(S_HOME);
-            render(true);
-        } else {
-            act(A_GO, i, 0);
-        }
-        return true;
-    }
-    return false;
-}
-
 static void on_click(lv_event_t *e) {
     if (lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_DISABLED)) return;
     ab_t *a = lv_event_get_user_data(e);

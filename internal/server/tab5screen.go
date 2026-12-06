@@ -57,7 +57,7 @@ func (s *Server) tab5Routes(mux *http.ServeMux, guard func(http.Handler) http.Ha
 var navScreens = map[string]bool{"home": true, "details": true, "camera": true, "controls": true, "filaments": true, "settings": true,
 	"display": true, "network": true, "move": true, "history": true, "maint": true, "library": true, "file": true, "queue": true,
 	"objects": true, "timelapse": true, "costs": true, "devices": true, "people": true, "find": true, "wifi": true, "printers": true,
-	"printer": true}
+	"printer": true, "notices": true, "activity": true, "sounds": true, "photos": true, "saver": true, "awake": true, "clean": true}
 
 func (t *tab5Screen) pendingNav(now time.Time) (int, string, bool) {
 	t.mu.Lock()
