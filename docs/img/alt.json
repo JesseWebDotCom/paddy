@@ -1,0 +1,20 @@
+{
+  "web-printing-light.png": "Web app in light mode during a print: 41 percent ring, time left, camera card, filament slots and Pause, Stop and Details buttons.",
+  "web-printing-dark.png": "Web app in dark mode during a print: green progress ring at 41 percent, time left, camera card and the Pause, Stop and Details buttons.",
+  "web-printing-phone-light.png": "Web app on a phone in light mode: progress ring and time left on top, the camera view in the middle, Pause and Stop buttons at the bottom.",
+  "web-printing-phone-dark.png": "Web app on a phone in dark mode: progress ring and time left on top, the camera view in the middle, Pause and Stop buttons at the bottom.",
+  "web-idle-light.png": "Web app home screen when the printer is ready: a Find something to print button, temperatures, and Filaments, Controls and Move shortcuts.",
+  "web-filaments-light.png": "Web app Filaments screen: four AMS slots with spool colors, material, and percent left; slot 1 is in use and slot 3 is low.",
+  "web-library-light.png": "Web app Print screen showing the library as a grid of sliced models with plate pictures, print time and filament weight.",
+  "web-timelapse-light.png": "Web app Timelapse screen listing two finished prints, each with a preview picture and the number of pictures taken.",
+  "web-settings-light.png": "Web app menu in light mode: a grid of buttons for help, finding models, controls, filaments, history, alerts, queue and display.",
+  "tab5-idle.png": "Tab5 home screen when the printer is ready: a large Ready message, nozzle and bed temperatures, and Find something to print and Library buttons.",
+  "tab5-printing.png": "Tab5 home screen during a print: 42 percent progress ring, time left, camera picture, and Pause, Stop and Details buttons.",
+  "tab5-finished.png": "Tab5 home screen after a print finishes: a green Finished message, a Safe to touch notice, and Print again and Clear plate buttons.",
+  "tab5-paused.png": "Tab5 home screen with a paused print: an amber Paused badge on the progress ring and a Resume button beside Stop and Details.",
+  "tab5-error.png": "Tab5 home screen after a failed print: a red Failed message saying the nozzle is clogged, with Print again and Clear plate buttons.",
+  "tab5-filaments.png": "Tab5 Filaments screen: four AMS slots showing material and percent left; slot 1 is in use, slot 3 is low and slot 4 is empty.",
+  "tab5-find-qr.png": "Tab5 Find something to print screen: QR codes for MakerWorld, Printables, Thingiverse, Thangs and web search, plus one to send a file to Paddy.",
+  "tab5-settings.png": "Tab5 menu: buttons for finding models, library, queue, history, filaments, costs, display, sounds, printer and server, and help.",
+  "tab5-saver.png": "Tab5 screen saver: a dim clock with the printer status below it, a Tap to wake hint, and the Paddy mascot."
+}

@@ -374,6 +374,23 @@ static void help_shots(void) {
     printf("help checks: %d passed, %d failed\n", sim_pass, sim_fail);
 }
 
+/* make -C tab5/sim ... buildH/sim /tmp/out docs: the light-theme screens used by the public docs (tools/screenshots.sh) */
+static void docs_shots(paddy_ui_cbs_t *cb) {
+    paddy_ui_prefs_t lt = {1, false, false, 0};
+    lt.help = 100;
+    lt.tips = 0x7fffffff;
+    paddy_ui_init(cb, &lt);
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    const char *idle = strdup(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
+    feed(idle);
+    on_http(PADDY_API_QUEUE, 200, "{\"items\":[],\"awaitingClear\":false}");
+    on_http(PADDY_API_SERVER, 200, "{\"version\":\"0.4.1\",\"uptime\":7500,\"urls\":[\"http://192.0.2.10:8080\"],\"https\":false,\"devices\":3}");
+    paddy_ui_goto("find");
+    spin(60);
+    shot("docs-find-qr");
+    printf("docs shots done\n");
+}
+
 /* make -C tab5/sim ... buildH/sim /tmp/out guide: every guided state, as it looks on the screen */
 static void guide_shots(void) {
     paddy_ui_set_link(PADDY_LINK_LIVE);
@@ -698,6 +715,7 @@ int main(int argc, char **argv) {
     paddy_ui_init(&cb, &pf);
     if (argc > 2 && !strcmp(argv[2], "help")) { help_shots(); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "guide")) { guide_shots(); return sim_fail ? 1 : 0; }
+    if (argc > 2 && !strcmp(argv[2], "docs")) { docs_shots(&cb); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "qmark")) { qmark_shots(); return sim_fail ? 1 : 0; }
 
     shot("offline-server"); /* before this screen's own Wi-Fi is up: nothing about the server */
