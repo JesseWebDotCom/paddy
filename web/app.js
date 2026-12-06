@@ -76,7 +76,7 @@ const jn=()=>printName(S.job,typeof PI!=='undefined'&&PI&&PI.job===S.job?PI.titl
 const NOPIC=new Set(); // files whose plate picture did not load: remembered so the page does not try (and flash) again
 const picKey=()=>[S.job,S.plate||1].join('|');
 const plateFail=()=>{NOPIC.add(picKey());render()};
-const plateImg=()=>S.job&&!NOPIC.has(picKey())?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="" onerror="this.parentNode.classList.remove('haspic');this.remove();plateFail()">`:'';
+const plateImg=()=>S.job&&!NOPIC.has(picKey())?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="">`:'';
 function jobSub(){const a=AMS.find(x=>x.act&&x.t!=='Empty')||AMS.find(x=>x.t!=='Empty');return [S.plate?'Plate '+S.plate:'',a?a.t:'',S.model||''].filter(Boolean).join(', ')}
 function ring(np){const r=118,c=2*Math.PI*r,from=shownPct===null?S.pct:shownPct;const pic=np?'':plateImg();return `<div class="ring m-${S.mode}${pic?' haspic':''}"><svg viewBox="0 0 280 280"><circle cx="140" cy="140" r="${r}" fill="none" stroke="var(--card2)" stroke-width="26"/><circle class="arc" cx="140" cy="140" r="${r}" fill="none" stroke="currentColor" stroke-width="26" stroke-linecap="round" stroke-dasharray="${c}" style="stroke-dashoffset:${c*(1-from/100)}" data-off="${c*(1-S.pct/100)}" transform="rotate(-90 140 140)"/></svg>${pic}<b>${S.pct}%</b></div>`}
 
@@ -422,7 +422,7 @@ const durStr=sec=>{const m=Math.round(sec/60);return m<60?m+' min':Math.floor(m/
 const adjSecs=sec=>S.hist&&S.hist.samples>=3?Math.round(sec*S.hist.ratio):sec;
 function cost(plate){const c=S.cfg,out=[];if(c.pricePerKg>0&&plate.grams>0)out.push('Filament '+money(plate.grams*c.pricePerKg/1000));if(c.kwhPrice>0&&plate.seconds>0)out.push('Power '+money(adjSecs(plate.seconds)/3600*c.watts/1000*c.kwhPrice));return out.join(' · ')}
 const dot=c=>`<i class="cdot" style="background:${esc(c||'#888')}"></i>`;
-function thumb(name,plate,cls=''){return `<img class="thumb ${cls}" loading="lazy" src="/api/library/thumb?name=${encodeURIComponent(name)}&plate=${plate||1}" alt="" onerror="this.style.visibility='hidden'">`}
+function thumb(name,plate,cls=''){return `<img class="thumb ${cls}" loading="lazy" src="/api/library/thumb?name=${encodeURIComponent(name)}&plate=${plate||1}" alt="">`}
 const PGS={};
 const pgOf=(k,n,per)=>{const pages=Math.max(1,Math.ceil(n/per)),p=Math.min(PGS[k]||0,pages-1);PGS[k]=p;return {p,pages,from:p*per,to:p*per+per}};
 const pager=(g,k)=>g.pages<2?'':`<span class="pager"><button class="ibtn sm" data-act="pg" data-k="${k}" data-v="-1" ${g.p?'':'disabled'}>${ic('left',34)}</button><span>${g.p+1} / ${g.pages}</span><button class="ibtn sm" data-act="pg" data-k="${k}" data-v="1" ${g.p<g.pages-1?'':'disabled'}>${ic('right',34)}</button></span>`;
@@ -768,6 +768,11 @@ document.addEventListener('pointerdown',()=>audio(),{once:true});
 let swp=null;
 document.addEventListener('pointerdown',e=>{const p=e.target.closest&&e.target.closest('.prev');swp=p?{x:e.clientX,y:e.clientY}:null});
 document.addEventListener('pointerup',e=>{if(!swp)return;const dx=e.clientX-swp.x,dy=e.clientY-swp.y;swp=null;if(Math.abs(dx)>=60&&Math.abs(dx)>=2*Math.abs(dy)){S.hp=Math.max(0,Math.min(2,(S.hp||0)+(dx<0?1:-1)));S.swiped=Date.now();render()}});
+// A picture that fails to load. Inline onerror attributes cannot run under the page's Content-Security-Policy, and error events do not
+// bubble, so one listener on the way down (capture) handles every plate picture and library thumbnail.
+document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG')return;
+ if(im.classList.contains('rpic')){if(im.parentNode)im.parentNode.classList.remove('haspic');im.remove();plateFail()}
+ else if(im.classList.contains('thumb'))im.style.visibility='hidden'},true);
 document.addEventListener('click',e=>{if(S.swiped&&Date.now()-S.swiped<400)return;if(swallow){swallow=false;return}if(S.clean>Date.now())return;const a=e.target.closest('[data-act]');if(a&&!a.hasAttribute('data-hold')){play('tap');act(a.dataset.act,a.dataset.v,a.dataset.k)}});
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.f&&S.al){S.al.form=S.al.form||{};S.al.form[e.target.dataset.f]=e.target.value;const mk=document.querySelector('[data-act=al][data-v=mk]');if(mk)mk.disabled=!formOk(S.al.form,true);const ad=document.querySelector('[data-act=al][data-v=addm]');if(ad)ad.disabled=!formOk(S.al.form,false);return}if('fan' in e.target.dataset){S.draftTouched=true;S.draft.f=+e.target.value;const l=document.querySelector('[data-fl]');if(l)l.textContent=e.target.value+'%'}});
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))dragging=true});

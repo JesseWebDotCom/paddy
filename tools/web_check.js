@@ -19,5 +19,8 @@ src.split('\n').forEach((l,i)=>{
   if(/\$\{\s*(?:[^}]*\?[^}]*:)?\s*[at]\.t\s*\}/.test(l))fail(`line ${i+1}: a filament name is printed without esc()`);
   if(/map\(\s*\w+\s*=>\s*\w+\.t\s*\)\s*\.join/.test(l))fail(`line ${i+1}: filament names are joined into the page without esc()`);
 });
+// 4. the page's CSP has no inline script, so an onerror="..." attribute never runs: pictures that fail would stay broken
+src.split('\n').forEach((l,i)=>{if(/<[a-z][^>]*\son[a-z]+\s*=\s*["']/i.test(l))fail(`line ${i+1}: an inline on...= handler (the Content-Security-Policy blocks it); use the delegated error listener`)});
+if(!/document\.addEventListener\('error'[\s\S]*?\},true\)/.test(src))fail('no delegated error listener (capture) for pictures that fail to load');
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);
