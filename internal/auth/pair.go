@@ -18,7 +18,7 @@ import (
 
 const (
 	pairTTL     = 5 * time.Minute
-	pairMaxOpen = 5
+	pairMaxOpen = 12 // in all; each address has its own two (see PairRequest), so a few screens cannot block everyone
 )
 
 type pairing struct {
@@ -48,10 +48,8 @@ func (a *Auth) PairRequest(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.expire()
-	if d := a.locked(ip); d > 0 {
-		http.Error(w, "Too many tries. Wait a moment and try again.", http.StatusTooManyRequests)
-		return
-	}
+	// A lockout from wrong PINs is not checked here: asking to be approved guesses nothing, and behind a shared address (Docker
+	// on a Mac) one wrong-PIN loop would otherwise keep every new screen out. The per-address limit below still applies.
 	open, mine := 0, 0
 	for _, p := range a.pairs {
 		if p.status == "pending" {

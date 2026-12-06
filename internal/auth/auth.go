@@ -7,8 +7,8 @@
 package auth
 
 import (
-	"crypto/rand"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -45,6 +45,7 @@ type stored struct {
 type fail struct {
 	n     int
 	until time.Time
+	last  time.Time // the latest wrong guess, so old counters can be forgotten
 }
 
 type Auth struct {
@@ -58,6 +59,8 @@ type Auth struct {
 	pairs   map[string]*pairing // by pairing id
 	fails   map[string]*fail    // by client IP
 	Now     func() time.Time
+
+	lastSave time.Time // when devices.json was last written
 }
 
 var digits = regexp.MustCompile(`^[0-9]{6,12}$`)
@@ -90,6 +93,9 @@ func New(dir, pin string, open bool) (a *Auth, generated string, err error) {
 		var list []stored
 		if json.Unmarshal(b, &list) == nil {
 			for _, s := range list {
+				if len(s.Hash) < 8 { // a damaged file must not stop the server from starting
+					continue
+				}
 				a.devices[s.Hash] = &Device{ID: s.Hash[:8], Name: s.Name, Created: s.Created, LastSeen: s.LastSeen, Role: roleOr(s.Role), hash: s.Hash}
 			}
 		}
@@ -114,6 +120,7 @@ func (a *Auth) save() { // caller holds a.mu
 	for _, d := range a.devices {
 		list = append(list, stored{d.hash, d.Name, d.Created, d.LastSeen, d.Role})
 	}
+	a.lastSave = a.Now()
 	b, _ := json.Marshal(list)
 	tmp := filepath.Join(a.dir, "devices.json.tmp")
 	if os.WriteFile(tmp, b, 0o600) == nil {
@@ -162,7 +169,11 @@ func (a *Auth) device(r *http.Request) *Device {
 	d := a.devices[hashOf(t)]
 	if d != nil && a.Now().Sub(d.LastSeen) > time.Minute {
 		d.LastSeen = a.Now()
-		a.save()
+		// "Last seen" is kept fresh in memory, but the file is written only every ten minutes: every open screen would
+		// otherwise rewrite devices.json each minute for nothing.
+		if a.Now().Sub(a.lastSave) > 10*time.Minute {
+			a.save()
+		}
 	}
 	return d
 }
@@ -192,6 +203,15 @@ func (a *Auth) Protect(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// prune forgets wrong-PIN counters that are over an hour old and no longer locked. The caller holds a.mu.
+func (a *Auth) prune() {
+	for ip, f := range a.fails {
+		if a.Now().Sub(f.last) > time.Hour && !a.Now().Before(f.until) {
+			delete(a.fails, ip)
+		}
+	}
 }
 
 func (a *Auth) locked(ip string) time.Duration {
@@ -237,6 +257,8 @@ func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
 			a.fails[ip] = f
 		}
 		f.n++
+		f.last = a.Now()
+		a.prune()
 		if f.n >= 5 { // 5 free tries, then 30 s, 1 min, 2 min ... up to 15 min
 			wait := 30 * time.Second << (f.n - 5)
 			if wait > 15*time.Minute || wait <= 0 {

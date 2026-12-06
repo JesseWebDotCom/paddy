@@ -3,6 +3,7 @@ package auth
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -102,5 +103,25 @@ func TestPairingDenyExpireAndLimits(t *testing.T) {
 	json.Unmarshal(do(h, "GET", "/api/pair/pending", "", oh).Body.Bytes(), &list)
 	if len(list) != 0 {
 		t.Fatalf("expired requests still listed: %v", list)
+	}
+}
+
+// A few other screens asking at once must not stop a person from joining: each address has its own two slots.
+func TestPairingSlotsAreCountedPerAddress(t *testing.T) {
+	_, h := pairMux(t)
+	from := func(ip string) int {
+		r := httptest.NewRequest("POST", "/api/pair/request", strings.NewReader(`{}`))
+		r.Header.Set("X-Paddy", "1")
+		r.RemoteAddr = ip + ":5000"
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, ip := range []string{"192.0.2.1", "192.0.2.2", "192.0.2.3", "192.0.2.4"} {
+		from(ip)
+		from(ip) // eight slots taken by four addresses
+	}
+	if c := from("192.0.2.50"); c != 200 {
+		t.Fatalf("a new address could not ask while other addresses wait: %d", c)
 	}
 }
