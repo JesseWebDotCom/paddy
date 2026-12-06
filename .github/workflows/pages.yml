@@ -1,0 +1,40 @@
+name: Docs site
+# Builds the documentation site from docs/user and docs/dev and deploys it with GitHub Pages on every push to main.
+# It takes effect once the repository's Pages source is set to "GitHub Actions" (Settings, Pages). See .github/repo-settings.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build and check the site
+        run: |
+          python3 scripts/docs-site/build.py --base-url "https://jessewebdotcom.github.io/paddy"
+          python3 scripts/docs-site/check-site.py
+          python3 scripts/docs-check.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs-site/out
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
