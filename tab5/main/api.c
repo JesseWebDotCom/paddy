@@ -13,6 +13,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "freertos/idf_additions.h"
 #include "paddy_app.h"
 #include "paddy_ui.h"
 
@@ -86,7 +87,7 @@ void api_start(void) {
     if (q) return;
     resp = heap_caps_malloc(RESP_CAP, MALLOC_CAP_SPIRAM);
     q = xQueueCreate(6, sizeof(api_req_t));
-    if (!resp || !q || xTaskCreate(api_task, "paddy_api", 6144, NULL, 4, NULL) != pdPASS) {
+    if (!resp || !q || xTaskCreateWithCaps(api_task, "paddy_api", 24576, NULL, 4, NULL, MALLOC_CAP_SPIRAM) != pdPASS) {
         ESP_LOGW(TAG, "Could not start the request task; the Print, Queue and Settings screens will not load.");
         q = NULL;
     }
