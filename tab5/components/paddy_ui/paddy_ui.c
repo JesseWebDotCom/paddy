@@ -431,6 +431,13 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     case B_PCT: snprintf(out, n, "%d%%", s->percent); break;
     case B_REMAIN: fmt_min(out, n, rem_min()); break;
     case B_LAYERLINE: {
+        if (b->arg >= 2) { /* "Ready at 2:40 PM  ·  42%", or "Paused  ·  42%" */
+            char fa[40];
+            paddy_done_at(fa, sizeof fa, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24);
+            if (b->arg == 2 && !strncmp(fa, "Done at ", 8)) snprintf(out, n, "Ready at %s  \xC2\xB7  %d%%", fa + 8, s->percent);
+            else snprintf(out, n, "%s  \xC2\xB7  %d%%", b->arg == 3 ? "Paused" : "Printing", s->percent);
+            break;
+        }
         char at[32];
         paddy_done_at(at, sizeof at, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24);
         if (s->layers > 0) snprintf(out, n, "left  |  Layer %d/%d", s->layer, s->layers);
@@ -480,6 +487,15 @@ static void live_text(const bind_t *b, char *out, size_t n) {
         case 11: degs(out, n, v->chamber_now); break;
         case 12: if (s->layers > 0) snprintf(out, n, "Layer %d of %d", s->layer, s->layers); else out[0] = 0; break;
         case 13: snprintf(out, n, "%d%%", s->percent); break;
+        case 14: { /* the one quiet line: heat, speed, layer */
+            char a1[16], a2[16];
+            static const char *sn[4] = {"Silent", "Standard", "Sport", "Ludicrous"};
+            degs(a1, sizeof a1, v->nozzle_now);
+            degs(a2, sizeof a2, v->bed_now);
+            if (s->layers > 0) snprintf(out, n, "%s  \xC2\xB7  %s  \xC2\xB7  %s  \xC2\xB7  Layer %d/%d", a1, a2, s->speed >= 1 && s->speed <= 4 ? sn[s->speed - 1] : "-", s->layer, s->layers);
+            else snprintf(out, n, "%s  \xC2\xB7  %s  \xC2\xB7  %s", a1, a2, s->speed >= 1 && s->speed <= 4 ? sn[s->speed - 1] : "-");
+            break;
+        }
         default: degs(out, n, v->bed_now); break;
         }
         break;
@@ -980,6 +996,12 @@ static void home_picture(lv_obj_t *r, int x, int y, int w, int h) {
             }
         }
     }
+    if (G.v.mode != PADDY_MODE_HEATING) { /* the progress, quiet, along the bottom of the picture */
+        lv_obj_t *trk = box(c, 24, h - 44, w - 48, 8, lv_color_mix(hx(0xffffff), hx(0x000000), 40), 4);
+        lv_obj_set_style_bg_opa(trk, LV_OPA_50, 0);
+        lv_obj_remove_flag(trk, LV_OBJ_FLAG_CLICKABLE);
+        bound(box(trk, 0, 0, 0, 8, P.acc, 4), B_BAR, 0);
+    }
     lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(c, home_pic_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(c, home_pic_cb, LV_EVENT_RELEASED, NULL);
@@ -1015,58 +1037,45 @@ static void build_home(lv_obj_t *r) {
         return;
     }
     bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
-    /* The look people liked: the ring and the big name and time on the left, a picture top right, Skip / Pause / Stop below, the tab bar.
-     * Quieter than before: no step strip, no pills, one dim hint line. The picture is the print; swipe it for the camera and the details. */
-    const int midy_a = midy;
-    midy = midy_a + 8;
-    bool lines2 = false;
+    /* The focus is the one thing you will soon get and how long until you get it: the picture of the print, large, and the time left,
+     * the biggest text on the page. The finish time and the name come next; everything else is one quiet line. */
+    const int top = 132, lx = PADX, lw = 600, picx = 668, picw = 1280 - PADX - 668, pich = 400;
     if (heat) {
-        static const char *steps[4] = {"Warming the build plate", "Checking the bed is level", "Cleaning the nozzle",
-                                       "Warming the nozzle"};
-        ring(r, PADX, midy, P.acc);
+        static const char *steps[4] = {"Warming the build plate", "Checking the bed is level", "Cleaning the nozzle", "Warming the nozzle"};
         for (int i = 0; i < 4; i++) {
             int st = i < G.v.stage ? 2 : i == G.v.stage ? 1 : 0;
-            spinner_step(r, 364, midy + 6 + i * 52, st);
-            lab(r, steps[i], 30, st ? P.text : P.dim, 364 + 42 + 18, midy + 6 + i * 52 + 5, 416, LV_TEXT_ALIGN_LEFT);
+            spinner_step(r, lx, top + 20 + i * 64, st);
+            lab(r, steps[i], 34, st ? P.text : P.dim, lx + 60, top + 20 + i * 64 + 2, lw - 60, LV_TEXT_ALIGN_LEFT);
         }
-        if (fil_alarm()) fil_chip(r, 364, midy + 224, 46, 856 - 8 - 364);
+        lab(r, G.st.job[0] ? G.st.job : "Print", 28, lv_color_mix(P.dim, P.card, 170), lx, top + 300, lw, LV_TEXT_ALIGN_LEFT);
+        if (fil_alarm()) fil_chip(r, lx, top + 352, 56, lw);
     } else {
-        ring(r, PADX, midy, paused ? P.warn : P.acc);
-        /* the print name, big, two lines at most and never cut with dots */
-        const char *nm = G.st.job[0] ? G.st.job : "Print";
+        bound(lab(r, "0 min", 120, paused ? P.warn : P.text, lx - 4, top - 14, lw, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0); /* the time left: the hero */
+        bound(lab(r, "", 32, P.dim, lx, top + 134, lw, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, paused ? 3 : 2); /* Ready at 2:40 PM  ·  42% */
+        const char *nm = G.st.job[0] ? G.st.job : "Print"; /* the name: bigger than before, two lines at most, never cut with dots */
         lv_point_t sz;
-        lv_text_get_size(&sz, nm, F(52), 0, 0, 470, LV_TEXT_FLAG_NONE);
-        lines2 = sz.y > 70;
-        lv_obj_t *nl = labw(r, nm, 52, P.text, 364, midy - 12, 470);
+        lv_text_get_size(&sz, nm, F(44), 0, 0, lw, LV_TEXT_FLAG_NONE);
+        lv_obj_t *nl = labw(r, nm, 44, P.text, lx, top + 196, lw);
         lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_WRAP);
-        lv_obj_set_height(nl, lines2 ? 124 : 64);
-        int ty = midy + (lines2 ? 108 : 56);
-        bound(lab(r, "0 min", 80, P.text, 364, ty, 470, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
-        bound(lab(r, "", 30, paused ? P.warn : P.dim, 368, ty + 92, 470, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, paused ? 1 : 0);
-        if (fil_alarm()) fil_chip(r, 364, ty + 138, 56, 856 - 8 - 364); /* only when the filament is low or short */
-    }
-    home_picture(r, 1280 - PADX - 380, midy, 380, 280);
-    {   /* one quiet line: what to do next, when there is something */
-        paddy_guide_facts_t gf;
-        guide_facts(&gf);
-        help_sync();
-        const char *todo = NULL, *why = NULL;
-        if (paddy_guide_step(&gf, &todo, &why) >= 0 && todo && todo[0]) lab(r, todo, 28, P.dim, PADX, midy + 280 + 24, 1192, LV_TEXT_ALIGN_LEFT);
-    }
-    int y = 524;
-    if (!heat) { /* Skip (only when there is something to skip), Pause or Resume, Stop: one row. The job name opens the details. */
-        bool sk = skip_offered();
-        int nb = sk ? 3 : 2, w3 = (1192 - 28 * (nb - 1)) / nb, bx = PADX;
-        if (sk) { btn(r, bx, y, w3, 96, LV_SYMBOL_NEXT "  Skip", 34, K_NORM, A_GO, S_OBJECTS, 0); bx += w3 + 28; }
-        if (paused) cbtn(r, bx, y, w3, 96, LV_SYMBOL_PLAY "  Resume", 34, K_PRI, A_RESUME, 0, 0);
-        else cbtn(r, bx, y, w3, 96, LV_SYMBOL_PAUSE "  Pause", 34, K_PRI, A_ASK, C_PAUSE, 0);
-        cbtn(r, bx + w3 + 28, y, w3, 96, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
-        lv_obj_t *dt = btn(r, 364, midy - 12, 470, 66, NULL, 0, K_ICON, A_GO, S_DETAILS, 0);
+        lv_obj_set_height(nl, sz.y > 60 ? 112 : 56);
+        bound(lab(r, "", 26, lv_color_mix(P.dim, P.card, 170), lx, top + 330, lw, LV_TEXT_ALIGN_LEFT), B_CELL, 14); /* the quiet line: heat, speed, layer */
+        if (fil_alarm()) fil_chip(r, lx, top + 368, 56, lw); /* only when the filament is low or short */
+        lv_obj_t *dt = btn(r, lx, top + 190, lw, 120, NULL, 0, K_ICON, A_GO, S_DETAILS, 0); /* the name opens the details */
         lv_obj_set_style_bg_opa(dt, LV_OPA_TRANSP, 0);
-    } else {
-        int w2 = (1192 - 28) / 2;
-        cbtn(r, PADX, y, w2, 96, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
-        btn(r, PADX + w2 + 28, y, w2, 96, "Details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
+    }
+    home_picture(r, picx, top, picw, pich);
+    {   /* present, compact and quiet */
+        const int y = 556, bw = 184, bh = 72, gap = 16;
+        int bx = lx;
+        if (!heat) {
+            if (paused) cbtn(r, bx, y, bw, bh, LV_SYMBOL_PLAY "  Resume", 30, K_NORM, A_RESUME, 0, 0);
+            else cbtn(r, bx, y, bw, bh, LV_SYMBOL_PAUSE "  Pause", 30, K_NORM, A_ASK, C_PAUSE, 0);
+            bx += bw + gap;
+        }
+        cbtn(r, bx, y, bw, bh, LV_SYMBOL_STOP "  Stop", 30, K_NORM, A_STOPASK, 0, 0);
+        bx += bw + gap;
+        if (!heat && skip_offered()) btn(r, bx, y, bw, bh, LV_SYMBOL_NEXT "  Skip", 30, K_NORM, A_GO, S_OBJECTS, 0);
+        else if (heat) btn(r, bx, y, bw, bh, "Details", 30, K_NORM, A_GO, S_DETAILS, 0);
     }
     tabbar(r, S_HOME);
 }
