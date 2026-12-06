@@ -42,7 +42,7 @@ if [ -n "$screen" ]; then
   /bin/sleep 1
   nav=$(curl -s -m 6 -b "$jar" -c "$jar" -X POST -H 'X-Paddy: 1' -H 'Content-Type: application/json' -d "{\"screen\":\"$screen\"}" -o /dev/null -w '%{http_code}' "http://$srv/api/tab5/nav" || true)
   [ "$nav" = 204 ] || { rm -f "$out.part"; echo "The server did not take the screen name (HTTP $nav). Names: home details camera controls filaments settings display network find wifi printers printer library queue history ..." >&2; exit 1; }
-  /bin/sleep 6 # the Tab5 asks every 3 s, then draws and sends the next picture within 2 s
+  /bin/sleep 11 # the Tab5 asks every 3 s, draws (a screen with QR codes takes a few seconds) and sends the next picture 2 s later
   code=$(fetch)
   [ "$code" = 200 ] || { rm -f "$out.part"; echo "No picture after switching to $screen (HTTP $code)." >&2; exit 1; }
 fi

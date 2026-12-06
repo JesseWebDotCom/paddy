@@ -6,6 +6,7 @@
  * task is never involved: the frame buffer is read from this task (the panel is scanned out from it, so a picture can show a
  * line of a half-drawn frame, which does not matter here). Every big buffer is PSRAM; internal RAM is the scarce resource. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "bsp/m5stack_tab5.h"
@@ -14,6 +15,7 @@
 #include "esp_http_client.h"
 #include "esp_lcd_mipi_dsi.h"
 #include "esp_log.h"
+#include "lvgl.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -116,6 +118,11 @@ extern void ota_install(void);
 extern bool ota_check(void);
 extern void paddy_ui_goto_live(const char *name); /* the browser view's own jump: show a screen and load what it shows */
 
+static void nav_cb(void *p) {
+    paddy_ui_goto_live((const char *)p);
+    free(p);
+}
+
 /* The same Check then Install a tap on the Settings button runs (ota.c). */
 static void install_task(void *arg) {
     (void)arg;
@@ -146,9 +153,14 @@ static bool wanted(void) {
                 ESP_LOGW(TAG, "test hook: install the published update (the server checked the printer is idle)");
                 xTaskCreate(install_task, "ota_cmd", 6144, NULL, 3, NULL);
             } else {
-                bsp_display_lock(0);
-                paddy_ui_goto_live(name);
-                bsp_display_unlock();
+                /* Build the screen in the LVGL task, not here: the mirror task has a 6 KB stack and a screen with QR codes needs more
+                 * (a stack fault, seen on the unit with "find"). */
+                char *copy = strdup(name);
+                if (copy) {
+                    bsp_display_lock(0);
+                    lv_async_call(nav_cb, copy);
+                    bsp_display_unlock();
+                }
                 ESP_LOGI(TAG, "test hook: show \"%s\"", name);
             }
         }
