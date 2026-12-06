@@ -26,6 +26,9 @@ type Log struct {
 
 const keep = 200
 
+// maxFile is how big audit.jsonl may get before it is rewritten with only the entries that are kept (about 1,000 lines).
+const maxFile = 128 << 10
+
 func Open(dir string) (*Log, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
@@ -42,6 +45,9 @@ func Open(dir string) (*Log, error) {
 		}
 		if len(l.list) > keep {
 			l.list = l.list[len(l.list)-keep:]
+		}
+		if fi, err := f.Stat(); err == nil && fi.Size() > maxFile {
+			l.rewrite()
 		}
 	}
 	return l, nil
@@ -62,7 +68,25 @@ func (l *Log) Add(who, what string) {
 	if f, err := os.OpenFile(l.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
 		b, _ := json.Marshal(e)
 		f.Write(append(b, '\n'))
-		f.Close()
+		if fi, err := f.Stat(); err == nil && fi.Size() > maxFile {
+			f.Close()
+			l.rewrite()
+		} else {
+			f.Close()
+		}
+	}
+}
+
+// rewrite replaces the file with the entries still kept in memory. The caller holds l.mu (or is Open).
+func (l *Log) rewrite() {
+	var buf []byte
+	for _, e := range l.list {
+		b, _ := json.Marshal(e)
+		buf = append(append(buf, b...), '\n')
+	}
+	tmp := l.path + ".tmp"
+	if os.WriteFile(tmp, buf, 0o600) == nil {
+		os.Rename(tmp, l.path)
 	}
 }
 
