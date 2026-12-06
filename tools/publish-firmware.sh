@@ -16,6 +16,11 @@ bin="$build/paddy_tab5.bin"
 
 dest="$data/firmware"
 mkdir -p "$dest"
+# Never swap the image under a Tab5 that is installing: the server touches firmware.active on every download request.
+if [ -z "${PADDY_FORCE_PUBLISH:-}" ] && [ -n "$(find "$data/firmware.active" -mmin -2 2>/dev/null)" ]; then
+  echo "A Tab5 downloaded the update in the last 2 minutes. Publishing now could break its install. Wait, or set PADDY_FORCE_PUBLISH=1." >&2
+  exit 3
+fi
 python3 - "$bin" "$dest" <<'PY'
 import hashlib, json, os, shutil, struct, sys
 src, dest = sys.argv[1], sys.argv[2]

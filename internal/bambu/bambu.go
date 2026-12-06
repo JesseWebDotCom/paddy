@@ -277,8 +277,28 @@ func pct15(v float64) int { return int(math.Round(v / 15 * 100)) }
 func (st *Store) Apply(raw []byte) bool {
 	var env struct {
 		Print map[string]json.RawMessage `json:"print"`
+		Info  struct {
+			Command string `json:"command"`
+			Module  []struct {
+				Name  string `json:"name"`
+				SwVer string `json:"sw_ver"`
+			} `json:"module"`
+		} `json:"info"`
 	}
-	if json.Unmarshal(raw, &env) != nil || env.Print == nil {
+	if json.Unmarshal(raw, &env) != nil {
+		return false
+	}
+	if env.Print == nil {
+		if env.Info.Command == "get_version" { // the printer's firmware is the "ota" module's sw_ver
+			for _, m := range env.Info.Module {
+				if m.Name == "ota" && m.SwVer != "" {
+					st.mu.Lock()
+					st.s.Firmware = m.SwVer
+					st.mu.Unlock()
+					return true
+				}
+			}
+		}
 		return false
 	}
 	st.mu.Lock()
@@ -549,9 +569,12 @@ func req(group, command string, extra map[string]any) []byte {
 }
 
 func PushAll() []byte { return req("pushing", "pushall", nil) }
-func Pause() []byte   { return req("print", "pause", nil) }
-func Resume() []byte  { return req("print", "resume", nil) }
-func Stop() []byte    { return req("print", "stop", nil) }
+
+// GetVersion asks for the module versions, which is where the printer reports its firmware. Read only.
+func GetVersion() []byte { return req("info", "get_version", nil) }
+func Pause() []byte      { return req("print", "pause", nil) }
+func Resume() []byte     { return req("print", "resume", nil) }
+func Stop() []byte       { return req("print", "stop", nil) }
 
 func Speed(level int) []byte {
 	if level < 1 || level > 4 {

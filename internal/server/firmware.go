@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -72,6 +73,7 @@ func (s *Server) firmwareFile(w http.ResponseWriter, r *http.Request) {
 	}
 	defer f.Close()
 	st, _ := f.Stat()
+	defer s.markDownload()() // tools/publish-firmware.sh refuses to replace the image while this file exists
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	cw := &countWriter{ResponseWriter: w}
@@ -83,6 +85,27 @@ func (s *Server) firmwareFile(w http.ResponseWriter, r *http.Request) {
 		state = "complete"
 	}
 	log.Printf("firmware: image to %s: %d of %d bytes in %s, %s", r.RemoteAddr, cw.n, want, time.Since(start).Round(time.Millisecond), state)
+}
+
+var (
+	dlMu sync.Mutex
+	dlN  int
+)
+
+// markDownload records a download in progress in <data>/firmware.active (touched while any download runs and for two
+// minutes after, since an install makes several requests) and returns the function that ends it.
+func (s *Server) markDownload() func() {
+	flag := filepath.Join(filepath.Dir(s.FirmwareDir), "firmware.active")
+	dlMu.Lock()
+	dlN++
+	dlMu.Unlock()
+	os.WriteFile(flag, []byte(time.Now().Format(time.RFC3339)+"\n"), 0o600)
+	return func() {
+		dlMu.Lock()
+		dlN--
+		dlMu.Unlock()
+		os.WriteFile(flag, []byte(time.Now().Format(time.RFC3339)+"\n"), 0o600)
+	}
 }
 
 // countWriter counts the bytes a download really sent, so the log shows whether an install finished.

@@ -181,7 +181,9 @@ void ota_install(void) {
         ota_report(PADDY_OTA_FAILED, 0, "No second app slot. Flash once with a cable.");
         return;
     }
-    if (s_cached_at && esp_timer_get_time() - s_cached_at < 600 * 1000000LL) {
+    bool retried = false;
+again:
+    if (!retried && s_cached_at && esp_timer_get_time() - s_cached_at < 600 * 1000000LL) {
         m = s_cached; /* the Check a moment ago already asked */
     } else if (get_manifest(&m, why, sizeof why) != 0) {
         ota_report(PADDY_OTA_FAILED, 0, why);
@@ -203,6 +205,14 @@ void ota_install(void) {
     if (!c) {
         ota_report(PADDY_OTA_FAILED, 0, "Can't reach Paddy. Check the server is running.");
         return;
+    }
+    if (!retried && status == 200 && len > 0 && len != m.size) {
+        /* The server published something newer since the Check. Ask again and go on with what it has now, once, without an error. */
+        esp_http_client_close(c);
+        esp_http_client_cleanup(c);
+        retried = true;
+        s_cached_at = 0;
+        goto again;
     }
     uint8_t *buf = heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM);
     esp_ota_handle_t oh = 0;

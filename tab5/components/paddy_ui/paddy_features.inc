@@ -21,6 +21,7 @@ enum {
 #endif
 static struct {
     paddy_server_t server;
+    uint32_t srv_asked; /* lv tick of the last server-details request from the Printer & server screen */
     paddy_printers_t printers; /* the printer picker */
     paddy_site_t sites[PADDY_SITE_MAX]; /* the model sites on the Find something to print screen */
     int sites_n;
@@ -137,6 +138,10 @@ static void feat_build_network(lv_obj_t *r) {
     }
     f_kv(p, 3, "Wi-Fi signal", G.st.wifi[0] ? G.st.wifi : "-", P.text);
     f_kv(p, 4, "Model", G.st.model[0] ? G.st.model : "-", P.text);
+    if (!FT.server.loaded && (FT.srv_asked == 0 || lv_tick_elaps(FT.srv_asked) > 3000)) { /* arrived here without the details: ask once every 3 s until they come */
+        FT.srv_asked = lv_tick_get();
+        f_get(PADDY_API_SERVER);
+    }
     lv_obj_t *s = card(r, PADX + 608, 128, 584, 5 * 62 + 28);
     char up[32], dv[12];
     const paddy_server_t *sv = &FT.server;

@@ -200,3 +200,13 @@ func TestAMSWeightAndTemp(t *testing.T) {
 		t.Fatalf("weight and unit temperature: %+v", s.Trays)
 	}
 }
+
+func TestGetVersionSetsFirmware(t *testing.T) {
+	st := NewStore("P1S")
+	if !st.Apply([]byte(`{"info":{"command":"get_version","module":[{"name":"ota","sw_ver":"01.09.00.00"},{"name":"esp32","sw_ver":"1"}]}}`)) {
+		t.Fatal("version reply ignored")
+	}
+	if got := st.Snapshot().Firmware; got != "01.09.00.00" {
+		t.Fatalf("firmware %q", got)
+	}
+}

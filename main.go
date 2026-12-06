@@ -204,7 +204,10 @@ func main() {
 			Subscribe: []string{"device/" + *serial + "/report"},
 		}
 		req := "device/" + *serial + "/request"
-		c.OnConnect = func() { c.Publish(req, bambu.PushAll()) }
+		c.OnConnect = func() {
+			c.Publish(req, bambu.PushAll())
+			c.Publish(req, bambu.GetVersion())
+		}
 		c.OnMessage = func(_ string, p []byte) {
 			if store.Apply(p) {
 				changed()
