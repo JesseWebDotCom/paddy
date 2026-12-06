@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	_ "time/tzdata" // zone names work in a bare container too
@@ -62,6 +63,56 @@ var stopSignals = []os.Signal{os.Interrupt, syscall.SIGTERM}
 // stay open. There is no read or write limit on purpose: the camera, the event stream and uploads stay open for a long time.
 func newHTTPServer(addr string, h http.Handler) *http.Server {
 	return &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
+}
+
+// links are the parts that are built after the printer connection is set up but must hear about its changes. They are published once,
+// when they are complete, with atomic pointers: a report that arrives earlier skips them instead of racing with their setup.
+type links struct {
+	srv atomic.Pointer[server.Server]
+	ha  atomic.Pointer[hamqtt.Bridge]
+}
+
+func (l *links) publish(srv *server.Server, ha *hamqtt.Bridge) {
+	l.ha.Store(ha)
+	l.srv.Store(srv)
+}
+
+// makeChanged returns what runs whenever the printer's state changes: it records history, sends alerts and wakes the open screens.
+func makeChanged(lk *links, store *bambu.Store, det *events.Detector, hist *history.Store, nt *notify.Notifier, pp *people.Store) func() {
+	return func() {
+		srv, ha := lk.srv.Load(), lk.ha.Load()
+		snapNow := store.Snapshot()
+		if srv != nil {
+			srv.Notify() // the screens first: history, alerts and the rest follow
+		}
+		hist.Tick(snapNow)
+		if srv != nil {
+			srv.PrintTick(snapNow)
+		}
+		for _, e := range det.Observe(store.Snapshot()) {
+			hist.Handle(e)
+			if srv != nil {
+				srv.PrintEvent(e, snapNow)
+			}
+			if srv != nil && (e.Type == events.Done || e.Type == events.Failed || e.Type == events.Runout) {
+				go srv.Capture(string(e.Type), e.Job) // a photo of how it ended
+			}
+			nt.Handle(e)
+			if e.Type == events.Started && !e.Resumed {
+				pp.NewPrint() // a new print: nobody has asked for alerts yet
+				// A print that is already well along was started before Paddy (re)started: the question was asked or
+				// dismissed then, so a server restart must not bring it back.
+				fresh := snapNow.Percent <= 2 && snapNow.Layer <= 3
+				store.SetPrint(strconv.FormatInt(e.At.Unix(), 10), fresh)
+			}
+		}
+		if ha != nil {
+			ha.Notify() // after the events, so the bridge sees the new state
+		}
+		if srv != nil {
+			srv.Notify() // and the screens again, now with the history and print marks the events just wrote
+		}
+	}
 }
 
 func main() {
@@ -129,6 +180,8 @@ func main() {
 		nt.Push, nt.OnPushGone, pp.PushKey = wp, pp.RemovePush, wp.PublicKey()
 	}
 	var ha *hamqtt.Bridge
+	var lk links
+	var starters []func() // goroutines that report printer changes start only after the server is built, see below
 	alog, aerr := audit.Open(*data)
 	sn, serr := snap.Open(*data)
 	if aerr != nil || serr != nil {
@@ -145,41 +198,7 @@ func main() {
 	}
 	var openFiles func() (server.PrinterFiles, error)
 	var srv *server.Server
-	// changed runs whenever the printer's state changes: it records history,
-	// sends alerts and wakes the open screens.
-	changed := func() {
-		snapNow := store.Snapshot()
-		if srv != nil {
-			srv.Notify() // the screens first: history, alerts and the rest follow
-		}
-		hist.Tick(snapNow)
-		if srv != nil {
-			srv.PrintTick(snapNow)
-		}
-		for _, e := range det.Observe(store.Snapshot()) {
-			hist.Handle(e)
-			if srv != nil {
-				srv.PrintEvent(e, snapNow)
-			}
-			if srv != nil && (e.Type == events.Done || e.Type == events.Failed || e.Type == events.Runout) {
-				go srv.Capture(string(e.Type), e.Job) // a photo of how it ended
-			}
-			nt.Handle(e)
-			if e.Type == events.Started && !e.Resumed {
-				pp.NewPrint() // a new print: nobody has asked for alerts yet
-				// A print that is already well along was started before Paddy (re)started: the question was asked or
-				// dismissed then, so a server restart must not bring it back.
-				fresh := snapNow.Percent <= 2 && snapNow.Layer <= 3
-				store.SetPrint(strconv.FormatInt(e.At.Unix(), 10), fresh)
-			}
-		}
-		if ha != nil {
-			ha.Notify()
-		}
-		if srv != nil {
-			srv.Notify()
-		}
-	}
+	changed := makeChanged(&lk, store, det, hist, nt, pp)
 	var printer server.Printer
 	var cam server.Camera
 	var demoSim *demo.Sim
@@ -200,7 +219,7 @@ func main() {
 				demo.EnsureQueue(qu)
 			}
 		}
-		go sim.Run(ctx.Done())
+		starters = append(starters, func() { go sim.Run(ctx.Done()) })
 		printer = sim
 		demoFiles := demo.NewFiles()
 		openFiles = func() (server.PrinterFiles, error) { return demoFiles, nil }
@@ -248,7 +267,7 @@ func main() {
 				log.Printf("Printer connection: %v", err)
 			}
 		}
-		go c.Run(ctx)
+		starters = append(starters, func() { go c.Run(ctx) })
 		printer = sender{c, req}
 		openFiles = func() (server.PrinterFiles, error) {
 			return ftps.DialVerified(*ip+":990", "bblp", *code, nil, pins.Verify(*ip+":990"))
@@ -339,6 +358,11 @@ func main() {
 	handler := srv.Handler()
 	if demoSim != nil {
 		handler = demo.Handler(demoSim, handler) // only in demo mode: pick a scenario for the fake printer
+	}
+	// Everything is built: let the printer's reports reach the server and the bridge, then start the sources of those reports.
+	lk.publish(srv, ha)
+	for _, start := range starters {
+		start()
 	}
 	hs := newHTTPServer(*listen, handler)
 	go func() { <-ctx.Done(); hs.Close() }()
