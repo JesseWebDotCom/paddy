@@ -1,0 +1,49 @@
+package server
+
+import (
+	"bytes"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestTab5Mirror(t *testing.T) {
+	s := &Server{}
+	mux := http.NewServeMux()
+	s.tab5Routes(mux, func(h http.Handler) http.Handler { return h })
+	do := func(method, path string, body []byte) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(method, path, bytes.NewReader(body)))
+		return w
+	}
+	if w := do("GET", "/api/tab5/want", nil); w.Body.String() != "0" {
+		t.Fatalf("nobody is watching yet, want 0, got %q", w.Body.String())
+	}
+	if w := do("GET", "/api/tab5/screen", nil); w.Code != 404 { // the page asks before any picture exists, which also counts as watching
+		t.Fatalf("no picture yet should be 404, got %d", w.Code)
+	}
+	if w := do("GET", "/api/tab5/want", nil); w.Body.String() != "1" {
+		t.Fatalf("a viewer asked, want 1, got %q", w.Body.String())
+	}
+	if w := do("POST", "/api/tab5/screen", []byte("not a jpeg")); w.Code != 400 {
+		t.Fatalf("garbage must be refused, got %d", w.Code)
+	}
+	jpg := []byte{0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3}
+	if w := do("POST", "/api/tab5/screen", jpg); w.Code != 204 {
+		t.Fatalf("post: %d", w.Code)
+	}
+	w := do("GET", "/api/tab5/screen", nil)
+	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), jpg) || w.Header().Get("Content-Type") != "image/jpeg" || w.Header().Get("X-Updated") == "" {
+		t.Fatalf("get: %d %v", w.Code, w.Header())
+	}
+	if w := do("POST", "/api/tab5/screen", bytes.Repeat([]byte{0xFF, 0xD8}, maxScreenBytes)); w.Code != 400 {
+		t.Fatalf("an oversize picture must be refused, got %d", w.Code)
+	}
+	s.tab5.mu.Lock()
+	s.tab5.watched = time.Now().Add(-2 * watchWindow)
+	s.tab5.mu.Unlock()
+	if w := do("GET", "/api/tab5/want", nil); w.Body.String() != "0" {
+		t.Fatalf("an old viewer must not count, got %q", w.Body.String())
+	}
+}

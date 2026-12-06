@@ -154,6 +154,7 @@ void app_main(void) {
     api_start();
     net_start(&cfg);
     ota_boot();
+    mirror_start();
     ESP_LOGI(TAG, "Paddy started, free heap %u, free PSRAM %u", (unsigned)esp_get_free_heap_size(),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }

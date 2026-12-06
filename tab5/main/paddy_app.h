@@ -55,6 +55,9 @@ void ota_boot(void);
 bool ota_check(void); /* true when a different build is published */
 void ota_install(void);
 
+/* mirror.c: while a browser watches /tab5.html, posts a small picture of this screen to the server about every 2 s */
+void mirror_start(void);
+
 /* api.c: the requests for the screens added after the first firmware (paddy_core's PADDY_API_* numbers) */
 void api_start(void);
 void api_request(int what, const char *body);

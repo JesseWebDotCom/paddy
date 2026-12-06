@@ -61,6 +61,7 @@ type Server struct {
 	// FirmwareDir holds the Tab5 build the screens may download (paddy-tab5.bin and manifest.json). Empty: no update route.
 	FirmwareDir string
 	jobs        printJobs
+	tab5        tab5Screen
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -130,6 +131,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	s.extraRoutes(mux, guard)
 	s.firmwareRoutes(mux, guard)
+	s.tab5Routes(mux, guard)
 	if s.jobs.Library != nil {
 		s.jobRoutes(mux, guard)
 	}

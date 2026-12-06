@@ -277,6 +277,16 @@
       "note": "The Tab5 asks for a version, size and sha256, downloads the image from this server only, checks it, writes the other app slot and restarts. tools/publish-firmware.sh copies a build into <data>/firmware/. The web app has nothing to update."
     },
     {
+      "id": "tab5-screen",
+      "title": "Tab5 screen mirror on the web (/tab5.html)",
+      "routes": [
+        "/api/tab5/want",
+        "/api/tab5/screen"
+      ],
+      "tab5": "built",
+      "note": "The Tab5 sends a 640x360 JPEG of its own display about every 2 s, only while a browser has /tab5.html open (the server's want answer). tools/tab5-screenshot.sh saves one to a file. A tap-through from the browser is not built."
+    },
+    {
       "id": "queue-schedule",
       "title": "Schedule a queued print for a time",
       "routes": [

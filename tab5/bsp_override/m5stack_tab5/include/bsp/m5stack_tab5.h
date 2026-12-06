@@ -465,6 +465,9 @@ lv_display_t *bsp_display_start_with_config(const bsp_display_cfg_t *cfg);
  */
 lv_indev_t *bsp_display_get_input_dev(void);
 
+/** The display's LCD panel handle (Paddy's screen mirror reads its frame buffer). */
+esp_lcd_panel_handle_t bsp_display_panel(void);
+
 /**
  * @brief Take LVGL mutex
  *

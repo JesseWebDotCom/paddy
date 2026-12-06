@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tab5 screen</title>
+<style>
+  :root { color-scheme: dark light; --bg:#101216; --fg:#e8eaed; --dim:#9aa0a6; --line:#2a2d33; }
+  @media (prefers-color-scheme: light) { :root { --bg:#f4f5f7; --fg:#15171a; --dim:#5f6368; --line:#d4d7dc; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:18px/1.4 system-ui, sans-serif; }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  p { margin:4px 0 12px; color:var(--dim); }
+  img { width:100%; height:auto; border:1px solid var(--line); border-radius:12px; background:#000; display:block; }
+  #msg { min-height:1.4em; }
+  a { color:inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tab5 screen</h1>
+  <p id="msg">Waiting for the Tab5...</p>
+  <img id="shot" alt="What the Tab5 is showing right now" hidden>
+  <p>The Tab5 sends a picture about every 2 seconds while this page is open, and stops when you close it. <a href="/">Back to Paddy</a></p>
+</main>
+<script>
+(function () {
+  var img = document.getElementById('shot'), msg = document.getElementById('msg'), last = 0, url = null;
+  function say(t) { msg.textContent = t; }
+  function age() { if (last) say('Updated ' + Math.max(0, Math.round(Date.now() / 1000 - last)) + ' s ago.'); }
+  async function tick() {
+    if (document.hidden) return;
+    try {
+      var r = await fetch('/api/tab5/screen', { cache: 'no-store' });
+      if (r.status === 401) { say('Sign in on the main page first, then come back here.'); return; }
+      if (r.status === 404) { say('Waiting for the Tab5. It answers within a few seconds if it is on and connected.'); return; }
+      if (!r.ok) { say('The server answered ' + r.status + '. Try again in a moment.'); return; }
+      last = parseInt(r.headers.get('X-Updated') || '0', 10);
+      var b = await r.blob(), u = URL.createObjectURL(b);
+      img.src = u; img.hidden = false;
+      if (url) URL.revokeObjectURL(url);
+      url = u; age();
+    } catch (e) { say('Can\'t reach Paddy. Check the server is running.'); }
+  }
+  tick(); setInterval(tick, 2000); setInterval(age, 1000);
+})();
+</script>
+</body>
+</html>

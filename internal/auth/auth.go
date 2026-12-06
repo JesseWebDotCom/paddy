@@ -355,6 +355,7 @@ func roleOr(r string) string {
 var viewMay = map[string]bool{
 	"/api/logout": true, "/api/people/subscribe": true, "/api/people/create": true,
 	"/api/people/test": true, "/api/alerts/dismiss": true,
+	"/api/tab5/screen": true, // a view-only Tab5 still shows its own screen to the web page
 }
 
 // SetViewPIN turns on a second PIN that signs screens in as view only.
