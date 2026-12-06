@@ -2,11 +2,13 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -78,12 +80,13 @@ func (s *Server) tab5Boot(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	t.mu.Unlock()
-	log.Printf("tab5 boot: version=%v reset=%v slot=%v ota=%v stage=%v expected=%v prev_up=%vs boots=%v int=%v psram=%v",
-		rec["version"], rec["reset"], rec["slot"], rec["ota_state"], rec["stage"], rec["expected"], rec["prev_uptime_s"],
-		rec["boots"], rec["free_internal"], rec["free_psram"])
+	// The values came from the screen: quote them so a newline or a fake "log line" inside one stays inside one line.
+	log.Printf("tab5 boot: version=%s reset=%s slot=%s ota=%s stage=%s expected=%s prev_up=%ss boots=%s int=%s psram=%s",
+		lq(rec["version"]), lq(rec["reset"]), lq(rec["slot"]), lq(rec["ota_state"]), lq(rec["stage"]), lq(rec["expected"]), lq(rec["prev_uptime_s"]),
+		lq(rec["boots"]), lq(rec["free_internal"]), lq(rec["free_psram"]))
 	if rec["panic_pc"] != nil {
-		log.Printf("tab5 panic: version=%v task=%v pc=%v ra=%v cause=%v tval=%v bt=%v", rec["version"], rec["panic_task"], rec["panic_pc"],
-			rec["panic_ra"], rec["panic_cause"], rec["panic_tval"], rec["panic_bt"])
+		log.Printf("tab5 panic: version=%s task=%s pc=%s ra=%s cause=%s tval=%s bt=%s", lq(rec["version"]), lq(rec["panic_task"]), lq(rec["panic_pc"]),
+			lq(rec["panic_ra"]), lq(rec["panic_cause"]), lq(rec["panic_tval"]), lq(rec["panic_bt"]))
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -129,4 +132,13 @@ func (s *Server) tab5Sound(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, "GET or POST only", http.StatusMethodNotAllowed)
 	}
+}
+
+// lq is a value from a client, made safe for one log line: printed, cut to 200 characters and quoted.
+func lq(v any) string {
+	t := fmt.Sprint(v)
+	if r := []rune(t); len(r) > 200 {
+		t = string(r[:200])
+	}
+	return strconv.Quote(t)
 }
