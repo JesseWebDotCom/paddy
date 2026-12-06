@@ -1,8 +1,8 @@
-.PHONY: build test demo dist icons release parity sim
+.PHONY: build test demo dist icons release parity sim docs
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
-	go vet ./... && go test ./... && python3 tools/parity.py && python3 tools/genjobnames.py --check && node tools/names_check.js && $(MAKE) -C tab5/tests test
+	go vet ./... && go test ./... && python3 tools/parity.py && python3 tools/genjobnames.py --check && node tools/names_check.js && $(MAKE) -C tab5/tests test && python3 tools/docs_check.py
 demo: build
 	./paddy --demo
 icons:
@@ -27,3 +27,7 @@ sim:
 # Fails when the web app, the Tab5 app and the server drift apart (see parity.json).
 parity:
 	python3 tools/parity.py
+
+# Rebuilds docs/*.html from tools/docs-src (edit the sources, not the HTML), then runs the docs check.
+docs:
+	python3 tools/mkdocs.py && python3 tools/docs_check.py
