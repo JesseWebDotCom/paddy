@@ -568,3 +568,22 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 /* Keyboard focus is always visible (a mouse or a touch does not show it). */
 :focus-visible{outline:4px solid var(--acc,#00ae42);outline-offset:3px}
 input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-offset:2px}
+
+/* print tips (web/tips.js): the chip at the end of the facts row, the details sheet, the card on a start sheet, the button under a spool */
+.about[data-act]{cursor:pointer}
+.abt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tipchip{display:inline-flex;align-items:center;gap:10px;height:44px;margin-left:auto;padding:0 12px 0 10px;border-radius:22px;background:color-mix(in srgb,var(--acc) 22%,var(--card));color:var(--text);font-size:26px;font-weight:600;white-space:nowrap;flex:none}
+.tipchip .ic:first-child{color:var(--acc)}.tipchip .ic:last-child{color:var(--dim)}
+.about.slim .tipchip{margin-left:auto}
+.slotc{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}.slotc>.slot{flex:1;width:100%}
+.tipbtn{width:100%;flex:none}
+.tiph{font-size:30px!important;margin-bottom:6px}
+.tipl{list-style:none;padding:0;margin:10px 0 14px;display:flex;flex-direction:column;gap:8px}.tipl li{font-size:30px;color:var(--text);line-height:1.3}
+.tipn{display:flex;flex-direction:column;gap:6px}.tipn div{display:flex;gap:14px;font-size:26px;line-height:1.3;color:var(--dim)}.tipn b{flex:none;width:112px;color:var(--text);font-weight:600}
+.tipsrc{font-size:24px!important;margin-top:14px}
+.tipcard{display:flex;gap:16px;align-items:flex-start;margin-top:14px;padding:16px 20px;border-radius:24px;background:color-mix(in srgb,var(--acc) 20%,var(--card));color:var(--acc)}
+.tipcard>.ic{flex:none;margin-top:2px}.tipcard b{display:block;font-size:30px;color:var(--text)}.tipcard span{display:block;font-size:26px;color:var(--dim);margin-top:2px}
+.tipcard .row{margin-top:12px;gap:12px;flex-wrap:wrap}.sheet .tipcard .row .btn{flex:none}
+.pt .about .abf{flex-wrap:wrap}.pt .tipchip{height:40px}
+.tipcard.cmp{align-items:center}.tipcard.cmp>div{display:flex;align-items:center;gap:16px;flex:1;min-width:0}.tipcard.cmp b{flex:1;font-size:28px}.tipcard.cmp .row{margin-top:0}
+.sheet.wide{max-height:calc(100% - 24px);overflow-y:auto}

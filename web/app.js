@@ -1,6 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const P={
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
  wifi:'<path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>',
  more:'<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
@@ -118,7 +119,7 @@ function sync(d){
  if(d.askAlerts&&S.authed&&!S.sheet&&(Date.now()/1000-(+d.printId||0))<600){S.sheet='alerts';S.al={step:'ask',intent:'print'}}
  else if(!d.askAlerts&&S.sheet==='alerts'&&S.al&&S.al.intent==='print'&&(S.al.step==='ask'||S.al.step==='pick'))S.sheet=null;
  const wasFree=S.free;S.free=!!d.online&&['idle','done','failed'].includes(d.phase);
- S.errCode=d.errorCode||'';S.alerts=d.alerts||[];S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';S.fwNew=d.firmwareNew||'';S.door=!!d.door;
+ S.errCode=d.errorCode||'';S.alerts=d.alerts||[];S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';S.fwNew=d.firmwareNew||'';S.door=!!d.door;tipSync(d);
  let m={printing:'printing',prepare:'heating',paused:'paused',done:'done',failed:'failed'}[d.phase]||'idle';
  // "Done" and "Dismiss" stick until the next print: the printer keeps saying FINISH, so remember which end was answered.
  if((m==='done'||m==='failed')&&S.ack===d.phase+'|'+(d.printId||'')+'|'+(d.job||''))m='idle';
@@ -220,7 +221,7 @@ async function loadTL(){try{S.tls=await jget('/api/timelapse');render()}catch(e)
 async function loadObjs(){try{S.objs=await jget('/api/print/objects');S.objSel=[];render()}catch(e){S.objs={found:false};render()}}
 async function saveCfg(){try{await post('/api/settings',S.cfg)}catch(e){toast(e.message)}}
 async function fsBody(){const f=S.fs;return {source:'library',name:f.name,plate:f.plate,useAms:f.useAms,ams:f.useAms?f.ams:[],options:f.opts}}
-async function fsStart(){S.startc={name:S.fs.name,body:await fsBody(),res:{problems:[],warnings:[]}};S.sheet='startconfirm';render();try{{const r=await post('/api/print/check',S.startc.body);S.startc.res={problems:r.problems||[],warnings:r.warnings||[],issues:r.issues||[],canOverride:!!r.canOverride}}}catch(e){S.startc.err=e.message}render()}
+async function fsStart(){S.tipGot=false;S.startc={name:S.fs.name,body:await fsBody(),res:{problems:[],warnings:[]}};S.sheet='startconfirm';render();try{{const r=await post('/api/print/check',S.startc.body);S.startc.res={problems:r.problems||[],warnings:r.warnings||[],issues:r.issues||[],canOverride:!!r.canOverride}}}catch(e){S.startc.err=e.message}render()}
 async function fsGo(){const c=S.startc;c.busy=true;c.err='';render();try{await post('/api/print/start',{...c.body,force:c.res.warnings.length>0,override:!!(c.override&&c.res.canOverride)});S.sheet=null;S.startc=null;S.stack=[];S.screen='home';toast('Sent to the printer.',true)}catch(e){c.busy=false;c.err=e.message}render()}
 async function fsQueue(){try{await post('/api/queue/add',await fsBody());toast('Added to the queue.',true)}catch(e){toast(e.message)}render()}
 async function schGo(){const c=S.sch,t=Math.floor(nextAt(c.h,c.m)/1000);try{const it=await post('/api/queue/add',await fsBody());await post('/api/queue/schedule',c.mode==='finish'?{id:it.id,finishBy:t,plateClear:true}:{id:it.id,startAt:t,plateClear:true});S.sheet=null;S.sch=null;toast('Scheduled. It will start by itself.',true)}catch(e){c.err=e.message}render()}
@@ -283,6 +284,30 @@ const tcol=a=>'tc-'+tst(a);
 function startsIn(){const gn=S.nozzle[1]-S.nozzle[0],gb=S.bed[1]-S.bed[0],m=Math.ceil(Math.max(gn>0?gn/3:0,gb>0?gb/0.35:0)/60);return m>=1?'Starts in about '+m+' min':'Starting now'}
 let PI=null,piJob=null;
 function pinfo(){if(S.job&&piJob!==S.job){piJob=S.job;PI=null;fetch('/api/print/info').then(r=>r.ok?r.json():null).then(j=>{PI=j||{};render()}).catch(()=>{PI={}})}return PI}
+// ---- print tips (web/tips.js and web/materials.js: the same rule as the server and the Tab5) ----
+// The server keeps "Show print tips" and the materials told "don't show again" and sends both with every state. A change made here is held for
+// a few seconds: a state already on its way still has the old values. A server that sends nothing shows no tips.
+const tipsOn=()=>S.printTips===true;
+function tipSync(d){let on=d.printTips,hid=d.tipsHidden||[];if(S.tipHold&&Date.now()-S.tipHold.t<4000&&on!==undefined){on=S.tipHold.on;hid=S.tipHold.hid}S.printTips=on;S.tipsHidden=hid;if(S.cfg&&on!==undefined){S.cfg.printTips=on;S.cfg.tipsHidden=hid}}
+function tipSave(on,hid){S.tipHold={t:Date.now(),on,hid};S.printTips=on;S.tipsHidden=hid;if(S.cfg){S.cfg.printTips=on;S.cfg.tipsHidden=hid}post('/api/settings',{printTips:on,tipsHidden:hid}).catch(e=>toast(e.message))}
+function tipActiveType(){const a=AMS.find(t=>t.act&&t.t&&t.t!=='Empty');return a?a.t:EXT&&EXT.active&&EXT.type&&EXT.type!=='Empty'?EXT.type:''}
+// the material of the running print: the sliced file's filament types, else the spool in use; with several, the most demanding one
+function tipPrint(){const pi=pinfo(),ty=((pi&&pi.job===S.job&&pi.filaments)||[]).map(f=>f.type).filter(Boolean);if(!ty.length&&tipActiveType())ty.push(tipActiveType());return tipPick(ty,S.model)}
+// the material a print would use, on the start sheet: the file's types for the chosen plate, else the spool it is mapped to, else the spool in use
+function tipStart(){const c=S.startc;if(!c)return null;const item=(S.lib||[]).find(x=>x.name===c.name),pl=item&&item.plates&&(item.plates.find(p=>p.index===c.body.plate)||item.plates[0]);
+ const ty=((pl&&pl.filaments)||[]).map(f=>f.type).filter(Boolean);if(!ty.length&&c.body.useAms&&AMS[c.body.ams[0]]&&AMS[c.body.ams[0]].t)ty.push(AMS[c.body.ams[0]].t);if(!ty.length&&tipActiveType())ty.push(tipActiveType());return tipPick(ty,S.model)}
+function tipPf(){const c=S.pfc;if(!c)return null;const a=c.useAms?AMS[c.slot]:EXT&&EXT.type?{t:EXT.type}:null,ty=a&&a.t&&a.t!=='Empty'?[a.t]:tipActiveType()?[tipActiveType()]:[];return tipPick(ty,S.model)}
+function tipSpool(a){return a&&a.t&&a.t!=='Empty'?tipPick([a.t],S.model):null}
+function tipFind(c){return !c?null:c.k==='print'?tipPrint():c.k==='spool'?tipSpool(c.i>=0?AMS[c.i]:EXT&&{t:EXT.type}):null}
+// the chip on the printing screen: the one thing to do. Not when the print has ended: the safety bar has its own words then.
+function tipChipBtn(){if(!tipsOn()||!['printing','heating','paused'].includes(S.mode))return '';const t=tipPrint();return t?`<button class="tipchip" data-act="tip" data-v="print">${ic('info',30)}<span>${esc(tipChip(t,S.bed[1]))}</span>${ic('right',26)}</button>`:''}
+function tipSheet(){const t=tipFind(S.tipc);if(!t)return '';const notes=[['Plate',t.plate],['Nozzle',t.nozzle],['Drying',t.dry],['AMS',t.ams]].filter(x=>x[1]);
+ return `<div class="ovl"><div class="sheet wide"><h3>${esc(t.name)} tips</h3><p class="tiph">${esc(t.headline)}</p><ul class="tipl">${t.details.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><div class="tipn">${notes.map(n=>`<div><b>${n[0]}</b><span>${esc(n[1])}</span></div>`).join('')}</div><p class="dim tipsrc">From Bambu Lab's own guidance. Paddy is unofficial.</p><div class="row"><button class="btn pri" data-act="close">Close</button></div></div></div>`}
+// the short card on a start sheet: not when tips are off, the material is unknown or hidden, or Got it was tapped
+function tipCard(t,crowded){if(!tipsOn()||S.tipGot||!t||(S.tipsHidden||[]).includes(t.key))return ''; // crowded: two or more findings above, so one short line
+ return `<div class="tipcard${crowded?' cmp':''}">${ic('info',38)}<div><b>${esc(t.headline)}</b>${t.details[0]&&!crowded?`<span>${esc(t.details[0])}</span>`:''}<div class="row"><button class="btn sm pri" data-act="tipgot">Got it</button>${crowded?'':`<button class="btn sm" data-act="tiphide" data-v="${esc(t.key)}">Don't show again for this material</button>`}</div></div></div>`}
+function tipsScr(){const known=S.printTips!==undefined,hid=(S.tipsHidden||[]).length;
+ return `<div class="scr" style="gap:14px">${sub('Print tips')}${card('Show print tips',known?tog('tipsw',tipsOn()):'<span class="lbl">Not available</span>',"Advice for the filament you print: door or lid, plate, nozzle, drying. It comes from Bambu Lab's own guidance. The Tab5 follows this switch.")}${card(hid?`Start cards are hidden for ${hid} material${hid>1?'s':''}`:'No start card is hidden',`<button class="btn sm" data-act="tipsreset" ${hid?'':'disabled'}>Show them again</button>`)}${known?'':'<div class="lbl">This server is too old to keep the setting, so no tips are shown. Update the server.</div>'}</div>`}
 function home(){
  if(S.mode==='lowfil'||S.mode==='runout')return alertScr();
  if(S.mode==='idle')return gIdle();
@@ -303,7 +328,8 @@ function home(){
  const facts=[fl.map(f=>((f.name?f.name+' ':'')+(f.type||'')).trim()).filter(Boolean).join(', '),pi.grams?Math.round(pi.grams)+' g':'',pi.plate?'Plate '+pi.plate:''].filter(Boolean).join('  ·  ');
  const own=pi.title&&pi.title.toLowerCase()!==jn().toLowerCase(),rich=own||pi.designer;
  const sw=fl.filter(f=>f.color&&f.color[0]==='#').map(f=>`<i class="sw" style="background:${esc(f.color)}"></i>`).join('');
- const strip=!rich&&!facts?'':`<button class="about ${rich?'':'slim'}" data-act="go" data-v="details">${rich?`<div class="ab1">${own?`<b>${esc(pi.title)}</b>`:''}${pi.designer?`<span>by ${esc(pi.designer)}</span>`:''}</div>`:''}<div class="abf">${sw}<span>${esc(facts)}</span></div></button>`;
+ const chip=tipChipBtn(); // a print tip sits at the right end of the facts row
+ const strip=!rich&&!facts&&!chip?'':`<div class="about ${rich?'':'slim'}" ${rich||facts?'data-act="go" data-v="details"':''}>${rich?`<div class="ab1">${own?`<b>${esc(pi.title)}</b>`:''}${pi.designer?`<span>by ${esc(pi.designer)}</span>`:''}</div>`:''}<div class="abf">${sw}<span class="abt">${esc(facts)}</span>${chip}</div></div>`;
  const acts=`<div class="acts a3">${done||failed?`<button class="btn pri f1" data-act="go" data-v="library">${ic('play',34)}Print again</button><button class="btn f1" data-act="done">Clear plate</button>`:`${heat?'':paused?`<button class="btn pri f1" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f1" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1 stp" data-act="stopask"><i class="sq"></i>${heat?'Cancel':'Stop'}</button>${!heat&&skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}`}<button class="btn f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`;
  const sbarBig=sf?`<div class="sbar big ${sf.k}">${ic(sf.k==='ok'?'check':'alert',84)}<div><b>${sf.h}</b><span>${sf.t}</span></div></div>`:'';
  return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${strip?sbar+strip:sbarBig}${acts}</div>`}
@@ -334,7 +360,8 @@ function filaments(){
  if(!AMS.length&&!(EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)))return `<div class="scr">${sub('Filaments',onl())}<div class="nocam" style="position:static;flex:1;color:var(--dim)">${pose('filaments',200,'bob')}<div>No AMS found.<br>Filament shows here when the printer reports one.</div></div></div>`;
  const hum=(AMS.find(a=>a.h)||{}).h||0;
  const card=(a,label,i)=>{const empty=!a.t||a.t==='Empty';const low=!empty&&a.r>=0&&a.r<=12;const inner=`${low?'<span class="badge">Low</span>':a.act&&!empty?'<span class="badge use">In use</span>':''}${spoolSvg(a.c,empty)}<span class="lbl">${label}</span><span class="nm"${empty?' style="color:var(--dim)"':''}>${empty?'Empty':esc(a.t)}</span>${empty?'':`${a.r>=0?`<div class="mini"><i style="width:${a.r}%;${low?'background:var(--err)':''}"></i></div>`:''}${a.r>=0?`<span class="lbl">${a.r}% left</span>`:''}`}`;
-  return i>=0?`<button class="slot ${S.sel===i?'sel':''}" data-act="slot" data-v="${i}">${inner}</button>`:`<div class="slot">${inner}</div>`};
+  const tb=tipsOn()&&tipSpool(a)?`<button class="btn sm tipbtn" data-act="tip" data-v="spool${i<0?'x':i}">Print tips</button>`:'';
+  return `<div class="slotc">${i>=0?`<button class="slot ${S.sel===i?'sel':''}" data-act="slot" data-v="${i}">${inner}</button>`:`<div class="slot">${inner}</div>`}${tb}</div>`};
  const extOn=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active); // the external spool is a card only when something is loaded or it is in use
  const ext=extOn?[{t:EXT.type||'Empty',c:safeColor(EXT.color),r:EXT.remain==null?-1:EXT.remain,act:!!EXT.active}]:[];
  return `<div class="scr">${sub('Filaments',onl())}${hum&&hum<=2?`<div class="row" style="flex:none;align-items:center"><span class="hum wet">${ic('drop',30)}Humid</span></div>`:''}<div class="slots${AMS.length+ext.length>5?' many':''}">${AMS.map((a,i)=>card(a,'Slot '+(i+1),i)).join('')}${ext.map(a=>card(a,'External',-1)).join('')}</div></div>`}
@@ -500,7 +527,7 @@ function tabBar(){
  const on=home?'home':S.screen;
  return `<nav class="tabs">${[['find','dir','Models'],['home','home','Devices'],['settings','gear','Me']].map(t=>`<button class="${t[0]===on?'on':''}" data-act="tab" data-v="${t[0]}">${ic(t[1],34)}${t[2]}</button>`).join('')}</nav>`}
 function settings(){
- const rows=[['help','Help','help'],['download','Find something to print','find'],['net','Model sites','sites'],['printer','Device control','controls'],['move','Move & extrude','move'],['spool','Filaments','filaments'],['list','History','history'],['bell','Alert people','alertppl'],['print','Print','library'],['list','Queue','queue'],['film','Timelapse','timelapse'],['coin','Costs & timelapse','costs'],['pulse','Activity','activity'],['camera2','Photos','photos'],['sparkle','Clean screen','clean'],['wrench','Maintenance','maint'],['sound','Display','display'],['sound','Sounds & units','sounds'],['net','Printer & server'+(S.fwNew?' (update available)':''),'network']].concat(S.open?[]:[['lock','Signed-in screens'+(S.pend.length?' ('+S.pend.length+' waiting)':''),'devices']]);
+ const rows=[['help','Help','help'],['download','Find something to print','find'],['net','Model sites','sites'],['printer','Device control','controls'],['move','Move & extrude','move'],['spool','Filaments','filaments'],['list','History','history'],['bell','Alert people','alertppl'],['print','Print','library'],['list','Queue','queue'],['film','Timelapse','timelapse'],['coin','Costs & timelapse','costs'],['info','Print tips','tips'],['pulse','Activity','activity'],['camera2','Photos','photos'],['sparkle','Clean screen','clean'],['wrench','Maintenance','maint'],['sound','Display','display'],['sound','Sounds & units','sounds'],['net','Printer & server'+(S.fwNew?' (update available)':''),'network']].concat(S.open?[]:[['lock','Signed-in screens'+(S.pend.length?' ('+S.pend.length+' waiting)':''),'devices']]);
  return `<div class="scr">${sub('Menu')}<div class="list grid">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],44)}<span class="grow">${r[1]}</span>${ic('right',34)}</button>`).join('')}</div></div>`}
 const seg=(act,cur,opts)=>`<div class="seg">${opts.map(o=>`<button class="btn sm ${String(cur)===String(o[0])?'sel':''}" data-act="${act}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
 const card=(label,ctl,note)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">${label}</span>${ctl}</div>${note?`<div class="lbl" style="margin-top:10px">${note}</div>`:''}</div>`;
@@ -546,6 +573,7 @@ const CONF={pause:{t:'Pause the print?',b:'The toolhead parks and the heaters st
 function sheet(){
  const s=S.sheet;if(!s)return '';
  if(s==='fetch')return fetchSheet();
+ if(s==='tip')return tipSheet();
  {const x=startSheets(s);if(x!==null)return x}
  if(s==='photo'&&S.photo)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/snapshots/get?name=${encodeURIComponent(S.photo)}" alt=""></div>`;
  if(s==='alerts'&&S.al)return alertSheet();
@@ -554,7 +582,7 @@ function sheet(){
  return ''}
 function startSheets(s){
  if(s==='startconfirm'&&S.startc){const c=S.startc,r=c.res||{problems:[],warnings:[]},nm=esc(c.name.replace(/\.gcode\.3mf$|\.3mf$/i,''));
-  return `<div class="ovl"><div class="sheet wide"><h3>${ic('print',44)} Start ${nm}?</h3><p>Make sure the plate is clear.</p>${ckSheetBody(c)}${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}<p class="dim" style="font-size:26px;margin-top:12px">New and untested on real printers. Watch the first layer.</p><div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="startgo" ${(r.problems.length&&!(r.canOverride&&c.override))||c.busy?'disabled':''}>${c.busy?'Sending...':(r.warnings.length||r.problems.length)?'Start anyway':'Start print'}</button></div></div></div>`}
+  return `<div class="ovl"><div class="sheet wide"><h3>${ic('print',44)} Start ${nm}?</h3><p>Make sure the plate is clear.</p>${ckSheetBody(c)}${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}${tipCard(tipStart(),r.problems.length+r.warnings.length>1)}<p class="dim" style="font-size:26px;margin-top:12px">New and untested on real printers. Watch the first layer.</p><div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="startgo" ${(r.problems.length&&!(r.canOverride&&c.override))||c.busy?'disabled':''}>${c.busy?'Sending...':(r.warnings.length||r.problems.length)?'Start anyway':'Start print'}</button></div></div></div>`}
  if(s==='sched'&&S.sch){const c=S.sch,pad=n=>String(n).padStart(2,'0'),when=nextAt(c.h,c.m);
   const step=(k,l,v)=>`<div class="seg"><button class="btn sm" data-act="schstep" data-k="${k}" data-v="-1">${ic('minus',32)}</button><b class="hrs" style="min-width:90px">${pad(v)}</b><button class="btn sm" data-act="schstep" data-k="${k}" data-v="1">${ic('plus',32)}</button></div>`;
   return `<div class="ovl"><div class="sheet wide"><h3>${ic('clock2',44)} Schedule</h3><div class="seg" style="gap:12px;margin:6px 0 12px"><button class="btn sm ${c.mode==='finish'?'sel':''}" data-act="schmode" data-v="finish">Finish by</button><button class="btn sm ${c.mode==='start'?'sel':''}" data-act="schmode" data-v="start">Start at</button></div><div class="row" style="gap:16px;flex-wrap:nowrap;align-items:center;justify-content:center">${step('h','h',c.h)}<b style="font-size:44px">:</b>${step('m','m',c.m)}</div><p class="dim" style="font-size:28px;margin-top:10px;text-align:center">${c.mode==='finish'?'Done by':'Starts'} ${new Date(when).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit',hour12:!S.clock24})}${c.mode==='finish'&&c.secs?` · starts about ${new Date(when-c.secs*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:!S.clock24})}`:''}</p><button class="btn sm ${c.clear?'sel':''}" style="margin-top:10px" data-act="schclear">The plate is clear and I want it to start by itself</button>${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}<div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="schgo" ${c.clear?'':'disabled'}>Schedule</button></div></div></div>`}
@@ -562,7 +590,7 @@ function startSheets(s){
  if(s==='tlplay'&&S.tlid)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/timelapse/play?id=${encodeURIComponent(S.tlid)}&fps=12" alt=""></div>`;
  if(s==='qprompt'&&S.queue&&S.queue.items.length){const it=S.queue.items.find(x=>!x.startAt)||S.queue.items[0];
   return `<div class="ovl"><div class="sheet wide"><h3>${ic('check',44)} Print finished</h3><p>Is the plate clear? Next in the queue: <b>${esc(it.req.name.replace(/\.gcode\.3mf$|\.3mf$/i,''))}</b>.</p>${gHint()}${S.qerr?`<div class="alerr">${esc(S.qerr)}</div>`:''}${S.free?'':`<p class="dim">${S.conn==='ok'?'A print is already running.':'The printer is offline.'} This will wait in the queue.</p>`}<div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="qnot">Not yet</button><button class="btn pri" data-act="qgo" data-v="${it.id}" ${S.free?'':'disabled'}>Plate is clear, start it</button></div></div></div>`}
- if(s==='pfpick'&&S.pfc)return `<div class="ovl"><div class="sheet wide"><h3>${ic('print',44)} Print ${esc(S.pfc.path.split('/').pop().replace(/\.gcode\.3mf$|\.3mf$/i,''))}?</h3><p>Which spool? Make sure the plate is clear.</p><div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn sm ${!S.pfc.useAms?'sel':''}" data-act="pfspool" data-v="ext">Spool holder</button>${AMS.map((t,k)=>`<button class="btn sm ${S.pfc.useAms&&S.pfc.slot===k?'sel':''}" data-act="pfspool" data-v="${k}">${dot(t.c)}Slot ${k+1}</button>`).join('')}</div>${S.pfc.err?`<div class="alerr">${esc(S.pfc.err)}</div>`:''}<p class="dim" style="font-size:26px;margin-top:12px">Paddy cannot read files stored on the printer, so it cannot check filament for you.</p><div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="pfgo">Start print</button></div></div></div>`;
+ if(s==='pfpick'&&S.pfc)return `<div class="ovl"><div class="sheet wide"><h3>${ic('print',44)} Print ${esc(S.pfc.path.split('/').pop().replace(/\.gcode\.3mf$|\.3mf$/i,''))}?</h3><p>Which spool? Make sure the plate is clear.</p><div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn sm ${!S.pfc.useAms?'sel':''}" data-act="pfspool" data-v="ext">Spool holder</button>${AMS.map((t,k)=>`<button class="btn sm ${S.pfc.useAms&&S.pfc.slot===k?'sel':''}" data-act="pfspool" data-v="${k}">${dot(t.c)}Slot ${k+1}</button>`).join('')}</div>${S.pfc.err?`<div class="alerr">${esc(S.pfc.err)}</div>`:''}${tipCard(tipPf())}<p class="dim" style="font-size:26px;margin-top:12px">Paddy cannot read files stored on the printer, so it cannot check filament for you.</p><div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="pfgo">Start print</button></div></div></div>`;
  return null}
 function nextAt(h,m){const d=new Date();d.setHours(h,m,0,0);if(d.getTime()<Date.now()+60000)d.setDate(d.getDate()+1);return d.getTime()}
 function autoMap(){const f=S.fs;if(!f||!S.lib)return;const item=S.lib.find(x=>x.name===f.name);if(!item||!item.plates)return;const plate=item.plates.find(p=>p.index===f.plate)||item.plates[0];const used=new Set();f.ams=plate.filaments.map(fl=>{let k=AMS.findIndex((t,i)=>!used.has(i)&&String(t.t).toLowerCase()===String(fl.type).toLowerCase());if(k<0)k=AMS.findIndex((t,i)=>!used.has(i)&&t.t!=='Empty');if(k<0)k=0;used.add(k);return k});f.useAms=AMS.length>0}
@@ -629,7 +657,7 @@ function render(){
  {const ae=document.activeElement;if(S.sheet==='alerts'&&ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName))return}
  if(gTyping())return;
  const T=eff(),st=$('#stage');
- const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,tlset:tlsetScr,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
+ const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,tlset:tlsetScr,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,tips:tipsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
  const tint=T==='light'?'#f4f6f9':'#101114',live=S.tint&&S.authed!==false&&S.conn==='ok',glow=live?(GLOW[S.mode]||GLOW.idle):'var(--bg)';
  const html0=S.authed===null?splash():S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+tabBar()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?offline():''));
  const html=gWrap(html0);
@@ -663,7 +691,7 @@ let lastPT=null;
 
 /* ---------- actions ---------- */
 function go(s){for(const k in PGS)PGS[k]=0;if(s==='clean'){S.clean=Date.now()+30000;render();return}S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='find'){S.sinfo||loadInfo();loadSites()}if(s==='sites')loadSites();if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}if(s==='activity'){S.audit=null;loadAudit()}if(s==='library'){S.lib=null;S.pf=null;loadLib();loadCfg()}if(s==='display')loadCfg();if(s==='queue'){S.queue=null;loadQueue()}if(s==='timelapse'){S.tls=null;loadTL()}if(s==='costs'||s==='tlset')loadCfg();if(s==='objects'){S.objs=null;loadObjs()}if(s==='photos'){S.snaps=null;loadSnaps()}if(s==='alertppl')loadPeople().then(render)}
-const CTRL=new Set(['fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','presence','preslv','tlfetch','tldelp','tlkeep','tlcap','tlsync','tlvdel','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok']);
+const CTRL=new Set(['fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','presence','preslv','tlfetch','tldelp','tlkeep','tlcap','tlsync','tlvdel','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok','tiphide','tipsw','tipsreset']);
 function act(a,v,k){
  if(S.role==='view'&&CTRL.has(a)){toast('This screen is view only. Sign in with the full PIN to control the printer.',true);return}
  switch(a){
@@ -743,7 +771,7 @@ function act(a,v,k){
   case 'schstep':S.sch[k]=k==='h'?((S.sch.h+ +v)%24+24)%24:((S.sch.m+ +v*5)%60+60)%60;break;
   case 'schclear':S.sch.clear=!S.sch.clear;break;
   case 'schgo':schGo();return;
-  case 'pfstart':S.pfc={path:v,useAms:false,slot:0};S.sheet='pfpick';break;
+  case 'pfstart':S.tipGot=false;S.pfc={path:v,useAms:false,slot:0};S.sheet='pfpick';break;
   case 'pfspool':if(v==='ext'){S.pfc.useAms=false}else{S.pfc.useAms=true;S.pfc.slot=+v}break;
   case 'pfgo':pfGo();return;
   case 'qstart':qStart(v,false);return;
@@ -760,6 +788,11 @@ function act(a,v,k){
   case 'tlvdel':post('/api/timelapse/video/delete',{name:v}).then(loadTL).catch(e=>toast(e.message));return;
   case 'tlsync':S.tlv=Object.assign({},S.tlv,{status:{state:'busy',message:'Checking the printer...'}});render();post('/api/timelapse/sync',{}).then(loadTL).catch(e=>toast(e.message));return;
   case 'presence':S.cfg.presence=!S.cfg.presence;saveCfg();break;
+  case 'tip':S.tipc=v==='print'?{k:'print'}:{k:'spool',i:v==='spoolx'?-1:+v.slice(5)};S.sheet='tip';break;
+  case 'tipgot':S.tipGot=true;break;
+  case 'tiphide':tipSave(S.printTips===true,[...new Set([...(S.tipsHidden||[]),v])]);S.tipGot=true;break;
+  case 'tipsw':tipSave(!tipsOn(),S.tipsHidden||[]);break;
+  case 'tipsreset':tipSave(tipsOn(),[]);break;
   case 'preslv':S.cfg.presenceLevel=+v;saveCfg();break;
   case 'tlfetch':S.cfg.tlFetch=!S.cfg.tlFetch;saveCfg();break;
   case 'tldelp':S.cfg.tlDeleteOnPrn=!S.cfg.tlDeleteOnPrn;saveCfg();break;
