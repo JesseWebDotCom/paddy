@@ -153,6 +153,7 @@ void app_main(void) {
     camera_start();
     api_start();
     net_start(&cfg);
+    ota_boot();
     ESP_LOGI(TAG, "Paddy started, free heap %u, free PSRAM %u", (unsigned)esp_get_free_heap_size(),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 }

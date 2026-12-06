@@ -57,8 +57,10 @@ type Server struct {
 	// ExtraFetchHosts and FetchTransport are for the demo, which fetches from made-up sites. Leave them empty.
 	ExtraFetchHosts []string
 	FetchTransport  http.RoundTripper
-	Snap    *snap.Store
-	jobs    printJobs
+	Snap            *snap.Store
+	// FirmwareDir holds the Tab5 build the screens may download (paddy-tab5.bin and manifest.json). Empty: no update route.
+	FirmwareDir string
+	jobs        printJobs
 
 	mu      sync.Mutex
 	subs    map[chan struct{}]struct{}
@@ -127,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 		s.peopleRoutes(mux, guard)
 	}
 	s.extraRoutes(mux, guard)
+	s.firmwareRoutes(mux, guard)
 	if s.jobs.Library != nil {
 		s.jobRoutes(mux, guard)
 	}

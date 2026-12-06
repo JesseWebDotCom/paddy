@@ -22,4 +22,22 @@ menu "Paddy"
         default 50
         range 0 100
 
+    config PADDY_OTA_TEST_SERVER
+        string "Update test: fetch software updates from this host:port instead of the paired server"
+        default ""
+        help
+            For testing the software update only. Leave empty. The sign-in token still comes from the paired server.
+
+    config PADDY_OTA_TEST_AUTOUPDATE
+        bool "Update test: check and install a newer published build 25 s after boot"
+        default n
+        help
+            For testing the software update without touching the screen. Leave off.
+
+    config PADDY_OTA_TEST_CRASH
+        bool "Update test: crash 10 s after boot, to prove the rollback"
+        default n
+        help
+            For testing the rollback. Leave off.
+
 endmenu

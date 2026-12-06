@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -261,6 +262,7 @@ func main() {
 	srv.People = pp
 	srv.Alerts = nt
 	srv.Audit, srv.Snap = alog, sn
+	srv.FirmwareDir = filepath.Join(*data, "firmware")
 	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
 	srv.StartTimelapseSync(ctx)
 	if *demoMode {

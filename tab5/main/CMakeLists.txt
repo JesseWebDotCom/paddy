@@ -1,9 +1,9 @@
 idf_component_register(
-    SRCS "main.c" "net.c" "api.c" "camera.c" "sound.c" "c6_ota.c"
+    SRCS "main.c" "net.c" "api.c" "camera.c" "sound.c" "c6_ota.c" "ota.c"
     INCLUDE_DIRS "."
     EMBED_FILES "c6/network_adapter_esp32c6.bin"
     REQUIRES paddy_core paddy_ui
-    PRIV_REQUIRES nvs_flash esp_wifi esp_netif esp_event esp_http_client esp_timer esp_driver_jpeg
+    PRIV_REQUIRES nvs_flash app_update mbedtls esp_wifi esp_netif esp_event esp_http_client esp_timer esp_driver_jpeg
                   espressif__m5stack_tab5 espressif__mdns espressif__esp_hosted espressif__esp_wifi_remote
                   espressif__esp_codec_dev lvgl__lvgl
 )

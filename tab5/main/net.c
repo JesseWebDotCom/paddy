@@ -237,6 +237,13 @@ static int http_small(esp_http_client_method_t m, const char *path, const char *
     return status;
 }
 
+/* ota.c tells the Settings screen how the update is going. */
+void ota_report(int state, int pct, const char *text) {
+    UI_LOCK();
+    paddy_ui_set_update(state, pct, text);
+    UI_UNLOCK();
+}
+
 static void clear_token(void) {
     xSemaphoreTake(mu, portMAX_DELAY);
     C.token[0] = 0;
@@ -332,6 +339,8 @@ static void req_task(void *arg) {
                 {PADDY_NET_METHOD, HTTP_METHOD_POST, "/api/people/method"},
                 {PADDY_NET_DISMISS, HTTP_METHOD_POST, "/api/alerts/dismiss"},
             };
+            if (r.what == PADDY_NET_OTA_CHECK) { ota_check(); continue; } /* the Tab5's own software, see ota.c */
+            if (r.what == PADDY_NET_OTA_INSTALL) { ota_install(); continue; }
             if (r.what == PADDY_NET_THUMB) { /* the plate picture: also a JPEG, not JSON */
                 camera_fetch_thumb(r.body);
                 continue;

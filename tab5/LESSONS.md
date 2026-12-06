@@ -66,6 +66,16 @@ touch, Wi-Fi or audio code.
 - At 7b379d4 (QR, send-a-link, library) internal free fell to 7 KB. Big statics can go to PSRAM with `EXT_RAM_BSS_ATTR` (`CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y`): the feature state `FT` (23 KB), the event parser `sse` and the camera `chunk` are there now, and internal free is 25.7 KB (largest 24.6 KB). 3 minute soak with 5 scenarios was clean (no resets, no watchdog, PSRAM steady near 23.1 MB). App is 4.0 MB of 6 MB.
 - `i2s_channel_disable ... has not been enabled yet` is logged at each tone close. Harmless noise so far.
 
+## Software updates over Wi-Fi (2026-12-06, proven on the real unit)
+
+- Flash has two 6 MB app slots (`ota_0`, `ota_1`) and an `otadata` partition; the app is about 4 MB. Changing the table needs one cable flash. NVS stays at the same place, so the Wi-Fi settings and the pairing survive it.
+- Settings, Printer & server, "Tab5 software": Check for update, then Install. `main/ota.c` asks the server for `/api/firmware` (version, size, sha256), streams `/api/firmware/image` into the other slot while hashing, refuses a size or sha256 mismatch, then reboots into it. Only the paired server is contacted. The C6 update (`c6_ota.c`) is untouched.
+- Rollback: `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y`. A new image is "pending verify" and confirms itself after 30 s of running; any reset before that puts the old image back. Proven with a build that aborts 10 s after boot: it came back up on the old slot every time.
+- The bootloader had 624 bytes to spare and rollback code needs more, so the bootloader log level is WARN (13% free now).
+- The version is `PROJECT_VER`, the short git commit set by `dev-flash.sh` (`PADDY_FW_VERSION` overrides). `tools/publish-firmware.sh [data] [build]` copies the build and a manifest read from the image itself into `<data>/firmware/`; the server needs no restart for a new build, but a server built before this change has no `/api/firmware` route and answers 404.
+- Update time: about 20 s to download 4 MB over the C6 link, 50 s from boot-check to restart.
+- Test switches in Kconfig (all off): `PADDY_OTA_TEST_SERVER` (fetch from another host:port), `PADDY_OTA_TEST_AUTOUPDATE` (check and install 25 s after boot), `PADDY_OTA_TEST_CRASH`. Also: an existing `sdkconfig` keeps old values, so set the same symbols in it; esptool reset while a serial reader holds the port is flaky, so reset with an RTS toggle from the reader's own port.
+
 ## Audio
 
 - The microphone and speaker share one I2S bus. Set the DAC output to LINE1 at boot and keep the speaker-enable line on.

@@ -78,7 +78,7 @@ enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -148,6 +148,7 @@ static struct {
     paddy_cool_t cool;
     paddy_al_t al;
     paddy_idle_t idle;
+    struct { int state, pct; char text[96]; } ota; /* the Tab5's own software update (Printer & server screen) */
     paddy_mode_t last_mode;
     uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
     lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
@@ -2202,6 +2203,8 @@ static uint32_t root_key(void) {
         for (const char *c = G.st.firmware; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
         for (const char *c = G.st.wifi; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
         for (const char *c = G.server_label; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
+        h = h32(h, (uint32_t)(G.ota.state * 101 + G.ota.pct));
+        for (const char *c = G.ota.text; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
     }
     if (G.v.mode == PADDY_MODE_LOWFIL || G.v.mode == PADDY_MODE_RUNOUT) {
         for (const char *c = G.st.error; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
@@ -3253,6 +3256,14 @@ static void act(int a, int v, int k) {
         break;
     case A_OVT: G.overlays = !G.overlays; break;
     case A_HUD: G.hud_off = !G.hud_off; break;
+    case A_OTA: /* v 0: check for a newer Tab5 build; v 1: install it */
+        if (G.view || G.ota.state == PADDY_OTA_CHECKING || G.ota.state == PADDY_OTA_LOADING || G.ota.state == PADDY_OTA_RESTART) break;
+        G.ota.state = v ? PADDY_OTA_LOADING : PADDY_OTA_CHECKING;
+        G.ota.pct = 0;
+        snprintf(G.ota.text, sizeof G.ota.text, "%s", v ? "Starting the download..." : "Checking...");
+        if (G.cb.post) G.cb.post(v ? PADDY_NET_OTA_INSTALL : PADDY_NET_OTA_CHECK, "", G.cb.user);
+        G.rev++;
+        break;
     case A_SETUP: G.setup = true; G.first_boot = false; break;
     case A_SETUPCANCEL: G.setup = false; break;
     case A_SHOWPW:
@@ -3452,6 +3463,16 @@ void paddy_ui_set_photo(const lv_image_dsc_t *img) {
         G.photo = img;
     }
     build_photo();
+}
+
+void paddy_ui_set_update(int state, int pct, const char *text) {
+    G.ota.state = state;
+    G.ota.pct = pct;
+    snprintf(G.ota.text, sizeof G.ota.text, "%s", text ? text : "");
+    if (G.screen == S_NETWORK) {
+        G.rev++;
+        render(true);
+    }
 }
 
 void paddy_ui_set_role(bool view_only) {

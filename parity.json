@@ -267,6 +267,16 @@
       "note": "The server converts the PNG to a small JPEG (fmt=jpg) that the Tab5 decodes in hardware. Used on the print card, the library and the file page; the filament-color dots stay as the fallback."
     },
     {
+      "id": "tab5-update",
+      "title": "Tab5 software update over the home network",
+      "routes": [
+        "/api/firmware",
+        "/api/firmware/image"
+      ],
+      "tab5": "built",
+      "note": "The Tab5 asks for a version, size and sha256, downloads the image from this server only, checks it, writes the other app slot and restarts. tools/publish-firmware.sh copies a build into <data>/firmware/. The web app has nothing to update."
+    },
+    {
       "id": "queue-schedule",
       "title": "Schedule a queued print for a time",
       "routes": [

@@ -36,6 +36,8 @@ enum {
     PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS,
     PADDY_NET_SNAPS,  /* GET: the photo list */
     PADDY_NET_THUMB,  /* POST: body is "slot\nplate\nname"; the plate picture comes back through paddy_ui_set_thumb */
+    PADDY_NET_OTA_CHECK,   /* POST: ask the server for the newest Tab5 software; the answer comes through paddy_ui_set_update */
+    PADDY_NET_OTA_INSTALL, /* POST: download it, check it, install it and restart */
     PADDY_NET_PHOTO   /* POST: body is the photo name; the picture comes back through paddy_ui_set_photo, not paddy_ui_on_http */
 };
 
@@ -75,6 +77,9 @@ void paddy_ui_camera_updated(void);                 /* redraw the picture after 
 #define PADDY_THUMB_SLOTS 8 /* plate pictures held at once */
 #define PADDY_THUMB_PX 256  /* each at most this many pixels on a side */
 void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot); /* a plate picture decoded into a slot; NULL when there is none */
+/* How the Tab5's own software update is going (Printer & server screen). */
+enum { PADDY_OTA_IDLE, PADDY_OTA_CHECKING, PADDY_OTA_CURRENT, PADDY_OTA_AVAILABLE, PADDY_OTA_LOADING, PADDY_OTA_RESTART, PADDY_OTA_FAILED };
+void paddy_ui_set_update(int state, int pct, const char *text);
 void paddy_ui_set_photo(const lv_image_dsc_t *img); /* a photo the person asked for, decoded; NULL when it could not be loaded */
 void paddy_ui_show_setup(const char *ssid, const char *server, bool first_boot);
 void paddy_ui_set_found_server(const char *host_port); /* offered by mDNS, shown as a button */

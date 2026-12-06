@@ -49,6 +49,12 @@ int64_t net_server_now(void);
 bool net_snapshot(paddy_addr_t *addr, char *token, size_t token_n);
 bool net_link_live(void);
 
+/* ota.c: update the Tab5's software from the server (Settings > Printer & server). ota_check and ota_install run on the request
+ * task and report through ota_report (net.c); ota_boot confirms a new image once it has run for a while. */
+void ota_boot(void);
+bool ota_check(void); /* true when a different build is published */
+void ota_install(void);
+
 /* api.c: the requests for the screens added after the first firmware (paddy_core's PADDY_API_* numbers) */
 void api_start(void);
 void api_request(int what, const char *body);

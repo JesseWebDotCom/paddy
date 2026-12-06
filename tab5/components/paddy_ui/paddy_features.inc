@@ -145,10 +145,21 @@ static void feat_build_network(lv_obj_t *r) {
     f_kv(s, 2, "Address", sv->url[0] ? sv->url : (G.server_label[0] ? G.server_label : "-"), P.text);
     f_kv(s, 3, "Secure (https)", sv->loaded ? (sv->https ? "Yes" : "No") : "-", P.text);
     f_kv(s, 4, "Signed in", sv->loaded ? dv : "-", P.text);
-    int y = 128 + 5 * 62 + 28 + 24;
-    btn(r, PADX, y, 584, 90, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);
-    btn(r, PADX + 608, y, 584, 90, "Sign out this screen", 30, K_DNG, A_ASK, C_SIGNOUT, 0);
-    lab(r, "Unofficial. Not endorsed by Bambu Lab.", 26, P.dim, PADX + 8, y + 112, 1180, LV_TEXT_ALIGN_LEFT);
+    int y = 128 + 5 * 62 + 28 + 20;
+    btn(r, PADX, y, 584, 76, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);
+    btn(r, PADX + 608, y, 584, 76, "Sign out this screen", 30, K_DNG, A_ASK, C_SIGNOUT, 0);
+    /* the Tab5's own software, updated from this server over the home network (ota.c) */
+    lv_obj_t *u = card(r, PADX, y + 92, 1192, 92);
+    char ut[120];
+    if (G.ota.state == PADDY_OTA_LOADING) snprintf(ut, sizeof ut, "Downloading... %d%%", G.ota.pct);
+    else snprintf(ut, sizeof ut, "%s", G.ota.text[0] ? G.ota.text : "Tab5 software");
+    lab(u, "Tab5 software", 26, P.dim, 28, 10, 400, LV_TEXT_ALIGN_LEFT);
+    lab(u, ut, 28, G.ota.state == PADDY_OTA_FAILED ? P.err : (G.ota.state == PADDY_OTA_CURRENT ? P.ok : P.text), 28, 46, 820, LV_TEXT_ALIGN_LEFT);
+    if (!G.view && G.ota.state != PADDY_OTA_CHECKING && G.ota.state != PADDY_OTA_LOADING && G.ota.state != PADDY_OTA_RESTART) {
+        if (G.ota.state == PADDY_OTA_AVAILABLE) btn(u, 1192 - 28 - 300, 8, 300, 76, "Install", 30, K_PRI, A_OTA, 1, 0);
+        else btn(u, 1192 - 28 - 300, 8, 300, 76, "Check for update", 28, K_NORM, A_OTA, 0, 0);
+    }
+    lab(r, "Unofficial. Not endorsed by Bambu Lab.", 26, P.dim, PADX + 8, y + 196, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- costs and timelapse ---------- */

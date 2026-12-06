@@ -1,0 +1,292 @@
+/* Updates the Tab5's own software over the home network, from the Paddy server only.
+ *
+ * Flash holds two app slots (ota_0, ota_1). The server publishes a manifest (version, size, sha256) at /api/firmware and the image
+ * at /api/firmware/image. "Check" compares the manifest's version with the running one; "Install" streams the image into the
+ * other slot while hashing it, refuses it unless the size and sha256 match the manifest, then boots into it. The bootloader runs
+ * with rollback on: the new image is "pending" until it has run for CONFIRM_AFTER_S seconds, and a crash or reset before that
+ * puts the old image back. The C6 Wi-Fi chip's own update is separate (c6_ota.c) and untouched. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "esp_app_desc.h"
+#include "esp_heap_caps.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "mbedtls/sha256.h"
+#include "paddy_app.h"
+#include "paddy_ui.h"
+
+static const char *TAG = "ota";
+
+#define CONFIRM_AFTER_S 30 /* the new image must be running this long, and the deadline for rollback is twice this */
+#define CHUNK 8192
+
+typedef struct {
+    char version[40];
+    long size;
+    char sha[65];
+} manifest_t;
+
+void ota_report(int state, int pct, const char *text); /* net.c: tells the Settings screen, under the display lock */
+
+static bool json_str(const char *j, const char *key, char *out, size_t n) {
+    char pat[32];
+    snprintf(pat, sizeof pat, "\"%s\":\"", key);
+    const char *p = strstr(j, pat);
+    if (!p) return false;
+    p += strlen(pat);
+    const char *q = strchr(p, '"');
+    if (!q || (size_t)(q - p) >= n) return false;
+    memcpy(out, p, (size_t)(q - p));
+    out[q - p] = 0;
+    return true;
+}
+
+static bool json_long(const char *j, const char *key, long *out) {
+    char pat[32];
+    snprintf(pat, sizeof pat, "\"%s\":", key);
+    const char *p = strstr(j, pat);
+    if (!p) return false;
+    *out = strtol(p + strlen(pat), NULL, 10);
+    return *out > 0;
+}
+
+static esp_http_client_handle_t open_get(const char *path, int timeout_ms, int *status, int64_t *len) {
+    paddy_addr_t a;
+    char token[80], url[260], auth[100];
+    if (!net_snapshot(&a, token, sizeof token)) return NULL;
+#ifdef CONFIG_PADDY_OTA_TEST_SERVER
+    paddy_addr_t t; /* testing only: another server holds the build (the token is still the paired server's) */
+    if (CONFIG_PADDY_OTA_TEST_SERVER[0] && paddy_addr_parse(CONFIG_PADDY_OTA_TEST_SERVER, &t)) a = t;
+#endif
+    paddy_addr_url(&a, path, url, sizeof url);
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = timeout_ms, .buffer_size = 4096, .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return NULL;
+    if (token[0]) {
+        snprintf(auth, sizeof auth, "Bearer %s", token);
+        esp_http_client_set_header(c, "Authorization", auth);
+    }
+    if (esp_http_client_open(c, 0) != ESP_OK) {
+        esp_http_client_cleanup(c);
+        return NULL;
+    }
+    *len = esp_http_client_fetch_headers(c);
+    *status = esp_http_client_get_status_code(c);
+    return c;
+}
+
+/* Asks the server what it has. 0 on success; otherwise a plain sentence in why. */
+static int get_manifest(manifest_t *m, char *why, size_t why_n) {
+    int status = -1;
+    int64_t len = 0;
+    esp_http_client_handle_t c = open_get("/api/firmware", 6000, &status, &len);
+    if (!c) {
+        snprintf(why, why_n, "Can't reach Paddy. Check the server is running.");
+        return -1;
+    }
+    char body[320];
+    int got = 0;
+    if (status == 200) {
+        for (;;) {
+            int n = esp_http_client_read(c, body + got, (int)sizeof body - 1 - got);
+            if (n <= 0) break;
+            got += n;
+            if (got >= (int)sizeof body - 1) break;
+        }
+    }
+    body[got] = 0;
+    esp_http_client_close(c);
+    esp_http_client_cleanup(c);
+    if (status == 404) {
+        snprintf(why, why_n, "No Tab5 update is published on this server.");
+        return -1;
+    }
+    if (status != 200) {
+        snprintf(why, why_n, "The server answered %d. Sign in again.", status);
+        return -1;
+    }
+    memset(m, 0, sizeof *m);
+    if (!json_str(body, "version", m->version, sizeof m->version) || !json_long(body, "size", &m->size) ||
+        !json_str(body, "sha256", m->sha, sizeof m->sha) || strlen(m->sha) != 64) {
+        snprintf(why, why_n, "The server's update details are not readable.");
+        return -1;
+    }
+    return 0;
+}
+
+static const char *running_version(void) { return esp_app_get_description()->version; }
+
+bool ota_check(void) {
+    char why[120], msg[120];
+    manifest_t m;
+    ota_report(PADDY_OTA_CHECKING, 0, "Checking...");
+    if (get_manifest(&m, why, sizeof why) != 0) {
+        ota_report(PADDY_OTA_FAILED, 0, why);
+        return false;
+    }
+    if (!strcmp(m.version, running_version())) {
+        snprintf(msg, sizeof msg, "Up to date (%s).", m.version);
+        ota_report(PADDY_OTA_CURRENT, 0, msg);
+        return false;
+    } else {
+        snprintf(msg, sizeof msg, "Update %s is ready (%.1f MB).", m.version, (double)m.size / 1048576.0);
+        ota_report(PADDY_OTA_AVAILABLE, 0, msg);
+        return true;
+    }
+}
+
+static void to_hex(const unsigned char *d, char *out) {
+    for (int i = 0; i < 32; i++) sprintf(out + 2 * i, "%02x", d[i]);
+}
+
+void ota_install(void) {
+    char why[120];
+    manifest_t m;
+    const esp_partition_t *slot = esp_ota_get_next_update_partition(NULL);
+    if (!slot) {
+        ota_report(PADDY_OTA_FAILED, 0, "No second app slot. Flash once with a cable.");
+        return;
+    }
+    if (get_manifest(&m, why, sizeof why) != 0) {
+        ota_report(PADDY_OTA_FAILED, 0, why);
+        return;
+    }
+    if ((size_t)m.size > slot->size) {
+        ota_report(PADDY_OTA_FAILED, 0, "The update does not fit the app slot.");
+        return;
+    }
+    ota_report(PADDY_OTA_LOADING, 0, "Downloading...");
+    int status = -1;
+    int64_t len = 0;
+    esp_http_client_handle_t c = open_get("/api/firmware/image", 15000, &status, &len);
+    if (!c) {
+        ota_report(PADDY_OTA_FAILED, 0, "Can't reach Paddy. Check the server is running.");
+        return;
+    }
+    uint8_t *buf = heap_caps_malloc(CHUNK, MALLOC_CAP_SPIRAM);
+    esp_ota_handle_t oh = 0;
+    mbedtls_sha256_context sha;
+    mbedtls_sha256_init(&sha);
+    mbedtls_sha256_starts(&sha, 0);
+    bool began = false, ok = false;
+    long total = 0;
+    int last_pct = -1;
+    const char *err = "The download did not finish. Try again.";
+    if (!buf) {
+        err = "Not enough memory to update.";
+    } else if (status != 200 || (len > 0 && len != m.size)) {
+        err = "The update changed on the server. Check again.";
+    } else if (esp_ota_begin(slot, (size_t)m.size, &oh) != ESP_OK) {
+        err = "The app slot could not be erased. Try again.";
+    } else {
+        began = true;
+        int64_t last_data = esp_timer_get_time();
+        while (total < m.size) {
+            int n = esp_http_client_read(c, (char *)buf, CHUNK);
+            if (n > 0) {
+                last_data = esp_timer_get_time();
+                if (total + n > m.size) break;
+                if (esp_ota_write(oh, buf, (size_t)n) != ESP_OK) { err = "Writing the update failed. Try again."; break; }
+                mbedtls_sha256_update(&sha, buf, (size_t)n);
+                total += n;
+                int pct = (int)(total * 100 / m.size);
+                if (pct != last_pct) { last_pct = pct; if (pct % 2 == 0) ota_report(PADDY_OTA_LOADING, pct, "Downloading..."); }
+            } else if (n < 0 && n != -ESP_ERR_HTTP_EAGAIN) {
+                break;
+            } else if (esp_timer_get_time() - last_data > 20 * 1000000LL) {
+                err = "The download stalled. Try again.";
+                break;
+            } else if (n == 0 && esp_http_client_is_complete_data_received(c)) {
+                break;
+            }
+        }
+        ok = total == m.size;
+    }
+    esp_http_client_close(c);
+    esp_http_client_cleanup(c);
+    free(buf);
+    unsigned char dig[32];
+    char hex[65];
+    mbedtls_sha256_finish(&sha, dig);
+    mbedtls_sha256_free(&sha);
+    to_hex(dig, hex);
+    if (ok && strcmp(hex, m.sha) != 0) {
+        ok = false;
+        err = "The download is damaged. Nothing was installed.";
+    }
+    if (began) {
+        esp_err_t e = ok ? esp_ota_end(oh) : esp_ota_abort(oh);
+        if (ok && e != ESP_OK) { ok = false; err = "The update failed its own check. Nothing installed."; }
+    }
+    if (!ok) {
+        ESP_LOGW(TAG, "update failed: %s (got %ld of %ld)", err, total, m.size);
+        ota_report(PADDY_OTA_FAILED, 0, err);
+        return;
+    }
+    if (esp_ota_set_boot_partition(slot) != ESP_OK) {
+        ota_report(PADDY_OTA_FAILED, 0, "The update could not be selected. Try again.");
+        return;
+    }
+    ESP_LOGI(TAG, "installed %s into %s, restarting", m.version, slot->label);
+    ota_report(PADDY_OTA_RESTART, 100, "Installed. Restarting...");
+    vTaskDelay(pdMS_TO_TICKS(2500));
+    esp_restart();
+}
+
+/* A new image starts "pending verify". If it is still running CONFIRM_AFTER_S seconds after boot, confirm it; a crash or reset
+ * before then makes the bootloader put the old image back. The first image flashed with a cable is never pending. */
+static void confirm_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(CONFIRM_AFTER_S * 1000));
+    esp_ota_img_states_t st;
+    const esp_partition_t *run = esp_ota_get_running_partition();
+    if (esp_ota_get_state_partition(run, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+        esp_ota_mark_app_valid_cancel_rollback();
+        ESP_LOGI(TAG, "new software confirmed (%s)", running_version());
+    }
+    vTaskDelete(NULL);
+}
+
+#ifdef CONFIG_PADDY_OTA_TEST_AUTOUPDATE
+static void auto_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(25000));
+    ESP_LOGI(TAG, "test: checking for a newer build");
+    if (ota_check()) ota_install();
+    vTaskDelete(NULL);
+}
+#endif
+#ifdef CONFIG_PADDY_OTA_TEST_CRASH
+static void crash_task(void *arg) {
+    (void)arg;
+    vTaskDelay(pdMS_TO_TICKS(10000));
+    ESP_LOGE(TAG, "test: crashing on purpose");
+    abort();
+}
+#endif
+
+void ota_boot(void) {
+    esp_ota_img_states_t st;
+    const esp_partition_t *run = esp_ota_get_running_partition();
+    ESP_LOGI(TAG, "running %s from %s", running_version(), run ? run->label : "?");
+    if (esp_ota_get_state_partition(run, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+        ESP_LOGI(TAG, "new software is on trial: confirms in %d s, a reset before then rolls back", CONFIRM_AFTER_S);
+        xTaskCreate(confirm_task, "ota_ok", 3072, NULL, 3, NULL);
+    }
+#ifdef CONFIG_PADDY_OTA_TEST_AUTOUPDATE
+    xTaskCreate(auto_task, "ota_auto", 6144, NULL, 3, NULL);
+#endif
+#ifdef CONFIG_PADDY_OTA_TEST_CRASH
+    xTaskCreate(crash_task, "ota_crash", 3072, NULL, 3, NULL);
+#endif
+    char msg[80];
+    snprintf(msg, sizeof msg, "This Tab5 runs %s.", running_version());
+    ota_report(PADDY_OTA_IDLE, 0, msg);
+}

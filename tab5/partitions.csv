@@ -1,4 +1,8 @@
-# Name,   Type, SubType, Offset,  Size, Flags
-nvs,      data, nvs,     0x9000,  0x6000,
-phy_init, data, phy,     0xf000,  0x1000,
-factory,  app,  factory, 0x10000, 6M,
+# Name,   Type, SubType, Offset,   Size, Flags
+# Two app slots so the Tab5 can update itself over Wi-Fi (main/ota.c); the image is about 4 MB, each slot is 6 MB.
+# Changing this table needs one cable flash. otadata remembers which slot boots and whether the new one is on trial.
+nvs,      data, nvs,     0x9000,   0x6000,
+otadata,  data, ota,     0xf000,   0x2000,
+phy_init, data, phy,     0x11000,  0x1000,
+ota_0,    app,  ota_0,   0x20000,  6M,
+ota_1,    app,  ota_1,   ,         6M,

@@ -17,6 +17,9 @@ export PATH=/tmp/py312:$PATH
 
 mkdir -p "$build"
 cd "$here"
+# The version shown in Settings and compared with the server's: the short git commit (set PADDY_FW_VERSION to override).
+if [ -z "${PADDY_FW_VERSION:-}" ]; then PADDY_FW_VERSION=$(git -C "$here" rev-parse --short=7 HEAD 2>/dev/null || echo dev); fi
+export PADDY_FW_VERSION
 idf.py -B "$build" -D SDKCONFIG="$build/../sdkconfig55" -D DEPENDENCIES_LOCK="$build/../dependencies55.lock" \
   -D IDF_TARGET=esp32p4 -D SDKCONFIG_DEFAULTS=sdkconfig.defaults reconfigure build
 [ "${1:-}" = build ] && exit 0
