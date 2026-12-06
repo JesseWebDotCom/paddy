@@ -353,9 +353,9 @@ void ota_boot(void) {
 #ifdef CONFIG_PADDY_OTA_TEST_CRASH
     xTaskCreate(crash_task, "ota_crash", 3072, NULL, 3, NULL);
 #endif
-    char msg[96], hist[60];
+    char msg[96], hist[44];
     boot_history_text(hist, sizeof hist);
-    snprintf(msg, sizeof msg, "This Tab5 runs %s.%s%s", running_version(), hist[0] ? " Last restarts: " : "", hist);
+    snprintf(msg, sizeof msg, "This Tab5 runs %.12s.%s%s", running_version(), hist[0] ? " Last restarts: " : "", hist);
     ota_report(PADDY_OTA_IDLE, 0, msg);
     /* the first start after an update says so once */
     nvs_handle_t h;
