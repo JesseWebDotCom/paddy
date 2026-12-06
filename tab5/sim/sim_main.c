@@ -174,6 +174,7 @@ static void layout_walk(lv_obj_t *o, int *labels, int *press, int *cut) {
             const char *t = lv_label_get_text(c);
             if (t && t[0]) {
                 (*labels)++;
+                if (lv_obj_has_flag(c, LV_OBJ_FLAG_USER_1)) { layout_walk(c, labels, press, cut); continue; } /* may end in dots on purpose */
                 if (lv_obj_get_style_text_font(c, 0) && lv_label_get_long_mode(c) == LV_LABEL_LONG_MODE_DOTS) {
                     lv_point_t sz;
                     lv_obj_update_layout(c);
@@ -248,7 +249,7 @@ static void post(int what, const char *b, void *u) {
         int sl = atoi(b);
         n_thumb_req++;
         printf("  thumb request %s\n", b);
-        if (sl >= 0 && sl < PADDY_THUMB_SLOTS) th_pend[sl] = 1;
+        if (sl >= 0 && sl < PADDY_THUMB_SLOTS && !strstr(b, "NoPic")) th_pend[sl] = 1; /* a file with no picture never gets one */
         return;
     }
     if (what == PADDY_NET_OTA_CHECK) n_ota_check++;
@@ -534,6 +535,46 @@ static int ov_group(const char *name, lv_obj_t *root) {
                (int)b.x1, (int)b.y1, (int)lv_area_get_width(&b), (int)lv_area_get_height(&b));
     }
     return bad;
+}
+/* Two pieces of text must not share any pixels (the "Done" pill and the line beside it; the pill and "Ready at"). */
+static lv_obj_t *find_any(const char *t) {
+    lv_obj_t *o = find_label(lv_screen_active(), t);
+    if (!o) o = find_plain_label(lv_screen_active(), t);
+    return o;
+}
+static void apart_rule(const char *what, const char *ta, const char *tb) {
+    lv_obj_t *a = find_any(ta), *b = find_any(tb);
+    EXPECT(a && b);
+    if (!a || !b) { printf("   apart %s: \"%s\" or \"%s\" is not on screen\n", what, ta, tb); return; }
+    lv_area_t x, y;
+    lv_obj_update_layout(a); lv_obj_update_layout(b);
+    lv_obj_get_coords(a, &x); lv_obj_get_coords(b, &y);
+    bool hit = x.x1 < y.x2 && y.x1 < x.x2 && x.y1 < y.y2 && y.y1 < x.y2;
+    printf("  apart %s: (%d,%d..%d,%d) and (%d,%d..%d,%d) %s\n", what, (int)x.x1, (int)x.y1, (int)x.x2, (int)x.y2, (int)y.x1, (int)y.y1, (int)y.x2, (int)y.y2, hit ? "OVERLAP" : "ok");
+    EXPECT(!hit);
+}
+/* The timed bar ("Closes in 48 s") owns the bottom 28 px; nothing of the page may reach into it. */
+static int strip_reach(lv_obj_t *o) {
+    int bad = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_update_layout(c);
+        lv_obj_get_coords(c, &a);
+        if (lv_obj_get_width(c) < 1280 && a.y2 >= PADDY_H - 28 && a.y1 < PADDY_H - 28) { bad++; printf("   reaches the bottom strip: (%d,%d)-(%d,%d)\n", (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2); }
+        bad += strip_reach(c);
+    }
+    return bad;
+}
+static void strip_rule(const char *name) {
+    advance(2000);
+    lv_obj_t *t = find_plain_label(lv_layer_top(), "Closes in");
+    if (!t) t = find_label(lv_layer_top(), "Closes in");
+    int bad = strip_reach(lv_screen_active());
+    printf("  strip %s: %s, %d things reach into it\n", name, t ? "shown" : "NOT SHOWN", bad);
+    EXPECT(t != NULL);
+    EXPECT(bad == 0);
 }
 static void overlap_rule(const char *name) {
     int bad = ov_group(name, ov_top_layer(lv_screen_active())) + ov_group(name, lv_layer_top());
@@ -1145,11 +1186,17 @@ int main(int argc, char **argv) {
             EXPECT(HAS("Desk organizer") && HAS("by Sam Maker") && HAS("Three trays for pens") && HAS("Red PLA") && HAS("42 g") && HAS("Plate 1") && !HAS("300 layers"));
             overlap_rule("about row");
             layout_rule("front page with the about row", 10, 30);
+            feed(edit(PRINTING, "Benchy hull", "NoPic"));
+            spin(40);
+            shot("moment-printing-nopic");
+            overlap_rule("no picture");
+            feed(PRINTING);
+            spin(10);
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[],\"source\":\"none\"}");
             spin(10);
             shot("moment-printing-noinfo");
             EXPECT(!HAS("by Sam") && !HAS("Desk organizer") && !HAS("300 layers") && !HAS("PLA")); /* nothing known: no card, no invented text */
-            const char *done0 = edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100");
+            const char *done0 = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
             feed(edit(done0, hotn, "\"nozzle\":{\"now\":160,\"target\":0},\"bed\":{\"now\":70,\"target\":0}"));
             spin(20);
             shot("moment-done-hot");
@@ -1160,6 +1207,17 @@ int main(int argc, char **argv) {
             shot("moment-done-cool");
             EXPECT(HAS("Safe to touch") && HAS("Door can be opened") && HAS("Take your print off") && HAS("Finished") && HAS("Print again"));
             overlap_rule("moment done cool");
+            apart_rule("done pill and its hint", "Done", "Take your print off");
+            strip_rule("done");
+            feed(edit(edit(done0, hotn, "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":28,\"target\":0}"), "Benchy hull", "A_really_long_file_name_with_many_underscores_and_words_that_goes_on_and_on_and_on_and_on_for_a_long_time_v12_final_final2"));
+            spin(20);
+            shot("moment-done-longname");
+            overlap_rule("moment done long name");
+            apart_rule("done pill and its hint, long name", "Done", "Take your print off");
+            strip_rule("done, long name");
+            EXPECT(!HAS("Desk organizer") && HAS("Finished"));
+            feed(edit(done0, hotn, "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":28,\"target\":0}"));
+            spin(20);
             feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\""), hotn, "\"nozzle\":{\"now\":150,\"target\":0},\"bed\":{\"now\":55,\"target\":0}"));
             spin(20);
             shot("moment-failed");
@@ -1184,7 +1242,7 @@ int main(int argc, char **argv) {
         feed(PRINTING);
         NOW = 1700006400; /* 2023-11-14 22:00 UTC: night */
         paddy_ui_goto("home");
-        spin(40);
+        spin(1100); /* the clock timer fires every 30 s; one full period makes the test independent of where it stood */
         shot("auto-night");
         NOW = 1700049600; /* 10:00 UTC the next morning: day */
         spin(1100); /* the clock tick notices */

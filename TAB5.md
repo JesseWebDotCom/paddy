@@ -318,3 +318,11 @@ The home screen follows the reference picture Jesse chose (saved in data-scratch
 - **About row** (replaces the old nozzle, bed and layer strip): the model's own name (when it differs from the print name), who made it, a one or two line description clamped at a whole word, and one line of facts with color swatches ("Red PLA  ·  42 g  ·  Plate 1  ·  300 layers"). It comes from the print's 3MF (`/api/print/info`: the library file, or once from the printer's storage). With no file or no description it is a slim row of facts only: the spool in use and the layers, never made-up text. Heat, speed and fans stay on the Details page (the nozzle and bed show there with their heat colors).
 - **The middle** is ring, print name, one big line (the time left; "Finished" or "Failed" when it ended; the step while it heats) and one status pill. "Ready at" shows only while printing; "Take your print off" only when it is safe.
 - **Buttons:** Pause (Resume), Stop, Details while it prints; Cancel and Details while it heats; Print again, Clear plate and Details when it has ended. Clear plate answers the end of the print and the plate question.
+
+## Finished screen and Ready screen rules (from the first photos on the real unit)
+
+- The pill ("Done", "Failed", "Printing") has its own row; the short line that goes with it ("Take your print off", the error, "Ready at" for a two-line name) sits beside it in the same row, never under it.
+- A file name takes two lines at most and then ends in three dots.
+- The picture card never shows the file name: with no picture it draws a quiet model-on-a-plate; the page dots are dim gray, the current one blue.
+- The buttons end at y 680. The bottom 28 px belong to the "Closes in N s" bar; the sim fails if anything reaches into it.
+- Ready: with nothing to fix, the printer drawing (bigger) and the words sit in the middle of the free space; the three buttons share one row at y 604.

@@ -1001,11 +1001,11 @@ static void home_picture(lv_obj_t *r, int x, int y, int w, int h) {
                 lv_obj_t *img = lv_image_create(hld);
                 lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
                 place_img(img, pic, w - 32, h - 56, false);
-            } else { /* no picture for this file: the name, big, in the soft card */
-                lv_obj_t *nl = labw(c, G.st.job[0] ? G.st.job : "Print", 40, P.dim, 24, 40, w - 48);
-                lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_WRAP);
-                lv_obj_set_height(nl, h - 110);
-                lv_obj_set_style_text_align(nl, LV_TEXT_ALIGN_CENTER, 0);
+            } else { /* no picture (yet) for this file: a quiet drawing of a model on a plate, never the file name (that is beside the ring) */
+                int pw2 = 190, ph = 22, bx0 = (w - pw2) / 2, by0 = (h - 28) / 2 + 36;
+                box(c, bx0, by0, pw2, ph, P.line, 11);                               /* the plate */
+                box(c, bx0 + 36, by0 - 74, 118, 80, P.card2, 14);                      /* the model on it */
+                box(c, bx0 + 62, by0 - 100, 66, 40, P.line, 12);
             }
         } else { /* the details: what the printer is doing right now */
             static const struct { const char *name; int arg; } rows[5] = {{"Nozzle", 9}, {"Bed", 10}, {"Speed", 6}, {"Fan", 7}, {"Layer", 2}};
@@ -1024,7 +1024,7 @@ static void home_picture(lv_obj_t *r, int x, int y, int w, int h) {
         lv_obj_set_style_bg_opa(ex, LV_OPA_60, 0);
     }
     for (int i = 0; i < 3; i++) { /* page dots */
-        lv_obj_t *d = dot(c, w / 2 - 28 + i * 28, h - 28, 12, i == G.home_page ? P.acc : P.line);
+        lv_obj_t *d = dot(c, w / 2 - 30 + i * 30, h - 30, 14, i == G.home_page ? P.acc : lv_color_mix(P.dim, P.card, 110));
         lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
     }
 }
@@ -1056,20 +1056,27 @@ static void build_home(lv_obj_t *r) {
     top_home(r);
     int midy = 24 + 88 + 20;
     if (G.v.mode == PADDY_MODE_IDLE) {
+        {   /* nothing to fix: the picture and the words sit in the middle of the free space, not at the top of it */
+            paddy_guide_facts_t g0;
+            guide_facts(&g0);
+            int bad = 0;
+            for (int i = 0; i < paddy_guide_check_count() && i < 8; i++) if (paddy_guide_check(i, &g0).state == PADDY_CHECK_BAD) bad++;
+            if (!bad) midy = 100 + (596 - 100 - 292) / 2 + 6;
+        }
         /* the next step, from the real state: the headline, one big button, and the checks (paddy_guide_ui.c) */
         paddy_guide_facts_t gf;
         char fil[40];
         guide_facts(&gf);
         guide_filament(fil, sizeof fil);
         help_sync();
-        printer_art(r, PADX + 10, midy + 20, 240);
-        art_pill(r, PADX + 142, midy + 56, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target); /* nozzle, over the toolhead */
-        art_pill(r, PADX + 142, midy + 186, B_TILE_B, G.v.bed_now, G.v.bed_target);   /* bed, over the plate */
+        printer_art(r, PADX, midy - 2, 290);
+        art_pill(r, PADX + 172, midy + 40, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target); /* nozzle, over the toolhead */
+        art_pill(r, PADX + 172, midy + 198, B_TILE_B, G.v.bed_now, G.v.bed_target);   /* bed, over the plate */
         int wy = paddy_guide_ui_idle(r, &gf, midy, fil);
         bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
-        bound(lab(r, "", 26, P.dim, 304, wy, 900, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
+        bound(lab(r, "", 26, P.dim, 348, wy, 880, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
         G.bind[G.nbind - 1].cache[0] = 0;
-        int y = 552, w = (1192 - 28 * 2) / 3;
+        int y = 604, w = (1192 - 28 * 2) / 3;
         btn(r, PADX, y, w, 76, LV_SYMBOL_LIST "  Filaments", 32, K_NORM, A_GO, S_FILAMENTS, 0);
         btn(r, PADX + w + 28, y, w, 76, LV_SYMBOL_SETTINGS "  Controls", 32, K_NORM, A_GO, S_CONTROLS, 0);
         btn(r, PADX + 2 * (w + 28), y, w, 76, LV_SYMBOL_SHUFFLE "  Move", 32, K_NORM, A_GO, S_MOVE, 0);
@@ -1087,10 +1094,15 @@ static void build_home(lv_obj_t *r) {
     lv_point_t sz;
     lv_text_get_size(&sz, nm, F(54), 0, 0, cw, LV_TEXT_FLAG_NONE);
     bool two = sz.y > 70;
-    int nfs = two ? 44 : 54, ny = 96, nh = two ? 100 : 64;
+    int nfs = two ? 44 : 54, ny = 96, nh = two ? 2 * lv_font_get_line_height(F(44)) + 2 : 64;
     lv_obj_t *nl = labw(r, nm, nfs, P.text, cx, ny, cw);
-    lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_WRAP);
+    lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS); /* two lines at most, then three dots */
+    lv_obj_add_flag(nl, LV_OBJ_FLAG_USER_1); /* a long name may end in dots on purpose (the sim's cut-off rule skips these) */
     lv_obj_set_height(nl, nh);
+    const char *pt = heat ? "Preparing" : paused ? "Paused" : done ? "Done" : failed ? "Failed" : "Printing";
+    lv_point_t ps0;
+    lv_text_get_size(&ps0, pt, F(30), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const int pill_y = ringy + RG - 60, pill_w = ps0.x + 56, row_x = cx + pill_w + 24; /* the pill's row: whatever shares it sits beside it, never under it */
     int ty = ny + nh + 4;
     if (heat) {
         static const char *steps[4] = {"Warming the build plate", "Checking the bed", "Cleaning the nozzle", "Warming the nozzle"};
@@ -1104,23 +1116,23 @@ static void build_home(lv_obj_t *r) {
     } else if (done || failed) {
         lab(r, done ? "Finished" : "Failed", 84, done ? P.ok : P.err, cx - 2, ty - 6, cw, LV_TEXT_ALIGN_LEFT);
         if (failed && G.st.error[0]) {
-            lv_obj_t *el = labw(r, G.st.error, 24, P.dim, cx + 2, ty + 94, cw);
-            lv_label_set_long_mode(el, LV_LABEL_LONG_MODE_WRAP);
-            lv_obj_set_height(el, 56);
+            lv_obj_t *el = labw(r, G.st.error, 24, P.dim, row_x, pill_y - 2, cx + cw - row_x);
+            lv_label_set_long_mode(el, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_set_height(el, 58);
+            lv_obj_add_flag(el, LV_OBJ_FLAG_USER_1);
         } else if (done && sf.level == PADDY_SAFE_OK) {
-            lab(r, "Take your print off", 24, P.dim, cx + 2, ty + 94, cw, LV_TEXT_ALIGN_LEFT);
+            lab(r, "Take your print off", 24, P.dim, row_x, pill_y + 14, cx + cw - row_x, LV_TEXT_ALIGN_LEFT);
         }
     } else {
         bound(lab(r, "0 min", 84, P.text, cx - 2, ty - 6, cw, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0); /* the time left */
-        bound(lab(r, "", 24, P.dim, cx + 2, ty + 90, cw, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4);   /* Ready at 2:40 PM */
+        if (!two) bound(lab(r, "", 24, P.dim, cx + 2, ty + 90, cw, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4);   /* Ready at 2:40 PM */
+        else if (!fil_alarm()) bound(lab(r, "", 24, P.dim, row_x, pill_y + 14, cx + cw - row_x, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* beside the pill */
     }
     {   /* the state in one word */
-        const char *t = heat ? "Preparing" : paused ? "Paused" : done ? "Done" : failed ? "Failed" : "Printing";
+        const char *t = pt;
         lv_color_t pc = done ? P.ok : failed ? P.err : paused ? P.warn : P.acc;
-        lv_point_t ps;
-        lv_text_get_size(&ps, t, F(30), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-        int pw = ps.x + 56;
-        lv_obj_t *pl = box(r, cx, ringy + RG - 60, pw, 56, pc, LV_RADIUS_CIRCLE);
+        int pw = pill_w;
+        lv_obj_t *pl = box(r, cx, pill_y, pw, 56, pc, LV_RADIUS_CIRCLE);
         lab(pl, t, 30, paused ? hx(0x241800) : hx(0xffffff), 0, 9, pw, LV_TEXT_ALIGN_CENTER);
     }
     home_picture(r, picx, ringy - 4, picw, pich);
@@ -1196,7 +1208,7 @@ static void build_home(lv_obj_t *r) {
         }
     }
     {   /* buttons: Pause, Stop, Details; Cancel while it heats; Print again, Clear plate, Details when it has ended */
-        const int by = 608, bh = 84, gap = 24;
+        const int by = 604, bh = 76, gap = 24; /* ends at 680; the timeout strip owns 692 and below */
         int bx = PADX;
         bool sk = !heat && !done && !failed && skip_offered();
         if (done || failed) {

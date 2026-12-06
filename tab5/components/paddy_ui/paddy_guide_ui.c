@@ -110,7 +110,7 @@ int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, con
     const paddy_help_pal_t *p = &G.env->pal;
     paddy_guide_ready_t rd = paddy_guide_ready(f);
     bool notready = !f->online || (f->doorcap && f->door) || f->filament == 0;
-    int x = 300, w = W - PADX - x;
+    int x = 344, w = W - PADX - x;
     label(r, notready ? "Not ready yet" : "Ready", 80, p->text, x, midy - 6, w, false);
     label(r, rd.say, 32, p->text, x + 4, midy + 94, w, false);
     int whaty = midy + 140;
