@@ -640,7 +640,7 @@ typedef struct {
     double grams;
 } paddy_pinfo_t;
 bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out);
-/* The one line of facts under the description: "Red PLA  ·  42 g  ·  Plate 1  ·  300 layers"; only what is known. */
+/* The one line of facts under the description: "Red PLA  ·  42 g  ·  Plate 1"; only what is known. */
 void paddy_pinfo_facts(const paddy_pinfo_t *p, char *out, size_t n);
 
 /* ---------- GET /api/print/objects, POST /api/print/skip ---------- */

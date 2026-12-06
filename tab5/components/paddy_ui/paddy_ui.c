@@ -1140,6 +1140,9 @@ static void build_home(lv_obj_t *r) {
         const paddy_pinfo_t *pi = pinfo_get();
         bool own_title = pi->title[0] && strcasecmp(pi->title, G.st.job) != 0;
         bool rich = own_title || pi->desc[0] || pi->designer[0];
+        char fx[160];
+        paddy_pinfo_facts(pi, fx, sizeof fx);
+        if (rich || fx[0]) { /* nothing known about this print: no card at all, never a box of filler */
         const int ah = rich ? 152 : 76, ay = rich ? 444 : 444 + (152 - 76) / 2; /* with no story to tell, only the facts: a slim row, never an empty box */
         card(r, PADX, ay, 1192, ah);
         int y = ay + 10;
@@ -1165,14 +1168,7 @@ static void build_home(lv_obj_t *r) {
             lv_obj_set_height(dl, 58);
             y += 62;
         }
-        /* the facts: color swatches, then "Red PLA  ·  42 g  ·  Plate 1  ·  300 layers" */
-        char fx[160];
-        paddy_pinfo_facts(pi, fx, sizeof fx);
-        if (!fx[0]) { /* the file is not known: what the printer is using, and the layers */
-            for (int i = 0; i < G.st.tray_count && !fx[0]; i++)
-                if (G.st.trays[i].active && G.st.trays[i].type[0]) snprintf(fx, sizeof fx, "%s", G.st.trays[i].type);
-            if (G.st.layers > 0) { size_t k = strlen(fx); snprintf(fx + k, sizeof fx - k, "%s%d layers", k ? "  \xC2\xB7  " : "", G.st.layers); }
-        }
+        /* the facts: color swatches, then "Red PLA  ·  42 g  ·  Plate 1" */
         int fy = rich ? ay + ah - 38 : ay + (ah - 30) / 2, fxp = PADX + 28;
         for (int i = 0; i < pi->nfil && i < PADDY_PINFO_FIL; i++) {
             if (pi->fil[i].color[0] != '#') continue;
@@ -1181,16 +1177,10 @@ static void build_home(lv_obj_t *r) {
             lv_obj_set_style_border_color(d, P.line, 0);
             fxp += 32;
         }
-        if (fxp == PADX + 28) for (int i = 0; i < G.st.tray_count; i++) /* no file: the swatch of the spool in use */
-            if (G.st.trays[i].active && G.st.trays[i].color[0] == '#') {
-                lv_obj_t *d = dot(r, fxp, fy + 4, 24, parse_color(G.st.trays[i].color));
-                lv_obj_set_style_border_width(d, 2, 0);
-                lv_obj_set_style_border_color(d, P.line, 0);
-                fxp += 32;
-            }
         if (fx[0]) lab(r, fx, 24, P.text, fxp + (fxp > PADX + 28 ? 8 : 0), fy, 1136 - (fxp - PADX), LV_TEXT_ALIGN_LEFT);
         lv_obj_t *tap = btn(r, PADX, ay, 1192, ah, NULL, 0, K_ICON, A_GO, S_DETAILS, 0); /* a tap on it opens the details, where the temperatures are */
         lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
+        }
     }
     {   /* buttons: Pause, Stop, Details; Cancel while it heats; Print again, Clear plate, Details when it has ended */
         const int by = 608, bh = 84, gap = 24;

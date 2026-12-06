@@ -2698,5 +2698,4 @@ void paddy_pinfo_facts(const paddy_pinfo_t *p, char *out, size_t n) {
     }
     if (p->grams > 0 && o + 24 < n) o += (size_t)snprintf(out + o, n - o, "%s%d g", o ? "  \xC2\xB7  " : "", (int)(p->grams + 0.5));
     if (p->plate > 0 && o + 24 < n) o += (size_t)snprintf(out + o, n - o, "%sPlate %d", o ? "  \xC2\xB7  " : "", p->plate);
-    if (p->layers > 0 && o + 24 < n) o += (size_t)snprintf(out + o, n - o, "%s%d layers", o ? "  \xC2\xB7  " : "", p->layers);
 }

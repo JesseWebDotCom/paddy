@@ -1546,7 +1546,7 @@ static void test_pinfo(void) {
     CHECK(p.loaded && !strcmp(p.title, "Desk organizer") && !strcmp(p.designer, "Sam Maker") && p.nfil == 2 && p.layers == 300);
     char f[200];
     paddy_pinfo_facts(&p, f, sizeof f);
-    CHECK(!strcmp(f, "Red PLA, Blue PETG  \xC2\xB7  42 g  \xC2\xB7  Plate 1  \xC2\xB7  300 layers"));
+    CHECK(!strcmp(f, "Red PLA, Blue PETG  \xC2\xB7  42 g  \xC2\xB7  Plate 1")); /* the layer count is not told: it is on Details */
     const char *e = "{\"job\":\"Ghost\",\"filaments\":[],\"source\":\"none\"}"; /* no file: nothing is made up */
     CHECK(paddy_pinfo_parse(e, strlen(e), &p));
     CHECK(p.title[0] == 0 && p.desc[0] == 0 && p.nfil == 0);

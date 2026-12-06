@@ -1142,13 +1142,13 @@ int main(int argc, char **argv) {
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"description\":\"Three trays for pens, clips and the small things that gather on a desk, printed in one piece with no supports and a smooth base that will not scratch your table.\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"layers\":300,\"source\":\"library\"}");
             spin(10);
             shot("moment-printing-about");
-            EXPECT(HAS("Desk organizer") && HAS("by Sam Maker") && HAS("Three trays for pens") && HAS("Red PLA") && HAS("42 g") && HAS("Plate 1") && HAS("300 layers"));
+            EXPECT(HAS("Desk organizer") && HAS("by Sam Maker") && HAS("Three trays for pens") && HAS("Red PLA") && HAS("42 g") && HAS("Plate 1") && !HAS("300 layers"));
             overlap_rule("about row");
             layout_rule("front page with the about row", 10, 30);
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[],\"source\":\"none\"}");
             spin(10);
             shot("moment-printing-noinfo");
-            EXPECT(!HAS("by Sam") && !HAS("Desk organizer") && HAS("PLA") && HAS("300 layers")); /* the spool in use and the layers, no invented text */
+            EXPECT(!HAS("by Sam") && !HAS("Desk organizer") && !HAS("300 layers") && !HAS("PLA")); /* nothing known: no card, no invented text */
             const char *done0 = edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100");
             feed(edit(done0, hotn, "\"nozzle\":{\"now\":160,\"target\":0},\"bed\":{\"now\":70,\"target\":0}"));
             spin(20);
