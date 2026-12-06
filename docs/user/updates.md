@@ -96,6 +96,10 @@ The script downloads the newest `paddy-tab5.bin`, checks it against the release'
 
 To go back to an older build, give the script the older file: `bash tools/flash-tab5.sh --file paddy-tab5.bin`.
 
+## Back up your data
+
+Everything Paddy saves is in the [data folder](glossary.md#data-folder), and your printer settings are in the settings file (`/etc/paddy.env` on Linux, `~/.config/paddy/paddy.env` on a Mac, the `.env` file with Docker). Copy both to a safe place to back them up. <span class="tag untested">Untested</span> We haven't tried restoring from a copy, and we have no backup script.
+
 ## Still need help?
 
 Open an [issue](https://github.com/JesseWebDotCom/paddy/issues) and say which part you updated, the version before and after, and the message you saw. Leave out your access code.

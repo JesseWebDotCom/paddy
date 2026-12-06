@@ -36,6 +36,28 @@ A page that cannot be finished in one scroll is split. Troubleshooting entries a
 
 Developer pages open with what the page covers and who it is for, then give the facts. They do not need the closing section.
 
+## README
+
+The README is a signpost: the pitch, one row of pictures, the server, the clients and where the docs are. It follows the MaiPai README skeleton, with one change that the owner chose on 6 December 2026: Paddy is a screen, so the README shows its screens.
+
+Order: the mascot (`docs/img/paddy-ready.png`), the headline and tagline, a row of plain links (Documentation, Install, Releases), the line "Unofficial. Not endorsed by Bambu Lab.", the pitch, one hero row of screenshots, How it works (a diagram), The server, Clients (a table), Supported printers, Privacy, Status, What's next, Documentation, How it was built, the legal notice in a collapsed block (word for word), and the license line last.
+
+Limits:
+
+- **Length:** about 100 to 150 lines. Anything longer moves to a docs page and leaves one sentence and a link.
+- **Pictures, at most three groups:** the mascot; one hero row of up to three screenshots, each labeled with where it comes from (web app or Tab5 simulator); one diagram with light and dark versions. The MaiPai skeleton allows the logo and one hero picture. We add the diagram because it replaces a paragraph, and we show the web app and the Tab5 side by side because they are the product. Galleries stay on the docs site.
+- **Tab5 pictures come only from the Tab5 simulator.** Web pictures say they are the web app. A picture that does not match what the page claims is worse than none.
+- **Badges:** none.
+- **Status words:** Tested only for what was run (the Tab5 V2 on the author's unit, Safari on an iPhone and on a Mac, headless Chrome for screenshots, the P1S printer). Everything else says Untested.
+
+## One source for the pitch
+
+The headline, tagline, description sentence, "why we made it", the four things you can do, the privacy promise and the clients table each have one source, so the README and the docs front page cannot drift:
+
+- `docs-site/pitch.md` is the pitch. `docs-site/clients.md` is the clients table.
+- `python3 scripts/build-pitch.py` writes them into README.md and `docs/user/index.md`, between the `<!-- pitch:start -->` and `<!-- clients:start -->` comments. Edit the source, not the blocks. The home page hero in `docs-site/home-intro.html` fills its words from the same source when the site is built.
+- `python3 scripts/build-pitch.py --check` fails when a block, the hero or the headline, tagline and description differ. `make test` runs it, and `make docs` rewrites the blocks and checks the built home page. `python3 scripts/test_build_pitch.py` proves the check fails on each kind of drift.
+
 ## Images and screenshots
 
 - Every picture sits in a figure: an image line, then a blank line, then one italic caption line. The check fails on a picture with no caption or no alt text.

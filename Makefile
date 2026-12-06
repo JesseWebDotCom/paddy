@@ -2,7 +2,7 @@
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
-	go vet ./... && go test ./... && python3 tools/parity.py && python3 tools/genjobnames.py --check && node tools/names_check.js && python3 tools/genmaterials.py --check && node tools/tips_check.js && node tools/web_check.js && $(MAKE) -C tab5/tests test && python3 scripts/docs-check.py && python3 scripts/docs-site/test_docs_site.py && python3 scripts/docs-site/test_docs_check.py && python3 tools/test_check_installer.py && python3 tools/check_installer.py --advisory && python3 tools/deploy_check.py && python3 tools/materials_check.py
+	go vet ./... && go test ./... && python3 tools/parity.py && python3 tools/genjobnames.py --check && node tools/names_check.js && python3 tools/genmaterials.py --check && node tools/tips_check.js && node tools/web_check.js && $(MAKE) -C tab5/tests test && python3 scripts/build-pitch.py --check && python3 scripts/docs-check.py && python3 scripts/test_build_pitch.py && python3 scripts/docs-site/test_docs_site.py && python3 scripts/docs-site/test_docs_check.py && python3 tools/test_check_installer.py && python3 tools/check_installer.py --advisory && python3 tools/deploy_check.py && python3 tools/materials_check.py
 demo: build
 	./paddy --demo
 icons:
@@ -33,7 +33,7 @@ parity:
 
 # Builds the documentation site into docs-site/out from docs/user and docs/dev (edit the Markdown, never the output), then checks it.
 docs:
-	bash scripts/build-site.sh && python3 scripts/docs-check.py
+	python3 scripts/build-pitch.py && bash scripts/build-site.sh && python3 scripts/build-pitch.py --check --site docs-site/out && python3 scripts/docs-check.py
 
 # Shows README.md, every other Markdown file (as GitHub renders them) and the generated docs site in a browser. Read-only; prints the URLs.
 preview:

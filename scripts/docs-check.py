@@ -267,7 +267,7 @@ def main():
         return 1
     for p in md_pages:
         check_markdown(p, anchors, page_rules=True)
-    for name in ("docs/STYLE.md", "README.md", "CONTRIBUTING.md", "SECURITY.md"):
+    for name in ("docs/STYLE.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs-site/pitch.md", "docs-site/clients.md"):
         if (ROOT / name).exists():
             check_markdown(ROOT / name, anchors, page_rules=False)
     tmp = Path(tempfile.mkdtemp(prefix="paddy-docs-check-"))

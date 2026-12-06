@@ -22,12 +22,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+import pitchlib   # the shared pitch: the home page hero and the description take their words from docs-site/pitch.md
 SRC = ROOT / "docs-site"
 DEFAULT_OUT = SRC / "out"
 
 REPO_URL = "https://github.com/JesseWebDotCom/paddy"
 SITE = "Paddy"
-TAGLINE = "A touch screen for your Bambu Lab printer."
+TAGLINE = pitchlib.parse()["tagline"]
 DISCLAIMER = "Paddy is an independent project. Unofficial. Not endorsed by Bambu Lab. Bambu Lab is a trademark of its owner. MIT license."
 BRAND_FILES = ("paddy-mascot.png", "paddy-og.png")
 SOCIAL_IMAGE = "assets/brand/paddy-og.png"
@@ -480,8 +482,15 @@ def redirect_page(old_url, new_url):
 
 # ---------------------------------------------------------------- the build
 
+def strip_comments(text):
+    """Drop HTML comment lines (the pitch and clients markers) from Markdown, but not inside fenced code."""
+    parts = re.split(r"(```.*?```)", text, flags=re.S)
+    return "".join(x if x.startswith("```") else re.sub(r"<!--.*?-->[ \t]*\n?", "", x, flags=re.S) for x in parts)
+
+
 def read(p):
-    return Path(p).read_text(encoding="utf-8")
+    text = Path(p).read_text(encoding="utf-8")
+    return strip_comments(text) if str(p).endswith(".md") else text
 
 
 def write(out, rel, text):
@@ -631,9 +640,10 @@ def build(out, base_url=""):
     hbody, hr = rendered["docs/user/index.md"]
     hbody = re.sub(r"<h1[^>]*>.*?</h1>", "", hbody, count=1, flags=re.S)
     hbody = re.sub(r"<p>.*?</p>", "", hbody, count=1, flags=re.S)
-    home_intro = (SRC / "home-intro.html").read_text(encoding="utf-8")
-    write(out, "index.html", page("index.html", TAGLINE.rstrip("."), home_intro + '<div class="wrap prose">' + hbody + "</div>",
-                                  "%s Open source touch screen and web app for Bambu Lab printers. Runs on your own network. Nothing leaves home." % TAGLINE))
+    home_intro = pitchlib.fill_hero((SRC / "home-intro.html").read_text(encoding="utf-8"))
+    pitch = pitchlib.parse()
+    write(out, "index.html", page("index.html", pitch["tagline"].rstrip("."), home_intro + '<div class="wrap prose">' + hbody + "</div>",
+                                  "%s %s" % (pitch["tagline"], pitch["description"])))
     index_rows.append({"title": "Home", "url": "index.html", "summary": TAGLINE, "text": plain_text(docs["Users"][[d.stem for d, _, _ in docs["Users"]].index("index")][2])})
 
     # ---- searchable page list

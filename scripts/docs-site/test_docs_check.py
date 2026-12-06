@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-COPY = ("docs", "docs-site", "scripts/docs-site", "scripts/docs-check.py", "README.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "tab5/README.md")
+COPY = ("docs", "docs-site", "scripts/docs-site", "scripts/docs-check.py", "scripts/pitchlib.py", "ROADMAP.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "tab5/README.md")
 
 
 def run(root):
