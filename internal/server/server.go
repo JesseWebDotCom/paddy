@@ -138,6 +138,7 @@ func (s *Server) Handler() http.Handler {
 	if s.Auth != nil {
 		mux.HandleFunc("/api/login", s.Auth.Login)
 		mux.HandleFunc("/api/session", s.Auth.Session)
+		mux.HandleFunc("/api/proof", s.Auth.Proof)
 		mux.HandleFunc("/api/logout", s.Auth.Logout)
 		mux.Handle("/api/devices", guard(http.HandlerFunc(s.Auth.Devices)))
 		mux.HandleFunc("/api/pair/request", s.Auth.PairRequest)

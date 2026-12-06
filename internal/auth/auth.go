@@ -8,6 +8,7 @@ package auth
 
 import (
 	"crypto/rand"
+	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -287,6 +288,36 @@ func (a *Auth) Session(w http.ResponseWriter, r *http.Request) {
 		role = d.Role
 	}
 	json.NewEncoder(w).Encode(map[string]any{"authed": a.open || d != nil, "open": a.open, "role": role})
+}
+
+// Proof lets a screen check that an address is this server before it sends a token there: GET /api/proof?id=<first 8 hex of its
+// token hash>&nonce=<hex> answers {"mac": HMAC-SHA256(key = the stored token hash as hex text, message = nonce)}. The server only ever
+// stores the hash, and the screen can compute the same key from its token; nobody else can. No sign-in needed (the screen is
+// checking the host before it signs in there). The answer says nothing about a device that does not exist except that it is unknown.
+func (a *Auth) Proof(w http.ResponseWriter, r *http.Request) {
+	id, nonce := r.URL.Query().Get("id"), r.URL.Query().Get("nonce")
+	if len(id) != 8 || len(nonce) < 16 || len(nonce) > 128 {
+		http.Error(w, "id and nonce needed", http.StatusBadRequest)
+		return
+	}
+	a.mu.Lock()
+	var key string
+	for h := range a.devices {
+		if strings.HasPrefix(h, id) {
+			key = h
+			break
+		}
+	}
+	a.mu.Unlock()
+	if key == "" {
+		http.Error(w, "unknown screen", http.StatusNotFound)
+		return
+	}
+	m := hmac.New(sha256.New, []byte(key))
+	m.Write([]byte(nonce))
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(map[string]string{"mac": hex.EncodeToString(m.Sum(nil))})
 }
 
 // Logout removes this device.

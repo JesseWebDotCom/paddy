@@ -1,6 +1,9 @@
 package auth
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -240,5 +243,35 @@ func TestOwnerCanChangeAScreensRole(t *testing.T) {
 	}
 	if c := do(mux, "POST", "/api/devices/role", `{"id":"`+self+`","role":"control"}`, map[string]string{"Cookie": "paddy=" + other, "X-Paddy": "1"}).Code; c != 403 {
 		t.Fatalf("a view screen promoted itself: %d", c)
+	}
+}
+
+func TestProofOnlyTheRealServerCanAnswer(t *testing.T) {
+	a, mux := newAuth(t)
+	mux.(*http.ServeMux).HandleFunc("/api/proof", a.Proof)
+	w := do(mux, "POST", "/api/login", `{"pin":"123456","name":"Tab5"}`, map[string]string{"X-Paddy": "1"})
+	var lr struct{ Token string }
+	json.Unmarshal(w.Body.Bytes(), &lr)
+	if lr.Token == "" {
+		t.Fatalf("no token: %s", w.Body.String())
+	}
+	sum := sha256.Sum256([]byte(lr.Token))
+	hexHash := hex.EncodeToString(sum[:])
+	nonce := "00112233445566778899aabbccddeeff"
+	w = do(mux, "GET", "/api/proof?id="+hexHash[:8]+"&nonce="+nonce, "", nil)
+	if w.Code != 200 {
+		t.Fatalf("proof: %d %s", w.Code, w.Body.String())
+	}
+	m := hmac.New(sha256.New, []byte(hexHash))
+	m.Write([]byte(nonce))
+	want := hex.EncodeToString(m.Sum(nil))
+	if !strings.Contains(w.Body.String(), want) {
+		t.Fatalf("mac mismatch: %s want %s", w.Body.String(), want)
+	}
+	if w := do(mux, "GET", "/api/proof?id=deadbeef&nonce="+nonce, "", nil); w.Code != 404 {
+		t.Fatalf("unknown id must be 404, got %d", w.Code)
+	}
+	if w := do(mux, "GET", "/api/proof?id=abc&nonce=1", "", nil); w.Code != 400 {
+		t.Fatalf("bad input must be 400, got %d", w.Code)
 	}
 }

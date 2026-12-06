@@ -18,6 +18,9 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "mdns.h"
+#include "mbedtls/sha256.h"
+#include "mbedtls/md.h"
+#include "esp_random.h"
 #include "nvs.h"
 #include "paddy_app.h"
 #include "paddy_ui.h"
@@ -530,6 +533,43 @@ static bool probe_server(const char *hostport) {
     return ok;
 }
 
+/* Proof that a host is the server this screen is signed in to, before the token goes anywhere near it. The server keeps only
+ * sha256(token); /api/proof answers HMAC-SHA256(key = hex of that hash, message = our random nonce) for a device id (the first 8
+ * hex digits of the hash). Only the real server can compute it. Without a token there is nothing to protect, so it is a plain
+ * reachability check. */
+static bool verify_server(const char *hostport) {
+    char token[80];
+    xSemaphoreTake(mu, portMAX_DELAY);
+    strlcpy(token, C.token, sizeof token);
+    xSemaphoreGive(mu);
+    if (!token[0]) return probe_server(hostport);
+    paddy_addr_t a;
+    if (!paddy_addr_parse(hostport, &a)) return false;
+    unsigned char h[32], nonce[16], mac[32];
+    char hex[65], nhex[33], path[120], url[200], resp[160] = "", want[65];
+    mbedtls_sha256((const unsigned char *)token, strlen(token), h, 0);
+    for (int k = 0; k < 32; k++) sprintf(hex + 2 * k, "%02x", h[k]);
+    esp_fill_random(nonce, sizeof nonce);
+    for (int k = 0; k < 16; k++) sprintf(nhex + 2 * k, "%02x", nonce[k]);
+    snprintf(path, sizeof path, "/api/proof?id=%.8s&nonce=%s", hex, nhex);
+    paddy_addr_url(&a, path, url, sizeof url);
+    sink_t sink = {resp, sizeof resp, 0};
+    esp_http_client_config_t cfg = {.url = url, .timeout_ms = 3000, .event_handler = http_evt, .user_data = &sink, .disable_auto_redirect = true};
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) return false;
+    bool got = esp_http_client_perform(c) == ESP_OK && esp_http_client_get_status_code(c) == 200;
+    esp_http_client_cleanup(c);
+    if (!got) return false;
+    if (mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), (const unsigned char *)hex, 64, (const unsigned char *)nhex, 32, mac) != 0) return false;
+    for (int k = 0; k < 32; k++) sprintf(want + 2 * k, "%02x", mac[k]);
+    const char *m = strstr(resp, "\"mac\":\"");
+    if (!m) return false;
+    m += 7;
+    unsigned diff = 0;
+    for (int k = 0; k < 64; k++) diff |= (unsigned)(m[k] ^ want[k]); /* constant time; a short answer ends in a NUL and differs */
+    return diff == 0;
+}
+
 /* After a good sign-in: /api/server carries "home" when this screen came in through another address (a forwarder, an old IP).
  * Switch to it if it answers, keeping the old address so the screen can go back after 3 failed tries. Returns true if it switched. */
 static bool follow_moved_server(void) {
@@ -549,7 +589,7 @@ static bool follow_moved_server(void) {
     xSemaphoreGive(mu);
     if (!have_cur || !paddy_addr_parse(home, &na)) return false;
     if (!strcmp(na.host, ca.host) && na.port == ca.port) return false;
-    if (!probe_server(home)) { ESP_LOGW(TAG, "server says it lives at %s but that does not answer; staying on %s", home, old); return false; }
+    if (!verify_server(home)) { ESP_LOGW(TAG, "server says it lives at %s but that host could not prove it is our server; staying on %s", home, old); return false; }
     ESP_LOGW(TAG, "server moved: %s -> %s", old, home);
     cfg_save_str("server_prev", old);
     cfg_save_str("server", home);
@@ -738,11 +778,14 @@ static void net_task(void *arg) {
                 if (fails >= 3 && revert_moved_server()) { fails = 0; xEventGroupSetBits(ev, EV_RESTART); continue; }
                 if (fails % 3 == 0 && have_found) { /* the server may have moved: switch to what mDNS sees */
                     xSemaphoreTake(mu, portMAX_DELAY);
-                    if (strcmp(C.server, found) != 0) {
+                    bool differs = strcmp(C.server, found) != 0;
+                    xSemaphoreGive(mu);
+                    if (differs && verify_server(found)) { /* never hand the token to a host that has not proved it is our server */
+                        xSemaphoreTake(mu, portMAX_DELAY);
                         strlcpy(C.server, found, sizeof C.server);
+                        xSemaphoreGive(mu);
                         cfg_save_str("server", found);
                     }
-                    xSemaphoreGive(mu);
                 }
                 xEventGroupWaitBits(ev, EV_RESTART, pdFALSE, pdFALSE, pdMS_TO_TICKS(backoff));
                 continue;
