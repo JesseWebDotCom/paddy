@@ -124,6 +124,8 @@ static struct {
     lv_obj_t *pin_dots[12];
     int pin_dot_n;
     lv_obj_t *pin_err_l, *found_btn, *status_l, *pin_go, *pin_spin;
+    paddy_state_t raw; /* the last state the printer reported, without the taps still waiting for an answer */
+    bool down_pending; uint32_t down_at; /* the stream dropped: "Can't connect" waits PADDY_DOWN_GRACE_MS so a server restart is quiet */
     bool pin_busy; /* a PIN was sent and the answer has not come back */
     lv_obj_t *ta_ssid, *ta_pass, *ta_srv, *save_btn, *show_btn;
     lv_obj_t *hold_bar;
@@ -149,6 +151,7 @@ static struct {
     paddy_cool_t cool;
     paddy_al_t al;
     paddy_idle_t idle;
+    int ota_next_s; /* seconds until the next quiet check for a newer Tab5 build */
     struct { int state, pct; char text[96]; } ota; /* the Tab5's own software update (Printer & server screen) */
     paddy_mode_t last_mode;
     char objs_job[96]; /* the print whose skippable objects were asked for */
@@ -548,6 +551,10 @@ static void top_home(lv_obj_t *p) {
         lv_obj_t *dc = box(p, 640, 24 + 12, 140, 64, P.errbg, LV_RADIUS_CIRCLE);
         lab(dc, "Door open", 26, P.err, 0, 16, 140, LV_TEXT_ALIGN_CENTER);
     }
+    if (!G.view && !(G.st.door && G.st.caps_door && G.have_state) && G.st.alert_count <= 0 && G.ota.state == PADDY_OTA_AVAILABLE) {
+        /* a newer Tab5 build is ready (the quiet check found it): one tap installs it */
+        btn(p, 650, 24 + 4, 260, 80, "Update ready\nTap to install", 24, K_PRI, A_OTA, 1, 0);
+    }
     if (G.st.alert_count > 0) {
         char t[40];
         snprintf(t, sizeof t, LV_SYMBOL_WARNING "  %d %s", G.st.alert_count, G.st.alert_count > 1 ? "notices" : "notice");
@@ -589,6 +596,7 @@ static void tabbar(lv_obj_t *p, int active) {
         snprintf(t, sizeof t, "%s  %s", tabs[i].sym, tabs[i].name);
         lab(b, t, 30, c, 0, 20, w, LV_TEXT_ALIGN_CENTER);
         if (on) box(b, w / 2 - 50, 0, 100, 5, P.acc, 3);
+        if (tabs[i].s == S_SETTINGS && G.ota.state == PADDY_OTA_AVAILABLE && !G.view) dot(b, w / 2 + 96, 18, 18, P.warn); /* an update is waiting */
     }
 }
 
@@ -1373,7 +1381,10 @@ static void build_settings(lv_obj_t *r) {
         else btn(r, x, y, w, 76, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
         lab(r, rows[i].sym, 32, P.dim, x + 20, y + 20, 50, LV_TEXT_ALIGN_LEFT);
         lab(r, rows[i].name, 32, P.text, x + 66, y + 19, w - 78, LV_TEXT_ALIGN_LEFT);
-        if (rows[i].s == S_NETWORK && G.st.firmware_new[0]) { /* a newer printer firmware is waiting */
+        if (rows[i].s == S_NETWORK && G.ota.state == PADDY_OTA_AVAILABLE && !G.view) {
+            lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
+            (void)dd;
+        } else if (rows[i].s == S_NETWORK && G.st.firmware_new[0]) { /* a newer printer firmware is waiting */
             lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
             (void)dd;
         }
@@ -2596,8 +2607,27 @@ static void timeout_tick(void) {
 }
 
 /* One second: the cleaning countdown, the roaming clock, and the saver stages. */
+#define PADDY_DOWN_GRACE_MS 10000
+static void opt_tick(void);
+static void ota_quiet_check(void) {
+    /* a quiet look for a newer Tab5 build: a minute after the link comes up, then every 6 hours; a failed look is tried again in 5 minutes */
+    if (G.view || G.link != PADDY_LINK_LIVE || !G.have_state || G.show != PADDY_SHOW_NORMAL) return;
+    if (G.ota.state != PADDY_OTA_IDLE && G.ota.state != PADDY_OTA_CURRENT && G.ota.state != PADDY_OTA_FAILED) return;
+    if (G.ota_next_s > 0) { G.ota_next_s--; return; }
+    G.ota_next_s = 6 * 3600;
+    G.ota.state = PADDY_OTA_CHECKING;
+    G.ota.pct = 0;
+    snprintf(G.ota.text, sizeof G.ota.text, "Checking...");
+    if (G.cb.post) G.cb.post(PADDY_NET_OTA_CHECK, "", G.cb.user);
+}
 static void tick_cb(lv_timer_t *t) {
     (void)t;
+    ota_quiet_check();
+    if (G.down_pending && (uint32_t)(lv_tick_get() - G.down_at) >= PADDY_DOWN_GRACE_MS) {
+        G.down_pending = false;
+        G.link = PADDY_LINK_DOWN;
+        render(false);
+    }
     guide_tick(); /* a tip waits until the help, a sheet or the idle screen is out of the way */
     if (G.clean_until) {
         if ((int32_t)(G.clean_until - lv_tick_get()) <= 0) {
@@ -2608,6 +2638,7 @@ static void tick_cb(lv_timer_t *t) {
         }
         return;
     }
+    opt_tick();
     feat_tick();
     timeout_tick();
     bool blocked = paddy_saver_blocked(G.screen == S_CAMERA, busy()); /* a dialog, a done card or offline never hold the saver off */
@@ -2886,10 +2917,84 @@ static void photo_init(void) {
 
 /* ---------- actions ---------- */
 
+/* ---------- controls feel instant: a tap shows its result at once, the printer's report confirms it ---------- */
+#define OPT_N 6
+#define OPT_WAIT_MS 4000
+enum { OPT_LIGHT = 1, OPT_SPEED, OPT_FAN, OPT_HEAT, OPT_PHASE };
+static struct { int kind, sub, val; uint32_t t0; } OPT[OPT_N];
+
+static void opt_put(int kind, int sub, int val) {
+    int free_i = -1;
+    for (int i = 0; i < OPT_N; i++) {
+        if (OPT[i].kind == kind && OPT[i].sub == sub) { free_i = i; break; }
+        if (!OPT[i].kind && free_i < 0) free_i = i;
+    }
+    if (free_i < 0) free_i = 0;
+    OPT[free_i].kind = kind; OPT[free_i].sub = sub; OPT[free_i].val = val; OPT[free_i].t0 = lv_tick_get();
+}
+static double *opt_temp(paddy_state_t *st, int sub) { return sub == 0 ? &st->nozzle_target : sub == 1 ? &st->bed_target : &st->chamber_target; }
+static bool opt_match(const paddy_state_t *st, int i) {
+    paddy_state_t *w = (paddy_state_t *)st;
+    switch (OPT[i].kind) {
+    case OPT_LIGHT: return st->light == (OPT[i].val != 0);
+    case OPT_SPEED: return st->speed == OPT[i].val;
+    case OPT_FAN: return (OPT[i].sub == 0 ? st->fan_part : OPT[i].sub == 1 ? st->fan_aux : st->fan_exhaust) == OPT[i].val;
+    case OPT_HEAT: { double t = *opt_temp(w, OPT[i].sub); return t > OPT[i].val - 1.5 && t < OPT[i].val + 1.5; }
+    case OPT_PHASE: return !strcmp(st->phase, OPT[i].val ? "printing" : "paused");
+    }
+    return true;
+}
+static void opt_apply_one(paddy_state_t *st, int i) {
+    switch (OPT[i].kind) {
+    case OPT_LIGHT: st->light = OPT[i].val != 0; break;
+    case OPT_SPEED: st->speed = OPT[i].val; break;
+    case OPT_FAN: if (OPT[i].sub == 0) st->fan_part = OPT[i].val; else if (OPT[i].sub == 1) st->fan_aux = OPT[i].val; else st->fan_exhaust = OPT[i].val; break;
+    case OPT_HEAT: *opt_temp(st, OPT[i].sub) = OPT[i].val; break;
+    case OPT_PHASE: snprintf(st->phase, sizeof st->phase, "%s", OPT[i].val ? "printing" : "paused"); break;
+    }
+}
+/* A report arrives: drop the taps it confirms, keep showing the others until they are 4 s old. */
+static void opt_overlay(paddy_state_t *st) {
+    for (int i = 0; i < OPT_N; i++) {
+        if (!OPT[i].kind) continue;
+        if (opt_match(st, i) || (uint32_t)(lv_tick_get() - OPT[i].t0) >= OPT_WAIT_MS) OPT[i].kind = 0;
+        else opt_apply_one(st, i);
+    }
+}
+static void opt_note(const char *action, const char *kind, int value, int on) {
+    if (!G.have_state || !G.st.online) return;
+    if (!strcmp(action, "light")) opt_put(OPT_LIGHT, 0, on ? 1 : 0);
+    else if (!strcmp(action, "speed")) opt_put(OPT_SPEED, 0, value);
+    else if (!strcmp(action, "fan") && kind) opt_put(OPT_FAN, !strcmp(kind, "part") ? 0 : !strcmp(kind, "aux") ? 1 : 2, value);
+    else if (!strcmp(action, "heat") && kind) opt_put(OPT_HEAT, !strcmp(kind, "nozzle") ? 0 : !strcmp(kind, "bed") ? 1 : 2, value);
+    else if (!strcmp(action, "pause")) opt_put(OPT_PHASE, 0, 0);
+    else if (!strcmp(action, "resume")) opt_put(OPT_PHASE, 0, 1);
+    else return;
+    G.st = G.raw;
+    opt_overlay(&G.st);
+    derive_view();
+    render(false);
+}
+/* once a second: a tap the printer never confirmed is undone, with a short message */
+static void opt_tick(void) {
+    bool lost = false;
+    for (int i = 0; i < OPT_N; i++) {
+        if (OPT[i].kind && (uint32_t)(lv_tick_get() - OPT[i].t0) >= OPT_WAIT_MS) { OPT[i].kind = 0; lost = true; }
+    }
+    if (!lost) return;
+    G.st = G.raw;
+    opt_overlay(&G.st);
+    derive_view();
+    render(false);
+    paddy_ui_notice("The printer did not confirm that. Try again.", true);
+    play(PADDY_TONE_ERROR);
+}
+
 static void post(const char *action, const char *kind, int value, int on) {
     char b[96];
     paddy_body_cmd(b, sizeof b, action, kind, value, on);
     if (G.cb.cmd) G.cb.cmd(b, G.cb.user);
+    opt_note(action, kind, value, on);
 }
 
 /* what a screen asks the server for when it opens */
@@ -3302,6 +3407,7 @@ static void act(int a, int v, int k) {
         G.ota.pct = 0;
         snprintf(G.ota.text, sizeof G.ota.text, "%s", v ? "Starting the download..." : "Checking...");
         if (G.cb.post) G.cb.post(v ? PADDY_NET_OTA_INSTALL : PADDY_NET_OTA_CHECK, "", G.cb.user);
+        if (v) paddy_ui_notice("Downloading the update. The Tab5 restarts when it is done.", false);
         G.rev++;
         break;
     case A_SETUP: G.setup = true; G.first_boot = false; break;
@@ -3436,11 +3542,17 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     /* the confirm sheet sits above the full-screen layer's own content only for the page; keep it under offline/PIN */
     lv_obj_move_background(G.sheet_l);
     G.clock_timer = lv_timer_create(clock_tick, 30000, NULL);
+    G.ota_next_s = 60;
     G.tick_timer = lv_timer_create(tick_cb, 1000, NULL);
     render(true);
 }
 
 void paddy_ui_set_link(paddy_link_t link) {
+    if (link != PADDY_LINK_DOWN) G.down_pending = false; /* it came back (or needs a sign-in) inside the grace time: nothing was ever shown */
+    if (link == PADDY_LINK_DOWN && G.link == PADDY_LINK_LIVE && G.have_state) {
+        if (!G.down_pending) { G.down_pending = true; G.down_at = lv_tick_get(); }
+        return;
+    }
     if (link == G.link) return;
     if (link == PADDY_LINK_401) {
         G.use_pin = false; /* a screen that must sign in starts with pairing */
@@ -3467,7 +3579,9 @@ static int64_t mono_ms(void) {
 }
 
 void paddy_ui_set_state(const paddy_state_t *s) {
+    G.raw = *s;
     G.st = *s;
+    opt_overlay(&G.st);
     G.have_state = true;
     if (G.v.mode != PADDY_MODE_PRINTING) G.dismissed = G.dismissed && G.v.mode == PADDY_MODE_LOWFIL;
     derive_view();
@@ -3511,10 +3625,12 @@ void paddy_ui_set_photo(const lv_image_dsc_t *img) {
 }
 
 void paddy_ui_set_update(int state, int pct, const char *text) {
+    if (state == PADDY_OTA_FAILED && G.ota.state != PADDY_OTA_LOADING) G.ota_next_s = 300; /* a look that failed: try again in 5 minutes */
+    bool badge = (state == PADDY_OTA_AVAILABLE) != (G.ota.state == PADDY_OTA_AVAILABLE) || (state == PADDY_OTA_LOADING && G.ota.state == PADDY_OTA_AVAILABLE);
     G.ota.state = state;
     G.ota.pct = pct;
     snprintf(G.ota.text, sizeof G.ota.text, "%s", text ? text : "");
-    if (G.screen == S_NETWORK) {
+    if (G.screen == S_NETWORK || badge) {
         G.rev++;
         render(true);
     }

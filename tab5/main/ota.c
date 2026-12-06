@@ -57,7 +57,7 @@ static bool json_long(const char *j, const char *key, long *out) {
     return *out > 0;
 }
 
-static esp_http_client_handle_t open_get(const char *path, int timeout_ms, int *status, int64_t *len) {
+static esp_http_client_handle_t open_get_from(const char *path, int timeout_ms, int *status, int64_t *len, long from) {
     paddy_addr_t a;
     char token[80], url[260], auth[100];
     if (!net_snapshot(&a, token, sizeof token)) return NULL;
@@ -73,6 +73,12 @@ static esp_http_client_handle_t open_get(const char *path, int timeout_ms, int *
         snprintf(auth, sizeof auth, "Bearer %s", token);
         esp_http_client_set_header(c, "Authorization", auth);
     }
+    esp_http_client_set_header(c, "X-Tab5-Version", esp_app_get_description()->version);
+    if (from > 0) {
+        char rng[40];
+        snprintf(rng, sizeof rng, "bytes=%ld-", from);
+        esp_http_client_set_header(c, "Range", rng);
+    }
     if (esp_http_client_open(c, 0) != ESP_OK) {
         esp_http_client_cleanup(c);
         return NULL;
@@ -83,6 +89,10 @@ static esp_http_client_handle_t open_get(const char *path, int timeout_ms, int *
 }
 
 /* Asks the server what it has. 0 on success; otherwise a plain sentence in why. */
+static esp_http_client_handle_t open_get(const char *path, int timeout_ms, int *status, int64_t *len) {
+    return open_get_from(path, timeout_ms, status, len, 0);
+}
+
 static int get_manifest(manifest_t *m, char *why, size_t why_n) {
     int status = -1;
     int64_t len = 0;
@@ -165,7 +175,11 @@ void ota_install(void) {
     ota_report(PADDY_OTA_LOADING, 0, "Downloading...");
     int status = -1;
     int64_t len = 0;
-    esp_http_client_handle_t c = open_get("/api/firmware/image", 15000, &status, &len);
+    esp_http_client_handle_t c = NULL;
+    for (int t = 0; t < 30 && !c; t++) { /* a server that is restarting answers in a few seconds: wait for it instead of failing */
+        c = open_get("/api/firmware/image", 15000, &status, &len);
+        if (!c) { ota_report(PADDY_OTA_LOADING, 0, "Waiting for Paddy..."); vTaskDelay(pdMS_TO_TICKS(2000)); }
+    }
     if (!c) {
         ota_report(PADDY_OTA_FAILED, 0, "Can't reach Paddy. Check the server is running.");
         return;
@@ -188,7 +202,26 @@ void ota_install(void) {
     } else {
         began = true;
         int64_t last_data = esp_timer_get_time();
+        int reconnects = 0;
         while (total < m.size) {
+            if (!c) { /* the connection dropped (a server restart, a Wi-Fi blip): continue from the byte we have */
+                if (++reconnects > 40) { err = "Lost the connection to Paddy. Try again."; break; }
+                ota_report(PADDY_OTA_LOADING, (int)(total * 100 / m.size), "Reconnecting...");
+                vTaskDelay(pdMS_TO_TICKS(2000));
+                int st2 = -1;
+                int64_t l2 = 0;
+                c = open_get_from("/api/firmware/image", 15000, &st2, &l2, total);
+                if (!c) continue;
+                if (st2 != 206 || (l2 > 0 && l2 != m.size - total)) { /* the file changed, or the server ignores ranges */
+                    esp_http_client_close(c);
+                    esp_http_client_cleanup(c);
+                    c = NULL;
+                    err = "The update changed on the server. Check again.";
+                    break;
+                }
+                last_data = esp_timer_get_time();
+                ota_report(PADDY_OTA_LOADING, (int)(total * 100 / m.size), "Downloading...");
+            }
             int n = esp_http_client_read(c, (char *)buf, CHUNK);
             if (n > 0) {
                 last_data = esp_timer_get_time();
@@ -198,19 +231,19 @@ void ota_install(void) {
                 total += n;
                 int pct = (int)(total * 100 / m.size);
                 if (pct != last_pct) { last_pct = pct; if (pct % 2 == 0) ota_report(PADDY_OTA_LOADING, pct, "Downloading..."); }
-            } else if (n < 0 && n != -ESP_ERR_HTTP_EAGAIN) {
-                break;
-            } else if (esp_timer_get_time() - last_data > 20 * 1000000LL) {
-                err = "The download stalled. Try again.";
-                break;
-            } else if (n == 0 && esp_http_client_is_complete_data_received(c)) {
-                break;
+            } else if ((n < 0 && n != -ESP_ERR_HTTP_EAGAIN) || esp_timer_get_time() - last_data > 20 * 1000000LL ||
+                       (n == 0 && esp_http_client_is_complete_data_received(c) && total < m.size)) {
+                esp_http_client_close(c); /* drop it and reconnect from where we are */
+                esp_http_client_cleanup(c);
+                c = NULL;
             }
         }
         ok = total == m.size;
     }
-    esp_http_client_close(c);
-    esp_http_client_cleanup(c);
+    if (c) {
+        esp_http_client_close(c);
+        esp_http_client_cleanup(c);
+    }
     free(buf);
     unsigned char dig[32];
     char hex[65];

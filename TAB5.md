@@ -285,3 +285,12 @@ Measured on Jesse's Bambu Handy screenshots (1320 x 2868 px, 460 ppi). The Tab5 
 | Tab bar height | about 145 | about 93 | 80 |
 
 Not changed: the tab bar (80 px against about 93).
+
+## Quiet restarts, instant controls, updates by themselves
+
+- A dropped server stream shows "Can't connect" only after 10 s; a restart inside that time changes nothing on screen.
+- The "alerts for this print?" question is asked once per print: not again after a reconnect, and the server no longer re-asks after its own restart for a print that is already under way.
+- A tap on the light, speed, fan, a temperature target, Pause or Resume shows its result at once; the printer's report confirms it, and with no report in 4 s it is undone with a short message. The server asks the printer for a full report right after such a command.
+- The server log prints `timing:` lines per control tap: published, printer report applied, pushed to a screen.
+- The OTA download resumes from the last byte if the connection drops (up to about 80 s of retries) instead of failing.
+- The Tab5 looks for a newer build a minute after it connects, then every 6 hours. When one is ready the front page shows "Update ready, tap to install" (when no door or notice chip is in that spot) and Me gets an orange dot.

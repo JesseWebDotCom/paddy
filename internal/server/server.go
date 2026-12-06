@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -44,6 +45,11 @@ const (
 )
 
 type Server struct {
+	tmu     sync.Mutex // the timing of the last control tap, for the log
+	cmdName string
+	cmdAt   time.Time
+	cmdStep int // 0 none, 1 sent, waiting for the printer's report, 2 report in, waiting for the push to the screen
+	repAt   time.Time
 	Store   *bambu.Store
 	Printer Printer
 	Camera  Camera // nil when the model has no supported camera
@@ -79,6 +85,12 @@ func New(st *bambu.Store, p Printer, cam Camera, web fs.FS) *Server {
 
 // Notify wakes every open event stream. Call it after the state changes.
 func (s *Server) Notify() {
+	s.tmu.Lock()
+	if s.cmdStep == 1 && time.Since(s.cmdAt) < 10*time.Second {
+		s.cmdStep, s.repAt = 2, time.Now()
+		log.Printf("timing: %s: printer report applied %d ms after the tap", s.cmdName, time.Since(s.cmdAt).Milliseconds())
+	}
+	s.tmu.Unlock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for c := range s.subs {
@@ -162,6 +174,12 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		b, _ := json.Marshal(s.Store.Snapshot())
 		fmt.Fprintf(w, "data: %s\n\n", b)
 		fl.Flush()
+		s.tmu.Lock()
+		if s.cmdStep == 2 {
+			s.cmdStep = 0
+			log.Printf("timing: %s: pushed to a screen %d ms after the tap (%d ms after the report)", s.cmdName, time.Since(s.cmdAt).Milliseconds(), time.Since(s.repAt).Milliseconds())
+		}
+		s.tmu.Unlock()
 	}
 	send()
 	keep := time.NewTicker(20 * time.Second)
@@ -201,9 +219,19 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 400)
 		return
 	}
+	t0 := time.Now()
+	s.tmu.Lock()
+	s.cmdName, s.cmdAt, s.cmdStep = q.Action, t0, 1
+	s.tmu.Unlock()
 	if err := s.Printer.Send(b); err != nil {
 		http.Error(w, "The printer is not connected. Check that it is on and on your network.", 503)
 		return
+	}
+	log.Printf("timing: %s: command published in %d ms", q.Action, time.Since(t0).Milliseconds())
+	switch q.Action {
+	case "light", "fan", "speed", "heat", "pause", "resume":
+		// Ask for a full report right away: a light or fan change is not always sent back on its own, and the screens wait for it.
+		go s.Printer.Send(bambu.PushAll())
 	}
 	if s.Audit != nil {
 		who := ""

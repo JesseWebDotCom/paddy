@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -47,6 +48,7 @@ func (s *Server) readFirmware() (firmwareInfo, bool) {
 }
 
 func (s *Server) firmwareInfo(w http.ResponseWriter, r *http.Request) {
+	log.Printf("firmware: manifest asked for by %s (Tab5 runs %q)", r.RemoteAddr, r.Header.Get("X-Tab5-Version"))
 	fi, ok := s.readFirmware()
 	if !ok {
 		http.Error(w, "no Tab5 firmware is published on this server", http.StatusNotFound)
@@ -56,6 +58,7 @@ func (s *Server) firmwareInfo(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) firmwareFile(w http.ResponseWriter, r *http.Request) {
+	log.Printf("firmware: image requested by %s (Tab5 runs %q, range %q)", r.RemoteAddr, r.Header.Get("X-Tab5-Version"), r.Header.Get("Range"))
 	if _, ok := s.readFirmware(); !ok {
 		http.Error(w, "no Tab5 firmware is published on this server", http.StatusNotFound)
 		return

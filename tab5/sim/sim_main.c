@@ -238,6 +238,7 @@ static void thumbs_deliver(void) {
             paddy_ui_set_thumb(&th_dsc[i], i);
         }
 }
+static int n_ota_check, n_ota_install;
 static void post(int what, const char *b, void *u) {
     (void)u;
     if (what == PADDY_NET_THUMB) {
@@ -247,6 +248,8 @@ static void post(int what, const char *b, void *u) {
         if (sl >= 0 && sl < PADDY_THUMB_SLOTS) th_pend[sl] = 1;
         return;
     }
+    if (what == PADDY_NET_OTA_CHECK) n_ota_check++;
+    if (what == PADDY_NET_OTA_INSTALL) n_ota_install++;
     last_post_what = what;
     n_post++;
     snprintf(last_post_body, sizeof last_post_body, "%s", b);
@@ -935,6 +938,112 @@ int main(int argc, char **argv) {
     paddy_ui_open_alerts("made");
     shot("b-alert-made");
     paddy_ui_open_alerts("close");
+    {   /* a server restart is quiet: no "Can't connect" inside 10 s, and no second "alerts for this print?" after a reconnect */
+        #define HAS(t) (find_label(lv_layer_top(), t) || find_label(lv_screen_active(), t) || find_plain_label(lv_screen_active(), t) || find_plain_label(lv_layer_top(), t))
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        paddy_ui_goto("home");
+        spin(5);
+        EXPECT(!HAS("Can't connect"));
+        paddy_ui_set_link(PADDY_LINK_DOWN);
+        spin(100); /* 3 s */
+        EXPECT(!HAS("Can't connect"));
+        paddy_ui_set_link(PADDY_LINK_LIVE); /* back inside the grace time: nothing ever showed */
+        spin(500); /* 15 s later */
+        EXPECT(!HAS("Can't connect"));
+        paddy_ui_set_link(PADDY_LINK_DOWN);
+        spin(100);
+        paddy_ui_set_link(PADDY_LINK_LIVE); /* a flap: the 3 s must not add up with the next outage */
+        spin(5);
+        paddy_ui_set_link(PADDY_LINK_DOWN);
+        spin(200); /* 6 s of the new outage */
+        EXPECT(!HAS("Can't connect"));
+        spin(200); /* past 10 s */
+        EXPECT(HAS("Can't connect"));
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        spin(10);
+        EXPECT(!HAS("Can't connect"));
+        /* the alert question is asked once per print, even when the stream drops and the server has not yet heard the answer */
+        const char *ask = edit(PRINTING, "\"job\"", "\"askAlerts\":true,\"printId\":\"1699999901\",\"job\"");
+        feed(ask);
+        spin(10);
+        EXPECT(HAS("No thanks"));
+        EXPECT(tap_label("No thanks"));
+        spin(10);
+        EXPECT(!HAS("No thanks"));
+        paddy_ui_set_link(PADDY_LINK_DOWN);
+        spin(400);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(ask); /* the same print, still marked as asking */
+        spin(10);
+        EXPECT(!HAS("No thanks"));
+        feed(edit(ask, "1699999901", "1699999905")); /* a different print does ask */
+        spin(10);
+        EXPECT(HAS("No thanks"));
+        paddy_ui_open_alerts("close");
+    }
+    {   /* a tap shows its result at once; the printer's report confirms it; with no report it is undone after 4 s */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        paddy_ui_goto("controls");
+        spin(5);
+        const char *lt = strstr(PRINTING, "\"light\":true") ? "true" : "false";
+        const char *flip1 = !strcmp(lt, "true") ? "{\"action\":\"light\",\"on\":false}" : "{\"action\":\"light\",\"on\":true}";
+        const char *flip2 = !strcmp(lt, "true") ? "{\"action\":\"light\",\"on\":true}" : "{\"action\":\"light\",\"on\":false}";
+        tap_down(1192, 520); tap_up(); spin(10); /* the walk-away tip sits over the lower tiles: close it */
+        last_cmd[0] = 0;
+        EXPECT(tap_label("Light"));
+        spin(8);
+        EXPECT(!strcmp(last_cmd, flip1));
+        last_cmd[0] = 0;
+        EXPECT(tap_label("Light")); /* no report yet: the second tap must act on what the first one showed */
+        spin(8);
+        EXPECT(!strcmp(last_cmd, flip2));
+        spin(150); /* back to what the printer reported: nothing is waiting, nothing is undone */
+        EXPECT(!HAS("The printer did not confirm that. Try again."));
+        EXPECT(tap_label("Light")); /* one tap and no report */
+        spin(40); /* 1.2 s: still showing the new state */
+        EXPECT(!HAS("The printer did not confirm that. Try again."));
+        spin(150); /* well past 4 s: undone, with a message */
+        EXPECT(HAS("The printer did not confirm that. Try again."));
+        /* a report that agrees clears it */
+        last_cmd[0] = 0;
+        tap_label("Light");
+        spin(8);
+        feed(edit(PRINTING, !strcmp(lt, "true") ? "\"light\":true" : "\"light\":false", !strcmp(lt, "true") ? "\"light\":false" : "\"light\":true"));
+        paddy_ui_notice("", false);
+        spin(150);
+        EXPECT(strstr(last_cmd, "light") != NULL);
+    }
+    const char *idle0 = edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0");
+    {   /* the Tab5 looks for a newer build by itself, shows "Update ready" on the front page, and one tap installs it */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(idle0);
+        paddy_ui_goto("home");
+        n_ota_check = n_ota_install = 0;
+        spin(30);
+        EXPECT(n_ota_check == 0); /* not in the first seconds */
+        spin(2400); /* a minute and more */
+        EXPECT(n_ota_check == 1);
+        paddy_ui_set_update(PADDY_OTA_CURRENT, 0, "This Tab5 runs the newest software.");
+        spin(10);
+        EXPECT(!HAS("Update ready"));
+        paddy_ui_set_update(PADDY_OTA_AVAILABLE, 0, "New software is ready");
+        spin(10);
+        EXPECT(HAS("Update ready"));
+        shot("update-banner");
+        overlap_rule("update banner");
+        layout_rule("front page with update banner", 12, 30);
+        EXPECT(tap_label("Update ready"));
+        spin(10);
+        EXPECT(n_ota_install == 1);
+        EXPECT(!HAS("Update ready"));
+        paddy_ui_set_update(PADDY_OTA_FAILED, 0, "The download did not finish. Try again.");
+        spin(10);
+    }
     paddy_ui_notice("This screen is view only. Sign in with the full PIN to control the printer.", true);
     shot("b-toast");
     paddy_ui_goto("settings");

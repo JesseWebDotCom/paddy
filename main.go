@@ -136,6 +136,9 @@ func main() {
 	// sends alerts and wakes the open screens.
 	changed := func() {
 		snapNow := store.Snapshot()
+		if srv != nil {
+			srv.Notify() // the screens first: history, alerts and the rest follow
+		}
 		hist.Tick(snapNow)
 		if srv != nil {
 			srv.PrintTick(snapNow)
@@ -151,7 +154,10 @@ func main() {
 			nt.Handle(e)
 			if e.Type == events.Started && !e.Resumed {
 				pp.NewPrint() // a new print: nobody has asked for alerts yet
-				store.SetPrint(strconv.FormatInt(e.At.Unix(), 10), true)
+				// A print that is already well along was started before Paddy (re)started: the question was asked or
+				// dismissed then, so a server restart must not bring it back.
+				fresh := snapNow.Percent <= 2 && snapNow.Layer <= 3
+				store.SetPrint(strconv.FormatInt(e.At.Unix(), 10), fresh)
 			}
 		}
 		if ha != nil {
