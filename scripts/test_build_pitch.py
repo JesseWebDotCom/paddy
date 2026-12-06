@@ -53,7 +53,7 @@ def main():
         ("home page hero hard-codes the tagline", lambda c: edit(c["hero"], "{{tagline}}", tagline), True),
         ("home page hero loses a placeholder", lambda c: edit(c["hero"], "{{description}}", ""), True),
         ("docs home block edited by hand", lambda c: edit(c["index"], "## Why we made it", "## Why"), True),
-        ("clients table edited in the README", lambda c: edit(c["readme"], "| Untested | [Web app](", "| Tested | [Web app]("), True),
+        ("clients table edited in the docs home", lambda c: edit(c["index"], "| Untested | [Web app](", "| Tested | [Web app]("), True),
     ]
     results = [run_case(*c) for c in cases]
     if not all(results):

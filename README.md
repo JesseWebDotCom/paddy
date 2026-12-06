@@ -11,10 +11,6 @@
 
 <p align="center">Open source touch screen and web app for Bambu Lab printers. Runs on your own network. Nothing leaves home.</p>
 
-## Why we made it
-
-We wanted a screen that shows our printer's progress, camera and controls at a glance, with no cloud account in between. Paddy is that screen. It is one small program on your home network, and a phone, a tablet, a browser or an M5Stack Tab5 can be its face.
-
 ## What you can do
 
 - **Watch a print:** progress, time left, temperatures, the camera and the filament in each AMS slot.
@@ -35,23 +31,13 @@ Paddy has no cloud account, no analytics and no update check. Your printer, your
 
 ## How it works
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/how-it-works-dark.svg"><img src="docs/img/how-it-works-light.svg" width="720" alt="Your printer talks to the Paddy server over your home network. Phones, browsers, wall displays and the Tab5 talk only to the server."></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/how-it-works-dark.svg"><img src="docs/img/how-it-works-light.svg" width="640" alt="Your printer talks to the Paddy server over your home network. Phones, browsers, wall displays and the Tab5 talk only to the server."></picture></p>
 
-Paddy is one small program, the server. It keeps the only connection to your printer: MQTT for status and commands, FTPS for files and the camera stream, all over your home network. Your phone, browser, wall display and Tab5 talk to the server and never to the printer. Nothing leaves your network unless you turn on an alert or paste a model link yourself.
+The server is one program of about 12 MB. It keeps the only connection to your printer, over your home network, and keeps your PIN, library and photos. Clients are the screens you look at: a phone, tablet or computer browser, a wall display, or an M5Stack Tab5. They talk to the server and never to the printer. See the [client list](https://jessewebdotcom.github.io/paddy/docs/clients.html) for what we tested.
 
-## The server
+## Install the server
 
-The server is one program of about 12 MB. It holds the printer connection, serves the web app to every screen, and keeps your PIN, library, queue and photos in its data folder. It needs a machine that stays on and sits on the same network as your printer, and three things from the printer: its IP address, serial number and access code. [Connect your printer](https://jessewebdotcom.github.io/paddy/docs/connect-printer.html) shows where to find them.
-
-| Where it runs | Status |
-|---|---|
-| Linux (Debian) as a service that starts at boot | Tested: it runs the author's server this way. The installer ran from a local build, not yet from a release download. Raspberry Pi is Untested. |
-| Proxmox, in a small container the script makes | Tested on one Proxmox host, with a local build |
-| Docker | Untested |
-| macOS, as a background program that starts when you log in | Untested |
-| Windows | Untested. No download: use Docker Desktop, or build it with Go. |
-
-No release is published yet, and the one-line installs download the newest release, so we haven't run them. Until a release exists, build the program from the code (`make build`, Go 1.26 or newer) and give the installer the file with `--binary`.
+It needs a machine that stays on, on the same network as your printer, and the printer's IP address, serial number and access code ([where to find them](https://jessewebdotcom.github.io/paddy/docs/connect-printer.html)). No release is published yet, so the one-line installs are untried: until then build with `make build` (Go 1.26 or newer) and pass the file with `--binary`.
 
 ```
 # Linux or Raspberry Pi
@@ -60,60 +46,25 @@ curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/inst
 # Proxmox, in the host's shell, as root
 bash -c "$(curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/paddy-lxc.sh)"
 
-# Mac
-curl -fsSL https://github.com/JesseWebDotCom/paddy/releases/latest/download/install-macos.sh -o install-macos.sh
-bash install-macos.sh
-
 # Docker, after you copy deploy/paddy.env.example to .env and fill it in
 docker compose up -d
 ```
 
-**First run.** The installer asks for the printer's IP address, serial number and access code, then prints the server's address and your PIN. Open the address on any screen and type the PIN once. You'll know it worked when the front page shows your printer's name and **Online**. No printer yet? Run `go run . --demo` and open http://localhost:8080 for a pretend one.
-
-**Your data** is in the data folder: `/var/lib/paddy` on Linux, the `paddy-data` volume in Docker, `~/Library/Application Support/paddy` on a Mac. **Updates** keep it: run the installer again, or pull the new Docker image. **Backups:** copy the data folder and the settings file. We haven't tried restoring from a copy. More in [Set up the server](https://jessewebdotcom.github.io/paddy/docs/server.html), [Updates](https://jessewebdotcom.github.io/paddy/docs/updates.html) and [Which setup](https://jessewebdotcom.github.io/paddy/docs/which-setup.html).
-
-## Clients
-
-A client is the screen you look at. Any device with a web browser should work, but we list only what we ran, and headless Chrome made our screenshots. Untested means it may work, partly work or not at all. Other touch screens and ESP32-P4 boards are not supported.
-
-<!-- clients:start (generated by scripts/build-pitch.py from docs-site/clients.md, edit that file and run the script) -->
-| Client | Open or install it | What it can do | Status | Details |
-|---|---|---|---|---|
-| iPhone, Safari | Open the server's address, type the PIN. Optional: Share, then **Add to Home Screen**. | Everything in the web app: status, controls, library, queue, camera. Push alerts need https and the Home Screen install. | Tested in the browser. Add to Home Screen and push alerts: Untested. | [Web app](https://jessewebdotcom.github.io/paddy/docs/web-app.html) |
-| iPad, Safari | The same as iPhone. | The web app, on a wider layout. | Untested | [Web app](https://jessewebdotcom.github.io/paddy/docs/web-app.html) |
-| Android phone or tablet, Chrome | Open the server's address, type the PIN. Optional: **Install app**, which needs https. | The same as iPhone. | Untested | [Web app](https://jessewebdotcom.github.io/paddy/docs/web-app.html) |
-| Mac, Safari | Open the server's address, type the PIN. | The same as iPhone, on a wide layout. | Tested | [Web app](https://jessewebdotcom.github.io/paddy/docs/web-app.html) |
-| Windows, Linux, or Chrome, Edge or Firefox on a Mac | The same. | The same. | Untested | [Screens](https://jessewebdotcom.github.io/paddy/docs/screens.html) |
-| Old tablet or wall display, kiosk mode | Open the server's address in a browser set to full screen, and set the screen to stay on. | The same, plus Paddy's own screen saver. | Untested | [Set up a screen](https://jessewebdotcom.github.io/paddy/docs/clients.html) |
-| M5Stack Tab5 | Put the app on it over USB, then it finds the server by itself. | Most of the web app: status, controls, library, queue, camera, Find, filaments, sounds. Alerts play as sounds on the screen, not as push. | Tab5 V2: Tested on the author's unit, except the parts the guide marks Untested. Tab5 V1: Untested. | [Tab5 guide](https://jessewebdotcom.github.io/paddy/docs/tab5-guide.html) |
-<!-- clients:end -->
+Tested: Debian and one Proxmox host, both from a local build. Docker, macOS and Windows are untested ([Mac and other steps](https://jessewebdotcom.github.io/paddy/docs/server.html)). Open the address the installer prints and type the PIN. No printer yet? Run `go run . --demo` and open http://localhost:8080.
 
 ## Supported printers
 
-The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's table but untested, and the X1 and H2 cameras aren't supported yet. Tell us what works in an [issue](https://github.com/JesseWebDotCom/paddy/issues). See [Printers](https://jessewebdotcom.github.io/paddy/docs/printers.html).
-
-## Privacy
-
-Nothing leaves home unless you turn on a feature that reaches out: phone alerts (ntfy or browser push), an alert web address, a Home Assistant broker, or a model link you paste. The web app loads nothing from other sites. The [Security page](https://jessewebdotcom.github.io/paddy/docs/security.html#privacy) lists each call. We read this from the code and haven't captured a running install's network traffic.
+The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's table but untested. See [Printers](https://jessewebdotcom.github.io/paddy/docs/printers.html).
 
 ## Status
 
-Paddy is pre-1.0. It runs the author's printer every day, so it works, but expect a few rough edges. Starting prints is the newest part: watch the first layer of your first few prints. Tell us what you find.
-
-## What's next
-
-Nothing here is started, and we promise no dates. From the [backlog](https://jessewebdotcom.github.io/paddy/dev/backlog.html) and our [roadmap](ROADMAP.md): more than one printer, setting a filament slot's material and color, loading and unloading filament, calibration, camera recording, a timelapse as a video file, and MakerWorld sign-in.
+Paddy is pre-1.0. It runs the author's printer every day, so it works, but expect rough edges. Starting prints is the newest part: watch the first layer of your first few prints.
 
 ## Documentation
 
-- [User docs](https://jessewebdotcom.github.io/paddy/): install, connect, use and fix.
-- [Develop](https://jessewebdotcom.github.io/paddy/dev/develop.html): how it is built, `make test`, releases. See also [CONTRIBUTING.md](CONTRIBUTING.md) and the [Tab5 app](tab5/README.md).
-- [API](https://jessewebdotcom.github.io/paddy/dev/api.html): the web API behind every screen.
-- [Issues](https://github.com/JesseWebDotCom/paddy/issues): bugs, questions and what works on your printer. Security problems go private: see [SECURITY.md](SECURITY.md).
-
-## How it was built
-
-AI helped build Paddy. All code is tested before a release.
+- [User docs](https://jessewebdotcom.github.io/paddy/): install, connect, use and fix. Why we made it, what's next and how it was built are on the [About page](https://jessewebdotcom.github.io/paddy/docs/about.html).
+- [Develop](https://jessewebdotcom.github.io/paddy/dev/develop.html), [CONTRIBUTING.md](CONTRIBUTING.md) and the [Tab5 app](tab5/README.md).
+- [Issues](https://github.com/JesseWebDotCom/paddy/issues). Security problems go private: see [SECURITY.md](SECURITY.md).
 
 <details>
 <summary>Legal notice</summary>
@@ -122,6 +73,4 @@ Paddy is open-source software for personal, self-hosted, non-commercial use by y
 
 </details>
 
-## License
-
-MIT. See [LICENSE](LICENSE).
+MIT License. See [LICENSE](LICENSE).

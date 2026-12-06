@@ -83,7 +83,7 @@ def _wrap(tag, body):
 def sections_md(p, readme):
     s = p["sections"]
     parts = []
-    for name in ("Why we made it", "What you can do", "Private by design"):
+    for name in (("What you can do", "Private by design") if readme else ("Why we made it", "What you can do", "Private by design")):
         parts.append("## %s\n\n%s" % (name, _links(s[name], readme)))
     return "\n\n".join(parts)
 

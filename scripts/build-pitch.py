@@ -36,7 +36,7 @@ def rel(path):
 
 def wanted():
     """(file, tag, block) for each place a block lives."""
-    return [(README, "pitch", P.readme_pitch()), (README, "clients", P.readme_clients()),
+    return [(README, "pitch", P.readme_pitch()),
             (INDEX, "pitch", P.docs_pitch()), (INDEX, "clients", P.docs_clients())]
 
 
