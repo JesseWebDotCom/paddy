@@ -80,6 +80,7 @@
   }
   $('size').onclick = () => { size = size === 'fit' ? 'actual' : 'fit'; LS.set('size', size); layout(); };
   $('ruler').onclick = () => { ruler = !ruler; LS.set('ruler', ruler); layout(); dirtyDraw = true; octx.clearRect(0, 0, W, H); };
+  $('sizesbtn').onclick = () => { const e = $('sizes'); e.hidden = !e.hidden; layout(); };
   $('shot').onclick = () => { const a = document.createElement('a'); a.download = 'tab5-view.png'; a.href = cv.toDataURL('image/png'); a.click(); };
   window.addEventListener('resize', layout);
 

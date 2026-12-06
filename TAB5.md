@@ -255,3 +255,33 @@ The Tab5 panel is an IPS LCD, not an OLED. It cannot burn in for good, but it ca
 3. **Off**, after the screen-off delay counted from the start of the saver (Never, 10, 30 or 60 minutes; default 30): the backlight goes out.
 
 A touch wakes the screen and is used up by waking, so nothing underneath is pressed. While a print is running or an alert is waiting the screen stays on the dim saver and never goes black, though the clock still hops. A runout, a failed print, an open door and the plate-clear question wake it without a touch. The web app does the same with a black page and a released screen wake lock. The settings are in Settings, Display. Checks: `web/saver.js` and `paddy_core` give the same stage and the same clock spots (`internal/demo/saver_test.go`, `test_saver`), and the simulator runs full, dim and off in order, checks that the clock moves and stays on screen, and that a touch on a button under the saver sends nothing.
+
+## Sizes against the Bambu Handy app
+
+Measured on Jesse's Bambu Handy screenshots (1320 x 2868 px, 460 ppi). The Tab5 is 5 inch, 1280 x 720, 294 ppi, so the same physical size is 0.64 of a Bambu pixel. A wall screen is read from farther away, so aim at or above the equal-size column. The same table is in the browser view (Sizes vs Bambu).
+
+| Text | Bambu cap px | Bambu font px | Same size on Tab5 | Ours before | Ours now |
+|---|---|---|---|---|---|
+| Screen title | 41 | 58 | 37 | 46 | 46 |
+| Printer name | 46 | 65 | 42 | 30 | 38 |
+| Big number (224°) | 63 | 89 | 57 | 64 | 64 |
+| Card value (Standard) | 43 | 61 | 39 | 36 | 36 |
+| Card label (Speed, Slot 1) | 38 | 54 | 34 | 26 to 30 | 30 to 32 |
+| Row title (Filament Library) | 39 | 55 | 35 | 30 | 32 |
+| Button label (Pause) | 36 | 51 | 33 | 34 | 34 |
+| Second line (About 26min left) | 31 | 44 | 28 | 30 | 30 |
+| Caption (Empty) | 25 | 35 | 23 | 26 | 26 |
+| Tab label (Models) | 26 | 37 | 24 | 30 | 30 |
+
+| Shape | Bambu px | Same size on Tab5 | Ours |
+|---|---|---|---|
+| Side margin | 48 | 31 | 44 |
+| Gap between tiles | 37 | 24 | 14 to 28 |
+| Tile height (Speed) | 210 | 134 | 120 to 140 |
+| Corner radius | 45 | 29 | 28 |
+| Tile inner padding | 38 | 24 | 24 |
+| Skip / Pause / Stop height | 119 | 76 | 96 |
+| Smallest tap target (44 pt) | 132 | 84 | 80 (sim rule) |
+| Tab bar height | about 145 | about 93 | 80 |
+
+Not changed: the tab bar (80 px against about 93).

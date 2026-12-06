@@ -541,7 +541,7 @@ static void home_status(lv_obj_t *p, int x, int y) {
 
 static void top_home(lv_obj_t *p) {
     home_status(p, PADX, 24 + 22);
-    if (G.st.name[0]) lab(p, G.st.name, 30, P.dim, PADX + 176, 24 + 24, 330, LV_TEXT_ALIGN_LEFT);
+    if (G.st.name[0]) lab(p, G.st.name, 38, P.dim, PADX + 176, 24 + 20, 420, LV_TEXT_ALIGN_LEFT);
     if (G.view) view_tag(p, 556, 24 + 21, 140);
     if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
         lv_obj_t *dc = box(p, 640, 24 + 12, 140, 64, P.errbg, LV_RADIUS_CIRCLE);
@@ -1207,7 +1207,7 @@ static void fil_card(lv_obj_t *r, int x, int y, int w, int h, const paddy_tray_t
     }
     lv_obj_t *in = idx >= 0 ? holder(c, 0, 0, w, h) : c;
     spool(in, w / 2 - 75, 22, parse_color(t->color), empty);
-    lab(in, slot, 26, P.dim, 20, 190, w - 40, LV_TEXT_ALIGN_LEFT);
+    lab(in, slot, 30, P.dim, 20, 186, w - 40, LV_TEXT_ALIGN_LEFT);
     lab(in, empty ? "Empty" : t->type, 36, empty ? P.dim : P.text, 20, 224, w - 40, LV_TEXT_ALIGN_LEFT);
     if (!empty) {
         if (t->remain >= 0) { /* no bar when the spool has no tag and the amount is not known */
@@ -1265,7 +1265,7 @@ static void ctl_temp(lv_obj_t *r, int x, int y, int w, int h, int i) {
     int now = i ? G.v.bed_now : G.v.nozzle_now, tgt = i ? G.v.bed_target : G.v.nozzle_target;
     lv_obj_t *c = card(r, x, y, w, h);
     temp_icon(c, 24, 20, i ? 1 : 0, now, tgt);
-    lab(c, names[i], 30, P.dim, 24 + 48 + 16, 24, 200, LV_TEXT_ALIGN_LEFT);
+    lab(c, names[i], 32, P.dim, 24 + 48 + 16, 24, 200, LV_TEXT_ALIGN_LEFT);
     bound(lab(c, "", 64, P.text, 24, 74, w - 120, LV_TEXT_ALIGN_LEFT), i ? B_CUR_B : B_CUR_N, 0);
     temp_arrow(c, w - 70, 92, now, tgt);
     char t[24];
@@ -1291,7 +1291,7 @@ static void build_controls(lv_obj_t *r) {
     lv_obj_set_style_border_width(fi, 4, 0);
     lv_obj_set_style_border_color(fi, P.dim, 0);
     box(fc, 24 + 20, 20 + 20, 8, 8, P.dim, 4);
-    lab(fc, "Fan", 30, P.dim, 24 + 48 + 16, 24, 200, LV_TEXT_ALIGN_LEFT);
+    lab(fc, "Fan", 32, P.dim, 24 + 48 + 16, 24, 200, LV_TEXT_ALIGN_LEFT);
     char t[24];
     snprintf(t, sizeof t, "%d%%", G.d.f);
     G.sub_l = lab(fc, t, 64, P.text, 24, 74, w - 48, LV_TEXT_ALIGN_LEFT);
@@ -1309,14 +1309,14 @@ static void build_controls(lv_obj_t *r) {
     /* speed: the mode name with a step each way */
     static const char *spd[4] = {"Silent", "Standard", "Sport", "Ludicrous"};
     lv_obj_t *sc = card(r, PADX, y2, w, h2);
-    lab(sc, "Speed", 26, P.dim, 24, 10, 200, LV_TEXT_ALIGN_LEFT);
+    lab(sc, "Speed", 30, P.dim, 24, 10, 200, LV_TEXT_ALIGN_LEFT);
     int sp = G.d.s >= 1 && G.d.s <= 4 ? G.d.s : 2;
     cbtn(sc, 12, 44, 72, 60, LV_SYMBOL_LEFT, 30, K_NORM, A_SPD, sp > 1 ? sp - 1 : 1, 0);
     lab(sc, spd[sp - 1], 32, P.text, 90, 56, w - 180, LV_TEXT_ALIGN_CENTER);
     cbtn(sc, w - 12 - 72, 44, 72, 60, LV_SYMBOL_RIGHT, 30, K_NORM, A_SPD, sp < 4 ? sp + 1 : 4, 0);
     /* light: a real switch */
     lv_obj_t *lc = btn(r, PADX + w + gap, y2, w, h2, NULL, 0, K_ICON, A_LIGHT, 0, 0);
-    lab(lc, "Light", 26, P.dim, 24, 10, 200, LV_TEXT_ALIGN_LEFT);
+    lab(lc, "Light", 30, P.dim, 24, 10, 200, LV_TEXT_ALIGN_LEFT);
     lab(lc, G.st.light ? "On" : "Off", 40, P.text, 24, 54, 120, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *sw = lv_switch_create(lc);
     lv_obj_set_size(sw, 120, 64);
@@ -1371,7 +1371,7 @@ static void build_settings(lv_obj_t *r) {
         else if (rows[i].s == S_COUNT) btn(r, x, y, w, 76, NULL, 0, K_ICON, A_CLEAN, 0, 0);
         else btn(r, x, y, w, 76, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
         lab(r, rows[i].sym, 32, P.dim, x + 20, y + 20, 50, LV_TEXT_ALIGN_LEFT);
-        lab(r, rows[i].name, 30, P.text, x + 72, y + 20, w - 96, LV_TEXT_ALIGN_LEFT);
+        lab(r, rows[i].name, 32, P.text, x + 66, y + 19, w - 78, LV_TEXT_ALIGN_LEFT);
         if (rows[i].s == S_NETWORK && G.st.firmware_new[0]) { /* a newer printer firmware is waiting */
             lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
             (void)dd;

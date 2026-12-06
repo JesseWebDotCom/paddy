@@ -176,8 +176,12 @@ static void layout_walk(lv_obj_t *o, int *labels, int *press, int *cut) {
                 (*labels)++;
                 if (lv_obj_get_style_text_font(c, 0) && lv_label_get_long_mode(c) == LV_LABEL_LONG_MODE_DOTS) {
                     lv_point_t sz;
+                    lv_obj_update_layout(c);
                     lv_text_get_size(&sz, t, lv_obj_get_style_text_font(c, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-                    if (sz.x > lv_obj_get_width(c) + 1) { (*cut)++; printf("   cut off: \"%s\" (%d px in %d)\n", t, (int)sz.x, (int)lv_obj_get_width(c)); }
+                    size_t tl = strlen(t);
+                    /* LVGL rewrites a label that does not fit as "words..." in place: a trailing "..." that fills the box is a cut */
+                    bool dots = tl > 3 && !strcmp(t + tl - 3, "...") && sz.x >= lv_obj_get_width(c) - 30;
+                    if (sz.x > lv_obj_get_width(c) + 1 || dots) { (*cut)++; printf("   cut off: \"%s\" (%d px in %d)\n", t, (int)sz.x, (int)lv_obj_get_width(c)); }
                 }
             }
         }
@@ -983,6 +987,10 @@ int main(int argc, char **argv) {
         layout_rule("front page, paused", 10, 17);
         with(p1s, "filaments", "filaments-calm");
         layout_rule("filaments", 12, 24);
+        with(p1s, "settings", "me-sizes");
+        layout_rule("me", 40, 60);
+        with(p1s, "controls", "controls-sizes");
+        layout_rule("controls", 40, 60);
         with(edit(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\",\"error\":\"Filament ran out.\""), "\"remain\":80,\"active\":true", "\"remain\":0,\"active\":true"), "home", "chip-runout");
         with(x1, "home", "chip-end");
     }
