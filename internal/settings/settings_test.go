@@ -58,3 +58,47 @@ func TestPresenceDefaultsOffAndLevelIsKept(t *testing.T) {
 		t.Fatalf("an older file: %+v", g)
 	}
 }
+
+// "Show print tips" is on until the owner turns it off, and the list of materials whose start card was told "don't show again"
+// holds only real materials, once each.
+func TestPrintTipsDefaultsAndHiddenList(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	if g := s.Get(); !g.PrintTips || g.TipsHidden == nil || len(g.TipsHidden) != 0 {
+		t.Fatalf("tips start on with nothing hidden: %+v", g)
+	}
+	v := s.Get()
+	v.TipsHidden = []string{"abs", "pla", "abs", " pla ", "nylon", "", "../x"}
+	if err := s.Set(v); err != nil {
+		t.Fatal(err)
+	}
+	if g := s.Get(); len(g.TipsHidden) != 2 || g.TipsHidden[0] != "abs" || g.TipsHidden[1] != "pla" {
+		t.Fatalf("unknown and repeated keys must go, the order is the file's: %q", g.TipsHidden)
+	}
+	v = s.Get()
+	v.PrintTips = false
+	v.TipsHidden = nil
+	if err := s.Set(v); err != nil {
+		t.Fatal(err)
+	}
+	s2, _ := Open(dir)
+	if g := s2.Get(); g.PrintTips || g.TipsHidden == nil || len(g.TipsHidden) != 0 {
+		t.Fatalf("off was not kept, or the list is null: %+v", g)
+	}
+	// What Get answers is a copy.
+	v = s2.Get()
+	v.TipsHidden = []string{"pla"}
+	s2.Set(v)
+	g := s2.Get()
+	g.TipsHidden[0] = "abs"
+	if s2.Get().TipsHidden[0] != "pla" {
+		t.Fatal("Get shares its list with the store")
+	}
+	// A file from before the setting existed opens with tips on, and a stale key in it is dropped.
+	old := t.TempDir()
+	os.WriteFile(filepath.Join(old, "settings.json"), []byte(`{"pricePerKg":20,"tipsHidden":["pla","gone"]}`), 0o600)
+	s3, _ := Open(old)
+	if g := s3.Get(); !g.PrintTips || len(g.TipsHidden) != 1 || g.TipsHidden[0] != "pla" {
+		t.Fatalf("an older file: %+v", g)
+	}
+}

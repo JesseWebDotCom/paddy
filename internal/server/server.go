@@ -197,6 +197,8 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			cfg := s.jobs.Settings.Get()
 			on := cfg.Presence
 			sn.Presence, sn.PresenceLevel = &on, cfg.PresenceLevel
+			tips := cfg.PrintTips
+			sn.PrintTips, sn.TipsHidden = &tips, cfg.TipsHidden
 		}
 		b, _ := json.Marshal(sn)
 		fmt.Fprintf(w, "data: %s\n\n", b)

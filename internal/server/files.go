@@ -671,6 +671,10 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 400)
 		return
 	}
+	if nw := s.jobs.Settings.Get(); nw.PrintTips != old.PrintTips || strings.Join(nw.TipsHidden, ",") != strings.Join(old.TipsHidden, ",") {
+		s.logAction(r, fmt.Sprintf("Print tips: %s, hidden for %q", map[bool]string{true: "on", false: "off"}[nw.PrintTips], nw.TipsHidden))
+		s.Notify() // every screen hears the change at once
+	}
 	if v.Presence != old.Presence || v.PresenceLevel != old.PresenceLevel {
 		s.logAction(r, fmt.Sprintf("Wake when someone is near: %s, sensitivity %d", map[bool]string{true: "on", false: "off"}[v.Presence], v.PresenceLevel))
 		s.Notify() // every Tab5 hears the change at once

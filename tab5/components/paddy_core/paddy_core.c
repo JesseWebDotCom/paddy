@@ -325,6 +325,27 @@ static bool notices_array(js_t *j, paddy_state_t *s) {
     }
 }
 
+/* "tipsHidden":["abs","pla"]: the materials whose start card was told "don't show again", as a bit for each material in the table */
+static bool tips_hidden_array(js_t *j, paddy_state_t *s) {
+    ws(j);
+    if (j->p >= j->end || *j->p != '[') return false;
+    j->p++;
+    ws(j);
+    if (j->p < j->end && *j->p == ']') { j->p++; return true; }
+    for (;;) {
+        char key[24];
+        ws(j);
+        if (!js_string(j, key, sizeof key)) return false;
+        int i = paddy_tip_key_index(key);
+        if (i >= 0 && i < 16) s->tips_hidden |= (uint16_t)(1u << i);
+        ws(j);
+        if (j->p >= j->end) return false;
+        if (*j->p == ',') { j->p++; continue; }
+        if (*j->p == ']') { j->p++; return true; }
+        return false;
+    }
+}
+
 static bool state_key(const char *k, js_t *j, void *ctx) {
     paddy_state_t *s = ctx;
     double t[2];
@@ -359,6 +380,8 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "zoneName")) return js_string(j, s->zone_name, sizeof s->zone_name);
     if (!strcmp(k, "presence")) { s->has_presence = true; return js_bool(j, &s->presence); }
     if (!strcmp(k, "presenceLevel")) return js_int(j, &s->presence_level);
+    if (!strcmp(k, "printTips")) { s->has_tips = true; return js_bool(j, &s->tips_on); }
+    if (!strcmp(k, "tipsHidden")) return tips_hidden_array(j, s);
     if (!strcmp(k, "nozzleMM")) { ws(j); return js_number(j, &s->nozzle_mm); }
     if (!strcmp(k, "endedAt")) {
         ws(j);
@@ -2993,6 +3016,26 @@ void paddy_tip_chip_text(const paddy_tip_t *t, double bed_c, char *out, size_t n
         if (t->vent) snprintf(out, n, "Print in fresh air");
         else snprintf(out, n, "%s tips", t->name);
     }
+}
+
+int paddy_tip_key_index(const char *key) {
+    if (!key) return -1;
+    for (size_t i = 0; i < sizeof TIP_MAT / sizeof TIP_MAT[0]; i++)
+        if (!strcmp(TIP_MAT[i].key, key)) return (int)i;
+    return -1;
+}
+
+void paddy_body_print_tips(char *out, size_t n, bool on) { snprintf(out, n, "{\"printTips\":%s}", on ? "true" : "false"); }
+
+void paddy_body_tips_hidden(char *out, size_t n, uint16_t mask) {
+    size_t o = (size_t)snprintf(out, n, "{\"tipsHidden\":[");
+    bool first = true;
+    for (size_t i = 0; i < sizeof TIP_MAT / sizeof TIP_MAT[0] && i < 16; i++) {
+        if (!(mask & (1u << i)) || o + 24 >= n) continue;
+        o += (size_t)snprintf(out + o, n - o, "%s\"%s\"", first ? "" : ",", TIP_MAT[i].key);
+        first = false;
+    }
+    if (o + 3 < n) snprintf(out + o, n - o, "]}");
 }
 
 int paddy_tip_lines(const paddy_tip_t *t, const char **out, int max) {

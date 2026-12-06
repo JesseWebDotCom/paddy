@@ -118,6 +118,30 @@ static void rules(void) {
     int n = paddy_tip_lines(&t, lines, 8);
     CHECK(n >= 4 && n <= 7);
     CHECK(paddy_tip_lines(&t, lines, 2) == 2);
+    /* the setting rides on the state: printTips and tipsHidden */
+    paddy_state_t st;
+    const char *sj = "{\"printTips\":true,\"tipsHidden\":[\"abs\",\"pla\",\"gone\"]}";
+    CHECK(paddy_state_parse(sj, strlen(sj), &st) && st.has_tips && st.tips_on);
+    int ia = paddy_tip_key_index("abs"), ip = paddy_tip_key_index("pla");
+    CHECK(ia >= 0 && ip >= 0 && ia != ip && paddy_tip_key_index("gone") < 0 && paddy_tip_key_index(NULL) < 0);
+    CHECK(st.tips_hidden == (uint16_t)((1u << ia) | (1u << ip)));
+    sj = "{\"printTips\":false}";
+    CHECK(paddy_state_parse(sj, strlen(sj), &st) && st.has_tips && !st.tips_on && st.tips_hidden == 0);
+    sj = "{\"online\":true}";
+    CHECK(paddy_state_parse(sj, strlen(sj), &st) && !st.has_tips && !st.tips_on); /* an older server: no tips */
+    sj = "{\"printTips\":true,\"tipsHidden\":[]}";
+    CHECK(paddy_state_parse(sj, strlen(sj), &st) && st.tips_hidden == 0);
+    sj = "{\"printTips\":true,\"tipsHidden\":[\"abs\"";
+    CHECK(!paddy_state_parse(sj, strlen(sj), &st));
+    char body[120];
+    paddy_body_print_tips(body, sizeof body, false);
+    CHECK(!strcmp(body, "{\"printTips\":false}"));
+    paddy_body_tips_hidden(body, sizeof body, 0);
+    CHECK(!strcmp(body, "{\"tipsHidden\":[]}"));
+    paddy_body_tips_hidden(body, sizeof body, (uint16_t)((1u << ia) | (1u << ip)));
+    CHECK(!strcmp(body, "{\"tipsHidden\":[\"pla\",\"abs\"]}") || !strcmp(body, "{\"tipsHidden\":[\"abs\",\"pla\"]}"));
+    paddy_body_tips_hidden(body, 12, 0xffff);
+    CHECK(strlen(body) < 12); /* never past the buffer */
     /* the tables stay small: flash is nearly full */
     CHECK(sizeof TIP_TXT + sizeof TIP_REC + sizeof TIP_IDX + sizeof TIP_MAT < 12 * 1024);
 }

@@ -125,6 +125,11 @@ type State struct {
 	Presence      *bool `json:"presence,omitempty"`
 	PresenceLevel int   `json:"presenceLevel,omitempty"`
 
+	// PrintTips and TipsHidden are the "Show print tips" setting and the materials whose start card was told "don't show again",
+	// filled in for each screen as the state is sent. PrintTips is a pointer so an explicit false is sent.
+	PrintTips  *bool    `json:"printTips,omitempty"`
+	TipsHidden []string `json:"tipsHidden,omitempty"`
+
 	AskAlerts bool   `json:"askAlerts"`       // a print just started and nobody has answered "want alerts?"
 	Plate     int    `json:"plate,omitempty"` // which plate is printing
 	Skipped   []int  `json:"skipped"`         // object ids already skipped

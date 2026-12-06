@@ -90,6 +90,9 @@ typedef struct {
     bool has_presence; /* the server sent its "Wake when someone is near" setting: it is the source and the Tab5 follows it. An older server sends nothing */
     bool presence;     /* the setting is on */
     int presence_level; /* its sensitivity: 1 Low, 2 Medium, 3 High; 0 when not sent */
+    bool has_tips;     /* the server sent its "Show print tips" setting. An older server sends nothing: then the Tab5 shows no tips */
+    bool tips_on;      /* the setting is on */
+    uint16_t tips_hidden; /* bit i set: the start card was told "don't show again" for material i (the table order of paddy_tip_t.mat) */
 } paddy_state_t;
 
 /* Parse one state object. Unknown keys are ignored, missing keys keep zero.
@@ -588,6 +591,11 @@ bool paddy_tip_pick(const char *const *types, int n, const char *model, paddy_ti
 int paddy_tip_door_at(const paddy_tip_t *t, double bed_c);
 /* The text of the tip chip on the printing screen: "Door: crack open", "Keep door closed, ventilate". Never empty. */
 void paddy_tip_chip_text(const paddy_tip_t *t, double bed_c, char *out, size_t n);
+/* The index of a material key ("pla") in the table, -1 when there is none. */
+int paddy_tip_key_index(const char *key);
+/* Bodies for POST /api/settings: {"printTips":true} and {"tipsHidden":["abs","pla"]} (the mask is bit i for material i). */
+void paddy_body_print_tips(char *out, size_t n, bool on);
+void paddy_body_tips_hidden(char *out, size_t n, uint16_t mask);
 /* The sheet text, one thing per line: the detail lines, then plate, nozzle, drying and AMS notes, the ones that exist. Returns the number of lines. */
 int paddy_tip_lines(const paddy_tip_t *t, const char **out, int max);
 

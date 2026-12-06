@@ -39,6 +39,11 @@ type Values struct {
 	// The camera and its pictures never leave the Tab5. PresenceLevel is how easily it notices: 1 Low, 2 Medium, 3 High.
 	Presence      bool `json:"presence"`
 	PresenceLevel int  `json:"presenceLevel"`
+	// PrintTips is "Show print tips": material-aware advice (door, plate, nozzle, drying) on the start sheet, the printing screen and the
+	// Filaments page. On by default. TipsHidden lists the materials (keys of help/materials.json, such as "pla") whose start card was told
+	// "don't show again". The server keeps both and sends them with every state, so every screen follows.
+	PrintTips  bool     `json:"printTips"`
+	TipsHidden []string `json:"tipsHidden"`
 	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
 	Sites []help.Site `json:"sites,omitempty"`
 }
@@ -53,14 +58,22 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2}}
+	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2, PrintTips: true, TipsHidden: []string{}}}
 	if b, err := os.ReadFile(s.path); err == nil {
 		json.Unmarshal(b, &s.v)
 	}
+	s.v.TipsHidden = cleanTipKeys(s.v.TipsHidden)
 	return s, nil
 }
 
-func (s *Store) Get() Values { s.mu.Lock(); defer s.mu.Unlock(); return s.v }
+// Get answers a copy: the list of hidden tips is copied too, so a caller that decodes into it cannot change what the store holds.
+func (s *Store) Get() Values {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := s.v
+	v.TipsHidden = append([]string{}, v.TipsHidden...)
+	return v
+}
 
 func (s *Store) Set(v Values) error {
 	if v.PricePerKg < 0 || v.PricePerKg > 10000 || v.KWhPrice < 0 || v.KWhPrice > 100 || v.Watts < 0 || v.Watts > 5000 {
@@ -75,6 +88,7 @@ func (s *Store) Set(v Values) error {
 	if v.PresenceLevel < 1 || v.PresenceLevel > 3 {
 		v.PresenceLevel = 2
 	}
+	v.TipsHidden = cleanTipKeys(v.TipsHidden)
 	for _, z := range []*string{&v.Zone, &v.ZoneHint} {
 		*z = strings.TrimSpace(*z)
 		if *z != "" {
@@ -92,6 +106,22 @@ func (s *Store) Set(v Values) error {
 	s.v = v
 	b, _ := json.Marshal(v)
 	return os.WriteFile(s.path, b, 0o600)
+}
+
+// cleanTipKeys keeps the materials that exist, once each, in the order of materials.json. A key a later version of the list no longer has
+// is dropped here, so an old settings file never blocks a save.
+func cleanTipKeys(in []string) []string {
+	have := map[string]bool{}
+	for _, k := range in {
+		have[strings.TrimSpace(k)] = true
+	}
+	out := []string{}
+	for _, k := range help.TipKeys() {
+		if have[k] {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // Sites is the list of model sites in use: the owner's, or the standard one.

@@ -223,6 +223,9 @@ func tipLess(a, b [3]int) bool {
 	return false
 }
 
+// TipKeys lists the materials in the order of materials.json: the keys "don't show again" can name.
+func TipKeys() []string { return append([]string(nil), tipData.Order...) }
+
 // PickTip answers the advice for the most demanding of several filament types (a print can use more than one):
 // closed-door materials first, then ones that need fresh air, then the order of materials.json. false when none is known.
 func PickTip(types []string, model string) (Tip, bool) {
