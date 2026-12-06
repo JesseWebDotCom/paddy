@@ -70,7 +70,7 @@ function printName(raw,title){
 // printName end
 const jn=()=>printName(S.job,typeof PI!=='undefined'&&PI&&PI.job===S.job?PI.title:'');
 const NOPIC=new Set(); // files whose plate picture did not load: remembered so the page does not try (and flash) again
-const picKey=()=>S.job+'|'+(S.plate||1);
+const picKey=()=>[S.job,S.plate||1].join('|');
 const plateFail=()=>{NOPIC.add(picKey());render()};
 const plateImg=()=>S.job&&!NOPIC.has(picKey())?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="" onerror="this.parentNode.classList.remove('haspic');this.remove();plateFail()">`:'';
 function jobSub(){const a=AMS.find(x=>x.act&&x.t!=='Empty')||AMS.find(x=>x.t!=='Empty');return [S.plate?'Plate '+S.plate:'',a?a.t:'',S.model||''].filter(Boolean).join(', ')}
