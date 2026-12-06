@@ -26,8 +26,8 @@ func TestPngToJPEGShrinksAndFlattens(t *testing.T) {
 		t.Fatalf("size %v", out.Bounds())
 	}
 	r, g, bl, _ := out.At(100, 50).RGBA()
-	if r>>8 > 40 || g>>8 > 40 || bl>>8 > 40 || r>>8 < 10 {
-		t.Fatalf("transparent area should be the dark plate, got %d %d %d", r>>8, g>>8, bl>>8)
+	if r>>8 < 64 || r>>8 > 84 || g>>8 < 69 || g>>8 > 89 || bl>>8 < 75 || bl>>8 > 95 {
+		t.Fatalf("transparent area should be the grey plate (74 78 85), got %d %d %d", r>>8, g>>8, bl>>8)
 	}
 }
 

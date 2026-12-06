@@ -74,10 +74,13 @@ function printName(raw,title){
 }
 // printName end
 const jn=()=>printName(S.job,typeof PI!=='undefined'&&PI&&PI.job===S.job?PI.title:'');
-const NOPIC=new Set(); // files whose plate picture did not load: remembered so the page does not try (and flash) again
+const NOPIC=new Map(); // files whose plate picture did not load, with when: not asked again for a while (no flashing), then asked again (the file may only have been slow to read from the printer)
 const picKey=()=>[S.job,S.plate||1].join('|');
-const plateFail=()=>{NOPIC.add(picKey());render()};
-const plateImg=()=>S.job&&!NOPIC.has(picKey())?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="">`:'';
+const plateFail=()=>{NOPIC.set(picKey(),Date.now());render()};
+const noPic=()=>{const t=NOPIC.get(picKey());return t!==undefined&&Date.now()-t<45000};
+const plateImg=()=>S.job&&!noPic()?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="">`:'';
+// The details page shows the same plate picture as the home card (class rpic, so a failed load is remembered); the cube only when the file has none.
+const detPic=()=>S.job&&!noPic()?`<img class="rpic dpicimg" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`:org();
 function jobSub(){const a=AMS.find(x=>x.act&&x.t!=='Empty')||AMS.find(x=>x.t!=='Empty');return [S.plate?'Plate '+S.plate:'',a?a.t:'',S.model||''].filter(Boolean).join(', ')}
 function ring(np){const r=118,c=2*Math.PI*r,from=shownPct===null?S.pct:shownPct;const pic=np?'':plateImg();return `<div class="ring m-${S.mode}${pic?' haspic':''}"><svg viewBox="0 0 280 280"><circle cx="140" cy="140" r="${r}" fill="none" stroke="var(--card2)" stroke-width="26"/><circle class="arc" cx="140" cy="140" r="${r}" fill="none" stroke="currentColor" stroke-width="26" stroke-linecap="round" stroke-dasharray="${c}" style="stroke-dashoffset:${c*(1-from/100)}" data-off="${c*(1-S.pct/100)}" transform="rotate(-90 140 140)"/></svg>${pic}<b>${S.pct}%</b></div>`}
 
@@ -344,9 +347,9 @@ function failScr(){
  const cool=coolText();
  return `<div class="scr" style="align-items:stretch">${helpFab()}<div class="failhd">${ic('alert',84)}<div class="big2">Print failed</div></div><div class="failbody"><div class="jn">${esc(jn())}${S.pct?` <span class="dim">· stopped at ${S.pct}%</span>`:''}</div><p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer stopped this print.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}${esc(cool||'Check the plate and the nozzle before you print again.')}</p>${gHow()}${S.alerts.length?`<button class="btn sm out" data-act="go" data-v="notices">${ic('warn',34)}${S.alerts.length} printer ${S.alerts.length>1?'notices':'notice'}</button>`:''}</div>${gBar()}<div class="acts"><button class="btn pri f1" data-act="done">Dismiss</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
 function details(){
- const done=S.mode==='done',failed=S.mode==='failed',el=S.pct>0&&S.pct<100?Math.round(S.remain*S.pct/(100-S.pct)):0;
+ const done=S.mode==='done',failed=S.mode==='failed',el=S.pct>0&&S.pct<100?Math.round(rem()*S.pct/(100-S.pct)):0;
  const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;const tcell=(i,l,a)=>`<div class="dc">${tIc(i,40,a)}${sr(l)}<b>${deg(a[0])}</b></div>`;
- return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none">${org()}</div><div class="grow"><div class="jn" style="font-size:46px">${esc(jn())}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(S.remain)+' remaining'}</span></div></div></div>
+ return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div class="dpic" style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none;background:#15171a">${detPic()}</div><div class="grow"><div class="jn" style="font-size:46px">${esc(jn())}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(rem())+' remaining'}</span></div></div></div>
  <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?tcell('chamber','Chamber',chA()):cell('spool','Filament',AMS.length?AMS.map(a=>esc(a.t)).join(' '):'-')}${tcell('nozzle','Nozzle',S.nozzle)}${tcell('heat','Bed',S.bed)}</div>
  <div class="row" style="gap:16px;flex-wrap:nowrap;margin-top:auto;flex:none"><button class="btn out f1" style="height:96px" data-act="go" data-v="camera">${ic('camera',40)}View camera</button>${S.mode==='printing'||S.mode==='paused'?`<button class="btn out f1" style="height:96px" data-act="go" data-v="objects">${ic('skip',40)}Skip objects</button>`:''}</div></div>`}
 function camHud(){

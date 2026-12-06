@@ -111,3 +111,26 @@ func TestTheTab5GetsTheRealPlatePicture(t *testing.T) {
 		t.Fatalf("no picture in the file means 404, got %d", w3.Code)
 	}
 }
+
+// A slicer picture of a black model has a transparent background. Drawn over the screens' near-black card it vanished, which looked
+// like "no picture". The JPEG must keep the model and the empty plate clearly apart.
+func TestABlackModelOnATransparentPlateStaysVisible(t *testing.T) {
+	im := image.NewNRGBA(image.Rect(0, 0, 512, 512))
+	for y := 200; y < 320; y++ {
+		for x := 200; x < 320; x++ {
+			im.SetNRGBA(x, y, color.NRGBA{8, 8, 8, 255})
+		}
+	}
+	var b bytes.Buffer
+	png.Encode(&b, im)
+	j, err := pngToJPEG(b.Bytes(), 256)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := jpeg.Decode(bytes.NewReader(j))
+	lum := func(c color.Color) int { r, g, bl, _ := c.RGBA(); return int((r + g + bl) / 3 >> 8) }
+	model, plate := lum(out.At(130, 130)), lum(out.At(20, 20))
+	if plate-model < 40 {
+		t.Fatalf("the model (%d) and the empty plate (%d) look the same", model, plate)
+	}
+}

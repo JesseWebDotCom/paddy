@@ -95,6 +95,7 @@ const maxPrinterFile = 150 << 20
 
 // The last 3MF read from the printer, kept so the picture of a print that did not start from the library can be served too.
 var (
+	piLoad     sync.Mutex // one read of the printer's file at a time
 	piFileMu   sync.Mutex
 	piFileBase string
 	piFileData []byte
@@ -119,6 +120,9 @@ func (s *Server) printerThumb(job string, plate int) ([]byte, bool) {
 		piFileMu.Unlock()
 	}
 	b, err := threemf.Thumbnail(data, plate)
+	if err != nil && plate != 1 { // the printer's plate number can be off by one from the file's: the first plate's picture beats none
+		b, err = threemf.Thumbnail(data, 1)
+	}
 	return b, err == nil
 }
 
@@ -241,12 +245,26 @@ func (s *Server) printFile(job string) *threemf.Info {
 	if s.jobs.OpenFiles == nil {
 		return nil
 	}
+	base := printjob.SubtaskName(job)
+	// One download at a time. The details page, the home card and the Tab5 ask together; the printer takes one FTPS session well and a
+	// second one at the same moment can be refused, which left the picture missing. The later callers wait and use what the first read.
+	piLoad.Lock()
+	defer piLoad.Unlock()
+	piFileMu.Lock()
+	cached := strings.EqualFold(piFileBase, base) && len(piFileData) > 0
+	cdata := piFileData
+	piFileMu.Unlock()
+	if cached {
+		if inf, err := threemf.Read(cdata); err == nil {
+			return inf
+		}
+	}
 	pf, err := s.jobs.OpenFiles()
 	if err != nil {
+		log.Printf("print info: could not open the printer's storage: %v", err)
 		return nil
 	}
 	defer pf.Close()
-	base := printjob.SubtaskName(job)
 	for _, dir := range []string{"cache", ""} {
 		for _, ext := range []string{".gcode.3mf", ".3mf"} {
 			name := base + ext
@@ -254,7 +272,8 @@ func (s *Server) printFile(job string) *threemf.Info {
 				name = dir + "/" + name
 			}
 			var buf bytes.Buffer
-			if pf.Retrieve(name, &buf, maxPrinterFile) != nil {
+			if err := pf.Retrieve(name, &buf, maxPrinterFile); err != nil {
+				log.Printf("print info: %s is not on the printer or could not be read: %v", name, err)
 				continue
 			}
 			inf, err := threemf.Read(buf.Bytes())

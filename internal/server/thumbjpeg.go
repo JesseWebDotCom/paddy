@@ -12,7 +12,11 @@ import (
 
 const maxPlateSide = 4096 // plate pictures are about 512 pixels; nothing real is larger than this
 
-// pngToJPEG flattens a plate picture onto the dark plate color and shrinks it to fit max pixels (0 keeps the size),
+// plateBG is what a plate picture's see-through pixels are drawn over. The slicer saves its picture with a transparent background, so a
+// model in black filament is black on nothing: on the screens' near-black card it vanished. A mid grey keeps black and white models both visible.
+var plateBG = color.RGBA{0x4a, 0x4e, 0x55, 0xff}
+
+// pngToJPEG flattens a plate picture onto the plate color and shrinks it to fit max pixels (0 keeps the size),
 // as a JPEG the Tab5's hardware decoder reads.
 func pngToJPEG(b []byte, max int) ([]byte, error) {
 	// A small file can claim a huge picture (a decompression bomb). Read the size first and refuse before decoding any pixel.
@@ -43,7 +47,7 @@ func pngToJPEG(b []byte, max int) ([]byte, error) {
 		h = 1
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(dst, dst.Bounds(), image.NewUniform(color.RGBA{0x15, 0x17, 0x1a, 0xff}), image.Point{}, draw.Src)
+	draw.Draw(dst, dst.Bounds(), image.NewUniform(plateBG), image.Point{}, draw.Src)
 	// box average: every output pixel is the mean of the source pixels it covers, composited over the plate color
 	for y := 0; y < h; y++ {
 		y0, y1 := sb.Min.Y+y*sb.Dy()/h, sb.Min.Y+(y+1)*sb.Dy()/h
