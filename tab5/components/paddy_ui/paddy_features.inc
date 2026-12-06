@@ -10,7 +10,7 @@ enum { F_SHEET_NONE, F_SHEET_CONFIRM, F_SHEET_START, F_SHEET_PLATE, F_SHEET_PPIN
 /* sub-actions of A_F */
 enum {
     F_LIB_TAB, F_PG, F_OPEN_FILE, F_PLATE_SEL, F_MAP, F_OPT, F_START, F_START_GO, F_QUEUE_ADD, F_LIBDEL,
-    F_QSTART, F_QREMOVE, F_PLATE_YES, F_PLATE_NO, F_PFSTART, F_COSTS_STEP, F_COSTS_CUR, F_COSTS_TL,
+    F_QSTART, F_QREMOVE, F_PLATE_YES, F_PLATE_NO, F_PFSTART, F_COSTS_STEP, F_COSTS_CUR, F_COSTS_TL, F_COSTS_LIGHT,
     F_OBJ_TOGGLE, F_OBJ_SKIP, F_TLDEL, F_APPROVE, F_APPROVE_VIEW, F_DENY, F_ROLE, F_DEVDEL,
     F_PTEST, F_PREMOVE, F_PADD, F_CONF_OK, F_SHEET_CLOSE, F_PPIN_DIGIT, F_PPIN_DEL, F_PPIN_GO,
     F_TL_TAB, F_TV_SYNC, F_TVDEL
@@ -179,19 +179,27 @@ static void feat_build_costs(lv_obj_t *r) {
     if (!c->loaded) { f_loading(r, "Loading..."); return; }
     char t[32];
     paddy_money_text(t, sizeof t, c->currency, c->price_kg);
-    f_stepper_row(r, 124, "Filament per kg", t, 0);
+    f_stepper_row(r, 120, "Filament per kg", t, 0);
     paddy_money_text(t, sizeof t, c->currency, c->kwh);
-    f_stepper_row(r, 224, "Power per kWh", t, 1);
+    f_stepper_row(r, 214, "Power per kWh", t, 1);
     snprintf(t, sizeof t, "%d W", (int)c->watts);
-    f_stepper_row(r, 324, "Printer watts", t, 2);
-    lv_obj_t *cu = f_row(r, 424, 92);
+    f_stepper_row(r, 308, "Printer watts", t, 2);
+    lv_obj_t *cu = f_row(r, 402, 92);
     lab(cu, "Currency", 32, P.text, 28, 28, 300, LV_TEXT_ALIGN_LEFT);
     static const char *sym[3] = {"$", "\xE2\x82\xAC", "\xC2\xA3"};
     for (int i = 0; i < 3; i++) btn(cu, 1192 - 28 - (3 - i) * 120 - (2 - i) * 12, 6, 120, 80, sym[i], 34, !strcmp(c->currency, sym[i]) ? K_SEL : K_NORM, A_F, F_COSTS_CUR, i);
-    lv_obj_t *tl = f_row(r, 524, 92);
+    lv_obj_t *tl = f_row(r, 496, 92);
     lab(tl, "Record timelapses", 32, P.text, 28, 28, 600, LV_TEXT_ALIGN_LEFT);
     btn(tl, 1192 - 28 - 240, 6, 240, 80, c->timelapse ? "On" : "Off", 32, c->timelapse ? K_SEL : K_NORM, A_F, F_COSTS_TL, 0);
-    labw(r, "Prices show on each file in the library.", 26, P.dim, PADX + 8, 630, 1180);
+    /* the server turns the light off when nothing has printed for a while */
+    lv_obj_t *lo = f_row(r, 590, 92);
+    lab(lo, "Turn light off when not printing", 28, P.text, 28, 30, 560, LV_TEXT_ALIGN_LEFT);
+    static const int lm[4] = {0, 1, 5, 15};
+    static const char *ln[4] = {"Never", "1 min", "5 min", "15 min"};
+    for (int i = 0; i < 4; i++) {
+        bool sel = lm[i] == 0 ? !c->light_off : (c->light_off && c->light_min == lm[i]);
+        btn(lo, 1192 - 28 - (4 - i) * 130 - (3 - i) * 10, 6, 130, 80, ln[i], 28, sel ? K_SEL : K_NORM, A_F, F_COSTS_LIGHT, lm[i]);
+    }
 }
 
 /* ---------- queue ---------- */
@@ -720,7 +728,7 @@ static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw) {
 static bool f_is_control(int s) {
     switch (s) {
     case F_START: case F_START_GO: case F_QUEUE_ADD: case F_LIBDEL: case F_QSTART: case F_QREMOVE: case F_PLATE_YES: case F_PFSTART:
-    case F_COSTS_STEP: case F_COSTS_CUR: case F_COSTS_TL: case F_OBJ_SKIP: case F_TLDEL: case F_TV_SYNC: case F_TVDEL: case F_APPROVE: case F_APPROVE_VIEW:
+    case F_COSTS_STEP: case F_COSTS_CUR: case F_COSTS_TL: case F_COSTS_LIGHT: case F_OBJ_SKIP: case F_TLDEL: case F_TV_SYNC: case F_TVDEL: case F_APPROVE: case F_APPROVE_VIEW:
     case F_DENY: case F_ROLE: case F_PTEST: case F_PREMOVE: case F_CONF_OK:
         return true;
     default:
@@ -895,6 +903,11 @@ static void feat_act(int s, int k) {
         break;
     }
     case F_COSTS_TL: FT.costs.timelapse = !FT.costs.timelapse; f_save_costs(); break;
+    case F_COSTS_LIGHT: /* k: 0 never, else the idle minutes */
+        FT.costs.light_off = k > 0;
+        if (k > 0) FT.costs.light_min = k;
+        f_save_costs();
+        break;
     case F_OBJ_TOGGLE:
         if (k >= 0 && k < FT.obj.count && !FT.obj.objs[k].skipped) FT.objsel[k] = !FT.objsel[k];
         break;

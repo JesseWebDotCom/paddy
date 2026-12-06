@@ -445,7 +445,7 @@ function queueScr(){
 function costsScr(){
  const c=S.cfg;
  const stp=(label,val,k,d,fmtv)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span><div class="seg"><button class="btn sm" data-act="cfg" data-k="${k}" data-v="${-d}">${ic('minus',32)}</button><b class="hrs">${fmtv(val)}</b><button class="btn sm" data-act="cfg" data-k="${k}" data-v="${d}">${ic('plus',32)}</button></div></div></div>`;
- return `<div class="scr" style="gap:12px">${sub('Costs & timelapse')}${stp('Filament per kg',c.pricePerKg,'pricePerKg',1,v=>v?money(v):'Off')}${stp('Power per kWh',c.kwhPrice,'kwhPrice',0.01,v=>v?money(v):'Off')}${stp('Printer watts',c.watts,'watts',10,v=>v+' W')}<div class="row hv" style="gap:14px;flex-wrap:nowrap"><div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">Currency</span>${seg('cur',c.currency,[['$','$'],['€','€'],['£','£']])}</div></div><div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">Timelapse</span>${tog('tlon',c.timelapse)}</div></div></div></div>`}
+ return `<div class="scr" style="gap:12px">${sub('Costs & timelapse')}${stp('Filament per kg',c.pricePerKg,'pricePerKg',1,v=>v?money(v):'Off')}${stp('Power per kWh',c.kwhPrice,'kwhPrice',0.01,v=>v?money(v):'Off')}${stp('Printer watts',c.watts,'watts',10,v=>v+' W')}<div class="row hv" style="gap:14px;flex-wrap:nowrap"><div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">Currency</span>${seg('cur',c.currency,[['$','$'],['€','€'],['£','£']])}</div></div><div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">Timelapse</span>${tog('tlon',c.timelapse)}</div></div></div><div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">Turn light off when not printing</span>${seg('lightoff',c.lightOff?c.lightOffMin:0,[[0,'Never'],[1,'1 min'],[5,'5 min'],[15,'15 min']])}</div></div></div>`}
 const mb=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':Math.max(1,Math.round(n/1048576))+' MB';
 const vidName=n=>n.replace(/\.(mp4|avi)$/i,'').replace(/^video_/,'').replace(/_/g,' ').replace(/-/g,(m,i,t)=>m);
 function tlsetScr(){
@@ -718,6 +718,7 @@ function act(a,v,k){
   case 'qremove':post('/api/queue/remove',{id:v}).then(loadQueue).catch(e=>toast(e.message));return;
   case 'cfg':{const dec=k==='kwhPrice'?2:0;S.cfg[k]=Math.max(0,+((+S.cfg[k]||0)+ +v).toFixed(dec));saveCfg();break}
   case 'cur':S.cfg.currency=v;saveCfg();break;
+  case 'lightoff':S.cfg.lightOff=+v>0;if(+v>0)S.cfg.lightOffMin=+v;saveCfg();break;
   case 'tlon':S.cfg.timelapse=!S.cfg.timelapse;saveCfg();break;
   case 'tlplay':S.sheet='tlplay';S.tlid=v;break;
   case 'tltab':S.tltab=v;for(const k in PGS)PGS[k]=0;break;

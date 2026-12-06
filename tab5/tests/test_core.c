@@ -118,11 +118,18 @@ static void test_view(void) {
     paddy_view_derive(&s, false, &v);
     CHECK(v.stage == 2);
     strcpy(s.phase, "failed");
+    s.ended_at = 1000; s.server_now = 1100; /* the server saw it end 100 s ago */
     paddy_view_derive(&s, false, &v);
     CHECK(v.mode == PADDY_MODE_FAILED); /* a failed print has its own screen, as on the web */
     strcpy(s.phase, "done");
     paddy_view_derive(&s, false, &v);
     CHECK(v.mode == PADDY_MODE_DONE);
+    s.server_now = 1000 + PADDY_RESULT_FRESH_S + 1; /* older than ten minutes: Ready */
+    paddy_view_derive(&s, false, &v);
+    CHECK(v.mode == PADDY_MODE_IDLE);
+    s.ended_at = 0; s.server_now = 1100; /* never seen ending (the server just started): Ready */
+    paddy_view_derive(&s, false, &v);
+    CHECK(v.mode == PADDY_MODE_IDLE);
 }
 
 /* ---- offline screens ---- */
@@ -767,6 +774,7 @@ static void test_saver(void) {
     CHECK(x == 12 && y == 12);
     /* the failed mode */
     paddy_state_t f = mk("failed", 80, "The nozzle is clogged.", true);
+    f.ended_at = 5;
     paddy_view_t v;
     paddy_view_derive(&f, false, &v);
     CHECK(v.mode == PADDY_MODE_FAILED);
@@ -806,7 +814,9 @@ static void test_features(void) {
     char body[300];
     c.price_kg = 22; c.kwh = 0.15; c.watts = 110; snprintf(c.currency, sizeof c.currency, "$");
     paddy_body_costs(body, sizeof body, &c);
-    CHECK(!strcmp(body, "{\"pricePerKg\":22.00,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"$\",\"timelapse\":true}"));
+    CHECK(!strcmp(body, "{\"pricePerKg\":22.00,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"$\",\"timelapse\":true,\"lightOff\":true,\"lightOffMin\":5}"));
+    CHECK(paddy_costs_parse("{\"lightOff\":false,\"lightOffMin\":15}", 36, &c) && !c.light_off && c.light_min == 15);
+    CHECK(paddy_costs_parse("{\"watts\":5}", 12, &c) && c.light_off && c.light_min == 5); /* an older server: the default */
     CHECK(!paddy_costs_parse("nope", 4, &c));
     CHECK(paddy_costs_parse("{\"pricePerKg\":-5}", 17, &c) && c.price_kg == 0);
 
@@ -889,7 +899,7 @@ static void test_features(void) {
     paddy_file_line(&lib.files[1], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "2 h 37 m | 53 g"));
     paddy_file_line(&lib.files[1], 2.0, 5, t, sizeof t); CHECK(!strcmp(t, "5 h 13 m | 53 g")); /* learned ratio applies after 3 prints */
     paddy_file_line(&lib.files[2], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "Not sliced"));
-    paddy_costs_t price = {true, 22, 0.15, 110, "$", false};
+    paddy_costs_t price = {true, 22, 0.15, 110, "$", false, true, 5};
     paddy_cost_text(&price, &lib.files[0].plates[0], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "$0.46 filament, $0.01 power"));
     price.kwh = 0; paddy_cost_text(&price, &lib.files[0].plates[0], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "$0.46 filament"));
     price.price_kg = 0; paddy_cost_text(&price, &lib.files[0].plates[0], 1.0, 0, t, sizeof t); CHECK(!t[0]);

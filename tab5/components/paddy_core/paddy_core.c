@@ -1958,6 +1958,8 @@ static bool costs_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "watts")) { ws(j); return js_number(j, &c->watts); }
     if (!strcmp(k, "currency")) return js_string(j, c->currency, sizeof c->currency);
     if (!strcmp(k, "timelapse")) return js_bool(j, &c->timelapse);
+    if (!strcmp(k, "lightOff")) return js_bool(j, &c->light_off);
+    if (!strcmp(k, "lightOffMin")) return js_int(j, &c->light_min);
     return false;
 }
 
@@ -1965,6 +1967,7 @@ bool paddy_costs_parse(const char *json, size_t len, paddy_costs_t *out) {
     paddy_costs_t c;
     memset(&c, 0, sizeof c);
     snprintf(c.currency, sizeof c.currency, "$");
+    c.light_off = true; c.light_min = 5; /* an older server does not say: its default */
     js_t j = {json, json + len, 0};
     if (!js_object(&j, costs_key, &c)) return false;
     c.loaded = true;
@@ -1978,8 +1981,8 @@ bool paddy_costs_parse(const char *json, size_t len, paddy_costs_t *out) {
 void paddy_body_costs(char *out, size_t n, const paddy_costs_t *c) {
     char cur[24];
     esc2(c->currency, cur, sizeof cur);
-    snprintf(out, n, "{\"pricePerKg\":%.2f,\"kwhPrice\":%.2f,\"watts\":%.0f,\"currency\":\"%s\",\"timelapse\":%s}", c->price_kg, c->kwh,
-             c->watts, cur, c->timelapse ? "true" : "false");
+    snprintf(out, n, "{\"pricePerKg\":%.2f,\"kwhPrice\":%.2f,\"watts\":%.0f,\"currency\":\"%s\",\"timelapse\":%s,\"lightOff\":%s,\"lightOffMin\":%d}", c->price_kg, c->kwh,
+             c->watts, cur, c->timelapse ? "true" : "false", c->light_off ? "true" : "false", c->light_min);
 }
 
 void paddy_costs_step(paddy_costs_t *c, int field, int dir) {

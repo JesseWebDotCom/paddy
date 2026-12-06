@@ -1673,6 +1673,10 @@ int main(int argc, char **argv) {
         tap_label(LV_SYMBOL_PLUS); /* the plus next to Filament per kg */
         EXPECT(n_post == 1 && last_post_what == PADDY_API_COSTS_SET && strstr(last_post_body, "\"pricePerKg\":23.00"));
         EXPECT(tap_label("Off") && strstr(last_post_body, "\"timelapse\":true"));
+        EXPECT(HAS("Turn light off when not printing") && strstr(last_post_body, "\"lightOff\":true") && strstr(last_post_body, "\"lightOffMin\":5"));
+        EXPECT(tap_label("15 min") && strstr(last_post_body, "\"lightOffMin\":15"));
+        EXPECT(tap_label("Never") && strstr(last_post_body, "\"lightOff\":false"));
+        shot("f-costs-light");
 
         printf("  --- library, the start sheet and its check\n");
         paddy_ui_goto("settings");

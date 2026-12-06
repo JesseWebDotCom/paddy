@@ -369,6 +369,12 @@
       "routes": [],
       "tab5": "built",
       "note": "web/tab5-view.html runs tab5/components/paddy_ui compiled by tools/build-tab5-view.sh. It is a review tool, not a feature of the unit: it uses the same routes as the Tab5."
+    },
+    {
+      "id": "light-auto-off",
+      "title": "Turn the light off when the printer has been idle (server setting: Never, 1, 5 or 15 minutes)",
+      "routes": [],
+      "tab5": "built"
     }
   ],
   "internalRoutes": {

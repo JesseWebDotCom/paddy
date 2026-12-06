@@ -566,7 +566,7 @@ bool paddy_server_parse(const char *json, size_t len, paddy_server_t *out);
 void paddy_uptime_text(char *out, size_t n, int seconds);
 
 /* ---------- GET and POST /api/settings ---------- */
-typedef struct { bool loaded; double price_kg, kwh, watts; char currency[6]; bool timelapse; } paddy_costs_t;
+typedef struct { bool loaded; double price_kg, kwh, watts; char currency[6]; bool timelapse; bool light_off; int light_min; } paddy_costs_t; /* light_off: the server turns the light off after light_min idle minutes */
 bool paddy_costs_parse(const char *json, size_t len, paddy_costs_t *out);
 void paddy_body_costs(char *out, size_t n, const paddy_costs_t *c);
 /* One step of a stepper: field 0 filament price per kg (step 1), 1 power price per kWh (0.01), 2 watts (10). Never below 0. */

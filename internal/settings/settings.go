@@ -26,6 +26,9 @@ type Values struct {
 	TLKeepDays    int  `json:"tlKeepDays"`    // purge copies older than this; 0 keeps them forever
 	TLMaxMB       int  `json:"tlMaxMB"`       // total size cap for the copies, in MB; 0 for no cap
 	TLDeleteOnPrn bool `json:"tlDeleteOnPrn"` // remove the printer's copy after a good download
+	// LightOff turns the printer's light off by itself once the printer has been idle for LightOffMin minutes (1, 5 or 15).
+	LightOff    bool `json:"lightOff"`
+	LightOffMin int  `json:"lightOffMin"`
 	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
 	Sites []help.Site `json:"sites,omitempty"`
 }
@@ -40,7 +43,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048}}
+	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5}}
 	if b, err := os.ReadFile(s.path); err == nil {
 		json.Unmarshal(b, &s.v)
 	}
@@ -55,6 +58,9 @@ func (s *Store) Set(v Values) error {
 	}
 	if v.TLKeepDays < 0 || v.TLKeepDays > 3650 || v.TLMaxMB < 0 || v.TLMaxMB > 1000000 {
 		return errors.New("Those timelapse limits are out of range.")
+	}
+	if v.LightOffMin != 1 && v.LightOffMin != 5 && v.LightOffMin != 15 {
+		v.LightOffMin = 5
 	}
 	v.Currency = strings.TrimSpace(v.Currency)
 	if len(v.Currency) > 4 {

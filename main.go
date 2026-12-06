@@ -276,6 +276,7 @@ func main() {
 		srv.FetchTransport = demo.FetchTransport()
 	}
 	go srv.RunScheduler(ctx)
+	go srv.RunLightOff(ctx)
 	if *haBroker != "" {
 		b, herr := hamqtt.New(hamqtt.Config{Broker: *haBroker, Username: *haUser, Password: os.Getenv("PADDY_HA_PASSWORD"), TLS: *haTLS,
 			Name: store.Snapshot().Name, Model: "Bambu Lab " + m.Name, Version: version.String()},
