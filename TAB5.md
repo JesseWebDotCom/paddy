@@ -431,3 +431,14 @@ What the check proves: `paddy-tab5.sha256` (and `size` and `sha256` in the manif
 3. Commit those three files in a commit of their own, with no firmware source change after it.
 4. Run `python3 tools/check_installer.py --source`. It must print `installer image OK`.
 5. Flash the browser installer image once on a unit that has the old layout (the partition table changed, so this needs the full erase the installer offers) and check that it joins Wi-Fi and shows an update when the server publishes a newer build.
+
+## Update signing key
+
+Tab5 updates are signed so that only the owner's Mac can publish an update the Tab5 will install (the update travels over plain HTTP on the home network).
+
+- **What is signed:** `paddy-tab5|<version>|<size>|<sha256>` with ECDSA P-256 and SHA-256; the signature (hex DER) is the manifest's `sig` field. `tools/publish-firmware.sh` signs; the Tab5 (`tab5/main/ota.c`, `check_signing`) verifies it against the public key in `tab5/main/update_pubkey.h`. `update_sig` in the boot report shows the result of the last install (`ok`, `bad`, `missing`, `nokey`, `none`).
+- **Where the private key lives:** only in the Mac login keychain, item `paddy-tab5-signing-key` (account `paddy-ota`), as base64 of the 32 byte private scalar (the keychain prompt caps a password at 128 characters, so a full PEM does not fit). It is not in the repository and is never printed. The login keychain is part of the Mac's normal backups; there is no other copy. `PADDY_SIGN_KEY=<pem file>` overrides it for a one-off; `PADDY_NO_KEYCHAIN=1` turns the keychain off (the tests use it).
+- **Modes:** `ENFORCE_UPDATE_SIGNATURE` in `ota.c` is `0` (log and report only) or `1` (a bad or missing signature refuses the install). Switch it to 1 only after `update_sig` showed `ok` on a real install.
+- **Rotate the key:** create a new keychain item the same way, put the new public key in `update_pubkey.h`, and publish a build signed with the OLD key that carries the new public key; once the Tab5 runs it, sign with the new key. Never swap the key in one step: a Tab5 that holds the old public key rejects updates signed with the new one.
+- **Recovery if the key is lost or a Tab5 rejects every update:** flash the Tab5 over USB (`bash tab5/dev-flash.sh build` then the flash step, or the browser installer); a cable flash does not check signatures. Then publish builds signed with the key whose public half the new firmware carries.
+- **Test:** `bash tools/check_signing.sh` signs a fake image with a throwaway key and checks the signature the way the Tab5 does.

@@ -40,18 +40,24 @@ os.replace(tmp, img)  # the image first, the manifest last: the server offers no
 m = {"version": version, "size": len(b), "sha256": hashlib.sha256(b).hexdigest()}
 
 def signing_key():
-    """PADDY_SIGN_KEY (a PEM file), else the macOS keychain item paddy-tab5-signing-key (base64 of the PEM); None if neither exists."""
+    """PADDY_SIGN_KEY (a PEM file), else the macOS keychain item paddy-tab5-signing-key (base64 of the 32 byte private scalar, or of a PEM); None if neither exists."""
     import base64, subprocess, tempfile
     k = os.environ.get("PADDY_SIGN_KEY")
     if k:
         return k, False
+    if os.environ.get("PADDY_NO_KEYCHAIN"):
+        return None
     try:
         out = subprocess.run(["security", "find-generic-password", "-s", "paddy-tab5-signing-key", "-w"],
                              capture_output=True, text=True, check=True).stdout.strip()
+        raw = base64.b64decode(out)
+        if len(raw) == 32:  # the keychain holds the 32 byte private scalar (the password prompt caps at 128 characters): rebuild the PEM
+            der = bytes.fromhex("3031020101" "0420") + raw + bytes.fromhex("a00a06082a8648ce3d030107")
+            raw = b"-----BEGIN EC PRIVATE KEY-----\n" + base64.encodebytes(der) + b"-----END EC PRIVATE KEY-----\n"
         fd, path = tempfile.mkstemp(suffix=".pem")
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, "wb") as f:
-            f.write(base64.b64decode(out))
+            f.write(raw)
         return path, True
     except Exception:
         return None

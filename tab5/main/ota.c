@@ -180,6 +180,10 @@ static void to_hex(const unsigned char *d, char *out) {
     for (int i = 0; i < 32; i++) sprintf(out + 2 * i, "%02x", d[i]);
 }
 
+/* 0: a bad or missing signature is logged and reported only. 1: the install is refused. Switched on in its own build, after update_sig
+ * showed "ok" on a real install. Recovery if a key problem ever locks updates out: flash over USB (TAB5.md, "Update signing key"). */
+#define ENFORCE_UPDATE_SIGNATURE 0
+
 /* Checks the manifest's signature against the baked-in public key. Returns "ok", "bad", "missing" or "nokey". Log-only for now. */
 static const char *check_signature(const manifest_t *m) {
     if (!UPDATE_PUBKEY_PEM[0]) return "nokey";
@@ -228,8 +232,12 @@ again:
     }
     {
         const char *sg = check_signature(&m);
-        ESP_LOGW(TAG, "update signature: %s (not enforced yet)", sg);
+        ESP_LOGW(TAG, "update signature: %s%s", sg, ENFORCE_UPDATE_SIGNATURE ? "" : " (not enforced yet)");
         cfg_save_str("lastsig", sg); /* the boot report after the restart carries it */
+        if (ENFORCE_UPDATE_SIGNATURE && strcmp(sg, "ok") != 0) {
+            ota_report(PADDY_OTA_FAILED, 0, "This update is not signed by Paddy. Nothing installed.");
+            return;
+        }
     }
     ota_report(PADDY_OTA_LOADING, 0, "Downloading...");
     boot_stage(1);

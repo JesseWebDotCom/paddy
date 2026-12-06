@@ -33,7 +33,7 @@ assert not verify(good.replace(b"|256|", b"|257|")) , "FAIL: a changed size stil
 print("signing ok: version %s, signature %d hex chars" % (m["version"], len(m["sig"])))
 PY
 rm -rf "$T/data"
-out=$(env -u PADDY_SIGN_KEY PATH="/usr/bin:/bin" bash tools/publish-firmware.sh "$T/data" "$T" 2>&1)
+out=$(env -u PADDY_SIGN_KEY PADDY_NO_KEYCHAIN=1 PATH="/usr/bin:/bin" bash tools/publish-firmware.sh "$T/data" "$T" 2>&1)
 echo "$out" | grep -q "not signed" || { echo "FAIL: no-key publish did not say not signed: $out"; exit 1; }
 python3 -c "import json,sys; m=json.load(open('$T/data/firmware/manifest.json')); assert 'sig' not in m, 'unsigned manifest carries a sig'"
 echo "no-key publish ok (not signed, still published)"
