@@ -329,3 +329,5 @@ The home screen follows the reference picture Jesse chose (saved in data-scratch
 
 ## Print names
 One rule (paddy_print_name in paddy_core.c, printName in web/app.js, examples in tab5/tests/names.txt, both tested): the 3MF title if there is one; else the file name without .gcode/.3mf and plate suffix, underscores and dashes as spaces, lower case capitalized. Printer jobs: auto_cali_for_user_param is Printer calibration; other calibration, leveling and vibration jobs are Calibration. Two lines at most, then dots.
+
+One table of the printer's own jobs: help/jobnames.txt (server log, web and Tab5 read it; python3 tools/genjobnames.py makes web/jobnames.js and paddy_jobnames.h). A new internal-looking name that is not in it is logged once as 'unknown printer job name'; add it. make test fails if the web app or the Tab5 draws a raw job name.

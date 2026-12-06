@@ -1,0 +1,22 @@
+/* Made by tools/genjobnames.py from help/jobnames.txt. Do not edit. */
+static const struct { const char *pat, *name; } JOBNAMES[] = {
+    {"auto cali for user param", "Printer calibration"},
+    {"bed level*", "Bed leveling"},
+    {"auto level*", "Bed leveling"},
+    {"leveling*", "Bed leveling"},
+    {"levelling*", "Bed leveling"},
+    {"flow cali*", "Flow calibration"},
+    {"flow rate*", "Flow calibration"},
+    {"vibration*", "Vibration calibration"},
+    {"resonance*", "Vibration calibration"},
+    {"pressure advance*", "Pressure advance calibration"},
+    {"pa cali*", "Pressure advance calibration"},
+    {"nozzle clean*", "Nozzle cleaning"},
+    {"nozzle wipe*", "Nozzle cleaning"},
+    {"filament change*", "Filament change"},
+    {"filament load*", "Filament load test"},
+    {"filament unload*", "Filament unload test"},
+    {"calibrat*", "Calibration"},
+    {"cali", "Calibration"},
+    {"calib", "Calibration"},
+};

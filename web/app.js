@@ -57,13 +57,12 @@ function printName(raw,title){
  for(;;){const t=b.replace(/\.(gcode|3mf)$/i,'');if(t===b)break;b=t}
  let w=b.replace(/[_-]/g,' ').replace(/\s+/g,' ').trim();
  const pl=w.replace(/(^|\s)plate \d+$/i,'').trim();if(pl)w=pl;
- const lw=w.toLowerCase();
- if(lw.startsWith('auto cali for user param'))return 'Printer calibration';
- const tk=lw.split(' ');
- if(tk.some((t,i)=>['cali','calib','calibration','leveling','levelling','vibration'].includes(t)||(t==='level'&&tk[i-1]==='bed')))return 'Calibration';
+ {const nw=w.toLowerCase().replace(/[^a-z0-9\u0080-\uffff]+/g,' ').trim().split(' ');
+  for(const [pat,nm] of JOBNAMES){const pre=pat.endsWith('*'),pw=pat.replace(/\*$/,'').split(' ');
+   for(let i=0;i+pw.length<=nw.length;i++){let ok=true;for(let k=0;k<pw.length&&ok;k++)ok=(k===pw.length-1&&pre)?nw[i+k].startsWith(pw[k]):nw[i+k]===pw[k];if(ok)return nm}}}
  if(title)return title;
  if(!w)return 'Print';
- if(w===lw)w=w[0].toUpperCase()+w.slice(1);
+ if(w===w.toLowerCase())w=w[0].toUpperCase()+w.slice(1);
  return w;
 }
 // printName end

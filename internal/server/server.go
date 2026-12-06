@@ -4,6 +4,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/JesseWebDotCom/paddy/help"
 	"io/fs"
 	"log"
 	"net"
@@ -92,6 +93,7 @@ func (s *Server) Notify() {
 		log.Printf("timing: %s: printer report applied %d ms after the tap", s.cmdName, time.Since(s.cmdAt).Milliseconds())
 	}
 	s.tmu.Unlock()
+	help.NoteJob(s.Store.Snapshot().Job) // a new internal-looking job name goes to the log once
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for c := range s.subs {

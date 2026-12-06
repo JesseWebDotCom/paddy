@@ -2002,6 +2002,44 @@ void paddy_title_text(const char *file, char *out, size_t n) {
     }
 }
 
+#include "paddy_jobnames.h" /* made from help/jobnames.txt by tools/genjobnames.py */
+/* Does the pattern (words, a trailing * for a word start) appear, word for word, in the name? */
+static const char *job_plain_name(const char *name) {
+    char nw[160];
+    char *wd[24];
+    int nn = 0;
+    size_t k = 0;
+    for (const char *c = name; *c && k + 1 < sizeof nw; c++) nw[k++] = (char)((*c >= 'A' && *c <= 'Z') ? *c + 32 : ((*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') || (unsigned char)*c >= 128) ? *c : ' ');
+    nw[k] = 0;
+    for (char *c = nw; *c;) {
+        while (*c == ' ') *c++ = 0;
+        if (!*c) break;
+        if (nn < 24) wd[nn++] = c;
+        while (*c && *c != ' ') c++;
+    }
+    for (size_t e = 0; e < sizeof JOBNAMES / sizeof JOBNAMES[0]; e++) {
+        char pb[80], *pw[12];
+        int pn = 0;
+        snprintf(pb, sizeof pb, "%s", JOBNAMES[e].pat);
+        size_t pl = strlen(pb);
+        bool pre = pl > 0 && pb[pl - 1] == '*';
+        if (pre) pb[pl - 1] = 0;
+        for (char *c = pb; *c;) {
+            while (*c == ' ') *c++ = 0;
+            if (!*c) break;
+            if (pn < 12) pw[pn++] = c;
+            while (*c && *c != ' ') c++;
+        }
+        for (int i = 0; i + pn <= nn; i++) {
+            bool ok = true;
+            for (int q = 0; q < pn && ok; q++)
+                ok = (q == pn - 1 && pre) ? !strncmp(wd[i + q], pw[q], strlen(pw[q])) : !strcmp(wd[i + q], pw[q]);
+            if (ok) return JOBNAMES[e].name;
+        }
+    }
+    return NULL;
+}
+
 /* The name a person should see for a print: the 3MF's own title when it has one; else the file name without .gcode/.3mf and a plate suffix,
  * underscores and dashes as spaces, and a lower-case name capitalized. The printer's own jobs get plain names. Same rule in web/app.js
  * (printName); tab5/tests/names.txt holds the examples both are tested with. */
@@ -2039,21 +2077,9 @@ void paddy_print_name(const char *raw, const char *title, char *out, size_t n) {
             if (l > 0) w[l] = 0;
         }
     }
-    {   /* the printer's own jobs: calibration and leveling runs */
-        char lw[160];
-        size_t l = strlen(w);
-        for (size_t i = 0; i <= l; i++) lw[i] = (char)((w[i] >= 'A' && w[i] <= 'Z') ? w[i] + 32 : w[i]);
-        bool cal = false;
-        if (!strncmp(lw, "auto cali for user param", 24)) { snprintf(out, n, "Printer calibration"); return; }
-        char *save = lw, *tok;
-        char prev[40] = "";
-        for (tok = strtok_r(save, " ", &save); tok; tok = strtok_r(NULL, " ", &save)) {
-            if (!strcmp(tok, "cali") || !strcmp(tok, "calib") || !strcmp(tok, "calibration") || !strcmp(tok, "leveling") ||
-                !strcmp(tok, "levelling") || !strcmp(tok, "vibration") || (!strcmp(prev, "bed") && !strcmp(tok, "level")))
-                cal = true;
-            snprintf(prev, sizeof prev, "%s", tok);
-        }
-        if (cal) { snprintf(out, n, "Calibration"); return; }
+    {   /* the printer's own jobs: the shared table (help/jobnames.txt) */
+        const char *pn = job_plain_name(w);
+        if (pn) { snprintf(out, n, "%s", pn); return; }
     }
     if (title && title[0]) { snprintf(out, n, "%s", title); return; }
     if (!w[0]) { snprintf(out, n, "Print"); return; }
