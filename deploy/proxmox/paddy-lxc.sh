@@ -65,6 +65,13 @@ for _ in $(seq 1 30); do
 done
 [ "${OK:-0}" = 1 ] || die "The container has no network. Check the bridge ($BRIDGE) and that it hands out addresses (DHCP). The container is still there as $CTID."
 
+# The container starts in UTC. Give it the same time zone as this Proxmox host, so the clock on the screens is right at once
+# (it can still be changed later in Paddy's Settings).
+HOSTTZ="$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || true)"
+if [ -n "$HOSTTZ" ] && [ -e "/usr/share/zoneinfo/$HOSTTZ" ]; then
+  pct exec "$CTID" -- bash -c "ln -sf '/usr/share/zoneinfo/$HOSTTZ' /etc/localtime && echo '$HOSTTZ' > /etc/timezone" || true
+fi
+
 say "Installing the tools Paddy needs..."
 pct exec "$CTID" -- bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates >/dev/null"
 

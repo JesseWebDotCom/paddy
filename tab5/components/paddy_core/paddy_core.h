@@ -81,6 +81,7 @@ typedef struct {
     int64_t server_now;
     int utc_offset;
     char zone[12];     /* the server's zone name, like EST */
+    char zone_name[40]; /* the same zone as an IANA name, like America/New_York */
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
     int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
     double nozzle_mm;  /* the nozzle diameter the printer reports, 0 when it has not said */
@@ -612,6 +613,9 @@ typedef struct { bool loaded; paddy_file_t files[PADDY_LIB_MAX]; int count, tota
 bool paddy_library_parse(const char *json, size_t len, paddy_library_t *out);
 typedef struct { char name[64]; char path[80]; int64_t size; } paddy_pfile_t;
 int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max); /* -1 when not a list */
+
+/* {"zone":"America/New_York"} for POST /api/settings: the time zone every screen shows ("" = automatic). */
+void paddy_body_zone(char *out, size_t n, const char *zone);
 
 /* About how many grams are left on a spool: remain percent of its full weight; -1 when either is unknown. */
 int paddy_tray_grams(const paddy_tray_t *t);

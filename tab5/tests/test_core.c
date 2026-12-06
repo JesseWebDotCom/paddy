@@ -807,6 +807,17 @@ static void test_features(void) {
         CHECK(paddy_state_parse(sj, strlen(sj), &ss) && ss.sound_test == 1765000000123LL);
         CHECK(paddy_state_parse("{\"phase\":\"idle\"}", 18, &ss) && ss.sound_test == 0);
     }
+    /* the time zone */
+    {
+        paddy_state_t zs;
+        const char *zj = "{\"phase\":\"idle\",\"zone\":\"EST\",\"zoneName\":\"America/New_York\",\"utcOffset\":-18000,\"now\":1765000000}";
+        CHECK(paddy_state_parse(zj, strlen(zj), &zs) && !strcmp(zs.zone_name, "America/New_York") && zs.utc_offset == -18000);
+        char zb[80];
+        paddy_body_zone(zb, sizeof zb, "Europe/Paris");
+        CHECK(!strcmp(zb, "{\"zone\":\"Europe/Paris\"}"));
+        paddy_body_zone(zb, sizeof zb, "");
+        CHECK(!strcmp(zb, "{\"zone\":\"\"}"));
+    }
     /* spool grams */
     {
         paddy_tray_t tr;

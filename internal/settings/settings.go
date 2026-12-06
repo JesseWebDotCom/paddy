@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/JesseWebDotCom/paddy/help"
 )
@@ -29,6 +30,10 @@ type Values struct {
 	// LightOff turns the printer's light off by itself once the printer has been idle for LightOffMin minutes (1, 5 or 15).
 	LightOff    bool `json:"lightOff"`
 	LightOffMin int  `json:"lightOffMin"`
+	// Zone is the time zone the screens show (an IANA name such as America/New_York); empty means automatic: the zone the first
+	// browser that signed in reported (ZoneHint), else the zone of the machine Paddy runs on.
+	Zone     string `json:"zone"`
+	ZoneHint string `json:"zoneHint"`
 	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
 	Sites []help.Site `json:"sites,omitempty"`
 }
@@ -61,6 +66,14 @@ func (s *Store) Set(v Values) error {
 	}
 	if v.LightOffMin != 1 && v.LightOffMin != 5 && v.LightOffMin != 15 {
 		v.LightOffMin = 5
+	}
+	for _, z := range []*string{&v.Zone, &v.ZoneHint} {
+		*z = strings.TrimSpace(*z)
+		if *z != "" {
+			if _, err := time.LoadLocation(*z); err != nil {
+				return errors.New("That time zone is not known. Pick one from the list, such as America/New_York.")
+			}
+		}
 	}
 	v.Currency = strings.TrimSpace(v.Currency)
 	if len(v.Currency) > 4 {
@@ -123,4 +136,17 @@ func (s *Store) FetchHosts() []string {
 		out = append(out, st.Hosts...)
 	}
 	return out
+}
+
+// Location is the time zone to show: the owner's choice, else the first browser's, else the machine's.
+func (v Values) Location() *time.Location {
+	for _, z := range []string{v.Zone, v.ZoneHint} {
+		if z == "" {
+			continue
+		}
+		if l, err := time.LoadLocation(z); err == nil {
+			return l
+		}
+	}
+	return time.Local
 }

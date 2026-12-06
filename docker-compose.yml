@@ -15,6 +15,9 @@ services:
     environment:
       PADDY_DATA: /data
       PADDY_LISTEN: ":8080"
+      # The time shown on every screen. By default Paddy uses the zone of the first browser that signs in; you can also
+      # choose one in Settings. TZ is the fallback when neither is set (for example America/New_York).
+      TZ: "${TZ:-UTC}"
     volumes:
       - paddy-data:/data
     ports:

@@ -1352,6 +1352,33 @@ int main(int argc, char **argv) {
             }
         }
         shot("idle-no-qr");
+        printf("  --- time zone: a server in UTC, then New York chosen; Ready at and the Sounds screen follow\n");
+        {
+            char *utc = strdup(edit(PRINTING, "\"job\"", "\"now\":1765000000,\"utcOffset\":0,\"zone\":\"UTC\",\"zoneName\":\"Etc/UTC\",\"job\""));
+            feed(utc);
+            paddy_ui_goto("home");
+            spin(20);
+            EXPECT(HAS("Ready at 11:48 PM")); /* the sim clock is 22:13 UTC, plus 95 minutes */
+            paddy_ui_goto("sounds");
+            spin(20);
+            EXPECT(HAS("Set on the server"));
+            n_post = 0;
+            tap_down(1166, 496); /* the plus on the Time zone card */
+            tap_up();
+            EXPECT(n_post == 1 && last_post_what == PADDY_API_COSTS_SET && strstr(last_post_body, "\"zone\":\"America/New_York\""));
+            char *ny = strdup(edit(PRINTING, "\"job\"", "\"now\":1765000000,\"utcOffset\":-18000,\"zone\":\"EST\",\"zoneName\":\"America/New_York\",\"job\""));
+            feed(ny);
+            spin(20);
+            EXPECT(HAS("America/New_York"));
+            paddy_ui_goto("home");
+            spin(20);
+            EXPECT(HAS("Ready at 6:48 PM")); /* the same moment in New York */
+            free(utc);
+            free(ny);
+            feed(PRINTING);
+            paddy_ui_goto("home");
+            spin(20);
+        }
         printf("  --- Filaments: the AMS unit (dryness, temperature), grams per spool, a plain top row\n");
         {
             char *fj = strdup(edit(edit(PRINTING, "\"remain\":80,\"active\":true,\"humidity\":4", "\"remain\":80,\"active\":true,\"humidity\":4,\"weight\":1000,\"temp\":24.5"),

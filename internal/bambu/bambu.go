@@ -118,10 +118,11 @@ type State struct {
 	Now       int64  `json:"now,omitempty"`
 	UTCOffset *int   `json:"utcOffset,omitempty"`
 	Zone      string `json:"zone,omitempty"`
-	AskAlerts bool   `json:"askAlerts"`       // a print just started and nobody has answered "want alerts?"
-	Plate     int    `json:"plate,omitempty"` // which plate is printing
-	Skipped   []int  `json:"skipped"`         // object ids already skipped
-	Phase     string `json:"phase"`           // idle, prepare, printing, paused, done, failed, offline
+	ZoneName  string `json:"zoneName,omitempty"` // the IANA name of that zone, such as America/New_York
+	AskAlerts bool   `json:"askAlerts"`          // a print just started and nobody has answered "want alerts?"
+	Plate     int    `json:"plate,omitempty"`    // which plate is printing
+	Skipped   []int  `json:"skipped"`            // object ids already skipped
+	Phase     string `json:"phase"`              // idle, prepare, printing, paused, done, failed, offline
 	// SoundTest is when (unix milliseconds) someone asked the Tab5 to play its test chime; a screen plays it when the number changes.
 	SoundTest int64 `json:"soundTest,omitempty"`
 	// EndedAt is when the server saw the print finish or fail (unix seconds); 0 when it did not see it happen, so the result is old news.

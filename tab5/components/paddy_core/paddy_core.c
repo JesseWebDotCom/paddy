@@ -356,6 +356,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
         s->sound_test = (int64_t)d;
         return true;
     }
+    if (!strcmp(k, "zoneName")) return js_string(j, s->zone_name, sizeof s->zone_name);
     if (!strcmp(k, "nozzleMM")) { ws(j); return js_number(j, &s->nozzle_mm); }
     if (!strcmp(k, "endedAt")) {
         ws(j);
@@ -2331,6 +2332,12 @@ static bool printers_key(const char *k, js_t *j, void *ctx) {
     if (strcmp(k, "printers")) return false;
     return js_array(j, printer_item, ctx);
 }
+void paddy_body_zone(char *out, size_t n, const char *zone) {
+    char z[64];
+    esc2(zone ? zone : "", z, sizeof z);
+    snprintf(out, n, "{\"zone\":\"%s\"}", z);
+}
+
 int paddy_tray_grams(const paddy_tray_t *t) {
     if (t->weight <= 0 || t->remain < 0 || t->remain > 100) return -1;
     return (t->weight * t->remain + 50) / 100;

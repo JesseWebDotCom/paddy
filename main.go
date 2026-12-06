@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata" // zone names work in a bare container too
 
 	"github.com/JesseWebDotCom/paddy/internal/audit"
 	"github.com/JesseWebDotCom/paddy/internal/auth"

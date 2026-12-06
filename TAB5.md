@@ -357,3 +357,7 @@ One table of the printer's own jobs: help/jobnames.txt (server log, web and Tab5
 - **Plate pictures.** The server converts each 3MF picture to JPEG once and keeps it.
 - **No description.** The finished and printing cards show the title and "by <author>" only. Model names, authors and job names are cleaned of HTML entities and tags (`threemf.CleanText` on the server, `paddy_html_text` on the Tab5).
 - **Title placement.** The ring starts at y 112 and the title starts at the ring's top, clear of the top row.
+
+## Time zone
+
+The screens show the zone chosen in Settings (Costs page on the web app, Time zone card on the Tab5's Sounds & units screen), stored as an IANA name in the data folder's settings. With none chosen, Paddy uses the zone of the first browser that signs in, then the zone of the machine it runs on. The event stream sends the offset (`utcOffset`), the abbreviation (`zone`) and the name (`zoneName`), so a server in UTC (any container) no longer shows the wrong "Ready at". The zone database is built into the program, so zone names work in a bare container; Docker also takes `TZ`.

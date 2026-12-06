@@ -88,7 +88,7 @@ enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -1820,10 +1820,16 @@ static void build_sounds(lv_obj_t *r) {
     y += 96 + 12;
     lv_obj_t *z = card(r, PADX, y, 1192, 96);
     lab(z, "Time zone", 32, P.text, 28, 28, 260, LV_TEXT_ALIGN_LEFT);
-    char tz[24];
-    tz_text(tz, sizeof tz, G.pf.tz_min);
-    stepper(z, 1192 - 28 - 400, 6, 400, tz, A_TZ, 30, 0);
-    lab(z, "Sets the clock and quiet hours", 26, P.dim, 250, 32, 480, LV_TEXT_ALIGN_LEFT);
+    char tz[48];
+    if (G.have_state && G.st.has_utc) { /* the server decides the zone: the clock, Ready at and quiet hours follow it */
+        snprintf(tz, sizeof tz, "%s", G.st.zone_name[0] ? G.st.zone_name : G.st.zone);
+        stepper(z, 1192 - 28 - 520, 6, 520, tz, A_SZONE, 1, 0);
+        lab(z, "Set on the server", 26, P.dim, 250, 32, 260, LV_TEXT_ALIGN_LEFT);
+    } else {
+        tz_text(tz, sizeof tz, G.pf.tz_min);
+        stepper(z, 1192 - 28 - 400, 6, 400, tz, A_TZ, 30, 0);
+        lab(z, "Sets the clock and quiet hours", 26, P.dim, 250, 32, 480, LV_TEXT_ALIGN_LEFT);
+    }
     lab(r, "Alerts = printer events. All taps = every button. Quiet hours = errors only.", 26, P.dim, PADX + 8, y + 108, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
@@ -3745,6 +3751,21 @@ static void act(int a, int v, int k) {
         if (G.pf.tz_min > 840) G.pf.tz_min = 840;
         if (G.cb.save_pref) G.cb.save_pref("tz", G.pf.tz_min, G.cb.user);
         break;
+    case A_SZONE: { /* step through the common zones; "" is automatic. The server stores it and every screen follows. */
+        static const char *const ZL[] = {"", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Anchorage",
+                                         "Pacific/Honolulu", "America/Toronto", "America/Sao_Paulo", "Europe/London", "Europe/Paris",
+                                         "Europe/Berlin", "Europe/Moscow", "Asia/Dubai", "Asia/Kolkata", "Asia/Shanghai", "Asia/Tokyo",
+                                         "Australia/Sydney", "Pacific/Auckland", "UTC"};
+        const int zn = (int)(sizeof ZL / sizeof ZL[0]);
+        int cur = 0;
+        for (int i = 1; i < zn; i++)
+            if (!strcmp(G.st.zone_name, ZL[i])) cur = i;
+        cur = ((cur + (v > 0 ? 1 : -1)) % zn + zn) % zn;
+        char zb[100];
+        paddy_body_zone(zb, sizeof zb, ZL[cur]);
+        if (G.cb.post) G.cb.post(PADDY_API_COSTS_SET, zb, G.cb.user);
+        break;
+    }
     case A_CLEAN: clean_start(); return;
     case A_PHOTO:
         if (v >= 0 && v < G.snap_n && G.cb.post) {

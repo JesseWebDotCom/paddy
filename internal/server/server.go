@@ -185,10 +185,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	defer func() { s.mu.Lock(); delete(s.subs, c); s.mu.Unlock() }()
 	send := func() {
 		sn := s.Store.Snapshot()
-		now := time.Now()
+		loc := s.location()
+		now := time.Now().In(loc)
 		zn, off := now.Zone()
 		sn.SoundTest = s.soundTestAt.Load()
-		sn.Now, sn.UTCOffset, sn.Zone = now.Unix(), &off, zn // the Tab5 has no zone of its own: it takes the server's clock and offset
+		sn.Now, sn.UTCOffset, sn.Zone, sn.ZoneName = now.Unix(), &off, zn, loc.String() // the Tab5 has no zone of its own: it takes the chosen zone's clock and offset
 		b, _ := json.Marshal(sn)
 		fmt.Fprintf(w, "data: %s\n\n", b)
 		fl.Flush()
@@ -524,6 +525,15 @@ func (s *Server) printers(w http.ResponseWriter, r *http.Request) {
 		"id": "main", "name": st.Name, "model": st.Model, "serialTail": tail, "ip": s.Info.PrinterIP,
 		"online": st.Online, "firmware": st.Firmware, "current": true,
 	}}})
+}
+
+// location is the time zone shown on every screen (see settings.Values.Zone). A server in a container is usually in UTC, so
+// the owner's choice, or the first browser's zone, comes before the machine's own.
+func (s *Server) location() *time.Location {
+	if s.jobs.Settings == nil {
+		return time.Local
+	}
+	return s.jobs.Settings.Get().Location()
 }
 
 // EnablePrintJobs turns on the library, queue, settings and timelapse.

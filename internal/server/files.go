@@ -648,7 +648,12 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 	if !body(w, r, &v) {
 		return
 	}
-	v.Sites = s.jobs.Settings.Get().Sites // the sites list has its own route; this one never changes it
+	old := s.jobs.Settings.Get()
+	v.Sites = old.Sites // the sites list has its own route; this one never changes it
+	// The first browser to sign in tells us its zone; after that only the owner's own choice (Zone) changes what is shown.
+	if old.ZoneHint != "" || old.Zone != "" {
+		v.ZoneHint = old.ZoneHint
+	}
 	if err := s.jobs.Settings.Set(v); err != nil {
 		http.Error(w, err.Error(), 400)
 		return
