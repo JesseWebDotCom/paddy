@@ -2,7 +2,7 @@
 // the way a slicer draws Metadata/plate_N.png. The demo (internal/demo) embeds the pictures and puts one in every demo
 // .gcode.3mf, so the library, the running print, the web app and the Tab5 simulator all show a real picture.
 //
-//	go run ./tools/mkdemoplates            writes internal/demo/plates/*.png and scenes.json
+//	go run ./tools/mkdemoplates            writes internal/demo/plates/*.png and scenes.json, and internal/demo/frames/*.jpg
 //	go run ./tools/mkdemoplates -out DIR   writes them somewhere else
 //	go run ./tools/mkdemoplates -thumbs DIR   turns the pictures in internal/demo/plates into what the Tab5 gets from
 //	                                       /api/library/thumb?fmt=jpg&w=256 (256 px wide, RGB565) for the host simulator
@@ -59,6 +59,7 @@ type sceneInfo struct {
 
 func main() {
 	out := flag.String("out", "internal/demo/plates", "folder for the pictures (with -thumbs: where to read them)")
+	frames := flag.String("frames", "internal/demo/frames", "folder for the demo camera's pictures (empty: do not draw them)")
 	thumbs := flag.String("thumbs", "", "write the Tab5 simulator's picture files to this folder instead of drawing")
 	flag.Parse()
 	if *thumbs != "" {
@@ -71,6 +72,12 @@ func main() {
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+	if *frames != "" {
+		if err := writeFrames(*frames); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	}
 	info := map[string]sceneInfo{}
 	for _, sc := range scenes {

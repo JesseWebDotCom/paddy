@@ -241,9 +241,12 @@ func Seed(st Stores) {
 	}
 	if st.Snap != nil {
 		clock := time.Now()
-		for i, s := range []struct{ label, job string }{{"done", "Benchy"}, {"failed", "Gear train"}, {"runout", "Phone stand"}} {
+		for i, s := range []struct {
+			label, job string
+			frame      int // how far the print got: the finished boat, half way, almost done
+		}{{"done", "Benchy", FrameCount - 1}, {"failed", "Gear train", 6}, {"runout", "Phone stand", 10}} {
 			st.Snap.Now = func() time.Time { return clock.Add(-time.Duration(5+i*20) * time.Hour) }
-			st.Snap.Save(s.label, s.job, Frame(i*7))
+			st.Snap.Save(s.label, s.job, Frame(s.frame))
 		}
 		st.Snap.Now = time.Now
 	}
@@ -251,7 +254,7 @@ func Seed(st Stores) {
 		for i, name := range []string{"Benchy", "Phone stand"} {
 			st.Timelapse.Now = func() time.Time { return time.Now().Add(-time.Duration(6+i*30) * time.Hour) }
 			st.Timelapse.Start(name)
-			for f := 0; f < 14; f++ {
+			for f := 0; f < FrameCount; f++ {
 				st.Timelapse.Frame(Frame(f))
 			}
 			st.Timelapse.Finish()

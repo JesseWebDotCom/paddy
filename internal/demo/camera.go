@@ -1,32 +1,32 @@
 package demo
 
 import (
-	"bytes"
-	"image"
-	"image/color"
-	"image/jpeg"
+	"embed"
+	"fmt"
 	"time"
 )
 
-// Frame makes picture number i of the moving test picture.
+//go:embed frames/*.jpg
+var frameFS embed.FS
+
+// FrameCount is how many different pictures the demo camera has: the harbor boat at fourteen stages of its print, drawn by
+// tools/mkdemoplates. Frame goes round them.
+const FrameCount = 14
+
+// Frame is picture number i of the demo camera (640 x 360 JPEG), counting from 0 and starting over after FrameCount: a print growing
+// layer by layer under the toolhead.
 func Frame(i int) []byte {
-	img := image.NewRGBA(image.Rect(0, 0, 640, 360))
-	for y := 0; y < 360; y++ {
-		for x := 0; x < 640; x++ {
-			v := uint8(20 + y/12)
-			if x > (i*12)%640 && x < (i*12)%640+60 && y > 150 {
-				v = 200
-			}
-			img.Set(x, y, color.RGBA{v, v, v + 10, 255})
-		}
+	if i < 0 {
+		i = -i
 	}
-	var b bytes.Buffer
-	jpeg.Encode(&b, img, &jpeg.Options{Quality: 60})
-	return b.Bytes()
+	b, err := frameFS.ReadFile(fmt.Sprintf("frames/f%02d.jpg", i%FrameCount))
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
-// Camera makes a simple moving test picture so the camera screen can be tried
-// without a printer.
+// Camera plays the demo pictures round and round so the camera screen can be tried without a printer.
 func Camera(stop <-chan struct{}, onFrame func([]byte)) error {
 	t := time.NewTicker(200 * time.Millisecond)
 	defer t.Stop()

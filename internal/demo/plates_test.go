@@ -2,6 +2,7 @@ package demo
 
 import (
 	"bytes"
+	"image/jpeg"
 	"image/png"
 	"testing"
 
@@ -52,5 +53,30 @@ func TestDemoPlatePicturesAreDrawn(t *testing.T) {
 				t.Errorf("%s object %d: box %v does not fit the picture", p.Scene, i, bx)
 			}
 		}
+	}
+}
+
+// The demo camera plays drawn pictures of a print growing, not a test pattern: every frame is a 640 x 360 JPEG and no two are alike.
+func TestDemoCameraFramesAreDrawn(t *testing.T) {
+	seen := map[string]int{}
+	for i := 0; i < FrameCount; i++ {
+		b := Frame(i)
+		img, err := jpeg.Decode(bytes.NewReader(b))
+		if err != nil {
+			t.Fatalf("frame %d: %v", i, err)
+		}
+		if sz := img.Bounds().Size(); sz.X != 640 || sz.Y != 360 {
+			t.Errorf("frame %d is %dx%d, want 640x360", i, sz.X, sz.Y)
+		}
+		if len(b) < 5000 || len(b) > 40000 {
+			t.Errorf("frame %d is %d bytes", i, len(b))
+		}
+		if j, dup := seen[string(b)]; dup {
+			t.Errorf("frame %d is the same picture as frame %d", i, j)
+		}
+		seen[string(b)] = i
+	}
+	if string(Frame(FrameCount)) != string(Frame(0)) {
+		t.Error("the frames do not go round")
 	}
 }

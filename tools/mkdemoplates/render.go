@@ -6,10 +6,13 @@ import (
 	"math"
 )
 
-const (
-	imgW, imgH = 512, 384
-	ss         = 4 // supersampling, each way
-)
+const ss = 4 // supersampling, each way
+
+// The picture size: 512 x 384 for a plate picture; the camera frames set 640 x 360 while they are drawn.
+var imgW, imgH = 512, 384
+
+// darkBack shades the inside of a model that was cut open (a print in progress) darker, like unfilled layers.
+var darkBack = false
 
 // Camera is an orthographic camera looking at the plate from the front-left and above.
 type Camera struct {
@@ -38,9 +41,9 @@ func (k *Camera) fit(pts []V3, fillW, fillH float64) {
 		x, y, _ := k.project(p)
 		x0, x1, y0, y1 = math.Min(x0, x), math.Max(x1, x), math.Min(y0, y), math.Max(y1, y)
 	}
-	k.scale = math.Min(fillW*imgW/(x1-x0), fillH*imgH/(y1-y0))
+	k.scale = math.Min(fillW*float64(imgW)/(x1-x0), fillH*float64(imgH)/(y1-y0))
 	mx, my := (x0+x1)/2*k.scale, (y0+y1)/2*k.scale
-	k.cx, k.cy = imgW/2-mx, imgH/2-my
+	k.cx, k.cy = float64(imgW)/2-mx, float64(imgH)/2-my
 }
 
 type rgb [3]float64
@@ -73,6 +76,9 @@ var (
 func shade(n V3, b rgb, cam Camera) rgb {
 	if n.Dot(cam.c) < 0 { // two-sided
 		n = n.Mul(-1)
+		if darkBack {
+			b = rgb{b[0] * 0.42, b[1] * 0.42, b[2] * 0.42}
+		}
 	}
 	d := 0.20 + 0.60*math.Max(0, n.Dot(keyL)) + 0.20*math.Max(0, n.Dot(fillL)) + 0.12*(n.Z*0.5+0.5)
 	h := keyL.Add(cam.c).Norm()
