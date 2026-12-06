@@ -409,3 +409,17 @@ Twelve poses of the mascot (`brand/poses`, see its README) show on the screens t
 - The pose pictures have a thin white edge (a sticker look) so the navy outline of the artwork stays visible on the dark theme.
 
 **Checked in the simulator:** `make -C tab5/sim BUILD=buildH poses buildH/sim` writes the same bytes the server sends (`go run ./tools/mkposebin`), and `cd tab5/sim && ./buildH/sim <fresh dir> poses` runs the pose checks: nothing is asked before the server answers, one request at a time, no pose on the printing or paused pages, a pose on each of the screens above, and for every pose that the part of the picture that is drawn stays inside the screen and covers no words, button or other picture (with the float's 10 px allowance), with no text cut off. `internal/server/mascot_test.go` checks the data format, the size budget and the route. **Not yet run on a Tab5:** the download, the PSRAM buffer, the alignment and the look on the real panel are untested; `pose.c` has been syntax checked against stand-in headers only.
+
+## Release image
+
+The browser installer on the docs site flashes `docs/firmware/paddy-tab5.bin`. That file is a merged image of the whole flash, built by `tab5/build.sh`, and it must be rebuilt from the commit you release. `tools/check_installer.py` refuses an image that is not fit to publish, and `scripts/release.sh` runs it first (strict, with `--source`), so a release stops until the image is right. `make test` runs the same check in advisory mode: it prints what is wrong and does not fail the other tests.
+
+What the check proves: `paddy-tab5.sha256` (and `size` and `sha256` in the manifest, if present) match the file; the manifest lists one part, `paddy-tab5.bin` at offset 0; the partition table inside the image has `otadata`, `ota_0` and `ota_1`, no `factory`, and equals `tab5/partitions.csv`; the app at `ota_0` has a version that is a git commit without `-dirty`; the manifest version equals the version inside the image; and no file under `tab5/main`, `tab5/components`, `tab5/bsp_override`, `tab5/partitions.csv`, `tab5/sdkconfig.defaults` or `tab5/CMakeLists.txt` has changed since that commit.
+
+**Open as of 2026-12-06 (for the firmware session):** the committed image is the old one. It reports version `47471ae-dirty`, its partition table is `nvs, phy_init, factory` (no update slots, so a person who installs from the docs site can never update over Wi-Fi), and the manifest says `0.3.1`, which matches nothing. The firmware cannot be built where this was written (no ESP-IDF), so the image was not rebuilt. Before any release:
+
+1. Commit all firmware changes (`build.sh` refuses to build from uncommitted firmware source).
+2. Run `IDF_PATH=$HOME/esp/esp-idf bash tab5/build.sh`. It builds with the config kept beside the build folder (not a leftover `tab5/sdkconfig`), takes the version from the git commit, writes `docs/firmware/paddy-tab5.bin`, `paddy-tab5.sha256` and `manifest.json`, and runs the check at the end.
+3. Commit those three files in a commit of their own, with no firmware source change after it.
+4. Run `python3 tools/check_installer.py --source`. It must print `installer image OK`.
+5. Flash the browser installer image once on a unit that has the old layout (the partition table changed, so this needs the full erase the installer offers) and check that it joins Wi-Fi and shows an update when the server publishes a newer build.

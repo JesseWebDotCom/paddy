@@ -2,7 +2,7 @@
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
-	go vet ./... && go test ./... && python3 tools/parity.py && python3 tools/genjobnames.py --check && node tools/names_check.js && $(MAKE) -C tab5/tests test && python3 scripts/docs-check.py && python3 scripts/docs-site/test_docs_site.py && python3 scripts/docs-site/test_docs_check.py
+	go vet ./... && go test ./... && python3 tools/parity.py && python3 tools/genjobnames.py --check && node tools/names_check.js && $(MAKE) -C tab5/tests test && python3 scripts/docs-check.py && python3 scripts/docs-site/test_docs_site.py && python3 scripts/docs-site/test_docs_check.py && python3 tools/test_check_installer.py && python3 tools/check_installer.py --advisory
 demo: build
 	./paddy --demo
 icons:

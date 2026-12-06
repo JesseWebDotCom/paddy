@@ -4,6 +4,9 @@
 # The version defaults to the nearest git tag, or the short commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Refuse to publish a Tab5 installer image that does not match its manifest, has no update slots, or is older than the firmware
+# source. This stops before anything is built. Fix it by rebuilding with tab5/build.sh (see TAB5.md, "Release image").
+python3 tools/check_installer.py --source || { echo "Release stopped: the Tab5 installer image in docs/firmware is not fit to publish." >&2; exit 1; }
 V="${1:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
 V="${V#v}"
 rm -rf dist && mkdir -p dist
