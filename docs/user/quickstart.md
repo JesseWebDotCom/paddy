@@ -4,7 +4,7 @@ order: 10
 ---
 # Quickstart
 
-Run Paddy with a pretend printer and look at every screen. It takes about 5 minutes and needs no printer.
+Paddy adds a touchscreen to your Bambu Lab printer: an [M5Stack Tab5](tab5-guide.md), an old [phone or tablet](clients.md), or any browser. To see what you would get, run it with a pretend printer and look at every screen. It takes about 5 minutes and needs no printer or touchscreen.
 
 ## What you need
 

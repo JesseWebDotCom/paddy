@@ -51,7 +51,9 @@ def parse():
     out["description"], out["notice"] = paras
     for m in re.finditer(r"^- \[([^\]]+)\]\(([^)]*)\)\s*$", out["sections"].pop("Links", ""), re.M):
         out["links"].append((m.group(1), m.group(2)))
-    for need in ("Why we made it", "What you can do"):
+    out["screens"] = [(m.group(1), m.group(2), m.group(3).strip()) for m in
+                      re.finditer(r"^- \[([^\]]+)\]\(([^)]*)\):?\s*(.*)$", out["sections"].get("Screens", ""), re.M)]
+    for need in ("Screens", "Server", "What you can do"):
         if need not in out["sections"]:
             raise PitchError("docs-site/pitch.md has no '## %s' section" % need)
     return out
@@ -80,23 +82,43 @@ def _wrap(tag, body):
     return "<!-- %s:start (%s) -->\n%s\n<!-- %s:end -->" % (tag, NOTE % ("pitch.md" if tag == "pitch" else "clients.md"), body.strip("\n"), tag)
 
 
+HERO_IMG = "docs/img/"
+
+
+def heroes_readme():
+    return ('<p align="center">\n'
+            '<img src="docs/img/hero-tab5.svg" width="520" alt="Paddy on an M5Stack Tab5: the front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">\n'
+            '<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-iphone-dark.svg"><img src="docs/img/hero-iphone-light.svg" width="230" alt="Paddy\'s web app on an iPhone: the front page during a print, with the progress ring, time left and a picture of the plate"></picture>\n'
+            '</p>')
+
+
+def heroes_docs():
+    return ('<div class="shots">\n<figure class="shot">\n'
+            '<img class="shot" src="../img/hero-tab5.svg" alt="Paddy on an M5Stack Tab5: the front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">\n'
+            '<figcaption>The Tab5 app, drawn by the Tab5 simulator.</figcaption>\n</figure>\n<figure class="shot">\n<picture>\n'
+            '<source media="(prefers-color-scheme: dark)" srcset="../img/hero-iphone-dark.svg">\n'
+            '<img class="shot phone" src="../img/hero-iphone-light.svg" alt="Paddy\'s web app on an iPhone: the front page during a print, with the progress ring, time left and a picture of the plate">\n'
+            '</picture>\n<figcaption>The web app on a phone.</figcaption>\n</figure>\n</div>')
+
+
 def sections_md(p, readme):
     s = p["sections"]
-    parts = []
-    for name in (("What you can do",) if readme else ("Why we made it", "What you can do")):
-        parts.append("## %s\n\n%s" % (name, _links(s[name], readme)))
-    return "\n\n".join(parts)
+    return "## What you can do\n\n%s" % _links(s["What you can do"], readme)
 
 
 def readme_pitch():
     p = parse()
     links = " · ".join(_md_to_html_inline(_links("[%s](%s)" % (label, target), True)) for label, target in p["links"])
+    screens = " · ".join(_md_to_html_inline(_links("[%s](%s)" % (label, target), True)) for label, target, _ in p["screens"])
     head = "\n\n".join([
         '<h1 align="center">%s</h1>' % html.escape(p["headline"]),
         '<h3 align="center">%s</h3>' % html.escape(p["tagline"]),
+        '<p align="center">%s</p>' % html.escape(p["description"]),
+        '<p align="center"><b>Pick your screen:</b> %s</p>' % screens,
+        heroes_readme(),
+        '<p align="center">%s</p>' % _md_to_html_inline(_links(p["sections"]["Server"], True)),
         '<p align="center">%s</p>' % links,
         '<p align="center">%s</p>' % html.escape(p["notice"]),
-        '<p align="center">%s</p>' % html.escape(p["description"]),
     ])
     return _wrap("pitch", head + "\n\n" + sections_md(p, True))
 
@@ -104,7 +126,10 @@ def readme_pitch():
 def docs_pitch():
     """For docs/user/index.md. The home page drops the title and the first paragraph (the hero shows them), then shows the sections."""
     p = parse()
-    return _wrap("pitch", "# %s\n\n%s\n\n%s" % (p["headline"], p["description"], sections_md(p, False)))
+    screens = "\n".join("- [%s](%s)%s" % (label, target, (": " + blurb) if blurb else "") for label, target, blurb in
+                         [(a, _links("[x](%s)" % t, False)[4:-1], b) for a, t, b in p["screens"]])
+    return _wrap("pitch", "# %s\n\n%s\n\n## Pick your screen\n\n%s\n\n%s\n\n%s\n\n%s" % (
+        p["headline"], p["description"], screens, heroes_docs(), _links(p["sections"]["Server"], False), sections_md(p, False)))
 
 
 def _clients_table():

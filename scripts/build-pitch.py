@@ -61,7 +61,7 @@ def readme_facts(text):
         m = re.search(pat, text)
         return html.unescape(m.group(1)).strip() if m else None
     return {"headline": one(r'<h1 align="center">(.*?)</h1>'), "tagline": one(r'<h3 align="center">(.*?)</h3>'),
-            "description": one(r'<p align="center">(Open source[^<]*)</p>')}
+            "description": one(r'<p align="center">(Use [^<]*)</p>')}
 
 
 def site_facts(page, want):

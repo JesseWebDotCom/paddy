@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 GO=0; [ "${1:-}" = "--go" ] && GO=1
 REPO="JesseWebDotCom/paddy"
 VERSION="${PADDY_VERSION:-0.1.0}"
-DESC="Open source touch screen and web app for Bambu Lab printers. Runs on your own network."
+DESC="Add a touchscreen to your Bambu Lab printer: an M5Stack Tab5, an old phone or tablet, or any browser."
 TOPICS="bambu-lab 3d-printing p1s esp32-p4 m5stack-tab5 mqtt self-hosted pwa lvgl proxmox"
 say() { printf '%s\n' "$*"; }
 run() { if [ "$GO" = 1 ]; then say "+ $*"; eval "$*"; else say "  [plan] $*"; fi; }

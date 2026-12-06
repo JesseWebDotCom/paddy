@@ -48,11 +48,11 @@ def main():
     cases = [
         ("repository agrees with the source", lambda c: None, False),
         ("README tagline edited by hand", lambda c: edit(c["readme"], tagline, "A screen for a printer."), True),
-        ("README description edited by hand", lambda c: edit(c["readme"], "Runs on your own network.", "Runs on your network, mostly."), True),
-        ("source description changed, README not rebuilt", lambda c: edit(c["pitch"], "Runs on your own network.", "Runs on your network, mostly."), True),
+        ("README description edited by hand", lambda c: edit(c["readme"], "a browser on any screen.", "a browser on most screens."), True),
+        ("source description changed, README not rebuilt", lambda c: edit(c["pitch"], "a browser on any screen.", "a browser on most screens."), True),
         ("home page hero hard-codes the tagline", lambda c: edit(c["hero"], "{{tagline}}", tagline), True),
         ("home page hero loses a placeholder", lambda c: edit(c["hero"], "{{description}}", ""), True),
-        ("docs home block edited by hand", lambda c: edit(c["index"], "## Why we made it", "## Why"), True),
+        ("docs home block edited by hand", lambda c: edit(c["index"], "## What you can do", "## What"), True),
         ("clients table edited in the docs home", lambda c: edit(c["index"], "| Untested | [Web app](", "| Tested | [Web app]("), True),
     ]
     results = [run_case(*c) for c in cases]
