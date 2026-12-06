@@ -7,6 +7,15 @@ Writes: web/icons/mascot.png and favicons, docs/img/mascot.png, brand/paddy-og-1
 arrays tab5/components/paddy_ui/paddy_mascot.c (LV_COLOR_FORMAT_RGB565A8, const in flash). The PWA icons come from
 `go run ./tools/mkicons`, which reads the same source. Needs Pillow (pip install pillow). The artwork is never redrawn,
 only cropped, scaled and placed.
+
+  python3 tools/mkmascot.py --poses
+
+Builds the pose pictures from brand/poses/<state>.png (see brand/poses/README.md):
+  web/img/poses/<state>.png, <state>@2x.png, <state>.webp, <state>@2x.webp   web app, 1x = 240 px and 2x = 480 px on the long side
+  internal/server/poses/<state>.png                                           embedded in the Go binary (go:embed), 384 px on the
+                                                                              long side, 256 colors with alpha, about 40 KB each
+The Tab5 gets its poses from the server, not from flash (the OTA slot is nearly full): GET /api/mascot/<state> turns the
+embedded PNG into raw LVGL RGB565A8 data (internal/server/mascot.go documents the format), so there is no Tab5 file here.
 """
 import argparse, hashlib, os
 from PIL import Image, ImageDraw, ImageFont
@@ -52,10 +61,51 @@ const lv_image_dsc_t {name} = {{
 """
 
 
+def fit(im, n):
+    """Scale so the long side is n pixels (never enlarges)."""
+    k = n / max(im.size)
+    if k >= 1:
+        return im.copy()
+    return im.convert('RGBa').resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS).convert('RGBA')
+
+
+def palette_png(im, path):
+    """A 256 color PNG with per-color alpha: a third of the size of the RGBA file, no visible change at these sizes."""
+    q = im.quantize(colors=256, method=Image.FASTOCTREE, dither=Image.NONE)
+    q.save(path, optimize=True)
+
+
+def build_poses():
+    src_dir = os.path.join(ROOT, 'brand/poses')
+    names = sorted(f[:-4] for f in os.listdir(src_dir) if f.endswith('.png'))
+    web = os.path.join(ROOT, 'web/img/poses')
+    srv = os.path.join(ROOT, 'internal/server/poses')
+    for d in (web, srv):
+        os.makedirs(d, exist_ok=True)
+        for f in os.listdir(d):  # a pose that was removed from brand/poses goes away here too
+            if f[:f.index('.')].split('@')[0] not in names:
+                os.remove(os.path.join(d, f))
+    for n in names:
+        im = Image.open(os.path.join(src_dir, n + '.png')).convert('RGBA')
+        im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 8 else 0).getbbox())
+        for suffix, px in (('', 240), ('@2x', 480)):
+            r = fit(im, px)
+            palette_png(r, os.path.join(web, f'{n}{suffix}.png'))
+            r.save(os.path.join(web, f'{n}{suffix}.webp'), 'WEBP', quality=88, method=6)
+        palette_png(fit(im, 384), os.path.join(srv, n + '.png'))
+    total = sum(os.path.getsize(os.path.join(srv, f)) for f in os.listdir(srv))
+    print(f'{len(names)} poses: web/img/poses, internal/server/poses ({total // 1024} KB embedded)')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', default=os.path.join(ROOT, 'brand/Paddy-Touchscreen-Mascot-1024.png'))
-    src = ap.parse_args().src
+    ap.add_argument('--poses', action='store_true', help='build only the pose pictures')
+    args = ap.parse_args()
+    if args.poses:
+        build_poses()
+        return
+    src = args.src
     raw = open(src, 'rb').read()
     sha = hashlib.sha256(raw).hexdigest()
     im = Image.open(src).convert('RGBA')
@@ -92,6 +142,7 @@ def main():
 
 {c_array('paddy_mascot_big', big)}
 {c_array('paddy_mascot_small', sm)}""")
+    build_poses()
     print('mascot assets written from', src, sha[:12])
 
 
