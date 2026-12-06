@@ -134,6 +134,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/api/events", guard(http.HandlerFunc(s.events)))
 	mux.Handle("/api/cmd", guard(http.HandlerFunc(s.cmd)))
 	mux.Handle("/api/camera", guard(http.HandlerFunc(s.camera)))
+	mux.Handle("/api/mascot/", guard(http.HandlerFunc(s.mascot))) // the Tab5's pose pictures (mascot.go)
 	if s.Auth != nil {
 		mux.HandleFunc("/api/login", s.Auth.Login)
 		mux.HandleFunc("/api/session", s.Auth.Session)

@@ -289,6 +289,15 @@
       "note": "The server converts the PNG to a small JPEG (fmt=jpg) that the Tab5 decodes in hardware. Used on the print card, the library and the file page; the filament-color dots stay as the fallback."
     },
     {
+      "id": "mascot-poses",
+      "title": "Mascot poses for empty, offline, update and other states",
+      "routes": [
+        "/api/mascot"
+      ],
+      "tab5": "built",
+      "note": "The Tab5 firmware holds no pose pictures (its update slot is nearly full). It asks GET /api/mascot/<state> when a screen needs one, as raw RGB565A8 data from the PNGs built into the server, keeps it in memory, and shows the small mascot from its own flash until the pose arrives or when the server has none. The web app serves the same poses as files under /img/poses."
+    },
+    {
       "id": "tab5-update",
       "title": "Tab5 software update over the home network",
       "routes": [
