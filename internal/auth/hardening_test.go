@@ -6,7 +6,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -120,5 +122,20 @@ func TestOpenModeRefusesForeignHostNames(t *testing.T) {
 	m.ServeHTTP(w, r)
 	if w.Code != 401 {
 		t.Errorf("signed-in mode answered a foreign host name with %d, wanted the normal 401", w.Code)
+	}
+}
+
+// A view-only screen may do exactly these writes (each one is about the screen itself or the alerts it asked for). Adding a route
+// to the list is a decision about what a guest may do, so it has to show up in this test.
+func TestViewOnlyMayWriteOnlyTheseRoutes(t *testing.T) {
+	want := []string{"/api/alerts/dismiss", "/api/logout", "/api/people/create", "/api/people/subscribe", "/api/people/test",
+		"/api/tab5/boot", "/api/tab5/screen"}
+	var got []string
+	for k := range viewMay {
+		got = append(got, k)
+	}
+	sort.Strings(got)
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("viewMay is now %v, want %v", got, want)
 	}
 }
