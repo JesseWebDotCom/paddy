@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Tab5 firmware and writes the browser installer files into docs/firmware.
-#   IDF_PATH=~/esp/esp-idf-6.1.1 bash tab5/build.sh
-# Needs ESP-IDF 6.1 (tested with v6.1.1) installed with `install.sh esp32p4`, and network access the first
+#   IDF_PATH=~/esp/esp-idf bash tab5/build.sh
+# Needs ESP-IDF 5.5.4 (the version the published image is built with) installed with `install.sh esp32p4`, and network access the first
 # time (the component manager fetches LVGL, the Tab5 board package, ESP-Hosted and mDNS).
 # Set PADDY_BUILD_DIR to keep the build output outside the repository.
 set -euo pipefail
@@ -21,7 +21,7 @@ fi
 export PADDY_FW_VERSION=$version
 
 if [ -z "${IDF_PATH:-}" ]; then
-  echo "Set IDF_PATH to your ESP-IDF 6.1 folder, for example: IDF_PATH=\$HOME/esp/esp-idf-6.1.1 bash tab5/build.sh" >&2
+  echo "Set IDF_PATH to your ESP-IDF 5.5.4 folder, for example: IDF_PATH=\$HOME/esp/esp-idf bash tab5/build.sh" >&2
   exit 1
 fi
 # shellcheck disable=SC1091

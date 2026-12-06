@@ -10,7 +10,7 @@ How Paddy is put together, how to run its tests, and how a change gets from your
 
 - Go 1.26 or newer, Python 3 and Node 20 for `make test`.
 - A C compiler for the Tab5 logic tests and the simulator.
-- ESP-IDF 6.1 only if you build the Tab5 firmware.
+- ESP-IDF 5.5.4 only if you build the Tab5 firmware.
 
 ## Architecture
 
@@ -49,7 +49,7 @@ Data flows one way for state and the other for commands:
 
 The web app is plain JavaScript in `web/`. The server embeds it in the program, so there is nothing to install on a screen. Start the server with `--web-dir web` to serve it from your folder so edits show on reload. The beginner lessons shown by the **?** buttons live in `help/lessons.json` and are read by both the web app and the Tab5.
 
-The Tab5 app is in `tab5/`: ESP-IDF 6.1.1, LVGL 9.6 and Espressif's board package. `paddy_core` is plain C with no hardware in it (event parsing, state mapping, the offline-screen choice, pairing, tones). `paddy_ui` draws every screen. `tab5/main` holds Wi-Fi, sign-in, the event stream, the camera and flash settings. See [tab5/README.md](https://github.com/JesseWebDotCom/paddy/blob/main/tab5/README.md) and `TAB5.md`.
+The Tab5 app is in `tab5/`: ESP-IDF 5.5.4, LVGL 9.6 and Espressif's board package. `paddy_core` is plain C with no hardware in it (event parsing, state mapping, the offline-screen choice, pairing, tones). `paddy_ui` draws every screen. `tab5/main` holds Wi-Fi, sign-in, the event stream, the camera and flash settings. See [tab5/README.md](https://github.com/JesseWebDotCom/paddy/blob/main/tab5/README.md) and `TAB5.md`.
 
 ## Run the tests {#test}
 

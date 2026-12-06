@@ -44,12 +44,12 @@ The script downloads the newest `paddy-tab5.bin` from the GitHub release, checks
 
 ### Build it yourself
 
-You need ESP-IDF 6.1 (tested with v6.1.1) installed for the ESP32-P4, and an internet connection for the first build.
+You need ESP-IDF 5.5.4 (the version the published image is built with) installed for the ESP32-P4, and an internet connection for the first build.
 
 ```
 git clone https://github.com/JesseWebDotCom/paddy
 cd paddy
-IDF_PATH=$HOME/esp/esp-idf-6.1.1 bash tab5/build.sh
+IDF_PATH=$HOME/esp/esp-idf bash tab5/build.sh
 ```
 
 This writes `docs/firmware/paddy-tab5.bin` and the installer's manifest. Then flash it with either method above.

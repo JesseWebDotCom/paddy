@@ -10,10 +10,10 @@ Pick one. The Tab5 needs to be in download mode (hold the power button until the
 
 1. **Browser installer.** Open the Tab5 installer page of the docs site in Chrome or Edge and press **Install**. The page and its files are in [docs/user/tab5-install.md](../docs/user/tab5-install.md) and [docs/firmware](../docs/firmware).
 2. **Command line.** `bash tools/flash-tab5.sh` downloads the newest `paddy-tab5.bin` from the release, checks its checksum and writes it to a connected Tab5. It needs `esptool` (`pip install esptool`).
-3. **Build from source.** With ESP-IDF 6.1 installed for the ESP32-P4 (tested with v6.1.1):
+3. **Build from source.** With ESP-IDF 5.5.4 installed for the ESP32-P4:
 
    ```
-   IDF_PATH=$HOME/esp/esp-idf-6.1.1 bash tab5/build.sh
+   IDF_PATH=$HOME/esp/esp-idf bash tab5/build.sh
    ```
 
    This writes `docs/firmware/paddy-tab5.bin` and the installer manifest. Flash it with either method above.

@@ -60,7 +60,7 @@ PSRAM), a 5 inch 1280x720 IPS panel on MIPI-DSI (ILI9881C with GT911 touch, or S
 built-in touch on later units; the Espressif board package detects which), Wi-Fi 6 through an ESP32-C6
 on SDIO, a hardware JPEG decoder (ESP-IDF `esp_driver_jpeg`), and an ES8388 codec with a speaker.
 
-Stack: ESP-IDF 6.1.1 with Espressif's `espressif/m5stack_tab5` board package, LVGL 9.6, ESP-Hosted and
+Stack: ESP-IDF 5.5.4 with Espressif's `espressif/m5stack_tab5` board package, LVGL 9.6, ESP-Hosted and
 `esp_wifi_remote` for Wi-Fi, and the `mdns` component. ESP-IDF was chosen over pioarduino because the
 board package, the hardware JPEG decoder and ESP-Hosted are first-class there, and the toolchain built
 for the P4 here without problems, so there was no reason to fall back.
