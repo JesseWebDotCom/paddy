@@ -2,8 +2,10 @@ package server
 
 import (
 	"bytes"
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -75,5 +77,29 @@ func TestTab5NavTestHook(t *testing.T) {
 	}
 	if w := do("GET", "/api/tab5/want", ""); w.Body.String() != "1|2|home" {
 		t.Fatalf("seq must advance: %q", w.Body.String())
+	}
+}
+
+func TestTab5InstallHookRefusesWrongVersionAndBusyPrinter(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "firmware")
+	st := bambu.NewStore("P1S")
+	s := &Server{FirmwareDir: dir, Store: st}
+	mux := http.NewServeMux()
+	s.tab5Routes(mux, func(h http.Handler) http.Handler { return h })
+	publish(t, dir, []byte("image"), "abc1234")
+	post := func(body string) int {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("POST", "/api/tab5/nav", strings.NewReader(body)))
+		return w.Code
+	}
+	if c := post(`{"screen":"install","version":"zzz"}`); c != 409 {
+		t.Fatalf("wrong version: %d", c)
+	}
+	if c := post(`{"screen":"install","version":"abc1234"}`); c != 409 {
+		t.Fatalf("offline printer must refuse: %d", c)
+	}
+	st.SetOnline(true)
+	if c := post(`{"screen":"install","version":"abc1234"}`); c != 204 {
+		t.Fatalf("idle printer, right version: %d", c)
 	}
 }

@@ -112,7 +112,16 @@ static esp_http_client_handle_t open_client(const char *path, int timeout_ms, bo
     return c;
 }
 
+extern void ota_install(void);
+extern bool ota_check(void);
 extern void paddy_ui_goto_live(const char *name); /* the browser view's own jump: show a screen and load what it shows */
+
+/* The same Check then Install a tap on the Settings button runs (ota.c). */
+static void install_task(void *arg) {
+    (void)arg;
+    if (ota_check()) ota_install();
+    vTaskDelete(NULL);
+}
 
 /* The answer is "0", "1", or "1|<seq>|<screen>" when a signed-in test asked for a screen (POST /api/tab5/nav): show it once per seq. */
 static bool wanted(void) {
@@ -133,10 +142,15 @@ static bool wanted(void) {
         char name[24] = "";
         if (yes && sscanf(b, "1|%d|%23s", &seq, name) == 2 && seq != last_seq) {
             last_seq = seq;
-            bsp_display_lock(0);
-            paddy_ui_goto_live(name);
-            bsp_display_unlock();
-            ESP_LOGI(TAG, "test hook: show \"%s\"", name);
+            if (!strcmp(name, "install")) {
+                ESP_LOGW(TAG, "test hook: install the published update (the server checked the printer is idle)");
+                xTaskCreate(install_task, "ota_cmd", 6144, NULL, 3, NULL);
+            } else {
+                bsp_display_lock(0);
+                paddy_ui_goto_live(name);
+                bsp_display_unlock();
+                ESP_LOGI(TAG, "test hook: show \"%s\"", name);
+            }
         }
     }
     esp_http_client_cleanup(c);

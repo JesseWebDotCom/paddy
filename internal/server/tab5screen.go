@@ -76,11 +76,25 @@ func (s *Server) tab5Nav(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var q struct {
-		Screen string `json:"screen"`
+		Screen  string `json:"screen"`
+		Version string `json:"version"`
 	}
-	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&q) != nil || !navScreens[q.Screen] {
-		http.Error(w, "Name one of the Tab5's screens, for example {\"screen\":\"find\"}.", http.StatusBadRequest)
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&q) != nil || (!navScreens[q.Screen] && q.Screen != "install") {
+		http.Error(w, "Name one of the Tab5's screens, for example {\"screen\":\"find\"}, or {\"screen\":\"install\",\"version\":\"abc1234\"}.", http.StatusBadRequest)
 		return
+	}
+	if q.Screen == "install" {
+		// Test hook: the same install a tap on Install starts, only for the version published right now and only while the
+		// printer is idle (nothing printing, so the Tab5 is not needed for a print). The Tab5's own 30 s confirm and rollback stay.
+		fi, ok := s.readFirmware()
+		if !ok || q.Version == "" || q.Version != fi.Version {
+			http.Error(w, "Name the published version to install.", http.StatusConflict)
+			return
+		}
+		if st := s.Store.Snapshot(); !st.Online || (st.Phase != "idle" && st.Phase != "done" && st.Phase != "failed") {
+			http.Error(w, "The printer is busy or offline. Install when it is idle.", http.StatusConflict)
+			return
+		}
 	}
 	t := &s.tab5
 	t.mu.Lock()
