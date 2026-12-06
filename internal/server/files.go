@@ -49,10 +49,23 @@ type printJobs struct {
 	tlStMu   sync.Mutex
 	tlStatus tlStatus
 
+	// The printer's goroutine (PrintEvent, PrintTick) and the HTTP handlers both use these four, so they share one lock.
+	mu            sync.Mutex
 	awaitingClear bool
 	lastLayer     int
 	lastFrameAt   time.Time
 	holdingCam    bool
+}
+
+func (j *printJobs) setAwaitingClear(v bool) { j.mu.Lock(); j.awaitingClear = v; j.mu.Unlock() }
+func (j *printJobs) isAwaitingClear() bool   { j.mu.Lock(); defer j.mu.Unlock(); return j.awaitingClear }
+
+// setHolding records whether the timelapse holds the camera and returns what it was before.
+func (j *printJobs) setHolding(v bool) (was bool) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	was, j.holdingCam = j.holdingCam, v
+	return was
 }
 
 func (s *Server) jobRoutes(mux *http.ServeMux, guard func(http.Handler) http.Handler) {
@@ -74,7 +87,7 @@ func (s *Server) jobRoutes(mux *http.ServeMux, guard func(http.Handler) http.Han
 	mux.Handle("/api/queue/remove", h(s.queueRemove))
 	mux.Handle("/api/queue/schedule", h(s.queueSchedule))
 	mux.Handle("/api/queue/start", h(s.queueStart))
-	mux.Handle("/api/queue/dismiss", h(func(w http.ResponseWriter, r *http.Request) { s.jobs.awaitingClear = false; w.WriteHeader(204) }))
+	mux.Handle("/api/queue/dismiss", h(func(w http.ResponseWriter, r *http.Request) { s.jobs.setAwaitingClear(false); w.WriteHeader(204) }))
 	mux.Handle("/api/settings", h(s.settingsHandler))
 	mux.Handle("/api/timelapse", h(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.jobs.Timelapse.List()) }))
 	s.tlVideoRoutes(mux, h)
@@ -364,7 +377,7 @@ func (s *Server) start(q startReq) (int, error) {
 	if err := s.Printer.Send(printjob.ProjectFile(req, md5)); err != nil {
 		return 503, errors.New("The printer is not connected. Check that it is on and on your network.")
 	}
-	s.jobs.awaitingClear = false
+	s.jobs.setAwaitingClear(false)
 	if q.QueueID != "" {
 		s.jobs.Queue.Remove(q.QueueID)
 	}
@@ -399,7 +412,7 @@ func (s *Server) queueList(w http.ResponseWriter, r *http.Request) {
 	items := s.jobs.Queue.List()
 	st := s.Store.Snapshot()
 	free := st.Online && (st.Phase == "idle" || st.Phase == "done" || st.Phase == "failed")
-	writeJSON(w, queueView{items, s.jobs.awaitingClear && free && len(items) > 0, free})
+	writeJSON(w, queueView{items, s.jobs.isAwaitingClear() && free && len(items) > 0, free})
 }
 
 func (s *Server) queueAdd(w http.ResponseWriter, r *http.Request) {
@@ -675,25 +688,25 @@ func (s *Server) PrintEvent(e events.Event, st bambu.State) {
 	}
 	switch e.Type {
 	case events.Started:
-		s.jobs.awaitingClear = false
+		s.jobs.setAwaitingClear(false)
 		if s.jobs.Settings != nil && s.jobs.Settings.Get().Timelapse && s.jobs.Timelapse != nil && s.acquireCam() {
 			s.jobs.Timelapse.Start(e.Job)
-			s.jobs.holdingCam = true
-			s.jobs.lastLayer = 0
+			s.jobs.mu.Lock()
+			s.jobs.holdingCam, s.jobs.lastLayer = true, 0
+			s.jobs.mu.Unlock()
 		}
 	case events.Done, events.Failed, events.Stopped:
 		s.endTimelapse()
 		go s.syncAfterPrint()
 		if s.jobs.Queue != nil && len(s.jobs.Queue.List()) > 0 {
-			s.jobs.awaitingClear = true
+			s.jobs.setAwaitingClear(true)
 		}
 	}
 }
 
 func (s *Server) endTimelapse() {
-	if s.jobs.holdingCam {
+	if s.jobs.setHolding(false) {
 		s.jobs.Timelapse.Finish()
-		s.jobs.holdingCam = false
 		s.releaseCam()
 	}
 }
@@ -701,13 +714,17 @@ func (s *Server) endTimelapse() {
 // PrintTick is called whenever the printer's state changes; it takes a
 // timelapse picture at each new layer (at most one every 4 seconds).
 func (s *Server) PrintTick(st bambu.State) {
-	if !s.jobs.holdingCam || st.Layer <= s.jobs.lastLayer || time.Since(s.jobs.lastFrameAt) < 4*time.Second {
+	s.jobs.mu.Lock()
+	due := s.jobs.holdingCam && st.Layer > s.jobs.lastLayer && time.Since(s.jobs.lastFrameAt) >= 4*time.Second
+	s.jobs.mu.Unlock()
+	if !due {
 		return
 	}
 	if f := s.latestFrame(); len(f) > 0 {
 		s.jobs.Timelapse.Frame(f)
-		s.jobs.lastLayer = st.Layer
-		s.jobs.lastFrameAt = time.Now()
+		s.jobs.mu.Lock()
+		s.jobs.lastLayer, s.jobs.lastFrameAt = st.Layer, time.Now()
+		s.jobs.mu.Unlock()
 	}
 }
 
