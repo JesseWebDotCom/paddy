@@ -650,6 +650,26 @@ static void chip_model(paddy_chip_t *c) {
     paddy_chip(&G.st, paddy_plate_grams(&FT.lib, G.st.job, G.st.plate, type), c);
 }
 
+static bool fil_alarm(void) {
+    paddy_chip_t c;
+    chip_model(&c);
+    return c.shown && (c.low || c.short_);
+}
+
+static bool skip_offered(void) {
+    if (!FT.obj.loaded || !FT.obj.found) return false;
+    int live = 0;
+    for (int i = 0; i < FT.obj.count; i++) live += !FT.obj.objs[i].skipped;
+    return live >= 2;
+}
+
+/* The external spool is a card only when the printer says something is loaded there or it is the one in use. */
+static bool ext_shown(void) {
+    if (!G.st.has_ext) return false;
+    bool empty = !G.st.ext.type[0] || !strcmp(G.st.ext.type, "Empty");
+    return !empty || G.st.ext.active;
+}
+
 static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw) {
     paddy_chip_t c;
     chip_model(&c);

@@ -406,11 +406,11 @@
    {"title": "Light and settings", "text": "The bulb is lit when the chamber light is on. Tap it to switch. The gear opens Settings.", "scene": "settingsS"}
   ]},
   {"id": "s-printing", "title": "While it prints", "blurb": "Ring, time, layers, heat", "cards": [
-   {"title": "The ring", "text": "The ring shows how much is done. The picture is the plate. Under the name: plate, filament, printer.", "scene": "ring"},
+   {"title": "The ring", "text": "The ring shows how much is done. The picture is the plate. The name opens the details.", "scene": "ring"},
    {"title": "Time left", "text": "Time left is a guess that gets better as the print goes. Layers count up as the print grows.", "scene": "clock"},
    {"title": "Nozzle and bed", "text": "Green dot: at target. Red glow: heating. Orange up arrow: heating. Blue down arrow: cooling.", "scene": "temps"},
-   {"title": "The filament chip", "text": "The chip shows the spool in use: color, type, percent left. Red is low, amber may run out. Tap it for Filaments.", "scene": "inuse"},
-   {"title": "Pause and Stop", "text": "Pause holds the print so it can restart. Stop ends it for good.", "scene": "buttons"},
+   {"title": "The filament warning", "text": "A chip shows only when the spool is low (red) or may run out (amber). Tap it for Filaments.", "scene": "inuse"},
+   {"title": "Pause, Stop, Skip", "text": "Pause holds the print. Stop ends it. Skip shows only when the file has objects you can leave out.", "scene": "buttons"},
    {"title": "The camera picture", "text": "Tap the small picture to watch the print big.", "scene": "camera"}
   ]},
   {"id": "s-paused", "title": "Paused", "blurb": "The printer is waiting", "cards": [
@@ -458,9 +458,9 @@
   ]},
   {"id": "s-filaments", "title": "Filaments", "blurb": "How to read your spools", "cards": [
    {"title": "Your spools", "text": "Each card is a spool in a slot. It shows the color, the type and how much is left.", "scene": "filS"},
-   {"title": "What % left means", "text": "The bar shows how much filament is left, in percent. Full is 100. Unknown means the printer cannot tell.", "scene": "pct"},
+   {"title": "What % left means", "text": "The bar shows how much filament is left, in percent. Full is 100. No amount means the spool has no tag.", "scene": "pct"},
    {"title": "Low or empty", "text": "Low is under about 15 percent. Change the spool soon. Empty is none: the print pauses.", "scene": "emptyvs"},
-   {"title": "Humidity and external", "text": "Humidity 1 to 5 shows how dry the AMS is; 5 is driest. External is the spool outside the AMS.", "scene": "color"},
+   {"title": "Humid and external", "text": "A Humid chip means the AMS is damp: dry the spools. The external spool shows only when one is loaded.", "scene": "color"},
    {"title": "In use", "text": "The In use badge marks the spool the printer is using now.", "scene": "inuse"},
    {"title": "Changing a spool", "text": "Wait until nothing is printing. Pick the slot, unload, then load the new spool.", "scene": "unload"}
   ]},

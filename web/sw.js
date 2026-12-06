@@ -1,6 +1,6 @@
 // Keeps the app shell available when the server is briefly unreachable.
 // Live data (/api) is never cached.
-const V = 'paddy-v7';
+const V = 'paddy-v8';
 const SHELL = ['/', '/app.css', '/app.js', '/qr.js', '/push.js', '/tones.js', '/lessons.js', '/help.js', '/guide.js', '/find.js', '/saver.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/mascot.png'];
 // Phone alerts: the server sends {title, body}; the page never has to be open.
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

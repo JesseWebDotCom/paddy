@@ -1219,11 +1219,11 @@ static const help_card_t HL_s_ready[] = {
     {"Light and settings", "The bulb is lit when the chamber light is on. Tap it to switch. The gear opens Settings.", 52},
 };
 static const help_card_t HL_s_printing[] = {
-    {"The ring", "The ring shows how much is done. The picture is the plate. Under the name: plate, filament, printer.", 61},
+    {"The ring", "The ring shows how much is done. The picture is the plate. The name opens the details.", 61},
     {"Time left", "Time left is a guess that gets better as the print goes. Layers count up as the print grows.", 13},
     {"Nozzle and bed", "Green dot: at target. Red glow: heating. Orange up arrow: heating. Blue down arrow: cooling.", 65},
-    {"The filament chip", "The chip shows the spool in use: color, type, percent left. Red is low, amber may run out. Tap it for Filaments.", 93},
-    {"Pause and Stop", "Pause holds the print so it can restart. Stop ends it for good.", 17},
+    {"The filament warning", "A chip shows only when the spool is low (red) or may run out (amber). Tap it for Filaments.", 93},
+    {"Pause, Stop, Skip", "Pause holds the print. Stop ends it. Skip shows only when the file has objects you can leave out.", 17},
     {"The camera picture", "Tap the small picture to watch the print big.", 18},
 };
 static const help_card_t HL_s_paused[] = {
@@ -1271,9 +1271,9 @@ static const help_card_t HL_s_move[] = {
 };
 static const help_card_t HL_s_filaments[] = {
     {"Your spools", "Each card is a spool in a slot. It shows the color, the type and how much is left.", 51},
-    {"What % left means", "The bar shows how much filament is left, in percent. Full is 100. Unknown means the printer cannot tell.", 62},
+    {"What % left means", "The bar shows how much filament is left, in percent. Full is 100. No amount means the spool has no tag.", 62},
     {"Low or empty", "Low is under about 15 percent. Change the spool soon. Empty is none: the print pauses.", 64},
-    {"Humidity and external", "Humidity 1 to 5 shows how dry the AMS is; 5 is driest. External is the spool outside the AMS.", 34},
+    {"Humid and external", "A Humid chip means the AMS is damp: dry the spools. The external spool shows only when one is loaded.", 34},
     {"In use", "The In use badge marks the spool the printer is using now.", 93},
     {"Changing a spool", "Wait until nothing is printing. Pick the slot, unload, then load the new spool.", 31},
 };

@@ -82,6 +82,7 @@ static lv_obj_t *find_plain_label(lv_obj_t *o, const char *text) {
     }
     return NULL;
 }
+
 static void on_http(int what, int status, const char *body) { paddy_ui_on_http(what, status, body, strlen(body)); }
 static void spin(int n);
 static void tap_down(int x, int y);
@@ -162,6 +163,35 @@ static void advance(int ms) {
 static char last_cmd[512];
 static int sim_fail, sim_pass;
 #define EXPECT(c) do { if (c) sim_pass++; else { sim_fail++; printf("  FAIL line %d: %s\n", __LINE__, #c); } } while (0)
+
+/* Layout rule: how many labels and pressable things are on screen, and whether any label cuts its words with "..." */
+static void layout_walk(lv_obj_t *o, int *labels, int *press, int *cut) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE)) (*press)++;
+        if (lv_obj_check_type(c, &lv_label_class)) {
+            const char *t = lv_label_get_text(c);
+            if (t && t[0]) {
+                (*labels)++;
+                if (lv_obj_get_style_text_font(c, 0) && lv_label_get_long_mode(c) == LV_LABEL_LONG_MODE_DOTS) {
+                    lv_point_t sz;
+                    lv_text_get_size(&sz, t, lv_obj_get_style_text_font(c, 0), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                    if (sz.x > lv_obj_get_width(c) + 1) { (*cut)++; printf("   cut off: \"%s\" (%d px in %d)\n", t, (int)sz.x, (int)lv_obj_get_width(c)); }
+                }
+            }
+        }
+        layout_walk(c, labels, press, cut);
+    }
+}
+static void layout_rule(const char *what, int max_press, int max_labels) {
+    int labels = 0, press = 0, cut = 0;
+    layout_walk(lv_screen_active(), &labels, &press, &cut);
+    printf("  layout %s: %d labels, %d pressable things, %d cut off\n", what, labels, press, cut);
+    EXPECT(cut == 0);
+    EXPECT(press <= max_press);
+    EXPECT(labels <= max_labels);
+}
 static void cmd(const char *b, void *u) { (void)u; snprintf(last_cmd, sizeof last_cmd, "%s", b); printf("  cmd -> %s\n", b); }
 static void login(const char *pin, void *u) { (void)u; printf("  login with %zu digits\n", strlen(pin)); }
 static void camera(bool on, void *u) { (void)u; printf("  camera stream %s\n", on ? "on" : "off"); }
@@ -935,7 +965,8 @@ int main(int argc, char **argv) {
         with(edit(PRINTING, "\"nozzle\":{\"now\":214.6,\"target\":215}", "\"nozzle\":{\"now\":120,\"target\":215}"), "controls", "chip-controls-heating");
         printf("  --- the filament chip: ok, short, low, spool holder, heating, paused\n");
         with(p1s, "home", "chip-printing-ok");
-        EXPECT(find_plain_label(lv_screen_active(), "Slot 1") != NULL);
+        EXPECT(find_plain_label(lv_screen_active(), "Slot 1") == NULL); /* a calm front page: no filament chip while all is well */
+        layout_rule("front page, printing", 10, 16);
         static const char *LIB =
             "[{\"name\":\"Big vase.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":30000,\"grams\":900,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"usedG\":900}],\"hasGcode\":true}]}]";
         paddy_ui_goto("library");
@@ -945,9 +976,13 @@ int main(int argc, char **argv) {
         with(edit(edit(p1s, "\"remain\":80,\"active\":true", "\"remain\":8,\"active\":true"), "\"phase\":\"printing\"", "\"phase\":\"printing\""), "home", "chip-low-alert");
         with(edit(p1s, "\"remain\":80,\"active\":true", "\"remain\":-1,\"active\":true"), "home", "chip-printing-unknown");
         with(edit(p1s, "\"active\":true", "\"active\":false"), "home", "chip-printing-holder");
-        EXPECT(find_plain_label(lv_screen_active(), "Spool holder") != NULL);
+        EXPECT(find_plain_label(lv_screen_active(), "Spool holder") == NULL && find_plain_label(lv_screen_active(), "unknown") == NULL);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "home", "chip-heating");
+        layout_rule("front page, heating", 10, 18);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "home", "chip-paused");
+        layout_rule("front page, paused", 10, 17);
+        with(p1s, "filaments", "filaments-calm");
+        layout_rule("filaments", 12, 24);
         with(edit(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\",\"error\":\"Filament ran out.\""), "\"remain\":80,\"active\":true", "\"remain\":0,\"active\":true"), "home", "chip-runout");
         with(x1, "home", "chip-end");
     }
