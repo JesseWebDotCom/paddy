@@ -2009,7 +2009,7 @@ static void build_auto(lv_obj_t *r) {
     else if (G.pres_state == PADDY_PSTATE_UNAVAILABLE) { snprintf(st, sizeof st, "No usable front camera. Auto uses the clock: dark in the hours above."); sc = P.warn; }
     else if (G.pres_state == PADDY_PSTATE_RESTART) { snprintf(st, sizeof st, "Restart the Tab5 to start the camera. Auto uses the clock until then."); sc = P.warn; }
     else if (paddy_ui_ambient_live()) { snprintf(st, sizeof st, "Using the camera. The room reads as %s now.", EFF_THEME() ? "light" : "dark"); sc = P.text; }
-    else snprintf(st, sizeof st, "Waiting for the first brightness readings, about a minute. Auto uses the clock until then.");
+    else snprintf(st, sizeof st, "Waiting for the first brightness readings. Auto uses the clock until then.");
     labw(r, st, 28, sc, PADX + 8, 428, 1176);
     char note[320];
     snprintf(note, sizeof note, "%s %s", PRESENCE_OPTIN,

@@ -8,6 +8,7 @@
 #include "lvgl.h"
 #include "paddy_core.h"
 #include "paddy_motion.h"
+#include "paddy_ambient.h"
 #include "paddy_ui.h"
 #include "paddy_help.h"
 
@@ -208,11 +209,15 @@ static int n_cam_on;
 static void camera(bool on, void *u) { (void)u; if (on) n_cam_on++; printf("  camera stream %s\n", on ? "on" : "off"); }
 static int last_tz_pref = 99999;
 static int pref_presence = -1, pref_level = -1, n_pref_presence; /* the last values saved for Wake when someone is near, and how often */
+static int pref_auto_br = -1, pref_dark_from = -1, pref_dark_to = -1; /* the last values saved for Auto appearance */
 static void pref(const char *k, int v, void *u) {
     (void)u;
     if (!strcmp(k, "tz")) last_tz_pref = v;
     if (!strcmp(k, "presence")) { pref_presence = v; n_pref_presence++; }
     if (!strcmp(k, "pres_lvl")) pref_level = v;
+    if (!strcmp(k, "auto_br")) pref_auto_br = v;
+    if (!strcmp(k, "dark_from")) pref_dark_from = v;
+    if (!strcmp(k, "dark_to")) pref_dark_to = v;
     printf("  pref %s=%d\n", k, v);
 }
 static void setup(const char *a, const char *b, const char *c, void *u) { (void)u; (void)b; printf("  setup ssid=%s server=%s\n", a, c); }
@@ -314,8 +319,8 @@ static void post(int what, const char *b, void *u) {
     snprintf(last_post_body, sizeof last_post_body, "%s", b);
     printf("  post %d %s\n", what, b);
 }
-static int last_backlight = 100;
-static void backlight(int pct, void *u) { (void)u; last_backlight = pct; printf("  backlight %d%%\n", pct); }
+static int last_backlight = 100, bl_min = 100, n_backlight;
+static void backlight(int pct, void *u) { (void)u; last_backlight = pct; n_backlight++; if (pct > 0 && pct < bl_min) bl_min = pct; printf("  backlight %d%%\n", pct); }
 /* what the screens asked the front camera to do (Wake when someone is near) */
 static int pres_mode_last = -1;
 static void presence_cb(int mode, void *u) { (void)u; pres_mode_last = mode; printf("  front camera mode %d\n", mode); }
@@ -2320,6 +2325,371 @@ int main(int argc, char **argv) {
             spin(40);
             shot("ref-light-wake-near");
         }
+    }
+
+
+    /* ===== Auto appearance: the room's brightness (made-up readings) and the clock decide light or dark, the screen fades, the backlight follows ===== */
+    {
+        /* the first pixel of a saved picture: the page color (a sum of the three bytes: dark under 200, light over 600) */
+        #define PIXSUM(name, var) do { char pp_[300]; snprintf(pp_, sizeof pp_, "%s/%s.bmp", outdir, name); FILE *ff_ = fopen(pp_, "rb"); unsigned char h_[64] = {0}, px_[3] = {0}; \
+            if (ff_) { fread(h_, 1, 64, ff_); fseek(ff_, h_[10] | (h_[11] << 8), SEEK_SET); fread(px_, 1, 3, ff_); fclose(ff_); } var = px_[0] + px_[1] + px_[2]; } while (0)
+        int sum;
+        const int64_t DAY = 1700049600, NIGHT = 1700006400; /* 10:00 and 22:00 UTC */
+        paddy_ui_prefs_t ap = {.theme = 2, .anim = false, .tint = false, .sound = 1, .idle_min = 0, .volume = 2, .off_min = 10, .dim = 2, .help = 100,
+                               .tips = 0x7fffffff, .auto_bright = true, .dark_from = 19, .dark_to = 7};
+        NOW = DAY;
+        last_backlight = 100;
+        paddy_ui_init(&cb, &ap);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        printf("  --- Auto asks the camera for readings, and until they come it goes by the clock\n");
+        advance(3000);
+        EXPECT(paddy_ui_ambient_wanted() && amb_want_last == 1);
+        EXPECT(!paddy_ui_ambient_live() && paddy_ui_theme_shown() == 1 && !paddy_ui_fading());
+        EXPECT(paddy_ui_backlight_target() == 100);
+        printf("  --- a lit room: three readings, then light, and the backlight stays full\n");
+        for (int i = 0; i < 4; i++) { paddy_ui_ambient(120); advance(10000); }
+        EXPECT(paddy_ui_ambient_live() && paddy_ui_theme_shown() == 1 && !paddy_ui_fading());
+        printf("  --- a passing shadow (two dark readings) and a longer, dimmer one (three) change nothing\n");
+        bl_min = 100;
+        for (int i = 0; i < 2; i++) { paddy_ui_ambient(8); advance(10000); }
+        for (int i = 0; i < 10; i++) { paddy_ui_ambient(120); advance(10000); }
+        for (int i = 0; i < 3; i++) { paddy_ui_ambient(30); advance(10000); }
+        for (int i = 0; i < 10; i++) { paddy_ui_ambient(120); advance(10000); }
+        EXPECT(paddy_ui_theme_shown() == 1 && !paddy_ui_fading() && last_backlight == 100 && bl_min == 100);
+        shot("auto-room-light");
+        PIXSUM("auto-room-light", sum);
+        EXPECT(sum > 600);
+        printf("  --- the lamp goes off: dark after the fourth dark reading, with a fade that ends on the dark palette\n");
+        int dark_reads = 0, saw_fade = 0, flips = 0, last_shown = paddy_ui_theme_shown();
+        for (int i = 0; i < 12; i++) {
+            paddy_ui_ambient(8);
+            dark_reads++;
+            for (int t = 0; t < 10; t++) {
+                advance(1000);
+                if (paddy_ui_fading()) saw_fade = 1;
+                if (paddy_ui_theme_shown() != last_shown) { flips++; last_shown = paddy_ui_theme_shown(); if (flips == 1 && saw_fade) { /* the cover is up when it flips */ } }
+            }
+            if (paddy_ui_theme_shown() == 0 && flips == 1) break;
+        }
+        EXPECT(dark_reads == 4 && flips == 1 && saw_fade && !paddy_ui_fading() && paddy_ui_theme_shown() == 0);
+        shot("auto-room-dark");
+        PIXSUM("auto-room-dark", sum);
+        EXPECT(sum < 200); /* the fade did not leave the light palette behind */
+        printf("  --- the backlight follows the dark room down to the readable minimum, in steps, after the hold time\n");
+        bl_min = 100;
+        for (int i = 0; i < 14; i++) { paddy_ui_ambient(8); advance(10000); }
+        EXPECT(last_backlight == PADDY_AMB_BR_MIN_PCT && bl_min == PADDY_AMB_BR_MIN_PCT && paddy_ui_backlight_target() == PADDY_AMB_BR_MIN_PCT);
+        EXPECT(n_backlight > 10); /* it moved in small steps, not one jump */
+        printf("  --- the lamp comes on: back to light, the room's full backlight\n");
+        flips = 0;
+        for (int i = 0; i < 4; i++) { paddy_ui_ambient(130); advance(10000); }
+        EXPECT(paddy_ui_theme_shown() == 1 && !paddy_ui_fading());
+        for (int i = 0; i < 12; i++) { paddy_ui_ambient(130); advance(10000); }
+        EXPECT(last_backlight == 100 && paddy_ui_backlight_target() == 100);
+        shot("auto-room-light-again");
+        PIXSUM("auto-room-light-again", sum);
+        EXPECT(sum > 600);
+        printf("  --- a state arriving in the middle of a fade does not leave the wrong palette\n");
+        for (int i = 0; i < 6; i++) { paddy_ui_ambient(130); advance(10000); }
+        int flipped_mid = 0;
+        for (int i = 0; i < 12 && !flipped_mid; i++) {
+            paddy_ui_ambient(5);
+            for (int t = 0; t < 10 && !flipped_mid; t++) {
+                for (int k = 0; k < 34; k++) { lv_tick_inc(30); lv_timer_handler(); }
+                if (paddy_ui_fading()) flipped_mid = 1;
+            }
+        }
+        EXPECT(flipped_mid);
+        if (flipped_mid) {
+            for (int k = 0; k < 12; k++) { feed(PRINTING); lv_tick_inc(30); lv_timer_handler(); }
+            spin(80);
+        }
+        EXPECT(!paddy_ui_fading());
+        shot("auto-after-state");
+        PIXSUM("auto-after-state", sum);
+        EXPECT((paddy_ui_theme_shown() == 0) == (sum < 200) && (paddy_ui_theme_shown() == 1) == (sum > 600));
+        printf("  --- the saver's own level wins while it is up; a touch wakes to the room's level\n");
+        {
+            paddy_ui_prefs_t sv = ap;
+            sv.idle_min = 2;
+            NOW = DAY;
+            paddy_ui_init(&cb, &sv);
+            paddy_ui_set_link(PADDY_LINK_LIVE);
+            feed(strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\"")));
+            lv_display_trigger_activity(NULL); /* a touch just now: the idle time starts here */
+            advance(2000);
+            for (int i = 0; i < 10; i++) { paddy_ui_ambient(8); advance(8000); } /* a dark room, 80 s: the backlight steps down (2 percent a second here) */
+            EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == PADDY_AMB_BR_MIN_PCT);
+            advance(80000);
+            EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && last_backlight == 12);
+            EXPECT(paddy_ui_ambient_wanted()); /* the dim screen still shows a change */
+            advance(11 * 60000);
+            EXPECT(paddy_ui_stage() == PADDY_SCREEN_OFF && last_backlight == 0);
+            EXPECT(!paddy_ui_ambient_wanted() && amb_want_last == 0); /* nobody sees it: the camera is not asked */
+            tap_down(640, 360);
+            tap_up();
+            advance(2000);
+            EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && paddy_ui_ambient_wanted() && amb_want_last == 1);
+            EXPECT(last_backlight == 100 || last_backlight == paddy_ui_backlight_target()); /* the readings are old: the clock's level (10:00, full) */
+            EXPECT(last_backlight == 100);
+        }
+        printf("  --- a slow dusk gives one change, and the backlight only goes down\n");
+        paddy_ui_init(&cb, &ap);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        advance(2000);
+        for (int i = 0; i < 6; i++) { paddy_ui_ambient(130); advance(10000); }
+        int dusk_flips = 0, mono = 1, prev_bl = last_backlight, st0 = paddy_ui_theme_shown();
+        last_shown = st0;
+        for (int i = 0; i < 90; i++) {
+            paddy_ui_ambient(130 - (130 - 5) * (i + 1) / 90);
+            advance(10000);
+            if (paddy_ui_theme_shown() != last_shown) { dusk_flips++; last_shown = paddy_ui_theme_shown(); }
+            if (last_backlight > prev_bl + 0) mono = 0;
+            prev_bl = last_backlight;
+        }
+        EXPECT(st0 == 1 && dusk_flips == 1 && paddy_ui_theme_shown() == 0 && mono);
+        EXPECT(last_backlight >= PADDY_AMB_BR_MIN_PCT);
+        printf("  --- flicker around the thresholds changes nothing\n");
+        paddy_ui_init(&cb, &ap);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        advance(2000);
+        for (int i = 0; i < 6; i++) { paddy_ui_ambient(110); advance(10000); }
+        last_backlight = 100;
+        n_backlight = 0;
+        for (int i = 0; i < 60; i++) { paddy_ui_ambient(i % 2 ? 25 : 75); advance(10000); }
+        EXPECT(paddy_ui_theme_shown() == 1 && !paddy_ui_fading());
+        EXPECT(n_backlight <= 60); /* a ramp of a few steps at most (at most one move of the target in ten minutes of flicker) */
+
+        printf("  --- Auto brightness off: the theme follows the room, the backlight stays full\n");
+        paddy_ui_prefs_t nb = ap;
+        nb.auto_bright = false;
+        paddy_ui_init(&cb, &nb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        last_backlight = 100;
+        for (int i = 0; i < 6; i++) { paddy_ui_ambient(130); advance(10000); }
+        for (int i = 0; i < 30; i++) { paddy_ui_ambient(5); advance(10000); }
+        EXPECT(paddy_ui_theme_shown() == 0 && last_backlight == 100 && paddy_ui_backlight_target() == 100);
+
+        printf("  --- Light and Dark never ask the camera, and ignore readings\n");
+        paddy_ui_prefs_t lt = ap;
+        lt.theme = 1;
+        paddy_ui_init(&cb, &lt);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        advance(3000);
+        EXPECT(!paddy_ui_ambient_wanted());
+        for (int i = 0; i < 30; i++) { paddy_ui_ambient(5); advance(10000); }
+        EXPECT(paddy_ui_theme_shown() == 1 && last_backlight == 100 && !paddy_ui_ambient_live());
+        lt.theme = 0;
+        paddy_ui_init(&cb, &lt);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        advance(3000);
+        EXPECT(!paddy_ui_ambient_wanted() && paddy_ui_theme_shown() == 0);
+
+        printf("  --- no camera: Auto goes by the clock, dark from 19:00 to 07:00 by default, and the window can cross midnight\n");
+        paddy_ui_prefs_t cl = ap;
+        cl.tz_min = 0;
+        NOW = DAY;
+        paddy_ui_init(&cb, &cl);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+        advance(3000);
+        EXPECT(!paddy_ui_ambient_wanted()); /* nothing to ask */
+        EXPECT(paddy_ui_theme_shown() == 1);
+        for (int i = 0; i < 20; i++) { paddy_ui_ambient(5); advance(1000); } /* a stray reading changes nothing */
+        EXPECT(paddy_ui_theme_shown() == 1 && !paddy_ui_ambient_live());
+        NOW = NIGHT;
+        advance(4000);
+        EXPECT(paddy_ui_theme_shown() == 0 && !paddy_ui_fading());
+        shot("auto-clock-night");
+        PIXSUM("auto-clock-night", sum);
+        EXPECT(sum < 200);
+        EXPECT(paddy_ui_backlight_target() == PADDY_AMB_NIGHT_PCT); /* the clock's brightness at night (Auto brightness is on) */
+        advance(40000);
+        EXPECT(last_backlight == PADDY_AMB_NIGHT_PCT);
+        NOW = 1700049600 + 3600; /* 11:00 */
+        advance(4000);
+        EXPECT(paddy_ui_theme_shown() == 1 && paddy_ui_backlight_target() == 100);
+        advance(40000);
+        EXPECT(last_backlight == 100);
+        {
+            struct { int64_t t; int from, to, want; const char *what; } win[] = {
+                {1699993800, 21, 5, 1, "20:30 before a 21:00 start"}, {1700002800 + 0, 21, 5, 0, "23:00 inside 21 to 5"},
+                {1700020800, 21, 5, 0, "04:00 after midnight inside 21 to 5"}, {1700024400, 21, 5, 1, "05:00 is light again"},
+                {1699999200, 21, 5, 0, "22:00 in 21 to 5"}, {1700024400 + 3600, 0, 6, 1, "06:00 outside 0 to 6"}, {1700020800, 0, 6, 0, "04:00 inside 0 to 6"},
+            };
+            for (unsigned w = 0; w < sizeof win / sizeof win[0]; w++) {
+                paddy_ui_prefs_t wp = ap;
+                wp.dark_from = win[w].from;
+                wp.dark_to = win[w].to;
+                NOW = win[w].t;
+                paddy_ui_init(&cb, &wp);
+                paddy_ui_set_link(PADDY_LINK_LIVE);
+                paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+                advance(3000);
+                printf("    %s: %s\n", win[w].what, paddy_ui_theme_shown() ? "light" : "dark");
+                EXPECT(paddy_ui_theme_shown() == win[w].want);
+            }
+        }
+        {   /* the server's zone moves the clock: 22:13 UTC is 17:13 in New York (light) and 07:13 in Tokyo's morning (light), 00:13 in Paris (dark) */
+            paddy_ui_prefs_t zp = ap;
+            NOW = 1700000000;
+            zp.tz_min = -300;
+            paddy_ui_init(&cb, &zp);
+            paddy_ui_set_link(PADDY_LINK_LIVE);
+            paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+            advance(2000);
+            EXPECT(paddy_ui_theme_shown() == 1);
+            zp.tz_min = 60;
+            paddy_ui_init(&cb, &zp);
+            paddy_ui_set_link(PADDY_LINK_LIVE);
+            paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+            advance(2000);
+            EXPECT(paddy_ui_theme_shown() == 0);
+        }
+        printf("  --- a camera that works but gives nothing yet, and readings that stop, also fall back to the clock\n");
+        NOW = NIGHT;
+        paddy_ui_init(&cb, &ap);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        advance(3000);
+        EXPECT(paddy_ui_theme_shown() == 0 && !paddy_ui_ambient_live()); /* night by the clock, nothing from the camera */
+        for (int i = 0; i < 4; i++) { paddy_ui_ambient(150); advance(10000); } /* a lit room at night: the camera wins */
+        EXPECT(paddy_ui_ambient_live() && paddy_ui_theme_shown() == 1); /* a lit room at night: the camera's word is used, not the clock's */
+        advance(11 * 60000); /* the readings stop */
+        EXPECT(!paddy_ui_ambient_live() && paddy_ui_theme_shown() == 0);
+
+        printf("  --- the Auto settings: Display shows a button only with Auto, and the page explains itself\n");
+        NOW = DAY;
+        paddy_ui_prefs_t sp = ap;
+        sp.dark_from = 6;
+        sp.dark_to = 7;
+        paddy_ui_init(&cb, &sp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        paddy_ui_goto("display");
+        spin(30);
+        EXPECT(HAS("Auto settings"));
+        layout_rule("display with auto", 22, 28);
+        overlap_rule("display with auto");
+        shot("auto-display");
+        EXPECT(tap_label("Auto settings"));
+        spin(30);
+        EXPECT(HAS("Auto brightness") && HAS("Dark hours") && HAS("Used when no camera works"));
+        EXPECT(HAS("Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent."));
+        EXPECT(HAS("Waiting for the first brightness readings") && HAS("This server does not keep these settings yet"));
+        EXPECT(HAS("one short look about every 45 seconds"));
+        EXPECT(HAS("06:00") && HAS("07:00"));
+        layout_rule("auto appearance", 8, 18);
+        overlap_rule("auto appearance");
+        apart_rule("status and camera note", "Waiting for the first brightness readings", "Uses the Tab5's front camera");
+        apart_rule("camera note and server note", "Wake when someone is near is off", "This server does not keep these settings yet");
+        {   /* nothing reaches the bottom of the screen */
+            lv_obj_t *l = find_any("This server does not keep these settings yet");
+            lv_area_t a;
+            EXPECT(l != NULL);
+            if (l) { lv_obj_update_layout(l); lv_obj_get_coords(l, &a); EXPECT(a.y2 < PADDY_H - 8); }
+        }
+        shot("auto-settings");
+        printf("  --- with live readings the page says what the room reads as\n");
+        for (int i = 0; i < 4; i++) { paddy_ui_ambient(130); advance(10000); }
+        advance(2000);
+        EXPECT(HAS("Using the camera. The room reads as light now."));
+        shot("auto-settings-live");
+        printf("  --- the switch saves here and goes to the server\n");
+        n_post = 0;
+        pref_auto_br = -1;
+        tap_down(1148, 168);
+        tap_up();
+        spin(20);
+        EXPECT(pref_auto_br == 0 && n_post == 1 && last_post_what == PADDY_API_COSTS_SET && !strcmp(last_post_body, "{\"autoBright\":false,\"darkFrom\":6,\"darkTo\":7}"));
+        printf("  --- the hours step by one; two hours are never the same\n");
+        tap_down(482, 358); /* From, plus: 06 would meet 07, so it skips to 08 */
+        tap_up();
+        spin(20);
+        EXPECT(pref_dark_from == 8 && !strcmp(last_post_body, "{\"autoBright\":false,\"darkFrom\":8,\"darkTo\":7}"));
+        EXPECT(HAS("08:00"));
+        tap_down(972, 358); /* To, plus */
+        tap_up();
+        spin(20);
+        EXPECT(pref_dark_to == 9 && !strcmp(last_post_body, "{\"autoBright\":false,\"darkFrom\":8,\"darkTo\":9}")); /* 08 is From's hour: it skips to 09 */
+        tap_down(236, 358); /* From, minus */
+        tap_up();
+        spin(20);
+        EXPECT(pref_dark_from == 7);
+        printf("  --- a state that was already on its way does not undo it; later states are followed\n");
+        feed(edit(PRINTING, "\"job\"", "\"autoBright\":true,\"darkFrom\":19,\"darkTo\":7,\"job\""));
+        EXPECT(pref_auto_br == 0 && pref_dark_from == 7);
+        advance(5000);
+        feed(edit(PRINTING, "\"job\"", "\"autoBright\":true,\"darkFrom\":22,\"darkTo\":6,\"job\""));
+        EXPECT(pref_auto_br == 1 && pref_dark_from == 22 && pref_dark_to == 6);
+        spin(30);
+        EXPECT(HAS("The server keeps these settings") && HAS("22:00") && HAS("06:00"));
+        feed(PRINTING); /* an older server sends nothing: the Tab5 keeps what it has */
+        EXPECT(pref_dark_from == 22);
+        feed(edit(PRINTING, "\"job\"", "\"autoBright\":true,\"darkFrom\":5,\"darkTo\":5,\"job\"")); /* the same hour twice is not a window: ignored */
+        EXPECT(pref_dark_from == 22 && pref_dark_to == 6);
+        printf("  --- the camera's own state is said on the page\n");
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+        spin(30);
+        EXPECT(HAS("No usable front camera. Auto uses the clock"));
+        shot("auto-settings-nocamera");
+        paddy_ui_set_presence_state(PADDY_PSTATE_RESTART);
+        spin(30);
+        EXPECT(HAS("Restart the Tab5 to start the camera. Auto uses the clock until then."));
+        paddy_ui_set_presence_state(PADDY_PSTATE_READY);
+        printf("  --- with Wake when someone is near on, the page says the pictures are shared\n");
+        sp.presence = true;
+        paddy_ui_init(&cb, &sp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        paddy_ui_goto("auto");
+        spin(30);
+        EXPECT(HAS("It reuses the pictures the camera already looks at"));
+        layout_rule("auto appearance, presence on", 8, 18);
+        overlap_rule("auto appearance, presence on");
+        printf("  --- with Light chosen the page says nothing here is used\n");
+        sp.theme = 1;
+        paddy_ui_init(&cb, &sp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        paddy_ui_goto("auto");
+        spin(30);
+        EXPECT(HAS("Theme is not on Auto, so nothing here is used."));
+        paddy_ui_goto("display");
+        spin(30);
+        EXPECT(!HAS("Auto settings"));
+        printf("  --- a view-only screen cannot change them\n");
+        sp.theme = 2;
+        paddy_ui_init(&cb, &sp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        paddy_ui_set_role(true);
+        paddy_ui_goto("auto");
+        spin(30);
+        n_post = 0;
+        tap_down(482, 358);
+        tap_up();
+        spin(10);
+        EXPECT(n_post == 0);
+        paddy_ui_set_role(false);
+        printf("  --- the dark theme of the page\n");
+        paddy_ui_prefs_t dkp = ap;
+        dkp.theme = 2;
+        NOW = NIGHT;
+        paddy_ui_init(&cb, &dkp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+        paddy_ui_goto("auto");
+        advance(3000);
+        spin(30);
+        shot("auto-settings-dark");
+        overlap_rule("auto appearance dark");
+        paddy_ui_set_presence_state(PADDY_PSTATE_READY);
+        NOW = 1700000000;
+        #undef PIXSUM
     }
 
     /* ===== the features that were planned for the Tab5 ===== */
