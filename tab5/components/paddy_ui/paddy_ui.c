@@ -591,7 +591,7 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
             lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
         }
         if (!empty && t->remain >= 0) {
-            char a[8];
+            char a[16];
             snprintf(a, sizeof a, "%d", t->remain);
             lab(b, a, 24, low ? P.err : P.dim, cx - FS_COL / 2, 50, FS_COL, LV_TEXT_ALIGN_CENTER);
         }
@@ -806,14 +806,6 @@ static void art_pill(lv_obj_t *p, int x, int y, int bkind, int now, int target) 
     if (a) lab(b, a > 0 ? LV_SYMBOL_UP : LV_SYMBOL_DOWN, 28, temp_color(now, target), 76, 7, 0, LV_TEXT_ALIGN_LEFT);
 }
 
-static void tiles(lv_obj_t *p, int y) {
-    int n = G.st.caps_chamber ? 3 : 2;
-    int w = (1192 - 20 * (n - 1)) / n;
-    tile(p, PADX, y, w, 0, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target);
-    tile(p, PADX + w + 20, y, w, 1, B_TILE_B, G.v.bed_now, G.v.bed_target);
-    if (n == 3) tile(p, PADX + 2 * (w + 20), y, w, 2, B_TILE_C, G.v.chamber_now, (int)(G.st.chamber_target + 0.5));
-}
-
 static void pulse_exec(void *o, int32_t v) {
     lv_obj_t *ob = (lv_obj_t *)o;
     lv_obj_set_style_transform_pivot_x(ob, lv_obj_get_width(ob) / 2, 0);
@@ -895,18 +887,6 @@ static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw); /* paddy_featu
 static bool fil_alarm(void);   /* the filament is low or will not last the print */
 static bool skip_offered(void);
 static bool ext_shown(void);  /* the external spool has something loaded or is in use */ /* the file has at least two objects still printing */
-
-/* "Plate 1, PLA, P1S": which plate, the filament in use and the printer, under the job name */
-static void job_sub(char *out, size_t n) {
-    out[0] = 0;
-    const char *type = "";
-    for (int i = 0; i < G.st.tray_count; i++)
-        if (G.st.trays[i].type[0] && (!type[0] || G.st.trays[i].active)) type = G.st.trays[i].type;
-    size_t o = 0;
-    if (G.st.plate > 0) o += (size_t)snprintf(out + o, n - o, "Plate %d", G.st.plate);
-    if (type[0] && o < n) o += (size_t)snprintf(out + o, n - o, "%s%s", o ? ", " : "", type);
-    if (G.st.model[0] && o < n) snprintf(out + o, n - o, "%s%s", o ? ", " : "", G.st.model);
-}
 
 static void build_home(lv_obj_t *r) {
     top_home(r);
