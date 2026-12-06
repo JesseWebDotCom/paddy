@@ -482,3 +482,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .spools .sd u{position:absolute;top:-4px;right:-6px;width:14px;height:14px;border-radius:50%;background:var(--err)}
 .spools em{font-style:normal;font-size:24px;line-height:28px;color:var(--dim);margin-top:6px;min-height:28px}
 .spools em.low{color:var(--err)}
+
+/* the front page: no tab bar, the details people look at, and compact actions (not full width) */
+.dcells{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;flex:none}
+.dcell{background:var(--card);border-radius:20px;padding:8px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.dcell span{font-size:24px;color:var(--dim)}.dcell b{font-size:30px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts.cmpr{gap:16px;justify-content:flex-start;flex-wrap:wrap}
+.btn.cmp{flex:none;width:200px;height:96px;padding:0 12px;font-size:32px;gap:10px}
+.pt .dcells{grid-template-columns:repeat(2,1fr)}

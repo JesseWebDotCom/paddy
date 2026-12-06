@@ -190,10 +190,10 @@
     },
     {
       "id": "tab-bar",
-      "title": "Bottom tab bar: Models, Devices, Me; green accent",
+      "title": "No tab bar: the front page is the printer; a gear in the top bar opens the Menu (find models, library, queue, history, photos, timelapse, maintenance, details, settings)",
       "routes": [],
       "tab5": "built",
-      "note": "Three root screens (front page, Find, Me) share one bar. Settings is now Me. Page glow by status is off by default."
+      "note": "Replaces the old bottom bar. The front page shows temperatures, time, speed, fan and the spool in use, and compact Pause, Stop, Speed, Skip and Camera buttons."
     },
     {
       "id": "device-control-tiles",

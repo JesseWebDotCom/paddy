@@ -282,9 +282,9 @@ Measured on Jesse's Bambu Handy screenshots (1320 x 2868 px, 460 ppi). The Tab5 
 | Tile inner padding | 38 | 24 | 24 |
 | Skip / Pause / Stop height | 119 | 76 | 96 |
 | Smallest tap target (44 pt) | 132 | 84 | 80 (sim rule) |
-| Tab bar height | about 145 | about 93 | 80 |
+| Action button height | 119 | 76 | 96 (200 px wide, not full width) |
 
-Not changed: the tab bar (80 px against about 93).
+The bottom tab bar is gone; the gear in the top bar opens the Menu.
 
 ## Quiet restarts, instant controls, updates by themselves
 
@@ -298,3 +298,7 @@ Not changed: the tab bar (80 px against about 93).
 ## Front page: the plate picture, camera one tap away
 
 While a print runs or heats, the front page shows the slicer's picture of the plate (the model in its filament colors) big on the right, with percent and layer over it. A file with no picture shows the printer with its heat pills. The round camera button on the picture opens the live camera. Display has "Show camera on home" (default off): when on, the front page shows the live camera there as before. With it off the Tab5 opens no camera stream while it sits on the front page.
+
+## No tab bar: the front page is the printer
+
+The front page shows what people look at: status dot and name, spool dots, light, help and a gear; the plate picture with percent and layer; temperatures, time, speed, fan and the spool in use; and compact action buttons (Pause or Resume, Stop, Speed, Skip when there are objects, Camera), 200 px wide. The gear opens the Menu: Find models, Library, Queue, History, Photos, Timelapse, Details, Maintenance, Device control, Move, Filaments, and the settings pages. The Menu has a back arrow instead of a tab bar. The web does the same.

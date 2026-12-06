@@ -449,6 +449,23 @@ static void live_text(const bind_t *b, char *out, size_t n) {
             if (!out[0]) snprintf(out, n, "-");
             break;
         case 4: degs(out, n, v->nozzle_now); break;
+        case 6: { static const char *sn[4] = {"Silent", "Standard", "Sport", "Ludicrous"}; snprintf(out, n, "%s", s->speed >= 1 && s->speed <= 4 ? sn[s->speed - 1] : "-"); break; }
+        case 7: snprintf(out, n, "%d%%", s->fan_part); break;
+        case 8: {
+            const paddy_tray_t *t = NULL;
+            for (int i = 0; i < s->tray_count; i++) if (s->trays[i].active) t = &s->trays[i];
+            if (!t && s->has_ext && s->ext.active) t = &s->ext;
+            snprintf(out, n, "%s", t && t->type[0] && strcmp(t->type, "Empty") ? t->type : "-");
+            break;
+        }
+        case 9: case 10: {
+            char a1[16], a2[16];
+            degs(a1, sizeof a1, b->arg == 9 ? v->nozzle_now : v->bed_now);
+            degs(a2, sizeof a2, b->arg == 9 ? v->nozzle_target : v->bed_target);
+            snprintf(out, n, "%s/%s", a1, a2);
+            break;
+        }
+        case 11: degs(out, n, v->chamber_now); break;
         default: degs(out, n, v->bed_now); break;
         }
         break;
@@ -583,26 +600,29 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
 
 static void top_home(lv_obj_t *p) {
     home_status(p, PADX, 24 + 22);
-    if (G.st.name[0]) lab(p, G.st.name, 38, P.dim, PADX + 176, 24 + 20, 300, LV_TEXT_ALIGN_LEFT);
-    if (G.view) view_tag(p, 530, 24 + 21, 140);
+    if (G.st.name[0]) lab(p, G.st.name, 38, P.dim, PADX + 176, 24 + 20, 240, LV_TEXT_ALIGN_LEFT);
+    if (G.view) view_tag(p, 470, 24 + 21, 140);
     if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
-        lv_obj_t *dc = box(p, 530, 24 + 12, 140, 64, P.errbg, LV_RADIUS_CIRCLE);
+        lv_obj_t *dc = box(p, 470, 24 + 12, 140, 64, P.errbg, LV_RADIUS_CIRCLE);
         lab(dc, "Door open", 26, P.err, 0, 16, 140, LV_TEXT_ALIGN_CENTER);
     }
     if (!G.view && !(G.st.door && G.st.caps_door && G.have_state) && G.st.alert_count <= 0 && G.ota.state == PADDY_OTA_AVAILABLE) {
         /* a newer Tab5 build is ready (the quiet check found it): one tap installs it */
-        btn(p, 526, 24 + 4, 200, 80, "Update ready\nTap to install", 24, K_PRI, A_OTA, 1, 0);
+        btn(p, 466, 24 + 4, 200, 80, "Update ready\nTap to install", 24, K_PRI, A_OTA, 1, 0);
     }
     if (G.st.alert_count > 0) {
         char t[40];
         snprintf(t, sizeof t, LV_SYMBOL_WARNING "  %d %s", G.st.alert_count, G.st.alert_count > 1 ? "notices" : "notice");
-        lv_obj_t *nb = btn(p, 530, 24 + 4, 190, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
+        lv_obj_t *nb = btn(p, 470, 24 + 4, 190, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
     }
     /* The chamber light: one tap toggles it; the bulb is lit when the light is on and an outline when off. */
-    light_btn(p, 1036, 24, 88, 88); /* bulb, ? and the spool strip hug the right edge, 24 px apart */
-    help_btn(p, 1148, 24); /* the ? is always the last button at the right, on every screen */
-    fil_strip(p, 1036 - 24, 24, 88);
+    /* gear, ? and the bulb hug the right edge 24 px apart, the spool strip left of them */
+    lv_obj_t *gear = btn(p, 1148, 24, 88, 88, LV_SYMBOL_SETTINGS, 44, K_ICON, A_GO, S_SETTINGS, 0); /* the menu: everything that is not on this page */
+    (void)gear;
+    help_btn(p, 1036, 24);
+    light_btn(p, 924, 24, 88, 88);
+    fil_strip(p, 924 - 24, 24, 88);
 }
 
 static int s_tag_x; /* a screen with its own button at the right moves the View only tag over (0: the usual place) */
@@ -617,27 +637,6 @@ static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
 
 static lv_obj_t *card(lv_obj_t *p, int x, int y, int w, int h) { return box(p, x, y, w, h, P.card, 28); }
 
-/* The bottom tab bar on the three root screens: Models (find and print), Devices (home), Me (everything else). */
-#define TABH 80
-#define TABY (720 - TABH)
-static void tabbar(lv_obj_t *p, int active) {
-    static const struct { const char *sym, *name; int s; } tabs[3] = {
-        {LV_SYMBOL_DIRECTORY, "Models", S_FIND}, {LV_SYMBOL_HOME, "Devices", S_HOME}, {LV_SYMBOL_SETTINGS, "Me", S_SETTINGS}};
-    box(p, 0, TABY, 1280, TABH, P.card, 0);
-    box(p, 0, TABY, 1280, 2, P.line, 0);
-    for (int i = 0; i < 3; i++) {
-        int x = i * 1280 / 3, w = 1280 / 3;
-        lv_obj_t *b = btn(p, x, TABY + 2, w, TABH - 2, NULL, 0, K_ICON, A_TAB, tabs[i].s, 0);
-        lv_obj_set_style_radius(b, 0, 0);
-        bool on = tabs[i].s == active;
-        lv_color_t c = on ? P.acc : P.dim;
-        char t[48];
-        snprintf(t, sizeof t, "%s  %s", tabs[i].sym, tabs[i].name);
-        lab(b, t, 30, c, 0, 20, w, LV_TEXT_ALIGN_CENTER);
-        if (on) box(b, w / 2 - 50, 0, 100, 5, P.acc, 3);
-        if (tabs[i].s == S_SETTINGS && G.ota.state == PADDY_OTA_AVAILABLE && !G.view) dot(b, w / 2 + 96, 18, 18, P.warn); /* an update is waiting */
-    }
-}
 
 
 /* The mascot, drawn from its const picture in flash (no decoding, no RAM copy). cx is the middle of the picture.
@@ -930,11 +929,10 @@ static void build_home(lv_obj_t *r) {
         btn(r, PADX, y, w, 76, LV_SYMBOL_LIST "  Filaments", 32, K_NORM, A_GO, S_FILAMENTS, 0);
         btn(r, PADX + w + 28, y, w, 76, LV_SYMBOL_SETTINGS "  Controls", 32, K_NORM, A_GO, S_CONTROLS, 0);
         btn(r, PADX + 2 * (w + 28), y, w, 76, LV_SYMBOL_SHUFFLE "  Move", 32, K_NORM, A_GO, S_MOVE, 0);
-        tabbar(r, S_HOME);
         return;
     }
     bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
-    midy += 36; /* the page is simple now: ring, name, time, camera, buttons */
+    midy = 128; /* no tab bar: the whole page is the device. Top: ring, name and time, picture. Middle: the details. Bottom: the actions. */
     if (heat) {
         static const char *steps[4] = {"Warming the build plate", "Checking the bed is level", "Cleaning the nozzle",
                                        "Warming the nozzle"};
@@ -949,6 +947,7 @@ static void build_home(lv_obj_t *r) {
         ring(r, PADX, midy, paused ? P.warn : P.acc);
         lab(r, G.st.job[0] ? G.st.job : "Print", 48, P.text, 364, midy - 8, 440, LV_TEXT_ALIGN_LEFT);
         bound(lab(r, "0 min", 80, P.text, 364, midy + 56, 470, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
+        bound(lab(r, "", 30, P.dim, 368, midy + 150, 470, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 0); /* the stage line */
         int px = 364;
         if (paused) { /* only a pause needs saying; the ring and the status dot already say it is printing */
             lv_obj_t *pill = box(r, 364, midy + 200, 150, 50, P.warn, LV_RADIUS_CIRCLE);
@@ -957,15 +956,13 @@ static void build_home(lv_obj_t *r) {
         }
         if (fil_alarm()) fil_chip(r, px, midy + 197, 56, 856 - 8 - px); /* only when the filament is low or short */
     }
+    const int ph = 300;
     if (G.pf.cam_home) { /* "Show camera on home" is on: the live picture, as before */
-        lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, 252, 28, &G.cam_prev);
+        lv_obj_t *prev = cam_box(r, 1280 - PADX - 380, midy, 380, ph, 28, &G.cam_prev);
         lv_obj_add_flag(prev, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(prev, on_click, LV_EVENT_CLICKED, ab_new(A_GO, S_CAMERA, 0));
-        lv_obj_t *cm = box(prev, 380 - 14 - 64, 252 - 14 - 64, 64, 64, hx(0x000000), LV_RADIUS_CIRCLE);
-        lv_obj_set_style_bg_opa(cm, LV_OPA_60, 0);
-        lab(cm, LV_SYMBOL_VIDEO, 34, hx(0xffffff), 12, 14, 0, LV_TEXT_ALIGN_LEFT);
-    } else { /* the plate: the slicer's picture of the model in its filament colors, big, with the progress over it */
-        const int px = 1280 - PADX - 380, ph = 340;
+    } else { /* the plate: the slicer's picture of the model in its filament colors, with the progress over it */
+        const int px = 1280 - PADX - 380;
         const lv_image_dsc_t *pic = thumb_get(G.st.job, G.st.plate);
         lv_obj_t *pb = box(r, px, midy, 380, ph, hx(0x15171a), 28);
         lv_obj_set_style_clip_corner(pb, true, 0);
@@ -974,9 +971,9 @@ static void build_home(lv_obj_t *r) {
             lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
             place_img(img, pic, 380, ph, true);
         } else { /* no picture (a file without one, or it has not come yet): the printer, with its heat pills */
-            printer_art(pb, 70, 40, 240);
-            art_pill(pb, 70 + 142, 40 + 36, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target);
-            art_pill(pb, 70 + 142, 40 + 166, B_TILE_B, G.v.bed_now, G.v.bed_target);
+            printer_art(pb, 70, 24, 240);
+            art_pill(pb, 70 + 142, 24 + 36, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target);
+            art_pill(pb, 70 + 142, 24 + 166, B_TILE_B, G.v.bed_now, G.v.bed_target);
         }
         if (!heat) { /* progress over the picture: percent and layer */
             lv_obj_t *bar = box(pb, 0, ph - 70, 380, 70, hx(0x000000), 0);
@@ -984,28 +981,40 @@ static void build_home(lv_obj_t *r) {
             bound(lab(bar, "0%", 40, hx(0xffffff), 20, 12, 150, LV_TEXT_ALIGN_LEFT), B_CELL, 1);
             bound(lab(bar, "0 / 0", 30, hx(0xffffff), 170, 20, 190, LV_TEXT_ALIGN_RIGHT), B_CELL, 2);
         }
-        lv_obj_t *cb = btn(pb, 380 - 14 - 72, 14, 72, 72, LV_SYMBOL_VIDEO, 34, K_ICON, A_GO, S_CAMERA, 0); /* the camera is one tap away */
-        lv_obj_set_style_bg_color(cb, hx(0x000000), 0);
-        lv_obj_set_style_bg_opa(cb, LV_OPA_60, 0);
-        lv_obj_set_style_radius(cb, LV_RADIUS_CIRCLE, 0);
     }
-    int y = 524;
-    if (!heat) { /* Pause or Resume, Stop, and Skip only when the file has objects to skip. The job name opens the details. */
-        bool sk = skip_offered();
-        int nb = sk ? 3 : 2, w3 = (1192 - 28 * (nb - 1)) / nb, bx = PADX;
-        if (sk) { btn(r, bx, y, w3, 96, LV_SYMBOL_NEXT "  Skip", 34, K_NORM, A_GO, S_OBJECTS, 0); bx += w3 + 28; }
-        if (paused) cbtn(r, bx, y, w3, 96, LV_SYMBOL_PLAY "  Resume", 34, K_PRI, A_RESUME, 0, 0);
-        else cbtn(r, bx, y, w3, 96, LV_SYMBOL_PAUSE "  Pause", 34, K_PRI, A_ASK, C_PAUSE, 0);
-        cbtn(r, bx + w3 + 28, y, w3, 96, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
-        lv_obj_t *dt = btn(r, 364, midy - 8, 470, 66, NULL, 0, K_ICON, A_GO, S_DETAILS, 0);
-        lv_obj_set_style_bg_opa(dt, LV_OPA_TRANSP, 0);
-        lab(r, LV_SYMBOL_RIGHT, 34, P.dim, 364 + 470 - 44, midy + 12, 0, LV_TEXT_ALIGN_LEFT);
-    } else {
-        int w2 = (1192 - 28) / 2;
-        cbtn(r, PADX, y, w2, 96, LV_SYMBOL_STOP "  Stop", 34, K_NORM, A_STOPASK, 0, 0);
-        btn(r, PADX + w2 + 28, y, w2, 96, "Details  " LV_SYMBOL_RIGHT, 34, K_OUT, A_GO, S_DETAILS, 0);
+    /* the details people look at: temperatures, time, speed, fan, the spool in use */
+    {
+        const int cw = (1192 - 5 * 8) / 6, cy = 444, chh = 88;
+        const struct { const char *name; int arg; } cells[6] = {
+            {"Nozzle", 9}, {"Bed", 10}, {G.st.caps_chamber ? "Chamber" : "Time", G.st.caps_chamber ? 11 : 0},
+            {"Speed", 6}, {"Fan", 7}, {"Filament", 8}};
+        for (int i = 0; i < 6; i++) {
+            lv_obj_t *c = card(r, PADX + i * (cw + 8), cy, cw, chh);
+            lab(c, cells[i].name, 24, P.dim, 16, 8, cw - 24, LV_TEXT_ALIGN_LEFT);
+            bound(lab(c, "-", 30, P.text, 16, 42, cw - 24, LV_TEXT_ALIGN_LEFT), B_CELL, cells[i].arg);
+        }
     }
-    tabbar(r, S_HOME);
+    /* the actions: compact, for fat fingers, not full width. The job name opens the details. */
+    {
+        const int y = 568, bw = 200, bh = 96, gap = 16;
+        int bx = PADX;
+        if (!heat) {
+            if (paused) cbtn(r, bx, y, bw, bh, LV_SYMBOL_PLAY "  Resume", 32, K_PRI, A_RESUME, 0, 0);
+            else cbtn(r, bx, y, bw, bh, LV_SYMBOL_PAUSE "  Pause", 32, K_PRI, A_ASK, C_PAUSE, 0);
+            bx += bw + gap;
+        }
+        cbtn(r, bx, y, bw, bh, LV_SYMBOL_STOP "  Stop", 32, K_NORM, A_STOPASK, 0, 0);
+        bx += bw + gap;
+        btn(r, bx, y, bw, bh, LV_SYMBOL_LOOP "  Speed", 32, K_NORM, A_GO, S_CONTROLS, 0);
+        bx += bw + gap;
+        if (!heat && skip_offered()) { btn(r, bx, y, bw, bh, LV_SYMBOL_NEXT "  Skip", 32, K_NORM, A_GO, S_OBJECTS, 0); bx += bw + gap; }
+        btn(r, bx, y, bw, bh, LV_SYMBOL_VIDEO "  Camera", 32, K_NORM, A_GO, S_CAMERA, 0);
+        if (!heat) {
+            lv_obj_t *dt = btn(r, 364, midy - 8, 470, 66, NULL, 0, K_ICON, A_GO, S_DETAILS, 0);
+            lv_obj_set_style_bg_opa(dt, LV_OPA_TRANSP, 0);
+            lab(r, LV_SYMBOL_RIGHT, 34, P.dim, 364 + 470 - 44, midy + 12, 0, LV_TEXT_ALIGN_LEFT);
+        }
+    }
 }
 
 static void build_alertcard(lv_obj_t *r) {
@@ -1338,7 +1347,7 @@ static void ctl_temp(lv_obj_t *r, int x, int y, int w, int h, int i) {
 
 static void build_controls(lv_obj_t *r) {
     top_sub(r, "Device control", false);
-    btn(r, 1280 - PADX - 230 - 112, 24, 230, 88, "More  " LV_SYMBOL_RIGHT, 34, K_NORM, A_TAB, S_SETTINGS, 0);
+    btn(r, 1280 - PADX - 230 - 112, 24, 230, 88, "Menu  " LV_SYMBOL_RIGHT, 34, K_NORM, A_GO, S_SETTINGS, 0);
     int gap = 20, w = (1192 - 2 * gap) / 3, y1 = 124, h1 = 300, y2 = y1 + h1 + gap, h2 = 112;
     ctl_temp(r, PADX, y1, w, h1, 0);
     ctl_temp(r, PADX + w + gap, y1, w, h1, 1);
@@ -1407,27 +1416,29 @@ static void build_alert(void);
 #include "paddy_features.inc"
 
 static void build_settings(lv_obj_t *r) {
-    lab(r, "Me", 46, P.text, PADX, 44, 600, LV_TEXT_ALIGN_LEFT);
-    tabbar(r, S_SETTINGS);
-    help_btn(r, 1148, 24);
-    if (G.view) view_tag(r, 1148 - 24 - 170, 24 + 21, 170);
-    /* three columns, six rows; S_COUNT as the screen means an action instead of a page (Clean screen) */
-    static const struct { const char *sym, *name; int s; } rows[18] = {
-        {LV_SYMBOL_SETTINGS, "Device control", S_CONTROLS}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
-        {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},           {LV_SYMBOL_DIRECTORY, "Print", S_LIBRARY},
-        {LV_SYMBOL_LIST, "Queue", S_QUEUE},                   {LV_SYMBOL_VIDEO, "Timelapse", S_TIMELAPSE},
-        {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},
-        {LV_SYMBOL_BELL, "Alert people", S_PEOPLE},           {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},
-        {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},                {LV_SYMBOL_DOWNLOAD, "Costs", S_COSTS},
-        {LV_SYMBOL_EYE_OPEN, "Display", S_DISPLAY},           {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},
-        {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},      {LV_SYMBOL_OK, "Signed-in screens", S_DEVICES},
-        {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1}};
+    top_sub(r, "Menu", false);
+    /* three columns; S_COUNT as the screen means an action instead of a page (Clean screen) */
+    static const struct { const char *sym, *name; int s; } rows[21] = {
+        {LV_SYMBOL_DIRECTORY, "Find models", S_FIND}, {LV_SYMBOL_LIST, "Library", S_LIBRARY},
+        {LV_SYMBOL_LIST, "Queue", S_QUEUE},
+        {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},
+        {LV_SYMBOL_VIDEO, "Timelapse", S_TIMELAPSE},
+        {LV_SYMBOL_EYE_OPEN, "Details", S_DETAILS},           {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},
+        {LV_SYMBOL_SETTINGS, "Device control", S_CONTROLS},
+        {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},        {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},
+        {LV_SYMBOL_BELL, "Alert people", S_PEOPLE},
+        {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},             {LV_SYMBOL_DOWNLOAD, "Costs", S_COSTS},
+        {LV_SYMBOL_EYE_OPEN, "Display", S_DISPLAY},
+        {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},   {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
+        {LV_SYMBOL_OK, "Signed-in screens", S_DEVICES},
+        {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1}, {NULL, NULL, -1}};
     int w = (1192 - 2 * 16) / 3;
-    for (int i = 0; i < 18; i++) {
-        int x = PADX + (i % 3) * (w + 16), y = 120 + (i / 3) * 84;
-        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 76, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
-        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 76, NULL, 0, K_ICON, A_CLEAN, 0, 0);
-        else btn(r, x, y, w, 76, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
+    for (int i = 0; i < 21; i++) {
+        if (!rows[i].name) continue;
+        int x = PADX + (i % 3) * (w + 16), y = 120 + (i / 3) * 80;
+        if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 72, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
+        else if (rows[i].s == S_COUNT) btn(r, x, y, w, 72, NULL, 0, K_ICON, A_CLEAN, 0, 0);
+        else btn(r, x, y, w, 72, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
         lab(r, rows[i].sym, 32, P.dim, x + 20, y + 20, 50, LV_TEXT_ALIGN_LEFT);
         lab(r, rows[i].name, 32, P.text, x + 66, y + 19, w - 78, LV_TEXT_ALIGN_LEFT);
         if (rows[i].s == S_NETWORK && G.ota.state == PADDY_OTA_AVAILABLE && !G.view) {
@@ -3208,7 +3219,6 @@ static void build_find(lv_obj_t *r) {
     find_send_url(url, sizeof url);
     help_sync();
     paddy_guide_ui_find(r, list, n, url);
-    tabbar(r, S_FIND);
 }
 
 static void guide_tick(void) {

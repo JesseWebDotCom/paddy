@@ -1038,7 +1038,7 @@ int main(int argc, char **argv) {
         EXPECT(HAS("Update ready"));
         shot("update-banner");
         overlap_rule("update banner");
-        layout_rule("front page with update banner", 12, 30);
+        layout_rule("front page with update banner", 14, 40);
         EXPECT(tap_label("Update ready"));
         spin(10);
         EXPECT(n_ota_install == 1);
@@ -1056,10 +1056,10 @@ int main(int argc, char **argv) {
         spin(40);
         EXPECT(n_cam_on == 0); /* no camera stream while the front page is showing */
         EXPECT(HAS("42%"));
-        layout_rule("front page with the plate picture", 11, 21);
+        layout_rule("front page with the plate picture", 14, 40);
         overlap_rule("front page plate picture");
         shot("home-spool-strip");
-        tap_down(925, 68); tap_up(); spin(20); /* the spool strip left of the light opens Filaments */
+        tap_down(810, 68); tap_up(); spin(20); /* the spool strip left of the light opens Filaments */
         EXPECT(paddy_ui_screen() == 4);
         paddy_ui_goto("home");
         spin(20);
@@ -1144,14 +1144,14 @@ int main(int argc, char **argv) {
             paddy_ui_goto("home");
             printf("  --- light button, %s, light off\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(1080, 68); /* the Light button */
+            tap_down(968, 68); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}"));
             shot(i == 0 ? "light-off-printing" : i == 1 ? "light-off-idle" : "light-off-paused");
             feed(edit(states[i], "\"light\":false", "\"light\":true"));
             printf("  --- light button, %s, light on\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(1080, 68); /* the Light button */
+            tap_down(968, 68); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":false}"));
             shot(i == 0 ? "light-on-printing" : i == 1 ? "light-on-idle" : "light-on-paused");
@@ -1182,7 +1182,7 @@ int main(int argc, char **argv) {
         printf("  --- the filament chip: ok, short, low, spool holder, heating, paused\n");
         with(p1s, "home", "chip-printing-ok");
         EXPECT(find_plain_label(lv_screen_active(), "Slot 1") == NULL); /* a calm front page: no filament chip while all is well */
-        layout_rule("front page, printing", 11, 21);
+        layout_rule("front page, printing", 14, 40);
         static const char *LIB =
             "[{\"name\":\"Big vase.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":30000,\"grams\":900,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"usedG\":900}],\"hasGcode\":true}]}]";
         paddy_ui_goto("library");
@@ -1194,9 +1194,9 @@ int main(int argc, char **argv) {
         with(edit(p1s, "\"active\":true", "\"active\":false"), "home", "chip-printing-holder");
         EXPECT(find_plain_label(lv_screen_active(), "Spool holder") == NULL && find_plain_label(lv_screen_active(), "unknown") == NULL);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "home", "chip-heating");
-        layout_rule("front page, heating", 11, 23);
+        layout_rule("front page, heating", 14, 40);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "home", "chip-paused");
-        layout_rule("front page, paused", 11, 22);
+        layout_rule("front page, paused", 14, 40);
         with(p1s, "filaments", "filaments-calm");
         layout_rule("filaments", 12, 24);
         with(p1s, "settings", "me-sizes");
@@ -1314,17 +1314,17 @@ int main(int argc, char **argv) {
         shot("saver-off");
         /* a touch only wakes: the light button is under the finger and must not fire */
         last_cmd[0] = 0;
-        tap_down(1080, 68); /* the Light button */
+        tap_down(968, 68); /* the Light button */
         tap_up();
         EXPECT(last_cmd[0] == 0);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100);
-        tap_down(1080, 68); /* the Light button */
+        tap_down(968, 68); /* the Light button */
         tap_up();
         EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}")); /* the second touch is a normal press */
         /* the gear under a touch while dim: it wakes, it does not open Settings */
         advance(125000);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
-        tap_down(1080, 68); /* the gear */
+        tap_down(1192, 68); /* the gear */
         tap_up();
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && paddy_ui_screen() == 0);
         /* a running print keeps the dim saver (never black), and the clock still roams */
@@ -1420,7 +1420,7 @@ int main(int argc, char **argv) {
 
         printf("  --- library, the start sheet and its check\n");
         paddy_ui_goto("settings");
-        EXPECT(tap_label("=Print") && last_fetch != 0);
+        EXPECT(tap_label("=Library") && last_fetch != 0);
         paddy_ui_on_http(PADDY_API_LIBRARY, 200, LIB, strlen(LIB));
         shot("f-library");
         EXPECT(tap_label("Phone stand"));
@@ -1604,7 +1604,7 @@ int main(int argc, char **argv) {
         tap_label("2"); tap_label("4"); tap_label("6"); tap_label("8");
         EXPECT(tap_label("Remove") && last_post_what == PADDY_API_PREMOVE);
 
-        printf("  --- tapping Models in the bottom bar, in every state (it crashed the unit once)\n");
+        printf("  --- opening Find models from the menu, in every state (the old Models tab crashed the unit once)\n");
         {
             const char *offl = strdup(edit(PRINTING, "\"online\":true", "\"online\":false,\"problem\":\"network\",\"lastSeen\":1699999500"));
             const char *st[4] = {idle, PRINTING, offl, strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""))};
@@ -1617,13 +1617,15 @@ int main(int argc, char **argv) {
                     spin(30);
                     paddy_ui_goto("home");
                     spin(10);
-                    EXPECT(tap_label("Models"));
+                    paddy_ui_goto("settings"); /* the gear opens the menu */
+                    spin(10);
+                    EXPECT(tap_label("Find models"));
                     spin(30);
-                    if (i != 2) EXPECT(paddy_ui_screen() != 0); /* the printer-offline layer covers the bar by design */
+                    EXPECT(paddy_ui_screen() != 0);
                     if (lib == 2) thumbs_deliver(); /* a picture lands while Models is open */
                     on_http(PADDY_API_SITES, 200, "{\"sites\":[],\"custom\":false}");
                     spin(30);
-                    EXPECT(tap_label("Devices"));
+                    paddy_ui_goto("home");
                     spin(10);
                 }
         }
