@@ -27,6 +27,8 @@ static size_t s_out_cap;
 static lv_image_dsc_t s_dsc;
 static bool s_shown;
 static uint32_t s_ok, s_bad;
+static volatile int64_t s_last_frame_us; /* when the newest frame arrived: a dropped stream keeps the last picture for a while */
+#define CAM_KEEP_US (8 * 1000000LL)
 
 /* Saved photos: their own buffers, so a photo never collides with the live stream. The server's cameras give 1280x720
  * or 1920x1080 stills; the decoded picture is scaled by LVGL when it is shown. */
@@ -59,6 +61,7 @@ static void on_jpeg(const uint8_t *jpg, size_t len, void *user) {
         return;
     }
     s_ok++;
+    s_last_frame_us = esp_timer_get_time();
     if ((s_ok % 100) == 1) ESP_LOGI(TAG, "frame %u: %ux%u decoded in %d us", (unsigned)s_ok, (unsigned)info.width, (unsigned)info.height,
                                     (int)(esp_timer_get_time() - t0));
     s_dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
@@ -294,9 +297,10 @@ static void cam_task(void *arg) {
             }
         }
         esp_http_client_cleanup(c);
-        hide();
+        /* the stream dropped: reconnect quietly and keep the last picture for a few seconds; the screen says "Connecting" after that */
+        if (esp_timer_get_time() - s_last_frame_us > CAM_KEEP_US) hide();
         /* 501 means this printer model has no supported camera: wait for the next request instead of hammering */
-        backoff = status == 501 ? 30000 : paddy_backoff_next(backoff);
+        backoff = status == 501 ? 30000 : (backoff ? 1000 : 500); /* a dropped stream comes back within a second or two */
         vTaskDelay(pdMS_TO_TICKS(backoff));
     }
 }

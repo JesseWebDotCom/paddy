@@ -1124,7 +1124,7 @@ int main(int argc, char **argv) {
         feed(PRINTING);
         paddy_ui_goto("home");
         spin(40);
-        EXPECT(n_cam_on == 0); /* no camera stream while the front page is showing */
+        EXPECT(n_cam_on == 1); /* the stream is warmed up while a print runs, so the camera card is ready when swiped to */
         layout_rule("front page with the plate picture", 10, 30);
         overlap_rule("front page plate picture");
         shot("home-picture-page");
@@ -1365,6 +1365,28 @@ int main(int argc, char **argv) {
         spin(20);
         shot("light-off-camera");
         paddy_ui_goto("home");
+    }
+
+    /* ===== the camera warms up with the home screen: "Connecting" with a spinner, "not available" only after 20 s, and a dropped stream goes back to "Connecting" ===== */
+    {
+        printf("  --- camera warm-up\n");
+        paddy_ui_set_camera(NULL);
+        feed(PRINTING);
+        paddy_ui_goto("camera");
+        spin(20);
+        EXPECT(HAS("Connecting") && !HAS("Camera not available"));
+        shot("camera-connecting");
+        advance(21000);
+        EXPECT(HAS("Camera not available") && !HAS("Connecting"));
+        paddy_ui_set_camera(&camdsc);
+        spin(20);
+        EXPECT(!HAS("Camera not available") && !HAS("Connecting"));
+        paddy_ui_set_camera(NULL); /* the stream dropped */
+        spin(20);
+        EXPECT(HAS("Connecting") && !HAS("Camera not available"));
+        paddy_ui_set_camera(&camdsc);
+        paddy_ui_goto("home");
+        spin(20);
     }
 
     /* ===== temperature icons and the filament chip ===== */

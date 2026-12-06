@@ -117,6 +117,8 @@ static struct {
     bool use_pin; /* the PIN pad instead of the pairing screen */
     const lv_image_dsc_t *cam;
     bool want_cam;
+    bool cam_gaveup;   /* the stream had CAM_WARM_MS and sent nothing: say so instead of "Connecting" */
+    uint32_t cam_t0;   /* lv_tick_get() when the stream was last wanted and had no frame */
     bool overlays;
     bool hud_off; /* the camera's side panel is folded to a chip */
     /* setup */
@@ -781,6 +783,28 @@ static void place_img(lv_obj_t *img, const lv_image_dsc_t *dsc, int bw, int bh, 
 
 static void place_cam(lv_obj_t *img, int bw, int bh, bool cover) { place_img(img, G.cam, bw, bh, cover); }
 
+/* No frame yet: a spinner and "Connecting" while the stream warms up or comes back; "Camera not available" only after it
+ * has had CAM_WARM_MS and still nothing arrived. */
+#define CAM_WARM_MS 20000
+static bool cam_warming(void) { return G.want_cam && !G.cam_gaveup; }
+static void cam_wait(lv_obj_t *c, int w, int h, int fs) {
+    if (cam_warming()) {
+        int sz = fs > 30 ? 72 : 52;
+        lv_obj_t *sp = lv_spinner_create(c);
+        lv_obj_remove_flag(sp, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_size(sp, sz, sz);
+        lv_obj_set_pos(sp, (w - sz) / 2, h / 2 - sz - 6);
+        lv_spinner_set_anim_params(sp, 1000, 90);
+        lv_obj_set_style_arc_width(sp, 6, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(sp, 6, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(sp, hx(0x2a2d33), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(sp, P.acc, LV_PART_INDICATOR);
+        lab(c, "Connecting", fs, hx(0x8d939c), 0, h / 2 + 12, w, LV_TEXT_ALIGN_CENTER);
+    } else {
+        lab(c, "Camera not available", fs, hx(0x8d939c), 0, h / 2 - 20, w, LV_TEXT_ALIGN_CENTER);
+    }
+}
+
 static lv_obj_t *cam_box(lv_obj_t *p, int x, int y, int w, int h, int radius, lv_obj_t **slot) {
     lv_obj_t *c = box(p, x, y, w, h, hx(0x15171a), radius);
     lv_obj_set_style_clip_corner(c, true, 0);
@@ -790,7 +814,7 @@ static lv_obj_t *cam_box(lv_obj_t *p, int x, int y, int w, int h, int radius, lv
         place_cam(img, w, h, true);
         *slot = img;
     } else {
-        lab(c, "Camera not available", 28, hx(0x8d939c), 0, h / 2 - 20, w, LV_TEXT_ALIGN_CENTER);
+        cam_wait(c, w, h, 28);
         *slot = NULL;
     }
     return c;
@@ -1380,7 +1404,7 @@ static void build_camera(lv_obj_t *r) {
         lv_obj_t *t = holder(r, 0, 0, 1280, 720);
         lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(t, on_click, LV_EVENT_CLICKED, ab_new(A_OVT, 0, 0));
-        lab(t, "Camera not available", 32, hx(0x8d939c), 0, 330, 1280, LV_TEXT_ALIGN_CENTER);
+        cam_wait(t, 1280, 720, 32);
     }
     if (!G.overlays) return;
     lv_obj_t *g = glass(r, PADX, 24, 1192 - 112 - 112, 96);
@@ -2527,9 +2551,12 @@ static uint32_t full_key(void) {
 
 static void sync_camera(void) {
     bool want = G.show == PADDY_SHOW_NORMAL && !G.setup && !G.idle.saver &&
-                ((G.screen == S_HOME && G.home_page == 1 && busy() && G.v.mode != PADDY_MODE_LOWFIL && G.v.mode != PADDY_MODE_RUNOUT) || G.screen == S_CAMERA);
+                ((G.screen == S_HOME && busy() && G.v.mode != PADDY_MODE_LOWFIL && G.v.mode != PADDY_MODE_RUNOUT) || G.screen == S_CAMERA);
+    /* the stream is warmed up as soon as the home screen shows a running print, and kept for as long as the camera card is in the row */
     if (want != G.want_cam) {
         G.want_cam = want;
+        G.cam_gaveup = false;
+        G.cam_t0 = lv_tick_get();
         if (G.cb.camera) G.cb.camera(want, G.cb.user);
     }
 }
@@ -2894,6 +2921,10 @@ static void tick_cb(lv_timer_t *t) {
         G.down_pending = false;
         G.link = PADDY_LINK_DOWN;
         render(false);
+    }
+    if (G.want_cam && !G.cam && !G.cam_gaveup && (uint32_t)(lv_tick_get() - G.cam_t0) >= CAM_WARM_MS) {
+        G.cam_gaveup = true;
+        render(true);
     }
     guide_tick(); /* a tip waits until the help, a sheet or the idle screen is out of the way */
     if (G.clean_until) {
@@ -4079,6 +4110,8 @@ void paddy_ui_set_pin_mode(bool pin) {
 void paddy_ui_set_camera(const lv_image_dsc_t *img) {
     bool had = G.cam != NULL;
     G.cam = img;
+    if (img) G.cam_gaveup = false;
+    else { G.cam_t0 = lv_tick_get(); G.cam_gaveup = false; } /* dropped: "Connecting" again, not "not available" */
     if ((img != NULL) != had) render(true);
 }
 
