@@ -217,6 +217,12 @@
       "note": "Job name opens the details. The Tab5 front page shows the big plate picture (progress over it) with a camera button; web shows the camera. Setting \"Show camera on home\" (Display) is Tab5 only for now: default off there, web keeps the camera."
     },
     {
+      "id": "spool-strip",
+      "title": "Spool dots in the front page top bar, left of the light: real colors, the spool in use ringed, a low or empty one dim with a red mark, the amount under it; one tap opens Filaments",
+      "routes": [],
+      "tab5": "built"
+    },
+    {
       "id": "plate-picture",
       "title": "Plate picture inside the print ring, with a subtitle (plate, filament, printer) under the job name",
       "routes": [],

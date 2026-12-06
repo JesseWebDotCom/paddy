@@ -543,27 +543,66 @@ static void home_status(lv_obj_t *p, int x, int y) {
     lab(p, w, 32, P.text, x + 32, y, 0, LV_TEXT_ALIGN_LEFT);
 }
 
+static lv_color_t parse_color(const char *s);
+static bool ext_shown(void); /* paddy_features.inc */
+#define FS_COL 50 /* one spool: its dot, and its amount under it */
+
+/* A small row of round spools in their real colors (the AMS slots, and the external one when it holds something), the one in use
+ * ringed in the accent color, an empty or nearly empty one dim with a red mark, the amount under it when it is known.
+ * It sits left of the light, ends at right_x, and one tap opens Filaments. */
+static int fil_strip_count(void) {
+    int n = G.st.tray_count < 4 ? G.st.tray_count : 4;
+    return n + (ext_shown() ? 1 : 0);
+}
+static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
+    int n = fil_strip_count();
+    if (n <= 0 || !G.have_state) return;
+    int w = n * FS_COL + 24, x = right_x - w;
+    lv_obj_t *b = btn(p, x, y, w, h, NULL, 0, K_ICON, A_GO, S_FILAMENTS, 0);
+    for (int i = 0; i < n; i++) {
+        const paddy_tray_t *t = i < G.st.tray_count && i < 4 ? &G.st.trays[i] : &G.st.ext;
+        bool empty = !t->type[0] || !strcmp(t->type, "Empty");
+        bool low = !empty && t->remain >= 0 && t->remain <= 12;
+        int cx = 12 + i * FS_COL + FS_COL / 2;
+        lv_obj_t *d = box(b, cx - 18, 8, 36, 36, empty ? P.card2 : parse_color(t->color), LV_RADIUS_CIRCLE);
+        lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_border_width(d, t->active ? 4 : 2, 0);
+        lv_obj_set_style_border_color(d, t->active ? P.acc : P.line, 0);
+        if (empty || low) lv_obj_set_style_bg_opa(d, LV_OPA_40, 0);
+        if (low) {
+            lv_obj_t *m = box(b, cx + 8, 4, 14, 14, P.err, LV_RADIUS_CIRCLE);
+            lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
+        }
+        if (!empty && t->remain >= 0) {
+            char a[8];
+            snprintf(a, sizeof a, "%d", t->remain);
+            lab(b, a, 24, low ? P.err : P.dim, cx - FS_COL / 2, 50, FS_COL, LV_TEXT_ALIGN_CENTER);
+        }
+    }
+}
+
 static void top_home(lv_obj_t *p) {
     home_status(p, PADX, 24 + 22);
-    if (G.st.name[0]) lab(p, G.st.name, 38, P.dim, PADX + 176, 24 + 20, 420, LV_TEXT_ALIGN_LEFT);
-    if (G.view) view_tag(p, 556, 24 + 21, 140);
+    if (G.st.name[0]) lab(p, G.st.name, 38, P.dim, PADX + 176, 24 + 20, 300, LV_TEXT_ALIGN_LEFT);
+    if (G.view) view_tag(p, 530, 24 + 21, 140);
     if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
-        lv_obj_t *dc = box(p, 640, 24 + 12, 140, 64, P.errbg, LV_RADIUS_CIRCLE);
+        lv_obj_t *dc = box(p, 530, 24 + 12, 140, 64, P.errbg, LV_RADIUS_CIRCLE);
         lab(dc, "Door open", 26, P.err, 0, 16, 140, LV_TEXT_ALIGN_CENTER);
     }
     if (!G.view && !(G.st.door && G.st.caps_door && G.have_state) && G.st.alert_count <= 0 && G.ota.state == PADDY_OTA_AVAILABLE) {
         /* a newer Tab5 build is ready (the quiet check found it): one tap installs it */
-        btn(p, 650, 24 + 4, 260, 80, "Update ready\nTap to install", 24, K_PRI, A_OTA, 1, 0);
+        btn(p, 526, 24 + 4, 200, 80, "Update ready\nTap to install", 24, K_PRI, A_OTA, 1, 0);
     }
     if (G.st.alert_count > 0) {
         char t[40];
         snprintf(t, sizeof t, LV_SYMBOL_WARNING "  %d %s", G.st.alert_count, G.st.alert_count > 1 ? "notices" : "notice");
-        lv_obj_t *nb = btn(p, 664, 24 + 4, 190, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
+        lv_obj_t *nb = btn(p, 530, 24 + 4, 190, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
     }
     /* The chamber light: one tap toggles it; the bulb is lit when the light is on and an outline when off. */
-    light_btn(p, 1036 - 24 - 88, 24, 88, 88);
+    light_btn(p, 1036, 24, 88, 88); /* bulb, ? and the spool strip hug the right edge, 24 px apart */
     help_btn(p, 1148, 24); /* the ? is always the last button at the right, on every screen */
+    fil_strip(p, 1036 - 24, 24, 88);
 }
 
 static int s_tag_x; /* a screen with its own button at the right moves the View only tag over (0: the usual place) */

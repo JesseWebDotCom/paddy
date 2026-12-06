@@ -461,7 +461,7 @@
    {"title": "What % left means", "text": "The bar shows how much filament is left, in percent. Full is 100. No amount means the spool has no tag.", "scene": "pct"},
    {"title": "Low or empty", "text": "Low is under about 15 percent. Change the spool soon. Empty is none: the print pauses.", "scene": "emptyvs"},
    {"title": "Humid and external", "text": "A Humid chip means the AMS is damp: dry the spools. The external spool shows only when one is loaded.", "scene": "color"},
-   {"title": "In use", "text": "The In use badge marks the spool the printer is using now.", "scene": "inuse"},
+   {"title": "In use", "text": "The In use badge marks the spool in use now. The dots on the front page show it too: tap them to come here.", "scene": "inuse"},
    {"title": "Changing a spool", "text": "Wait until nothing is printing. Pick the slot, unload, then load the new spool.", "scene": "unload"}
   ]},
   {"id": "s-library", "title": "Print library", "blurb": "Pick what to print", "cards": [

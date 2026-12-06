@@ -1274,7 +1274,7 @@ static const help_card_t HL_s_filaments[] = {
     {"What % left means", "The bar shows how much filament is left, in percent. Full is 100. No amount means the spool has no tag.", 62},
     {"Low or empty", "Low is under about 15 percent. Change the spool soon. Empty is none: the print pauses.", 64},
     {"Humid and external", "A Humid chip means the AMS is damp: dry the spools. The external spool shows only when one is loaded.", 34},
-    {"In use", "The In use badge marks the spool the printer is using now.", 93},
+    {"In use", "The In use badge marks the spool in use now. The dots on the front page show it too: tap them to come here.", 93},
     {"Changing a spool", "Wait until nothing is printing. Pick the slot, unload, then load the new spool.", 31},
 };
 static const help_card_t HL_s_library[] = {

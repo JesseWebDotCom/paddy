@@ -209,7 +209,8 @@ static void sound(int t, void *u) { (void)u; printf("  sound %d\n", t); }
 static void pair(int c, void *u) { (void)u; printf("  pairing command %d\n", c); }
 static int last_fetch, last_post_what, n_fetch, n_post;
 static char last_post_body[800];
-static void fetch(int what, void *u) { (void)u; last_fetch = what; n_fetch++; printf("  fetch %d\n", what); }
+static int n_costs_get;
+static void fetch(int what, void *u) { (void)u; if (what == PADDY_API_COSTS_GET) n_costs_get++; last_fetch = what; n_fetch++; printf("  fetch %d\n", what); }
 /* plate pictures: a red boat on a dark plate, delivered the way the net task would (after the call, not inside it) */
 static lv_image_dsc_t th_dsc[PADDY_THUMB_SLOTS];
 static uint16_t th_pix[PADDY_THUMB_SLOTS][256 * 256];
@@ -1055,8 +1056,13 @@ int main(int argc, char **argv) {
         spin(40);
         EXPECT(n_cam_on == 0); /* no camera stream while the front page is showing */
         EXPECT(HAS("42%"));
-        layout_rule("front page with the plate picture", 10, 16);
+        layout_rule("front page with the plate picture", 11, 21);
         overlap_rule("front page plate picture");
+        shot("home-spool-strip");
+        tap_down(925, 68); tap_up(); spin(20); /* the spool strip left of the light opens Filaments */
+        EXPECT(paddy_ui_screen() == 4);
+        paddy_ui_goto("home");
+        spin(20);
         EXPECT(tap_label(LV_SYMBOL_VIDEO)); /* the camera button on the picture */
         spin(40);
         EXPECT(n_cam_on == 1);
@@ -1138,14 +1144,14 @@ int main(int argc, char **argv) {
             paddy_ui_goto("home");
             printf("  --- light button, %s, light off\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(937, 68); /* the Light button */
+            tap_down(1080, 68); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}"));
             shot(i == 0 ? "light-off-printing" : i == 1 ? "light-off-idle" : "light-off-paused");
             feed(edit(states[i], "\"light\":false", "\"light\":true"));
             printf("  --- light button, %s, light on\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(937, 68); /* the Light button */
+            tap_down(1080, 68); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":false}"));
             shot(i == 0 ? "light-on-printing" : i == 1 ? "light-on-idle" : "light-on-paused");
@@ -1176,7 +1182,7 @@ int main(int argc, char **argv) {
         printf("  --- the filament chip: ok, short, low, spool holder, heating, paused\n");
         with(p1s, "home", "chip-printing-ok");
         EXPECT(find_plain_label(lv_screen_active(), "Slot 1") == NULL); /* a calm front page: no filament chip while all is well */
-        layout_rule("front page, printing", 10, 16);
+        layout_rule("front page, printing", 11, 21);
         static const char *LIB =
             "[{\"name\":\"Big vase.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":30000,\"grams\":900,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"usedG\":900}],\"hasGcode\":true}]}]";
         paddy_ui_goto("library");
@@ -1188,9 +1194,9 @@ int main(int argc, char **argv) {
         with(edit(p1s, "\"active\":true", "\"active\":false"), "home", "chip-printing-holder");
         EXPECT(find_plain_label(lv_screen_active(), "Spool holder") == NULL && find_plain_label(lv_screen_active(), "unknown") == NULL);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "home", "chip-heating");
-        layout_rule("front page, heating", 10, 18);
+        layout_rule("front page, heating", 11, 23);
         with(edit(p1s, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "home", "chip-paused");
-        layout_rule("front page, paused", 10, 17);
+        layout_rule("front page, paused", 11, 22);
         with(p1s, "filaments", "filaments-calm");
         layout_rule("filaments", 12, 24);
         with(p1s, "settings", "me-sizes");
@@ -1308,11 +1314,11 @@ int main(int argc, char **argv) {
         shot("saver-off");
         /* a touch only wakes: the light button is under the finger and must not fire */
         last_cmd[0] = 0;
-        tap_down(937, 68); /* the Light button */
+        tap_down(1080, 68); /* the Light button */
         tap_up();
         EXPECT(last_cmd[0] == 0);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100);
-        tap_down(937, 68); /* the Light button */
+        tap_down(1080, 68); /* the Light button */
         tap_up();
         EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}")); /* the second touch is a normal press */
         /* the gear under a touch while dim: it wakes, it does not open Settings */
@@ -1403,7 +1409,8 @@ int main(int argc, char **argv) {
 
         printf("  --- costs\n");
         paddy_ui_goto("settings");
-        EXPECT(tap_label("Costs") && last_fetch == PADDY_API_COSTS_GET);
+        n_costs_get = 0;
+        EXPECT(tap_label("Costs") && n_costs_get > 0); /* the 5 s poll can also fetch: count, do not compare the last one */
         on_http(PADDY_API_COSTS_GET, 200, "{\"pricePerKg\":22,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"$\",\"timelapse\":false}");
         shot("f-costs");
         n_post = 0;
