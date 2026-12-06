@@ -471,7 +471,7 @@ func (s *Server) queueSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if q.StartAt != 0 {
-		s.logAction(r, "scheduled a print to start at "+time.Unix(q.StartAt, 0).Format("Mon 3:04 PM"))
+		s.logAction(r, "scheduled a print to start at "+time.Unix(q.StartAt, 0).In(s.location()).Format("Mon 3:04 PM"))
 	}
 	writeJSON(w, map[string]int64{"startAt": q.StartAt})
 }
