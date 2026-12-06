@@ -50,6 +50,7 @@
   function loop(t) {
     const dt = Math.max(1, Math.min(200, Math.round(t - last)));
     last = t;
+    pumpPointer(t);
     if (call.frame(dt)) dirtyDraw = true;
     if (dirtyDraw) { draw(); if (ruler) drawRuler(); }
     else if (ruler && t - lastRuler > 700) drawRuler();
@@ -57,12 +58,25 @@
   }
 
   /* ---- touch ---- */
+  /* LVGL reads the pointer on its own 33 ms timer, once per frame. Every press and release goes through a queue, one change per
+   * frame, and a press is held for 90 ms, so a quick click is seen even when the page is slow or in the background. */
   let down = false;
+  const pq = []; let pressAt = 0;
+  const pointer = (x, y, d, rel) => { const l = pq[pq.length - 1]; if (l && l[2] === d && !l[3] && !rel) { l[0] = x; l[1] = y; } else pq.push([x, y, d, rel]); }; /* only moves merge; a release keeps its own spot */
+  const pumpPointer = (t) => {
+    if (!pq.length) return;
+    const e = pq[0];
+    if (e[2] === 0 && pressAt && t - pressAt < 90) return; /* keep a short press down a little longer */
+    pq.shift();
+    if (e[2] === 1 && !pressAt) pressAt = t;
+    if (e[2] === 0) pressAt = 0;
+    call.pointer(e[0], e[1], e[2]);
+  };
   const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * W / r.width), Math.round((e.clientY - r.top) * H / r.height)]; };
-  wrap.addEventListener('pointerdown', (e) => { down = true; wrap.setPointerCapture(e.pointerId); const [x, y] = pos(e); call.pointer(x, y, 1); e.preventDefault(); });
-  wrap.addEventListener('pointermove', (e) => { const [x, y] = pos(e); if (down) call.pointer(x, y, 1); else call.pointer(x, y, 0); hover(x, y); });
-  wrap.addEventListener('pointerup', (e) => { down = false; const [x, y] = pos(e); call.pointer(x, y, 0); });
-  wrap.addEventListener('pointercancel', () => { down = false; call.pointer(0, 0, 0); });
+  wrap.addEventListener('pointerdown', (e) => { down = true; try { wrap.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that is already gone */ } const [x, y] = pos(e); pointer(x, y, 1); e.preventDefault(); });
+  wrap.addEventListener('pointermove', (e) => { const [x, y] = pos(e); pointer(x, y, down ? 1 : 0); hover(x, y); });
+  wrap.addEventListener('pointerup', (e) => { down = false; const [x, y] = pos(e); pointer(x, y, 0, true); });
+  wrap.addEventListener('pointercancel', () => { down = false; pointer(0, 0, 0, true); });
 
   /* ---- scale: fit the window or 1:1 ---- */
   let size = LS.get('size', 'fit'), ruler = LS.get('ruler', false);

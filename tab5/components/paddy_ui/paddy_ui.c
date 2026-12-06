@@ -123,7 +123,8 @@ static struct {
     lv_obj_t *cam_prev, *cam_full;
     lv_obj_t *pin_dots[12];
     int pin_dot_n;
-    lv_obj_t *pin_err_l, *found_btn, *status_l;
+    lv_obj_t *pin_err_l, *found_btn, *status_l, *pin_go, *pin_spin;
+    bool pin_busy; /* a PIN was sent and the answer has not come back */
     lv_obj_t *ta_ssid, *ta_pass, *ta_srv, *save_btn, *show_btn;
     lv_obj_t *hold_bar;
     uint32_t hold_t0;
@@ -1915,7 +1916,19 @@ static void pin_refresh(void) {
     for (int i = 0; i < G.pin_dot_n; i++) {
         lv_obj_set_style_bg_color(G.pin_dots[i], i < n ? P.text : P.card2, 0);
     }
-    if (G.pin_err_l) lv_label_set_text(G.pin_err_l, G.pin_err);
+    if (G.pin_err_l) lv_label_set_text(G.pin_err_l, G.pin_busy ? "Signing in..." : G.pin_err);
+    if (G.pin_err_l) lv_obj_set_style_text_color(G.pin_err_l, G.pin_busy ? P.dim : P.err, 0);
+    if (G.pin_err_l) lv_obj_set_x(G.pin_err_l, G.pin_busy ? 116 : 64);
+    if (G.pin_spin) {
+        if (G.pin_busy) lv_obj_remove_flag(G.pin_spin, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(G.pin_spin, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (G.pin_go) { /* the check key works once 6 digits are in and nothing is being sent */
+        bool on = n >= 6 && !G.pin_busy;
+        if (on) lv_obj_add_flag(G.pin_go, LV_OBJ_FLAG_CLICKABLE);
+        else lv_obj_remove_flag(G.pin_go, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_opa(G.pin_go, on ? LV_OPA_COVER : LV_OPA_40, 0);
+    }
 }
 
 static void build_pin(lv_obj_t *l) {
@@ -1929,10 +1942,20 @@ static void build_pin(lv_obj_t *l) {
     G.pin_dot_n = 8;
     for (int i = 0; i < 8; i++) G.pin_dots[i] = dot(l, 64 + i * 56, 400, 34, P.card2);
     G.pin_err_l = labw(l, "", 32, P.err, 64, 470, 600);
+    G.pin_spin = lv_spinner_create(l);
+    lv_obj_remove_flag(G.pin_spin, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(G.pin_spin, 40, 40);
+    lv_obj_set_pos(G.pin_spin, 64, 470);
+    lv_spinner_set_anim_params(G.pin_spin, 1000, 90);
+    lv_obj_set_style_arc_width(G.pin_spin, 5, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(G.pin_spin, 5, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(G.pin_spin, P.line, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(G.pin_spin, P.acc, LV_PART_INDICATOR);
+    lv_obj_add_flag(G.pin_spin, LV_OBJ_FLAG_HIDDEN);
     btn(l, 64, 600, 560, 88, "Pair with a code instead", 32, K_OUT, A_USECODE, 0, 0);
     for (int i = 0; i < 12; i++) {
         int col = i % 3, row = i / 3;
-        int x = 700 + col * 186, y = 70 + row * 142;
+        int x = 700 + col * 186, y = 124 + row * 142; /* below the ? button, which sits at the top right */
         char t[8];
         if (i < 9) {
             snprintf(t, sizeof t, "%d", i + 1);
@@ -1942,8 +1965,7 @@ static void build_pin(lv_obj_t *l) {
         } else if (i == 10) {
             btn(l, x, y, 170, 128, "0", 56, K_NORM, A_PIN, 0, 0);
         } else {
-            lv_obj_t *go = btn(l, x, y, 170, 128, LV_SYMBOL_OK, 40, K_PRI, A_PINGO, 0, 0);
-            if (strlen(G.pin) < 6) disable(go);
+            G.pin_go = btn(l, x, y, 170, 128, LV_SYMBOL_OK, 40, K_PRI, A_PINGO, 0, 0);
         }
     }
     pin_refresh();
@@ -2293,7 +2315,7 @@ static void render(bool force) {
         lv_obj_clean(G.full_l);
         G.off_sub = NULL;
         G.pin_dot_n = 0;
-        G.pin_err_l = G.found_btn = G.status_l = NULL;
+        G.pin_err_l = G.found_btn = G.status_l = G.pin_go = G.pin_spin = NULL;
         G.ta_ssid = G.ta_pass = G.ta_srv = G.save_btn = G.show_btn = NULL;
         use_pool(POOL_FULL);
         if (!G.setup && G.show != PADDY_SHOW_NO_WIFI && G.show != PADDY_SHOW_SERVER_OFFLINE && G.show != PADDY_SHOW_WRONG_CODE &&
@@ -3255,13 +3277,21 @@ static void act(int a, int v, int k) {
             G.pin[n] = (char)('0' + v);
             G.pin[n + 1] = 0;
             G.pin_err[0] = 0;
+            if (n + 1 == 8 && G.cb.login && !G.pin_busy) { /* the pad has 8 dots: a full PIN goes in by itself */
+                G.pin_busy = true;
+                G.cb.login(G.pin, G.cb.user);
+                G.pin[0] = 0;
+            }
         }
         break;
     case A_PINX:
         if (G.pin[0]) G.pin[strlen(G.pin) - 1] = 0;
         break;
     case A_PINGO:
-        if (G.cb.login) G.cb.login(G.pin, G.cb.user);
+        if (G.cb.login && !G.pin_busy && strlen(G.pin) >= 6) {
+            G.pin_busy = true;
+            G.cb.login(G.pin, G.cb.user);
+        }
         G.pin[0] = 0;
         break;
     case A_OVT: G.overlays = !G.overlays; break;
@@ -3572,6 +3602,7 @@ void paddy_ui_on_http(int what, int status, const char *body, size_t len) {
 void paddy_ui_set_login_error(const char *msg) {
     if (msg && msg[0] && strcmp(G.pin_err, msg) != 0) play(PADDY_TONE_SIGNIN); /* a wrong PIN has its own tone */
     snprintf(G.pin_err, sizeof G.pin_err, "%s", msg ? msg : "");
+    G.pin_busy = false;
     pin_refresh();
 }
 

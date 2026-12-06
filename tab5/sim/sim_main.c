@@ -197,7 +197,8 @@ static void layout_rule(const char *what, int max_press, int max_labels) {
     EXPECT(labels <= max_labels);
 }
 static void cmd(const char *b, void *u) { (void)u; snprintf(last_cmd, sizeof last_cmd, "%s", b); printf("  cmd -> %s\n", b); }
-static void login(const char *pin, void *u) { (void)u; printf("  login with %zu digits\n", strlen(pin)); }
+static int n_login; static size_t last_login_len;
+static void login(const char *pin, void *u) { (void)u; n_login++; last_login_len = strlen(pin); printf("  login with %zu digits\n", strlen(pin)); }
 static void camera(bool on, void *u) { (void)u; printf("  camera stream %s\n", on ? "on" : "off"); }
 static void pref(const char *k, int v, void *u) { (void)u; printf("  pref %s=%d\n", k, v); }
 static void setup(const char *a, const char *b, const char *c, void *u) { (void)u; (void)b; printf("  setup ssid=%s server=%s\n", a, c); }
@@ -484,8 +485,57 @@ static int qm_collisions(lv_obj_t *o, lv_obj_t *q, lv_area_t *qa) {
     }
     return n;
 }
+/* No two things you can press may overlap (a card and the button inside it do not count: that is a parent and its child). */
+static bool ov_visible(lv_obj_t *o) {
+    for (; o; o = lv_obj_get_parent(o)) if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return false;
+    return true;
+}
+static bool ov_kin(lv_obj_t *a, lv_obj_t *b) {
+    for (lv_obj_t *o = a; o; o = lv_obj_get_parent(o)) if (o == b) return true;
+    for (lv_obj_t *o = b; o; o = lv_obj_get_parent(o)) if (o == a) return true;
+    return false;
+}
+static int ov_collect(lv_obj_t *o, lv_obj_t **out, int n) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && n < 200) out[n++] = c;
+        n = ov_collect(c, out, n);
+    }
+    return n;
+}
+static lv_obj_t *ov_top_layer(lv_obj_t *scr) { /* a full-screen layer (offline, PIN pad) hides the page under it: only it counts */
+    lv_obj_t *top = scr;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(scr); i++) {
+        lv_obj_t *c = lv_obj_get_child(scr, (int32_t)i);
+        if (!lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN) && lv_obj_get_width(c) >= 1280 && lv_obj_get_height(c) >= 720) top = c;
+    }
+    return top;
+}
+static int ov_group(const char *name, lv_obj_t *root) {
+    lv_obj_t *all[200];
+    int n = ov_collect(root, all, 0), bad = 0;
+    for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) {
+        if (ov_kin(all[i], all[j]) || !ov_visible(all[i]) || !ov_visible(all[j])) continue;
+        lv_area_t a, b, r;
+        lv_obj_update_layout(all[i]); lv_obj_update_layout(all[j]);
+        lv_obj_get_coords(all[i], &a); lv_obj_get_coords(all[j], &b);
+        r.x1 = a.x1 > b.x1 ? a.x1 : b.x1; r.y1 = a.y1 > b.y1 ? a.y1 : b.y1;
+        r.x2 = a.x2 < b.x2 ? a.x2 : b.x2; r.y2 = a.y2 < b.y2 ? a.y2 : b.y2;
+        if (r.x2 - r.x1 < 6 || r.y2 - r.y1 < 6) continue; /* apart, touching edges, or a rounded corner */
+        bad++;
+        printf("   overlap on %s: (%d,%d %dx%d) and (%d,%d %dx%d)\n", name, (int)a.x1, (int)a.y1, (int)lv_area_get_width(&a), (int)lv_area_get_height(&a),
+               (int)b.x1, (int)b.y1, (int)lv_area_get_width(&b), (int)lv_area_get_height(&b));
+    }
+    return bad;
+}
+static void overlap_rule(const char *name) {
+    int bad = ov_group(name, ov_top_layer(lv_screen_active())) + ov_group(name, lv_layer_top());
+    EXPECT(bad == 0);
+}
 static void qm_check(const char *name, const char *lesson) {
     spin(40);
+    overlap_rule(name);
     lv_obj_t *q = qm_find(lv_layer_top());
     bool on_top = q != NULL; /* a sheet or an overlay: what is under it does not count */
     if (!q) q = qm_find(lv_screen_active());
@@ -617,6 +667,25 @@ int main(int argc, char **argv) {
     }
     paddy_ui_set_pin_mode(true);
     shot("pin");
+    spin(40);
+    overlap_rule("pin");
+    {   /* typing a PIN: the pad is built empty, so the check key must wake up as digits go in, and a full PIN goes by itself */
+        n_login = 0;
+        for (int d = 1; d <= 5; d++) { char t[4]; snprintf(t, sizeof t, "%d", d); EXPECT(tap_label(t)); }
+        tap_label(LV_SYMBOL_OK); /* 5 digits: not yet */
+        EXPECT(n_login == 0);
+        EXPECT(tap_label("6"));
+        shot("pin-6");
+        tap_label(LV_SYMBOL_OK); /* 6 digits: the check key sends it */
+        EXPECT(n_login == 1 && last_login_len == 6);
+        spin(40);
+        shot("pin-signing-in");
+        paddy_ui_set_login_error("That PIN is not right.");
+        spin(20);
+        for (int d = 1; d <= 8; d++) { char t[4]; snprintf(t, sizeof t, "%d", d); tap_label(t); }
+        EXPECT(n_login == 2 && last_login_len == 8); /* the 8th digit sends it */
+        paddy_ui_set_login_error(NULL);
+    }
     paddy_ui_set_login_error("That PIN is not right.");
     paddy_ui_set_link(PADDY_LINK_LIVE);
     paddy_ui_set_link(PADDY_LINK_DOWN);
