@@ -1,0 +1,2101 @@
+{
+  "version": 1,
+  "fetched": "2026-12-06",
+  "note": "Material advice for the Print tips feature, taken from Bambu Lab's own wiki (wiki.bambulab.com) on the fetched date. Pick a material by lower-case tokens of the filament type string (letters and digits between other characters). A word in `match` hits when it equals a token. Check materials in the order listed in `order`, so the CF/GF match wins over the base material: PLA-CF or PETG-CF reaches cf-gf first, then its `variants` entry pla-cf or petg-cf gives the PLA or PETG door rule. Use the `default` entry, then the first matching `variants` entry, then the `models` entry for the printer model. Anything not found on a Bambu Lab page is null here and listed under `unverified` for review.",
+  "order": [
+    "cf-gf",
+    "pva-support",
+    "pc",
+    "pa",
+    "asa",
+    "abs",
+    "tpu",
+    "petg",
+    "pla"
+  ],
+  "materials": {
+    "pla": {
+      "name": "PLA",
+      "match": [
+        "pla",
+        "basic",
+        "matte",
+        "silk",
+        "tough",
+        "aero"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "crack",
+          "text": "Open the door a little, or take off the top lid, when the bed is over 45 C.",
+          "bed_over_c": 45
+        },
+        "chamber": "Keep the chamber cool. A hot chamber softens PLA early and can clog the hotend.",
+        "ventilation": {
+          "needed": true,
+          "text": "Print in a room with fresh air."
+        },
+        "plate": {
+          "recommended": [
+            "Cool Plate",
+            "Textured PEI",
+            "Smooth PEI"
+          ],
+          "glue": "optional",
+          "text": "Cool Plate is best at 35 to 45 C. PEI plates use 45 to 65 C."
+        },
+        "nozzle": {
+          "type": "stainless",
+          "text": "A standard nozzle is fine. No hardened steel needed."
+        },
+        "dry": {
+          "needed": "recommended",
+          "temp_c": 50,
+          "hours": 8,
+          "text": "Basic PLA is often fine from the bag. Dry it if it strings."
+        },
+        "ams": {
+          "value": "works",
+          "text": "PLA works with the AMS and the AMS lite."
+        },
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "PLA: crack the door open",
+        "details": [
+          "Bed over 45 C: door open a bit or lid off.",
+          "On the Cool Plate at 35 to 45 C, the door can stay shut.",
+          "Hot room? Lower the bed by 5 to 10 C."
+        ]
+      },
+      "models": {
+        "P1S": {
+          "door_lid": {
+            "value": "crack",
+            "text": "Open the front door, or take off the top lid. PEI plates need a 55 C bed.",
+            "bed_over_c": 45
+          },
+          "chamber": "The P1S chamber fan turns on above a 50 C bed, but a warm room can still clog it.",
+          "headline": "PLA: door open or top lid off",
+          "details": [
+            "PEI plate: door open or top lid off.",
+            "Cool Plate at 35 C: door and lid can stay on.",
+            "Hot room? Lower the bed by 5 to 10 C."
+          ]
+        },
+        "X1C": {
+          "door_lid": {
+            "value": "crack",
+            "text": "Open the front door, or take off the top lid, unless you use the Cool Plate.",
+            "bed_over_c": 45
+          },
+          "headline": "PLA: door open or top lid off",
+          "details": [
+            "PEI plate: door open or top lid off.",
+            "Cool Plate: door and lid can stay on.",
+            "Hot room? Lower the bed by 5 to 10 C."
+          ]
+        },
+        "X1E": {
+          "door_lid": {
+            "value": "crack",
+            "text": "If the bed is at or above the softening point, open the door and take off the lid.",
+            "bed_over_c": 45
+          },
+          "chamber": "Keep chamber heating off (0 C) for PLA. High heat can clog the nozzle.",
+          "headline": "PLA: heater off, door open"
+        },
+        "H2D": {
+          "door_lid": {
+            "value": "crack",
+            "text": "Its vents open on their own. Open the door too if the bed is over 45 C or it warns of heat.",
+            "bed_over_c": 45
+          },
+          "chamber": "With chamber heating off, the H2D runs in cooling mode and opens its vents.",
+          "headline": "PLA: H2D vents itself",
+          "details": [
+            "Chamber heating off: it cools by itself.",
+            "Bed over 45 C or a heat warning: open the door.",
+            "Keep the chamber heater off for PLA."
+          ]
+        },
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "chamber": "The heat does not build up, so PLA needs no changes.",
+          "headline": "PLA: no door or lid needed",
+          "details": [
+            "Open frame printer: nothing to open.",
+            "PLA is a great fit for this printer."
+          ]
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "chamber": "Do not enclose it. PLA needs no changes.",
+          "headline": "PLA: no door or lid needed",
+          "details": [
+            "Open frame printer: nothing to open.",
+            "Bambu says do not enclose this printer."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "chamber": "Do not enclose it. PLA needs no changes.",
+          "headline": "PLA: no door or lid needed",
+          "details": [
+            "Open frame printer: nothing to open.",
+            "Bambu says do not enclose this printer."
+          ]
+        }
+      },
+      "variants": {
+        "silk": {
+          "match": [
+            "silk"
+          ],
+          "dry": {
+            "needed": "recommended",
+            "temp_c": 55,
+            "hours": 8,
+            "text": "Dry Silk PLA before use to stop stringing."
+          },
+          "details": [
+            "Dry it at 55 C for 8 hours first.",
+            "Bed over 45 C: door open a bit or lid off.",
+            "Parts are weaker between layers than basic PLA."
+          ]
+        },
+        "wood": {
+          "match": [
+            "wood"
+          ],
+          "dry": {
+            "needed": "yes",
+            "temp_c": 55,
+            "hours": 8,
+            "text": "Wood PLA must be dried well before printing."
+          },
+          "ventilation": {
+            "needed": true,
+            "text": "Wood PLA smells a little. Open a window."
+          },
+          "nozzle": {
+            "type": "stainless",
+            "text": "No 0.2 mm nozzle: the wood powder can clog it."
+          },
+          "details": [
+            "Dry it at 55 C for 8 hours first.",
+            "It smells a little. Use fresh air.",
+            "Skip the 0.2 mm nozzle."
+          ]
+        },
+        "glow": {
+          "match": [
+            "glow"
+          ],
+          "nozzle": {
+            "type": "hardened",
+            "text": "Hardened steel nozzle needed. The glow powder wears steel."
+          },
+          "ams": {
+            "value": "not_recommended",
+            "text": "Do not use the AMS lite. The filament is rough and hard to feed."
+          },
+          "headline": "PLA Glow: hardened nozzle",
+          "details": [
+            "Use a hardened steel nozzle.",
+            "Skip the AMS lite.",
+            "Bed over 45 C: door open a bit or lid off."
+          ]
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "nozzle",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/pla",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "ventilation",
+            "nozzle",
+            "dry",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/troubleshooting/hmscode/0300_A100_0001_0001",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "variants",
+          "claim": "PLA+ from other brands: no Bambu Lab page exists.",
+          "why": "Bambu does not sell PLA+; the PLA Basic advice is only a guess for it.",
+          "verified": false
+        },
+        {
+          "field": "variants",
+          "claim": "PLA Marble and PLA Sparkle: hardened nozzle or not.",
+          "why": "The nozzle table says not required, but the particle-filled list says use hardened steel. Left out.",
+          "verified": false
+        },
+        {
+          "field": "plate",
+          "claim": "Plate advice for PLA Silk.",
+          "why": "The PLA page says a low-temperature plate is not recommended for Silk, but the wording is unclear. No plate rule was written.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "PLA drying numbers differ between pages. Basic uses 50 C for 8 h (drying table). Silk, Wood, Aero use 55 C for 8 h (PLA page).",
+        "H2D door advice comes from the general enclosed printer rule plus the H2D cooling mode page. No H2D sentence about PLA and the door was found.",
+        "The P1S table says PLA with a 55 C bed on the textured plate; the newer material table says 45 to 65 C for PEI plates."
+      ]
+    },
+    "petg": {
+      "name": "PETG",
+      "match": [
+        "petg",
+        "pet-g"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "closed",
+          "text": "Door shut is fine. If the bed is over 70 C or the room is hot, open the door or lift the lid.",
+          "bed_over_c": 70
+        },
+        "chamber": "PETG softens at about 60 to 80 C, so a very hot chamber can clog it.",
+        "ventilation": {
+          "needed": true,
+          "text": "Print in a room with fresh air."
+        },
+        "plate": {
+          "recommended": [
+            "Textured PEI",
+            "Smooth PEI",
+            "Engineering Plate"
+          ],
+          "glue": "optional",
+          "text": "Not on the Cool Plate. Bed is 60 to 80 C. Glue stick helps if corners lift."
+        },
+        "nozzle": {
+          "type": "stainless",
+          "text": "A standard nozzle is fine. No hardened steel needed."
+        },
+        "dry": {
+          "needed": "recommended",
+          "temp_c": 65,
+          "hours": 8,
+          "text": "PETG soaks up water fast. Dry it for clean prints."
+        },
+        "ams": {
+          "value": "works",
+          "text": "PETG works with the AMS and the AMS lite."
+        },
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "PETG: door shut, hot room open",
+        "details": [
+          "Not on the Cool Plate. Bed is 60 to 80 C.",
+          "Bed over 70 C: crack the door or take off the lid.",
+          "Dry it first. Wet PETG strings and bubbles."
+        ]
+      },
+      "models": {
+        "X1E": {
+          "chamber": "Keep chamber heating off (0 C) for PETG. High heat can clog the nozzle.",
+          "headline": "PETG: heater off, door shut"
+        },
+        "H2D": {
+          "chamber": "With chamber heating off, the H2D runs in cooling mode and opens its vents."
+        },
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "chamber": "Bambu says an enclosed printer is better for PETG. Avoid drafts.",
+          "headline": "PETG: avoid drafts",
+          "details": [
+            "Open frame printer: nothing to open.",
+            "Keep cold air and fans away from it.",
+            "Dry it first. Wet PETG strings and bubbles."
+          ]
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "chamber": "Bambu says an enclosed printer is better for PETG. Avoid drafts.",
+          "headline": "PETG: avoid drafts",
+          "details": [
+            "Open frame printer: nothing to open.",
+            "Keep cold air and fans away from it.",
+            "Dry it first. Wet PETG strings and bubbles."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "chamber": "Bambu says an enclosed printer is better for PETG. Avoid drafts.",
+          "headline": "PETG: avoid drafts",
+          "details": [
+            "Open frame printer: nothing to open.",
+            "Keep cold air and fans away from it.",
+            "Dry it first. Wet PETG strings and bubbles."
+          ]
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "nozzle",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/petg",
+          "fetched": "2026-12-06",
+          "covers": [
+            "ventilation",
+            "plate",
+            "nozzle",
+            "dry",
+            "ams"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/knowledge-sharing/common-print-quality-problem",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "variants",
+          "claim": "PETG Matte plate limits.",
+          "why": "The PETG page lists Textured PEI, Smooth PEI and Cool Plate SuperTack for Matte, but the plate table says no Cool Plate for PETG. Left out.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "PETG drying numbers differ: 60 to 65 C for 8 h (PETG page), 60 to 70 C for 8 h (drying table). 65 C is inside both.",
+        "Door advice for PETG differs by page. The older heat creep table says lid on; the newer material table says take it off if the bed is over 70 C. The newer one is used.",
+        "The open-frame note (enclosed printer is better) comes from a note under the printer table in the material guide."
+      ]
+    },
+    "tpu": {
+      "name": "TPU",
+      "match": [
+        "tpu"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "crack",
+          "text": "Take off the top lid, or open the door. Bambu lists TPU as a lid-off material."
+        },
+        "chamber": "TPU softens easily, so keep the chamber cool.",
+        "ventilation": {
+          "needed": true,
+          "text": "Print in a room with fresh air."
+        },
+        "plate": {
+          "recommended": [
+            "Textured PEI",
+            "Smooth PEI",
+            "Engineering Plate"
+          ],
+          "glue": "optional",
+          "text": "Not on the Cool Plate SuperTack. Bed is 30 to 45 C."
+        },
+        "nozzle": {
+          "type": "stainless",
+          "text": "Standard nozzle, 0.4 mm or larger. TPU 85A needs 0.6 mm or larger."
+        },
+        "dry": {
+          "needed": "yes",
+          "temp_c": 70,
+          "hours": 8,
+          "text": "TPU must be dry. Wet TPU strings, bubbles and fails."
+        },
+        "ams": {
+          "value": "no",
+          "text": "Only Bambu TPU for AMS goes in the AMS. Other TPU feeds from outside it."
+        },
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "TPU: lid off, keep default speed",
+        "details": [
+          "Take the top lid off or open the door.",
+          "Dry it first. Do not raise the print speed.",
+          "Not on the Cool Plate SuperTack."
+        ]
+      },
+      "models": {
+        "X1E": {
+          "chamber": "Keep chamber heating off (0 C) for TPU. High heat can clog the nozzle."
+        },
+        "H2D": {
+          "chamber": "With chamber heating off, the H2D runs in cooling mode and opens its vents."
+        },
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          }
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "details": [
+            "Open frame printer: nothing to open.",
+            "TPU 85A does not work on the A1 series.",
+            "Dry it first. Keep the default speed."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "details": [
+            "Open frame printer: nothing to open.",
+            "TPU 85A does not work on the A1 series.",
+            "Dry it first. Keep the default speed."
+          ]
+        }
+      },
+      "variants": {
+        "tpu-for-ams": {
+          "match": [
+            "ams"
+          ],
+          "ams": {
+            "value": "works",
+            "text": "TPU for AMS feeds fine through the AMS and the AMS lite."
+          },
+          "headline": "TPU for AMS: lid off",
+          "details": [
+            "Take the top lid off or open the door.",
+            "This grade feeds through the AMS.",
+            "Dry it first. Keep the default speed."
+          ]
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "nozzle",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/knowledge-sharing/tpu-printing-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "ventilation",
+            "plate",
+            "nozzle",
+            "dry",
+            "ams"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/tpu-85a-90a-printing-guide-for-p-series",
+          "fetched": "2026-12-06",
+          "covers": [
+            "plate",
+            "nozzle",
+            "dry",
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "dry",
+          "claim": "Exact TPU drying temperature.",
+          "why": "The drying table gives a range of 65 to 75 C for 8 h; 70 C is the middle, not a number Bambu names.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "TPU door advice: the heat creep table says lid off (bed 35 to 45 C); the newer material table says lid off only if the bed is over 45 C. Lid off is used.",
+        "The A1 series TPU 85A note comes from the TPU guide printer table; A1 mini is assumed to be in the A1 series.",
+        "The AMS column of the material table lists TPU as not compatible; the TPU guide says only TPU for AMS works. The guide is used."
+      ]
+    },
+    "abs": {
+      "name": "ABS",
+      "match": [
+        "abs"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "closed",
+          "text": "Keep the door shut and the top lid on to hold the heat in."
+        },
+        "chamber": "A warm chamber stops warping. On a cold room, preheat the bed for 15 minutes.",
+        "ventilation": {
+          "needed": true,
+          "text": "ABS gives off fumes. Use fresh air, a filter, and a mask for long jobs."
+        },
+        "plate": {
+          "recommended": [
+            "Textured PEI",
+            "Smooth PEI",
+            "Engineering Plate"
+          ],
+          "glue": "required",
+          "text": "Use glue stick on the plate. Bed is 90 to 100 C."
+        },
+        "nozzle": {
+          "type": "stainless",
+          "text": "A standard nozzle is fine. No hardened steel needed."
+        },
+        "dry": {
+          "needed": "yes",
+          "temp_c": 80,
+          "hours": 8,
+          "text": "ABS soaks up water. Dry it before printing."
+        },
+        "ams": {
+          "value": "works",
+          "text": "Works with the AMS. Not recommended on the AMS lite."
+        },
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "ABS: keep the door closed",
+        "details": [
+          "Door shut and lid on. Preheat the bed 15 min.",
+          "Glue stick on the plate. Bed is 90 to 100 C.",
+          "Fumes: use fresh air and change the filter."
+        ]
+      },
+      "models": {
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says ABS needs an enclosed printer."
+          },
+          "headline": "ABS: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says ABS needs an enclosed printer."
+          },
+          "headline": "ABS: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says ABS needs an enclosed printer."
+          },
+          "headline": "ABS: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "X1E": {
+          "chamber": "Chamber heating is off by default for ABS. Keep the door and lid on."
+        },
+        "H2D": {
+          "chamber": "The H2D heats its own chamber, which cuts warping. Keep it closed."
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "nozzle",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/abs_asa_pc",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "ventilation",
+            "plate",
+            "nozzle",
+            "dry",
+            "ams"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "cooldown",
+          "claim": "Whether to leave the door shut while ABS cools.",
+          "why": "No sentence about this was found on the Bambu pages read.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "The A1 FAQ says ABS can print small, low-infill parts on the A1. The ABS guide says not compatible with P1P or A models. The stricter one is used.",
+        "ABS drying: 75 to 85 C for 8 h (drying table); 80 C is the middle."
+      ]
+    },
+    "asa": {
+      "name": "ASA",
+      "match": [
+        "asa"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "closed",
+          "text": "Keep the door shut and the top lid on to hold the heat in."
+        },
+        "chamber": "A warm chamber stops warping. On a cold room, preheat the bed for 15 minutes.",
+        "ventilation": {
+          "needed": true,
+          "text": "ASA gives off fumes. Use fresh air, a filter, and a mask for long jobs."
+        },
+        "plate": {
+          "recommended": [
+            "Textured PEI",
+            "Smooth PEI",
+            "Engineering Plate"
+          ],
+          "glue": "required",
+          "text": "Use glue stick on the plate. Bed is 90 to 100 C."
+        },
+        "nozzle": {
+          "type": "stainless",
+          "text": "A standard nozzle is fine. No hardened steel needed."
+        },
+        "dry": {
+          "needed": "yes",
+          "temp_c": 80,
+          "hours": 8,
+          "text": "ASA soaks up water. Dry it before printing."
+        },
+        "ams": {
+          "value": "works",
+          "text": "Works with the AMS. The Bambu pages disagree about the AMS lite."
+        },
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "ASA: keep the door closed",
+        "details": [
+          "Door shut and lid on. Preheat the bed 15 min.",
+          "Glue stick on the plate. Bed is 90 to 100 C.",
+          "Fumes: use fresh air and change the filter."
+        ]
+      },
+      "models": {
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says ASA needs an enclosed printer."
+          },
+          "headline": "ASA: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says ASA needs an enclosed printer."
+          },
+          "headline": "ASA: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says ASA needs an enclosed printer."
+          },
+          "headline": "ASA: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "X1E": {
+          "chamber": "Chamber heating is off by default for ASA. Keep the door and lid on."
+        },
+        "H2D": {
+          "chamber": "The H2D heats its own chamber, which cuts warping. Keep it closed."
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "nozzle",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/abs_asa_pc",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "ventilation",
+            "plate",
+            "nozzle",
+            "dry",
+            "ams"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "cooldown",
+          "claim": "Whether to leave the door shut while ASA cools.",
+          "why": "No sentence about this was found on the Bambu pages read.",
+          "verified": false
+        },
+        {
+          "field": "ams",
+          "claim": "ASA on the AMS lite.",
+          "why": "The material table says ASA is compatible; the ABS/ASA/PC page says AMS lite is not compatible. Left as a note to check.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "ASA shares the ABS, ASA, PC guide. The AMS column differs between pages for the AMS lite.",
+        "ASA Aero is a special foam filament: 0.4 mm nozzle only, dry at 80 C for 8 h. Not modeled here."
+      ]
+    },
+    "pc": {
+      "name": "PC",
+      "match": [
+        "pc",
+        "polycarbonate"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "closed",
+          "text": "Keep the door shut and the top lid on to hold the heat in."
+        },
+        "chamber": "A warm chamber stops warping. On a cold room, preheat the bed for 15 minutes.",
+        "ventilation": {
+          "needed": true,
+          "text": "Print in a room with fresh air. Change the carbon filter on time."
+        },
+        "plate": {
+          "recommended": [
+            "Engineering Plate",
+            "Smooth PEI",
+            "Textured PEI"
+          ],
+          "glue": "required",
+          "text": "Use glue stick, not liquid glue. Bed is 100 to 120 C."
+        },
+        "nozzle": {
+          "type": "stainless",
+          "text": "A standard nozzle is fine. Skip the 0.2 mm nozzle."
+        },
+        "dry": {
+          "needed": "yes",
+          "temp_c": 80,
+          "hours": 8,
+          "text": "PC soaks up water fast. Dry it well before printing."
+        },
+        "ams": {
+          "value": "works",
+          "text": "Works with the AMS. Not on the AMS lite."
+        },
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "PC: door closed, glue stick on",
+        "details": [
+          "Door shut and lid on. Preheat the bed 15 min.",
+          "Glue stick on the plate. Bed is 100 to 120 C.",
+          "Dry it well. PC soaks up water fast."
+        ]
+      },
+      "models": {
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says PC needs an enclosed printer."
+          },
+          "headline": "PC: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says PC needs an enclosed printer."
+          },
+          "headline": "PC: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says PC needs an enclosed printer."
+          },
+          "headline": "PC: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "X1E": {
+          "chamber": "Chamber heating is on by default (60 C) for PC. Keep the door and lid on."
+        },
+        "H2D": {
+          "chamber": "The H2D heats its own chamber, which cuts warping. Keep it closed."
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "nozzle",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/abs_asa_pc",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "ventilation",
+            "plate",
+            "nozzle",
+            "dry",
+            "ams"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "cooldown",
+          "claim": "Whether to leave the door shut while PC cools.",
+          "why": "No sentence about this was found on the Bambu pages read.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "PC drying: 75 to 85 C for 8 h (drying table); 80 C is the middle.",
+        "The nozzle note: P2S and X2D cannot print PC with a 0.2 mm nozzle (ABS, ASA, PC page); the table calls 0.2 mm not recommended."
+      ]
+    },
+    "pa": {
+      "name": "PA / Nylon",
+      "match": [
+        "pa",
+        "pa6",
+        "pa11",
+        "pa12",
+        "pa66",
+        "nylon",
+        "paht",
+        "polyamide"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "closed",
+          "text": "Keep the door shut and the top lid on to hold the heat in."
+        },
+        "chamber": "A warm chamber stops warping. On a cold room, preheat the bed for 15 minutes.",
+        "ventilation": {
+          "needed": true,
+          "text": "Print in a room with fresh air."
+        },
+        "plate": {
+          "recommended": [
+            "Engineering Plate",
+            "Smooth PEI",
+            "Textured PEI"
+          ],
+          "glue": "required",
+          "text": "Use glue stick, not liquid glue. Bed is 90 to 120 C."
+        },
+        "nozzle": null,
+        "dry": {
+          "needed": "yes",
+          "temp_c": 80,
+          "hours": 8,
+          "hours_max": 12,
+          "text": "Nylon soaks up water fast. Dry it well before printing."
+        },
+        "ams": null,
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "PA: door closed, dry it first",
+        "details": [
+          "Door shut and lid on. Preheat the bed 15 min.",
+          "Glue stick on the plate.",
+          "Dry 8 to 12 hours. Nylon soaks up water fast."
+        ]
+      },
+      "models": {
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu does not recommend nylon on open frame printers."
+          },
+          "headline": "PA: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu does not recommend nylon on open frame printers."
+          },
+          "headline": "PA: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu does not recommend nylon on open frame printers."
+          },
+          "headline": "PA: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "It needs a hot chamber to avoid warping.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "X1E": {
+          "chamber": "Chamber heating is on by default (60 C) for PA. Keep the door and lid on."
+        },
+        "H2D": {
+          "chamber": "The H2D heats its own chamber, which cuts warping. Keep it closed."
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/absgf_pa6gf",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber",
+            "plate",
+            "ventilation"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/asacf_pahtcf",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber",
+            "plate",
+            "ventilation"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "nozzle",
+          "claim": "Nozzle type for plain PA (no fiber).",
+          "why": "The nozzle table has rows only for fiber-filled PA. Plain PA is not listed.",
+          "verified": false
+        },
+        {
+          "field": "ams",
+          "claim": "AMS use for plain PA.",
+          "why": "The AMS table has rows only for PA-CF/GF. Plain PA is not listed.",
+          "verified": false
+        },
+        {
+          "field": "cooldown",
+          "claim": "Whether to leave the door shut while PA cools.",
+          "why": "No sentence about this was found on the Bambu pages read.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "Drying for plain PA comes from the drying table row for PA and fiber PA: 75 to 85 C for 8 to 12 h; 80 C is the middle.",
+        "Fiber-filled PA (PA-CF, PA6-GF, PAHT-CF) matches the cf-gf entry first."
+      ]
+    },
+    "cf-gf": {
+      "name": "Carbon or glass fiber (CF/GF)",
+      "match": [
+        "cf",
+        "gf",
+        "carbon",
+        "glass",
+        "fiber",
+        "fibre",
+        "ppa",
+        "pps"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "closed",
+          "text": "Keep the door shut and the top lid on. Preheat the bed 15 minutes on a cold room."
+        },
+        "chamber": "A warm chamber stops warping. The H2D and X1E can heat the chamber themselves.",
+        "ventilation": {
+          "needed": true,
+          "text": "Print in a room with fresh air. Wear gloves when you handle the parts."
+        },
+        "plate": {
+          "recommended": [
+            "Engineering Plate",
+            "Smooth PEI",
+            "Textured PEI"
+          ],
+          "glue": "required",
+          "text": "Use glue stick (liquid glue for ABS-GF). Bed is 80 to 120 C."
+        },
+        "nozzle": {
+          "type": "hardened",
+          "text": "Hardened steel nozzle only. 0.6 mm is first choice. No 0.2 mm nozzle."
+        },
+        "dry": {
+          "needed": "yes",
+          "temp_c": 80,
+          "hours": 8,
+          "hours_max": 12,
+          "text": "These soak up water. Dry them well before printing."
+        },
+        "ams": {
+          "value": "not_recommended",
+          "text": "Rough fibers wear the AMS path. Only Bambu PA-CF and PAHT-CF are listed as OK."
+        },
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "CF/GF: hard nozzle, door closed",
+        "details": [
+          "Hardened steel nozzle only. 0.6 mm is best.",
+          "Door shut and lid on. Glue stick on the plate.",
+          "Dry it first. Wear gloves for the parts."
+        ]
+      },
+      "models": {
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says this filament is not recommended on open frame printers."
+          },
+          "headline": "CF/GF: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "Needs a hot chamber and a hardened nozzle.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says this filament is not recommended on open frame printers."
+          },
+          "headline": "CF/GF: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "Needs a hot chamber and a hardened nozzle.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "No door or lid. Bambu says this filament is not recommended on open frame printers."
+          },
+          "headline": "CF/GF: needs an enclosed printer",
+          "details": [
+            "Open frame printer: not a good fit.",
+            "Needs a hot chamber and a hardened nozzle.",
+            "Bambu does not recommend it here."
+          ]
+        },
+        "X1E": {
+          "chamber": "Chamber heating is on by default (60 C). Keep the door and lid on."
+        },
+        "H2D": {
+          "chamber": "The H2D heats its own chamber, which cuts warping. Keep it closed."
+        }
+      },
+      "variants": {
+        "pla-cf": {
+          "match": [
+            "pla"
+          ],
+          "door_lid": {
+            "value": "crack",
+            "text": "Treat it like PLA: open the door a little, or lid off, when the bed is over 45 C.",
+            "bed_over_c": 45
+          },
+          "chamber": "Keep the chamber cool. A hot chamber softens PLA early.",
+          "plate": {
+            "recommended": [
+              "Cool Plate",
+              "Textured PEI",
+              "Smooth PEI"
+            ],
+            "glue": "optional",
+            "text": "Bed is 45 to 65 C. Glue stick is optional."
+          },
+          "dry": {
+            "needed": "recommended",
+            "temp_c": 50,
+            "hours": 8,
+            "text": "Dry PLA-CF before use for clean prints."
+          },
+          "ams": {
+            "value": "works",
+            "text": "Only Bambu PLA-CF is listed as OK in the AMS series."
+          },
+          "headline": "PLA-CF: hard nozzle, door cracked",
+          "details": [
+            "Hardened steel nozzle needed. 0.4 mm high flow: no.",
+            "Bed over 45 C: door open a bit or lid off.",
+            "Wear gloves when you handle the parts."
+          ]
+        },
+        "petg-cf": {
+          "match": [
+            "petg"
+          ],
+          "door_lid": {
+            "value": "closed",
+            "text": "Door shut is fine. If the bed is over 70 C or the room is hot, open the door or lift the lid.",
+            "bed_over_c": 70
+          },
+          "chamber": "PETG softens at about 60 to 80 C, so a very hot chamber can clog it.",
+          "plate": {
+            "recommended": [
+              "Textured PEI",
+              "Smooth PEI",
+              "Engineering Plate"
+            ],
+            "glue": "optional",
+            "text": "Not on the Cool Plate. Bed is 60 to 80 C."
+          },
+          "dry": {
+            "needed": "recommended",
+            "temp_c": 65,
+            "hours": 8,
+            "text": "Dry PETG-CF before use for clean prints."
+          },
+          "ams": {
+            "value": "works",
+            "text": "Works with the AMS. Not recommended on the AMS lite."
+          },
+          "headline": "PETG-CF: hard nozzle, dry it",
+          "details": [
+            "Hardened steel nozzle needed.",
+            "Bed over 70 C: crack the door or lid off.",
+            "Wear gloves when you handle the parts."
+          ]
+        },
+        "abs-gf": {
+          "match": [
+            "abs",
+            "asa"
+          ],
+          "plate": {
+            "recommended": [
+              "Smooth PEI",
+              "Engineering Plate",
+              "Textured PEI"
+            ],
+            "glue": "required",
+            "text": "Use Bambu liquid glue for ABS-GF. Bed is 90 to 100 C."
+          },
+          "dry": {
+            "needed": "yes",
+            "temp_c": 80,
+            "hours": 8,
+            "text": "ABS-GF and ASA-CF need dry filament."
+          },
+          "details": [
+            "Hardened steel nozzle. Door shut and lid on.",
+            "ABS-GF: liquid glue. ASA-CF: glue stick.",
+            "Dry it at 80 C for 8 hours first."
+          ]
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "nozzle",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/petcf_ppacf",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber",
+            "ventilation",
+            "plate",
+            "nozzle",
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/absgf_pa6gf",
+          "fetched": "2026-12-06",
+          "covers": [
+            "plate",
+            "nozzle",
+            "dry",
+            "ams"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/asacf_pahtcf",
+          "fetched": "2026-12-06",
+          "covers": [
+            "plate",
+            "nozzle",
+            "dry",
+            "ams",
+            "ventilation"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/pla",
+          "fetched": "2026-12-06",
+          "covers": [
+            "ventilation",
+            "nozzle",
+            "dry",
+            "ams"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "nozzle"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "nozzle"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "cooldown",
+          "claim": "Whether to leave the door shut while CF/GF parts cool.",
+          "why": "No sentence about this was found on the Bambu pages read.",
+          "verified": false
+        },
+        {
+          "field": "ams",
+          "claim": "Which CF/GF filaments from other brands work in the AMS.",
+          "why": "Bambu lists only its own PA-CF and PAHT-CF as compatible.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "The CF/GF match must win over the base material. PLA-CF and PETG-CF still behave like PLA and PETG for the door, so use the variants pla-cf and petg-cf.",
+        "ASA-CF and ABS-GF use the default (door closed). ABS-GF takes liquid glue; the rest take glue stick.",
+        "Nozzle: PET-CF/PA-CF/GF/ASA-CF/ABS-GF need hardened or tungsten carbide; a 0.4 mm high-flow nozzle is not recommended for most of them.",
+        "Drying: PA6-CF and PET-CF 80 C 8 to 12 h; ASA-CF and ABS-GF 80 C 8 h; PPA-CF 100 to 140 C. The default shows 80 C for 8 to 12 h."
+      ]
+    },
+    "pva-support": {
+      "name": "PVA / support",
+      "match": [
+        "pva",
+        "bvoh",
+        "support"
+      ],
+      "default": {
+        "door_lid": {
+          "value": "crack",
+          "text": "Take off the top lid, or open the door, when the bed is over 45 C.",
+          "bed_over_c": 45
+        },
+        "chamber": "PVA is soft with heat, so keep the chamber cool.",
+        "ventilation": {
+          "needed": true,
+          "text": "Print in a room with fresh air."
+        },
+        "plate": {
+          "recommended": [
+            "Cool Plate",
+            "Textured PEI",
+            "Smooth PEI"
+          ],
+          "glue": "optional",
+          "text": "Cool Plate is 35 to 45 C. PEI plates use 45 to 65 C."
+        },
+        "nozzle": {
+          "type": "stainless",
+          "text": "A standard nozzle is fine. No 0.2 mm nozzle."
+        },
+        "dry": {
+          "needed": "yes",
+          "temp_c": 80,
+          "hours": 8,
+          "hours_max": 12,
+          "text": "PVA must be bone dry before printing. Dry it at 80 C."
+        },
+        "ams": {
+          "value": "works",
+          "text": "Dry PVA works in the AMS. Keep it sealed with desiccant, under 20 percent humidity."
+        },
+        "first_layer_cooling": "If the first layer will not stick, turn the part fan off for the first 3 layers.",
+        "cooldown": "Let the plate and print cool down before you take it off.",
+        "headline": "PVA: lid off, keep it bone dry",
+        "details": [
+          "Dry it at 80 C for 8 to 12 hours first.",
+          "Damp PVA turns soft and sticky.",
+          "Keep humidity under 20 percent while printing."
+        ]
+      },
+      "models": {
+        "X1E": {
+          "chamber": "Keep chamber heating off (0 C) for PVA. High heat can clog the nozzle."
+        },
+        "H2D": {
+          "chamber": "With chamber heating off, the H2D runs in cooling mode and opens its vents."
+        },
+        "P1P": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          }
+        },
+        "A1": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "ams": {
+            "value": "not_recommended",
+            "text": "Bambu does not recommend PVA on the A series. The AMS lite lets it get damp."
+          },
+          "headline": "PVA: not ideal on the A1",
+          "details": [
+            "Bambu does not recommend PVA on the A series.",
+            "The AMS lite lets PVA soak up water.",
+            "Dry it first. Keep humidity under 20 percent."
+          ]
+        },
+        "A1M": {
+          "door_lid": {
+            "value": "off",
+            "text": "Open frame. There is no door or lid to manage."
+          },
+          "ams": {
+            "value": "not_recommended",
+            "text": "Bambu does not recommend PVA on the A series. The AMS lite lets it get damp."
+          },
+          "headline": "PVA: not ideal on the A1 mini",
+          "details": [
+            "Bambu does not recommend PVA on the A series.",
+            "The AMS lite lets PVA soak up water.",
+            "Dry it first. Keep humidity under 20 percent."
+          ]
+        }
+      },
+      "variants": {
+        "support-pa-pet": {
+          "match": [
+            "pa",
+            "pet"
+          ],
+          "door_lid": {
+            "value": "closed",
+            "text": "Print it like PA: door shut and lid on."
+          },
+          "dry": {
+            "needed": "yes",
+            "temp_c": 75,
+            "hours": 8,
+            "text": "Support for PA/PET must be dried well."
+          },
+          "ams": {
+            "value": "not_recommended",
+            "text": "Not on the AMS lite. Use the AMS, or an external spool."
+          },
+          "headline": "PA/PET support: door closed",
+          "details": [
+            "Door shut and lid on.",
+            "Dry it at 75 C for 8 hours first.",
+            "Not for the A1 series or P1P."
+          ]
+        },
+        "support-pla-petg": {
+          "match": [
+            "petg"
+          ],
+          "dry": {
+            "needed": "yes",
+            "temp_c": 75,
+            "hours": 8,
+            "text": "Support for PLA/PETG must be dried before use."
+          },
+          "ams": {
+            "value": "works",
+            "text": "Fully compatible with all AMS types."
+          },
+          "headline": "PLA/PETG support: dry it",
+          "details": [
+            "Dry it at 75 C for 8 hours first.",
+            "Match it to your model filament.",
+            "Seal it with desiccant during the print."
+          ]
+        },
+        "support-pla": {
+          "match": [
+            "pla"
+          ],
+          "dry": {
+            "needed": "no",
+            "temp_c": null,
+            "hours": null,
+            "text": "Support for PLA needs little drying. Store it dry."
+          },
+          "ams": {
+            "value": "works",
+            "text": "Fully compatible with all AMS types."
+          },
+          "headline": "PLA support: little drying",
+          "details": [
+            "Low moisture risk. Little drying needed.",
+            "Use it only with PLA, not PLA Aero.",
+            "Match the support to your model filament."
+          ]
+        },
+        "support-abs": {
+          "match": [
+            "abs"
+          ],
+          "door_lid": {
+            "value": "closed",
+            "text": "Print it like ABS: door shut and lid on."
+          },
+          "dry": {
+            "needed": "recommended",
+            "temp_c": 80,
+            "hours": 4,
+            "text": "Dry Support for ABS before use."
+          },
+          "ams": {
+            "value": "not_recommended",
+            "text": "Not on the AMS lite. Use the AMS, or an external spool."
+          },
+          "headline": "ABS support: door closed",
+          "details": [
+            "Door shut and lid on.",
+            "Dry it at 80 C for 4 hours first.",
+            "It dissolves in limonene, not water."
+          ]
+        }
+      },
+      "source": [
+        {
+          "url": "https://wiki.bambulab.com/en/general/filament-guide-material-table",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "chamber",
+            "plate",
+            "nozzle",
+            "ams",
+            "cooldown"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/heat-creep",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/pva-printing-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "ams",
+            "dry",
+            "plate"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/support",
+          "fetched": "2026-12-06",
+          "covers": [
+            "ventilation",
+            "dry",
+            "ams",
+            "nozzle"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament/beginner",
+          "fetched": "2026-12-06",
+          "covers": [
+            "dry"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/filament-acc/filament/print-quality/warping-falling-off-collapsing",
+          "fetched": "2026-12-06",
+          "covers": [
+            "first_layer_cooling"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/x1/manual/X1E-chamber-temp-guide",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/h2/manual/h2d-intro",
+          "fetched": "2026-12-06",
+          "covers": [
+            "chamber"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        },
+        {
+          "url": "https://wiki.bambulab.com/en/a1-mini/manual/faq",
+          "fetched": "2026-12-06",
+          "covers": [
+            "door_lid"
+          ]
+        }
+      ],
+      "unverified": [
+        {
+          "field": "dry",
+          "claim": "BVOH drying numbers.",
+          "why": "BVOH is only listed in the nozzle and AMS tables. The PVA numbers are used as a guess for it.",
+          "verified": false
+        },
+        {
+          "field": "door_lid",
+          "claim": "Door advice for support for PLA, PETG, PA/PET and ABS.",
+          "why": "The support page does not give a door rule. Variants follow the model filament.",
+          "verified": false
+        }
+      ],
+      "maintainer_notes": [
+        "The support page says to print support filament on an enclosed printer. Support for PA/PET and Support for ABS are not compatible with A1 series or P1P.",
+        "PVA is not compatible as support for PETG (support page)."
+      ]
+    }
+  }
+}
