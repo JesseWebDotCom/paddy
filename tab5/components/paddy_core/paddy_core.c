@@ -357,6 +357,8 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
         return true;
     }
     if (!strcmp(k, "zoneName")) return js_string(j, s->zone_name, sizeof s->zone_name);
+    if (!strcmp(k, "presence")) { s->has_presence = true; return js_bool(j, &s->presence); }
+    if (!strcmp(k, "presenceLevel")) return js_int(j, &s->presence_level);
     if (!strcmp(k, "nozzleMM")) { ws(j); return js_number(j, &s->nozzle_mm); }
     if (!strcmp(k, "endedAt")) {
         ws(j);
@@ -2332,6 +2334,10 @@ static bool printers_key(const char *k, js_t *j, void *ctx) {
     if (strcmp(k, "printers")) return false;
     return js_array(j, printer_item, ctx);
 }
+void paddy_body_presence(char *out, size_t n, bool on, int level) {
+    snprintf(out, n, "{\"presence\":%s,\"presenceLevel\":%d}", on ? "true" : "false", level >= 1 && level <= 3 ? level : 2);
+}
+
 void paddy_body_zone(char *out, size_t n, const char *zone) {
     char z[64];
     esc2(zone ? zone : "", z, sizeof z);

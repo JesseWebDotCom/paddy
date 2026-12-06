@@ -459,7 +459,9 @@
     "firmwareNew": "built",
     "nozzleMM": "built",
     "soundTest": "built",
-    "zoneName": "built"
+    "zoneName": "built",
+    "presence": "built",
+    "presenceLevel": "built"
   },
   "help": {
     "about": "Guided help. The lessons are written once in help/lessons.json; tools/genhelp.py makes web/lessons.js and tab5/components/paddy_ui/paddy_lessons.h from it. Every lesson listed here must exist on the web app and on the Tab5, with the same cards.",
@@ -508,6 +510,7 @@
       "s-settings",
       "s-server",
       "s-display",
+      "s-presence",
       "s-sounds",
       "s-costs",
       "s-objects",

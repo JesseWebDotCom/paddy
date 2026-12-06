@@ -34,6 +34,11 @@ type Values struct {
 	// browser that signed in reported (ZoneHint), else the zone of the machine Paddy runs on.
 	Zone     string `json:"zone"`
 	ZoneHint string `json:"zoneHint"`
+	// Presence is "Wake when someone is near": the Tab5 watches with its own front camera while its screen is off, dim or on the
+	// idle screen, and lights up when someone walks up. Off by default. The server keeps the setting and every Tab5 follows it.
+	// The camera and its pictures never leave the Tab5. PresenceLevel is how easily it notices: 1 Low, 2 Medium, 3 High.
+	Presence      bool `json:"presence"`
+	PresenceLevel int  `json:"presenceLevel"`
 	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
 	Sites []help.Site `json:"sites,omitempty"`
 }
@@ -48,7 +53,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5}}
+	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2}}
 	if b, err := os.ReadFile(s.path); err == nil {
 		json.Unmarshal(b, &s.v)
 	}
@@ -66,6 +71,9 @@ func (s *Store) Set(v Values) error {
 	}
 	if v.LightOffMin != 1 && v.LightOffMin != 5 && v.LightOffMin != 15 {
 		v.LightOffMin = 5
+	}
+	if v.PresenceLevel < 1 || v.PresenceLevel > 3 {
+		v.PresenceLevel = 2
 	}
 	for _, z := range []*string{&v.Zone, &v.ZoneHint} {
 		*z = strings.TrimSpace(*z)

@@ -87,6 +87,9 @@ typedef struct {
     double nozzle_mm;  /* the nozzle diameter the printer reports, 0 when it has not said */
     int64_t sound_test; /* the server asked for the test chime at this time (unix ms); a change means play it */
     int64_t ended_at;  /* unix seconds when the server saw this print finish or fail; 0 = not seen (old news after a restart) */
+    bool has_presence; /* the server sent its "Wake when someone is near" setting: it is the source and the Tab5 follows it. An older server sends nothing */
+    bool presence;     /* the setting is on */
+    int presence_level; /* its sensitivity: 1 Low, 2 Medium, 3 High; 0 when not sent */
 } paddy_state_t;
 
 /* Parse one state object. Unknown keys are ignored, missing keys keep zero.
@@ -613,6 +616,9 @@ typedef struct { bool loaded; paddy_file_t files[PADDY_LIB_MAX]; int count, tota
 bool paddy_library_parse(const char *json, size_t len, paddy_library_t *out);
 typedef struct { char name[64]; char path[80]; int64_t size; } paddy_pfile_t;
 int paddy_pfiles_parse(const char *json, size_t len, paddy_pfile_t *out, int max); /* -1 when not a list */
+
+/* {"presence":true,"presenceLevel":2} for POST /api/settings: "Wake when someone is near" and its sensitivity (1 Low, 2 Medium, 3 High). */
+void paddy_body_presence(char *out, size_t n, bool on, int level);
 
 /* {"zone":"America/New_York"} for POST /api/settings: the time zone every screen shows ("" = automatic). */
 void paddy_body_zone(char *out, size_t n, const char *zone);

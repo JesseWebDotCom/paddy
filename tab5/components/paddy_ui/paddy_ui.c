@@ -83,13 +83,14 @@ static const lv_font_t *F(int px) {
 #define PADDY_DOWN_GRACE_MS 30000 /* a lost server or printer link shorter than this keeps the last screen (dimmed, with a note) */
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
-       S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER, S_COUNT };
+       S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
+       S_PRESENCE, S_PRESTEST, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -197,6 +198,11 @@ static struct {
     bool have_motion;         /* motion was seen since this saver began */
     uint32_t motion_at;       /* lv_tick_get() of the newest small or strong motion */
     int motion_bar, motion_tick; /* the Test screen's live bar, 0..100, and where the small threshold sits on it */
+    bool pt_seen;             /* a picture was judged since the Test screen opened */
+    lv_obj_t *pt_fill, *pt_word, *pt_tick;
+    lv_timer_t *pt_timer;
+    bool pres_hold;           /* a change made here is on its way to the server: do not let an older state undo it */
+    uint32_t pres_hold_at;
     lv_obj_t *to_l, *to_fill, *to_txt; /* the timeout indicator: a thin shrinking bar and "Closes in 20 s" */
     paddy_dlg_t dlg_kind;          /* which timed dialog the indicator is for */
     uint32_t dlg_since;            /* lv_tick_get() when that dialog opened */
@@ -1799,10 +1805,12 @@ static void build_settings(lv_obj_t *r) {
         {LV_SYMBOL_EYE_OPEN, "Display", S_DISPLAY},
         {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},   {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
         {LV_SYMBOL_OK, "Signed-in screens", S_DEVICES},
-        {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1}, {NULL, NULL, -1}};
+        {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1},
+        {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}};
     int w = (1192 - 2 * 16) / 3;
     for (int i = 0; i < 21; i++) {
         if (!rows[i].name) continue;
+        if (rows[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue; /* no usable front camera: the setting is hidden */
         int x = PADX + (i % 3) * (w + 16), y = 120 + (i / 3) * 80;
         if (rows[i].s == S_COUNT + 1) btn(r, x, y, w, 72, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
         else if (rows[i].s == S_COUNT) btn(r, x, y, w, 72, NULL, 0, K_ICON, A_CLEAN, 0, 0);
@@ -1876,6 +1884,95 @@ static void build_display(lv_obj_t *r) {
     lv_obj_set_style_bg_color(csw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(csw, hx(0xffffff), LV_PART_KNOB);
     lv_obj_add_event_cb(csw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)4);
+}
+
+/* ---------- Wake when someone is near (Settings, Wake when near; the front camera code is main/presence.c) ---------- */
+
+#define PRESENCE_OPTIN "Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent."
+
+/* The server keeps this setting; every change made here is sent to it, and its answer comes back with the next state. */
+static void presence_post(void) {
+    char b[80];
+    paddy_body_presence(b, sizeof b, G.pf.presence, G.pf.pres_level);
+    G.pres_hold = true; /* a state already on its way carries the old value: keep ours for a few seconds */
+    G.pres_hold_at = lv_tick_get();
+    if (G.cb.post) G.cb.post(PADDY_API_COSTS_SET, b, G.cb.user);
+}
+
+/* The Test screen needs the setting on and a camera that works. */
+static bool presence_test_ok(void) { return G.pf.presence && G.pres_state == PADDY_PSTATE_READY; }
+
+static void build_presence(lv_obj_t *r) {
+    top_sub(r, "Wake when near", false);
+    lv_obj_t *c = card(r, PADX, 120, 1192, 176);
+    lab(c, "Wake when someone is near", 34, P.text, 28, 26, 860, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *sw = lv_switch_create(c);
+    lv_obj_set_size(sw, 120, 80);
+    lv_obj_set_pos(sw, 1192 - 28 - 120, 8);
+    if (G.pf.presence) lv_obj_add_state(sw, LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, P.line, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(sw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(sw, hx(0xffffff), LV_PART_KNOB);
+    lv_obj_add_event_cb(sw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)5);
+    labw(c, PRESENCE_OPTIN, 28, P.dim, 28, 100, 1136);
+
+    lv_obj_t *l = card(r, PADX, 304, 1192, 96);
+    lab(l, "Sensitivity", 30, P.text, 28, 30, 380, LV_TEXT_ALIGN_LEFT);
+    static const char *nm[3] = {"Low", "Medium", "High"};
+    for (int k = 0; k < 3; k++)
+        btn(l, 1192 - 28 - (3 - k) * 190 - (2 - k) * 12, 8, 190, 80, nm[k], 28, G.pf.pres_level == k + 1 ? K_SEL : K_NORM, A_PLEVEL, k + 1, 0);
+
+    lv_obj_t *t = card(r, PADX, 408, 1192, 96);
+    lab(t, "Try it with a live motion bar", 28, P.text, 28, 32, 760, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *tb = btn(t, 1192 - 28 - 300, 8, 300, 80, "Test it", 30, K_NORM, A_GO, S_PRESTEST, 0);
+    if (!presence_test_ok()) disable(tb);
+
+    const char *a = !G.pf.presence ? "Off. The camera is never started."
+                    : G.pres_state == PADDY_PSTATE_RESTART ? "Restart the Tab5 to start the camera."
+                    : "On. The camera looks about twice a second, only while the screen is off, dim or on the idle screen. It stops when the screen is on.";
+    labw(r, a, 28, G.pf.presence && G.pres_state == PADDY_PSTATE_RESTART ? P.warn : P.dim, PADX + 8, 520, 1176);
+    labw(r, G.st.has_presence ? "The server keeps this setting. The web app shows the same switch."
+                              : "This server does not keep the setting yet, so it is saved on this Tab5 only.",
+         28, P.dim, PADX + 8, 600, 1176);
+}
+
+/* The live bar: how much of what the camera sees has changed. It shows no picture and keeps none. */
+static void ptest_update(void) {
+    if (!G.pt_fill) return;
+    int bar = G.motion_bar < 0 ? 0 : G.motion_bar > 100 ? 100 : G.motion_bar;
+    const char *w;
+    if (!presence_test_ok()) { w = "Turn on Wake when someone is near first."; bar = 0; }
+    else if (!G.pt_seen) { w = "Starting the camera..."; bar = 0; }
+    else if (bar >= 100) w = "Strong motion: the screen would wake";
+    else if (bar >= G.motion_tick) w = "Small motion: the screen would glow";
+    else w = "Quiet";
+    lv_obj_set_width(G.pt_fill, bar * 1192 / 100 < 8 ? (bar ? 8 : 0) : bar * 1192 / 100);
+    if (strcmp(lv_label_get_text(G.pt_word), w) != 0) lv_label_set_text(G.pt_word, w);
+}
+
+static void ptest_tick(lv_timer_t *t) {
+    if (G.screen != S_PRESTEST) {
+        lv_timer_delete(t);
+        G.pt_timer = NULL;
+        return;
+    }
+    ptest_update();
+}
+
+static void build_prestest(lv_obj_t *r) {
+    top_sub(r, "Test it", false);
+    labw(r, "Walk in front of the Tab5, or wave a hand.", 40, P.text, PADX + 8, 128, 1176);
+    lv_obj_t *track = box(r, PADX, 200, 1192, 96, P.card2, 28);
+    lv_obj_set_style_clip_corner(track, true, 0);
+    lv_obj_set_style_radius(track, 28, 0);
+    G.pt_fill = box(track, 0, 0, 0, 96, P.acc, 0);
+    int tx = (G.motion_tick > 0 ? G.motion_tick : 20) * 1192 / 100;
+    G.pt_tick = box(track, tx - 3, 0, 6, 96, P.text, 0); /* where the screen starts to glow */
+    G.pt_word = lab(r, "", 44, P.text, PADX + 8, 318, 1176, LV_TEXT_ALIGN_LEFT);
+    labw(r, "Nothing is shown or kept. The bar shows how much of what the camera sees has changed. The line is where the screen starts to glow. A full bar wakes it.",
+         28, P.dim, PADX + 8, 392, 1176);
+    if (!G.pt_timer) G.pt_timer = lv_timer_create(ptest_tick, 200, NULL);
+    ptest_update();
 }
 
 /* [-] value [+] */
@@ -2135,6 +2232,7 @@ static void build_activity(lv_obj_t *r) {
 
 static void build_page(void) {
     lv_obj_t *r = G.root;
+    G.pt_fill = G.pt_word = G.pt_tick = NULL; /* the Test screen's live bar, set again when it is built */
     switch (G.screen) {
     case S_HOME:
         if (G.v.mode == PADDY_MODE_LOWFIL || G.v.mode == PADDY_MODE_RUNOUT) build_alertcard(r);
@@ -2147,6 +2245,8 @@ static void build_page(void) {
     case S_FILAMENTS: build_filaments(r); break;
     case S_SETTINGS: build_settings(r); break;
     case S_DISPLAY: build_display(r); break;
+    case S_PRESENCE: build_presence(r); break;
+    case S_PRESTEST: build_prestest(r); break;
     case S_NETWORK: feat_build_network(r); break;
     case S_MOVE: build_move(r); break;
     case S_HISTORY: build_history(r); break;
@@ -2701,6 +2801,7 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)G.jog);
     h = h32(h, (uint32_t)(G.pf.units * 3 + G.pf.clock24 + G.pf.tz_min * 7 + G.pf.idle_min * 11 + G.pf.off_min * 5 + G.pf.dim * 17));
     h = h32(h, (uint32_t)(G.pf.quiet_on * 5 + G.pf.quiet_from * 31 + G.pf.quiet_to));
+    h = h32(h, (uint32_t)(G.pf.presence * 3 + G.pf.pres_level * 5 + G.pres_state * 7 + G.st.has_presence * 11 + G.view * 13));
     h = h32(h, (uint32_t)G.st.alert_count);
     {
         paddy_guide_facts_t gf; /* what the guidance reads, so it redraws when any of it changes */
@@ -3075,6 +3176,11 @@ static void presence_sync(void) {
     int mode = PADDY_PMODE_OFF;
     if (G.pres_state == PADDY_PSTATE_READY && !G.setup && !ota_busy()) {
         if (G.idle.saver && G.pf.presence) mode = PADDY_PMODE_WATCH;
+        else if (!G.idle.saver && G.screen == S_PRESTEST && G.pf.presence) mode = PADDY_PMODE_TEST;
+    }
+    if (mode == PADDY_PMODE_TEST && G.pres_mode != PADDY_PMODE_TEST) { /* a new test: the bar starts empty */
+        G.pt_seen = false;
+        G.motion_bar = 0;
     }
     if (mode != G.pres_mode) {
         G.pres_mode = mode;
@@ -3260,6 +3366,7 @@ void paddy_ui_motion(int cls, int bar, int tick) {
         G.motion_at = lv_tick_get();
         G.have_motion = true;
     }
+    if (G.pres_mode == PADDY_PMODE_TEST) { G.pt_seen = true; return; } /* the Test screen only draws the bar */
     if (!G.idle.saver || G.pres_mode != PADDY_PMODE_WATCH || !G.pf.presence) return;
     switch (paddy_presence_act(cls, G.saver_stage)) {
     case PADDY_PRES_WAKE: saver_wake_for_event(); break;
@@ -3636,7 +3743,7 @@ static void go(int s) {
 static bool is_control(int a, int v) {
     switch (a) {
     case A_LIGHT: case A_RESUME: case A_STOPASK: case A_STEP: case A_PRE: case A_SPD: case A_APPLY: case A_JOG: case A_EXT:
-    case A_MDONE:
+    case A_MDONE: case A_PLEVEL:
         return true;
     case A_ASK: return v != C_SIGNOUT;
     case A_OKCONF: return G.conf != C_SIGNOUT;
@@ -3668,7 +3775,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -3932,6 +4039,11 @@ static void act(int a, int v, int k) {
         if (G.cb.save_pref) G.cb.save_pref("dim", G.pf.dim, G.cb.user);
         if (G.idle.saver && G.saver_stage == PADDY_SCREEN_DIM && G.cb.backlight) G.cb.backlight(saver_dim_pct(), G.cb.user);
         break;
+    case A_PLEVEL:
+        G.pf.pres_level = paddy_motion_level_clamp(v);
+        if (G.cb.save_pref) G.cb.save_pref("pres_lvl", G.pf.pres_level, G.cb.user);
+        presence_post();
+        break;
     case A_IDLE:
         G.pf.idle_min = paddy_idle_clamp(v);
         if (G.cb.save_pref) G.cb.save_pref("idle", G.pf.idle_min, G.cb.user);
@@ -4064,6 +4176,7 @@ static void act(int a, int v, int k) {
         if (a == A_PINGO) render(false);
         return;
     }
+    presence_sync(); /* the Test screen runs the front camera while it is open */
     render(true);
 }
 
@@ -4092,6 +4205,19 @@ static void sw_cb(lv_event_t *e) {
     int which = (int)(intptr_t)lv_event_get_user_data(e);
     bool on = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
     play(PADDY_TONE_TAP);
+    if (which == 5) { /* Wake when someone is near */
+        if (G.view) {
+            paddy_ui_notice("This screen is view only. Sign in with the full PIN to change this.", true);
+            render(true);
+            return;
+        }
+        G.pf.presence = on;
+        if (G.cb.save_pref) G.cb.save_pref("presence", on, G.cb.user);
+        presence_post();
+        presence_sync();
+        render(true);
+        return;
+    }
     if (which == 3) {
         G.pf.quiet_on = on;
         if (G.cb.save_pref) G.cb.save_pref("quiet_on", on, G.cb.user);
@@ -4229,6 +4355,20 @@ void paddy_ui_set_state(const paddy_state_t *s) {
         if (m >= -720 && m <= 840 && m != G.pf.tz_min) {
             G.pf.tz_min = m;
             if (G.cb.save_pref) G.cb.save_pref("tz", m, G.cb.user);
+        }
+    }
+    if (s->has_presence) { /* the server keeps "Wake when someone is near"; the Tab5 follows it (not for a moment after a change made here) */
+        if (G.pres_hold && (uint32_t)(lv_tick_get() - G.pres_hold_at) >= 4000) G.pres_hold = false;
+        if (!G.pres_hold) {
+            int lv = paddy_motion_level_clamp(s->presence_level);
+            if (s->presence != G.pf.presence) {
+                G.pf.presence = s->presence;
+                if (G.cb.save_pref) G.cb.save_pref("presence", s->presence, G.cb.user);
+            }
+            if (lv != G.pf.pres_level) {
+                G.pf.pres_level = lv;
+                if (G.cb.save_pref) G.cb.save_pref("pres_lvl", lv, G.cb.user);
+            }
         }
     }
     G.raw = *s;
@@ -4514,7 +4654,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {
@@ -4529,6 +4669,7 @@ void paddy_ui_goto(const char *name) {
             G.sheet = SH_NONE;
             G.setup = false;
             if (i == S_CAMERA) G.overlays = true;
+            presence_sync();
             render(true);
             return;
         }

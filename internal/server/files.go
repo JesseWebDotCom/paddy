@@ -658,6 +658,10 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 400)
 		return
 	}
+	if v.Presence != old.Presence || v.PresenceLevel != old.PresenceLevel {
+		s.logAction(r, fmt.Sprintf("Wake when someone is near: %s, sensitivity %d", map[bool]string{true: "on", false: "off"}[v.Presence], v.PresenceLevel))
+		s.Notify() // every Tab5 hears the change at once
+	}
 	w.WriteHeader(204)
 }
 

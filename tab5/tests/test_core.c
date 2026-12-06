@@ -818,6 +818,21 @@ static void test_features(void) {
         paddy_body_zone(zb, sizeof zb, "");
         CHECK(!strcmp(zb, "{\"zone\":\"\"}"));
     }
+    /* Wake when someone is near: the server sends the setting with every state; an older server sends nothing */
+    {
+        paddy_state_t ps;
+        const char *on = "{\"phase\":\"idle\",\"presence\":true,\"presenceLevel\":3}";
+        CHECK(paddy_state_parse(on, strlen(on), &ps) && ps.has_presence && ps.presence && ps.presence_level == 3);
+        const char *off = "{\"phase\":\"idle\",\"presence\":false,\"presenceLevel\":2}";
+        CHECK(paddy_state_parse(off, strlen(off), &ps) && ps.has_presence && !ps.presence && ps.presence_level == 2);
+        const char *none = "{\"phase\":\"idle\"}";
+        CHECK(paddy_state_parse(none, strlen(none), &ps) && !ps.has_presence && !ps.presence && ps.presence_level == 0);
+        char pb[80];
+        paddy_body_presence(pb, sizeof pb, true, 1);
+        CHECK(!strcmp(pb, "{\"presence\":true,\"presenceLevel\":1}"));
+        paddy_body_presence(pb, sizeof pb, false, 9);
+        CHECK(!strcmp(pb, "{\"presence\":false,\"presenceLevel\":2}"));
+    }
     /* spool grams */
     {
         paddy_tray_t tr;

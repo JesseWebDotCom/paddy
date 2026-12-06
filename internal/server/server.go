@@ -191,6 +191,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		zn, off := now.Zone()
 		sn.SoundTest = s.soundTestAt.Load()
 		sn.Now, sn.UTCOffset, sn.Zone, sn.ZoneName = now.Unix(), &off, zn, loc.String() // the Tab5 has no zone of its own: it takes the chosen zone's clock and offset
+		if s.jobs.Settings != nil { // "Wake when someone is near": the server keeps it, every Tab5 follows it
+			cfg := s.jobs.Settings.Get()
+			on := cfg.Presence
+			sn.Presence, sn.PresenceLevel = &on, cfg.PresenceLevel
+		}
 		b, _ := json.Marshal(sn)
 		fmt.Fprintf(w, "data: %s\n\n", b)
 		fl.Flush()
