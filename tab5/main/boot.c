@@ -18,6 +18,7 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_rom_sys.h"
 #include "esp_private/panic_internal.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -75,7 +76,7 @@ enum { L_POWER, L_UPDATE, L_RESTART, L_CRASH, L_WATCHDOG, L_LOWPOWER, L_OTHER, L
 static const char *const LABEL[] = {"Power on", "Update", "Restart", "Crash", "Watchdog", "Low power", "Other"};
 
 static hist_t s_h;
-static int s_reset, s_prev_up, s_prev_stage;
+static int s_reset, s_rom, s_prev_up, s_prev_stage;
 static bool s_expected, s_sent, s_panic;
 static uint32_t s_p_pc, s_p_ra, s_p_sp, s_p_cause, s_p_tval, s_p_nbt, s_p_bt[BT_MAX];
 static char s_p_task[16];
@@ -126,6 +127,7 @@ void boot_stage(int stage) { s_rtc.magic = MAGIC; s_rtc.stage = (uint32_t)stage;
 
 void boot_early(void) {
     s_reset = (int)esp_reset_reason();
+    s_rom = (int)esp_rom_get_reset_reason(0); /* the chip's own cause code: tells a power glitch from an RTC or super watchdog */
     bool rtc_ok = s_rtc.magic == MAGIC && s_reset != ESP_RST_POWERON;
     s_prev_up = rtc_ok ? (int)s_rtc.uptime_s : -1;
     s_prev_stage = rtc_ok ? (int)s_rtc.stage : 0;
@@ -203,10 +205,10 @@ static void post_report(void) {
     if (bad && esp_ota_get_partition_description(bad, &d) == ESP_OK) snprintf(inv, sizeof inv, "%s", d.version);
     char body[900];
     int n = snprintf(body, sizeof body,
-                     "{\"version\":\"%s\",\"reset\":\"%s\",\"reset_code\":%d,\"expected\":%s,\"stage\":\"%s\",\"slot\":\"%s\","
+                     "{\"version\":\"%s\",\"reset\":\"%s\",\"reset_code\":%d,\"rom_reset\":%d,\"expected\":%s,\"stage\":\"%s\",\"slot\":\"%s\","
                      "\"ota_state\":\"%s\",\"rolled_back_from\":\"%s\",\"free_internal\":%u,\"free_psram\":%u,"
                      "\"prev_uptime_s\":%d,\"boots\":%u,\"uptime_s\":%d}",
-                     esp_app_get_description()->version, reset_name(s_reset), s_reset, s_expected ? "true" : "false",
+                     esp_app_get_description()->version, reset_name(s_reset), s_reset, s_rom, s_expected ? "true" : "false",
                      stage_name(s_prev_stage), run ? run->label : "?", sn, inv,
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
                      s_prev_up, (unsigned)s_h.n, (int)(esp_timer_get_time() / 1000000));
