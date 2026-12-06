@@ -1,0 +1,43 @@
+---
+group: Try it
+order: 10
+---
+# Quickstart
+
+Run Paddy with a pretend printer and look at every screen. It takes about 5 minutes and needs no printer.
+
+## What you need
+
+- [Go](https://go.dev/dl/) 1.22 or newer.
+- Git.
+
+## Steps
+
+1. Get the code and start the demo: 
+   ```
+   git clone https://github.com/JesseWebDotCom/paddy
+   cd paddy
+   go run . --demo
+   ```
+2. Look at the terminal. It prints a line that starts `Your PIN`.
+3. Open `http://localhost:8080` in a browser and type that PIN.
+
+You'll know it worked when you see a print at about a third done with a moving camera picture. Tap **Pause**. A confirmation appears, and after you confirm, the status changes to Paused.
+
+## Try other situations
+
+While the demo runs, pick a situation with one request. This one runs the printer out of filament:
+
+```
+curl -X POST 'http://localhost:8080/demo/scenario?name=runout'
+```
+
+The names are in [Develop](../dev/develop.md#demo). The demo also fills the library, queue, photos and history so every screen has something to show.
+
+## Next
+
+Ready for your own printer? Go to [Connect your printer](connect-printer.md).
+
+## Still need help?
+
+If the demo doesn't start, open an [issue](https://github.com/JesseWebDotCom/paddy/issues) with the last lines the terminal printed.

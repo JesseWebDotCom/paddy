@@ -632,7 +632,7 @@ def build(out, base_url=""):
     hbody = re.sub(r"<h1[^>]*>.*?</h1>", "", hbody, count=1, flags=re.S)
     hbody = re.sub(r"<p>.*?</p>", "", hbody, count=1, flags=re.S)
     home_intro = (SRC / "home-intro.html").read_text(encoding="utf-8")
-    write(out, "index.html", page("index.html", SITE, home_intro + '<div class="wrap prose">' + hbody + "</div>",
+    write(out, "index.html", page("index.html", TAGLINE.rstrip("."), home_intro + '<div class="wrap prose">' + hbody + "</div>",
                                   "%s Open source touch screen and web app for Bambu Lab printers. Runs on your own network. Nothing leaves home." % TAGLINE))
     index_rows.append({"title": "Home", "url": "index.html", "summary": TAGLINE, "text": plain_text(docs["Users"][[d.stem for d, _, _ in docs["Users"]].index("index")][2])})
 

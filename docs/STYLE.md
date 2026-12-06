@@ -71,7 +71,7 @@ order: 20
 ---
 ```
 
-`group` is the heading the page sits under in the left list. `order` sorts within a group (lower first, then by title). Pages with no group go under "More".
+`group` is the heading the page sits under in the left list. `order` sorts the whole list (lower first, then by title), so give a group's pages numbers next to each other. A page with no group goes under a heading called "More".
 
 ## Add a page
 

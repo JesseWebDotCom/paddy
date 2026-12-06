@@ -2,7 +2,7 @@
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
-	go vet ./... && go test ./... && python3 tools/parity.py && python3 tools/genjobnames.py --check && node tools/names_check.js && $(MAKE) -C tab5/tests test && python3 tools/docs_check.py
+	go vet ./... && go test ./... && python3 tools/parity.py && python3 tools/genjobnames.py --check && node tools/names_check.js && $(MAKE) -C tab5/tests test && python3 scripts/docs-site/test_docs_site.py
 demo: build
 	./paddy --demo
 icons:
@@ -28,6 +28,6 @@ sim:
 parity:
 	python3 tools/parity.py
 
-# Rebuilds docs/*.html from tools/docs-src (edit the sources, not the HTML), then runs the docs check.
+# Builds the documentation site into docs-site/out from docs/user and docs/dev (edit the Markdown, never the output), then checks it.
 docs:
-	python3 tools/mkdocs.py && python3 tools/docs_check.py
+	bash scripts/build-site.sh
