@@ -75,10 +75,11 @@ On plain `http`, the PIN crosses your network without encryption. On a home netw
 
 ## What leaves your home {#privacy}
 
-Nothing, unless you turn it on. Paddy has no cloud account, no analytics and no update check, and the web app loads no fonts or scripts from other sites. It talks to your printer on your network, and to the screens you open it on. It announces itself on your local network so a Tab5 can find it. The only outside calls are these, and each one is your choice:
+Almost nothing, and one lookup you can switch off (the first row below). Paddy has no cloud account, no analytics and no update check, and the web app loads no fonts or scripts from other sites. It talks to your printer on your network, and to the screens you open it on. It announces itself on your local network so a Tab5 can find it. The only outside calls are these, and each one is your choice:
 
 | When | Where it goes | What it carries |
 |---|---|---|
+| A print file from MakerWorld has no picture of its own (on by default, switch in Menu, **Display**) | Bambu's public design service and MakerWorld's picture host | The model's number, once per model. No account, no cookie. |
 | Someone picks the **ntfy app** for alerts | The ntfy server (`ntfy.sh` unless you run your own) | The alert text and the topic name. |
 | Someone picks **This device** for alerts | The browser maker's push service | An alert. The service sees that a message was sent, not what it says. |
 | You set a web address for alerts | That address | The alert as JSON. |

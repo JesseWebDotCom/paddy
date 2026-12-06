@@ -15,10 +15,11 @@ Paddy keeps your printer, your photos, your print history and your PIN on your h
 
 ## Calls that can leave your network
 
-The server makes none of these until you set the feature up.
+The server makes none of these until you set the feature up, except the first one, which is on by default and has a switch.
 
 | Call | When | Where it goes | What is sent | How to turn it off |
 |---|---|---|---|---|
+| MakerWorld cover picture | A print file from MakerWorld has no usable picture of its own, and its author linked the model's page in the description. Once per model; the answer is kept in the data folder, and a miss is not asked again for a day. On by default. | Bambu's public design service (`api.bambulab.com`), then MakerWorld's picture host (`makerworld.bblmw.com`), both over https. | The model's number in the web address, and the usual request details (your server's address and Paddy's name). No account, no cookie, no printer details. | Web: Menu, **Display**, **Look up pictures on MakerWorld**, off. Paddy then draws a picture from the file instead. |
 | ntfy alert (all-alerts topic) | A print finishes, fails, runs out of filament and so on, only if `-ntfy` or `PADDY_NTFY_URL` is set. | The topic address you gave, such as one on `https://ntfy.sh`. | A short message such as "Cube is finished.", the printer's name in the title, and a priority. The job name is in the message. | Remove `-ntfy` or `PADDY_NTFY_URL` and restart. Or run your own ntfy server. |
 | ntfy alert (a person's phone) | The same events, only for a person who chose the ntfy way in **Alert people**. | The ntfy server in `-ntfy-server` (default `https://ntfy.sh`), on a topic with a random name that Paddy makes. | The same short message. Anyone who knows the topic can read it, so keep it private. | Remove that way from the person, or set `-ntfy-server` to a server you run. |
 | Webhook | The same events, only if `-webhook` or `PADDY_WEBHOOK_URL` is set, or a person added a webhook. | The address you gave. | JSON with the event type, printer name, job name, message and time. | Remove `-webhook` or `PADDY_WEBHOOK_URL`, or the person's webhook, and restart. |

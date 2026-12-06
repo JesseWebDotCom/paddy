@@ -181,6 +181,9 @@ func (s *Store) List() []Item {
 	return out
 }
 
+// File is the path of a library file, for code that reads it in place (the picture of a file with none of its own).
+func (s *Store) File(name string) (string, bool) { return s.path(name) }
+
 func (s *Store) Info(name string) (*threemf.Info, error) { return s.parse(name) }
 
 func (s *Store) Thumb(name string, plate int) ([]byte, error) {

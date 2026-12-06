@@ -326,6 +326,7 @@ func main() {
 	srv.FirmwareDir = filepath.Join(*data, "firmware")
 	srv.TestHooks = os.Getenv("PADDY_TEST_HOOKS") == "1"
 	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
+	srv.SetPictureCache(*data) // MakerWorld covers are kept here, and only looked up when the owner leaves that switch on
 	srv.StartTimelapseSync(ctx)
 	if *demoMode {
 		srv.ExtraFetchHosts = []string{demo.FetchHost}

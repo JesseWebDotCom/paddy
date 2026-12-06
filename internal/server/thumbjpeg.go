@@ -7,7 +7,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/jpeg"
-	_ "image/png"
+	"image/png"
 )
 
 const maxPlateSide = 4096 // plate pictures are about 512 pixels; nothing real is larger than this
@@ -80,4 +80,25 @@ func pngToJPEG(b []byte, max int) ([]byte, error) {
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// flattenIfSeeThrough lays a picture with a transparent background on the plate color and answers a PNG. A picture with no transparency
+// is returned as it came. The web app's library tiles show the picture on a dark card, where a black model on nothing would vanish.
+func flattenIfSeeThrough(b []byte) []byte {
+	src, _, err := image.Decode(bytes.NewReader(b))
+	if err != nil {
+		return b
+	}
+	if o, ok := src.(interface{ Opaque() bool }); ok && o.Opaque() {
+		return b
+	}
+	bd := src.Bounds()
+	dst := image.NewRGBA(image.Rect(0, 0, bd.Dx(), bd.Dy()))
+	draw.Draw(dst, dst.Bounds(), image.NewUniform(plateBG), image.Point{}, draw.Src)
+	draw.Draw(dst, dst.Bounds(), src, bd.Min, draw.Over)
+	var out bytes.Buffer
+	if err := png.Encode(&out, dst); err != nil {
+		return b
+	}
+	return out.Bytes()
 }

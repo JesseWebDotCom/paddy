@@ -51,6 +51,9 @@ const (
 type Server struct {
 	thumbMu     sync.Mutex
 	thumbs      map[string][]byte // converted plate pictures (see thumbJPEG)
+	picDir      string            // where MakerWorld covers are kept (see pictures.go); empty: never looked up
+	renderMu    sync.Mutex        // one drawing of a model at a time
+	renders     map[string][]byte // drawn pictures of models, by file (see pictures.go)
 	camGrace    *time.Timer       // set while a stream with no viewers is kept warm
 	soundTestAt atomic.Int64      // when the Tab5 test chime was last asked for (unix ms)
 	tmu         sync.Mutex        // the timing of the last control tap, for the log

@@ -102,23 +102,32 @@ var (
 	piFileData []byte
 )
 
+// printerData is the 3MF of the running print when it is only on the printer: the copy kept in memory, read once if needed.
+func (s *Server) printerData(job string) ([]byte, bool) {
+	piFileMu.Lock()
+	have := strings.EqualFold(piFileBase, printjob.SubtaskName(job))
+	data := piFileData
+	piFileMu.Unlock()
+	if !have {
+		if s.printFile(job) == nil {
+			return nil, false
+		}
+		piFileMu.Lock()
+		data = piFileData
+		piFileMu.Unlock()
+	}
+	return data, len(data) > 0
+}
+
 // printerThumb is the preview picture of the running print when its file is only on the printer.
 func (s *Server) printerThumb(job string, plate int) ([]byte, bool) {
 	sn := s.Store.Snapshot()
 	if job == "" || !strings.EqualFold(printjob.SubtaskName(job), printjob.SubtaskName(sn.Job)) {
 		return nil, false
 	}
-	piFileMu.Lock()
-	have := strings.EqualFold(piFileBase, printjob.SubtaskName(job))
-	data := piFileData
-	piFileMu.Unlock()
-	if !have {
-		if s.printFile(sn.Job) == nil {
-			return nil, false
-		}
-		piFileMu.Lock()
-		data = piFileData
-		piFileMu.Unlock()
+	data, ok := s.printerData(sn.Job)
+	if !ok {
+		return nil, false
 	}
 	b, err := threemf.Thumbnail(data, plate)
 	if err != nil && plate != 1 { // the printer's plate number can be off by one from the file's: the first plate's picture beats none

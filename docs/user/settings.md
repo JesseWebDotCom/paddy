@@ -76,6 +76,12 @@ Web: Menu, **Costs & timelapse**. Tab5: Menu, **Costs**. These are saved on the 
 
 If a number is out of range, the screen says "Those numbers are out of range." Enter a value inside the range above and save again. If a time zone is not known, it says "That time zone is not known." Pick one from the list.
 
+## Pictures of prints {#pictures}
+
+The picture of a print comes from the first of three places. First, the picture the slicer saved inside the file, unless it is blank. Second, for a file from MakerWorld that has no usable picture, the model's cover on MakerWorld. Third, a picture Paddy draws itself from the file: its model, or for a sliced file the printer's toolpath, in the filament's color. The web app and the Tab5 use the same picture. If the file has none of these, there is no picture and the screens show none.
+
+Web: Menu, **Display**, **Look up pictures on MakerWorld**. It is on by default and saved on the server. When it is on, Paddy asks Bambu's public design service for the cover once per model, with no account and no cookie, and keeps the answer in the data folder. Turn it off and Paddy never contacts it. The Tab5 follows the server's choice and has no switch of its own. <span class="tag untested">Untested</span> The cover lookup was tried against the real service once, by hand. The Tab5 has not shown a drawn picture or a cover yet.
+
 ## Print tips {#print-tips}
 
 Web: Menu, **Print tips**. Tab5: Menu, **Print tips**. Both are saved on the server, so every screen follows. <span class="tag untested">Untested</span> The screens ran in tests and the simulator, and we have not seen them on a real Tab5.

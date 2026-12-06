@@ -184,24 +184,32 @@ func (s *Server) libThumb(w http.ResponseWriter, r *http.Request) {
 		plate = 1
 	}
 	name := r.URL.Query().Get("name")
-	b, err := s.jobs.Library.Thumb(name, plate)
-	if err != nil { // a job name has no extension: try the file it came from
-		for _, ext := range []string{".gcode.3mf", ".3mf"} {
-			if b, err = s.jobs.Library.Thumb(name+ext, plate); err == nil {
-				break
+	var b []byte // the slicer's own picture inside the file, when it has one
+	if s.jobs.Library != nil {
+		var err error
+		b, err = s.jobs.Library.Thumb(name, plate)
+		if err != nil { // a job name has no extension: try the file it came from
+			for _, ext := range []string{".gcode.3mf", ".3mf"} {
+				if b, err = s.jobs.Library.Thumb(name+ext, plate); err == nil {
+					break
+				}
 			}
 		}
-	}
-	if err != nil { // a print that did not come from the library: its picture is in the file on the printer
-		var ok bool
-		if b, ok = s.printerThumb(name, plate); ok {
-			err = nil
+		if err != nil {
+			b = nil
 		}
 	}
-	if err != nil {
+	if b == nil { // a print that did not come from the library: its picture is in the file on the printer
+		if pb, ok := s.printerThumb(name, plate); ok {
+			b = pb
+		}
+	}
+	b, rung := s.ladder(r.Context(), name, plate, b) // the file's picture, else MakerWorld's cover, else one drawn from the file
+	if b == nil {
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("X-Paddy-Picture", rung)
 	if r.URL.Query().Get("fmt") == "jpg" { // the Tab5 decodes JPEG in hardware, not PNG
 		max, _ := strconv.Atoi(r.URL.Query().Get("w"))
 		j, jerr := s.thumbJPEG(b, name, plate, max)
@@ -214,7 +222,8 @@ func (s *Server) libThumb(w http.ResponseWriter, r *http.Request) {
 		w.Write(j)
 		return
 	}
-	w.Header().Set("Content-Type", "image/png")
+	b = flattenIfSeeThrough(b)
+	w.Header().Set("Content-Type", http.DetectContentType(b))
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	w.Write(b)
 }
@@ -678,6 +687,9 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 	if nw := s.jobs.Settings.Get(); nw.AutoBright != old.AutoBright || nw.DarkFrom != old.DarkFrom || nw.DarkTo != old.DarkTo {
 		s.logAction(r, fmt.Sprintf("Tab5 Auto appearance: auto brightness %s, dark from %02d:00 to %02d:00 when no camera works", map[bool]string{true: "on", false: "off"}[nw.AutoBright], nw.DarkFrom, nw.DarkTo))
 		s.Notify() // every Tab5 hears the change at once
+	}
+	if v.MWPics != old.MWPics {
+		s.logAction(r, "Look up pictures on MakerWorld: "+map[bool]string{true: "on", false: "off"}[v.MWPics])
 	}
 	if v.Presence != old.Presence || v.PresenceLevel != old.PresenceLevel {
 		s.logAction(r, fmt.Sprintf("Wake when someone is near: %s, sensitivity %d", map[bool]string{true: "on", false: "off"}[v.Presence], v.PresenceLevel))

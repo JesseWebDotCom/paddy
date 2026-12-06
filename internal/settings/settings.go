@@ -51,6 +51,9 @@ type Values struct {
 	// "don't show again". The server keeps both and sends them with every state, so every screen follows.
 	PrintTips  bool     `json:"printTips"`
 	TipsHidden []string `json:"tipsHidden"`
+	// MWPics is "Look up pictures on MakerWorld": when a print file came from MakerWorld and has no usable picture of its own, Paddy asks
+	// Bambu's public design service once for the model's cover and keeps it on disk. On by default; off means Paddy never contacts it.
+	MWPics bool `json:"mwPics"`
 	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
 	Sites []help.Site `json:"sites,omitempty"`
 }
@@ -65,7 +68,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2, AutoBright: true, DarkFrom: 19, DarkTo: 7, PrintTips: true, TipsHidden: []string{}}}
+	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2, AutoBright: true, DarkFrom: 19, DarkTo: 7, PrintTips: true, MWPics: true, TipsHidden: []string{}}}
 	if b, err := os.ReadFile(s.path); err == nil {
 		json.Unmarshal(b, &s.v)
 	}
