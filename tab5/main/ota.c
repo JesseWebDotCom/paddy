@@ -146,6 +146,8 @@ static int get_manifest(manifest_t *m, char *why, size_t why_n) {
     return 0;
 }
 
+extern void flash_dark(bool dark); /* main.c: backlight off while flash is written, so the panel cannot show the DSI underrun */
+
 static const char *running_version(void) { return esp_app_get_description()->version; }
 
 bool ota_check(void) {
@@ -219,7 +221,7 @@ again:
     mbedtls_sha256_context sha;
     mbedtls_sha256_init(&sha);
     mbedtls_sha256_starts(&sha, 0);
-    bool began = false, ok = false;
+    bool began = false, ok = false, dark = false;
     long total = 0;
     int last_pct = -1;
     const char *err = "The download did not finish. Try again.";
@@ -227,7 +229,7 @@ again:
         err = "Not enough memory to update.";
     } else if (status != 200 || (len > 0 && len != m.size)) {
         err = "The update changed on the server. Check again.";
-    } else if (esp_ota_begin(slot, (size_t)m.size, &oh) != ESP_OK) {
+    } else if ((dark = true, flash_dark(true), esp_ota_begin(slot, (size_t)m.size, &oh)) != ESP_OK) {
         err = "The app slot could not be erased. Try again.";
     } else {
         began = true;
@@ -291,6 +293,7 @@ again:
     }
     if (!ok) {
         boot_stage(0);
+        if (dark) flash_dark(false);
         ESP_LOGW(TAG, "update failed: %s (got %ld of %ld)", err, total, m.size);
         ota_report(PADDY_OTA_FAILED, 0, err);
         return;
@@ -298,6 +301,7 @@ again:
     boot_stage(3);
     if (esp_ota_set_boot_partition(slot) != ESP_OK) {
         boot_stage(0);
+        if (dark) flash_dark(false);
         ota_report(PADDY_OTA_FAILED, 0, "The update could not be selected. Try again.");
         return;
     }
@@ -316,7 +320,10 @@ static void confirm_task(void *arg) {
     esp_ota_img_states_t st;
     const esp_partition_t *run = esp_ota_get_running_partition();
     if (esp_ota_get_state_partition(run, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+        flash_dark(true); /* the otadata write turns the cache off: the light is off for it */
         esp_ota_mark_app_valid_cancel_rollback();
+        vTaskDelay(pdMS_TO_TICKS(80));
+        flash_dark(false);
         ESP_LOGI(TAG, "new software confirmed (%s)", running_version());
     }
     vTaskDelete(NULL);
@@ -375,7 +382,10 @@ void ota_boot(void) {
         nvs_get_str(h, "lastver", last, &n);
         if (strcmp(last, running_version()) != 0) {
             nvs_set_str(h, "lastver", running_version());
+            flash_dark(true);
             nvs_commit(h);
+            vTaskDelay(pdMS_TO_TICKS(80));
+            flash_dark(false);
             if (last[0]) xTaskCreate(updated_task, "ota_note", 3072, NULL, 2, NULL);
         }
         nvs_close(h);

@@ -205,10 +205,16 @@ static void post_report(void) {
     if (bad && esp_ota_get_partition_description(bad, &d) == ESP_OK) snprintf(inv, sizeof inv, "%s", d.version);
     char body[900];
     int n = snprintf(body, sizeof body,
-                     "{\"version\":\"%s\",\"reset\":\"%s\",\"reset_code\":%d,\"rom_reset\":%d,\"expected\":%s,\"stage\":\"%s\",\"slot\":\"%s\","
+                     "{\"version\":\"%s\",\"reset\":\"%s\",\"reset_code\":%d,\"rom_reset\":%d,\"flash_mode\":\"%s\",\"expected\":%s,\"stage\":\"%s\",\"slot\":\"%s\","
                      "\"ota_state\":\"%s\",\"rolled_back_from\":\"%s\",\"free_internal\":%u,\"free_psram\":%u,"
                      "\"prev_uptime_s\":%d,\"boots\":%u,\"uptime_s\":%d}",
-                     esp_app_get_description()->version, reset_name(s_reset), s_reset, s_rom, s_expected ? "true" : "false",
+                     esp_app_get_description()->version, reset_name(s_reset), s_reset, s_rom,
+#ifdef CONFIG_SPIRAM_XIP_FROM_PSRAM
+                     "xip+backlight-off",
+#else
+                     "backlight-off",
+#endif
+                     s_expected ? "true" : "false",
                      stage_name(s_prev_stage), run ? run->label : "?", sn, inv,
                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
                      s_prev_up, (unsigned)s_h.n, (int)(esp_timer_get_time() / 1000000));

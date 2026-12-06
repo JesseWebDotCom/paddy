@@ -6,6 +6,9 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "lvgl.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
 #include "nvs_flash.h"
 #include "paddy_app.h"
 #include "paddy_motion.h"
@@ -64,21 +67,67 @@ void cfg_load(paddy_cfg_t *c) {
     if (!c->server[0]) strlcpy(c->server, CONFIG_PADDY_DEFAULT_SERVER, sizeof c->server);
 }
 
-void cfg_save_str(const char *key, const char *val) {
+/* Flash writes switch the cache off, which starves the display's refresh DMA and turns the panel blue for the length of the write
+ * (esp_lcd_panel_dpi.c, found in the 2026-12-06 review). So every write happens with the backlight off, and only on a task whose
+ * stack is in internal RAM (a task with its stack in PSRAM aborts on a flash write: paddy_api has one). */
+static volatile int s_bl_pct = 100;
+static volatile bool s_display_up;
+void flash_dark(bool dark) {
+    static int depth;
+    if (!s_display_up) return;
+    if (dark) {
+        if (depth++ == 0) bsp_display_brightness_set(0);
+    } else if (depth > 0 && --depth == 0) {
+        bsp_display_brightness_set(s_bl_pct);
+    }
+}
+
+typedef struct { char key[16]; char val[120]; int ival; bool is_int; } cfgw_t;
+static QueueHandle_t s_cfgq;
+
+static void cfg_write_now(const cfgw_t *w) {
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READWRITE, &h) != ESP_OK) return;
-    if (val && val[0]) nvs_set_str(h, key, val);
-    else nvs_erase_key(h, key);
+    bool erase = !w->is_int && !w->val[0];
+    if (erase && nvs_find_key(h, w->key, NULL) != ESP_OK) { nvs_close(h); return; } /* nothing to erase: no flash write, no blink */
+    flash_dark(true);
+    if (w->is_int) nvs_set_i32(h, w->key, w->ival);
+    else if (erase) nvs_erase_key(h, w->key);
+    else nvs_set_str(h, w->key, w->val);
     nvs_commit(h);
     nvs_close(h);
+    vTaskDelay(pdMS_TO_TICKS(60)); /* let the last refresh settle before the light comes back */
+    flash_dark(false);
+}
+
+static void cfg_task(void *arg) {
+    (void)arg;
+    cfgw_t w;
+    for (;;)
+        if (xQueueReceive(s_cfgq, &w, portMAX_DELAY) == pdTRUE) cfg_write_now(&w);
+}
+
+void cfg_writer_start(void) {
+    if (s_cfgq) return;
+    s_cfgq = xQueueCreate(8, sizeof(cfgw_t));
+    if (!s_cfgq || xTaskCreate(cfg_task, "cfg_write", 4096, NULL, 2, NULL) != pdPASS) s_cfgq = NULL;
+}
+
+void cfg_save_str(const char *key, const char *val) {
+    cfgw_t w = {0};
+    strlcpy(w.key, key, sizeof w.key);
+    if (val) strlcpy(w.val, val, sizeof w.val);
+    if (s_cfgq && xQueueSend(s_cfgq, &w, pdMS_TO_TICKS(200)) == pdTRUE) return;
+    cfg_write_now(&w);
 }
 
 void cfg_save_int(const char *key, int val) {
-    nvs_handle_t h;
-    if (nvs_open("paddy", NVS_READWRITE, &h) != ESP_OK) return;
-    nvs_set_i32(h, key, val);
-    nvs_commit(h);
-    nvs_close(h);
+    cfgw_t w = {0};
+    strlcpy(w.key, key, sizeof w.key);
+    w.is_int = true;
+    w.ival = val;
+    if (s_cfgq && xQueueSend(s_cfgq, &w, pdMS_TO_TICKS(200)) == pdTRUE) return;
+    cfg_write_now(&w);
 }
 
 /* ---- callbacks from the screens (they run inside the LVGL task, so they only queue work) ---- */
@@ -116,7 +165,7 @@ static void ui_post(int what, const char *body, void *u) {
     if (what >= PADDY_API_SERVER && what < PADDY_API_LAST) api_request(what, body);
     else net_post(what, body);
 }
-static void ui_backlight(int pct, void *u) { (void)u; bsp_display_brightness_set(pct); } /* the idle screen dims it, a touch restores it */
+static void ui_backlight(int pct, void *u) { (void)u; s_bl_pct = pct; bsp_display_brightness_set(pct); } /* the idle screen dims it, a touch restores it */
 static void ui_presence(int mode, void *u) { (void)u; presence_mode(mode); } /* the idle screen says when the front camera may look for someone */
 
 void app_main(void) {
@@ -147,7 +196,6 @@ void app_main(void) {
     }
     /* The panel is portrait (720x1280); Paddy is a landscape app. */
     bsp_display_rotate(disp, LV_DISPLAY_ROTATION_90);
-    bsp_display_backlight_on();
 
     paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
                          ui_fetch, ui_post, ui_backlight, ui_presence, NULL};
@@ -164,7 +212,11 @@ void app_main(void) {
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
     paddy_ui_set_presence_state(presence_ui_state()); /* hides the setting when the camera did not start */
+    lv_refr_now(NULL); /* the first page is drawn before the light comes on: no grey flash of LVGL's default screen */
     bsp_display_unlock();
+    bsp_display_backlight_on();
+    s_display_up = true;
+    cfg_writer_start();
     presence_start(); /* the task; it stays idle until the setting is on and the idle screen is up */
 
     sound_start(cfg.sound);
