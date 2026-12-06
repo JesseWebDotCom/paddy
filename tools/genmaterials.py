@@ -320,9 +320,9 @@ def make_doc():
          "We have not checked these tips against each printer." % long_date(d["fetched"]), "",
          "Paddy shows the same advice on the screen as **Print tips**: a card when you start a print, a small chip on the print screen and a button under each spool on the Filaments page. "
          "You can turn them off. See [Settings](settings.md#print-tips). The words below are the words on the screens.", "",
-         "![The Tab5 print screen with a Door: crack open chip at the right end of the model row, under the Hot inside bar](../img/tab5-print-tips.png)", "",
+         "![Tab5: the print screen with a Door: crack open chip at the right end of the model row, under the Hot inside bar](../img/tab5-print-tips.png)", "",
          "*The tip chip on the print screen, drawn by the same code that runs on the Tab5. Tap it for the sheet below.*", "",
-         "![The PLA tips sheet on the Tab5: a headline, three short lines, then plate, nozzle, drying and AMS notes and a Close button](../img/tab5-print-tips-sheet.png)", "",
+         "![Tab5: the PLA tips sheet, a headline, three short lines, then plate, nozzle, drying and AMS notes and a Close button](../img/tab5-print-tips-sheet.png)", "",
          "*The details sheet for PLA on a P1S.*", "",
          "## How to read this page", "",
          "- Paddy picks the material from the filament type in the file (for example PLA, PETG-CF or TPU 95A), or from the spool in use. Carbon and glass fiber types (CF, GF) win over the base material, so PETG-CF follows the carbon fiber section.",

@@ -17,7 +17,7 @@ The Tab5 is a 5 inch touch computer that makes a good wall screen for your print
 - The [Paddy server](server.md) running on your network.
 - 2.4 GHz Wi-Fi. The Tab5 doesn't use the 5 GHz band.
 
-![The Tab5 front page during a print: progress ring, time left, plate picture, temperatures and the Pause, Stop and Details buttons](../img/tab5-printing.png)
+![Tab5: front page during a print, with the progress ring, time left, a picture of the plate, a Hot inside bar and the Pause, Stop and Details buttons](../img/tab5-printing.png)
 
 *The Tab5 during a print. The screens are drawn by the same code that runs on the device.*
 
@@ -73,31 +73,31 @@ The server hands out whatever is in the `firmware` folder inside its data folder
 
 ## A tour of the screens
 
-![The Tab5 front page when the printer is idle: Ready, a Find something to print button, a Library button and the nozzle and bed temperatures](../img/tab5-idle.png)
+![Tab5: front page when the printer is idle, with Ready, a Find something to print button, a Library button and the nozzle and bed temperatures](../img/tab5-idle.png)
 
 *Ready. One big button names the next step.*
 
-![The Tab5 front page with a paused print at 42 percent, a Hot inside bar and the Resume, Stop and Details buttons](../img/tab5-paused.png)
+![Tab5: front page with a paused print at 42 percent, a Hot inside bar, and the Resume, Stop and Details buttons](../img/tab5-paused.png)
 
 *A paused print. The bar says to keep the door closed while it is hot.*
 
-![The Tab5 front page after a failed print: Failed in red with the printer's message, and Print again, Clear plate and Details buttons](../img/tab5-error.png)
+![Tab5: front page after a failed print, with Failed in red and the printer's message, and Print again, Clear plate and Details buttons](../img/tab5-error.png)
 
 *A failed print shows the printer's own words. A red bar says the printer is still too hot to touch.*
 
-![The Tab5 front page after a print finishes: Finished in green, Take your print off, a Safe to touch bar and the Print again and Clear plate buttons](../img/tab5-finished.png)
+![Tab5: front page after a print finishes, with Finished in green, a Safe to touch bar, and Print again, Clear plate and Details buttons](../img/tab5-finished.png)
 
 *A finished print. It goes back to Ready by itself after a minute.*
 
-![The Tab5 Filaments screen: four AMS slots drawn as spools in their real colors, with the type, percent left and an In use or Low badge](../img/tab5-filaments.png)
+![Tab5: the Filaments screen with four AMS slots drawn as spools, with the type, percent left and an In use or Low badge](../img/tab5-filaments.png)
 
 *Filaments, one spool per slot.*
 
-![The Tab5 Find something to print screen with QR codes for MakerWorld, Printables, Thingiverse, Thangs and a web search, and one that sends a file to Paddy](../img/tab5-find-qr.png)
+![Tab5: the Find something to print screen with QR codes for MakerWorld, Printables, Thingiverse, Thangs, a web search and one that sends a file to Paddy](../img/tab5-find-qr.png)
 
 *Find something to print. Scan a code with your phone to pick a model.*
 
-![The Tab5 Menu: a grid of buttons for Find models, Library, Queue, History, Photos, Timelapse, Maintenance, Filaments, Alert people, Display and more](../img/tab5-settings.png)
+![Tab5: the Menu, a grid of buttons for Find models, Library, Queue, History, Photos, Timelapse, Maintenance, Filaments and more](../img/tab5-settings.png)
 
 *The Menu opens from the gear at the top right.*
 
@@ -109,7 +109,7 @@ Open **Menu, Sounds & units**. **Sounds** has **Off**, **Alerts** (the default) 
 
 ## Screen saver
 
-![The Tab5 screen saver: a dim black screen with a large clock, the printer's state and the words Tap to wake](../img/tab5-saver.png)
+![Tab5: the screen saver, a dim screen with a large clock, the printer's state and the words Tap to wake](../img/tab5-saver.png)
 
 *The dim saver. The clock hops to a new spot every 30 to 60 seconds.*
 
@@ -123,7 +123,7 @@ The saver is there for a reason. The Tab5's screen can't burn in for good, but i
 
 Open **Menu, Wake when near**. The page says what the switch does: "Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent." Turn on **Wake when someone is near**.
 
-![The Tab5 Wake when near page: the switch is on under the line about the front camera, with Low, Medium and High sensitivity and a Test it button](../img/tab5-wake-near.png)
+![Tab5: the Wake when near page, with the switch on under the line about the front camera, Low, Medium and High, and a Test it button](../img/tab5-wake-near.png)
 
 *The Wake when near page, drawn by the same code that runs on the device.*
 

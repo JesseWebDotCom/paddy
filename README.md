@@ -28,9 +28,9 @@ Paddy has no cloud account, no analytics and no update check. Your printer, your
 <!-- pitch:end -->
 
 <table align="center"><tr>
-<td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/web-printing-dark.png"><img src="docs/img/web-printing-light.png" width="330" alt="The web app during a print: progress ring, time left, camera, filament slots and the Pause, Stop and Details buttons"></picture><br><sub>Web app, in a browser</sub></td>
-<td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/web-printing-phone-dark.png"><img src="docs/img/web-printing-phone-light.png" width="150" alt="The web app on a phone held upright: progress ring and time left, the camera, and Pause and Stop"></picture><br><sub>Web app, on a phone</sub></td>
-<td align="center" valign="top"><img src="docs/img/tab5-printing.png" width="330" alt="The Tab5 app during a print: progress ring, time left, plate picture, temperatures and the Pause, Stop and Details buttons"><br><sub>Tab5 app, from the Tab5 simulator</sub></td>
+<td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/web-printing-dark.png"><img src="docs/img/web-printing-light.png" width="330" alt="Web app: front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons"></picture><br><sub>Web app, in a browser</sub></td>
+<td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/web-printing-phone-dark.png"><img src="docs/img/web-printing-phone-light.png" width="150" alt="Web app: front page on a phone held upright during a print, with the progress ring, time left, a picture of the plate and the Pause and Stop buttons"></picture><br><sub>Web app, on a phone</sub></td>
+<td align="center" valign="top"><img src="docs/img/tab5-printing.png" width="330" alt="Tab5: front page during a print, with the progress ring, time left, a picture of the plate, a Hot inside bar and the Pause, Stop and Details buttons"><br><sub>Tab5 app, from the Tab5 simulator</sub></td>
 </tr></table>
 
 ## How it works

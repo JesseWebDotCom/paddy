@@ -9,7 +9,7 @@ Every screen has big buttons, and the dangerous ones ask before they act.
 <figure class="shot">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../img/web-printing-dark.png">
-<img class="shot" src="../img/web-printing-light.png" alt="Paddy's front page during a print: progress ring, time left, plate picture, temperatures and the Pause, Stop and Details buttons">
+<img class="shot" src="../img/web-printing-light.png" alt="Web app: front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">
 </picture>
 <figcaption>The front page during a print. Swipe the picture for the camera.</figcaption>
 </figure>
@@ -45,7 +45,7 @@ Use **PLA** or **PETG** for quick temperature presets. **Cooldown** turns the he
 
 <figure class="shot">
 <picture>
-<img class="shot" src="../img/web-filaments-light.png" alt="The Filaments screen showing each AMS slot as a spool in its real color, with the type and percent left">
+<img class="shot" src="../img/web-filaments-light.png" alt="Web app: the Filaments screen with each AMS slot as a spool in its real color, with the type and percent left; slot 3 is low">
 </picture>
 <figcaption>Each slot shows its color, type and how much is left. Low spools get a badge.</figcaption>
 </figure>

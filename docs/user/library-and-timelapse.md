@@ -6,7 +6,7 @@ order: 110
 
 Paddy keeps your sliced files, checks each one before it prints, lines up what comes next, lets you skip a failed object, and records timelapses. Here is what each part does.
 
-![The Print screen on the Library tab: a grid of sliced files with print time and weight, and Upload, Paste a link and Find something to print buttons](../img/web-library-light.png)
+![Web app: the Print screen on the Library tab, a grid of sliced files with plate pictures, print time and weight, and Upload and Paste a link buttons](../img/web-library-light.png)
 
 *The library in the demo. Each tile shows the plate picture, time and weight.*
 
@@ -45,7 +45,7 @@ If one object on a plate fails, open **Details** during the print and tap **Skip
 
 Paddy has two kinds. They live on one screen, **Menu, Timelapse**, under two tabs.
 
-![The Timelapse screen with Pictures and Printer videos tabs, showing two recordings with 14 pictures each](../img/web-timelapse-light.png)
+![Web app: the Timelapse screen with Pictures and Printer videos tabs, showing two recordings with 14 pictures each](../img/web-timelapse-light.png)
 
 *The Timelapse screen, with demo recordings.*
 

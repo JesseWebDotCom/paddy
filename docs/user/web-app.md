@@ -21,7 +21,7 @@ You'll know it worked when the front page shows your printer's name. If it can't
 <figure class="shot">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../img/web-printing-phone-dark.png">
-<img class="shot phone" src="../img/web-printing-phone-light.png" alt="Paddy on a phone held upright during a print: progress ring, time left and the Pause and Stop buttons">
+<img class="shot phone" src="../img/web-printing-phone-light.png" alt="Web app: front page on a phone held upright during a print, with the progress ring, time left, a picture of the plate and the Pause and Stop buttons">
 </picture>
 <figcaption>A phone held upright shows a tall layout. A wide screen shows a wide one.</figcaption>
 </figure>
@@ -42,15 +42,15 @@ For https, see [Set up a screen](clients.md) or [Away from home](remote-access.m
 
 The gear at the top right of the front page opens the **Menu**. Every screen has a **?** button in the top right corner that opens a short lesson about that screen.
 
-![Paddy's front page when the printer is idle: a Ready message, the next step as a button, the temperatures and the Filaments, Controls and Move buttons](../img/web-idle-light.png)
+![Web app: front page when the printer is idle, with Ready, a Find something to print button, status tiles and Filaments, Controls and Move buttons](../img/web-idle-light.png)
 
 *The front page when nothing is printing. It names the next step.*
 
-![The Menu screen: a grid of buttons including Print, Queue, Timelapse, Filaments, Alert people, Display and Sounds and units](../img/web-settings-light.png)
+![Web app: the Menu screen, a grid of buttons including Print, Queue, Timelapse, Filaments, Alert people and Display](../img/web-settings-light.png)
 
 *The Menu. Everything else in Paddy starts here.*
 
-![The Filaments screen showing each AMS slot as a spool in its real color, with the type and percent left](../img/web-filaments-light.png)
+![Web app: the Filaments screen with each AMS slot as a spool in its real color, with the type and percent left; slot 3 is low](../img/web-filaments-light.png)
 
 *Filaments shows each slot as a spool, with how much is left.*
 

@@ -63,6 +63,8 @@ The headline, tagline, description sentence, "why we made it", the four things y
 - Every picture sits in a figure: an image line, then a blank line, then one italic caption line. The check fails on a picture with no caption or no alt text.
 - Alt text says what matters in the picture, under 155 characters, and never starts with "image of".
 - Screenshots come from the generated demo, never from a real printer: run `tools/screenshots.sh` (it builds the demo server, drives headless Chrome, and draws the Tab5 screens with the firmware's own code). Open each image before you commit it. Files live in `docs/img/`.
+- A picture named `tab5-*` must come from the Tab5 simulator and one named `web-*` from the web app. Alt text starts `Tab5:` or `Web app:` to match. `tools/screenshots.sh` writes `docs/img/sources.json` (which renderer made each file, with its hash) and `tools/check_screenshots.py` (part of `make test`) fails on a mismatch, a missing picture or a missing alt text.
+- The demo's pictures (plate pictures, camera frames) are drawn by `tools/mkdemoplates` from models of our own, never a flat placeholder shape or someone else's artwork.
 - A picture with a dark variant uses the raw `<picture>` form (copy the one on the Home page).
 - A missing screenshot is a placeholder image, never a text note.
 

@@ -23,19 +23,19 @@ Paddy has no cloud account, no analytics and no update check. Your printer, your
 <figure class="shot">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../img/web-printing-dark.png">
-<img class="shot" src="../img/web-printing-light.png" alt="The web app during a print: progress ring, time left, camera, filament slots and the Pause, Stop and Details buttons">
+<img class="shot" src="../img/web-printing-light.png" alt="Web app: front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">
 </picture>
 <figcaption>The web app in a browser, during a print.</figcaption>
 </figure>
 <figure class="shot">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../img/web-printing-phone-dark.png">
-<img class="shot phone" src="../img/web-printing-phone-light.png" alt="The web app on a phone held upright: progress ring and time left on top, the camera in the middle, Pause and Stop at the bottom">
+<img class="shot phone" src="../img/web-printing-phone-light.png" alt="Web app: front page on a phone held upright during a print, with the progress ring, time left, a picture of the plate and the Pause and Stop buttons">
 </picture>
 <figcaption>The web app on a phone.</figcaption>
 </figure>
 <figure class="shot">
-<img class="shot" src="../img/tab5-printing.png" alt="The Tab5 app during a print: progress ring, time left, plate picture, temperatures and the Pause, Stop and Details buttons">
+<img class="shot" src="../img/tab5-printing.png" alt="Tab5: front page during a print, with the progress ring, time left, a picture of the plate, a Hot inside bar and the Pause, Stop and Details buttons">
 <figcaption>The Tab5 app, drawn by the Tab5 simulator.</figcaption>
 </figure>
 </div>

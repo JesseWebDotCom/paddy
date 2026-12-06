@@ -1,0 +1,28 @@
+{
+  "note": "Written by tools/screenshots.sh. tab5-simulator: drawn by the firmware's own LVGL code in tab5/sim. web-headless-chrome: the web app in headless Chrome.",
+  "tab5-simulator": {
+    "tab5-error.png": "88fd16eb90dcf589c6fc06c4dcd36304de83afa1714524fa0b165ca354c5a4fb",
+    "tab5-filaments.png": "c673fdcc9b20a8992cc3088bd010d7dc27820b5bbd9b86b656f2e057ed01f7d8",
+    "tab5-find-qr.png": "7546d2f4e31912ea1d252e27c803f50bdea811a43f6d7d69cf74637ae1c436cd",
+    "tab5-finished.png": "ce478a9d561890518b250670819e8085419bdb155286b529708b3c85da50c6e2",
+    "tab5-idle.png": "bc9f892a552dc8b90faa835742f1c21e325ed54aca2c164886fae484308d21c0",
+    "tab5-paused.png": "2539f81527300ce6fc0d377e3414cda76c024bc7705e5c83bd42545f9790b53e",
+    "tab5-print-tips-sheet.png": "1a7fb441e5428a79b420bc92776fcf58d1231df3e5fc313b8ed96f443539ba45",
+    "tab5-print-tips.png": "03450f8b9d38e8d19068991a3061dcebb31cb0d9f6ea52044f076ba5c5e1709e",
+    "tab5-printing.png": "7a279e7e8b81e2d241546a035fee285be96ebd92360f110b4355471a749ecae0",
+    "tab5-saver.png": "ac1d929d8b8ba4166c941a658461f9fa749c37419e9b4b7912c9ab09ad51274a",
+    "tab5-settings.png": "b97e3a80687cafeb88abe422b944f1c28645d0ef617e8f6f8307c5c9816169ce",
+    "tab5-wake-near.png": "a9110a61796aac804d1b887185595061d63d95fc526b9918504b18c20ec4cf71"
+  },
+  "web-headless-chrome": {
+    "web-filaments-light.png": "9be5ba839572c3435e5c51cc0653a092cca7aa56213d277d23188363ce730c5e",
+    "web-idle-light.png": "5f9608fdda5bb2ed63054b62fa63687a59e54a85ff842d0490b34a196d651224",
+    "web-library-light.png": "d873d1b13b92bf3a0b5290ef62e9e37d08f1063806f70531c5e31e8a0f0c9aa0",
+    "web-printing-dark.png": "9eb29b5305a023ea022fb5de4cabde4d99b522f0ec4215297ba67d18d33a6c65",
+    "web-printing-light.png": "d8f67cfdf471ecc83112f34f7bd7c55052233376a31fdbff147b08836f528c80",
+    "web-printing-phone-dark.png": "dc9b5c539c97f4f53f2a747420aa7b6270dc40e12b14947d87e87787bb9e5f8d",
+    "web-printing-phone-light.png": "669b754b5a065d095ef8b095be3555c62e9fe22820c88a94914c9feff172b9b0",
+    "web-settings-light.png": "4eb850c8bffc3e742b93748d14b92853557930485134305516855af063fddf63",
+    "web-timelapse-light.png": "fa98bfb30fc7d184709388f66051fe0dc35f012cfcf6762020fd56858241dd58"
+  }
+}
