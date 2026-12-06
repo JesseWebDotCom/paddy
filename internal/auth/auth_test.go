@@ -147,7 +147,11 @@ func TestPinRules(t *testing.T) {
 func TestOpenModeSkipsSignIn(t *testing.T) {
 	a, _, _ := New(t.TempDir(), "123456", true)
 	h := a.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-	if c := do(h, "GET", "/api/state", "", nil).Code; c != 200 {
+	r := httptest.NewRequest("GET", "/api/state", nil)
+	r.Host = "localhost:8080"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if c := w.Code; c != 200 {
 		t.Fatalf("open mode: %d", c)
 	}
 }

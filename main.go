@@ -126,6 +126,7 @@ func main() {
 	data := flag.String("data", env("PADDY_DATA", "paddy-data"), "folder for the PIN, signed-in screens and the https certificate")
 	pin := flag.String("pin", env("PADDY_PIN", ""), "sign-in PIN, 6 to 12 digits (made for you the first time if empty)")
 	noAuth := flag.Bool("no-auth", false, "turn sign-in OFF: anyone who can reach this address can control the printer")
+	allowHost := flag.String("allow-host", env("PADDY_ALLOW_HOST", ""), "with --no-auth: extra host names this server answers to, comma separated (for a name behind a reverse proxy)")
 	https := flag.Bool("https", false, "serve https with a self-signed certificate made in the data folder")
 	name := flag.String("name", env("PADDY_NAME", ""), "what to call the printer on screen (default: the model)")
 	noMDNS := flag.Bool("no-mdns", false, "do not advertise this server as _paddy._tcp on the local network (the Tab5 app finds the server that way)")
@@ -285,6 +286,7 @@ func main() {
 	if err := a.SetViewPIN(*viewPIN); err != nil {
 		log.Fatalf("Sign-in setup failed: %v", err)
 	}
+	a.AllowHosts = strings.Split(*allowHost, ",")
 	if *noAuth {
 		log.Print("WARNING: sign-in is off. Anyone on this network can pause or stop your printer.")
 	}

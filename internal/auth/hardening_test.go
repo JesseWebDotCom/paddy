@@ -3,6 +3,7 @@ package auth
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -81,5 +82,43 @@ func TestLastSeenIsNotWrittenEveryMinute(t *testing.T) {
 	do(mux, "GET", "/api/state", "", ck)
 	if !saved().Equal(t0.Add(11 * time.Minute)) {
 		t.Fatalf("devices.json was not updated after ten minutes (%v)", saved())
+	}
+}
+
+// With sign-in off, a web page on another site could point its own name at this server (DNS rebinding) and drive the printer
+// from the visitor's browser. Open mode only answers to this machine's own kinds of names.
+func TestOpenModeRefusesForeignHostNames(t *testing.T) {
+	a, _, _ := New(t.TempDir(), "123456", true)
+	a.AllowHosts = []string{"paddy.example.com"}
+	h := http.NewServeMux()
+	h.Handle("/api/state", a.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("state")) })))
+	get := func(host string) int {
+		r := httptest.NewRequest("GET", "/api/state", nil)
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, ok := range []string{"192.168.1.20:8080", "localhost:8080", "127.0.0.1:8080", "[::1]:8080", "raspberrypi.local:8080", "paddy", "paddy:8080",
+		"host.tail1234.ts.net", "paddy.example.com", "PADDY.example.com:443"} {
+		if c := get(ok); c != 200 {
+			t.Errorf("Host %q was refused (%d)", ok, c)
+		}
+	}
+	for _, bad := range []string{"evil.example.com", "evil.example.com:8080", "attacker.io", "paddy.example.com.evil.io"} {
+		if c := get(bad); c != 403 {
+			t.Errorf("Host %q was accepted (%d)", bad, c)
+		}
+	}
+	// With sign-in on, the cookie already keeps another site out, so any name is fine.
+	b, _, _ := New(t.TempDir(), "123456", false)
+	m := http.NewServeMux()
+	m.Handle("/api/state", b.Protect(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})))
+	r := httptest.NewRequest("GET", "/api/state", nil)
+	r.Host = "evil.example.com"
+	w := httptest.NewRecorder()
+	m.ServeHTTP(w, r)
+	if w.Code != 401 {
+		t.Errorf("signed-in mode answered a foreign host name with %d, wanted the normal 401", w.Code)
 	}
 }

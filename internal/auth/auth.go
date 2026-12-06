@@ -53,6 +53,8 @@ type Auth struct {
 	pin     string
 	viewPIN string // optional second PIN: screens that use it can look but not control
 	open    bool   // no sign-in at all (explicit opt-out)
+	// AllowHosts are extra host names the server answers to when sign-in is off (for example a name behind a reverse proxy).
+	AllowHosts []string
 
 	mu      sync.Mutex
 	devices map[string]*Device  // by token hash
@@ -192,6 +194,10 @@ func (a *Auth) Protect(next http.Handler) http.Handler {
 				return
 			}
 		}
+		if a.open && !a.hostOK(r.Host) {
+			http.Error(w, "Open Paddy by this machine's own address or name.", http.StatusForbidden)
+			return
+		}
 		d := a.device(r)
 		if !a.open && d == nil {
 			http.Error(w, "Sign in with your PIN.", http.StatusUnauthorized)
@@ -212,6 +218,30 @@ func (a *Auth) prune() {
 			delete(a.fails, ip)
 		}
 	}
+}
+
+// hostOK is the guard against DNS rebinding when sign-in is off: a web page on another site can point its own name at this server
+// and drive the printer from the visitor's browser, but the browser then sends that site's name as Host. Addresses, "localhost",
+// a name with no dots (the machine's own), the local-network suffixes and the names the owner allowed pass.
+func (a *Auth) hostOK(h string) bool {
+	if hh, _, err := net.SplitHostPort(h); err == nil {
+		h = hh
+	}
+	h = strings.ToLower(strings.Trim(strings.TrimSuffix(h, "."), "[]"))
+	if h == "" || net.ParseIP(h) != nil || h == "localhost" || !strings.Contains(h, ".") {
+		return true
+	}
+	for _, suf := range []string{".local", ".lan", ".home.arpa", ".localdomain", ".ts.net", ".localhost"} {
+		if strings.HasSuffix(h, suf) {
+			return true
+		}
+	}
+	for _, ok := range a.AllowHosts {
+		if strings.EqualFold(strings.TrimSpace(ok), h) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *Auth) locked(ip string) time.Duration {
