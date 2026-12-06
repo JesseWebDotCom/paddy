@@ -119,14 +119,16 @@ type State struct {
 	UTCOffset *int   `json:"utcOffset,omitempty"`
 	Zone      string `json:"zone,omitempty"`
 	ZoneName  string `json:"zoneName,omitempty"` // the IANA name of that zone, such as America/New_York
+
 	// Presence and PresenceLevel are the "Wake when someone is near" setting, filled in for each screen as the state is sent (the
 	// Tab5 follows them). Presence is a pointer so an explicit false is sent: a Tab5 that sees none knows the server is older.
 	Presence      *bool `json:"presence,omitempty"`
 	PresenceLevel int   `json:"presenceLevel,omitempty"`
-	AskAlerts bool   `json:"askAlerts"`          // a print just started and nobody has answered "want alerts?"
-	Plate     int    `json:"plate,omitempty"`    // which plate is printing
-	Skipped   []int  `json:"skipped"`            // object ids already skipped
-	Phase     string `json:"phase"`              // idle, prepare, printing, paused, done, failed, offline
+
+	AskAlerts bool   `json:"askAlerts"`       // a print just started and nobody has answered "want alerts?"
+	Plate     int    `json:"plate,omitempty"` // which plate is printing
+	Skipped   []int  `json:"skipped"`         // object ids already skipped
+	Phase     string `json:"phase"`           // idle, prepare, printing, paused, done, failed, offline
 	// SoundTest is when (unix milliseconds) someone asked the Tab5 to play its test chime; a screen plays it when the number changes.
 	SoundTest int64 `json:"soundTest,omitempty"`
 	// EndedAt is when the server saw the print finish or fail (unix seconds); 0 when it did not see it happen, so the result is old news.

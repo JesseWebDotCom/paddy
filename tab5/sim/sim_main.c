@@ -207,7 +207,14 @@ static void login(const char *pin, void *u) { (void)u; n_login++; last_login_len
 static int n_cam_on;
 static void camera(bool on, void *u) { (void)u; if (on) n_cam_on++; printf("  camera stream %s\n", on ? "on" : "off"); }
 static int last_tz_pref = 99999;
-static void pref(const char *k, int v, void *u) { (void)u; if (!strcmp(k, "tz")) last_tz_pref = v; printf("  pref %s=%d\n", k, v); }
+static int pref_presence = -1, pref_level = -1, n_pref_presence; /* the last values saved for Wake when someone is near, and how often */
+static void pref(const char *k, int v, void *u) {
+    (void)u;
+    if (!strcmp(k, "tz")) last_tz_pref = v;
+    if (!strcmp(k, "presence")) { pref_presence = v; n_pref_presence++; }
+    if (!strcmp(k, "pres_lvl")) pref_level = v;
+    printf("  pref %s=%d\n", k, v);
+}
 static void setup(const char *a, const char *b, const char *c, void *u) { (void)u; (void)b; printf("  setup ssid=%s server=%s\n", a, c); }
 static void signout(void *u) { (void)u; printf("  sign out\n"); }
 static int64_t now(void *u) { (void)u; return NOW; }
@@ -717,7 +724,7 @@ static void qmark_shots(void) {
         {"settings", "s-settings"}, {"display", "s-display"}, {"network", "s-server"}, {"history", "s-history"}, {"maint", "s-maint"},
         {"notices", "s-notices"}, {"activity", "s-activity"}, {"sounds", "s-sounds"}, {"photos", "s-photos"}, {"library", "s-library"},
         {"file", "s-filedetail"}, {"queue", "s-queue"}, {"objects", "s-objects"}, {"timelapse", "s-timelapse"}, {"costs", "s-costs"},
-        {"devices", "s-devices"}, {"people", "s-people"}, {"find", "s-find"}};
+        {"devices", "s-devices"}, {"people", "s-people"}, {"find", "s-find"}, {"presence", "s-presence"}, {"prestest", "s-presence"}};
     for (unsigned i = 0; i < sizeof sc / sizeof sc[0]; i++) {
         paddy_ui_goto(sc[i].go);
         qm_check(sc[i].go, sc[i].lesson);
@@ -2182,6 +2189,124 @@ int main(int argc, char **argv) {
         paddy_ui_motion(PADDY_MOTION_STRONG, 100, 20);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
         paddy_ui_goto("awake");
+    }
+
+    /* ===== Wake when someone is near: the Settings page, the opt-in text, the Test it screen, the server as the source ===== */
+    {
+        const char *idle = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        const char *OPTIN = "=Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent.";
+        paddy_ui_prefs_t pp = {.theme = 0, .anim = false, .tint = true, .sound = 1, .idle_min = 5, .volume = 2, .off_min = 30, .dim = 2, .help = 100};
+        paddy_ui_init(&cb, &pp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(idle);
+        printf("  --- the Settings page lists Wake when near, and it is off by default\n");
+        paddy_ui_goto("settings");
+        spin(20);
+        shot("presence-menu");
+        EXPECT(HAS("Wake when near"));
+        overlap_rule("settings with wake when near");
+        EXPECT(tap_label("Wake when near"));
+        spin(20);
+        shot("presence-off");
+        EXPECT(HAS(OPTIN));
+        EXPECT(HAS("Off. The camera is never started."));
+        EXPECT(HAS("Sensitivity") && HAS("=Low") && HAS("=Medium") && HAS("=High"));
+        EXPECT(HAS("This server does not keep the setting yet"));
+        layout_rule("wake when near", 12, 24);
+        overlap_rule("wake when near");
+        EXPECT(n_pref_presence == 0 && pref_presence == -1); /* nothing was saved: it is off until someone turns it on */
+        EXPECT(pres_mode_last == -1);
+        n_post = 0;
+        EXPECT(tap_label("Test it")); /* disabled while the setting is off */
+        spin(10);
+        EXPECT(!HAS("Walk in front of the Tab5"));
+        printf("  --- turning it on saves it here, sends it to the server, and enables Test it\n");
+        tap_down(1148, 168); /* the switch */
+        tap_up();
+        spin(20);
+        EXPECT(pref_presence == 1 && n_post == 1 && last_post_what == PADDY_API_COSTS_SET &&
+               !strcmp(last_post_body, "{\"presence\":true,\"presenceLevel\":2}"));
+        EXPECT(HAS("On. The camera looks about twice a second"));
+        shot("presence-on");
+        printf("  --- sensitivity\n");
+        EXPECT(tap_label("=High"));
+        spin(10);
+        EXPECT(pref_level == 3 && n_post == 2 && !strcmp(last_post_body, "{\"presence\":true,\"presenceLevel\":3}"));
+        EXPECT(tap_label("=Low"));
+        spin(10);
+        EXPECT(pref_level == 1 && !strcmp(last_post_body, "{\"presence\":true,\"presenceLevel\":1}"));
+        printf("  --- a state that was already on its way does not undo the change; later states are followed\n");
+        feed(edit(PRINTING, "\"job\"", "\"presence\":false,\"presenceLevel\":2,\"job\""));
+        EXPECT(pref_presence == 1); /* still on: the old state is ignored for a few seconds */
+        advance(5000);
+        feed(edit(PRINTING, "\"job\"", "\"presence\":false,\"presenceLevel\":2,\"job\""));
+        EXPECT(pref_presence == 0 && pref_level == 2); /* the server says off: the Tab5 follows it */
+        spin(20);
+        EXPECT(HAS("Off. The camera is never started.") && HAS("The server keeps this setting"));
+        feed(edit(PRINTING, "\"job\"", "\"presence\":true,\"presenceLevel\":3,\"job\""));
+        EXPECT(pref_presence == 1 && pref_level == 3);
+        feed(PRINTING); /* an older server sends nothing: the Tab5 keeps what it has */
+        EXPECT(pref_presence == 1 && pref_level == 3);
+        spin(20);
+        printf("  --- the Test screen runs the camera while it is open and shows a live bar, never a picture\n");
+        pres_mode_last = -1;
+        EXPECT(tap_label("Test it"));
+        spin(20);
+        EXPECT(HAS("Walk in front of the Tab5") && pres_mode_last == PADDY_PMODE_TEST);
+        EXPECT(HAS("Nothing is shown or kept."));
+        EXPECT(HAS("Starting the camera..."));
+        overlap_rule("test it");
+        layout_rule("test it", 4, 8);
+        paddy_ui_motion(PADDY_MOTION_NONE, 4, 20);
+        advance(1000);
+        EXPECT(HAS("=Quiet"));
+        paddy_ui_motion(PADDY_MOTION_SMALL, 45, 20);
+        advance(1000);
+        EXPECT(HAS("Small motion: the screen would glow"));
+        shot("presence-test-small");
+        paddy_ui_motion(PADDY_MOTION_STRONG, 100, 20);
+        advance(1000);
+        EXPECT(HAS("Strong motion: the screen would wake"));
+        shot("presence-test-strong");
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL); /* the screen is on: the test never changes the saver */
+        {
+            int pics = 0; /* no picture widget: nothing on this screen is an image */
+            lv_obj_t *stack[64]; int sp = 0;
+            stack[sp++] = lv_screen_active();
+            while (sp) {
+                lv_obj_t *o = stack[--sp];
+                if (lv_obj_check_type(o, &lv_image_class)) pics++;
+                for (uint32_t i = 0; i < lv_obj_get_child_count(o) && sp < 60; i++) stack[sp++] = lv_obj_get_child(o, (int32_t)i);
+            }
+            EXPECT(pics == 0);
+        }
+        paddy_ui_goto("settings");
+        EXPECT(pres_mode_last == PADDY_PMODE_OFF); /* leaving the Test screen stops the camera */
+        printf("  --- a camera that did not start hides the setting; one that needs a restart says so\n");
+        paddy_ui_set_presence_state(PADDY_PSTATE_RESTART);
+        paddy_ui_goto("presence");
+        spin(20);
+        EXPECT(HAS("Restart the Tab5 to start the camera."));
+        shot("presence-restart");
+        EXPECT(tap_label("Test it"));
+        spin(10);
+        EXPECT(!HAS("Walk in front of the Tab5")); /* the Test screen needs a working camera */
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+        paddy_ui_goto("settings");
+        spin(20);
+        EXPECT(!HAS("Wake when near"));
+        shot("presence-hidden");
+        paddy_ui_set_presence_state(PADDY_PSTATE_READY);
+        printf("  --- a view-only screen cannot change it\n");
+        paddy_ui_set_role(true);
+        paddy_ui_goto("presence");
+        spin(20);
+        n_post = 0;
+        EXPECT(tap_label("=High"));
+        spin(10);
+        EXPECT(n_post == 0);
+        paddy_ui_set_role(false);
+        paddy_ui_goto("home");
     }
 
     /* ===== the features that were planned for the Tab5 ===== */

@@ -160,6 +160,12 @@
       "tab5": "built"
     },
     {
+      "id": "wake-near",
+      "title": "Wake the Tab5 when someone is near (the setting is on the server and travels with every state; the camera and its pictures stay on the Tab5)",
+      "routes": [],
+      "tab5": "built"
+    },
+    {
       "id": "server-info",
       "title": "Printer and server screen",
       "routes": [
