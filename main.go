@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"embed"
 	"flag"
 	"fmt"
@@ -23,6 +24,7 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/audit"
 	"github.com/JesseWebDotCom/paddy/internal/auth"
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/certpin"
 	"github.com/JesseWebDotCom/paddy/internal/demo"
 	"github.com/JesseWebDotCom/paddy/internal/events"
 	"github.com/JesseWebDotCom/paddy/internal/ftps"
@@ -209,10 +211,16 @@ func main() {
 		if *ip == "" || *serial == "" || *code == "" {
 			log.Fatal("Missing printer details. Set PADDY_PRINTER_IP, PADDY_SERIAL and PADDY_ACCESS_CODE (or use --demo to try it without a printer).")
 		}
+		// The printer's certificate is self-signed. Paddy saves the one it sees first and refuses a different one later.
+		pins := certpin.Open(*data)
+		pinned := func(addr string) *tls.Config {
+			return &tls.Config{InsecureSkipVerify: true, VerifyPeerCertificate: pins.Verify(addr)} //nolint:gosec // pinned instead
+		}
 		c := &mqtt.Client{
 			Addr: *ip + ":8883", ClientID: fmt.Sprintf("paddy-%d", os.Getpid()),
 			Username: "bblp", Password: *code,
 			Subscribe: []string{"device/" + *serial + "/report"},
+			TLSConfig: pinned(*ip + ":8883"),
 		}
 		req := "device/" + *serial + "/request"
 		c.OnConnect = func() {
@@ -242,10 +250,12 @@ func main() {
 		}
 		go c.Run(ctx)
 		printer = sender{c, req}
-		openFiles = func() (server.PrinterFiles, error) { return ftps.Dial(*ip+":990", "bblp", *code, nil) }
+		openFiles = func() (server.PrinterFiles, error) {
+			return ftps.DialVerified(*ip+":990", "bblp", *code, nil, pins.Verify(*ip+":990"))
+		}
 		if m.Camera == "jpeg6000" {
 			cam = func(stop <-chan struct{}, f func([]byte)) error {
-				return bambu.StreamCamera(*ip+":6000", *code, stop, f)
+				return bambu.StreamCameraVerified(*ip+":6000", *code, pins.Verify(*ip+":6000"), stop, f)
 			}
 		}
 	}

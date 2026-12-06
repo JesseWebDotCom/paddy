@@ -2,6 +2,7 @@ package bambu
 
 import (
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -13,8 +14,14 @@ import (
 // and calls onFrame for each one until stop is closed or the connection fails.
 // The printer allows few viewers, so the server runs exactly one of these.
 func StreamCamera(addr, code string, stop <-chan struct{}, onFrame func([]byte)) error {
+	return StreamCameraVerified(addr, code, nil, stop, onFrame)
+}
+
+// StreamCameraVerified is StreamCamera that also checks the printer's certificate with verify (see internal/certpin) before it
+// sends the access code. A nil verify checks nothing.
+func StreamCameraVerified(addr, code string, verify func([][]byte, [][]*x509.Certificate) error, stop <-chan struct{}, onFrame func([]byte)) error {
 	conn, err := tls.DialWithDialer(&net.Dialer{Timeout: 8 * time.Second}, "tcp", addr,
-		&tls.Config{InsecureSkipVerify: true}) //nolint:gosec
+		&tls.Config{InsecureSkipVerify: true, VerifyPeerCertificate: verify}) //nolint:gosec  // the printer's certificate is self-signed; verify pins it
 	if err != nil {
 		return err
 	}

@@ -1,10 +1,14 @@
 package ftps
 
 import (
+	"errors"
+
 	"bufio"
 	"bytes"
 	"crypto/tls"
 	"fmt"
+	"github.com/JesseWebDotCom/paddy/internal/certpin"
+	"github.com/JesseWebDotCom/paddy/internal/certpin/certpintest"
 	"io"
 	"net"
 	"strings"
@@ -230,5 +234,21 @@ func TestRetrieveStopsAtTheLimit(t *testing.T) {
 	defer c.Close()
 	if err := c.Retrieve("video.mp4", io.Discard, 1000); err == nil {
 		t.Fatal("expected the limit to stop it")
+	}
+}
+
+// The printer's certificate is pinned the first time: another device answering on the printer's address is refused before any
+// password is sent.
+func TestDialRefusesAChangedCertificate(t *testing.T) {
+	a1, stop1 := certpintest.Serve(t)
+	defer stop1()
+	a2, stop2 := certpintest.Serve(t)
+	defer stop2()
+	v := certpin.Open(t.TempDir()).Verify("printer:990")
+	if _, err := DialVerified(a1, "bblp", "code", nil, v); errors.Is(err, certpin.ErrChanged) || err == nil {
+		t.Fatalf("first contact: %v (the handshake should pass, the fake server then hangs up)", err)
+	}
+	if _, err := DialVerified(a2, "bblp", "code", nil, v); !errors.Is(err, certpin.ErrChanged) {
+		t.Fatalf("a different certificate got through: %v", err)
 	}
 }

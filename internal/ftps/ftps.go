@@ -7,6 +7,7 @@ package ftps
 import (
 	"bufio"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -34,6 +35,12 @@ type Conn struct {
 
 // Dial connects with implicit TLS and signs in. dial may be nil.
 func Dial(addr, user, pass string, dial func(network, addr string) (net.Conn, error)) (*Conn, error) {
+	return DialVerified(addr, user, pass, dial, nil)
+}
+
+// DialVerified is Dial that also checks the printer's certificate with verify (see internal/certpin) before the password is sent.
+// A nil verify checks nothing.
+func DialVerified(addr, user, pass string, dial func(network, addr string) (net.Conn, error), verify func([][]byte, [][]*x509.Certificate) error) (*Conn, error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		return nil, err
@@ -41,7 +48,7 @@ func Dial(addr, user, pass string, dial func(network, addr string) (net.Conn, er
 	// Printers present a self-signed certificate and sit on your own network.
 	// One shared session cache lets the data connection resume the control
 	// connection's TLS session, which the printer's FTP server insists on.
-	cfg := &tls.Config{InsecureSkipVerify: true, ServerName: "bambu", ClientSessionCache: tls.NewLRUClientSessionCache(8), MaxVersion: tls.VersionTLS12} //nolint:gosec
+	cfg := &tls.Config{InsecureSkipVerify: true, VerifyPeerCertificate: verify, ServerName: "bambu", ClientSessionCache: tls.NewLRUClientSessionCache(8), MaxVersion: tls.VersionTLS12} //nolint:gosec
 	if dial == nil {
 		d := &net.Dialer{Timeout: 10 * time.Second}
 		dial = d.Dial
