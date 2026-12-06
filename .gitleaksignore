@@ -1,0 +1,6 @@
+# These three are test fixtures, not secrets.
+# The first two are the public auth secret from the RFC 8291 (web push encryption) test vectors.
+c501c3ffa630b09b4560194fcc34b448ea1e30eb:internal/people/people_test.go:generic-api-key:141
+c501c3ffa630b09b4560194fcc34b448ea1e30eb:internal/webpush/webpush_test.go:generic-api-key:30
+# A made-up token in a Tab5 unit test (a repeating hex pattern).
+2bd97f2d54809a4330df0b2fdc22f945b2583218:tab5/tests/test_core.c:generic-api-key:259
