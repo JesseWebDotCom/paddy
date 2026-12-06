@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	_ "time/tzdata" // zone names work in a bare container too
 
@@ -50,6 +51,15 @@ func env(k, d string) string {
 		return v
 	}
 	return d
+}
+
+// stopSignals end the program the clean way. docker stop and systemd send SIGTERM, a terminal sends Ctrl-C.
+var stopSignals = []os.Signal{os.Interrupt, syscall.SIGTERM}
+
+// newHTTPServer limits how long a client may take to send its request line and headers, and how long an idle connection may
+// stay open. There is no read or write limit on purpose: the camera, the event stream and uploads stay open for a long time.
+func newHTTPServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 }
 
 func main() {
@@ -94,7 +104,7 @@ func main() {
 	store := bambu.NewStore(m.Name)
 	store.SetName(*name)
 	store.SetModel(m)
-	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, cancel := signal.NotifyContext(context.Background(), stopSignals...)
 	defer cancel()
 
 	det := events.New()
@@ -320,7 +330,7 @@ func main() {
 	if demoSim != nil {
 		handler = demo.Handler(demoSim, handler) // only in demo mode: pick a scenario for the fake printer
 	}
-	hs := &http.Server{Addr: *listen, Handler: handler}
+	hs := newHTTPServer(*listen, handler)
 	go func() { <-ctx.Done(); hs.Close() }()
 	banner(srv.Info, store.Snapshot().Name, m.Name, *demoMode, *noAuth, fresh, *data)
 	if *cert != "" && *key != "" {
