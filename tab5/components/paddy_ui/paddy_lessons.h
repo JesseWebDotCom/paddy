@@ -1323,6 +1323,8 @@ static const help_card_t HL_s_timelapse[] = {
     {"Timelapse", "A timelapse is many pictures played fast, as a short video.", 79},
     {"Tap to play", "Tap one to watch how the print grew.", 79},
     {"Turn it on", "If the list is empty, turn on Record timelapses in Costs and timelapse.", 69},
+    {"Printer videos", "Paddy saves the printer's own timelapse videos when a print ends. Tap Printer videos to play or save them.", 79},
+    {"Keep or purge", "Settings sets how long videos are kept and a size limit. Old ones go away on their own.", 69},
 };
 static const help_card_t HL_s_camera[] = {
     {"The live camera", "This shows the inside of the printer right now.", 18},
@@ -1562,6 +1564,7 @@ static const help_ctx_t HELP_CTX[] = {
     {"find", 52, 0},
     {"sites", 53, 0},
     {"sheet:fetch", 54, 0},
+    {"tlset", 33, 4},
 };
 #define HELP_CTX_N ((int)(sizeof HELP_CTX / sizeof HELP_CTX[0]))
 

@@ -1300,6 +1300,22 @@ int main(int argc, char **argv) {
         n_post = 0;
         EXPECT(tap_label("Delete") && last_post_what == PADDY_API_TDELETE && strstr(last_post_body, "20261205-010203_Benchy"));
 
+        printf("  --- printer videos\n");
+        paddy_ui_goto("timelapse");
+        on_http(PADDY_API_TVLIST, 200, "{\"videos\":[{\"name\":\"video_2026-12-04_21-10-03.mp4\",\"size\":1572864,\"when\":\"2026-12-05T10:11:12.5Z\"},"
+            "{\"name\":\"video_2026-12-03_18-02-11.mp4\",\"size\":1048576,\"when\":\"2026-12-05T10:11:12.4Z\"}],"
+            "\"status\":{\"state\":\"ok\",\"message\":\"2 on the printer, 2 new.\",\"fetched\":2},\"fetch\":true,\"keepDays\":30}");
+        EXPECT(tap_label("Printer videos"));
+        shot("f-tl-videos");
+        n_post = 0;
+        EXPECT(tap_label("Fetch now") && last_post_what == PADDY_API_TVSYNC);
+        on_http(PADDY_API_TVLIST, 200, "{\"videos\":null,\"status\":{\"state\":\"nosd\",\"message\":\"The printer has no SD card, or it has no timelapse folder yet. Put in an SD card and turn on Timelapse in Bambu Studio or on the printer.\"},\"fetch\":true}");
+        shot("f-tl-videos-nosd");
+        on_http(PADDY_API_TVLIST, 200, "{\"videos\":[{\"name\":\"video_2026-12-04_21-10-03.mp4\",\"size\":1572864,\"when\":\"2026-12-05T10:11:12.5Z\"}],\"status\":{\"state\":\"ok\",\"message\":\"1 on the printer, 0 new.\"},\"fetch\":true}");
+        n_post = 0;
+        EXPECT(tap_label("Delete"));
+        EXPECT(tap_label("Delete") && last_post_what == PADDY_API_TVDEL && strstr(last_post_body, "video_2026-12-04_21-10-03.mp4"));
+
         printf("  --- signed-in screens\n");
         paddy_ui_goto("devices");
         on_http(PADDY_API_PENDING, 200, "[{\"id\":\"0123456789abcdef\",\"code\":\"4729\",\"name\":\"iPhone\",\"ip\":\"192.0.2.44\",\"age\":12}]");

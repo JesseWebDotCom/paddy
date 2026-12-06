@@ -187,7 +187,7 @@ async function loadLib(){try{S.lib=await jget('/api/library');render()}catch(e){
 async function loadPF(){try{S.pf=await jget('/api/printer-files');render()}catch(e){S.pf=[];S.pfErr=e.message;render()}}
 async function loadQueue(){if(!S.authed||S.open&&false)return;try{S.queue=await jget('/api/queue');render()}catch(e){}}
 async function loadCfg(){try{S.cfg=await jget('/api/settings');render()}catch(e){}}
-async function loadTL(){try{S.tls=await jget('/api/timelapse');render()}catch(e){}}
+async function loadTL(){try{S.tls=await jget('/api/timelapse');render()}catch(e){}try{S.tlv=await jget('/api/timelapse/videos');render()}catch(e){}}
 async function loadObjs(){try{S.objs=await jget('/api/print/objects');S.objSel=[];render()}catch(e){S.objs={found:false};render()}}
 async function saveCfg(){try{await post('/api/settings',S.cfg)}catch(e){toast(e.message)}}
 async function fsBody(){const f=S.fs;return {source:'library',name:f.name,plate:f.plate,useAms:f.useAms,ams:f.useAms?f.ams:[],options:f.opts}}
@@ -396,10 +396,23 @@ function costsScr(){
  const c=S.cfg;
  const stp=(label,val,k,d,fmtv)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span><div class="seg"><button class="btn sm" data-act="cfg" data-k="${k}" data-v="${-d}">${ic('minus',32)}</button><b class="hrs">${fmtv(val)}</b><button class="btn sm" data-act="cfg" data-k="${k}" data-v="${d}">${ic('plus',32)}</button></div></div></div>`;
  return `<div class="scr" style="gap:12px">${sub('Costs & timelapse')}${stp('Filament per kg',c.pricePerKg,'pricePerKg',1,v=>v?money(v):'Off')}${stp('Power per kWh',c.kwhPrice,'kwhPrice',0.01,v=>v?money(v):'Off')}${stp('Printer watts',c.watts,'watts',10,v=>v+' W')}<div class="row hv" style="gap:14px;flex-wrap:nowrap"><div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">Currency</span>${seg('cur',c.currency,[['$','$'],['€','€'],['£','£']])}</div></div><div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">Timelapse</span>${tog('tlon',c.timelapse)}</div></div></div></div>`}
+const mb=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':Math.max(1,Math.round(n/1048576))+' MB';
+const vidName=n=>n.replace(/\.(mp4|avi)$/i,'').replace(/^video_/,'').replace(/_/g,' ').replace(/-/g,(m,i,t)=>m);
+function tlsetScr(){
+ const c=S.cfg;if(!c)return `<div class="scr">${sub('Video settings')}<div class="lbl">Loading...</div></div>`;
+ const row=(l,r)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${l}</span>${r}</div></div>`;
+ return `<div class="scr" style="gap:12px">${sub('Video settings')}${row('Download printer videos',tog('tlfetch',c.tlFetch))}${row('Delete the printer\'s copy',tog('tldelp',c.tlDeleteOnPrn))}${row('Keep videos for',seg('tlkeep',c.tlKeepDays,[[7,'7 days'],[30,'30 days'],[90,'90 days'],[0,'Forever']]))}${row('Size limit',seg('tlcap',c.tlMaxMB,[[2048,'2 GB'],[10240,'10 GB'],[51200,'50 GB'],[0,'None']]))}<div class="lbl">Old videos are removed once a day and after each download. The printer's own copy is only deleted if you turn that on.</div></div>`}
 function timelapseScr(){
  const l=S.tls;if(!l)return `<div class="scr">${sub('Timelapse')}<div class="lbl">Loading...</div></div>`;
+ const tab=S.tltab||'pics',tabs=seg('tltab',tab,[['pics','Pictures'],['vids','Printer videos']]);
+ if(tab==='vids'){
+  const d=S.tlv||{videos:[],status:{state:'idle',message:'Loading...'}},st=d.status||{},vs=d.videos||[];
+  const g=pgOf('tv',vs.length,PT?6:4);
+  const bad=st.state==='nosd'||st.state==='error'||st.state==='off';
+  return `<div class="scr" style="gap:12px">${sub('Timelapse',pager(g,'tv'))}<div class="row" style="gap:14px;flex-wrap:nowrap;flex:none">${tabs}<span class="sp"></span><button class="btn sm" data-act="go" data-v="tlset">${ic('gear',32)}Settings</button><button class="btn sm" data-act="tlsync">${ic('refresh',32)}Fetch now</button></div><div class="tlst ${bad?'bad':''}">${esc(st.message||'')}${d.fetch?'':' Automatic download is off. Turn it on in Settings.'}</div><div class="col" style="gap:10px">${vs.slice(g.from,g.to).map(v=>`<div class="card row tlv" style="flex-wrap:nowrap;gap:14px;padding:12px 18px"><div class="grow" style="min-width:0"><div style="font-size:32px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(vidName(v.name))}</div><div class="lbl">${mb(v.size)} · saved ${new Date(v.when).toLocaleDateString()}</div></div><button class="btn sm pri" data-act="tlvplay" data-v="${esc(v.name)}">${ic('play',32)}Play</button><a class="btn sm" href="/api/timelapse/video?name=${encodeURIComponent(v.name)}&dl=1" download>${ic('download',32)}Save</a><button class="btn sm dng" data-act="tlvdel" data-v="${esc(v.name)}" aria-label="Delete">${ic('x',32)}</button></div>`).join('')||empty('No saved videos yet. They appear here after a print ends.')}</div></div>`;
+ }
  const g=pgOf('tl',l.length,PT?8:6);
- return `<div class="scr">${sub('Timelapse',pager(g,'tl'))}<div class="pgrid">${l.slice(g.from,g.to).map(t=>`<button class="ph" data-act="tlplay" data-v="${esc(t.id)}"><img src="/api/timelapse/thumb?id=${encodeURIComponent(t.id)}&n=0" alt=""><span>${esc(t.name.replace(/-/g,' '))}${t.live?' (recording)':''}<small>${t.frames} pictures</small></span></button>`).join('')||empty('No timelapses yet. Turn on Record timelapses in Costs &amp; timelapse.')}</div></div>`}
+ return `<div class="scr">${sub('Timelapse',pager(g,'tl'))}<div class="row" style="flex:none">${tabs}</div><div class="pgrid">${l.slice(g.from,g.to).map(t=>`<button class="ph" data-act="tlplay" data-v="${esc(t.id)}"><img src="/api/timelapse/thumb?id=${encodeURIComponent(t.id)}&n=0" alt=""><span>${esc(t.name.replace(/-/g,' '))}${t.live?' (recording)':''}<small>${t.frames} pictures</small></span></button>`).join('')||empty('No timelapses yet. Turn on Record timelapses in Costs &amp; timelapse.')}</div></div>`}
 function objectsScr(){
  const o=S.objs;if(!o)return `<div class="scr">${sub('Skip objects')}<div class="lbl">Loading...</div></div>`;
  if(!o.found)return `<div class="scr">${sub('Skip objects')}<div class="lbl" style="font-size:32px;line-height:1.4">Paddy does not have this print's file, so it cannot show what is on the plate. Add the file to the library (Settings, Print) before you start a print to skip objects.</div></div>`;
@@ -481,6 +494,7 @@ function startSheets(s){
  if(s==='sched'&&S.sch){const c=S.sch,pad=n=>String(n).padStart(2,'0'),when=nextAt(c.h,c.m);
   const step=(k,l,v)=>`<div class="seg"><button class="btn sm" data-act="schstep" data-k="${k}" data-v="-1">${ic('minus',32)}</button><b class="hrs" style="min-width:90px">${pad(v)}</b><button class="btn sm" data-act="schstep" data-k="${k}" data-v="1">${ic('plus',32)}</button></div>`;
   return `<div class="ovl"><div class="sheet wide"><h3>${ic('clock2',44)} Schedule</h3><div class="seg" style="gap:12px;margin:6px 0 12px"><button class="btn sm ${c.mode==='finish'?'sel':''}" data-act="schmode" data-v="finish">Finish by</button><button class="btn sm ${c.mode==='start'?'sel':''}" data-act="schmode" data-v="start">Start at</button></div><div class="row" style="gap:16px;flex-wrap:nowrap;align-items:center;justify-content:center">${step('h','h',c.h)}<b style="font-size:44px">:</b>${step('m','m',c.m)}</div><p class="dim" style="font-size:28px;margin-top:10px;text-align:center">${c.mode==='finish'?'Done by':'Starts'} ${new Date(when).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit',hour12:!S.clock24})}${c.mode==='finish'&&c.secs?` · starts about ${new Date(when-c.secs*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:!S.clock24})}`:''}</p><button class="btn sm ${c.clear?'sel':''}" style="margin-top:10px" data-act="schclear">The plate is clear and I want it to start by itself</button>${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}<div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="schgo" ${c.clear?'':'disabled'}>Schedule</button></div></div></div>`}
+ if(s==='tlvplay'&&S.tlvn)return `<div class="ovl" data-act="close"><video class="bigphoto" src="/api/timelapse/video?name=${encodeURIComponent(S.tlvn)}" controls autoplay playsinline data-act="noop"></video></div>`;
  if(s==='tlplay'&&S.tlid)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/timelapse/play?id=${encodeURIComponent(S.tlid)}&fps=12" alt=""></div>`;
  if(s==='qprompt'&&S.queue&&S.queue.items.length){const it=S.queue.items.find(x=>!x.startAt)||S.queue.items[0];
   return `<div class="ovl"><div class="sheet wide"><h3>${ic('check',44)} Print finished</h3><p>Is the plate clear? Next in the queue: <b>${esc(it.req.name.replace(/\.gcode\.3mf$|\.3mf$/i,''))}</b>.</p>${gHint()}${S.qerr?`<div class="alerr">${esc(S.qerr)}</div>`:''}${S.free?'':`<p class="dim">${S.conn==='ok'?'A print is already running.':'The printer is offline.'} This will wait in the queue.</p>`}<div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="qnot">Not yet</button><button class="btn pri" data-act="qgo" data-v="${it.id}" ${S.free?'':'disabled'}>Plate is clear, start it</button></div></div></div>`}
@@ -530,7 +544,7 @@ function render(){
  {const ae=document.activeElement;if(S.sheet==='alerts'&&ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName))return}
  if(gTyping())return;
  const T=eff(),st=$('#stage');
- const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
+ const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,tlset:tlsetScr,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
  const tint=T==='light'?'#f4f6f9':'#101114',live=S.tint&&S.authed!==false&&S.conn==='ok',glow=live?(GLOW[S.mode]||GLOW.idle):'var(--bg)';
  const html0=S.authed===null?'':S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+tabBar()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?offline():''));
  const html=gWrap(html0);
@@ -563,8 +577,8 @@ function fit(){
 let lastPT=null;
 
 /* ---------- actions ---------- */
-function go(s){for(const k in PGS)PGS[k]=0;if(s==='clean'){S.clean=Date.now()+30000;render();return}S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='find'){S.sinfo||loadInfo();loadSites()}if(s==='sites')loadSites();if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}if(s==='activity'){S.audit=null;loadAudit()}if(s==='library'){S.lib=null;S.pf=null;loadLib();loadCfg()}if(s==='queue'){S.queue=null;loadQueue()}if(s==='timelapse'){S.tls=null;loadTL()}if(s==='costs')loadCfg();if(s==='objects'){S.objs=null;loadObjs()}if(s==='photos'){S.snaps=null;loadSnaps()}if(s==='alertppl')loadPeople().then(render)}
-const CTRL=new Set(['fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok']);
+function go(s){for(const k in PGS)PGS[k]=0;if(s==='clean'){S.clean=Date.now()+30000;render();return}S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='find'){S.sinfo||loadInfo();loadSites()}if(s==='sites')loadSites();if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}if(s==='activity'){S.audit=null;loadAudit()}if(s==='library'){S.lib=null;S.pf=null;loadLib();loadCfg()}if(s==='queue'){S.queue=null;loadQueue()}if(s==='timelapse'){S.tls=null;loadTL()}if(s==='costs'||s==='tlset')loadCfg();if(s==='objects'){S.objs=null;loadObjs()}if(s==='photos'){S.snaps=null;loadSnaps()}if(s==='alertppl')loadPeople().then(render)}
+const CTRL=new Set(['fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','tlfetch','tldelp','tlkeep','tlcap','tlsync','tlvdel','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok']);
 function act(a,v,k){
  if(S.role==='view'&&CTRL.has(a)){toast('This screen is view only. Sign in with the full PIN to control the printer.',true);return}
  switch(a){
@@ -655,6 +669,14 @@ function act(a,v,k){
   case 'cur':S.cfg.currency=v;saveCfg();break;
   case 'tlon':S.cfg.timelapse=!S.cfg.timelapse;saveCfg();break;
   case 'tlplay':S.sheet='tlplay';S.tlid=v;break;
+  case 'tltab':S.tltab=v;for(const k in PGS)PGS[k]=0;break;
+  case 'tlvplay':S.sheet='tlvplay';S.tlvn=v;break;
+  case 'tlvdel':post('/api/timelapse/video/delete',{name:v}).then(loadTL).catch(e=>toast(e.message));return;
+  case 'tlsync':S.tlv=Object.assign({},S.tlv,{status:{state:'busy',message:'Checking the printer...'}});render();post('/api/timelapse/sync',{}).then(loadTL).catch(e=>toast(e.message));return;
+  case 'tlfetch':S.cfg.tlFetch=!S.cfg.tlFetch;saveCfg();break;
+  case 'tldelp':S.cfg.tlDeleteOnPrn=!S.cfg.tlDeleteOnPrn;saveCfg();break;
+  case 'tlkeep':S.cfg.tlKeepDays=+v;saveCfg();break;
+  case 'tlcap':S.cfg.tlMaxMB=+v;saveCfg();break;
   case 'objtoggle':{const id=+v;S.objSel=S.objSel.includes(id)?S.objSel.filter(x=>x!==id):[...S.objSel,id];break}
   case 'objskip':S.confirm={t:'Skip '+S.objSel.length+' object'+(S.objSel.length>1?'s':'')+'?',b:'The printer stops printing them. This cannot be undone.',ok:'Skip',a:'doskip',d:1};S.sheet='confirm';break;
   case 'askjoin':askJoin();return;

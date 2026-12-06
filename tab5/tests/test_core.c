@@ -944,6 +944,17 @@ static void test_features(void) {
     paddy_tl_t tl[PADDY_TL_MAX];
     const char *tj = "[{\"id\":\"20261205-010203_Benchy\",\"name\":\"Benchy\",\"when\":\"20261205-010203\",\"frames\":14,\"live\":false},{\"id\":\"x\",\"name\":\"Live one\",\"frames\":3,\"live\":true}]";
     CHECK(paddy_tl_parse(tj, strlen(tj), tl, PADDY_TL_MAX) == 2 && tl[0].frames == 14 && tl[1].live && !strcmp(tl[0].name, "Benchy"));
+    {
+        paddy_tvs_t tv;
+        const char *vj = "{\"videos\":[{\"name\":\"a.mp4\",\"size\":3145728,\"when\":\"2026-12-05T10:11:12Z\"}],\"status\":{\"state\":\"nosd\",\"message\":\"No card\"},\"fetch\":true,\"keepDays\":30}";
+        CHECK(paddy_tvs_parse(vj, strlen(vj), &tv) && tv.n == 1 && tv.v[0].size_kb == 3072 && !strcmp(tv.v[0].name, "a.mp4") &&
+              !strcmp(tv.state, "nosd") && !strcmp(tv.message, "No card") && tv.fetch);
+        const char *nj = "{\"videos\":null,\"status\":{\"state\":\"none\",\"message\":\"m\"}}";
+        CHECK(paddy_tvs_parse(nj, strlen(nj), &tv) && tv.n == 0 && !tv.fetch && !paddy_tvs_parse("[]", 2, &tv));
+        char nb[100];
+        paddy_body_name(nb, sizeof nb, "a\"b.mp4");
+        CHECK(!strcmp(nb, "{\"name\":\"a\\\"b.mp4\"}"));
+    }
     CHECK(paddy_tl_parse("null", 4, tl, PADDY_TL_MAX) == 0 && paddy_tl_parse("[]", 2, tl, PADDY_TL_MAX) == 0 && paddy_tl_parse("{}", 2, tl, PADDY_TL_MAX) == -1);
 
     /* screens that want to join, and the signed-in list */

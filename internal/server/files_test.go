@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/textproto"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -38,9 +39,32 @@ func sliced3mf() []byte {
 type fakeFiles struct {
 	stored map[string][]byte
 	have   []ftps.Entry
+	tl     map[string][]byte // the SD card's timelapse folder; nil means there is no folder
+	gone   []string
 }
 
-func (f *fakeFiles) List(dir string) ([]ftps.Entry, error) { return f.have, nil }
+func (f *fakeFiles) List(dir string) ([]ftps.Entry, error) {
+	if dir == "timelapse" {
+		if f.tl == nil {
+			return nil, &textproto.Error{Code: 550, Msg: "no such directory"}
+		}
+		var out []ftps.Entry
+		for n, b := range f.tl {
+			out = append(out, ftps.Entry{Name: n, Size: int64(len(b))})
+		}
+		return out, nil
+	}
+	return f.have, nil
+}
+func (f *fakeFiles) Retrieve(name string, w io.Writer, max int64) error {
+	b, ok := f.tl[strings.TrimPrefix(name, "timelapse/")]
+	if !ok {
+		return &textproto.Error{Code: 550, Msg: "no such file"}
+	}
+	_, err := w.Write(b)
+	return err
+}
+func (f *fakeFiles) Delete(name string) error { f.gone = append(f.gone, name); return nil }
 func (f *fakeFiles) Store(name string, r io.Reader) error {
 	b, _ := io.ReadAll(r)
 	f.stored[name] = b

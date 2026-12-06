@@ -10,6 +10,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
@@ -28,6 +29,8 @@ import (
 type PrinterFiles interface {
 	List(dir string) ([]ftps.Entry, error)
 	Store(name string, r io.Reader) error
+	Retrieve(name string, w io.Writer, max int64) error
+	Delete(name string) error
 	Close()
 }
 
@@ -41,6 +44,10 @@ type printJobs struct {
 	Fetcher *fetch.Fetcher
 	// OpenFiles connects to the printer's storage. nil in demo mode.
 	OpenFiles func() (PrinterFiles, error)
+
+	tlMu     sync.Mutex // one fetch of the printer's timelapse videos at a time
+	tlStMu   sync.Mutex
+	tlStatus tlStatus
 
 	awaitingClear bool
 	lastLayer     int
@@ -69,6 +76,7 @@ func (s *Server) jobRoutes(mux *http.ServeMux, guard func(http.Handler) http.Han
 	mux.Handle("/api/queue/dismiss", h(func(w http.ResponseWriter, r *http.Request) { s.jobs.awaitingClear = false; w.WriteHeader(204) }))
 	mux.Handle("/api/settings", h(s.settingsHandler))
 	mux.Handle("/api/timelapse", h(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.jobs.Timelapse.List()) }))
+	s.tlVideoRoutes(mux, h)
 	mux.Handle("/api/timelapse/play", h(func(w http.ResponseWriter, r *http.Request) {
 		fps, _ := strconv.Atoi(r.URL.Query().Get("fps"))
 		if fps == 0 {
@@ -629,7 +637,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, s.jobs.Settings.Get())
 		return
 	}
-	var v settings.Values
+	v := s.jobs.Settings.Get() // a field the caller leaves out keeps its value
 	if !body(w, r, &v) {
 		return
 	}
@@ -659,6 +667,7 @@ func (s *Server) PrintEvent(e events.Event, st bambu.State) {
 		}
 	case events.Done, events.Failed, events.Stopped:
 		s.endTimelapse()
+		go s.syncAfterPrint()
 		if s.jobs.Queue != nil && len(s.jobs.Queue.List()) > 0 {
 			s.jobs.awaitingClear = true
 		}

@@ -529,7 +529,8 @@ enum {
     PADDY_API_LIBRARY, PADDY_API_LIBDELETE, PADDY_API_PFILES, PADDY_API_CHECK, PADDY_API_START,
     PADDY_API_OBJECTS, PADDY_API_SKIP, PADDY_API_TLIST, PADDY_API_TDELETE,
     PADDY_API_PENDING, PADDY_API_APPROVE, PADDY_API_DENY, PADDY_API_DEVICES, PADDY_API_ROLE, PADDY_API_DEVDEL,
-    PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_SITES, PADDY_API_LAST
+    PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_SITES,
+    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_LAST
 };
 /* The HTTP method ("GET", "POST" or "DELETE") and path for a request. arg is added to the path for the ones that take
  * one (a screen to remove). false for a number that is not one of the above. */
@@ -621,6 +622,19 @@ bool paddy_skip_would_stop_all(const paddy_objects_t *o, const bool *selected);
 #define PADDY_TL_MAX 6
 typedef struct { char id[48]; char name[40]; char when[20]; int frames; bool live; } paddy_tl_t;
 int paddy_tl_parse(const char *json, size_t len, paddy_tl_t *out, int max); /* -1 when not a list */
+
+/* The printer's own timelapse videos, saved by the server: GET /api/timelapse/videos */
+#define PADDY_TV_MAX 6
+typedef struct { char name[64]; int size_kb; char when[40]; } paddy_tv_t;
+typedef struct {
+    int n;
+    paddy_tv_t v[PADDY_TV_MAX];
+    char state[12];     /* idle, ok, nosd, none, off, error, busy */
+    char message[200];  /* the server's words about the last fetch */
+    bool fetch;         /* automatic download is on */
+} paddy_tvs_t;
+bool paddy_tvs_parse(const char *json, size_t len, paddy_tvs_t *out);
+void paddy_body_name(char *out, size_t n, const char *name); /* {"name":"..."} */
 
 /* ---------- signed-in screens: GET /api/pair/pending, GET /api/devices ---------- */
 #define PADDY_PEND_MAX 4

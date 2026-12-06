@@ -144,7 +144,10 @@
       "title": "Timelapse recordings: list and delete",
       "routes": [
         "/api/timelapse",
-        "/api/timelapse/delete"
+        "/api/timelapse/delete",
+        "/api/timelapse/videos",
+        "/api/timelapse/sync",
+        "/api/timelapse/video/delete"
       ],
       "tab5": "built"
     },
@@ -271,6 +274,15 @@
       ],
       "tab5": "planned",
       "note": "Needs a time picker and the plate-is-clear confirmation. The Tab5 can still start any queued print by hand."
+    },
+    {
+      "id": "timelapse-video-play",
+      "title": "Play or save a timelapse video from the printer",
+      "routes": [
+        "/api/timelapse/video"
+      ],
+      "tab5": "planned",
+      "note": "The Tab5 lists the saved videos, fetches now and deletes; it has no video player, so playing and saving are for the web app."
     },
     {
       "id": "timelapse-play",

@@ -1853,6 +1853,9 @@ static const struct { int what; const char *method, *path; } API_ROUTES[] = {
     {PADDY_API_SKIP, "POST", "/api/print/skip"},
     {PADDY_API_TLIST, "GET", "/api/timelapse"},
     {PADDY_API_TDELETE, "POST", "/api/timelapse/delete"},
+    {PADDY_API_TVLIST, "GET", "/api/timelapse/videos"},
+    {PADDY_API_TVSYNC, "POST", "/api/timelapse/sync"},
+    {PADDY_API_TVDEL, "POST", "/api/timelapse/video/delete"},
     {PADDY_API_PENDING, "GET", "/api/pair/pending"},
     {PADDY_API_APPROVE, "POST", "/api/pair/approve"},
     {PADDY_API_DENY, "POST", "/api/pair/deny"},
@@ -2402,6 +2405,56 @@ int paddy_tl_parse(const char *json, size_t len, paddy_tl_t *out, int max) {
     if (j.p + 4 <= j.end && !strncmp(j.p, "null", 4)) return 0; /* the server sends null for an empty list */
     if (!js_array(&j, tl_item, &a)) return -1;
     return a.n;
+}
+
+/* ---- the printer's own videos ---- */
+
+static bool tv_key(const char *k, js_t *j, void *ctx) {
+    paddy_tv_t *t = ctx;
+    if (!strcmp(k, "name")) return js_string(j, t->name, sizeof t->name);
+    if (!strcmp(k, "when")) return js_string(j, t->when, sizeof t->when);
+    if (!strcmp(k, "size")) {
+        double d;
+        if (!js_number(j, &d)) return false;
+        t->size_kb = (int)(d / 1024);
+        return true;
+    }
+    return false;
+}
+static bool tv_item(js_t *j, int i, void *ctx) {
+    paddy_tvs_t *a = ctx;
+    paddy_tv_t t;
+    memset(&t, 0, sizeof t);
+    if (!js_object(j, tv_key, &t)) return false;
+    if (i < PADDY_TV_MAX) { a->v[i] = t; a->n = i + 1; }
+    return true;
+}
+static bool tvst_key(const char *k, js_t *j, void *ctx) {
+    paddy_tvs_t *a = ctx;
+    if (!strcmp(k, "state")) return js_string(j, a->state, sizeof a->state);
+    if (!strcmp(k, "message")) return js_string(j, a->message, sizeof a->message);
+    return false;
+}
+static bool tvs_key(const char *k, js_t *j, void *ctx) {
+    paddy_tvs_t *a = ctx;
+    if (!strcmp(k, "videos")) {
+        ws(j);
+        if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }
+        return js_array(j, tv_item, a);
+    }
+    if (!strcmp(k, "status")) return js_object(j, tvst_key, a);
+    if (!strcmp(k, "fetch")) return js_bool(j, &a->fetch);
+    return false;
+}
+bool paddy_tvs_parse(const char *json, size_t len, paddy_tvs_t *out) {
+    memset(out, 0, sizeof *out);
+    js_t j = {json, json + len, 0};
+    return js_object(&j, tvs_key, out);
+}
+void paddy_body_name(char *out, size_t n, const char *name) {
+    char i[80];
+    esc2(name, i, sizeof i);
+    snprintf(out, n, "{\"name\":\"%s\"}", i);
 }
 
 /* ---------- screens that may sign in ---------- */

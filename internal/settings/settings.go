@@ -21,6 +21,11 @@ type Values struct {
 	Watts      float64 `json:"watts"`      // average power while printing
 	Currency   string  `json:"currency"`   // a symbol such as $
 	Timelapse  bool    `json:"timelapse"`  // keep the camera on during prints and record
+	// The printer's own timelapse videos (the P1S writes MP4 files to its SD card).
+	TLFetch       bool `json:"tlFetch"`       // download them when a print ends and at start-up
+	TLKeepDays    int  `json:"tlKeepDays"`    // purge copies older than this; 0 keeps them forever
+	TLMaxMB       int  `json:"tlMaxMB"`       // total size cap for the copies, in MB; 0 for no cap
+	TLDeleteOnPrn bool `json:"tlDeleteOnPrn"` // remove the printer's copy after a good download
 	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
 	Sites []help.Site `json:"sites,omitempty"`
 }
@@ -35,7 +40,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$"}}
+	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048}}
 	if b, err := os.ReadFile(s.path); err == nil {
 		json.Unmarshal(b, &s.v)
 	}
@@ -47,6 +52,9 @@ func (s *Store) Get() Values { s.mu.Lock(); defer s.mu.Unlock(); return s.v }
 func (s *Store) Set(v Values) error {
 	if v.PricePerKg < 0 || v.PricePerKg > 10000 || v.KWhPrice < 0 || v.KWhPrice > 100 || v.Watts < 0 || v.Watts > 5000 {
 		return errors.New("Those numbers are out of range.")
+	}
+	if v.TLKeepDays < 0 || v.TLKeepDays > 3650 || v.TLMaxMB < 0 || v.TLMaxMB > 1000000 {
+		return errors.New("Those timelapse limits are out of range.")
 	}
 	v.Currency = strings.TrimSpace(v.Currency)
 	if len(v.Currency) > 4 {

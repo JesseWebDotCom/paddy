@@ -12,7 +12,8 @@ enum {
     F_LIB_TAB, F_PG, F_OPEN_FILE, F_PLATE_SEL, F_MAP, F_OPT, F_START, F_START_GO, F_QUEUE_ADD, F_LIBDEL,
     F_QSTART, F_QREMOVE, F_PLATE_YES, F_PLATE_NO, F_PFSTART, F_COSTS_STEP, F_COSTS_CUR, F_COSTS_TL,
     F_OBJ_TOGGLE, F_OBJ_SKIP, F_TLDEL, F_APPROVE, F_APPROVE_VIEW, F_DENY, F_ROLE, F_DEVDEL,
-    F_PTEST, F_PREMOVE, F_PADD, F_CONF_OK, F_SHEET_CLOSE, F_PPIN_DIGIT, F_PPIN_DEL, F_PPIN_GO
+    F_PTEST, F_PREMOVE, F_PADD, F_CONF_OK, F_SHEET_CLOSE, F_PPIN_DIGIT, F_PPIN_DEL, F_PPIN_GO,
+    F_TL_TAB, F_TV_SYNC, F_TVDEL
 };
 
 #ifndef EXT_RAM_BSS_ATTR
@@ -38,6 +39,8 @@ static struct {
     bool objsel[PADDY_OBJ_MAX];
     paddy_tl_t tl[PADDY_TL_MAX];
     int tl_n, tl_state;
+    paddy_tvs_t tv; /* the printer's own videos, saved by the server */
+    int tl_tab, tv_state; /* 0 pictures, 1 videos; 1 loading, 2 loaded, 3 failed */
     paddy_pending_t pend[PADDY_PEND_MAX];
     int pend_n;
     paddy_dev_t dev[PADDY_DEV_MAX];
@@ -56,7 +59,7 @@ static struct {
     int last_pend;
 } FT EXT_RAM_BSS_ATTR; /* PSRAM: internal RAM is scarce, see LESSONS.md */
 
-enum { PK_LIB, PK_PF, PK_QUEUE, PK_TL, PK_OBJ, PK_DEV };
+enum { PK_LIB, PK_PF, PK_QUEUE, PK_TL, PK_OBJ, PK_DEV, PK_TV };
 #define SH_FEAT 99
 
 static void f_get(int what) { if (G.cb.fetch) G.cb.fetch(what, G.cb.user); }
@@ -417,26 +420,59 @@ static void feat_build_objects(lv_obj_t *r) {
 
 #define TL_PER 4
 
+#define TV_PER 3
+
+/* the printer's own videos: what the server said about the last fetch, and the saved ones (played in the web app) */
+static void feat_build_videos(lv_obj_t *r) {
+    f_page_clamp(PK_TV, FT.tv.n, TV_PER);
+    f_pager(r, 840, PK_TV, f_pages(FT.tv.n, TV_PER));
+    btn(r, PADX + 12 + 216 + 236, 128, 250, 80, "Fetch now", 30, K_NORM, A_F, F_TV_SYNC, 0);
+    if (FT.tv_state < 2) { f_loading(r, FT.tv_state == 3 ? "Could not load the videos. Check the server and try again." : "Loading..."); return; }
+    bool bad = !strcmp(FT.tv.state, "nosd") || !strcmp(FT.tv.state, "error") || !strcmp(FT.tv.state, "off");
+    labw(r, FT.tv.message[0] ? FT.tv.message : "Not checked yet.", 26, bad ? P.warn : P.dim, PADX + 8, 216, 1180);
+    if (FT.tv.n == 0) {
+        labw(r, "No saved videos yet. They appear here after a print ends.", 32, P.dim, PADX + 8, 330, 1100);
+        return;
+    }
+    int from = FT.pg[PK_TV] * TV_PER;
+    for (int i = 0; i < TV_PER && from + i < FT.tv.n; i++) {
+        const paddy_tv_t *t = &FT.tv.v[from + i];
+        lv_obj_t *c = f_row(r, 290 + i * 108, 96);
+        char nm[64], sub[64];
+        snprintf(nm, sizeof nm, "%s", t->name);
+        char *dot = strrchr(nm, '.');
+        if (dot) *dot = 0;
+        snprintf(sub, sizeof sub, "%d MB  |  saved %.10s", (t->size_kb + 512) / 1024 > 0 ? (t->size_kb + 512) / 1024 : 1, t->when);
+        lab(c, nm, 32, P.text, 26, 10, 800, LV_TEXT_ALIGN_LEFT);
+        lab(c, sub, 26, P.dim, 26, 56, 700, LV_TEXT_ALIGN_LEFT);
+        cbtn(c, 1192 - 26 - 190, 8, 190, 80, "Delete", 30, K_DNG, A_F, F_TVDEL, from + i);
+    }
+    lab(r, "Play and save videos in the web app.", 26, P.dim, PADX + 8, 290 + TV_PER * 108 + 6, 1180, LV_TEXT_ALIGN_LEFT);
+}
+
 static void feat_build_timelapse(lv_obj_t *r) {
     top_sub(r, "Timelapse", false);
+    btn(r, PADX + 12, 128, 200, 80, "Pictures", 30, FT.tl_tab == 0 ? K_SEL : K_NORM, A_F, F_TL_TAB, 0);
+    btn(r, PADX + 12 + 216, 128, 220, 80, "Printer videos", 28, FT.tl_tab == 1 ? K_SEL : K_NORM, A_F, F_TL_TAB, 1);
+    if (FT.tl_tab == 1) { feat_build_videos(r); return; }
     f_page_clamp(PK_TL, FT.tl_n, TL_PER);
     f_pager(r, 840, PK_TL, f_pages(FT.tl_n, TL_PER));
     if (FT.tl_state < 2) { f_loading(r, FT.tl_state == 3 ? "Could not load the recordings. Check the server and try again." : "Loading..."); return; }
     if (FT.tl_n == 0) {
-        labw(r, "No timelapses yet. Turn on Record timelapses in Costs & timelapse.", 32, P.dim, PADX + 8, 150, 1100);
+        labw(r, "No timelapses yet. Turn on Record timelapses in Costs & timelapse.", 32, P.dim, PADX + 8, 240, 1100);
         return;
     }
     int from = FT.pg[PK_TL] * TL_PER;
     for (int i = 0; i < TL_PER && from + i < FT.tl_n; i++) {
         const paddy_tl_t *t = &FT.tl[from + i];
-        lv_obj_t *c = f_row(r, 128 + i * 108, 96);
+        lv_obj_t *c = f_row(r, 224 + i * 100, 92);
         char sub[48];
         snprintf(sub, sizeof sub, "%d pictures%s", t->frames, t->live ? " (recording)" : "");
         lab(c, t->name, 34, P.text, 26, 10, 760, LV_TEXT_ALIGN_LEFT);
         lab(c, sub, 26, P.dim, 26, 56, 500, LV_TEXT_ALIGN_LEFT);
         cbtn(c, 1192 - 26 - 190, 8, 190, 80, "Delete", 30, K_DNG, A_F, F_TLDEL, from + i);
     }
-    lab(r, "Play recordings in the web app.", 26, P.dim, PADX + 8, 128 + TL_PER * 108 + 8, 1180, LV_TEXT_ALIGN_LEFT);
+    lab(r, "Play recordings in the web app.", 26, P.dim, PADX + 8, 224 + TL_PER * 100 + 6, 1180, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- signed-in screens ---------- */
@@ -650,7 +686,7 @@ static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw) {
 static bool f_is_control(int s) {
     switch (s) {
     case F_START: case F_START_GO: case F_QUEUE_ADD: case F_LIBDEL: case F_QSTART: case F_QREMOVE: case F_PLATE_YES: case F_PFSTART:
-    case F_COSTS_STEP: case F_COSTS_CUR: case F_COSTS_TL: case F_OBJ_SKIP: case F_TLDEL: case F_APPROVE: case F_APPROVE_VIEW:
+    case F_COSTS_STEP: case F_COSTS_CUR: case F_COSTS_TL: case F_OBJ_SKIP: case F_TLDEL: case F_TV_SYNC: case F_TVDEL: case F_APPROVE: case F_APPROVE_VIEW:
     case F_DENY: case F_ROLE: case F_PTEST: case F_PREMOVE: case F_CONF_OK:
         return true;
     default:
@@ -683,7 +719,7 @@ static void f_refresh_lists(int screen) {
     else if (screen == S_QUEUE) f_get(PADDY_API_QUEUE);
     else if (screen == S_COSTS) f_get(PADDY_API_COSTS_GET);
     else if (screen == S_OBJECTS) { FT.obj.loaded = false; memset(FT.objsel, 0, sizeof FT.objsel); f_get(PADDY_API_OBJECTS); }
-    else if (screen == S_TIMELAPSE) { FT.tl_state = 1; f_get(PADDY_API_TLIST); }
+    else if (screen == S_TIMELAPSE) { FT.tl_state = 1; FT.tv_state = 1; FT.tl_tab = 0; f_get(PADDY_API_TLIST); f_get(PADDY_API_TVLIST); }
     else if (screen == S_DEVICES) { f_get(PADDY_API_PENDING); f_get(PADDY_API_DEVICES); }
     else if (screen == S_PEOPLE) { G.people_state = 1; f_get(PADDY_NET_PEOPLE); }
     else if (screen == S_NETWORK) f_get(PADDY_API_SERVER);
@@ -824,6 +860,15 @@ static void feat_act(int s, int k) {
         f_confirm(t, "The printer stops printing them. This cannot be undone.", "Skip", true, F_OBJ_SKIP, 0);
         return;
     }
+    case F_TL_TAB: FT.tl_tab = k ? 1 : 0; FT.pg[PK_TV] = 0; FT.pg[PK_TL] = 0; return;
+    case F_TV_SYNC:
+        snprintf(FT.tv.message, sizeof FT.tv.message, "Checking the printer...");
+        strcpy(FT.tv.state, "busy");
+        f_post(PADDY_API_TVSYNC, "{}");
+        return;
+    case F_TVDEL:
+        if (k >= 0 && k < FT.tv.n) f_confirm("Delete this video?", "The saved copy is removed from the server. The printer keeps its own.", "Delete", true, F_TVDEL, k);
+        return;
     case F_TLDEL:
         if (k >= 0 && k < FT.tl_n) f_confirm("Delete this recording?", "The pictures are removed from the server.", "Delete", true, F_TLDEL, k);
         return;
@@ -893,6 +938,10 @@ static void feat_act(int s, int k) {
             char b[200];
             paddy_body_skip(b, sizeof b, ids, n);
             f_post(PADDY_API_SKIP, b);
+        } else if (a == F_TVDEL && arg >= 0 && arg < FT.tv.n) {
+            char b[120];
+            paddy_body_name(b, sizeof b, FT.tv.v[arg].name);
+            f_post(PADDY_API_TVDEL, b);
         } else if (a == F_TLDEL && arg >= 0 && arg < FT.tl_n) {
             char b[96];
             paddy_body_id(b, sizeof b, FT.tl[arg].id);
@@ -1054,6 +1103,11 @@ static void feat_http(int what, int status, const char *body, size_t len) {
         break;
     }
     case PADDY_API_TDELETE: f_toast_status(status, body, len, NULL); f_get(PADDY_API_TLIST); break;
+    case PADDY_API_TVLIST:
+        FT.tv_state = status == 200 && paddy_tvs_parse(body, len, &FT.tv) ? 2 : 3;
+        break;
+    case PADDY_API_TVSYNC: f_get(PADDY_API_TVLIST); break; /* the answer is the new status; the list has it with the videos */
+    case PADDY_API_TVDEL: f_toast_status(status, body, len, NULL); f_get(PADDY_API_TVLIST); break;
     case PADDY_API_PENDING: {
         int n = status == 200 ? paddy_pending_parse(body, len, FT.pend, PADDY_PEND_MAX) : -1;
         if (n >= 0) {

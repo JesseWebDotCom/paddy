@@ -94,6 +94,20 @@ func (f *fake) serve(c net.Conn) {
 			dc.Close()
 			dataLn.Close()
 			fmt.Fprint(c, "226 done\r\n")
+		case "RETR":
+			f.mu.Lock()
+			b, ok := f.files[arg]
+			f.mu.Unlock()
+			if !ok {
+				fmt.Fprint(c, "550 no such file\r\n")
+				continue
+			}
+			fmt.Fprint(c, "150 sending\r\n")
+			dc, _ := dataLn.Accept()
+			dc.Write(b)
+			dc.Close()
+			dataLn.Close()
+			fmt.Fprint(c, "226 sent\r\n")
 		case "STOR":
 			fmt.Fprint(c, "150 send it\r\n")
 			dc, _ := dataLn.Accept()
@@ -185,5 +199,36 @@ func TestParsingHelpers(t *testing.T) {
 	}
 	if _, ok := parseLine("drwxr-xr-x 2 ftp ftp 4096 Dec 05 05:11 .."); ok {
 		t.Fatal("kept ..")
+	}
+}
+
+func TestRetrieveReadsAFileAndRespectsTheLimit(t *testing.T) {
+	f := newFake(t, "12345678")
+	big := bytes.Repeat([]byte("abcdefghij"), 30000)
+	f.files["video.mp4"] = big
+	c, err := Dial(f.ln.Addr().String(), "bblp", "12345678", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	var out bytes.Buffer
+	if err := c.Retrieve("video.mp4", &out, 0); err != nil || !bytes.Equal(out.Bytes(), big) {
+		t.Fatalf("retrieve: %v, %d bytes", err, out.Len())
+	}
+	if err := c.Retrieve("missing.mp4", &out, 0); err == nil {
+		t.Fatal("a missing file should fail")
+	}
+}
+
+func TestRetrieveStopsAtTheLimit(t *testing.T) {
+	f := newFake(t, "12345678")
+	f.files["video.mp4"] = bytes.Repeat([]byte("x"), 200000)
+	c, err := Dial(f.ln.Addr().String(), "bblp", "12345678", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if err := c.Retrieve("video.mp4", io.Discard, 1000); err == nil {
+		t.Fatal("expected the limit to stop it")
 	}
 }

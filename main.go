@@ -262,6 +262,7 @@ func main() {
 	srv.Alerts = nt
 	srv.Audit, srv.Snap = alog, sn
 	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
+	srv.StartTimelapseSync(ctx)
 	if *demoMode {
 		srv.ExtraFetchHosts = []string{demo.FetchHost}
 		srv.FetchTransport = demo.FetchTransport()

@@ -232,3 +232,50 @@ func (c *Conn) Delete(name string) error {
 	_, _, err := c.cmd(250, "DELE %s", name)
 	return err
 }
+
+// Retrieve downloads a file into w, at most max bytes (0 for no limit). It only reads from the printer.
+func (c *Conn) Retrieve(name string, w io.Writer, max int64) error {
+	if strings.ContainsAny(name, "\r\n") {
+		return errors.New("bad file name")
+	}
+	raw, err := c.data()
+	if err != nil {
+		return err
+	}
+	if _, _, err := c.cmd(150, "RETR %s", name); err != nil {
+		raw.Close()
+		return err
+	}
+	dc, err := c.secure(raw)
+	if err != nil {
+		return err
+	}
+	defer dc.Close()
+	buf := make([]byte, 64<<10)
+	var total int64
+	for {
+		dc.SetDeadline(time.Now().Add(c.Timeout))
+		n, rerr := dc.Read(buf)
+		if n > 0 {
+			total += int64(n)
+			if max > 0 && total > max {
+				return errors.New("the file is larger than the limit")
+			}
+			if _, werr := w.Write(buf[:n]); werr != nil {
+				return werr
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			return fmt.Errorf("download stopped: %w", rerr)
+		}
+	}
+	dc.Close()
+	c.raw.SetDeadline(time.Now().Add(c.Timeout))
+	if _, _, err := c.c.ReadResponse(226); err != nil {
+		return fmt.Errorf("the printer did not confirm the download: %w", err)
+	}
+	return nil
+}
