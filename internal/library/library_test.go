@@ -78,3 +78,26 @@ func TestParsedInfoIsCachedUntilTheFileChanges(t *testing.T) {
 		t.Fatal("cache survived a new upload")
 	}
 }
+
+// A file deleted while a screen is reading the list must give an error, not crash the server.
+func TestFileDeletedWhileBeingReadDoesNotPanic(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	data := sliced(t)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 400; i++ {
+			s.Save("A.gcode.3mf", bytes.NewReader(data))
+			s.Delete("A.gcode.3mf")
+		}
+	}()
+	for {
+		select {
+		case <-done:
+			return
+		default:
+			s.Info("A.gcode.3mf")
+			s.List()
+		}
+	}
+}

@@ -131,7 +131,10 @@ func (s *Store) parse(name string) (*threemf.Info, error) {
 	if !ok {
 		return nil, errors.New("That file is not in the library.")
 	}
-	st, _ := os.Stat(p)
+	st, serr := os.Stat(p)
+	if serr != nil { // the file was deleted a moment after path() saw it
+		return nil, errors.New("That file is not in the library.")
+	}
 	s.mu.Lock()
 	c, hit := s.cache[name]
 	s.mu.Unlock()
