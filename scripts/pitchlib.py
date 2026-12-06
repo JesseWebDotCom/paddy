@@ -1,7 +1,7 @@
 """One source for Paddy's pitch, shared by README.md and the documentation home page.
 
 The pitch lives in docs-site/pitch.md (headline, tagline, one-sentence description, the unofficial line, links, why we made it, what you can
-do, privacy) and the clients table in docs-site/clients.md. This module reads them and writes them out in two shapes:
+do) and the clients table in docs-site/clients.md. This module reads them and writes them out in two shapes:
 
 - readme_pitch() and readme_clients(): the block that sits between the marker comments in README.md (centered HTML on top, plain Markdown below)
 - docs_pitch() and docs_clients(): the same blocks for docs/user/index.md, which the site generator turns into the home page body
@@ -51,7 +51,7 @@ def parse():
     out["description"], out["notice"] = paras
     for m in re.finditer(r"^- \[([^\]]+)\]\(([^)]*)\)\s*$", out["sections"].pop("Links", ""), re.M):
         out["links"].append((m.group(1), m.group(2)))
-    for need in ("Why we made it", "What you can do", "Private by design"):
+    for need in ("Why we made it", "What you can do"):
         if need not in out["sections"]:
             raise PitchError("docs-site/pitch.md has no '## %s' section" % need)
     return out
@@ -83,7 +83,7 @@ def _wrap(tag, body):
 def sections_md(p, readme):
     s = p["sections"]
     parts = []
-    for name in (("What you can do", "Private by design") if readme else ("Why we made it", "What you can do", "Private by design")):
+    for name in (("What you can do",) if readme else ("Why we made it", "What you can do")):
         parts.append("## %s\n\n%s" % (name, _links(s[name], readme)))
     return "\n\n".join(parts)
 

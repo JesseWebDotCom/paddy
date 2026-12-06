@@ -48,8 +48,8 @@ def main():
     cases = [
         ("repository agrees with the source", lambda c: None, False),
         ("README tagline edited by hand", lambda c: edit(c["readme"], tagline, "A screen for a printer."), True),
-        ("README description edited by hand", lambda c: edit(c["readme"], "Nothing leaves home.", "Nothing leaves home, mostly."), True),
-        ("source description changed, README not rebuilt", lambda c: edit(c["pitch"], "Nothing leaves home.", "Nothing leaves home, mostly."), True),
+        ("README description edited by hand", lambda c: edit(c["readme"], "Runs on your own network.", "Runs on your network, mostly."), True),
+        ("source description changed, README not rebuilt", lambda c: edit(c["pitch"], "Runs on your own network.", "Runs on your network, mostly."), True),
         ("home page hero hard-codes the tagline", lambda c: edit(c["hero"], "{{tagline}}", tagline), True),
         ("home page hero loses a placeholder", lambda c: edit(c["hero"], "{{description}}", ""), True),
         ("docs home block edited by hand", lambda c: edit(c["index"], "## Why we made it", "## Why"), True),

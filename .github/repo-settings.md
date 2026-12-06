@@ -4,7 +4,7 @@ Nothing here is set automatically. Paste each item into the repository settings 
 
 ## About box (the gear next to "About" on the front page)
 
-- **Description:** Open source touch screen and web app for Bambu Lab printers. Runs on your own network. Nothing leaves home.
+- **Description:** Open source touch screen and web app for Bambu Lab printers. Runs on your own network.
 - **Website:** https://jessewebdotcom.github.io/paddy/
 - **Topics:** bambu-lab, 3d-printing, p1s, esp32-p4, m5stack-tab5, mqtt, self-hosted, pwa, lvgl, proxmox
 

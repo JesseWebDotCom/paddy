@@ -6,11 +6,7 @@ order: 490
 
 ## Why we made it
 
-We wanted a screen that shows our printer's progress, camera and controls at a glance, with no cloud account in between. Paddy is that screen. It is one small program on your home network, and a phone, a tablet, a browser or an M5Stack Tab5 can be its face.
-
-## What leaves your home
-
-Nothing leaves home unless you turn on a feature that reaches out: phone alerts (ntfy or browser push), an alert web address, a Home Assistant broker, or a model link you paste. The web app loads nothing from other sites. The [Security page](security.md#privacy) lists each call. We read this from the code and haven't captured a running install's network traffic.
+We wanted a screen that shows our printer's progress, camera and controls at a glance. Paddy is that screen. It is one small program on your home network, and a phone, a tablet, a browser or an M5Stack Tab5 can be its face.
 
 ## What's next
 

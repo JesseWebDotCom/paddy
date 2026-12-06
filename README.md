@@ -9,7 +9,7 @@
 
 <p align="center">Unofficial. Not endorsed by Bambu Lab.</p>
 
-<p align="center">Open source touch screen and web app for Bambu Lab printers. Runs on your own network. Nothing leaves home.</p>
+<p align="center">Open source touch screen and web app for Bambu Lab printers. Runs on your own network.</p>
 
 ## What you can do
 
@@ -17,27 +17,20 @@
 - **Control it:** pause, resume, stop (press and hold), the light, temperatures, fan and speed.
 - **Start prints:** keep your sliced files in a library, check each one against your printer and filament, and print from a queue.
 - **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
-
-## Private by design
-
-Paddy has no cloud account, no analytics and no update check. Your printer, your photos and your PIN stay on your home network. The [Privacy page](https://jessewebdotcom.github.io/paddy/docs/privacy.html) lists the few calls you can turn on that leave it.
 <!-- pitch:end -->
 
-<table align="center"><tr>
-<td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/web-printing-dark.png"><img src="docs/img/web-printing-light.png" width="330" alt="Web app: front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons"></picture><br><sub>Web app, in a browser</sub></td>
-<td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/web-printing-phone-dark.png"><img src="docs/img/web-printing-phone-light.png" width="150" alt="Web app: front page on a phone held upright during a print, with the progress ring, time left, a picture of the plate and the Pause and Stop buttons"></picture><br><sub>Web app, on a phone</sub></td>
-<td align="center" valign="top"><img src="docs/img/tab5-printing.png" width="330" alt="Tab5: front page during a print, with the progress ring, time left, a picture of the plate, a Hot inside bar and the Pause, Stop and Details buttons"><br><sub>Tab5 app, from the Tab5 simulator</sub></td>
-</tr></table>
+<p align="center">
+<img src="docs/img/hero-tab5.svg" width="520" alt="Paddy on an M5Stack Tab5: the front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-iphone-dark.svg"><img src="docs/img/hero-iphone-light.svg" width="230" alt="Paddy's web app on an iPhone: the front page during a print, with the progress ring, time left and a picture of the plate"></picture>
+</p>
 
 ## How it works
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/how-it-works-dark.svg"><img src="docs/img/how-it-works-light.svg" width="640" alt="Your printer talks to the Paddy server over your home network. Phones, browsers, wall displays and the Tab5 talk only to the server."></picture></p>
-
-The server is one program of about 12 MB. It keeps the only connection to your printer, over your home network, and keeps your PIN, library and photos. Clients are the screens you look at: a phone, tablet or computer browser, a wall display, or an M5Stack Tab5. They talk to the server and never to the printer. See the [client list](https://jessewebdotcom.github.io/paddy/docs/clients.html) for what we tested.
+The server is one program of about 12 MB. It keeps the only connection to your printer, over your home network, and keeps your PIN, library and photos. Clients are the screens you look at: a phone, tablet or computer browser, a wall display, or an M5Stack Tab5. They talk to the server and never to the printer. The server is written in [Go](https://jessewebdotcom.github.io/paddy/dev/develop.html#architecture), the screens are a [plain web app](https://jessewebdotcom.github.io/paddy/dev/develop.html#architecture), and the Tab5 app uses [ESP-IDF and LVGL](https://jessewebdotcom.github.io/paddy/dev/develop.html#architecture), which you can try without a Tab5 in the [simulator](https://jessewebdotcom.github.io/paddy/dev/develop.html#sim). See the [client list](https://jessewebdotcom.github.io/paddy/docs/clients.html) for what we tested.
 
 ## Install the server
 
-It needs a machine that stays on, on the same network as your printer, and the printer's IP address, serial number and access code ([where to find them](https://jessewebdotcom.github.io/paddy/docs/connect-printer.html)). No release is published yet, so the one-line installs are untried: until then build with `make build` (Go 1.26 or newer) and pass the file with `--binary`.
+It needs a machine that stays on, on the same network as your printer, and the printer's IP address, serial number and access code ([where to find them](https://jessewebdotcom.github.io/paddy/docs/connect-printer.html)). No release is published yet, so the one-line installs are untried: until then build with `make build` ([Go 1.26 or newer](https://jessewebdotcom.github.io/paddy/dev/develop.html)) and pass the file with `--binary`.
 
 ```
 # Linux or Raspberry Pi
