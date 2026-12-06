@@ -17,7 +17,7 @@ Notes that are not published stay out of both folders (`docs/design/`, `docs/liv
 4. No em dashes (U+2014). Use a comma, a period or a colon. No emoji. No exclamation points.
 5. No filler words: delve, seamless, robust, leverage, empower, streamline. Do not write "simply", "just" or "easy" to describe a step: they shame the person who is stuck.
 6. Examples use the documentation addresses `192.0.2.x`, `198.51.100.x`, `203.0.113.x`, and `example.com`. Never a real address or hostname.
-7. Never tell anyone to turn on LAN Only mode. Say that Paddy works with it off.
+7. Never ask anyone to change the printer's LAN Only setting. Say that Paddy works with it off.
 8. Say what is claimed and no more. A feature we have not run on a real device is tagged Untested (see Tags).
 9. The words "Bambu Lab" and printer names belong to their owners. Say "Unofficial. Not endorsed by Bambu Lab." on the front page and in the README.
 
@@ -91,7 +91,7 @@ The Markdown the builder understands: headings, paragraphs, bullet and numbered 
 - a broken page link, a missing heading, a missing image file;
 - an image with no alt text, or with a bad alt text;
 - an IPv4 address that is not a documentation address or `127.0.0.1`;
-- an instruction to turn on LAN Only mode;
+- text that asks the reader to change the LAN Only setting (the check flags the common phrasings);
 - a page that is missing its title, or a user page that does not end with "Still need help?".
 
 It reads the Markdown, the README, CONTRIBUTING and SECURITY, and the built site. Fix the Markdown, never the built HTML.

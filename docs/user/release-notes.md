@@ -52,7 +52,7 @@ Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) 
 ### Docs
 
 - A docs site written for people: set up, connect your printer, the Tab5 guide, troubleshooting by symptom, a glossary and this page.
-- One style guide and a check that fails on broken links, missing picture text and instructions to turn on LAN Only mode.
+- One style guide and a check that fails on broken links, missing picture text and text that asks you to change the printer's LAN Only setting.
 - Screenshots come from the demo, never a real printer.
 
 ### Not done yet

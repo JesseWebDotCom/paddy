@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking. Paddy is pre-1.0 and built by one person with help from AI, so a few plain rules keep it easy to look after.
+Thanks for looking. Paddy is pre-1.0 and built by one person with help from AI, so a few plain rules keep it simple to look after.
 
 ## The best help right now
 
