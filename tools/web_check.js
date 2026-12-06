@@ -22,5 +22,8 @@ src.split('\n').forEach((l,i)=>{
 // 4. the page's CSP has no inline script, so an onerror="..." attribute never runs: pictures that fail would stay broken
 src.split('\n').forEach((l,i)=>{if(/<[a-z][^>]*\son[a-z]+\s*=\s*["']/i.test(l))fail(`line ${i+1}: an inline on...= handler (the Content-Security-Policy blocks it); use the delegated error listener`)});
 if(!/document\.addEventListener\('error'[\s\S]*?\},true\)/.test(src))fail('no delegated error listener (capture) for pictures that fail to load');
+// 5. the service worker keeps only good answers: a 401, 404 or 500 saved in the cache would be shown back when the server is down
+const sw=fs.readFileSync(__dirname+'/../web/sw.js','utf8');
+if(!/if\s*\(\s*r\.ok\s*\)/.test(sw))fail('web/sw.js caches answers without checking r.ok');
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

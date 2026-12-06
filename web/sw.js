@@ -1,6 +1,6 @@
 // Keeps the app shell available when the server is briefly unreachable.
 // Live data (/api) is never cached.
-const V = 'paddy-v12';
+const V = 'paddy-v13';
 const SHELL = ['/', '/app.css', '/app.js', '/qr.js', '/push.js', '/tones.js', '/lessons.js', '/jobnames.js', '/help.js', '/guide.js', '/find.js', '/saver.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/mascot.png', '/img/poses/offline.webp', '/img/poses/offline@2x.webp', '/img/poses/connecting.webp', '/img/poses/connecting@2x.webp', '/img/poses/offline.png', '/img/poses/connecting.png'];
 // Phone alerts: the server sends {title, body}; the page never has to be open.
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -12,8 +12,10 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
   // Network first so updates show up; fall back to the cache when offline.
   e.respondWith(fetch(e.request).then(r => {
-    const copy = r.clone();
-    caches.open(V).then(c => c.put(e.request, copy));
+    if (r.ok) { // only good answers: a 401, 404 or 500 kept here would be shown again when the server is down
+      const copy = r.clone();
+      caches.open(V).then(c => c.put(e.request, copy));
+    }
     return r;
   }).catch(() => caches.match(e.request)));
 });
