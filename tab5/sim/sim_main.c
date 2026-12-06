@@ -718,6 +718,46 @@ static void overlap_rule(const char *name) {
     int bad = ov_group(name, ov_top_layer(lv_screen_active())) + ov_group(name, lv_layer_top());
     EXPECT(bad == 0);
 }
+/* The amounts under the spool dots in the top row: every label of only digits in the strip at the top right, with where it is, its
+ * color and how tall its text is. The light, ? and gear buttons sit right of the strip, so the strip must end before them. */
+typedef struct { int n, v[8]; lv_area_t a[8]; lv_color_t col[8]; int fh[8]; lv_area_t strip; int have_strip; int btn_x1; } spool_nums_t;
+static void spool_walk(lv_obj_t *o, spool_nums_t *r) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_update_layout(c);
+        lv_obj_get_coords(c, &a);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && a.y1 == 12 && a.y2 == 91 && a.x2 - a.x1 == 79 && a.x1 > 900 && a.x1 < r->btn_x1) r->btn_x1 = a.x1; /* the light */
+        if (lv_obj_check_type(c, &lv_label_class) && a.y1 >= 40 && a.y2 <= 110 && a.x1 > 640) {
+            const char *t = lv_label_get_text(c);
+            bool digits = t && t[0] && strlen(t) <= 3;
+            for (const char *q = t; digits && *q; q++) if (*q < '0' || *q > '9') digits = false;
+            if (digits && r->n < 8) {
+                r->v[r->n] = atoi(t);
+                r->a[r->n] = a;
+                r->col[r->n] = lv_obj_get_style_text_color(c, 0);
+                const lv_font_t *f = lv_obj_get_style_text_font(c, 0);
+                r->fh[r->n] = f ? (int)f->line_height : 0;
+                lv_obj_t *par = lv_obj_get_parent(c);
+                lv_obj_get_coords(par, &r->strip);
+                r->have_strip = 1;
+                r->n++;
+            }
+        }
+        spool_walk(c, r);
+    }
+}
+static spool_nums_t spool_nums(void) {
+    spool_nums_t r;
+    memset(&r, 0, sizeof r);
+    r.btn_x1 = 2000;
+    spool_walk(lv_screen_active(), &r);
+    return r;
+}
+static int spool_has(const spool_nums_t *r, int v) { for (int i = 0; i < r->n; i++) if (r->v[i] == v) return i; return -1; }
+static bool reddish(lv_color_t c) { return c.red > c.green + 70 && c.red > c.blue + 70; }
+
 static void qm_check(const char *name, const char *lesson) {
     spin(40);
     overlap_rule(name);
@@ -1907,6 +1947,65 @@ int main(int argc, char **argv) {
         spin(20);
         EXPECT(HAS("Connecting") && !HAS("Camera not available"));
         paddy_ui_set_camera(&camdsc);
+        paddy_ui_goto("home");
+        spin(20);
+    }
+
+    /* ===== the amounts under the spool dots in the top row ===== */
+    {
+        printf("  --- spool dots: the percent left under each one, red when low, nothing when unknown, never over a neighbor\n");
+        paddy_ui_prefs_t cp = {0, false, true, 1};
+        paddy_ui_init(&cb, &cp);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        paddy_ui_goto("home");
+        spin(20);
+        spool_nums_t r = spool_nums();
+        printf("  strip numbers: %d (", r.n);
+        for (int i = 0; i < r.n; i++) printf("%s%d", i ? ", " : "", r.v[i]);
+        printf(")\n");
+        EXPECT(r.n == 3 && spool_has(&r, 80) >= 0 && spool_has(&r, 55) >= 0 && spool_has(&r, 9) >= 0); /* the empty fourth slot has none */
+        int lo = spool_has(&r, 9), ok = spool_has(&r, 80);
+        if (lo >= 0 && ok >= 0) {
+            EXPECT(reddish(r.col[lo]));  /* the low spool is red, as in the web app */
+            EXPECT(!reddish(r.col[ok]));
+        }
+        for (int i = 0; i < r.n; i++) {
+            EXPECT(r.fh[i] >= 24);  /* big enough to read from across the desk */
+            EXPECT(r.have_strip && r.a[i].x1 >= r.strip.x1 && r.a[i].x2 <= r.strip.x2 && r.a[i].y2 <= r.strip.y2); /* inside its strip */
+            EXPECT(r.a[i].x2 < r.btn_x1); /* clear of the light, ? and gear */
+            for (int j = i + 1; j < r.n; j++) EXPECT(r.a[i].x2 < r.a[j].x1 || r.a[j].x2 < r.a[i].x1); /* not over each other */
+        }
+        overlap_rule("spool numbers");
+        layout_rule("front page with spool numbers", 10, 30);
+        shot("spool-numbers");
+        /* a spool whose amount is unknown shows none, the others keep theirs */
+        feed(edit(PRINTING, "\"remain\":80", "\"remain\":-1"));
+        paddy_ui_goto("home");
+        spin(20);
+        r = spool_nums();
+        EXPECT(r.n == 2 && spool_has(&r, 80) < 0 && spool_has(&r, 55) >= 0 && spool_has(&r, 9) >= 0);
+        overlap_rule("spool numbers, one unknown");
+        /* every amount unknown: no numbers at all, the dots stay */
+        feed(edit(edit(edit(PRINTING, "\"remain\":80", "\"remain\":-1"), "\"remain\":55", "\"remain\":-1"), "\"remain\":9,", "\"remain\":-1,"));
+        paddy_ui_goto("home");
+        spin(20);
+        r = spool_nums();
+        EXPECT(r.n == 0);
+        shot("spool-numbers-unknown");
+        /* five spools (four in the AMS and the spool holder): the strip is wider and still clear */
+        feed(edit(PRINTING, "\"ext\":{\"unit\":-1,\"slot\":0,\"type\":\"\",\"color\":\"#000000\",\"remain\":-1}", "\"ext\":{\"unit\":-1,\"slot\":0,\"type\":\"PLA\",\"color\":\"#e8e8e8\",\"remain\":64}"));
+        paddy_ui_goto("home");
+        spin(20);
+        r = spool_nums();
+        printf("  strip numbers with the spool holder: %d\n", r.n);
+        EXPECT(r.n >= 3);
+        for (int i = 0; i < r.n; i++) {
+            EXPECT(r.a[i].x2 < r.btn_x1);
+            for (int j = i + 1; j < r.n; j++) EXPECT(r.a[i].x2 < r.a[j].x1 || r.a[j].x2 < r.a[i].x1);
+        }
+        overlap_rule("spool numbers with the spool holder");
+        feed(PRINTING);
         paddy_ui_goto("home");
         spin(20);
     }
