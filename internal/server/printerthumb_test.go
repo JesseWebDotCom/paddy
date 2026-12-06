@@ -1,7 +1,9 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"image/jpeg"
 	"io"
@@ -83,5 +85,41 @@ func TestThePictureOfAPrinterOnlyFileReachesEveryScreen(t *testing.T) {
 	e.h.ServeHTTP(w, httptest.NewRequest("GET", "/api/library/thumb?name="+strings.ReplaceAll(job, " ", "%20")+"&plate=2&fmt=jpg&w=256", nil))
 	if w.Code != 200 {
 		t.Fatalf("plate 2 of a one-plate file: %d", w.Code)
+	}
+}
+
+// A print whose file came from MakerWorld shows the model's page on Print details; one that did not shows none.
+func TestPrintInfoCarriesTheMakerWorldPage(t *testing.T) {
+	model := func(designID string) []byte {
+		var b bytes.Buffer
+		zw := zip.NewWriter(&b)
+		w, _ := zw.Create("3D/3dmodel.model")
+		w.Write([]byte(`<model><metadata name="Title">Pods</metadata><metadata name="Description">&amp;lt;a href=&amp;quot;https://makerworld.com/en/models/2364609-pods#profileId-1&amp;quot;&amp;gt;x&amp;lt;/a&amp;gt;</metadata>` +
+			`<metadata name="DesignModelId">` + designID + `</metadata><resources></resources></model>`))
+		w, _ = zw.Create("Metadata/slice_info.config")
+		w.Write([]byte(`<config><plate><metadata key="index" value="1"/></plate></config>`))
+		zw.Close()
+		return b.Bytes()
+	}
+	for _, c := range []struct{ id, want string }{{"US53bc", "https://makerworld.com/en/models/2364609-pods#profileId-1"}, {"", ""}} {
+		piMu.Lock()
+		piCache = map[string]piEntry{}
+		piMu.Unlock()
+		e := newEnv(t)
+		e.st.Apply([]byte(`{"print":{"gcode_state":"RUNNING","subtask_name":"Pods","gcode_file":"Pods.gcode.3mf"}}`))
+		e.s.jobs.OpenFiles = func() (PrinterFiles, error) {
+			var open, opened int32
+			return &strictPrinter{files: map[string][]byte{"cache/Pods.3mf": model(c.id)}, open: &open, opened: &opened}, nil
+		}
+		piFileMu.Lock()
+		piFileBase, piFileData = "", nil
+		piFileMu.Unlock()
+		w := httptest.NewRecorder()
+		e.h.ServeHTTP(w, httptest.NewRequest("GET", "/api/print/info", nil))
+		var got printInfoOut
+		json.Unmarshal(w.Body.Bytes(), &got)
+		if got.MakerWorld != c.want {
+			t.Fatalf("design id %q: makerworld %q, want %q (body %s)", c.id, got.MakerWorld, c.want, w.Body.String())
+		}
 	}
 }

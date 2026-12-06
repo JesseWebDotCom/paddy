@@ -35,7 +35,7 @@ The server announces itself with multicast DNS as `_paddy._tcp`, with the web po
 | `GET /api/history`, `/api/audit` | Recent prints with totals and maintenance counters; who changed what, newest first. |
 | `GET /api/snapshots` | Photos taken when prints ended, newest first. Fetch one with `/api/snapshots/get?name=...`. |
 | `GET /api/library`, `/api/library/thumb` | The print library with plates, time and filament, and each file's plate picture. |
-| `GET /api/queue`, `/api/printer-files`, `/api/print/objects`, `/api/print/info` | The queue; files on the printer; the objects on the current plate; what the current print is. |
+| `GET /api/queue`, `/api/printer-files`, `/api/print/objects`, `/api/print/info` | The queue; files on the printer; the objects on the current plate; what the current print is (title, designer, filaments, and `makerworld`, the model's page when the file came from MakerWorld). |
 | `GET /api/timelapse`, `/api/timelapse/play`, `/api/timelapse/thumb`, `/api/timelapse/videos`, `/api/timelapse/video` | Picture recordings and how to play them; the printer's own videos and one video to play or save. |
 | `GET /api/settings`, `/api/sites` | The cost, timelapse and light settings; the list of model sites. |
 | `GET /api/server`, `/api/printers`, `/api/session` | Version, uptime, addresses and signed-in screens; the printer's details; this token's role. |

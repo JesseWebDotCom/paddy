@@ -588,3 +588,5 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .pt .about .abf{flex-wrap:wrap}.pt .tipchip{height:40px}
 .tipcard.cmp{align-items:center}.tipcard.cmp>div{display:flex;align-items:center;gap:16px;flex:1;min-width:0}.tipcard.cmp b{flex:1;font-size:28px}.tipcard.cmp .row{margin-top:0}
 .sheet.wide{max-height:calc(100% - 24px);overflow-y:auto}
+
+.mwl{display:inline-block;margin-top:8px;font-size:30px;font-weight:600;color:var(--acc,#3b82f6);text-decoration:none}.mwl:hover{text-decoration:underline}

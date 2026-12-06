@@ -24,15 +24,16 @@ type printFil struct {
 }
 
 type printInfoOut struct {
-	Job       string     `json:"job"`
-	Title     string     `json:"title,omitempty"`
-	Designer  string     `json:"designer,omitempty"`
-	License   string     `json:"license,omitempty"`
-	Filaments []printFil `json:"filaments"`
-	Grams     float64    `json:"grams,omitempty"`
-	Plate     int        `json:"plate,omitempty"`
-	Layers    int        `json:"layers,omitempty"`
-	Source    string     `json:"source"` // library, printer or none
+	Job        string     `json:"job"`
+	Title      string     `json:"title,omitempty"`
+	Designer   string     `json:"designer,omitempty"`
+	MakerWorld string     `json:"makerworld,omitempty"` // the model's MakerWorld page, only when the file says it came from there
+	License    string     `json:"license,omitempty"`
+	Filaments  []printFil `json:"filaments"`
+	Grams      float64    `json:"grams,omitempty"`
+	Plate      int        `json:"plate,omitempty"`
+	Layers     int        `json:"layers,omitempty"`
+	Source     string     `json:"source"` // library, printer or none
 }
 
 type piEntry struct {
@@ -209,7 +210,7 @@ func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 	info := s.printFile(sn.Job)
 	if info != nil {
 		out.Source = "library"
-		out.Title, out.Designer, out.License = info.Model.Title, info.Model.Designer, info.Model.License
+		out.Title, out.Designer, out.License, out.MakerWorld = info.Model.Title, info.Model.Designer, info.Model.License, info.Model.MakerWorld
 		pl := sn.Plate
 		if pl < 1 {
 			pl = 1

@@ -40,6 +40,10 @@ Tap **Find something to print**. You see a QR code for MakerWorld, Printables, T
 
 Paddy only downloads over https from the sites on your list, never from an address inside your home, and it stops files that are too large or aren't what they claim to be. Downloading never starts a print. An `.stl` is only a shape: slice it in Bambu Studio or Orca before it can print.
 
+## See the model's page on MakerWorld
+
+When a print came from MakerWorld, **Print details** in the web app shows a **View on MakerWorld** link under the print's name. Paddy takes the address from the print file itself: MakerWorld files carry a design id, and the model's author usually links the page in the description. The printer's own report carries no model number, so Paddy asks the printer for nothing more and fetches nothing from MakerWorld. A file with no such link, such as one you sliced yourself or one sent over the LAN from another model, shows no link. The Tab5 shows no link, because it has no browser. <span class="tag untested">Untested</span> Tried on one MakerWorld file from the author's printer, not on other models.
+
 ## Print a file already on the printer
 
 Open **Print** and tap **On the printer**. Paddy lists the files it can see. It can't read them, so it can't check filament or show objects. You choose the spool yourself.

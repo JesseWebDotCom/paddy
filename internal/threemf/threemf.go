@@ -69,7 +69,12 @@ type Model struct {
 	Description string `json:"description,omitempty"`
 	Designer    string `json:"designer,omitempty"`
 	License     string `json:"license,omitempty"`
+	// MakerWorld is the model's page, when the file came from MakerWorld (it has a DesignModelId) and the author's description links to
+	// it. The file carries no plain model number, so this is the author's own link, taken as written.
+	MakerWorld string `json:"makerworld,omitempty"`
 }
+
+var makerworldLink = regexp.MustCompile(`makerworld\.com/(?:[a-z]{2}(?:-[A-Za-z]+)?/)?models/\d+[A-Za-z0-9-]*(?:#profileId-\d+)?`)
 
 type Info struct {
 	Plates  []Plate `json:"plates"`
@@ -328,8 +333,13 @@ func (i *Info) Plate(n int) (*Plate, bool) {
 }
 
 // readModel takes the Title, Description, Designer and License metadata from 3D/3dmodel.model. It stops at the first mesh, so a big model costs nothing.
-func readModel(raw []byte) Model {
-	var m Model
+func readModel(raw []byte) (m Model) {
+	link, fromMW := "", false
+	defer func() {
+		if fromMW && link != "" {
+			m.MakerWorld = "https://" + link
+		}
+	}()
 	dec := xml.NewDecoder(bytes.NewReader(raw))
 	for {
 		tok, err := dec.Token()
@@ -355,6 +365,20 @@ func readModel(raw []byte) Model {
 		var val string
 		if dec.DecodeElement(&val, &se) != nil {
 			return m
+		}
+		if strings.EqualFold(name, "description") && link == "" {
+			t := val
+			for i := 0; i < 4; i++ { // the author's HTML is often escaped more than once
+				u := html.UnescapeString(t)
+				if u == t {
+					break
+				}
+				t = u
+			}
+			link = makerworldLink.FindString(t)
+		}
+		if strings.EqualFold(name, "DesignModelId") && strings.TrimSpace(val) != "" {
+			fromMW = true
 		}
 		val = CleanText(val)
 		if len(val) > 600 {
