@@ -182,9 +182,16 @@ func (v Values) Location() *time.Location {
 		if z == "" {
 			continue
 		}
+		if l, ok := zoneCache.Load(z); ok {
+			return l.(*time.Location)
+		}
 		if l, err := time.LoadLocation(z); err == nil {
+			zoneCache.Store(z, l)
 			return l
 		}
 	}
 	return time.Local
 }
+
+// zoneCache keeps parsed zones by name: the event stream asks for the zone on every state it sends.
+var zoneCache sync.Map

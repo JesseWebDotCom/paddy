@@ -102,3 +102,18 @@ func TestPrintTipsDefaultsAndHiddenList(t *testing.T) {
 		t.Fatalf("an older file: %+v", g)
 	}
 }
+
+// Every state sent to every screen asks for the zone; it is parsed once per name, not once per event.
+func TestLocationIsParsedOncePerName(t *testing.T) {
+	v := Values{Zone: "America/New_York"}
+	a, b := v.Location(), v.Location()
+	if a != b {
+		t.Fatal("the zone was parsed again for the same name")
+	}
+	if a.String() != "America/New_York" {
+		t.Fatalf("zone %q", a)
+	}
+	if (Values{Zone: "Not/AZone"}).Location() != time.Local {
+		t.Fatal("an unknown name must fall back to the machine's zone")
+	}
+}
