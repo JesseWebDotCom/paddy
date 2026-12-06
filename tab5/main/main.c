@@ -141,6 +141,7 @@ void app_main(void) {
                          ui_fetch, ui_post, ui_backlight, NULL};
     paddy_ui_prefs_t pf = {cfg.theme, cfg.anim != 0, cfg.tint != 0, cfg.sound, cfg.units, cfg.clock24 != 0, cfg.quiet_on != 0,
                            cfg.quiet_from, cfg.quiet_to, cfg.idle_min, cfg.tz_min, cfg.volume, cfg.off_min, cfg.dim};
+    pf.cam_home = cfg.cam_home != 0;
     pf.help = cfg.help;
     pf.tips = cfg.tips;
     pf.tipn = cfg.tipn;

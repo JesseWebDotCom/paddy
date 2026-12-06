@@ -17,6 +17,7 @@ typedef struct {
     char server[64];
     char token[80];
     int theme, anim, tint;
+    int cam_home;    /* "Show camera on home": 0 (default) shows the plate picture */
     int sound; /* paddy_sound_mode_t: Off, Alerts (default), All taps */
     int units;       /* PADDY_UNITS_C or PADDY_UNITS_F */
     int clock24;     /* 0: 12 hour clock, 1: 24 hour clock */
