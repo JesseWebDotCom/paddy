@@ -13,7 +13,7 @@ do them only when it is idle or printing something you can stop.
 | Access code | printer screen, Settings, WLAN (8 characters) | `PADDY_ACCESS_CODE` or `-code` (use the variable; a flag shows in `ps`) |
 | Model | P1S | `PADDY_MODEL` (default P1S) |
 
-On the printer, turn on **LAN Only Mode** and **Developer Mode** first. Do not pass `-demo`: that flag swaps in the simulator.
+Find the printer's address, serial number and access code on its own screen (see the Connect your printer page in the docs). Do not pass `-demo`: that flag swaps in the simulator.
 The real path is MQTT over TLS to `<ip>:8883` (user `bblp`), files over FTPS to `<ip>:990`, and the camera on `<ip>:6000`.
 
 Start the server (on the machine that will keep running it):

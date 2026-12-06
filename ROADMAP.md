@@ -108,7 +108,7 @@ Web push is built (batch 4). What is left in this list needs a real phone and ht
 
 ## Limits to remember (P1S)
 
-- Recent firmware needs LAN Only and Developer Mode for third-party control.
+- Some printer firmware versions may limit third-party control. Which ones is not verified here; if Paddy can't connect, see the troubleshooting page.
 - The factory P1S camera has a low frame rate.
 - No native AI failure detection, no chamber sensor, no door sensor.
 - The standard AMS does not dry filament.

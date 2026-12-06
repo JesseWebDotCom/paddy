@@ -53,7 +53,7 @@ before keeping any animation.
 - Target at least 30 frames per second while an animation runs. If it can't hold that, ship that animation off.
 - The Tab5 must stay fully usable and good-looking with every animation off.
 
-## What is built (test build, never run on a real Tab5)
+## What is built (runs on a real Tab5; parts are still untested on the device)
 
 Hardware, from M5Stack's Tab5 documentation: ESP32-P4 (dual core RISC-V, 360 MHz, 16 MB flash, 32 MB
 PSRAM), a 5 inch 1280x720 IPS panel on MIPI-DSI (ILI9881C with GT911 touch, or ST7123 and ST7121 with
