@@ -1307,15 +1307,27 @@ int main(int argc, char **argv) {
         feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
         spin(20);
         shot("ref-light-idle");
-        printf("  --- idle: a QR code to the web app, plain words, no \"pick\"\n");
+        printf("  --- idle: no QR code on the front page, nothing on top of the printer picture, plain words\n");
         paddy_ui_set_server_label("192.0.2.10:8080");
         paddy_ui_goto("home");
         spin(20);
-        EXPECT(HAS("Scan to pick a model on your phone") && HAS("Find something to print") && HAS("Library"));
-        EXPECT(!HAS("Pick something to print") && !HAS("Pick a model from your library"));
-        layout_rule("idle with a QR code", 12, 30);
-        overlap_rule("idle with a QR code");
-        shot("idle-qr");
+        EXPECT(HAS("Find something to print") && HAS("Library"));
+        EXPECT(!HAS("Scan to pick a model on your phone") && !HAS("Pick something to print"));
+        layout_rule("idle", 12, 30);
+        overlap_rule("idle");
+        {   /* the two temperature chips sit under the printer picture, not on it */
+            lv_obj_t *art = find_box(lv_screen_active(), 44 + 40 + 19, 152, 152, 700); /* the printer body: 8 units of 19 px */
+            lv_obj_t *c1 = find_box(lv_screen_active(), 44 + 6, 106, 46, 700), *c2 = find_box(lv_screen_active(), 44 + 122, 106, 46, 700);
+            EXPECT(art && c1 && c2);
+            if (art && c1 && c2) {
+                lv_area_t a, b, c;
+                lv_obj_get_coords(art, &a); lv_obj_get_coords(c1, &b); lv_obj_get_coords(c2, &c);
+                EXPECT(b.y1 > a.y2 && c.y1 > a.y2); /* below the picture */
+                EXPECT(b.x2 < c.x1);                /* and not on each other */
+                EXPECT(c.x2 < 344);                 /* and clear of the text column */
+            }
+        }
+        shot("idle-no-qr");
         printf("  --- Filaments: the AMS unit (dryness, temperature), grams per spool, a plain top row\n");
         {
             char *fj = strdup(edit(edit(PRINTING, "\"remain\":80,\"active\":true,\"humidity\":4", "\"remain\":80,\"active\":true,\"humidity\":4,\"weight\":1000,\"temp\":24.5"),

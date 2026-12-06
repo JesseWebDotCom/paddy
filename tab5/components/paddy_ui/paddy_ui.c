@@ -259,7 +259,6 @@ static void guide_filament(char *out, size_t n);
 static void guide_tick(void);
 static void build_find(lv_obj_t *r);
 static void find_send_url(char *out, size_t n);
-static void find_web_url(char *out, size_t n);
 static void help_sync(void);
 static paddy_guide_env_t GE; /* what paddy_guide_ui.c needs from this file */
 static void rebuild_root(void);
@@ -677,8 +676,12 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
 
 static void top_home(lv_obj_t *p) {
     /* Wi-Fi, a hairline, a dot and the connection; then the printer's name small */
-    btn(p, PADX - 12, 12, 130, 80, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* Wi-Fi and the dot: the connection screen */
-    if (G.st.name[0]) btn(p, PADX + 126, 12, 292, 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
+    lv_obj_t *wt = btn(p, PADX - 12, 12, 130, 80, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* the Wi-Fi icon: the connection screen */
+    lv_obj_set_style_bg_opa(wt, LV_OPA_TRANSP, 0);
+    if (G.st.name[0]) {
+        lv_obj_t *nt = btn(p, PADX + 126, 12, 292, 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
+        lv_obj_set_style_bg_opa(nt, LV_OPA_TRANSP, 0);
+    }
     wifi_icon(p, PADX + 4, 36); /* bars: the signal; color: Wi-Fi, server and printer link together */
     box(p, PADX + 64, 38, 2, 32, P.line, 0);
     if (G.st.name[0]) lab(p, G.st.name, 32, P.dim, PADX + 88, 36, 330, LV_TEXT_ALIGN_LEFT);
@@ -1120,13 +1123,15 @@ static void build_home(lv_obj_t *r) {
         guide_facts(&gf);
         guide_filament(fil, sizeof fil);
         help_sync();
-        printer_art(r, PADX, midy - 2, 290);
-        btn(r, PADX, midy - 2, 170, 290, NULL, 0, K_ICON, A_GO, S_PRINTER, 0); /* a tap on the printer picture opens its details */
-        art_pill(r, PADX + 172, midy + 40, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target); /* nozzle, over the toolhead */
-        art_pill(r, PADX + 172, midy + 198, B_TILE_B, G.v.bed_now, G.v.bed_target);   /* bed, over the plate */
-        char furl[120];
-        find_web_url(furl, sizeof furl);
-        int wy = paddy_guide_ui_idle(r, &gf, midy, fil, furl);
+        /* the printer picture, then its two temperatures under it: nothing sits on top of the picture */
+        printer_art(r, PADX + 40, midy - 14, 190);
+        lv_obj_t *pt = btn(r, PADX + 40, midy - 14, 190, 190, NULL, 0, K_ICON, A_GO, S_PRINTER, 0); /* a tap on the printer picture opens its details */
+        lv_obj_set_style_bg_opa(pt, LV_OPA_TRANSP, 0);
+        lab(r, "Nozzle", 22, P.dim, PADX + 6, midy + 184, 106, LV_TEXT_ALIGN_CENTER);
+        lab(r, "Bed", 22, P.dim, PADX + 122, midy + 184, 106, LV_TEXT_ALIGN_CENTER);
+        art_pill(r, PADX + 6, midy + 210, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target);
+        art_pill(r, PADX + 122, midy + 210, B_TILE_B, G.v.bed_now, G.v.bed_target);
+        int wy = paddy_guide_ui_idle(r, &gf, midy, fil);
         bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
         bound(lab(r, "", 26, P.dim, 348, wy, 880, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
         G.bind[G.nbind - 1].cache[0] = 0;
@@ -3548,13 +3553,6 @@ static void guide_sound(void *u) { (void)u; play(PADDY_TONE_TAP); }
 static void find_send_url(char *out, size_t n) {
     if (FT.server.loaded && FT.server.url[0]) snprintf(out, n, "%s/send", FT.server.url);
     else if (G.server_label[0]) snprintf(out, n, "%s://%s/send", FT.server.https ? "https" : "http", G.server_label);
-    else out[0] = 0;
-}
-
-/* The address a phone opens to find something to print: the web app, straight to its find page. */
-static void find_web_url(char *out, size_t n) {
-    if (FT.server.loaded && FT.server.url[0]) snprintf(out, n, "%s/#find", FT.server.url);
-    else if (G.server_label[0]) snprintf(out, n, "%s://%s/#find", FT.server.https ? "https" : "http", G.server_label);
     else out[0] = 0;
 }
 

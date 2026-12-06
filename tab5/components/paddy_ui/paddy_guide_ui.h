@@ -31,7 +31,7 @@ void paddy_guide_ui_init(paddy_guide_env_t *env); /* env must stay valid; call a
 /* The idle front page below the top bar and the printer picture: the headline, what to do next and the
  * checks. midy is where the picture starts. Returns the y of the line under the headline text, where the caller
  * puts its live "what is Ready" label. filament is "PLA, slot 1" or "". */
-int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, const char *filament, const char *find_url); /* find_url: a QR code to the web app's find page, shown when the printer is ready and nothing needs fixing */
+int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, const char *filament);
 
 /* The print-flow step bar at y, 84 px high. Returns false (and draws nothing) when no step applies. */
 bool paddy_guide_ui_bar(lv_obj_t *r, int y, const paddy_guide_facts_t *f);

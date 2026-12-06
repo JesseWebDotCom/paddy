@@ -106,23 +106,13 @@ static lv_obj_t *button(lv_obj_t *p, int x, int y, int w, int h, const char *tex
 
 /* ---------- the front page ---------- */
 
-int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, const char *filament, const char *find_url) {
+int paddy_guide_ui_idle(lv_obj_t *r, const paddy_guide_facts_t *f, int midy, const char *filament) {
     const paddy_help_pal_t *p = &G.env->pal;
     paddy_guide_ready_t rd = paddy_guide_ready(f);
     bool notready = !f->online || (f->doorcap && f->door) || f->filament == 0;
     int x = 344, w = W - PADX - x;
     label(r, notready ? "Not ready yet" : "Ready", 80, p->text, x, midy - 6, w, false);
-    bool phone = rd.go && !rd.fix && find_url && find_url[0]; /* ready, nothing to fix: people pick a model on their phone */
-    if (phone) {
-        /* a code to the web app's find page, and the words that say what it is for */
-        const int qs = 196, qy = midy - 30, qx = W - PADX - qs - 20;
-        lv_obj_t *wb = box(r, qx, qy, qs, qs, lv_color_hex(0xffffff), 18);
-        (void)wb;
-        paddy_guide_ui_qr(r, qx, qy, qs, find_url);
-        label(r, "Scan to pick a model on your phone", 32, p->text, x + 4, midy + 94, qx - x - 24, true);
-    } else {
-        label(r, rd.say, 32, p->text, x + 4, midy + 94, w, false);
-    }
+    label(r, rd.say, 32, p->text, x + 4, midy + 94, w, false);
     int whaty = midy + 140;
     int by = midy + 186;
     if (rd.go && !rd.fix) { /* ready: find something to print, or open the library on the screen */
@@ -260,7 +250,7 @@ lv_obj_t *paddy_guide_ui_qr(lv_obj_t *p, int x, int y, int box, const char *text
 
 void paddy_guide_ui_find(lv_obj_t *r, const paddy_site_t *sites, int n, const char *send_url) {
     const paddy_help_pal_t *c = &G.env->pal;
-    label(r, "Scan a code with your phone. Pick a model, download the file, then scan the last code to send it here.", 26, c->dim,
+    label(r, "Scan to pick a model on your phone. Download the file, then scan the last code to send it here.", 26, c->dim,
           PADX + 4, 120, W - 2 * PADX - 8, true);
     int cards = n + 1, gap = 14, cw = (W - 2 * PADX - gap * (cards - 1)) / cards, y = 196, h = 340;
     for (int i = 0; i < cards; i++) {
