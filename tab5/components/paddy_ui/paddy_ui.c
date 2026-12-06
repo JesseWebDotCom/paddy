@@ -1127,7 +1127,7 @@ static void build_home(lv_obj_t *r) {
     /* One skeleton for every state, as in the reference: the ring and the name, time and state in the middle, the print on the right;
      * a safety bar; a strip that says what matters in this moment; the buttons. Light and calm, one accent. */
     bool done = G.v.mode == PADDY_MODE_DONE, failed = G.v.mode == PADDY_MODE_FAILED;
-    const int RG = 256, ringx = 60, ringy = 104, cx = 380, cw = 450, picx = 850, picw = 1280 - PADX - 850, pich = 256;
+    const int RG = 216, ringx = 60, ringy = 98, cx = 316, cw = 510, picx = 850, picw = 1280 - PADX - 850, pich = 256;
     ring_sized(r, ringx, ringy, RG, done ? P.ok : failed ? P.err : paused ? P.warn : P.acc);
     paddy_safety_info_t sf;
     paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
@@ -1143,7 +1143,7 @@ static void build_home(lv_obj_t *r) {
     const char *pt = heat ? "Preparing" : paused ? "Paused" : done ? "Done" : failed ? "Failed" : "Printing";
     lv_point_t ps0;
     lv_text_get_size(&ps0, pt, F(30), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    const int pill_y = ringy + RG - 60, pill_w = ps0.x + 56, row_x = cx + pill_w + 24; /* the pill's row: whatever shares it sits beside it, never under it */
+    const int pill_w = ps0.x + 56, pill_x = ringx + RG / 2 - pill_w / 2, pill_y = ringy + RG + 6; /* the status pill sits under the ring, centered on it */
     int ty = ny + nh + 4;
     if (heat) {
         static const char *steps[4] = {"Warming the build plate", "Checking the bed", "Cleaning the nozzle", "Warming the nozzle"};
@@ -1157,27 +1157,26 @@ static void build_home(lv_obj_t *r) {
     } else if (done || failed) {
         lab(r, done ? "Finished" : "Failed", 84, done ? P.ok : P.err, cx - 2, ty - 6, cw, LV_TEXT_ALIGN_LEFT);
         if (failed && G.st.error[0]) {
-            lv_obj_t *el = labw(r, G.st.error, 24, P.dim, row_x, pill_y - 2, cx + cw - row_x);
+            lv_obj_t *el = labw(r, G.st.error, 24, P.dim, cx, ty + 92, cw);
             lv_label_set_long_mode(el, LV_LABEL_LONG_MODE_DOTS);
             lv_obj_set_height(el, 58);
             lv_obj_add_flag(el, LV_OBJ_FLAG_USER_1);
         } else if (done && sf.level == PADDY_SAFE_OK) {
-            lab(r, "Take your print off", 24, P.dim, row_x, pill_y + 14, cx + cw - row_x, LV_TEXT_ALIGN_LEFT);
+            lab(r, "Take your print off", 24, P.dim, cx + 2, ty + 92, cw, LV_TEXT_ALIGN_LEFT);
         }
     } else {
         bound(lab(r, "0 min", 84, P.text, cx - 2, ty - 6, cw, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0); /* the time left */
-        if (!two) bound(lab(r, "", 24, P.dim, cx + 2, ty + 90, cw, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4);   /* Ready at 2:40 PM */
-        else if (!fil_alarm()) bound(lab(r, "", 24, P.dim, row_x, pill_y + 14, cx + cw - row_x, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* beside the pill */
+        if (!fil_alarm()) bound(lab(r, "", 24, P.dim, cx + 2, ty + 90, cw, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4);   /* Ready at 2:40 PM, under the time */
     }
     {   /* the state in one word */
         const char *t = pt;
         lv_color_t pc = done ? P.ok : failed ? P.err : paused ? P.warn : P.acc;
         int pw = pill_w;
-        lv_obj_t *pl = box(r, cx, pill_y, pw, 56, pc, LV_RADIUS_CIRCLE);
-        lab(pl, t, 30, paused ? hx(0x241800) : hx(0xffffff), 0, 9, pw, LV_TEXT_ALIGN_CENTER);
+        lv_obj_t *pl = box(r, pill_x, pill_y, pw, 48, pc, LV_RADIUS_CIRCLE);
+        lab(pl, t, 30, paused ? hx(0x241800) : hx(0xffffff), 0, 5, pw, LV_TEXT_ALIGN_CENTER);
     }
     home_picture(r, picx, ringy - 4, picw, pich);
-    if (fil_alarm() && !done && !failed) fil_chip(r, cx + 200, ringy + RG - 60, 52, cw - 200); /* only when the filament is low or short */
+    if (fil_alarm() && !done && !failed) fil_chip(r, cx, ty + 88, 52, cw); /* only when the filament is low or short */
     /* the safety bar: can you touch it, can you open the door? Always there while the printer is not idle and cold. */
     bool about_on;
     {   /* is there anything to say about the model? then the About row takes the space under the bar */

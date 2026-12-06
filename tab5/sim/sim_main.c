@@ -1182,6 +1182,20 @@ int main(int argc, char **argv) {
             overlap_rule("moment heating");
             feed(PRINTING);
             spin(20);
+            {   /* the status pill sits under the ring, centered on it; the title is in the column right of the ring */
+                lv_obj_t *pl = find_any("Printing"), *nm = find_any("Benchy hull"), *tm = find_any("1 h 35 m");
+                EXPECT(pl && nm && tm);
+                if (pl && nm && tm) {
+                    lv_area_t a, b, c;
+                    lv_obj_update_layout(pl); lv_obj_update_layout(nm); lv_obj_update_layout(tm);
+                    lv_obj_get_coords(pl, &a); lv_obj_get_coords(nm, &b); lv_obj_get_coords(tm, &c);
+                    int pc = (a.x1 + a.x2) / 2;
+                    EXPECT(pc >= 60 + 108 - 3 && pc <= 60 + 108 + 3);      /* centered under the ring (ring x 60, size 216) */
+                    EXPECT(a.y1 >= 98 + 216);                              /* below the ring */
+                    EXPECT(b.x1 >= 60 + 216 && b.x2 <= 850 - 8 && b.y1 < c.y1); /* title right of the ring, inside its column, above the time */
+                    EXPECT(c.x1 >= 60 + 216);                              /* the time sits right of the ring too */
+                }
+            }
             shot("moment-printing");
             EXPECT(HAS("Hot inside") && HAS("Pause") && HAS("Stop") && HAS("Details"));
             EXPECT(!HAS("Nozzle") && !HAS("Speed")); /* heat and speed stay on the Details page while it prints */
