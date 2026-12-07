@@ -320,5 +320,21 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
     if(/Reconnecting/.test(g.splash()))fail('the loading screen must never say Reconnecting');
   }
 }
+
+{ /* finish times: the printer's own value unless the learned ratio is on, with 5 samples, and never in the last 20 minutes (same rules as the Tab5) */
+  const src=fs.readFileSync('web/app.js','utf8');
+  const m1=src.match(/const learnOk=[^\n]*\n/),m2=src.match(/const rem=[^\n]*\n/),m3=src.match(/const adjSecs=[^\n]*\n/);
+  if(!m1||!m2||!m3)fail('learnOk, rem and adjSecs must exist in app.js');
+  else{
+    const S={remain:57,hist:{ratio:1,samples:20}};
+    const g=new Function('S',m1[0]+m2[0]+m3[0]+';return {rem,adjSecs}')(S);
+    if(g.rem()!==57)fail('with ratio 1 (the default) the time left must be the printer value');
+    S.hist={ratio:1.2,samples:4};if(g.rem()!==57)fail('under 5 samples the printer value must stay');
+    S.hist={ratio:1.2,samples:5};if(g.rem()!==68)fail('with 5 samples and the setting on the ratio must apply');
+    S.remain=19;if(g.rem()!==19)fail('never in the last 20 minutes');
+    if(g.adjSecs(600)!==600)fail('a print under 20 minutes is never corrected');
+    if(g.adjSecs(3600)!==4320)fail('a long file estimate takes the ratio');
+  }
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

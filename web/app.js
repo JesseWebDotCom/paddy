@@ -104,7 +104,9 @@ const R=n=>Math.round(n);
 const fmt=m=>{const h=Math.floor(m/60),mm=m%60;return h?`${h} h ${mm} m`:`${mm} min`};
 const deg=v=>S.units==='F'?Math.round(v*9/5+32)+'°':v+'°';
 const tstr=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:!S.clock24});
-const rem=()=>S.hist&&S.hist.samples>=3?Math.round(S.remain*S.hist.ratio):S.remain;
+/* the printer's own estimate unless "Use my learned finish times" is on: then the server's ratio, from at least 5 long finished prints, never in the last 20 minutes (the server sends ratio 1 when it is off) */
+const learnOk=m=>S.hist&&S.hist.samples>=5&&S.hist.ratio>0&&m>=20;
+const rem=()=>learnOk(S.remain)?Math.round(S.remain*S.hist.ratio):S.remain;
 const eta=()=>rem()?'Done at '+tstr(new Date(Date.now()+rem()*60000)):'';
 const isQuiet=()=>{const q=S.quiet;if(!q.on)return false;const h=new Date().getHours();return q.from>q.to?(h>=q.from||h<q.to):(h>=q.from&&h<q.to)};
 
@@ -525,7 +527,7 @@ function loginScr(){
 function notices(){return `<div class="scr">${sub('Printer notices')}<div class="list">${S.alerts.map(a=>`<div class="li" style="height:auto;min-height:92px;padding:14px 26px;gap:18px;align-items:flex-start"><span style="color:var(--warn);margin-top:4px">${ic('warn',40)}</span><div class="grow"><div style="font-size:32px;line-height:1.3">${esc(a.text)}</div><div class="lbl">Code ${esc(a.code)}</div></div></div>`).join('')||empty('No notices.','ready')}</div></div>`}
 const money=x=>(S.cfg.currency||'$')+x.toFixed(2);
 const durStr=sec=>{const m=Math.round(sec/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' m'};
-const adjSecs=sec=>S.hist&&S.hist.samples>=3?Math.round(sec*S.hist.ratio):sec;
+const adjSecs=sec=>learnOk(sec/60)&&sec>=1200?Math.round(sec*S.hist.ratio):sec;
 function cost(plate){const c=S.cfg,out=[];if(c.pricePerKg>0&&plate.grams>0)out.push('Filament '+money(plate.grams*c.pricePerKg/1000));if(c.kwhPrice>0&&plate.seconds>0)out.push('Power '+money(adjSecs(plate.seconds)/3600*c.watts/1000*c.kwhPrice));return out.join(' · ')}
 const dot=c=>`<i class="cdot" style="background:${esc(c||'#888')}"></i>`;
 function thumb(name,plate,cls=''){return `<img class="thumb ${cls}" loading="lazy" src="/api/library/thumb?name=${encodeURIComponent(name)}&plate=${plate||1}" alt="">`}
@@ -613,6 +615,8 @@ const card=(label,ctl,note)=>`<div class="card"><div class="row" style="justify-
 const tog=(act,on)=>`<button class="tg ${on?'on':''}" data-act="${act}"></button>`;
 // "Wake when someone is near": the server keeps it and the Tab5 follows it. The camera, and every picture it sees, stay on the Tab5.
 const PRES_OPTIN=`Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent.`;
+function learnCards(){const c=S.cfg;if(!c||c.learnedFinish===undefined)return '';if(!S.hist&&!S.histAsk){S.histAsk=1;loadHist()}const n=S.hist?S.hist.samples:0;
+ return card('Use my learned finish times',tog('learned',c.learnedFinish),'Adjusts the printer\'s estimate by how long your prints really take.'+(n<5?` Needs 5 long finished prints (you have ${n}).`:''))}
 function mwCards(){const c=S.cfg;if(!c||c.mwPics===undefined)return ''; // the server keeps it; it applies to every screen, the Tab5 included
  return card('Look up pictures on MakerWorld',tog('mwpics',c.mwPics),'A print file with no picture of its own, from a MakerWorld model, gets that model\'s cover picture. Paddy asks Bambu\'s public design service once per model and keeps the picture. It sends no account and no cookie. Off: Paddy never contacts it, and draws a picture from the file instead.')}
 function presenceCards(){const c=S.cfg;if(!c||c.presenceLevel===undefined)return ''; // only once the server's own settings are in: saving posts them all back
@@ -623,7 +627,7 @@ function ambientCards(){const c=S.cfg;if(!c||c.autoBright===undefined)return '';
  return card('Tab5 auto brightness',tog('autobright',c.autoBright),`When the Tab5's Theme is Auto, its backlight follows the room too, and its theme turns dark in a dark room. ${PRES_OPTIN} With Wake when someone is near off, it takes one short look about every 45 seconds, only while Theme is Auto. This applies to the Tab5. It changes nothing on this screen.`)
   +`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Tab5 dark hours</span></div><div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From',f)}${step('to','To',t)}</div><div class="lbl" style="margin-top:8px">The Tab5 is dark in this window when its Theme is Auto and its front camera cannot be used.</div></div>`}
 function display(){const half=(label,ctl)=>`<div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span>${ctl}</div></div>`;
- return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Follows the room: dark in the Tab5 dark hours while its auto brightness is on, otherwise this device's own light or dark setting. Using ${eff()} now.`:'')}${card('Start the clock screen after',seg('idle',idleClamp(S.idleMin),[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min'],[0,'Never']]),'While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing.')}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}${presenceCards()}${ambientCards()}${mwCards()}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
+ return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Follows the room: dark in the Tab5 dark hours while its auto brightness is on, otherwise this device's own light or dark setting. Using ${eff()} now.`:'')}${card('Start the clock screen after',seg('idle',idleClamp(S.idleMin),[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min'],[0,'Never']]),'While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing.')}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}${presenceCards()}${ambientCards()}${learnCards()}${mwCards()}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
 function sounds(){const q=S.quiet,pad=h=>String(h).padStart(2,'0')+':00';
  const step=(k,l)=>`<span style="font-size:30px">${l}</span><div class="seg"><button class="btn sm" data-act="qh" data-k="${k}" data-v="-1">${ic('minus',34)}</button><b class="hrs">${pad(q[k])}</b><button class="btn sm" data-act="qh" data-k="${k}" data-v="1">${ic('plus',34)}</button></div>`;
  const quiet=`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Quiet hours</span>${tog('quiet',q.on)}</div>${q.on?`<div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From')}${step('to','To')}</div><div class="lbl" style="margin-top:8px">Only error tones play in this window.</div>`:''}</div>`;
@@ -910,6 +914,7 @@ function act(a,v,k){
   case 'tlsync':S.tlv=Object.assign({},S.tlv,{status:{state:'busy',message:'Checking the printer...'}});render();post('/api/timelapse/sync',{}).then(loadTL).catch(e=>toast(e.message));return;
   case 'presence':S.cfg.presence=!S.cfg.presence;saveCfg();break;
   case 'mwpics':S.cfg.mwPics=!S.cfg.mwPics;saveCfg();break;
+  case 'learned':S.cfg.learnedFinish=!S.cfg.learnedFinish;saveCfg().then(loadHist);break;
   case 'autobright':S.cfg.autoBright=!S.cfg.autoBright;saveCfg();break;
   case 'adh':{const key=k==='to'?'darkTo':'darkFrom',other=k==='to'?'darkFrom':'darkTo',wrap=n=>((n%24)+24)%24;let h=wrap((S.cfg[key]??(k==='to'?7:19))+ +v);if(h===(S.cfg[other]??(k==='to'?19:7)))h=wrap(h+ +v);S.cfg[key]=h;saveCfg();break}
   case 'tip':S.tipc=v==='print'?{k:'print'}:{k:'spool',i:v==='spoolx'?-1:+v.slice(5)};S.sheet='tip';break;
