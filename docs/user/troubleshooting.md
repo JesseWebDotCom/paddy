@@ -17,6 +17,7 @@ Find the sentence that sounds like what you see, then follow the steps. Each one
 - [If there is no Install button on my phone](#install)
 - [If the screen goes to sleep](#sleep)
 - [If numbers look wrong after a printer update](#firmware)
+- [If the printer did not accept a change](#not-accepted)
 
 ## If Paddy says it can't connect {#cant-connect}
 
@@ -118,6 +119,18 @@ You'll know it worked when the screen stays lit overnight. Paddy's own screen sa
 ## If numbers look wrong after a printer update {#firmware}
 
 Printers sometimes change how they report data. Open an [issue](https://github.com/JesseWebDotCom/paddy/issues) with your model, the firmware version before and after, and which number looks wrong. That is the kind of change Paddy needs a fix for.
+
+## If the printer did not accept a change {#not-accepted}
+
+You change a temperature, a fan or the speed, and the printer keeps its old setting. Paddy shows a notice with the printer's code, **0500 0500 0001 0007**. The printer's own wording is "MQTT Command verification failed". It means the printer rejected a command. There are two causes, and Paddy's notice says which one it is.
+
+**The printer is busy starting a print.** While a job is being sent and prepared, the printer holds its temperatures. Paddy shows "busy starting a print". Wait until the print has started and try again.
+
+**The printer's authorization check blocked it.** Bambu Lab firmware from 2025 refuses control commands that don't carry Bambu's own signature. Paddy's notice says "authorization check". It is not a wrong access code, and it is not something Paddy can fix. What still works: status, the camera, the light, pause, resume and stop, and your files and prints. What the printer may refuse: temperature, fan and speed commands sent as G-code.
+
+Bambu Lab's documented way around the check is **Developer Mode**. It lives in the printer's WLAN settings and it is tied to the printer's LAN Only setting, which also cuts the printer off from Bambu Cloud. That means the Bambu Handy app can't reach the printer from outside your home while it is on. Paddy never asks you to change this, and it works fine with it left alone. Whether the trade is worth it is your call. The steps and the current wording are on Bambu Lab's page, [Enable Developer Mode](https://wiki.bambulab.com/en/knowledge-sharing/enable-developer-mode).
+
+You'll know it worked when a temperature you set shows as the target a few seconds later and the notice is gone.
 
 ## Still need help?
 

@@ -292,6 +292,14 @@ func unpack(v float64) (now, target float64) {
 	return v, -1
 }
 
+// refusedText says why the printer rejected a command: it was starting a print (prepare), or it is the authorization check.
+func refusedText(phase string) string {
+	if phase == "prepare" {
+		return hms.RefusedBusyText
+	}
+	return hms.RefusedAuthText
+}
+
 // phaseNow is the phase from the printer's state, except that a print being sent shows as prepare.
 func (st *Store) phaseNow() string {
 	p := phase(st.state, st.errCode)
@@ -382,7 +390,7 @@ func (st *Store) Apply(raw []byte) bool {
 		if cmd == "project_file" || cmd == "project_slicing" {
 			st.prepUntil = time.Now().Add(45 * time.Second)
 		}
-		log.Printf("printer replied to %s %q: result=%q reason=%q (%s)", cmd, strings.TrimSpace(par), res, why, truncate(string(raw), 300))
+		log.Printf("printer replied to %s %q: result=%q reason=%q", cmd, strings.TrimSpace(par), res, why)
 	}
 	if v, ok := str("gcode_state"); ok {
 		st.state = v
@@ -414,7 +422,7 @@ func (st *Store) Apply(raw []byte) bool {
 					if h.Timestamp > 0 && time.Since(time.Unix(h.Timestamp, 0)) > 10*time.Minute {
 						continue
 					}
-					s.Alerts = append(s.Alerts, Alert{Code: hms.Spaced(c), Text: hms.RefusedText})
+					s.Alerts = append(s.Alerts, Alert{Code: hms.Spaced(c), Text: refusedText(st.phaseNow())})
 					continue
 				}
 				s.Alerts = append(s.Alerts, Alert{Code: hms.Spaced(c), Text: hms.Text(c)})
@@ -717,11 +725,4 @@ func Extrude(mm int) ([]byte, error) {
 		return nil, fmt.Errorf("extrude 1 to 100 mm")
 	}
 	return GCode(fmt.Sprintf("M83\nG1 E%d F300", mm)), nil
-}
-
-func truncate(s string, n int) string {
-	if len(s) > n {
-		return s[:n] + "..."
-	}
-	return s
 }

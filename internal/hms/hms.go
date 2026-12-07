@@ -78,9 +78,13 @@ func Text(code string) string {
 	return "The printer reported a problem (code " + Spaced(upper(code)) + "). Check the printer's screen."
 }
 
-// RefusedText replaces the printer's "MQTT Command verification failed" wording, which tells people to
-// update Studio, with what Paddy's owner can actually do.
-const RefusedText = "The printer refused a command from Paddy. If it keeps happening, check the access code in Settings, Printer."
+// The printer rejecting a command (0500 0500 0001 xxxx) has two very different causes, and Paddy says which one it is.
+// RefusedBusyText: the printer was starting a print and holds its temperatures until the job runs.
+const RefusedBusyText = "The printer is busy starting a print and ignored that change. Try again once the print has started."
+
+// RefusedAuthText: no job was starting, so this is the printer's own authorization check (Bambu firmware since 2025 refuses control commands that do
+// not carry Bambu's signature). It is not a wrong access code. The docs say what the owner can choose; Paddy never asks for a printer setting to change.
+const RefusedAuthText = "The printer's authorization check blocked a command from Paddy (a Bambu security feature, not a wrong access code). Temperature and fan changes may not work. See \"The printer did not accept\" in the Paddy troubleshooting page."
 
 // CommandRefused reports whether a 16 digit hms code is the printer rejecting a command (0500 0500 0001 xxxx).
 func CommandRefused(code string) bool {

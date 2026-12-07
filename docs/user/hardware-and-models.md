@@ -23,6 +23,7 @@ Paddy was built on a Bambu Lab P1S and an M5Stack Tab5 V2, and those are the two
 | A P1S | [Connect your printer](connect-printer.md), then [Set up the server](server.md). This is the model we run. |
 | Another Bambu Lab printer | [Printers](printers.md) first. It lists what Paddy expects from your model. |
 | A different brand | Not supported. |
+| Bambu firmware that blocks temperature or fan changes | Some firmware from 2025 on refuses those commands unless the printer allows third-party control. Everything else works. See [If the printer did not accept a change](troubleshooting.md#not-accepted). |
 | An M5Stack Tab5 | [Tab5 guide](tab5-guide.md). V2 is the board we run. V1 is Untested. |
 | An iPad, Android tablet or old phone as a wall screen | [Web app](web-app.md) and [Screens](screens.md). Those devices are Untested. |
 

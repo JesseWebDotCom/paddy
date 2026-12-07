@@ -2,6 +2,7 @@ package bambu
 
 import (
 	"encoding/json"
+	"github.com/JesseWebDotCom/paddy/internal/hms"
 	"strings"
 	"testing"
 	"time"
@@ -257,5 +258,30 @@ func TestSlicingReplyShowsPrepare(t *testing.T) {
 	st.Apply([]byte(`{"print":{"command":"push_status","gcode_state":"RUNNING"}}`))
 	if st.Snapshot().Phase != "printing" {
 		t.Fatalf("phase %q, want printing", st.Snapshot().Phase)
+	}
+}
+
+// The same "command verification failed" report means two different things, and the text says which: busy starting a print, or the
+// printer's authorization check. Only the second one points at the docs about what the owner can choose.
+func TestRefusalTextSaysWhy(t *testing.T) {
+	hmsReport := `{"print":{"command":"push_status","gcode_state":"FINISH","hms":[{"attr":83887360,"code":65543}]}}`
+	st := NewStore("P1S")
+	st.SetOnline(true)
+	st.Apply([]byte(hmsReport))
+	al := st.Snapshot().Alerts
+	if len(al) != 1 || al[0].Code != "0500 0500 0001 0007" || al[0].Text != hms.RefusedAuthText {
+		t.Fatalf("idle refusal: %+v", al)
+	}
+	if !strings.Contains(al[0].Text, "authorization") || !strings.Contains(al[0].Text, "troubleshooting") {
+		t.Fatalf("auth text should name the authorization check and the docs: %q", al[0].Text)
+	}
+	st.Apply([]byte(`{"print":{"command":"project_slicing","percent":10,"result":"success","reason":"success"}}`))
+	st.Apply([]byte(hmsReport))
+	al = st.Snapshot().Alerts
+	if len(al) != 1 || al[0].Text != hms.RefusedBusyText {
+		t.Fatalf("refusal while a print is starting: %+v", al)
+	}
+	if strings.Contains(strings.ToLower(al[0].Text), "authorization") || strings.Contains(strings.ToLower(al[0].Text), "developer") {
+		t.Fatalf("the busy text must not suggest the authorization fix: %q", al[0].Text)
 	}
 }
