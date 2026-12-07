@@ -563,12 +563,15 @@ typedef enum { PADDY_HEAT_NONE, PADDY_HEAT_WARMING, PADDY_HEAT_READY, PADDY_HEAT
 #define PADDY_HEAT_HOT_C 45  /* above this and not heating: hot */
 #define PADDY_HEAT_COOL_C 40 /* back under this after hot: cool ("Bed cool" for PADDY_HEAT_READY_MS) */
 #define PADDY_HEAT_READY_MS 5000 /* how long "ready" stays on screen */
-#define PADDY_HEAT_AT 2          /* within this many degrees of the target counts as there */
+#define PADDY_HEAT_REPORTS 2     /* the reading must hold at or above the target for this many reports in a row (the printer overshoots and dips by a degree) */
 #define PADDY_HEAT_START 3       /* below the target by more than this starts a new "heating" (keeps a wobbling heater from repeating the tone) */
 typedef struct {
     paddy_heat_state_t st[PADDY_HEAT_N];
     int64_t until[PADDY_HEAT_N];
     int shown_target[PADDY_HEAT_N];
+    int hold[PADDY_HEAT_N];          /* consecutive reports at or above the target */
+    int seen_target[PADDY_HEAT_N];   /* the target as last seen: a change re-arms the tone */
+    int toned_target[PADDY_HEAT_N];  /* the target the tone already played for */
 } paddy_heat_t;
 void paddy_heat_init(paddy_heat_t *h);
 /* One state event. Only an idle printer shows this (a print has its own screens). Returns true once when a heater that was

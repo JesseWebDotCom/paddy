@@ -2039,31 +2039,44 @@ void paddy_heat_init(paddy_heat_t *h) { memset(h, 0, sizeof *h); }
 
 bool paddy_heat_feed(paddy_heat_t *h, paddy_mode_t mode, double bed_now, double bed_target, double nozzle_now, double nozzle_target, int64_t now_ms) {
     double cur[PADDY_HEAT_N] = {bed_now, nozzle_now}, tgt[PADDY_HEAT_N] = {bed_target, nozzle_target};
-    bool reached = false;
+    bool newly = false;
     for (int i = 0; i < PADDY_HEAT_N; i++) {
         if (mode != PADDY_MODE_IDLE) { /* a print has its own screens */
             h->st[i] = PADDY_HEAT_NONE;
+            h->hold[i] = 0;
             continue;
         }
         if (h->st[i] == PADDY_HEAT_COOLED) {
             if (now_ms >= h->until[i]) h->st[i] = PADDY_HEAT_NONE;
             else continue;
         }
+        if (rnd(tgt[i]) != h->seen_target[i]) { /* a new target re-arms everything: the line, the message and the tone */
+            h->seen_target[i] = rnd(tgt[i]);
+            h->hold[i] = 0;
+            h->toned_target[i] = 0;
+            if (h->st[i] == PADDY_HEAT_WARMING || h->st[i] == PADDY_HEAT_READY) h->st[i] = PADDY_HEAT_NONE;
+        }
         if (tgt[i] <= 0) { /* switched off: warming stops, a hot heater keeps its hot chip until it is cool */
             if (h->st[i] == PADDY_HEAT_WARMING || h->st[i] == PADDY_HEAT_READY) h->st[i] = PADDY_HEAT_NONE;
             goto hotcool;
         }
-        bool there = cur[i] >= tgt[i] - PADDY_HEAT_AT;
+        /* there is when the number on screen, rounded, has reached the target: 98 of 100 is still heating */
+        if (rnd(cur[i]) >= rnd(tgt[i])) h->hold[i]++; else h->hold[i] = 0;
         if (h->st[i] == PADDY_HEAT_READY) {
             if (now_ms >= h->until[i]) h->st[i] = PADDY_HEAT_NONE;
             else continue;
         }
         if (h->st[i] == PADDY_HEAT_WARMING) {
-            if (there) {
-                h->st[i] = PADDY_HEAT_READY;
-                h->until[i] = now_ms + PADDY_HEAT_READY_MS;
-                h->shown_target[i] = rnd(tgt[i]);
-                reached = true;
+            if (h->hold[i] >= PADDY_HEAT_REPORTS) {
+                if (h->toned_target[i] == rnd(tgt[i])) { /* it dipped and came back: the same target does not announce itself twice */
+                    h->st[i] = PADDY_HEAT_NONE;
+                } else {
+                    h->st[i] = PADDY_HEAT_READY;
+                    h->until[i] = now_ms + PADDY_HEAT_READY_MS;
+                    h->shown_target[i] = rnd(tgt[i]);
+                    h->toned_target[i] = rnd(tgt[i]);
+                    newly = true;
+                }
             }
             continue;
         }
@@ -2075,7 +2088,9 @@ bool paddy_heat_feed(paddy_heat_t *h, paddy_mode_t mode, double bed_now, double 
             h->until[i] = now_ms + PADDY_HEAT_READY_MS;
         }
     }
-    return reached;
+    /* the tone plays once, when the last heater that was heating has got there */
+    bool still = h->st[PADDY_HEAT_BED] == PADDY_HEAT_WARMING || h->st[PADDY_HEAT_NOZZLE] == PADDY_HEAT_WARMING;
+    return newly && !still;
 }
 
 paddy_heat_state_t paddy_heat_state(const paddy_heat_t *h, int which) { return h->st[which]; }

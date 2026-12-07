@@ -1644,13 +1644,17 @@ static void test_heat(void) {
     CHECK(paddy_heat_pct(50, 60) == 83);
     CHECK(paddy_heat_pct(70, 60) == 100);
     CHECK(paddy_heat_pct(5, 0) == 0);
-    /* 57 is not there yet (within 2 means 58), 58 is: ready once, with the tone */
-    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 57, 60, 25, 0, 2000));
-    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 58, 60, 25, 0, 3000));
+    /* 58 and 59 are still heating; the first 60 is not enough (the printer overshoots and dips); the second 60 in a row is ready, with the tone */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 58, 60, 25, 0, 2000));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 59, 60, 25, 0, 2200));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 2600));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
+    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 3000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_READY);
-    paddy_heat_text(&h, PADDY_HEAT_BED, 58, 60, PADDY_UNITS_C, t, sizeof t);
+    paddy_heat_text(&h, PADDY_HEAT_BED, 61, 60, PADDY_UNITS_C, t, sizeof t);
     CHECK(!strcmp(t, "Bed ready, 60\xC2\xB0"));
-    paddy_heat_text(&h, PADDY_HEAT_BED, 58, 60, PADDY_UNITS_F, t, sizeof t);
+    paddy_heat_text(&h, PADDY_HEAT_BED, 59, 60, PADDY_UNITS_F, t, sizeof t);
     CHECK(!strcmp(t, "Bed ready, 140\xC2\xB0"));
     /* no second tone while it stays; ready lasts 5 s, then nothing */
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 6000));
@@ -1660,15 +1664,43 @@ static void test_heat(void) {
     /* a heater that wobbles one degree under the target does not start again or repeat the tone */
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 58, 60, 25, 0, 9000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT);
+    /* a dip of more than 3 under the same target shows heating again, and the way back is quiet */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 55, 60, 25, 0, 10000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 11000));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 12000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) != PADDY_HEAT_READY); /* no second announcement for the same target */
+    /* a changed target re-arms it */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 90, 25, 0, 13000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 90, 90, 25, 0, 14000));
+    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 91, 90, 25, 0, 15000));
+    /* Jesse's sequence: 96, 98, 99, 100, 100, 101 with the target 100: the message and the tone come at the second 100, not at 98 or 99 */
+    paddy_heat_init(&h);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 96, 100, 25, 0, 0));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 98, 100, 25, 0, 1000));
+    paddy_heat_text(&h, PADDY_HEAT_BED, 98, 100, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Heating the bed 98\xC2\xB0 of 100\xC2\xB0"));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 99, 100, 25, 0, 2000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 100, 100, 25, 0, 3000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
+    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 100, 100, 25, 0, 4000));
+    paddy_heat_text(&h, PADDY_HEAT_BED, 101, 100, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Bed ready, 100\xC2\xB0")); /* the target, not the live jitter */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 101, 100, 25, 0, 5000));
     /* both at once: two lines, one tone when the first arrives, one more for the second */
     paddy_heat_init(&h);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 40, 60, 150, 220, 0));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING && paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_WARMING);
     paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 150, 220, PADDY_UNITS_C, t, sizeof t);
     CHECK(!strcmp(t, "Heating the nozzle 150\xC2\xB0 of 220\xC2\xB0"));
-    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 190, 220, 1000));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 190, 220, 1000));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 190, 220, 1200));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_READY); /* the bed is there, but the tone waits for the last heater */
     CHECK(paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_WARMING);
-    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 219, 220, 2000));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 220, 220, 2000));
+    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 220, 220, 2200)); /* the second report at 220: the one tone, for both */
     paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 219, 220, PADDY_UNITS_C, t, sizeof t);
     CHECK(!strcmp(t, "Nozzle ready, 220\xC2\xB0"));
     /* already hot when seen: no "ready", no tone */

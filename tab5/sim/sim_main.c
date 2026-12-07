@@ -1399,14 +1399,16 @@ int main(int argc, char **argv) {
         shot("b-home-idle-heating-both");
         EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0);
         feed(edit(idle, HOT, "\"nozzle\":{\"now\":160,\"target\":220},\"bed\":{\"now\":59,\"target\":60}"));
-        shot("b-home-idle-bed-ready");
-        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 1);
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 && HAS("Heating the bed 59")); /* 59 of 60 is still heating */
         feed(edit(idle, HOT, "\"nozzle\":{\"now\":165,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
-        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 1);
-        for (int i = 0; i < 6; i++) { lv_tick_inc(1000); lv_timer_handler(); }
-        feed(edit(idle, HOT, "\"nozzle\":{\"now\":219,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":170,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
+        shot("b-home-idle-bed-ready");
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 && HAS("Bed ready")); /* the bed is there; the tone waits for the nozzle, the last one heating */
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":220,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0);
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":221,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
         shot("b-home-idle-nozzle-ready");
-        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 2);
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 1); /* one tone for both, at the second report on target */
         for (int i = 0; i < 7; i++) { lv_tick_inc(1000); lv_timer_handler(); }
         feed(edit(idle, HOT, "\"nozzle\":{\"now\":220,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
         shot("b-home-idle-hot-both");
@@ -1414,7 +1416,7 @@ int main(int argc, char **argv) {
         shot("b-home-idle-hot-bed");
         feed(edit(idle, HOT, "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":38,\"target\":0}"));
         shot("b-home-idle-bed-cool");
-        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 2);
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 1);
     }
     {   /* tap the Nozzle or Bed on the front page: the temperature sheet, steps of 5, presets, Set */
         const char *HOT = "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}";
