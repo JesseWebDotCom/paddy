@@ -185,3 +185,44 @@ func redder(c color.Color) bool {
 	r, g, b, _ := c.RGBA()
 	return r > g+0x3000 && r > b+0x3000
 }
+
+// The picture of the print that is running is the picture of the plate on the bed: the plate the printer reports wins over the plate a screen
+// asked for, and MakerWorld's cover is never used for it (only for browse tiles).
+func TestActivePrintPictureIsTheCurrentPlate(t *testing.T) {
+	var hits int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	old := mwcover.APIBase
+	mwcover.APIBase = srv.URL + "/design/"
+	defer func() { mwcover.APIBase = old }()
+	e := newEnv(t)
+	e.s.SetPictureCache(t.TempDir())
+	mw := `<metadata name="DesignModelId">US1</metadata><metadata name="Description">&lt;a href="https://makerworld.com/en/models/777-cube"&gt;x&lt;/a&gt;</metadata>`
+	two := `<config><plate><metadata key="index" value="1"/><filament id="1" type="PLA" color="#dc1e1e" used_g="5" used_m="1"/></plate><plate><metadata key="index" value="2"/><filament id="1" type="PLA" color="#1e1edc" used_g="7" used_m="1"/></plate></config>`
+	f := threeMF(map[string][]byte{"Metadata/slice_info.config": []byte(two), "Metadata/plate_1.png": blankPNG(), "Metadata/plate_2.png": benchyLikePicture(), "3D/3dmodel.model": cubeModel(mw)})
+	if code, out := e.upload(t, "TwoPlates.gcode.3mf", f); code != 200 {
+		t.Fatalf("upload: %d %s", code, out)
+	}
+	e.s.Store.SetOnline(true)
+	e.s.Store.Apply([]byte(`{"print":{"gcode_state":"RUNNING","subtask_name":"TwoPlates","gcode_file":"/data/Metadata/plate_2.gcode"}}`))
+	if sn := e.s.Store.Snapshot(); sn.Plate != 2 || sn.Phase != "printing" {
+		t.Fatalf("setup: plate %d phase %q", sn.Plate, sn.Phase)
+	}
+	// a screen asks for plate 1 (the default): the running print answers with plate 2's picture, from the file, with no MakerWorld request
+	w := get(e, "/api/library/thumb?name=TwoPlates.gcode.3mf&plate=1&fmt=jpg&w=256")
+	if w.Code != 200 || w.Header().Get("X-Paddy-Picture") != "file" {
+		t.Fatalf("running print: code %d rung %q, want file", w.Code, w.Header().Get("X-Paddy-Picture"))
+	}
+	if atomic.LoadInt32(&hits) != 0 {
+		t.Fatalf("MakerWorld was asked %d times for the print that is running", hits)
+	}
+	// plate 2 of a different, idle file still follows the old ladder (the cover is allowed for browse tiles)
+	e.s.Store.Apply([]byte(`{"print":{"gcode_state":"FINISH"}}`))
+	w = get(e, "/api/library/thumb?name=TwoPlates.gcode.3mf&plate=1&fmt=jpg&w=256")
+	if w.Header().Get("X-Paddy-Picture") == "file" {
+		t.Fatalf("an idle printer must not force plate 2: rung %q", w.Header().Get("X-Paddy-Picture"))
+	}
+}

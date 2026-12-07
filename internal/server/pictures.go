@@ -111,8 +111,25 @@ func (s *Server) openPictureFile(name string) *pictureFile {
 	return &pictureFile{ra: bytes.NewReader(data), size: int64(len(data)), stamp: fmt.Sprintf("printer|%s|%d", printjob.SubtaskName(sn.Job), len(data)), info: info, close: func() {}}
 }
 
+// activePlate: when the picture asked for is the print that is running (or being prepared or paused), it is the picture of the plate the printer
+// reports (gcode_file Metadata/plate_N.gcode), whatever plate the screen asked for, and the MakerWorld cover is never used for it: that cover
+// is the model's marketing picture, not the plate on the bed. Everything else (library and Find tiles) is unchanged.
+func (s *Server) activePlate(name string, asked int) (plate int, active bool) {
+	sn := s.Store.Snapshot()
+	if name == "" || sn.Job == "" || (sn.Phase != "printing" && sn.Phase != "prepare" && sn.Phase != "paused") {
+		return asked, false
+	}
+	if !strings.EqualFold(printjob.SubtaskName(name), printjob.SubtaskName(sn.Job)) {
+		return asked, false
+	}
+	if sn.Plate > 0 {
+		return sn.Plate, true
+	}
+	return asked, true
+}
+
 // ladder returns the picture for a file name and plate: the bytes (PNG or JPEG) and which rung gave it.
-func (s *Server) ladder(ctx context.Context, name string, plate int, embedded []byte) ([]byte, string) {
+func (s *Server) ladder(ctx context.Context, name string, plate int, embedded []byte, active bool) ([]byte, string) {
 	if len(embedded) > 0 && !blankPicture(embedded) {
 		return embedded, picFile
 	}
@@ -124,7 +141,7 @@ func (s *Server) ladder(ctx context.Context, name string, plate int, embedded []
 		return nil, ""
 	}
 	defer pf.close()
-	if s.jobs.Settings != nil && s.jobs.Settings.Get().MWPics && s.picDir != "" && pf.info != nil && pf.info.Model.MakerWorld != "" {
+	if !active && s.jobs.Settings != nil && s.jobs.Settings.Get().MWPics && s.picDir != "" && pf.info != nil && pf.info.Model.MakerWorld != "" {
 		if m := designIDRe.FindStringSubmatch(pf.info.Model.MakerWorld); m != nil {
 			cctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 			f := &mwcover.Fetcher{Dir: filepath.Join(s.picDir, "mwcover")}

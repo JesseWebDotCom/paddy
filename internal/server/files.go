@@ -184,6 +184,7 @@ func (s *Server) libThumb(w http.ResponseWriter, r *http.Request) {
 		plate = 1
 	}
 	name := r.URL.Query().Get("name")
+	plate, active := s.activePlate(name, plate)
 	var b []byte // the slicer's own picture inside the file, when it has one
 	if s.jobs.Library != nil {
 		var err error
@@ -204,7 +205,7 @@ func (s *Server) libThumb(w http.ResponseWriter, r *http.Request) {
 			b = pb
 		}
 	}
-	b, rung := s.ladder(r.Context(), name, plate, b) // the file's picture, else MakerWorld's cover, else one drawn from the file
+	b, rung := s.ladder(r.Context(), name, plate, b, active) // the file's picture, else (not for the print that is running) MakerWorld's cover, else one drawn from the file
 	if b == nil {
 		http.NotFound(w, r)
 		return
