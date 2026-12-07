@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Paddy home screen mockups (v26)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<!-- WORKING REFERENCE for the Tab5 and web home screen, v26 (supersedes home-v21.html).
+     Each frame is drawn on a 680 x 382 canvas and scaled to the real 1280 x 720 panel (x1.88): build to these proportions.
+     Rules (from Jesse): status, percentage and time left are the most prominent things; screen tinted by state; whole screen
+     orange (warning) or red (error) with a pulse; icon colors: red danger/stop, amber caution/tip, blue do this/info, green good;
+     title max 24 characters and subtitle max 34, one line, never wrapped or ellipsed; confidence percentages never shown;
+     subtitles under the percentage are centered; no Find something button; swipeable pages with dots in the header;
+     tap versus swipe rules in help/gesture-table.json; the screensaver moves its whole block (clock, status, bar, line). -->
+<style>
+body{margin:0;background:#888;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.leg{max-width:1300px;margin:12px auto;display:flex;gap:16px;flex-wrap:wrap;color:#fff;font:14px sans-serif}
+.leg b{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.grid{max-width:1300px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(640px,1fr));gap:18px;padding:0 10px 30px}
+.cap{font:600 14px sans-serif;color:#fff;margin:0 0 5px}
+.vp{width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:8px;position:relative}
+.s{width:680px;height:382.5px;transform-origin:0 0;position:absolute;left:0;top:0;color:#10131a}
+.bg{position:absolute;inset:0}
+.hd{position:absolute;left:14px;right:14px;top:8px;height:26px;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.ib{width:26px;height:26px;border-radius:8px;background:rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;font-size:16px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.pg{display:flex;gap:6px}.pg i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.25)}.pg i.on{width:20px;border-radius:4px;background:currentColor}
+.left{position:absolute;left:14px;top:42px;width:380px;line-height:1}
+.st{height:46px;display:flex;align-items:center;gap:10px;font-size:42px;font-weight:800;letter-spacing:.5px;white-space:nowrap}
+.st svg{width:44px;height:44px}
+.big{font-size:56px;font-weight:700;margin-top:6px;white-space:nowrap}
+.sub{font-size:22px;font-weight:600;margin-top:6px;white-space:nowrap}
+.pcw{position:absolute;right:14px;top:40px;width:250px;text-align:center;font-weight:800;line-height:1;white-space:nowrap}
+.pcw small{font-size:44px;font-weight:700;margin-left:2px}
+.pcw em{display:block;font-style:normal;font-size:16px;font-weight:600;line-height:1.1;margin-top:4px}
+.bar{position:absolute;left:14px;right:14px;top:206px;height:14px;border-radius:7px;background:rgba(0,0,0,.12)}
+.bar i{display:block;height:100%;border-radius:7px;position:relative;overflow:hidden}
+.bar i::after{content:"";position:absolute;top:0;bottom:0;width:50px;left:-50px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);animation:sh 1.6s linear infinite}
+@keyframes sh{to{left:100%}}
+.row{position:absolute;left:14px;right:14px;height:46px;display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.72);border-radius:12px;padding:0 12px}
+.row i.ic{font-size:30px;flex:none;width:34px;text-align:center}
+.row b{display:block;font-size:22px;font-weight:700;line-height:1.1;white-space:nowrap}
+.row span{display:block;font-size:14px;color:#3a4150;line-height:1.1;white-space:nowrap}
+.btn{position:absolute;top:326px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;background:rgba(0,0,0,.1)}
+.btn.p{background:#0a6cff;color:#fff}.btn.a{background:#fff;color:#a85a00}.btn.r{background:#fff;color:#c0261b}
+@keyframes nz{0%,100%{transform:translateX(-7px)}50%{transform:translateX(7px)}}.nz{animation:nz 1.4s ease-in-out infinite}
+@keyframes hp{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}.hp{animation:hp 1.2s ease-in-out infinite;display:inline-block}
+@keyframes pw{50%{filter:brightness(1.15)}}.warnc{animation:pw 1.6s ease-in-out infinite}.errc{animation:pw .9s ease-in-out infinite}
+.pic{position:absolute;background:#2a2d33;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#cfd3da;font-size:13px;text-align:center}
+.card{position:absolute;background:rgba(255,255,255,.72);border-radius:12px;padding:4px 14px}
+.dr{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(0,0,0,.08);font-size:17px}.dr:last-child{border:none}
+.chip{position:absolute;left:300px;right:14px;border-radius:12px;padding:0 14px;height:42px;display:flex;justify-content:space-between;align-items:center;font-size:22px;font-weight:700}
+.chip small{font-size:12px;font-weight:700}
+.blk{position:absolute;color:#e8eaf0;line-height:1;width:420px}
+.blk .clk{font-size:24px;font-weight:300;color:#aeb3c0}.blk .st2{font-size:40px;font-weight:800;color:#5aa0ff;margin-top:6px}
+.blk .t2{font-size:52px;font-weight:700;margin-top:4px}.blk .r2{font-size:18px;color:#aeb3c0;margin-top:5px}
+.blk .p2{position:absolute;right:0;top:34px;font-size:90px;font-weight:800;color:#5aa0ff}
+.blk .b2{height:10px;background:#252932;border-radius:5px;margin-top:12px}.blk .b2 i{display:block;width:25%;height:100%;background:#5aa0ff;border-radius:5px}
+.blk .n2{font-size:15px;color:#ff9a90;margin-top:10px;display:flex;gap:6px;align-items:center}
+@media (prefers-reduced-motion:reduce){.nz,.hp,.warnc,.errc,.bar i::after{animation:none}}
+</style></head><body>
+<div class="leg"><span><b style="background:#c0261b"></b>Red: danger or stop</span><span><b style="background:#b35c00"></b>Amber: caution or tip</span><span><b style="background:#0a54d4"></b>Blue: do this, or information</span><span><b style="background:#14692f"></b>Green: good, go ahead</span></div>
+<div class="grid" id="g"></div>
+<script>
+var RED='#c0261b',AMB='#b35c00',BLU='#0a54d4',GRN='#14692f';
+var ICON='<svg viewBox="0 0 44 44"><rect x="3" y="4" width="38" height="36" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><line x1="8" y1="14" x2="36" y2="14" stroke="currentColor" stroke-width="3"/><g class="nz"><rect x="18" y="14" width="8" height="8" rx="2" fill="currentColor"/><polygon points="19,22 25,22 22,28" fill="currentColor"/></g><line x1="9" y1="34" x2="35" y2="34" stroke="currentColor" stroke-width="3"/></svg>';
+var AIok='<span class="ib" style="background:#dff3e4;color:#16692f;width:30px;border-radius:99px"><i class="ti ti-eye"></i></span>';
+var AIw='<span class="ib" style="background:#fff;color:#c26500;width:30px;border-radius:99px"><i class="ti ti-eye-exclamation"></i></span>';
+var AIe='<span class="ib" style="background:#fff;color:#c0261b;width:30px;border-radius:99px"><i class="ti ti-alert-triangle"></i></span>';
+function hdr(c,ai,pg){var d='';for(var k=0;k<4;k++){d+='<i'+(k===pg?' class="on"':'')+'></i>';}
+return '<div class="hd"><div style="display:flex;align-items:center;gap:8px;color:#333"><i class="ti ti-wifi" style="font-size:20px;color:#1a9a3c"></i>Bambu P1S</div><div class="pg" style="color:'+c+'">'+d+'</div><div style="display:flex;gap:7px;align-items:center">'+ai+'<span style="display:flex;gap:6px;background:rgba(0,0,0,.08);border-radius:99px;padding:5px 9px"><i class="dot" style="background:#e22;opacity:.3"></i><i class="dot" style="background:#fff;border:1px solid #ccc;opacity:.4"></i><i class="dot" style="background:#24d;opacity:.3"></i><i class="dot" style="background:#111;box-shadow:0 0 0 2px #fff,0 0 0 3px #0a6cff"></i></span><span class="ib" style="background:#ffd84d"><i class="ti ti-bulb"></i></span><span class="ib"><i class="ti ti-settings"></i></span></div></div>';}
+function row(top,a,cl){return '<div class="row" style="top:'+top+'px"><i class="ic ti '+a[0]+' '+(cl||'')+'" style="color:'+a[1]+'"></i><div><b>'+a[2]+'</b><span>'+a[3]+'</span></div></div>';}
+function btns(t){
+if(t==='p')return '<div class="btn" style="left:14px;width:150px">Skip part</div><div class="btn p" style="left:172px;width:150px"><i class="ti ti-player-pause" style="margin-right:6px"></i>Pause</div><div class="btn" style="left:330px;width:170px">Hold to stop</div><div class="btn" style="left:508px;width:158px">Details</div>';
+if(t==='w')return '<div class="btn" style="left:14px;width:322px">Cancel</div><div class="btn" style="left:344px;width:322px">Details</div>';
+if(t==='a')return '<div class="btn" style="left:14px;width:150px">Skip part</div><div class="btn a" style="left:172px;width:150px"><i class="ti ti-player-pause" style="margin-right:6px"></i>Pause</div><div class="btn" style="left:330px;width:170px">Hold to stop</div><div class="btn" style="left:508px;width:158px">Details</div>';
+if(t==='e')return '<div class="btn" style="left:14px;width:150px">Skip part</div><div class="btn" style="left:172px;width:150px">Pause</div><div class="btn r" style="left:330px;width:170px"><i class="ti ti-square" style="margin-right:6px"></i>Hold to stop</div><div class="btn" style="left:508px;width:158px">Details</div>';
+if(t==='i')return '<div class="btn p" style="left:14px;width:322px;font-size:20px"><i class="ti ti-books" style="margin-right:8px"></i>Library</div><div class="btn" style="left:344px;width:156px">Filaments</div><div class="btn" style="left:508px;width:158px">Controls</div>';
+return '<div class="btn p" style="left:14px;width:322px">Print again</div><div class="btn" style="left:344px;width:322px"><i class="ti ti-books" style="margin-right:8px"></i>Library</div>';}
+function pcn(n,c,lab){var f=n.length===1?128:(n.length===2?116:100);return '<div class="pcw" style="color:'+c+'"><span style="font-size:'+f+'px">'+n+'</span><small>%</small>'+(lab?'<em>'+lab+'</em>':'')+'</div>';}
+function pcd(n,c,lab){return '<div class="pcw" style="color:'+c+'"><span style="font-size:116px">'+n+'</span><em>'+lab+'</em></div>';}
+function bar(w,c,bg){return '<div class="bar"'+(bg?' style="background:'+bg+'"':'')+'><i style="width:'+w+'%;background:'+c+'"></i></div>';}
+function main(o){return '<div class="bg '+(o.bgc||'')+'" style="background:'+o.bg+'"></div>'+hdr(o.hc,o.ai,0)+'<div class="left" style="color:'+(o.tc||'#10131a')+'"><div class="st" style="color:'+o.sc+'">'+o.si+o.st+'</div><div class="big" style="'+(o.bigs||'')+'">'+o.big+'</div><div class="sub" style="color:'+o.subc+'">'+o.sub+'</div></div>'+o.pc+bar(o.bw,o.bc,o.bbg)+o.r1+o.r2+btns(o.bt);}
+var HOT=['ti-hand-stop',RED,'Do not touch inside','Nozzle and bed can burn you'];
+var HOT62=['ti-hand-stop',RED,'Do not touch inside','Bed is 62°'];
+function blk(x,y){return '<div class="blk" style="left:'+x+'px;top:'+y+'px"><div class="clk">9:41 PM</div><div class="st2">PRINTING</div><div class="t2">1 h 24 m</div><div class="r2">Ready by 11:06 PM</div><div class="p2">25%</div><div class="b2"><i></i></div><div class="n2"><i class="ti ti-hand-stop"></i>Do not touch inside</div></div>';}
+var S=[];
+S.push(['1. Printing (blue)',main({bg:'#dbe8ff',hc:'#0a6cff',ai:AIok,sc:'#0a54d4',si:ICON,st:'PRINTING',big:'1 h 24 m',sub:'Ready by 11:06 PM',subc:'#33405a',pc:pcn('25','#0a54d4'),bw:25,bc:'#0a54d4',r1:row(226,['ti-door',AMB,'Keep door open a little','PLA likes cool air']),r2:row(276,HOT,'hp'),bt:'p'})]);
+S.push(['2. Warming up (amber)',main({bg:'#ffe9c7',hc:'#b35c00',ai:AIok,sc:'#a85a00',si:'<i class="ti ti-flame" style="font-size:40px"></i>',st:'WARMING UP',big:'1 h 53 m',sub:'Ready by 10:55 PM',subc:'#6a4a1a',pc:pcd('64°','#a85a00','bed, target 75°'),bw:85,bc:'#d97706',r1:row(226,['ti-clock',BLU,'Printing starts soon','Bed 64° of 75°']),r2:row(276,HOT,'hp'),bt:'w'})]);
+S.push(['3. Ready, plate still hot (grey)',main({bg:'#e9ecf2',hc:'#44506a',ai:AIok,sc:'#44506a',si:'<i class="ti ti-circle-dot" style="font-size:40px"></i>',st:'READY',big:'Finished 6 min ago',bigs:'font-size:38px;margin-top:12px',sub:'Plate cooling',subc:'#44506a',pc:pcd('62°','#c0261b','plate'),bw:0,bc:'#44506a',r1:row(226,HOT62,'hp'),r2:row(276,['ti-eraser',BLU,'Clear the plate','Finished 6 min ago']),bt:'i'})]);
+S.push(['4. Done, plate hot: warning leads, no removal prompt (green)',main({bg:'#d9f3df',hc:'#16692f',ai:AIok,sc:'#14692f',si:'<i class="ti ti-circle-check" style="font-size:42px"></i>',st:'DONE',big:'6 min ago',sub:'Print took 2 h 31 m',subc:'#2c5a3a',pc:pcn('100','#14692f'),bw:100,bc:'#14692f',r1:row(226,HOT62,'hp'),r2:row(276,['ti-clock',BLU,'Wait for the plate to cool','About 12 min left']),bt:'d'})]);
+S.push(['5. Done, plate cool: removal prompt, no warning',main({bg:'#d9f3df',hc:'#16692f',ai:AIok,sc:'#14692f',si:'<i class="ti ti-circle-check" style="font-size:42px"></i>',st:'DONE',big:'22 min ago',sub:'Print took 2 h 31 m',subc:'#2c5a3a',pc:pcn('100','#14692f'),bw:100,bc:'#14692f',r1:row(226,['ti-hand-grab',GRN,'Remove the part','Plate is 31°']),r2:row(276,['ti-eraser',BLU,'Clear the plate','Before the next print']),bt:'d'})]);
+S.push(['6. Warning (whole screen orange, pulsing)',main({bg:'#e8890c',bgc:'warnc',hc:'#fff',ai:AIw,tc:'#fff',sc:'#fff',si:'<i class="ti ti-alert-triangle hp" style="font-size:42px"></i>',st:'CHECK PRINT',big:'Possible spaghetti',bigs:'font-size:40px;margin-top:10px',sub:'Tangled filament, 2 min ago',subc:'#fff',pc:pcn('25','#fff'),bw:25,bc:'#fff',bbg:'rgba(255,255,255,.35)',r1:row(226,['ti-player-pause',AMB,'Pause and check','Possible spaghetti']),r2:row(276,HOT,'hp'),bt:'a'})]);
+S.push(['7. Error (whole screen red, fast pulse)',main({bg:'#d3322a',bgc:'errc',hc:'#fff',ai:AIe,tc:'#fff',sc:'#fff',si:'<i class="ti ti-alert-octagon hp" style="font-size:42px"></i>',st:'PRINT FAILING',big:'Spaghetti detected',bigs:'font-size:40px;margin-top:10px',sub:'Seen twice, 1 min ago',subc:'#fff',pc:pcn('25','#fff'),bw:25,bc:'#fff',bbg:'rgba(255,255,255,.35)',r1:row(226,['ti-square',RED,'Stop the print','Spaghetti seen twice']),r2:row(276,HOT,'hp'),bt:'e'})]);
+S.push(['8. Page 2: the printer','<div class="bg" style="background:#dbe8ff"></div>'+hdr('#0a6cff',AIok,1)+'<div class="pic" style="left:14px;top:44px;width:270px;height:270px;background:#1d1f24"><svg viewBox="0 0 100 100" style="width:92%;height:92%"><defs><radialGradient id="gp" cx="50%" cy="22%" r="85%"><stop offset="0" stop-color="#f1f4fa"/><stop offset=".55" stop-color="#939cac"/><stop offset="1" stop-color="#3b414c"/></radialGradient></defs><rect x="9" y="4" width="82" height="92" rx="7" fill="#33363d" stroke="#5a5e68" stroke-width="2"/><rect x="15" y="20" width="70" height="70" rx="4" fill="url(#gp)"/><rect x="15" y="9" width="70" height="8" rx="2" fill="#242730"/><rect x="22" y="78" width="56" height="6" fill="#ff5a4d"/><rect x="44" y="38" width="13" height="11" rx="2" fill="#ff5a4d"/></svg></div><div class="chip" style="top:44px;background:#4a1f1d;color:#ff9a90"><span>Nozzle 220°</span><small>HOT</small></div><div class="chip" style="top:94px;background:#4a1f1d;color:#ff9a90"><span>Bed 60°</span><small>HOT</small></div><div class="chip" style="top:144px;background:#ffd84d;color:#2a2200"><span>Light</span><small>ON</small></div><div class="card" style="left:300px;right:14px;top:196px"><div class="dr"><span>Speed</span><b>Standard</b></div><div class="dr"><span>Part fan</span><b>80%</b></div><div class="dr"><span>Wi-Fi</span><b>Strong</b></div></div>'+btns('p')]);
+S.push(['9. Page 3: the print','<div class="bg" style="background:#dbe8ff"></div>'+hdr('#0a6cff',AIok,2)+'<div class="pic" style="left:14px;top:44px;width:270px;height:270px">plate picture<br>(current plate)</div><div style="position:absolute;left:300px;right:14px;top:44px;line-height:1.15"><div style="font-size:28px;font-weight:700">AMS 2 Pro Lattice Dry Pods</div><div style="font-size:16px;color:#33405a;margin-top:4px">Part: Dry Pod body · plate 1 of 1</div></div><div class="card" style="left:300px;right:14px;top:112px"><div class="dr"><span>Filament</span><b>Black PLA · 32 g</b></div><div class="dr"><span>Layers</span><b>78 of 312 · 0.20 mm</b></div><div class="dr"><span>Nozzle</span><b>0.4 mm</b></div><div class="dr"><span>Started</span><b>9:42 PM</b></div></div>'+btns('p')]);
+S.push(['10. Screensaver minute 1 (the whole block moves each minute, nothing stays put)','<div class="bg" style="background:#0b0c0f"></div>'+blk(14,14)]);
+S.push(['11. Screensaver minute 2','<div class="bg" style="background:#0b0c0f"></div>'+blk(120,150)]);
+S.push(['12. Screensaver minute 3','<div class="bg" style="background:#0b0c0f"></div>'+blk(240,40)]);
+var g=document.getElementById('g');
+S.forEach(function(x){var d=document.createElement('div');d.innerHTML='<p class="cap">'+x[0]+'</p><div class="vp"><div class="s">'+x[1]+'</div></div>';g.appendChild(d);});
+function fit(){document.querySelectorAll('.vp').forEach(function(v){v.firstChild.style.transform='scale('+(v.clientWidth/680)+')';});}
+fit();window.addEventListener('resize',fit);
+</script></body></html>
