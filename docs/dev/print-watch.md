@@ -25,7 +25,7 @@ A look grabs one frame by holding the camera like a viewer does (`acquireCam`), 
 `watch.Ask` sends one chat request. The fixed prompt is `watch.Prompt`; the model must answer one JSON object:
 
 ```
-{"status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|other|none","confidence":0.0,"reason":"one sentence"}
+{"status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|first-layer|plate-not-clear|plate-type|other|none","confidence":0.0,"reason":"one sentence"}
 ```
 
 (The prompt also asks for a leading `seen` sentence, which helps small models; Paddy ignores it.) The parser accepts a code fence or a reasoning block around the object, clamps confidence to 0..1, forces `problem` to `none` for `ok`, and trims the reason to 240 characters. Anything else is `ErrForm`.
@@ -49,6 +49,10 @@ An alert is an `events.Watch` event with `Detail` set. It goes through `notify.H
 ## The watchdogs that need no AI
 
 Heat and mechanical checks run in `internal/safety` (see [docs/user/safety.md](../user/safety.md)). They read the printer's own numbers, never call the model, and never send the printer a command. `server/safety.go` runs them every 5 seconds, puts what they find in the state's `issues` (the top card turns orange or red) and raises one `events.Safety` alert per problem. All thresholds are in `safety.Config`; the fault codes the printer reports are mapped in `internal/safety/hms_issues.json`.
+
+## Looks with a question of their own
+
+Besides the regular looks, `watchTick` takes one look before each print starts (`watch.StageStart`: is the plate clear, is the expected plate in; the plate type comes from the file's `curr_bed_type`) and one in layers 3 to 5 (`StageFirstLayer`: adhesion, gaps, blobs); the final look is `StageEnd`. Each verdict carries its `stage`, and the Health page (`internal/server/health.go`) reads them. A `plate-type` doubt is held to a warning at 0.5 confidence or less and never raises an alert.
 
 ## Pausing by itself
 

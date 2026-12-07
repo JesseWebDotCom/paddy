@@ -87,7 +87,7 @@ Restart Claude Desktop. You'll know it worked when Claude lists the Paddy tools.
 | The vision server does not know that address or model (404) | Check the model's name exactly as the server lists it. |
 | It never alerts | Look once now, and read the answer. Print watch alerts on a warning, or on two failing answers in a row. |
 
-Next: [Safety](safety.md) says what Paddy cannot do, [Alerts](alerts.md) shows how to choose who hears about a print, and [Privacy](privacy.md) lists everything Paddy sends out of your house.
+Next: [Health](health.md) shows what the AI saw before a print starts and in its first layers, [Safety](safety.md) says what Paddy cannot do, [Alerts](alerts.md) shows how to choose who hears about a print, and [Privacy](privacy.md) lists everything Paddy sends out of your house.
 
 ## Still need help?
 

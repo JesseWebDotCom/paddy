@@ -1,7 +1,7 @@
 // Keeps the app shell available when the server is briefly unreachable.
 // Live data (/api) is never cached.
-const V = 'paddy-v18';
-const SHELL = ['/', '/app.css', '/app.js', '/qr.js', '/push.js', '/tones.js', '/lessons.js', '/jobnames.js', '/materials.js', '/tips.js', '/help.js', '/guide.js', '/find.js', '/watch.js', '/printstrings.js', '/printscreen.js', '/saver.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/mascot.png', '/img/poses/offline.webp', '/img/poses/offline@2x.webp', '/img/poses/connecting.webp', '/img/poses/connecting@2x.webp', '/img/poses/offline.png', '/img/poses/connecting.png'];
+const V = 'paddy-v19';
+const SHELL = ['/', '/app.css', '/app.js', '/qr.js', '/push.js', '/tones.js', '/lessons.js', '/jobnames.js', '/materials.js', '/tips.js', '/help.js', '/guide.js', '/find.js', '/watch.js', '/health.js', '/printstrings.js', '/printscreen.js', '/saver.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/mascot.png', '/img/poses/offline.webp', '/img/poses/offline@2x.webp', '/img/poses/connecting.webp', '/img/poses/connecting@2x.webp', '/img/poses/offline.png', '/img/poses/connecting.png'];
 // Phone alerts: the server sends {title, body}; the page never has to be open.
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

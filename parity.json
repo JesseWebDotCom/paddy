@@ -435,6 +435,15 @@
       ],
       "tab5": "built",
       "note": "The web app has the settings page, the Watching chip on Home and Details, and the warning tone. The Tab5 shows the same chip (paddy_watch_chip in paddy_core) on the print screen and Print details from the state field watch, and plays warning (or failed for a failing alert) once when watch.alertAt changes; the settings stay on the web page and the server keeps them."
+    },
+    {
+      "id": "health",
+      "title": "Health page: one row per check (camera, light, filament, print checks, housekeeping) and the header icon",
+      "routes": [
+        "/api/health"
+      ],
+      "tab5": "planned",
+      "note": "Web only for now (Settings > Health, web/health.js). The Tab5 should show the same rows from /api/health and turn a header icon amber or red from the state field health, and should show the watchdog issues from the state field issues on the top card (the server sends them in the card's words)."
     }
   ],
   "internalRoutes": {
@@ -489,7 +498,8 @@
     "printTips": "built",
     "tipsHidden": "built",
     "watch": "built",
-    "issues": "planned"
+    "issues": "planned",
+    "health": "planned"
   },
   "help": {
     "about": "Guided help. The lessons are written once in help/lessons.json; tools/genhelp.py makes web/lessons.js and tab5/components/paddy_ui/paddy_lessons.h from it. Every lesson listed here must exist on the web app and on the Tab5, with the same cards.",

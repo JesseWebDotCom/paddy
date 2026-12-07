@@ -2,7 +2,6 @@ package server
 
 import (
 	"bytes"
-	"fmt"
 	"log"
 	"math"
 	"net/http"
@@ -10,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/health"
 	"github.com/JesseWebDotCom/paddy/internal/printjob"
 	"github.com/JesseWebDotCom/paddy/internal/threemf"
 )
@@ -141,67 +141,8 @@ func (s *Server) printerThumb(job string, plate int) ([]byte, bool) {
 	return b, err == nil
 }
 
-// colorName names a color by its hue and lightness: enough to say Red PLA.
-func colorName(hex string) string {
-	hex = strings.TrimPrefix(strings.ToLower(hex), "#")
-	if len(hex) < 6 {
-		return ""
-	}
-	var r, g, b int
-	if _, err := fmt.Sscanf(hex[:6], "%02x%02x%02x", &r, &g, &b); err != nil {
-		return ""
-	}
-	rf, gf, bf := float64(r)/255, float64(g)/255, float64(b)/255
-	mx, mn := math.Max(rf, math.Max(gf, bf)), math.Min(rf, math.Min(gf, bf))
-	l, d := (mx+mn)/2, mx-mn
-	switch {
-	case l < 0.14:
-		return "Black"
-	case d < 0.10 && l > 0.86:
-		return "White"
-	case d < 0.12:
-		if l > 0.6 {
-			return "Light gray"
-		}
-		return "Gray"
-	}
-	var h float64
-	switch mx {
-	case rf:
-		h = math.Mod((gf-bf)/d, 6)
-	case gf:
-		h = (bf-rf)/d + 2
-	default:
-		h = (rf-gf)/d + 4
-	}
-	h *= 60
-	if h < 0 {
-		h += 360
-	}
-	name := "Red"
-	switch {
-	case h < 15 || h >= 345:
-		name = "Red"
-	case h < 40:
-		name = "Orange"
-	case h < 70:
-		name = "Yellow"
-	case h < 165:
-		name = "Green"
-	case h < 200:
-		name = "Teal"
-	case h < 255:
-		name = "Blue"
-	case h < 290:
-		name = "Purple"
-	default:
-		name = "Pink"
-	}
-	if name == "Orange" && l < 0.3 {
-		name = "Brown"
-	}
-	return name
-}
+// colorName names a color by its hue and lightness: enough to say Red PLA. The one definition is health.ColorName.
+func colorName(hex string) string { return health.ColorName(hex) }
 
 func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 	sn := s.Store.Snapshot()

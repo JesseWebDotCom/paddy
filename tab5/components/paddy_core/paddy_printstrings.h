@@ -61,6 +61,9 @@ static const ps_problem_t PS_PROBLEMS[] = {
     {"plate-off", "plate out of place", "a plate out of place", "a loose plate"},
     {"knocked-loose", "loose print", "a print knocked loose", "a loose print"},
     {"toolhead-hit", "toolhead hit", "the toolhead hit the print", "a toolhead crash"},
+    {"first-layer", "first layer problem", "a first layer problem", "a weak first layer"},
+    {"plate-not-clear", "object on the plate", "something on the plate", "something on the plate"},
+    {"plate-type", "plate check", "a different plate", "a different plate"},
     {"other", "problem", "a problem", "something odd"},
 };
 

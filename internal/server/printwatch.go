@@ -36,6 +36,8 @@ type printWatch struct {
 	plateJob    string
 	plate       []byte
 	fastUntil   time.Time // after a smoke or flame verdict: look every 30 seconds until then
+	startKey    string    // the print that already had its look before starting
+	flKey       string    // the print that already had its first-layer look
 }
 
 // EnableWatch turns Print watch on for this server (it still does nothing until the owner switches it on) and starts its timer.
@@ -80,8 +82,26 @@ func (s *Server) watchTick(now time.Time) {
 		return
 	}
 	final := false
+	stage := ""
+	key := st.PrintID + "|" + st.Job
 	switch st.Phase {
-	case "printing", "paused":
+	case "prepare", "printing", "paused":
+		// the looks with a question of their own: once before the print starts, once in the first layers
+		pw.mu.Lock()
+		switch {
+		case st.Phase == "prepare" || st.Phase == "printing" && st.Layer <= 1 && st.Percent == 0:
+			if pw.startKey != key {
+				pw.startKey, stage = key, watch.StageStart
+			}
+		case st.Phase == "printing" && st.Layer >= 3 && st.Layer <= 5:
+			if pw.flKey != key {
+				pw.flKey, stage = key, watch.StageFirstLayer
+			}
+		}
+		pw.mu.Unlock()
+		if st.Phase == "prepare" && stage == "" {
+			return
+		}
 	case "done", "failed":
 		key := st.PrintID + "|" + st.Phase + "|" + st.Job
 		pw.mu.Lock()
@@ -102,7 +122,7 @@ func (s *Server) watchTick(now time.Time) {
 	if now.Before(pw.fastUntil) {
 		every = watch.EmergencyEvery // smoke or flame was just seen: keep looking closely for a while
 	}
-	due := final || now.Sub(pw.lastRun) >= every
+	due := final || stage != "" || now.Sub(pw.lastRun) >= every
 	if due {
 		pw.lastRun = now
 	}
@@ -112,7 +132,7 @@ func (s *Server) watchTick(now time.Time) {
 	}
 	go func() {
 		defer pw.busy.Store(false)
-		if _, err := s.watchOnce(context.Background(), final); err != nil {
+		if _, err := s.watchOnceStage(context.Background(), final, stage); err != nil {
 			log.Printf("Print watch: %v", err)
 		}
 	}()
@@ -171,6 +191,14 @@ func (s *Server) watchPlate(job string, plate int) []byte {
 
 // watchOnce takes a picture, asks the model, and handles the answer.
 func (s *Server) watchOnce(ctx context.Context, final bool) (watch.Verdict, error) {
+	return s.watchOnceStage(ctx, final, "")
+}
+
+// watchOnceStage is watchOnce for a look with its own question: before the print (start), the first layers, or the end.
+func (s *Server) watchOnceStage(ctx context.Context, final bool, stage string) (watch.Verdict, error) {
+	if final {
+		stage = watch.StageEnd
+	}
 	pw := s.pw
 	cfg := pw.store.Config()
 	frame, err := s.grabFrame()
@@ -180,8 +208,14 @@ func (s *Server) watchOnce(ctx context.Context, final bool) (watch.Verdict, erro
 	}
 	st := s.Store.Snapshot()
 	in := watch.Input{Frame: frame, Job: st.Job, Filaments: s.watchFilaments(), Layer: st.Layer, Layers: st.Layers, Percent: st.Percent, Final: final}
+	in.Stage = stage
 	if st.Job != "" {
 		in.Plate = s.watchPlate(st.Job, st.Plate)
+		if stage == watch.StageStart {
+			if inf := s.printFile(st.Job); inf != nil {
+				in.BedType = inf.Project.BedType
+			}
+		}
 	}
 	v, err := watch.Ask(ctx, pw.hc, cfg, pw.store.Key(), in)
 	if err != nil {
@@ -189,6 +223,7 @@ func (s *Server) watchOnce(ctx context.Context, final bool) (watch.Verdict, erro
 		return watch.Verdict{}, err
 	}
 	s.watchDown(false)
+	v.Stage = stage
 	s.watchRecord(v, frame)
 	return v, nil
 }
@@ -208,7 +243,7 @@ func (s *Server) watchDown(down bool) {
 func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 	pw := s.pw
 	cfg := pw.store.Config()
-	alert := pw.tr.Observe(v, cfg.Threshold)
+	alert := v.Problem != "plate-type" && pw.tr.Observe(v, cfg.Threshold) // a plate-type doubt is for the Health page, never an alert
 	v.Alerted = alert
 	if watch.Emergency(v.Problem) && v.Status == "failing" {
 		pw.mu.Lock()

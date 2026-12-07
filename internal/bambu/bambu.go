@@ -174,6 +174,9 @@ type State struct {
 	// as the state is sent, worst first. Empty when all is well. See internal/safety.
 	Issues []Issue `json:"issues,omitempty"`
 
+	// Health is the worst row of the Health page ("ok", "warn" or "bad"), filled in for each screen as the state is sent; the header icon follows it.
+	Health string `json:"health,omitempty"`
+
 	AskAlerts bool   `json:"askAlerts"`       // a print just started and nobody has answered "want alerts?"
 	Plate     int    `json:"plate,omitempty"` // which plate is printing
 	Skipped   []int  `json:"skipped"`         // object ids already skipped

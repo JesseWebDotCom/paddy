@@ -185,5 +185,19 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   for(const [key,t] of Object.entries(X.PS.langs.en.status))fit(t,X.PS_SIZE.status,true,440,'status '+key);
   for(const [key,t] of Object.entries(X.PS.langs.en.issue))fit(t,34,key.endsWith('Title'),700,'issue '+key);
 }
+// 11. Health: the header icon follows the worst status, and every row shows its dot class, title and one-line fix
+{
+  const vm=require('vm');
+  const code=fs.readFileSync(__dirname+'/../web/health.js','utf8');
+  const ctx={S:{health:''},HD:null,esc:t=>String(t),ic:(n)=>'<svg>'+n+'</svg>',sub:t=>'<top>'+t+'</top>',jget:async()=>({}),render(){}};
+  const X=vm.runInNewContext(code+';({healthBtn,healthScr,hRow,HD,S:typeof S!=="undefined"?S:null})',ctx);
+  if(X.healthBtn()!=='')fail('no health icon before the server has said how things are');
+  for(const [h,cls] of [['ok','hlt ok'],['warn','hlt warn'],['bad','hlt bad']]){ctx.S.health=h;if(!X.healthBtn().includes(cls))fail('the header health icon must be '+cls)}
+  X.HD.rows=[{id:'light',group:'camera',name:'Light',status:'warn',title:'Light looks off',sub:'The printer says it is on but the camera sees dark'},{id:'camera',group:'camera',name:'Camera',status:'ok',title:'Camera is working',sub:'Pictures arrive and look clear'},{id:'x',group:'house',name:'Tab5',status:'gray',title:'No Tab5 seen',sub:'Nothing has connected from a Tab5 yet'}];
+  X.HD.status='warn';
+  const h=X.healthScr();
+  if(!/hrow warn/.test(h)||!/hrow ok/.test(h)||!/hrow gray/.test(h)||!/Light looks off/.test(h)||!/Camera is working/.test(h)||!/Something needs a look/.test(h)||!/smoke alarm/.test(h))fail('the Health page is missing a row, a dot class or its summary');
+  if(!/data-v="health"/.test(src)&&!/'Health','health'/.test(src))fail('Settings must list Health');
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

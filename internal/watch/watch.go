@@ -91,13 +91,14 @@ type Verdict struct {
 	Problem    string  `json:"problem"` // spaghetti, detached, blob, layer-shift, no-extrusion, other, none
 	Confidence float64 `json:"confidence"`
 	Reason     string  `json:"reason"`
-	Source     string  `json:"source"` // model, or agent for one an outside program posted
+	Source     string  `json:"source"`          // model, or agent for one an outside program posted
+	Stage      string  `json:"stage,omitempty"` // which look: start (before the print), firstlayer, end; empty for the regular looks
 	Percent    int     `json:"percent,omitempty"`
 	Layer      int     `json:"layer,omitempty"`
 	Alerted    bool    `json:"alerted,omitempty"`
 }
 
-var problems = map[string]bool{"spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "toolhead-off": true, "plate-off": true, "knocked-loose": true, "toolhead-hit": true, "other": true, "none": true}
+var problems = map[string]bool{"spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "toolhead-off": true, "plate-off": true, "knocked-loose": true, "toolhead-hit": true, "first-layer": true, "plate-not-clear": true, "plate-type": true, "other": true, "none": true}
 
 // Emergency says whether a problem is smoke or flame. Such a verdict is failing, whatever the model called it, and raises an alert at once.
 func Emergency(problem string) bool { return problem == "smoke" || problem == "flame" }
@@ -120,6 +121,15 @@ func (v *Verdict) Normalize() error {
 	}
 	if v.Status == "ok" {
 		v.Problem = "none"
+	}
+	if v.Problem == "plate-type" {
+		// The camera cannot tell plate types apart with any certainty: never more than a low-confidence warning.
+		if v.Status == "failing" {
+			v.Status = "warning"
+		}
+		if v.Confidence > 0.5 {
+			v.Confidence = 0.5
+		}
 	}
 	if Emergency(v.Problem) && v.Status != "ok" {
 		v.Status = "failing" // smoke or flame is never "only a warning"
@@ -145,7 +155,7 @@ A good print is a solid part standing on the plate: smooth walls, layers lined u
 Also look for the printer itself going wrong: the nozzle or toolhead hanging loose, dangling or tilted away from where it should be (toolhead-off); the build plate fallen, tilted or out of place (plate-off); a print that was knocked loose and now sits off its spot or on its side while still printing (knocked-loose); or the toolhead pushing into or having struck the print, with the part knocked or torn (toolhead-hit).
 Smoke or flame is an emergency: wisps or a haze of smoke rising from the printer, the nozzle or the part, or any flame or glowing fire, is problem smoke or flame with status failing. Steam, dust and a bright light are not smoke.
 Reply with one JSON object and nothing else, in this form:
-{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
+{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|first-layer|plate-not-clear|plate-type|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
 status ok: the part looks like it is printing normally. warning: something looks off and a person should look soon. failing: the print has clearly gone wrong. problem none goes with status ok. confidence is how sure you are, from 0 to 1.
 If the picture is dark or blocked so you cannot see the plate at all, say warning with problem other and say why. Do not call a print failing only because the picture is dark or the nozzle is moving.`
 
@@ -158,7 +168,35 @@ type Input struct {
 	Layer     int
 	Layers    int
 	Percent   int
-	Final     bool // the print has ended: judge how it came out
+	Final     bool   // the print has ended: judge how it came out
+	Stage     string // start, firstlayer or end: a look with its own question (see Stage* below)
+	BedType   string // the build plate the file was sliced for, such as "Textured PEI Plate"
+}
+
+// The looks with a question of their own. A regular look has no stage.
+const (
+	StageStart      = "start"      // before the print: is the plate clear, and is the expected plate in?
+	StageFirstLayer = "firstlayer" // layers 1 to 3: adhesion, gaps, blobs
+	StageEnd        = "end"        // the print ended: is the part ready to take off?
+)
+
+func stageNote(in Input) string {
+	switch in.Stage {
+	case StageStart:
+		n := " The print has not started yet. If any object, part or debris is already on the build plate, answer warning with problem plate-not-clear."
+		n += " Then look at the build plate itself."
+		if in.BedType != "" {
+			n += " The file was sliced for a " + in.BedType + ". If you cannot see a build plate in the printer, or it clearly looks like another kind of plate, answer warning with problem plate-type and a confidence of 0.5 or less. Plates are hard to tell apart on a camera: never claim to be sure."
+		} else {
+			n += " If you cannot see a build plate in the printer, answer warning with problem plate-type and a confidence of 0.5 or less."
+		}
+		return n
+	case StageFirstLayer:
+		return " The first layers are printing. Look at how well the filament sticks to the plate, gaps between the lines, and blobs. Answer warning with problem first-layer for any of them."
+	case StageEnd:
+		return " Also say in the reason whether the finished part looks ready to take off the plate."
+	}
+	return ""
 }
 
 func (in Input) note() string {
@@ -176,6 +214,7 @@ func (in Input) note() string {
 	if len(in.Filaments) > 0 {
 		b.WriteString(" Filament: " + strings.Join(in.Filaments, ", ") + ".")
 	}
+	b.WriteString(stageNote(in))
 	if len(in.Plate) > 0 {
 		b.WriteString(" The first picture is the camera now. The second picture is what the finished plate should look like.")
 	}

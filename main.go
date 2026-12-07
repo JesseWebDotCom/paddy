@@ -358,6 +358,7 @@ func main() {
 	srv.Alerts = nt
 	srv.Audit, srv.Snap = alog, sn
 	srv.FirmwareDir = filepath.Join(*data, "firmware")
+	srv.DataDir = *data
 	srv.TestHooks = os.Getenv("PADDY_TEST_HOOKS") == "1"
 	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
 	srv.SetPictureCache(*data) // MakerWorld covers are kept here, and only looked up when the owner leaves that switch on
@@ -372,6 +373,7 @@ func main() {
 		srv.FetchTransport = demo.FetchTransport()
 	}
 	go srv.RunScheduler(ctx)
+	srv.RunHealth(ctx) // the camera and light checks of the Health page
 	srv.RunSafety(ctx) // the heat and mechanical watchdogs: no AI, no printer commands
 	go srv.RunLightOff(ctx)
 	if *haBroker != "" {

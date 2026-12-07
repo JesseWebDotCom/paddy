@@ -37,6 +37,7 @@ func (t *tab5Screen) wanted(now time.Time) bool {
 
 func (s *Server) tab5Routes(mux *http.ServeMux, guard func(http.Handler) http.Handler) {
 	mux.Handle("/api/tab5/want", guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.hl.tab5Seen.Store(time.Now().UnixNano()) // only a Tab5 asks this: the Health page shows when it last did
 		w.Header().Set("Content-Type", "text/plain")
 		w.Header().Set("Cache-Control", "no-store")
 		if s.tab5.wanted(time.Now()) {

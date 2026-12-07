@@ -87,6 +87,21 @@ const PS={
    "sees": "the toolhead hit the print",
    "words": "a toolhead crash"
   },
+  "first-layer": {
+   "name": "first layer problem",
+   "sees": "a first layer problem",
+   "words": "a weak first layer"
+  },
+  "plate-not-clear": {
+   "name": "object on the plate",
+   "sees": "something on the plate",
+   "words": "something on the plate"
+  },
+  "plate-type": {
+   "name": "plate check",
+   "sees": "a different plate",
+   "words": "a different plate"
+  },
   "other": {
    "name": "problem",
    "sees": "a problem",

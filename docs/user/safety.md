@@ -55,7 +55,7 @@ Paddy can tell what the printer reports and what one camera picture shows. It ca
 
 The heat limits are the defaults in `safety.Config` in the Paddy source (`internal/safety/safety.go`). They are set to values that a normal printer never reaches. The fault codes Paddy understands are listed in `internal/safety/hms_issues.json`, each with where its wording comes from.
 
-Next: [Print watch](print-watch.md) and [Alerts](alerts.md).
+Next: [Health](health.md) lists the everyday checks, [Print watch](print-watch.md) explains the AI looks, and [Alerts](alerts.md) says who hears about them.
 
 ## Still need help?
 
