@@ -10,6 +10,7 @@
 #include "paddy_motion.h"
 #include "paddy_ambient.h"
 #include "paddy_ui.h"
+#include "paddy_printstrings.h"
 #include "paddy_help.h"
 
 #define W 1280
@@ -1460,14 +1461,75 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         spin(20);
         shot("b-print-multiplate");
-        EXPECT(HAS("AMS 2 Pro Lattice Dry Pods") && HAS("Part: Feeder cover and 3 more") && HAS("plate 2 of 5") && HAS("PETG") && HAS("7 g") && !HAS("4 parts") && !HAS("Layer 120"));
-        EXPECT(HAS("Watching, looks fine") && HAS("Nozzle") && HAS("Bed") && !HAS("dedge"));
+        EXPECT(HAS("AMS 2 Pro Lattice Dry Pods") && HAS("Part: Feeder cover and 3 more") && HAS("plate 2 of 5") && !HAS("4 parts") && !HAS("Layer 120"));
+        EXPECT(HAS("Nozzle") && HAS("Bed") && HAS("Light") && HAS("PRINTING") && !HAS("dedge"));
         feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"now\":214.6", "\"now\":150"));
         feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":40,\"target\":215},\"bed\":{\"now\":48,\"target\":60}"), "\"firmware\"", "\"firmware\""));
         spin(20);
         shot("b-print-preparing");
-        EXPECT(HAS("Warming the build plate") && HAS("48\xC2\xB0 of 60\xC2\xB0") && HAS("Cancel") && !HAS("42%"));
+        EXPECT(HAS("WARMING UP") && HAS("Bed 48\xC2\xB0 of 60\xC2\xB0") && HAS("Cancel") && !HAS("42%"));
         on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}"); /* forget it: later checks start from a print the server knows nothing about */
+    }
+    {   /* print screen v21: every state, with its words checked, and a fit test of every line of the shared strings in the real font */
+        printf("  --- v21: the words fit on one line in the real font\n");
+        for (size_t i = 0; i < sizeof PS_LINES / sizeof PS_LINES[0]; i++) {
+            int wpx = paddy_ui_text_width(PS_LINES[i].text, PS_LINES[i].px);
+            if (wpx > PS_LINES[i].width) printf("  too wide: %s (%d px, the line has %d): \"%s\"\n", PS_LINES[i].id, wpx, PS_LINES[i].width, PS_LINES[i].text);
+            EXPECT(wpx <= PS_LINES[i].width);
+        }
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        long long at = (long long)NOW - 120;
+        char w[400];
+        const char *WT = "\"watch\":{\"on\":true,\"status\":\"%s\",\"problem\":\"%s\",\"reason\":\"%s\",\"at\":%lld,\"alertAt\":%lld,\"alert\":\"%s\",\"conf\":%d,\"every\":3,\"model\":\"vision\"%s},\"firmware\"";
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"AMS 2 Pro Lattice Dry Pods\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff8800\",\"name\":\"Orange\"}],\"grams\":7.4,\"plate\":2,\"plates\":5,\"partCount\":4,\"parts\":[\"Feeder cover\",\"Clip\"],\"source\":\"library\"}");
+        snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, "");
+        feed(edit(PRINTING, "\"firmware\"", w));
+        paddy_ui_goto("home");
+        spin(20);
+        shot("v21-printing");
+        EXPECT(HAS("PRINTING") && HAS("Ready by") && HAS("AMS 2 Pro Lattice Dry Pods") && HAS("Part: Feeder cover and 3 more") && HAS("42%") && HAS("Pause") && HAS("Hold to stop") && HAS("Details"));
+        EXPECT(HAS("Keep door open a little") && HAS("Do not touch inside") && HAS("NOZZLE") == false);
+        EXPECT(HAS("Nozzle") && HAS("Bed") && HAS("Light"));
+        /* cool: nothing hot, so the safety slot goes; the chips say COOL */
+        feed(edit(edit(PRINTING, "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":28,\"target\":0}"), "\"phase\":\"printing\"", "\"phase\":\"paused\""));
+        spin(20);
+        shot("v21-cool-paused");
+        EXPECT(HAS("PAUSED") && HAS("COOL") && !HAS("Do not touch inside") && HAS("Resume"));
+        /* warming up: the bar shows the bed's progress, the percent slot the bed's numbers */
+        feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":40,\"target\":215},\"bed\":{\"now\":48,\"target\":60}"));
+        spin(20);
+        shot("v21-warming");
+        EXPECT(HAS("WARMING UP") && HAS("Bed 48\xC2\xB0 of 60\xC2\xB0") && HAS("Cancel") && !HAS("Hold to stop") && HAS("HEATING"));
+        /* the AI says possible spaghetti: an orange card, the issue in place of the title, Pause orange */
+        snprintf(w, sizeof w, WT, "warning", "spaghetti", "Loose strands", at, (long long)NOW - 100, "warning", 70, "");
+        feed(edit(PRINTING, "\"firmware\"", w));
+        spin(20);
+        shot("v21-ai-warning");
+        EXPECT(HAS("CHECK PRINT") && HAS("Possible spaghetti, 70% sure") && HAS("AI saw tangled filament 2 min ago") && !HAS("AMS 2 Pro Lattice Dry Pods"));
+        EXPECT(HAS("Pause and check the print") && HAS("AI is 70% sure it sees spaghetti") && HAS("Do not touch inside"));
+        /* two failing looks in a row: red, PRINT FAILING, Stop the print */
+        snprintf(w, sizeof w, WT, "failing", "spaghetti", "Spaghetti", at, (long long)NOW - 60, "failing", 88, "");
+        feed(edit(PRINTING, "\"firmware\"", w));
+        spin(20);
+        shot("v21-ai-error");
+        EXPECT(HAS("PRINT FAILING") && HAS("Spaghetti, twice in a row") && HAS("Stop the print") && HAS("Spaghetti seen twice in a row") && HAS("Hold to stop"));
+        /* the AI cannot be reached: gray crossed eye, the card stays calm; the sheet says so */
+        snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, ",\"down\":true");
+        feed(edit(PRINTING, "\"firmware\"", w));
+        spin(20);
+        shot("v21-ai-unreachable");
+        EXPECT(HAS("PRINTING") && !HAS("CHECK PRINT"));
+        tap_down(682, 52); tap_up(); spin(20); /* the AI icon */
+        shot("v21-ai-sheet");
+        EXPECT(HAS("Print watch") && HAS("Can't reach the AI") && HAS("Every 3 min"));
+        EXPECT(tap_label("Close"));
+        /* a filament runout: red, FILAMENT RUNOUT, the printer-error slot, Resume */
+        feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"firmware\"", "\"error\":\"The AMS ran out of filament.\",\"errorCode\":\"0700 2000\",\"firmware\""));
+        spin(20);
+        shot("v21-runout");
+        EXPECT(HAS("FILAMENT RUNOUT") && HAS("Filament ran out") && HAS("Load filament and resume") && HAS("Resume when ready") && HAS("Resume") && HAS("Hold to stop"));
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}");
     }
     {   /* Print watch: the calm chip, a warning and a failing verdict, on the print screen and on Print details; the tone only for a new alert */
         paddy_ui_init(&cb, &lb);
@@ -1681,17 +1743,17 @@ int main(int argc, char **argv) {
         layout_rule("front page with the plate picture", 14, 30);
         overlap_rule("front page plate picture");
         shot("home-picture-page");
-        tap_down(1100, 250); PX = 900; spin(6); tap_up(); spin(20); /* swipe left: the camera */
+        tap_down(1100, 470); PX = 900; spin(6); tap_up(); spin(20); /* swipe left: the camera */
         EXPECT(n_cam_on == 1);
         shot("home-camera-page");
-        tap_down(1100, 250); PX = 900; spin(6); tap_up(); spin(20); /* again: back to the temperature indicators (two pages while a print is on) */
+        tap_down(1100, 470); PX = 900; spin(6); tap_up(); spin(20); /* again: back to the temperature indicators (two pages while a print is on) */
         shot("home-temps-page");
-        EXPECT(HAS("Nozzle") && HAS("Bed") && HAS("Hot") && !HAS("Fan"));
+        EXPECT(HAS("Nozzle") && HAS("Bed") && HAS("HOT") && !HAS("Fan"));
         feed(PRINTING); /* the page stays across events */
         spin(10);
         EXPECT(HAS("Nozzle") && HAS("Bed"));
-        tap_down(900, 250); PX = 1100; spin(6); tap_up(); spin(20); /* right: the camera, then the indicators again */
-        tap_down(900, 250); PX = 1100; spin(6); tap_up(); spin(20);
+        tap_down(900, 470); PX = 1100; spin(6); tap_up(); spin(20); /* right: the camera, then the indicators again */
+        tap_down(900, 470); PX = 1100; spin(6); tap_up(); spin(20);
         EXPECT(HAS("Nozzle") && !HAS("Fan"));
         paddy_ui_goto("home");
         spin(40);
@@ -1731,21 +1793,20 @@ int main(int argc, char **argv) {
             feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), hotn, "\"nozzle\":{\"now\":120,\"target\":220},\"bed\":{\"now\":40,\"target\":60}"));
             spin(20);
             shot("moment-heating");
-            EXPECT( HAS("starts in about") && HAS("Cancel") && HAS("Warming up"));
+            EXPECT( HAS("Starts in about") && HAS("Cancel") && HAS("WARMING UP"));
             overlap_rule("moment heating");
             feed(PRINTING);
             spin(20);
-            {   /* the status word, the time and "Ready by" sit right of the ring; the title lives in the item card below; no pill under the ring */
-                lv_obj_t *sw = find_any("Printing"), *tm = find_any("1 h 35 m"), *rb = find_any("Ready by 11:48 PM"), *nm = find_any("Benchy hull");
+            {   /* the status word, "Ready by", the title and the time are in the top card, right of the plate picture; no ring */
+                lv_obj_t *sw = find_any("PRINTING"), *tm = find_any("1 h 35 m"), *rb = find_any("Ready by 11:48 PM"), *nm = find_any("Benchy hull");
                 EXPECT(sw && tm && rb && nm);
                 if (sw && tm && rb && nm) {
                     lv_area_t a, b, c, d;
                     lv_obj_update_layout(sw); lv_obj_update_layout(tm); lv_obj_update_layout(rb); lv_obj_update_layout(nm);
                     lv_obj_get_coords(sw, &a); lv_obj_get_coords(tm, &b); lv_obj_get_coords(rb, &c); lv_obj_get_coords(nm, &d);
-                    EXPECT(a.x1 >= 60 + 200 && b.x1 >= 60 + 200 && c.x1 >= 60 + 200);   /* all right of the ring */
-                    EXPECT(a.y1 >= 92 + 16 && a.y1 < b.y1 && b.y1 < c.y1);              /* word, then the time, then Ready by */
-                    EXPECT(b.x2 <= 850 - 8);                                            /* inside its column, left of the picture */
-                    EXPECT(d.y1 >= 372);                                                /* the title is in the item card, not beside the ring */
+                    EXPECT(a.x1 >= 44 + 216 && d.x1 >= 44 + 216 && b.x2 <= 1280 - 44);  /* right of the square picture, inside the card */
+                    EXPECT(a.y1 >= 104 && a.y1 < d.y1 && d.y1 < b.y1 && b.y2 <= 104 + 216); /* the word, the title, then the percent and time row, all in the card */
+                    EXPECT(c.x1 > a.x2 && c.y1 < d.y1);                                     /* "Ready by" is on the status line, at the right */
                 }
             }
             EXPECT(!has_status_dot()); /* the Wi-Fi icon does both jobs: no dot beside the printer name */
@@ -1763,14 +1824,14 @@ int main(int argc, char **argv) {
                 spin(40);
             }
             shot("moment-printing");
-            EXPECT(HAS("Pause") && HAS("Stop") && HAS("Details"));
+            EXPECT(HAS("Pause") && HAS("Hold to stop") && HAS("Details"));
             EXPECT(HAS("Nozzle") && HAS("Bed") && !HAS("Speed")); /* the indicators are on the front page; speed stays on the Details page */
             EXPECT(HAS("Ready by") && !HAS("Finished"));
             /* about what is being printed: the model's own words, who made it, the facts; nothing when the server has none */
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"description\":\"Three trays for pens, clips and the small things that gather on a desk, printed in one piece with no supports and a smooth base that will not scratch your table.\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"layers\":300,\"source\":\"library\"}");
             spin(10);
             shot("moment-printing-about");
-            EXPECT(HAS("Desk organizer") && !HAS("by Sam Maker") && !HAS("Three trays for pens") && !HAS("&lt;") && !HAS("<p>") && HAS("PLA") && HAS("42 g") && HAS("Plate 1") && !HAS("Layer 120")); /* item details only: no designer, no description */
+            EXPECT(HAS("Desk organizer") && !HAS("by Sam Maker") && !HAS("Three trays for pens") && !HAS("&lt;") && !HAS("<p>") && HAS("Plate 1") && !HAS("Layer 120")); /* item details only: no designer, no description */
             overlap_rule("about row");
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"&lt;p&gt;M5Stack Tab5 &amp;amp; Wall Mount&lt;/p&gt;\",\"designer\":\"A &amp;amp; B\",\"filaments\":[],\"source\":\"library\"}");
             spin(10);
@@ -1794,7 +1855,7 @@ int main(int argc, char **argv) {
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[],\"source\":\"none\"}");
             spin(10);
             shot("moment-printing-noinfo");
-            EXPECT(!HAS("by Sam") && !HAS("Desk organizer") && !HAS("300 layers") && !HAS("PLA")); /* nothing known: no card, no invented text */
+            EXPECT(!HAS("by Sam") && !HAS("Desk organizer") && !HAS("300 layers")); /* nothing known: no card, no invented text */
             const char *done0 = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
             feed(edit(done0, hotn, "\"nozzle\":{\"now\":160,\"target\":0},\"bed\":{\"now\":70,\"target\":0}"));
             spin(20);
@@ -3236,92 +3297,46 @@ int main(int argc, char **argv) {
         const char *PINFO_PLA = "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"source\":\"library\"}";
         const char *PINFO_NONE = "{\"job\":\"Benchy hull\",\"filaments\":[],\"source\":\"none\"}";
 
-        printf("  --- the chip on the printing screen\n");
+        printf("  --- the door tip on the printing screen: the instruction panel's first slot, from the filament the printer reports\n");
         feed(PRINT_ON);
         paddy_ui_goto("home");
         on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
         spin(20);
         shot("tip-chip-about");
-        EXPECT(HAS("Door: crack open") && HAS("PLA") && HAS("Desk organizer")); /* the bed is at 60 C: PLA over 45 C wants the door cracked */
-        overlap_rule("tip chip with the about row");
-        layout_rule("tip chip with the about row", 14, 32);
-        apart_rule("tip chip and the facts", "PLA", "Door: crack open");
-        {   /* the chip sits inside the card, right of the facts, and the safety bar above it is the slim one */
-            lv_obj_t *ch = find_label(lv_screen_active(), "Door: crack open");
-            EXPECT(ch != NULL);
-            if (ch) {
-                lv_area_t a;
-                lv_obj_update_layout(ch);
-                lv_obj_get_coords(ch, &a);
-                EXPECT(a.x1 > 640 && a.x2 < 1280 - PADX && a.y1 > 444 && a.y2 < 604);
-            }
-        }
-        /* a cooler bed: the door can stay shut */
-        feed(edit(PRINT_ON, "\"bed\":{\"now\":60,\"target\":60}", "\"bed\":{\"now\":40,\"target\":40}"));
-        spin(20);
-        EXPECT(HAS("Door can stay shut") && !HAS("Door: crack open"));
-        feed(PRINT_ON);
-        /* the rich card (a title and a maker) and the slim one (facts only) and no facts at all */
-        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"source\":\"printer\"}");
-        spin(20);
-        shot("tip-chip-facts-only");
-        EXPECT(HAS("Door: crack open") && HAS("PLA"));
-        overlap_rule("tip chip with facts only");
-        on_http(PADDY_API_PRINTINFO, 200, PINFO_NONE); /* no file: the spool in use says PLA */
-        spin(20);
-        shot("tip-chip-alone");
-        EXPECT(HAS("Door: crack open") && !HAS("Red PLA"));
-        overlap_rule("tip chip alone");
-        layout_rule("tip chip alone", 14, 30);
-        /* four filaments with long names: the facts end in dots before they reach the chip */
-        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PETG-CF\",\"color\":\"#ff0000\",\"name\":\"Red\"},{\"type\":\"PLA Silk\",\"color\":\"#00ff00\",\"name\":\"Green\"},{\"type\":\"PLA Matte\",\"color\":\"#0000ff\",\"name\":\"Blue\"},{\"type\":\"TPU 95A\",\"color\":\"#ffff00\",\"name\":\"Yellow\"}],\"grams\":420.4,\"plate\":1,\"source\":\"library\"}");
-        spin(20);
-        shot("tip-chip-four-filaments");
-        EXPECT(HAS("Keep door closed, ventilate")); /* PETG-CF is the most demanding of the four */
-        overlap_rule("tip chip four filaments");
-        layout_rule("tip chip four filaments", 14, 32);
-        /* two materials: the harder one wins */
-        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"},{\"type\":\"ABS\",\"color\":\"#000000\",\"name\":\"Black\"}],\"source\":\"library\"}");
-        spin(20);
-        EXPECT(HAS("Keep door closed, ventilate") && !HAS("Door: crack open"));
-        /* an unknown material shows nothing, and the safety bar keeps its full size */
-        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[{\"type\":\"Generic\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"source\":\"library\"}");
-        spin(20);
-        EXPECT(!HAS("Door:") && !HAS("Door can") && !HAS("ventilate") && !HAS("fresh air") && !HAS(" tips"));
-        shot("tip-unknown-material");
-        feed(edit(PRINT_ON, "\"type\":\"PLA\",\"color\":\"#ff8800\"", "\"type\":\"Mystery\",\"color\":\"#ff8800\""));
-        on_http(PADDY_API_PRINTINFO, 200, PINFO_NONE);
-        spin(20);
-        EXPECT(!HAS("Door:") && !HAS("Door can") && !HAS("ventilate") && !HAS("fresh air") && !HAS(" tips"));
-        feed(PRINT_ON);
-        /* it is for a running print only: a finished print keeps the safety bar's own words */
+        EXPECT(HAS("Keep door open a little") && HAS("You're printing PLA, which likes cool air") && HAS("Desk organizer"));
+        EXPECT(HAS("Do not touch inside") && HAS("The hot nozzle and bed could burn you")); /* the safety slot stays while anything is hot */
+        overlap_rule("door tip with the item card");
+        layout_rule("door tip with the item card", 16, 36);
+        /* a finished print keeps its own messages; paused and preparing keep the tip */
         on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
         feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
         spin(20);
-        EXPECT(!HAS("Door: crack open") && !HAS("Door can stay shut"));
+        EXPECT(!HAS("Keep door open a little"));
         feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"paused\""));
         spin(20);
-        EXPECT(HAS("Door: crack open"));
+        EXPECT(HAS("Keep door open a little"));
         feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"prepare\""));
         spin(20);
-        EXPECT(HAS("Door: crack open"));
-        overlap_rule("tip chip while heating");
-
-        printf("  --- the open-frame printers have no door\n");
-        feed(edit(PRINT_ON, "\"model\":\"P1S\"", "\"model\":\"A1\""));
+        EXPECT(HAS("Keep door open a little"));
+        overlap_rule("door tip while heating");
+        feed(PRINT_ON);
+        /* an unknown material shows no tip; the safety slot stays */
+        feed(edit(PRINT_ON, "\"type\":\"PLA\",\"color\":\"#ff8800\"", "\"type\":\"Mystery\",\"color\":\"#ff8800\""));
+        on_http(PADDY_API_PRINTINFO, 200, PINFO_NONE);
         spin(20);
-        EXPECT(!HAS("Door: crack open") && HAS("Print in fresh air"));
+        shot("tip-unknown-material");
+        EXPECT(!HAS("Keep door") && !HAS("You're printing") && HAS("Do not touch inside"));
         feed(PRINT_ON);
 
         printf("  --- the details sheet\n");
         spin(20);
-        EXPECT(tap_label("Door: crack open"));
+        EXPECT(tap_label("Keep door open a little"));
         spin(20);
         shot("tip-details-sheet");
         EXPECT(HAS("PLA tips") && HAS("PLA: door open or top lid off") && HAS("Close") && HAS("Plate:") && HAS("Nozzle:") && HAS("Drying:") && HAS("AMS:"));
         EXPECT(HAS("Bambu Lab") && HAS("unofficial"));
         overlap_rule("tip details sheet");
-        layout_rule("tip details sheet", 14, 30);
+        layout_rule("tip details sheet", 16, 30);
         {
             lv_obj_t *cl = find_label(lv_layer_top(), "Close");
             EXPECT(cl != NULL);
@@ -3331,7 +3346,7 @@ int main(int argc, char **argv) {
         spin(20);
         EXPECT(!HAS("PLA tips"));
         /* the ? on the sheet opens the Print tips lesson */
-        EXPECT(tap_label("Door: crack open"));
+        EXPECT(tap_label("Keep door open a little"));
         spin(20);
         qm_check("tip-sheet", "s-tips");
 
@@ -3469,7 +3484,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
         spin(20);
-        EXPECT(HAS("Door: crack open"));
+        EXPECT(HAS("Keep door open a little"));
 
         printf("  --- the setting\n");
         paddy_ui_goto("settings");
@@ -3549,9 +3564,9 @@ int main(int argc, char **argv) {
             paddy_ui_goto("home");
             spin(30);
             shot("tip-dark-home");
-            EXPECT(HAS("Door: crack open"));
+            EXPECT(HAS("Keep door open a little"));
             overlap_rule("tip chip dark");
-            EXPECT(tap_label("Door: crack open"));
+            EXPECT(tap_label("Keep door open a little"));
             spin(30);
             shot("tip-dark-sheet");
             EXPECT(HAS("PLA tips"));

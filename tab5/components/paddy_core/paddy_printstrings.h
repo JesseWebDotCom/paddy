@@ -11,6 +11,7 @@
 #define PS_STATUS_FAILING "PRINT FAILING"
 #define PS_STATUS_RUNOUT "FILAMENT RUNOUT"
 #define PS_STATUS_LOWFIL "LOW FILAMENT"
+#define PS_STATUS_ERROR "PRINTER ERROR"
 #define PS_PANEL_SAFETY_T "Do not touch inside"
 #define PS_PANEL_SAFETY_S "The hot nozzle and bed could burn you"
 #define PS_PANEL_TIP_COOL_T "Keep door open a little"
@@ -25,6 +26,8 @@
 #define PS_PANEL_PRINTER_ERROR_S "Resume when ready"
 #define PS_PANEL_LOW_FILAMENT_T "Check the spool"
 #define PS_PANEL_LOW_FILAMENT_S "It may not last the whole print"
+#define PS_PANEL_PRINTER_FIX_T "Fix the problem, then resume"
+#define PS_PANEL_PRINTER_FIX_S "The print is paused safely"
 #define PS_ISSUE_WARN_TITLE "Possible {what}, {pct}% sure"
 #define PS_ISSUE_WARN_PART "AI saw {words} {ago}"
 #define PS_ISSUE_ERROR_TITLE "{What}, twice in a row"
@@ -33,6 +36,7 @@
 #define PS_ISSUE_RUNOUT_PART "Load filament, then resume the print"
 #define PS_ISSUE_LOW_TITLE "Filament is running low"
 #define PS_ISSUE_LOW_PART "Check the spool in use"
+#define PS_ISSUE_ERROR_CODE_LINE "Code {code}. Resume once it is fixed"
 #define PS_AI_WATCHING "Watching"
 #define PS_AI_CHECKING "Checking now"
 #define PS_AI_POSSIBLE "Possible problem"
@@ -67,6 +71,7 @@ static const ps_line_t PS_LINES[] = {
     {"status.failing", "PRINT FAILING", 26, 300},
     {"status.runout", "FILAMENT RUNOUT", 26, 300},
     {"status.lowfil", "LOW FILAMENT", 26, 300},
+    {"status.error", "PRINTER ERROR", 26, 300},
     {"panel.safety.t", "Do not touch inside", 22, 640},
     {"panel.safety.s", "The hot nozzle and bed could burn you", 14, 640},
     {"panel.tipCool.t", "Keep door open a little", 22, 640},
@@ -81,6 +86,8 @@ static const ps_line_t PS_LINES[] = {
     {"panel.printerError.s", "Resume when ready", 14, 640},
     {"panel.lowFilament.t", "Check the spool", 22, 640},
     {"panel.lowFilament.s", "It may not last the whole print", 14, 640},
+    {"panel.printerFix.t", "Fix the problem, then resume", 22, 640},
+    {"panel.printerFix.s", "The print is paused safely", 14, 640},
     {"issue.warnTitle", "Possible detached part, 100% sure", 26, 880},
     {"issue.warnPart", "AI saw tangled filament 10 min ago", 26, 880},
     {"issue.errorTitle", "Detached part, twice in a row", 26, 880},
@@ -89,6 +96,7 @@ static const ps_line_t PS_LINES[] = {
     {"issue.runoutPart", "Load filament, then resume the print", 26, 880},
     {"issue.lowTitle", "Filament is running low", 26, 880},
     {"issue.lowPart", "Check the spool in use", 26, 880},
+    {"issue.errorCodeLine", "Code 0300 0100 0001 0007. Resume once it is fixed", 26, 880},
     {"ai.watching", "Watching", 22, 700},
     {"ai.checking", "Checking now", 22, 700},
     {"ai.possible", "Possible problem", 22, 700},

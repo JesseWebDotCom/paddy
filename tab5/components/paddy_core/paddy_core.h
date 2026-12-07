@@ -180,6 +180,8 @@ typedef struct {
     char s1t[64], s1s[100];     /* instruction slot 1 (title, subtitle); empty when there is none */
     char s2t[48], s2s[64];      /* slot 2, the safety line, shown while the nozzle or the bed is above 45 */
 } paddy_pcard_t;
+/* The lines of the AI detail sheet (what it said last, how sure, when, how often, which AI); a line is empty when it is not known. */
+void paddy_ai_lines(const paddy_state_t *s, int64_t now_unix, char out[5][100]);
 /* now_unix: for "2 min ago". The title and the part come from paddy_pinfo_card. */
 void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out);
 

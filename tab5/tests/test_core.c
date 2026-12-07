@@ -1496,6 +1496,29 @@ static void test_printcard(void) {
     v.mode = PADDY_MODE_RUNOUT;
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.status, "FILAMENT RUNOUT") && !strcmp(c.s1t, "Load filament and resume") && !strcmp(c.s1s, "Resume when ready"));
+    {   /* the AI detail sheet */
+        char l[5][100];
+        paddy_state_t w;
+        memset(&w, 0, sizeof w);
+        paddy_ai_lines(&w, 2000, l);
+        CHECK(l[0][0] == 0); /* Print watch off: nothing */
+        w.has_watch = true; w.watch_on = true; w.watch_at = 1880; w.watch_conf = 70; w.watch_every = 3;
+        snprintf(w.watch_status, sizeof w.watch_status, "warning");
+        snprintf(w.watch_model, sizeof w.watch_model, "vision");
+        paddy_ai_lines(&w, 2000, l);
+        CHECK(!strcmp(l[0], "Possible problem") && !strcmp(l[1], "Last look: possible problem, 70% sure") && !strcmp(l[2], "Checked 2 min ago") && !strcmp(l[3], "Every 3 min") && !strcmp(l[4], "Looked at by vision"));
+        w.watch_down = true;
+        paddy_ai_lines(&w, 2000, l);
+        CHECK(!strcmp(l[0], "Can't reach the AI"));
+    }
+    snprintf(st.error, sizeof st.error, "The nozzle temperature is abnormal.");
+    snprintf(st.error_code, sizeof st.error_code, "0300 400C");
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.status, "PRINTER ERROR") && !strcmp(c.line1, "The nozzle temperature is abnormal.") && !strcmp(c.line2, "Code 0300 400C. Resume once it is fixed"));
+    CHECK(!strcmp(c.s1t, "Fix the problem, then resume") && !strcmp(c.s1s, "The print is paused safely"));
+    v.mode = PADDY_MODE_LOWFIL;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.level == PADDY_PC_WARN && !strcmp(c.status, "LOW FILAMENT") && !strcmp(c.s1t, "Check the spool"));
     v.mode = PADDY_MODE_HEATING;
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(!strcmp(c.status, "WARMING UP"));

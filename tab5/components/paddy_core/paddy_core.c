@@ -1711,6 +1711,57 @@ static void ps_fill(char *out, size_t n, const char *tmpl, const char *material,
     out[o < n ? o : n - 1] = 0;
 }
 
+static void ps_fill_kv(char *out, size_t n, const char *tmpl, const char *const *keys, const char *const *vals, int cnt) {
+    size_t o = 0;
+    for (const char *p = tmpl; *p && o + 1 < n;) {
+        if (*p == '{') {
+            const char *e = strchr(p, '}');
+            if (e) {
+                int hit = -1;
+                for (int i = 0; i < cnt; i++) if (strlen(keys[i]) == (size_t)(e - p - 1) && !strncmp(p + 1, keys[i], (size_t)(e - p - 1))) hit = i;
+                if (hit >= 0) {
+                    o += (size_t)snprintf(out + o, n - o, "%s", vals[hit]);
+                    p = e + 1;
+                    continue;
+                }
+            }
+        }
+        out[o++] = *p++;
+    }
+    out[o < n ? o : n - 1] = 0;
+}
+
+void paddy_ai_lines(const paddy_state_t *s, int64_t now_unix, char out[5][100]) {
+    for (int i = 0; i < 5; i++) out[i][0] = 0;
+    if (!s->has_watch || !s->watch_on) return;
+    paddy_view_t v;
+    memset(&v, 0, sizeof v);
+    v.mode = PADDY_MODE_PRINTING;
+    paddy_pcard_t c;
+    paddy_printcard(s, &v, now_unix, &c);
+    const char *state = c.ai == PADDY_AI_UNREACHABLE ? PS_AI_UNREACHABLE : c.ai == PADDY_AI_FAILING ? PS_AI_FAILING : c.ai == PADDY_AI_POSSIBLE ? PS_AI_POSSIBLE :
+                        c.ai == PADDY_AI_CHECKING ? PS_AI_CHECKING : PS_AI_WATCHING;
+    snprintf(out[0], 100, "%s", state);
+    char pct[8], mn[8], ago[24];
+    snprintf(pct, sizeof pct, "%d", s->watch_conf);
+    snprintf(mn, sizeof mn, "%d", s->watch_every);
+    if (s->watch_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->watch_at, now_unix); else ago[0] = 0;
+    const char *verdict = !strcmp(s->watch_status, "ok") ? "looks fine" : !strcmp(s->watch_status, "warning") ? "possible problem" : !strcmp(s->watch_status, "failing") ? "failing" : "";
+    const char *k[] = {"verdict", "pct", "ago", "min", "model"};
+    const char *vl[] = {verdict, pct, ago, mn, s->watch_model};
+    if (verdict[0] && s->watch_conf > 0) ps_fill_kv(out[1], 100, PS_AI_VERDICT, k, vl, 5);
+    else if (verdict[0]) snprintf(out[1], 100, "Last look: %s", verdict);
+    if (ago[0]) ps_fill_kv(out[2], 100, PS_AI_WHEN, k, vl, 5);
+    if (s->watch_every > 0) ps_fill_kv(out[3], 100, PS_AI_EVERY, k, vl, 5);
+    if (s->watch_model[0]) ps_fill_kv(out[4], 100, PS_AI_WHO, k, vl, 5);
+}
+
+static bool has_ci(const char *hay, const char *needle) {
+    size_t n = strlen(needle);
+    for (; *hay; hay++) if (!strncasecmp(hay, needle, n)) return true;
+    return false;
+}
+
 void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out) {
     memset(out, 0, sizeof *out);
     paddy_mode_t m = v->mode;
@@ -1732,7 +1783,8 @@ void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_
     /* the status word */
     const char *st = m == PADDY_MODE_HEATING ? PS_STATUS_WARMING : m == PADDY_MODE_PAUSED ? PS_STATUS_PAUSED : m == PADDY_MODE_FAILED ? PS_STATUS_FAILED :
                      m == PADDY_MODE_DONE ? ((v->bed_now > 45 || v->nozzle_now > 45) ? PS_STATUS_COOLING : PS_STATUS_FINISHED) : PS_STATUS_PRINTING;
-    if (m == PADDY_MODE_RUNOUT) st = PS_STATUS_RUNOUT;
+    const bool fil = has_ci(s->error, "filament") || has_ci(s->error, "runout") || has_ci(s->error, "AMS") || !s->error[0];
+    if (m == PADDY_MODE_RUNOUT) st = fil ? PS_STATUS_RUNOUT : PS_STATUS_ERROR;
     else if (m == PADDY_MODE_LOWFIL) st = PS_STATUS_LOWFIL;
     else if (out->level == PADDY_PC_ERROR) st = PS_STATUS_FAILING;
     else if (out->level == PADDY_PC_WARN) st = PS_STATUS_CHECK;
@@ -1743,12 +1795,20 @@ void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_
     char ago[24];
     if (s->watch_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->watch_at, now_unix); else snprintf(ago, sizeof ago, "just now");
     int pct = s->watch_conf;
-    if (m == PADDY_MODE_RUNOUT) {
+    if (m == PADDY_MODE_RUNOUT && fil) {
         out->issue = true;
         snprintf(out->line1, sizeof out->line1, "%s", PS_ISSUE_RUNOUT_TITLE);
         snprintf(out->line2, sizeof out->line2, "%s", PS_ISSUE_RUNOUT_PART);
         snprintf(out->s1t, sizeof out->s1t, "%s", PS_PANEL_PRINTER_ERROR_T);
         snprintf(out->s1s, sizeof out->s1s, "%s", PS_PANEL_PRINTER_ERROR_S);
+    } else if (m == PADDY_MODE_RUNOUT) { /* any other printer error: the printer's own words, and what to do */
+        out->issue = true;
+        snprintf(out->line1, sizeof out->line1, "%.90s", s->error);
+        const char *ck[] = {"code"};
+        const char *cv[] = {s->error_code};
+        if (s->error_code[0]) ps_fill_kv(out->line2, sizeof out->line2, PS_ISSUE_ERROR_CODE_LINE, ck, cv, 1);
+        snprintf(out->s1t, sizeof out->s1t, "%s", PS_PANEL_PRINTER_FIX_T);
+        snprintf(out->s1s, sizeof out->s1s, "%s", PS_PANEL_PRINTER_FIX_S);
     } else if (m == PADDY_MODE_LOWFIL) {
         out->issue = true;
         snprintf(out->line1, sizeof out->line1, "%s", PS_ISSUE_LOW_TITLE);

@@ -125,6 +125,7 @@ void paddy_ui_on_http(int what, int status, const char *body, size_t len);
 void paddy_ui_open_photo(const lv_image_dsc_t *img); /* opens the photo viewer on a picture (for the simulator) */
 void paddy_ui_goto(const char *screen);
 void paddy_ui_goto_live(const char *screen); /* the same, and it asks the server for what the screen shows (the browser view) */
+int paddy_ui_text_width(const char *text, int px); /* the width of one line in the real font, for the fit test */
 int paddy_ui_dialog(void);                /* the timed dialog that is up: paddy_dlg_t, PADDY_DLG_NONE for none */
 int paddy_ui_stage(void);                 /* the saver's stage: paddy_screen_t FULL, DIM or OFF */
 int paddy_ui_theme_shown(void);           /* the palette on screen: 1 light, 0 dark (Auto included) */

@@ -38,7 +38,8 @@
   "model": "MaiPai Home vision",
   "min": "15",
   "verdict": "possible problem",
-  "name": "Filament runout"
+  "name": "Filament runout",
+  "code": "0300 0100 0001 0007"
  },
  "problems": {
   "spaghetti": {
@@ -84,7 +85,8 @@
     "check": "CHECK PRINT",
     "failing": "PRINT FAILING",
     "runout": "FILAMENT RUNOUT",
-    "lowfil": "LOW FILAMENT"
+    "lowfil": "LOW FILAMENT",
+    "error": "PRINTER ERROR"
    },
    "panel": {
     "safety": {
@@ -114,6 +116,10 @@
     "lowFilament": {
      "t": "Check the spool",
      "s": "It may not last the whole print"
+    },
+    "printerFix": {
+     "t": "Fix the problem, then resume",
+     "s": "The print is paused safely"
     }
    },
    "issue": {
@@ -124,7 +130,8 @@
     "runoutTitle": "Filament ran out",
     "runoutPart": "Load filament, then resume the print",
     "lowTitle": "Filament is running low",
-    "lowPart": "Check the spool in use"
+    "lowPart": "Check the spool in use",
+    "errorCodeLine": "Code {code}. Resume once it is fixed"
    },
    "ai": {
     "watching": "Watching",

@@ -71,7 +71,8 @@ const PS={
     "check": "CHECK PRINT",
     "failing": "PRINT FAILING",
     "runout": "FILAMENT RUNOUT",
-    "lowfil": "LOW FILAMENT"
+    "lowfil": "LOW FILAMENT",
+    "error": "PRINTER ERROR"
    },
    "panel": {
     "safety": {
@@ -101,6 +102,10 @@ const PS={
     "lowFilament": {
      "t": "Check the spool",
      "s": "It may not last the whole print"
+    },
+    "printerFix": {
+     "t": "Fix the problem, then resume",
+     "s": "The print is paused safely"
     }
    },
    "issue": {
@@ -111,7 +116,8 @@ const PS={
     "runoutTitle": "Filament ran out",
     "runoutPart": "Load filament, then resume the print",
     "lowTitle": "Filament is running low",
-    "lowPart": "Check the spool in use"
+    "lowPart": "Check the spool in use",
+    "errorCodeLine": "Code {code}. Resume once it is fixed"
    },
    "ai": {
     "watching": "Watching",

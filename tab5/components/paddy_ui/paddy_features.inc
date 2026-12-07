@@ -912,6 +912,7 @@ static bool tip_chip_model(paddy_tip_t *t) {
 
 /* The tip chip: the one thing to do ("Door: crack open"), small, with a chevron. A tap opens the details. right puts it at the right end of the
  * row that starts at x and is maxw wide; otherwise at x. Returns the width it took. */
+static int f_tip_open_id(void) { return F_TIP_OPEN; }
 static int tip_chip_draw(lv_obj_t *p, const paddy_tip_t *t, int x, int y, int h, int maxw, bool right) {
     char s[48];
     paddy_tip_chip_text(t, G.st.bed_target, s, sizeof s);
