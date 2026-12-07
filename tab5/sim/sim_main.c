@@ -2190,6 +2190,8 @@ int main(int argc, char **argv) {
                     if (ci == 1) shot("grid-ready-warm");
                     if (ci == 2) shot("grid-done-warm");
                     if (ci >= 1 && ci < 3) EXPECT(HAS("Wait for the plate to cool") && !HAS("Do not touch inside"));
+                    if (ci == 0) EXPECT(HAS("Ready for your next print") && !HAS("Nothing printing"));
+                    if (ci == 2) EXPECT(!HAS("Print finished")); /* the warm cell never repeats the DONE status word */
                     if (ci == 0 || ci == 3) { /* READY and DONE at nozzle 80, bed 74: no timer, nothing clipped, the card is only the status, one line and the big number, the rows never repeat a subtitle */
                         EXPECT(!HAS("Closes in") && !HAS("Bed hot") && !HAS("Nozzle hot"));
                         EXPECT(HAS("Do not touch inside") && HAS("Wait for the plate to cool") && (HAS("Nozzle is 80") || HAS("Nozzle is 176")) && (HAS("It is still too hot") || HAS("About")));

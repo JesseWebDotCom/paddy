@@ -70,10 +70,10 @@
 #define PS_PANEL_STEP_CARD_S "The printer's own step"
 #define PS_PANEL_LAYER_CARD_T "Layer {n} of {total}"
 #define PS_PANEL_LAYER_CARD_S "Printing"
-#define PS_PANEL_FINISHED_DONE_T "Print finished"
-#define PS_PANEL_FINISHED_DONE_S "A moment ago"
-#define PS_PANEL_FINISHED_FAILED_T "Print failed"
-#define PS_PANEL_FINISHED_FAILED_S "A moment ago"
+#define PS_PANEL_FINISHED_DONE_T "Plate is cooling"
+#define PS_PANEL_FINISHED_DONE_S "Wait before you touch it"
+#define PS_PANEL_FINISHED_FAILED_T "Check the print"
+#define PS_PANEL_FINISHED_FAILED_S "Wait before you touch it"
 #define PS_PANEL_FINISHED_NOW_T "Print finished"
 #define PS_PANEL_FINISHED_NOW_S "A moment ago"
 #define PS_PANEL_COOL_WAIT_NO_T "Wait for plate to cool"
@@ -220,10 +220,10 @@ static const ps_line_t PS_LINES[] = {
     {"panel.stepCard.s", "The printer's own step", 26, 502},
     {"panel.layerCard.t", "Layer 3 of 300", 34, 502},
     {"panel.layerCard.s", "Printing", 26, 502},
-    {"panel.finishedDone.t", "Print finished", 34, 502},
-    {"panel.finishedDone.s", "A moment ago", 26, 502},
-    {"panel.finishedFailed.t", "Print failed", 34, 502},
-    {"panel.finishedFailed.s", "A moment ago", 26, 502},
+    {"panel.finishedDone.t", "Plate is cooling", 34, 502},
+    {"panel.finishedDone.s", "Wait before you touch it", 26, 502},
+    {"panel.finishedFailed.t", "Check the print", 34, 502},
+    {"panel.finishedFailed.s", "Wait before you touch it", 26, 502},
     {"panel.finishedNow.t", "Print finished", 34, 502},
     {"panel.finishedNow.s", "A moment ago", 26, 502},
     {"panel.coolWaitNo.t", "Wait for plate to cool", 34, 502},
@@ -285,6 +285,7 @@ static const ps_line_t PS_LINES[] = {
     {"home.plateCooling", "Cooling down", 26, 502},
     {"home.waitTouch", "Wait before you touch it", 26, 502},
     {"home.readyToPrint", "Ready to print", 26, 502},
+    {"home.readyNext", "Ready for your next print", 26, 502},
     {"home.readySub", "Nothing is printing", 26, 502},
     {"home.plateLab", "plate", 26, 502},
     {"home.nozzleLab", "nozzle", 26, 502},

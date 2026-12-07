@@ -608,9 +608,10 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         lv_obj_add_flag(sl, LV_OBJ_FLAG_USER_1);
     } else if (vs == VS_READY) {
         char fin[40];
-        if (G.st.ended_at > 0) { char ag[24]; paddy_ago(ag, sizeof ag, G.st.ended_at, now_s()); snprintf(fin, sizeof fin, "Finished %s", ag); }
-        else snprintf(fin, sizeof fin, "Nothing printing");
-        labb(card, fin, 60, big_c, 27, 104, 740, LV_TEXT_ALIGN_LEFT);
+        const bool recent = G.st.ended_at > 0 && now_s() >= G.st.ended_at && now_s() - G.st.ended_at < 24 * 3600; /* a print finished within a day */
+        if (recent) { char ag[24]; paddy_ago(ag, sizeof ag, G.st.ended_at, now_s()); snprintf(fin, sizeof fin, "Finished %s", ag); }
+        else snprintf(fin, sizeof fin, "Ready for your next print");
+        labb(card, fin, recent ? 60 : 52, big_c, 27, recent ? 104 : 108, 740, LV_TEXT_ALIGN_LEFT);
         int hn = 0, hw[PADDY_HEAT_N];
         for (int i = 0; i < PADDY_HEAT_N; i++) if (paddy_heat_state(&G.heat, i) != PADDY_HEAT_NONE) hw[hn++] = i;
         const bool cooling_ = G.touch != PADDY_TOUCH_COOL && G.v.nozzle_target <= 0 && G.v.bed_target <= 0; /* nothing is heating: it is only cooling down */
@@ -814,22 +815,36 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     }
     if (!D.t[0]) { snprintf(D.t, 64, "%s", B.t); snprintf(D.s, 100, "%s", B.s); D.kind = B.kind; D.col = B.col; }
     if (!A.t[0]) { A = B; }
+    /* bottom left: the safety line or the next useful line */
+    vcell_t Cc;
+    memset(&Cc, 0, sizeof Cc);
+    Cc.kind = k2;
+    Cc.col = k2 == V_HAND || k2 == V_FLAME || k2 == V_CLUB ? hx(V->c_red) : c2;
+    if (t2[0]) { snprintf(Cc.t, 64, "%s", t2); snprintf(Cc.s, 100, "%s", s2); }
+    /* spare cells for any cell that would repeat another: the filament, the layer, the printer's step, the cooling line, the printer itself */
+    vcell_t ex[5];
+    int nex = 0;
+    memset(ex, 0, sizeof ex);
+    if (fl_.shown) { snprintf(ex[nex].t, 64, "%s", fl_.t); snprintf(ex[nex].s, 100, "%s", fl_.s); ex[nex].kind = V_SQSQ; ex[nex].col = hx(V->c_blue); nex++; }
+    if (G.st.layers > 0 && live_state) { snprintf(ex[nex].t, 64, "Layer %d of %d", G.st.layer, G.st.layers); snprintf(ex[nex].s, 100, "%s", "Printing"); ex[nex].kind = V_SQSQ; ex[nex].col = hx(V->c_blue); nex++; }
+    if (G.st.stage_word[0]) { snprintf(ex[nex].t, 64, "%s", G.st.stage_word); snprintf(ex[nex].s, 100, "%s", "The printer's own step"); ex[nex].kind = V_PRINTER; ex[nex].col = hx(V->c_blue); nex++; }
+    if (vs == VS_DONE || vs == VS_FAILED) { snprintf(ex[nex].t, 64, "%s", vs == VS_FAILED ? "Check the print" : "Plate is cooling"); snprintf(ex[nex].s, 100, "%s", "Wait before you touch it"); ex[nex].kind = V_CLOCK; ex[nex].col = hx(V->c_blue); nex++; }
+    { snprintf(ex[nex].t, 64, "%s", G.st.online ? "Printer is online" : "Printer is offline"); snprintf(ex[nex].s, 100, "%s", G.st.name[0] ? G.st.name : "Paddy"); ex[nex].kind = V_PRINTER; ex[nex].col = hx(V->c_blue); nex++; }
+    if (!Cc.t[0]) Cc = D; /* nothing to say below: the same line the lower right had, then made unique below */
+    vcell_t *cells[4] = {&A, &B, &Cc, &D};
+    for (int ci = 1; ci < 4; ci++) { /* no two cells say the same thing, and none is empty */
+        bool dup = !cells[ci]->t[0];
+        for (int cj = 0; cj < ci && !dup; cj++) if (!strcmp(cells[ci]->t, cells[cj]->t)) dup = true;
+        if (!dup) continue;
+        for (int e = 0; e < nex; e++) {
+            bool used = false;
+            for (int cj = 0; cj < 4; cj++) if (cj != ci && !strcmp(ex[e].t, cells[cj]->t)) used = true;
+            if (!used) { *cells[ci] = ex[e]; break; }
+        }
+    }
     v_row(r, CX0, VY_ROW1, CW, VH_ROW1, A.kind, A.col, false, A.t, A.s, false);
     v_row(r, CX1, VY_ROW1, CW, VH_ROW1, B.kind, B.col, false, B.t, B.s, false);
-    /* bottom left: the safety line or the next useful line */
-    char bt[64], bs_[100];
-    int bk = k2;
-    lv_color_t bc = k2 == V_HAND || k2 == V_FLAME || k2 == V_CLUB ? hx(V->c_red) : c2;
-    bt[0] = bs_[0] = 0;
-    if (t2[0]) { snprintf(bt, sizeof bt, "%s", t2); snprintf(bs_, sizeof bs_, "%s", s2); }
-    else if (vs == VS_DONE || vs == VS_FAILED) { /* warm and nothing else to say: when it ended */
-        char ag[24] = "";
-        if (G.st.ended_at > 0) paddy_ago(ag, sizeof ag, G.st.ended_at, now_s());
-        snprintf(bt, sizeof bt, "%s", vs == VS_FAILED ? "Print failed" : "Print finished");
-        snprintf(bs_, sizeof bs_, "%s", ag[0] ? ag : "A moment ago");
-        bk = vs == VS_FAILED ? V_OCT : V_CHECK; bc = hx(vs == VS_FAILED ? V->c_red : V->c_green);
-    } else { snprintf(bt, sizeof bt, "%s", D.t); snprintf(bs_, sizeof bs_, "%s", D.s); bk = D.kind; bc = D.col; }
-    lv_obj_t *oc = v_row(r, CX0, VY_ROW2, CW, VH_ROW2, bk, bc, false, bt, bs_, false);
+    lv_obj_t *oc = v_row(r, CX0, VY_ROW2, CW, VH_ROW2, Cc.kind, Cc.col, false, Cc.t, Cc.s, false);
     v_row(r, CX1, VY_ROW2, CW, VH_ROW2, D.kind, D.col, false, D.t, D.s, false);
     (void)oc;
     if ((vs == VS_DONE || vs == VS_FAILED) && G.touch == PADDY_TOUCH_COOL && t2[0]) { /* the plate is cool: this cell clears the finished print */

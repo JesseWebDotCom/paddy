@@ -255,12 +255,12 @@ const PS={
      "s": "Printing"
     },
     "finishedDone": {
-     "t": "Print finished",
-     "s": "A moment ago"
+     "t": "Plate is cooling",
+     "s": "Wait before you touch it"
     },
     "finishedFailed": {
-     "t": "Print failed",
-     "s": "A moment ago"
+     "t": "Check the print",
+     "s": "Wait before you touch it"
     },
     "finishedNow": {
      "t": "Print finished",
@@ -353,6 +353,7 @@ const PS={
     "plateCooling": "Cooling down",
     "waitTouch": "Wait before you touch it",
     "readyToPrint": "Ready to print",
+    "readyNext": "Ready for your next print",
     "readySub": "Nothing is printing",
     "plateLab": "plate",
     "nozzleLab": "nozzle",

@@ -127,8 +127,9 @@ function hsPlan(x){
   o.pc={kind:'pct',n:x.pct};o.bar={w:x.pct};
  }else if(key==='ready'){
   o.status=T.ready;o.icon='dot';
-  if(hot||warmT){o.big=ended?hsF(S_.finished,{ago:ended}):H.plateCooling;o.bigSize=38;o.sub=ended?H.plateCooling:H.waitTouch;o.pc={kind:'deg',n:deg(hotMax),lab:nozHot?H.nozzleLab:H.plateLab,hot:hot,warm:warmT}}
-  else{o.big=H.readyToPrint;o.bigSize=40;o.sub=H.readySub;o.pc={kind:'deg',n:deg(x.bed[0]),lab:H.plateLab}}
+  const fin24=x.endedMin>=0&&x.endedMin<1440?hsF(S_.finished,{ago:ended}):''; /* a print finished within a day says so; otherwise the page is ready for the next one */
+  if(hot||warmT){o.big=fin24||H.readyNext;o.bigSize=fin24?38:34;o.sub=H.plateCooling;o.pc={kind:'deg',n:deg(hotMax),lab:nozHot?H.nozzleLab:H.plateLab,hot:hot,warm:warmT}}
+  else{o.big=fin24||H.readyNext;o.bigSize=fin24?40:34;o.sub=H.readySub;o.pc={kind:'deg',n:deg(x.bed[0]),lab:H.plateLab}}
  }else if(key==='failed'){
   o.status=T.failed;o.icon='octagon';o.big=H.failedBig;o.sub=hsF(H.failedSub,{pct:x.pct});o.pc={kind:'pct',n:x.pct};o.bar={w:x.pct};
  }else{ // done
@@ -197,10 +198,21 @@ function hsPlan(x){
  let B=pool.shift()||null;
  if(!B)B=layerCell||fil||cell('printer',HS.BLU,{t:x.online===false?'Printer is offline':'Printer is online',s:x.name||'Paddy'});
  if(!A)A=B;
- if(!C&&(done||failed)){const p=fromP(failed?'finishedFailed':'finishedDone');C={i:failed?'octagon':'check',c:failed?HS.RED:HS.GRN,t:p.t,s:x.endedMin>=0?hsAgoMin(x.endedMin):P.finishedNow.s}}
+ if(!C&&(done||failed))C=fil||(x.stage?cell('printer',HS.BLU,{t:x.stage,s:P.stepCard.s}):cell('clock',HS.BLU,fromP(failed?'finishedFailed':'finishedDone'))); // never a repeat of the status word: the filament that was in use, else the step, else a cooling line
  let D=ai||(fil&&(!B||B.t!==fil.t)&&(!A||A.t!==fil.t)?fil:null)||layerCell||B;
  if(!C)C=D;
- o.grid=[A,B,C,D];
+ // no two cells say the same thing and none is empty: a repeat is replaced by the next spare (filament, layer, step, cooling line, the printer itself)
+ const stepAny=x.stage?cell('printer',HS.BLU,{t:x.stage,s:P.stepCard.s}):null;
+ const coolCell=(done||failed)?cell('clock',HS.BLU,fromP(failed?'finishedFailed':'finishedDone')):null;
+ const onlineCell=cell('printer',HS.BLU,{t:x.online===false?'Printer is offline':'Printer is online',s:x.name||'Paddy'});
+ const spare=[fil,live?layerCell:null,stepAny,coolCell,onlineCell].filter(Boolean);
+ const cells=[A,B,C,D];
+ for(let i=1;i<4;i++){
+  if(cells[i]&&!cells.slice(0,i).some(c=>c&&c.t===cells[i].t))continue;
+  const e=spare.find(s=>!cells.some((c,j)=>j!==i&&c&&c.t===s.t));
+  if(e)cells[i]=e;
+ }
+ o.grid=cells;
  return o;
 }
 
