@@ -295,8 +295,13 @@ func TestMCPTools(t *testing.T) {
 	}
 	_, m = e.rpc(tok, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"report_verdict","arguments":{"status":"failing","problem":"blob","confidence":0.8,"reason":"A lump of filament is on the nozzle."}}}`)
 	time.Sleep(300 * time.Millisecond)
+	if len(heard.all()) != 0 {
+		t.Fatalf("one outside verdict must not alert: %v", heard.all())
+	}
+	_, m = e.rpc(tok, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"report_verdict","arguments":{"status":"failing","problem":"blob","confidence":0.8,"reason":"A lump of filament is on the nozzle."}}}`)
+	time.Sleep(300 * time.Millisecond)
 	if m["result"].(map[string]any)["isError"] == true || len(heard.all()) != 1 || !strings.Contains((heard.all())[0], "A lump of filament is on the nozzle.") {
-		t.Fatalf("an agent's failing verdict should alert at once: %v %v", m, heard.all())
+		t.Fatalf("two agreeing outside verdicts should alert: %v %v", m, heard.all())
 	}
 	_, m = e.rpc(tok, `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"report_verdict","arguments":{"status":"great","reason":"x"}}}`)
 	if m["result"].(map[string]any)["isError"] != true {
@@ -328,5 +333,43 @@ func TestMCPTools(t *testing.T) {
 	}
 	if code, _ := e.get("/mcp", tok); code != 405 {
 		t.Fatalf("GET /mcp: %d", code)
+	}
+}
+
+func TestOneSuspiciousPictureIsNeverAnAlert(t *testing.T) {
+	e, vs, heard := watchEnv(t)
+	vs.reply.Store(`{"status":"warning","problem":"blob","confidence":0.7,"reason":"A lump on the nozzle."}`)
+	if _, err := e.s.watchOnce(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if len(heard.all()) != 0 {
+		t.Fatalf("one picture raised an alert: %v", heard.all())
+	}
+	if w := e.s.watchInfo(); w.Status != "ok" || w.Problem != "none" || !w.Checking || w.AlertAt != 0 {
+		t.Fatalf("the screens show only the quiet checking state: %+v", w)
+	}
+	if h := e.s.pw.store.History(); len(h) == 0 || h[len(h)-1].Confirmed || h[len(h)-1].Frames != 1 || h[len(h)-1].Votes != 1 {
+		t.Fatalf("the history keeps it as unconfirmed evidence: %+v", h)
+	}
+	// the re-check sends both pictures; a second agreeing verdict is a warning
+	if _, err := e.s.watchOnce(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return len(heard.all()) == 1 })
+	w := e.s.watchInfo()
+	if w.Status != "warning" || w.Alert != "warning" || w.Checking || w.Votes != 2 {
+		t.Fatalf("two agreeing pictures make a warning: %+v", w)
+	}
+	if h := e.s.pw.store.History(); !h[len(h)-1].Confirmed || h[len(h)-1].Frames != 2 {
+		t.Fatalf("the second look compared two pictures: %+v", h[len(h)-1])
+	}
+	// a verdict that flips back to ok clears everything
+	vs.reply.Store(`{"status":"ok","problem":"none","confidence":0.9,"reason":"Looks normal."}`)
+	if _, err := e.s.watchOnce(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	if w = e.s.watchInfo(); w.Status != "ok" || w.Checking {
+		t.Fatalf("an ok clears the pending state: %+v", w)
 	}
 }

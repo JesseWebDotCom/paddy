@@ -50,10 +50,30 @@ func TestSmokeVerdictAlertsAtOnceAndLooksEvery30Seconds(t *testing.T) {
 	if err != nil || v.Status != "failing" || v.Problem != "smoke" {
 		t.Fatalf("verdict %+v err %v", v, err)
 	}
+	time.Sleep(200 * time.Millisecond)
+	if len(heard.all()) != 0 {
+		t.Fatal("one picture of smoke must not alert")
+	}
+	e.s.pw.mu.Lock()
+	pending, redo := e.s.pw.pending, !e.s.pw.recheckAt.IsZero()
+	e.s.pw.mu.Unlock()
+	if !pending || !redo {
+		t.Fatal("one picture of smoke is unconfirmed and asks for a re-check in 10 seconds")
+	}
+	if w := e.s.watchInfo(); w.Status != "ok" || !w.Checking {
+		t.Fatalf("the screens must show only the quiet checking state: %+v", w)
+	}
+	if _, err := e.s.watchOnce(context.Background(), false); err != nil { // the re-check
+		t.Fatal(err)
+	}
 	waitFor(t, func() bool { return len(heard.all()) == 1 })
+	if w := e.s.watchInfo(); w.Status != "failing" || w.Alert != "failing" {
+		t.Fatalf("two agreeing pictures confirm it: %+v", w)
+	}
 	now := time.Now()
 	e.s.pw.mu.Lock()
 	e.s.pw.lastRun = now
+	e.s.pw.recheckAt = time.Time{}
 	e.s.pw.mu.Unlock()
 	calls := vs.calls.Load()
 	e.s.watchTick(now.Add(10 * time.Second))

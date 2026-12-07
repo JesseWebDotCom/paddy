@@ -171,37 +171,92 @@ func TestEndpointAndConfig(t *testing.T) {
 	}
 }
 
-func TestTrackerDebounce(t *testing.T) {
+func TestTrackerNeedsAgreement(t *testing.T) {
 	var tr Tracker
-	v := func(s string) Verdict { return Verdict{Job: "J", Status: s, Source: "model"} }
-	if tr.Observe(v("failing"), "warning") {
-		t.Fatal("one failing frame alerted")
+	at := int64(1000)
+	v := func(s, p string) Verdict {
+		at += 12
+		return Verdict{Job: "J", Status: s, Problem: p, Source: "model", At: at}
 	}
-	if !tr.Observe(v("failing"), "warning") {
-		t.Fatal("two failing frames did not alert")
+	d := tr.Observe(v("failing", "spaghetti"), "warning")
+	if d.Alert || !d.Pending || d.Level != 0 || d.Recheck != RecheckAfter || d.Votes != 1 {
+		t.Fatalf("a single suspicious picture must stay unconfirmed and ask for a re-check: %+v", d)
 	}
-	if tr.Observe(v("failing"), "warning") {
+	if tr.Confirmed() != 0 {
+		t.Fatal("nothing is confirmed after one picture")
+	}
+	d = tr.Observe(v("warning", "spaghetti"), "warning")
+	if !d.Alert || d.Level != 1 || d.Pending {
+		t.Fatalf("two agreeing verdicts make a warning: %+v", d)
+	}
+	if d = tr.Observe(v("warning", "spaghetti"), "warning"); d.Alert {
 		t.Fatal("the same trouble alerted again")
 	}
-	tr.Observe(v("ok"), "warning")
-	if !tr.Observe(v("warning"), "warning") {
-		t.Fatal("a warning after an ok did not alert")
+	if tr.Observe(v("ok", "none"), "warning"); tr.Confirmed() != 0 {
+		t.Fatal("an ok clears the state")
 	}
-	if tr.Observe(v("failing"), "warning") {
-		t.Fatal("first failing after a warning alerted without a second one")
+	if d = tr.Observe(v("warning", "blob"), "warning"); d.Alert || !d.Pending {
+		t.Fatalf("a first verdict after an ok is unconfirmed again: %+v", d)
 	}
-	if !tr.Observe(v("failing"), "warning") {
-		t.Fatal("it getting worse did not alert")
+	if d = tr.Observe(v("warning", "detached"), "warning"); d.Alert || d.Votes != 1 {
+		t.Fatalf("two different kinds of problem do not agree: %+v", d)
+	}
+}
+
+func TestFlipBackToOKClearsThePendingState(t *testing.T) {
+	var tr Tracker
+	tr.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", At: 1000}, "warning")
+	d := tr.Observe(Verdict{Job: "J", Status: "ok", Problem: "none", At: 1012}, "warning")
+	if d.Pending || d.Alert || d.Votes != 0 {
+		t.Fatalf("%+v", d)
+	}
+	if d = tr.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", At: 1100}, "warning"); d.Alert {
+		t.Fatal("after the flip back the count starts over")
+	}
+}
+
+func TestErrorNeedsThreeOrTwoSure(t *testing.T) {
+	var tr Tracker
+	f := func(at int64, conf float64) Verdict {
+		return Verdict{Job: "J", Status: "failing", Problem: "spaghetti", Confidence: conf, At: at}
+	}
+	tr.Observe(f(1000, 0.7), "warning")
+	d := tr.Observe(f(1100, 0.7), "warning")
+	if d.Level != 1 || !d.Alert || d.Need != ErrorVerdicts || d.Recheck == 0 {
+		t.Fatalf("two failing verdicts are a warning, with a re-check to settle it: %+v", d)
+	}
+	if d = tr.Observe(f(1200, 0.7), "warning"); d.Level != 2 || !d.Alert {
+		t.Fatalf("three agreeing failing verdicts within 10 minutes are an error: %+v", d)
 	}
 	var t2 Tracker
-	if t2.Observe(v("warning"), "failing") {
+	t2.Observe(f(1000, 0.95), "warning")
+	if d = t2.Observe(f(1012, 0.92), "warning"); d.Level != 2 {
+		t.Fatalf("two failing verdicts, both at least 90 percent sure, are an error: %+v", d)
+	}
+	var t3 Tracker
+	t3.Observe(f(1000, 0.7), "warning")
+	t3.Observe(f(1100, 0.7), "warning")
+	if d = t3.Observe(f(1000+601+100, 0.7), "warning"); d.Level == 2 {
+		t.Fatal("verdicts more than 10 minutes apart do not add up to an error")
+	}
+	var t4 Tracker
+	if d = t4.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", At: 1}, "failing"); d.Alert {
 		t.Fatal("a warning alerted with the threshold at failing")
 	}
-	if !t2.Observe(Verdict{Job: "J", Status: "failing", Source: "agent"}, "failing") {
-		t.Fatal("an agent's failing verdict should alert at once")
+	if d = t4.Observe(Verdict{Job: "K", Status: "warning", Problem: "blob", At: 2}, "warning"); d.Alert || !d.Pending {
+		t.Fatal("a new job starts clean, with one unconfirmed verdict")
 	}
-	if !t2.Observe(Verdict{Job: "K", Status: "warning", Source: "model"}, "warning") {
-		t.Fatal("a new job starts clean")
+}
+
+func TestOutsideVerdictsCountAsOneEach(t *testing.T) {
+	var tr Tracker
+	a := Verdict{Job: "J", Status: "failing", Problem: "spaghetti", Source: "agent", At: 1000}
+	if d := tr.Observe(a, "failing"); d.Alert || !d.Pending {
+		t.Fatalf("an outside program's single failing verdict must not alert: %+v", d)
+	}
+	a.At = 1100
+	if d := tr.Observe(a, "failing"); d.Alert && d.Level == 2 {
+		t.Fatalf("two outside verdicts are a warning at most: %+v", d)
 	}
 }
 
@@ -284,28 +339,33 @@ func TestRealFrame(t *testing.T) {
 	t.Logf("%.1fs: %+v", time.Since(start).Seconds(), v)
 }
 
-func TestSmokeAndFlameAreFailingAndAlertAtOnce(t *testing.T) {
+func TestSmokeAndFlameAreFailingButNeedTwoLooksInThirtySeconds(t *testing.T) {
 	for _, p := range []string{"smoke", "flame"} {
 		v, err := ParseVerdict(`{"status":"warning","problem":"` + p + `","confidence":0.7,"reason":"Something is burning."}`)
 		if err != nil || v.Status != "failing" || v.Problem != p {
 			t.Fatalf("%s: %+v %v", p, v, err)
 		}
 		var tr Tracker
-		v.Job = "Benchy"
-		if !tr.Observe(v, "failing") {
-			t.Fatalf("%s must alert on the first look, even with the threshold at failing", p)
+		v.Job, v.At = "Benchy", 1000
+		d := tr.Observe(v, "failing")
+		if d.Alert || !d.Pending || d.Recheck != RecheckEmerg {
+			t.Fatalf("%s: one look is unconfirmed and asks for a re-check in 10 seconds: %+v", p, d)
 		}
-		if tr.Observe(v, "failing") {
+		v.At = 1010
+		if d = tr.Observe(v, "failing"); !d.Alert || d.Level != 2 {
+			t.Fatalf("%s: two agreeing looks within 30 seconds alert, even with the threshold at failing: %+v", p, d)
+		}
+		v.At = 1020
+		if d = tr.Observe(v, "failing"); d.Alert {
 			t.Fatal("the same emergency must not alert again at every look")
 		}
-	}
-	var tr Tracker
-	v := Verdict{Job: "x", Status: "failing", Problem: "spaghetti"}
-	if tr.Observe(v, "warning") {
-		t.Fatal("spaghetti still needs two looks")
-	}
-	if !strings.Contains(Prompt, "smoke|flame") {
-		t.Fatal("the prompt must offer smoke and flame")
+		var slow Tracker
+		v.At = 2000
+		slow.Observe(v, "failing")
+		v.At = 2045
+		if d = slow.Observe(v, "failing"); d.Level == 2 {
+			t.Fatalf("%s: looks 45 seconds apart are not the fast path", p)
+		}
 	}
 }
 
@@ -318,5 +378,39 @@ func TestPrinterProblemsAreKnownWords(t *testing.T) {
 		if !strings.Contains(Prompt, p) {
 			t.Fatalf("the prompt must offer %s", p)
 		}
+	}
+}
+
+func TestPromptOffersSmokeAndFlame(t *testing.T) {
+	if !strings.Contains(Prompt, "smoke|flame") {
+		t.Fatal("the prompt must offer smoke and flame")
+	}
+}
+
+func TestAReCheckSendsBothPictures(t *testing.T) {
+	var sent map[string]any
+	s := fake(t, 200, chat(`{"status":"warning","problem":"blob","confidence":0.6,"reason":"A lump on the nozzle."}`), &sent, nil)
+	defer s.Close()
+	i := in()
+	i.Prev, i.PrevAgo = []byte{0xff, 0xd8, 0x01, 0xff, 0xd9}, 12
+	v, err := Ask(context.Background(), nil, cfg(s.URL), "", i)
+	if err != nil || v.Frames != 2 {
+		t.Fatalf("%+v %v", v, err)
+	}
+	parts := sent["messages"].([]any)[1].(map[string]any)["content"].([]any)
+	images := 0
+	for _, p := range parts {
+		if p.(map[string]any)["type"] == "image_url" {
+			images++
+		}
+	}
+	if images != 3 { // the older picture, the newer one, the plate
+		t.Fatalf("a re-check sends the older and the newer picture (and the plate): %d images", images)
+	}
+	if note := parts[0].(map[string]any)["text"].(string); !strings.Contains(note, "12 seconds older") {
+		t.Fatalf("the note must say how old the first picture is: %q", note)
+	}
+	if one, _ := Ask(context.Background(), nil, cfg(s.URL), "", in()); one.Frames != 1 {
+		t.Fatal("a regular look compares one picture")
 	}
 }

@@ -96,6 +96,12 @@ type Verdict struct {
 	Percent    int     `json:"percent,omitempty"`
 	Layer      int     `json:"layer,omitempty"`
 	Alerted    bool    `json:"alerted,omitempty"`
+	// The evidence: how many agreeing verdicts stood behind this one, how many a confirmed state needs, whether it was confirmed, and how many pictures the
+	// model compared (2 for a re-check, which sends the older and the newer picture).
+	Votes     int  `json:"votes,omitempty"`
+	Need      int  `json:"need,omitempty"`
+	Confirmed bool `json:"confirmed,omitempty"`
+	Frames    int  `json:"frames,omitempty"`
 }
 
 var problems = map[string]bool{"spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "toolhead-off": true, "plate-off": true, "knocked-loose": true, "toolhead-hit": true, "first-layer": true, "plate-not-clear": true, "plate-type": true, "other": true, "none": true}
@@ -171,6 +177,8 @@ type Input struct {
 	Final     bool   // the print has ended: judge how it came out
 	Stage     string // start, firstlayer or end: a look with its own question (see Stage* below)
 	BedType   string // the build plate the file was sliced for, such as "Textured PEI Plate"
+	Prev      []byte // the older picture of a re-check (JPEG): the model compares it with Frame, the newer one
+	PrevAgo   int    // how many seconds older Prev is
 }
 
 // The looks with a question of their own. A regular look has no stage.
@@ -202,6 +210,9 @@ func stageNote(in Input) string {
 func (in Input) note() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Print: %s.", orElse(in.Job, "unnamed"))
+	if len(in.Prev) > 0 {
+		fmt.Fprintf(&b, " You get two pictures of the camera: the first is %d seconds older than the second. Compare them: say whether the trouble is still there, is growing or is gone, and judge by the newer one.", in.PrevAgo)
+	}
 	if in.Final {
 		b.WriteString(" The print has just ended: judge how it came out.")
 	} else {
@@ -333,6 +344,10 @@ func Ask(ctx context.Context, hc *http.Client, c Config, key string, in Input) (
 	}
 	v.At, v.Job, v.Source = time.Now().Unix(), in.Job, "model"
 	v.Percent, v.Layer = in.Percent, in.Layer
+	v.Frames = 1
+	if len(in.Prev) > 0 {
+		v.Frames = 2
+	}
 	return v, nil
 }
 
@@ -344,10 +359,11 @@ func hostOf(u string) string {
 }
 
 func openaiBody(c Config, in Input) ([]byte, error) {
-	parts := []any{
-		map[string]any{"type": "text", "text": in.note()},
-		map[string]any{"type": "image_url", "image_url": map[string]any{"url": dataURI(in.Frame)}},
+	parts := []any{map[string]any{"type": "text", "text": in.note()}}
+	if len(in.Prev) > 0 {
+		parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]any{"url": dataURI(in.Prev)}})
 	}
+	parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]any{"url": dataURI(in.Frame)}})
 	if len(in.Plate) > 0 {
 		parts = append(parts, map[string]any{"type": "image_url", "image_url": map[string]any{"url": dataURI(in.Plate)}})
 	}
@@ -364,7 +380,11 @@ func anthropicBody(c Config, in Input) ([]byte, error) {
 	img := func(b []byte) any {
 		return map[string]any{"type": "image", "source": map[string]any{"type": "base64", "media_type": mime(b), "data": base64.StdEncoding.EncodeToString(b)}}
 	}
-	parts := []any{img(in.Frame)}
+	parts := []any{}
+	if len(in.Prev) > 0 {
+		parts = append(parts, img(in.Prev))
+	}
+	parts = append(parts, img(in.Frame))
 	if len(in.Plate) > 0 {
 		parts = append(parts, img(in.Plate))
 	}
@@ -448,42 +468,126 @@ func rank(s string) int {
 	return 0
 }
 
-// Tracker decides which verdicts raise an alert. A failing verdict needs two in a row, so one odd frame stays quiet; a warning alerts at
-// once when the threshold is warning. Each level alerts once per run of trouble: it speaks again only when things get worse or after an ok.
-// A verdict from an outside agent has done its own thinking, so a failing one alerts at once. So does smoke or flame: nobody waits for a second look.
+// Tracker decides which verdicts raise an alert, and never from one picture alone. A suspicious verdict (warning or failing, any problem) is only
+// "unconfirmed" until others agree: a WARNING needs 2 verdicts in a row about the same kind of problem; an ERROR needs 3 agreeing failing verdicts
+// within 10 minutes, or 2 failing ones that were both at least 90 percent sure; smoke or flame needs 2 agreeing verdicts within 30 seconds (the fastest
+// path, with re-checks every 10 seconds). An ok verdict clears the pending state. A verdict from an outside program counts as one verdict like the rest.
+// Each level alerts once per run of trouble: it speaks again only when things get worse or after an ok.
 type Tracker struct {
 	mu    sync.Mutex
 	job   string
-	prev  string
-	level int // the highest level alerted since the last ok
+	run   []Verdict // the suspicious verdicts in a row about one kind of problem, newest last
+	level int       // the highest level alerted since the last ok
+	shown int       // the level the latest verdicts confirm right now
 }
 
-// Observe takes a verdict and says whether it raises an alert.
-func (t *Tracker) Observe(v Verdict, threshold string) bool {
+// The numbers behind the rules, in one place.
+const (
+	WarnVerdicts   = 2
+	ErrorVerdicts  = 3
+	ErrorSpan      = 10 * 60 // seconds
+	ErrorSureVotes = 2
+	ErrorSure      = 0.9
+	EmergVotes     = 2
+	EmergSpan      = 30 // seconds
+	RecheckAfter   = 12 * time.Second
+	RecheckEmerg   = 10 * time.Second
+	maxRun         = 8
+)
+
+// Decision is what a verdict changed.
+type Decision struct {
+	Alert   bool          // raise the alert now
+	Level   int           // the confirmed level after this verdict: 0 none, 1 warning, 2 error
+	Pending bool          // suspicious but not confirmed yet: the screens say only "checking again"
+	Votes   int           // agreeing verdicts so far
+	Need    int           // how many the next level needs
+	Recheck time.Duration // when to look again with a fresh picture (0: no need)
+}
+
+// Observe takes a verdict and says what it changes.
+func (t *Tracker) Observe(v Verdict, threshold string) Decision {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if v.Job != t.job {
-		t.job, t.prev, t.level = v.Job, "", 0
+		t.job, t.run, t.level, t.shown = v.Job, nil, 0, 0
 	}
-	prev := t.prev
-	t.prev = v.Status
-	r := rank(v.Status)
-	if r == 0 {
-		t.level = 0
-		return false
+	if rank(v.Status) == 0 {
+		t.run, t.level, t.shown = nil, 0, 0
+		return Decision{}
 	}
-	if r <= t.level {
-		return false
+	if n := len(t.run); n > 0 && t.run[n-1].Problem != v.Problem {
+		t.run = nil
 	}
-	if r == 2 {
-		if prev != "failing" && v.Source != "agent" && !Emergency(v.Problem) {
-			return false
+	keep := t.run[:0]
+	for _, p := range t.run {
+		if v.At-p.At <= ErrorSpan {
+			keep = append(keep, p)
 		}
-	} else if threshold == "failing" {
-		return false
 	}
-	t.level = r
-	return true
+	t.run = append(keep, v)
+	if len(t.run) > maxRun {
+		t.run = t.run[len(t.run)-maxRun:]
+	}
+	n := len(t.run)
+	d := Decision{Votes: n, Need: WarnVerdicts}
+	lvl := 0
+	failing, sure := 0, 0
+	for _, p := range t.run {
+		if p.Status == "failing" {
+			failing++
+			if p.Confidence >= ErrorSure {
+				sure++
+			}
+		}
+	}
+	if Emergency(v.Problem) {
+		c := 0
+		for _, p := range t.run {
+			if v.At-p.At <= EmergSpan {
+				c++
+			}
+		}
+		d.Votes, d.Need = c, EmergVotes
+		if c >= EmergVotes {
+			lvl = 2
+		}
+	} else {
+		if failing >= ErrorVerdicts || sure >= ErrorSureVotes {
+			lvl = 2
+		} else if n >= WarnVerdicts {
+			lvl = 1
+			if failing > 0 {
+				d.Need = ErrorVerdicts
+			}
+		}
+	}
+	d.Level = lvl
+	t.shown = lvl
+	if lvl > t.level && !(lvl == 1 && threshold == "failing") {
+		t.level = lvl
+		d.Alert = true
+	}
+	d.Pending = lvl == 0
+	switch {
+	case lvl == 0 && n < maxRun:
+		d.Recheck = RecheckAfter
+		if Emergency(v.Problem) {
+			d.Recheck = RecheckEmerg
+		}
+	case lvl == 1 && failing > 0 && n < maxRun:
+		d.Recheck = RecheckAfter // the verdicts say failing: look again to settle between warning and error
+	case lvl == 2 && Emergency(v.Problem) && n < maxRun:
+		d.Recheck = RecheckEmerg
+	}
+	return d
+}
+
+// Confirmed is the level the screens may show: 0 until verdicts agree, then 1 (warning) or 2 (error), until an ok.
+func (t *Tracker) Confirmed() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.shown
 }
 
 // ---- storage ----

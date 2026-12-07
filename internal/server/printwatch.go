@@ -38,6 +38,15 @@ type printWatch struct {
 	fastUntil   time.Time // after a smoke or flame verdict: look every 30 seconds until then
 	startKey    string    // the print that already had its look before starting
 	flKey       string    // the print that already had its first-layer look
+	// A suspicious verdict is unconfirmed until others agree. pending says so (the screens show only "checking again"), recheckAt is when to look again with a
+	// fresh picture, prevFrame/prevAt are the picture that raised the doubt, which the re-check sends along with the new one.
+	pending   bool
+	votes     int
+	need      int
+	recheckAt time.Time
+	prevFrame []byte
+	prevAt    time.Time
+	lastBad   watch.Verdict // the newest suspicious verdict (what a confirmed state reports)
 }
 
 // EnableWatch turns Print watch on for this server (it still does nothing until the owner switches it on) and starts its timer.
@@ -66,6 +75,19 @@ func (s *Server) watchInfo() *bambu.WatchInfo {
 	}
 	s.pw.mu.Lock()
 	w.AlertAt, w.Alert, w.Down = s.pw.alertAt, s.pw.alertStatus, s.pw.down
+	// Screens only ever see confirmed states: a single suspicious look is shown as "ok" with Checking set (the quiet "checking again" state).
+	switch s.pw.tr.Confirmed() {
+	case 0:
+		if w.Status != "" && w.Status != "ok" {
+			w.Status, w.Problem, w.Reason = "ok", "none", ""
+		}
+	case 1:
+		w.Status, w.Problem, w.Reason = "warning", s.pw.lastBad.Problem, s.pw.lastBad.Reason
+	default:
+		w.Status, w.Problem, w.Reason = "failing", s.pw.lastBad.Problem, s.pw.lastBad.Reason
+	}
+	w.Checking = s.pw.pending || s.pw.busy.Load()
+	w.Votes, w.Need = s.pw.votes, s.pw.need
 	s.pw.mu.Unlock()
 	return w
 }
@@ -79,6 +101,21 @@ func (s *Server) watchTick(now time.Time) {
 	}
 	st := s.Store.Snapshot()
 	if !st.Online {
+		return
+	}
+	pw.mu.Lock()
+	redo := !pw.recheckAt.IsZero() && !now.Before(pw.recheckAt)
+	if redo {
+		pw.recheckAt = time.Time{}
+	}
+	pw.mu.Unlock()
+	if redo && (st.Phase == "printing" || st.Phase == "paused" || st.Phase == "prepare") && pw.busy.CompareAndSwap(false, true) {
+		go func() { // the second look at a doubt: a fresh picture, sent together with the first
+			defer pw.busy.Store(false)
+			if _, err := s.watchOnceStage(context.Background(), false, ""); err != nil {
+				log.Printf("Print watch: %v", err)
+			}
+		}()
 		return
 	}
 	final := false
@@ -207,8 +244,14 @@ func (s *Server) watchOnceStage(ctx context.Context, final bool, stage string) (
 		return watch.Verdict{}, err
 	}
 	st := s.Store.Snapshot()
+	pw.mu.Lock()
+	prev, prevAt := pw.prevFrame, pw.prevAt
+	pw.mu.Unlock()
 	in := watch.Input{Frame: frame, Job: st.Job, Filaments: s.watchFilaments(), Layer: st.Layer, Layers: st.Layers, Percent: st.Percent, Final: final}
 	in.Stage = stage
+	if len(prev) > 0 && !final && time.Since(prevAt) < 2*time.Minute {
+		in.Prev, in.PrevAgo = prev, int(time.Since(prevAt).Seconds())
+	}
 	if st.Job != "" {
 		in.Plate = s.watchPlate(st.Job, st.Plate)
 		if stage == watch.StageStart {
@@ -243,29 +286,53 @@ func (s *Server) watchDown(down bool) {
 func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 	pw := s.pw
 	cfg := pw.store.Config()
-	alert := v.Problem != "plate-type" && pw.tr.Observe(v, cfg.Threshold) // a plate-type doubt is for the Health page, never an alert
-	v.Alerted = alert
-	if watch.Emergency(v.Problem) && v.Status == "failing" {
-		pw.mu.Lock()
-		pw.fastUntil = time.Now().Add(watch.EmergencySpan)
-		pw.mu.Unlock()
+	var d watch.Decision
+	if v.Problem != "plate-type" { // a plate-type doubt is for the Health page, never an alert
+		d = pw.tr.Observe(v, cfg.Threshold)
 	}
+	alert := d.Alert
+	v.Alerted = alert
+	v.Votes, v.Need, v.Confirmed = d.Votes, d.Need, d.Level > 0
+	pw.mu.Lock()
+	pw.pending, pw.votes, pw.need = d.Pending, d.Votes, d.Need
+	if v.Status == "ok" {
+		pw.votes, pw.need = 0, 0
+		pw.recheckAt, pw.prevFrame = time.Time{}, nil
+	} else {
+		pw.lastBad = v
+		if d.Recheck > 0 {
+			pw.recheckAt = time.Now().Add(d.Recheck)
+			if len(frame) > 0 {
+				pw.prevFrame, pw.prevAt = frame, time.Now()
+			}
+		} else {
+			pw.recheckAt, pw.prevFrame = time.Time{}, nil
+		}
+	}
+	if watch.Emergency(v.Problem) && v.Status == "failing" && d.Level == 2 {
+		pw.fastUntil = time.Now().Add(watch.EmergencySpan)
+	}
+	pw.mu.Unlock()
 	pw.store.Add(v)
 	if alert {
 		if len(frame) == 0 {
 			frame = s.latestFrame()
 		}
 		pw.mu.Lock()
-		pw.alertAt, pw.alertStatus, pw.alertFrame = time.Now().Unix(), v.Status, frame
+		lvlName := "warning" // the confirmed level, not the word of this one verdict
+		if d.Level == 2 {
+			lvlName = "failing"
+		}
+		pw.alertAt, pw.alertStatus, pw.alertFrame = time.Now().Unix(), lvlName, frame
 		pw.mu.Unlock()
-		detail := strings.ToUpper(v.Status[:1]) + v.Status[1:] + ": " + v.Reason
+		detail := strings.ToUpper(lvlName[:1]) + lvlName[1:] + ": " + v.Reason
 		if s.Audit != nil {
 			s.Audit.Add("Print watch", fmt.Sprintf("%s (%s, %s)", detail, v.Problem, v.Source))
 		}
 		if s.Alerts != nil {
 			s.Alerts.Handle(events.Event{Type: events.Watch, Job: v.Job, Detail: detail, At: time.Now()})
 		}
-		if cfg.AutoPause && v.Status == "failing" {
+		if cfg.AutoPause && v.Status == "failing" && d.Level == 2 { // an error confirmed by several verdicts, never one picture
 			if err := s.pausePrint("Print watch paused the print: " + v.Reason); err != nil {
 				log.Printf("Print watch could not pause: %v", err)
 			}

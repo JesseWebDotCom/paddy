@@ -20,17 +20,29 @@ Print watch looks at your camera while a print runs and tells you when something
 
 If Paddy runs on a different computer than MaiPai Home, see [Use MaiPai Home from a server on another computer](#use-maipai-home-from-a-server-on-another-computer).
 
+## Paddy needs the AI to agree before it warns you
+
+One odd picture is never enough. A shadow, a reflection or a moving toolhead can fool a model for a single frame, so Paddy waits for the AI to agree with itself:
+
+- **First doubt:** the eye shows a quiet **Checking again** state. Nothing turns orange, nothing beeps, nothing is sent to your phone. About 12 seconds later Paddy takes a fresh picture and sends the model the older and the newer one together, so it can see whether the trouble is still there.
+- **Warning (orange):** two looks in a row about the same kind of problem.
+- **Error (red):** three agreeing failing looks within 10 minutes, or two failing looks that were both at least 90 percent sure.
+- **Smoke or flame:** the fastest path. Two agreeing looks within 30 seconds, with a new look every 10 seconds.
+- **If the next look says all is well,** the doubt is dropped and the count starts over.
+
+A program that reports a verdict through MCP counts as one look, the same as Paddy's own. Automatic pausing, if you turned it on, waits for an error confirmed this way. Open the eye to see how many looks agreed, and when.
+
 ## What it does
 
 - While a print runs, Paddy takes one camera picture every few minutes (3 by default; you can pick 1 to 15) and asks the model whether the print looks right. It also looks once more when the print ends.
 - With each picture it sends the print's name, the layer, the percent done, the filament and the print file's own picture of the finished plate, so the model knows what the part should look like.
 - The answer is one of **ok**, **warning** or **failing**, with a short reason and the kind of problem: tangled filament, a part that came off, a lump on the nozzle, shifted layers, nothing coming out, smoke, a flame, the toolhead hanging loose or having hit the print, the build plate out of place, a print knocked loose, or something else.
 - A small eye sits at the top right of the print screen. Green is watching and all is well. Orange with a mark is a possible problem. A red triangle is a failing print. Gray with a slash means the AI did not answer. Tap it to see the last look, how sure the AI was, how often it looks and which AI it is.
-- On a possible problem the top card turns orange and says **CHECK PRINT**. When the AI sees the same trouble twice in a row it turns red and says **PRINT FAILING**. The Pause button turns orange, or Hold to stop turns red. Nothing is paused or stopped for you unless you switched that on.
+- When two looks in a row agree on a possible problem the top card turns orange and says **CHECK PRINT**. When three failing looks agree it turns red and says **PRINT FAILING**. The Pause button turns orange, or Hold to stop turns red. Nothing is paused or stopped for you unless you switched that on.
 
 ## When it alerts you
 
-A warning alerts you at once. A failing answer has to happen twice in a row, so one odd picture stays quiet. Smoke or a flame is the exception: it alerts at once, and Paddy then looks every 30 seconds for 5 minutes. Each kind of trouble alerts once, then stays quiet until the print looks fine again or gets worse.
+Nothing alerts you from one picture. A warning needs two agreeing looks, an error needs three (see above). Smoke or a flame is the fastest path: two agreeing looks within 30 seconds, and Paddy then keeps looking every 30 seconds for 5 minutes. Each kind of trouble alerts once, then stays quiet until the print looks fine again or gets worse.
 
 An alert reaches the same places as your other alerts: your phone, ntfy or a webhook, and the screens play their warning tone. The alert says why, and the camera picture is on the Print watch page. Under **Alert me on** you can choose **Only failing** to skip warnings. Quiet hours still silence the tone but not the message.
 
@@ -38,7 +50,7 @@ A model can be wrong, especially in a dark or blurry picture. Treat an alert as 
 
 ## Pause by itself (off)
 
-You can let Print watch send one command, **Pause**, when it is sure a print is failing (two failing answers in a row). To turn it on, type `pause my prints` in the box on the Print watch page and switch it on. It cannot stop a print, and you resume from the printer or any Paddy screen. It is off unless you do this.
+You can let Print watch send one command, **Pause**, when it is sure a print is failing (an error confirmed by three looks). To turn it on, type `pause my prints` in the box on the Print watch page and switch it on. It cannot stop a print, and you resume from the printer or any Paddy screen. It is off unless you do this.
 
 ## Use it from Claude or another AI program
 
@@ -114,7 +126,7 @@ If Paddy runs on one computer and MaiPai Home on another, Paddy cannot talk to M
 | The model did not answer in the form Paddy asked for | The model is too small or too chatty. Pick a bigger vision model. |
 | The vision server does not know that address or model (404) | Check the model's name exactly as the server lists it. |
 | Print watch shows **Can't reach the AI** and Paddy runs on another computer | Check that MaiPai Home is running and that the `paddy-watch-tunnel` service is active on Paddy's computer. It reconnects by itself. |
-| It never alerts | Look once now, and read the answer. Print watch alerts on a warning, or on two failing answers in a row. |
+| It never alerts | Look once now, and read the answer. Print watch alerts when two looks agree on a warning, or three on a failing print. |
 
 Next: [Health](health.md) shows what the AI saw before a print starts and in its first layers, [Safety](safety.md) says what Paddy cannot do, [Alerts](alerts.md) shows how to choose who hears about a print, and [Privacy](privacy.md) lists everything Paddy sends out of your house.
 
