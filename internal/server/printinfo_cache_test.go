@@ -86,25 +86,44 @@ func TestPickPlateAndTheTipSource(t *testing.T) {
 	}
 	// where the tip's material comes from
 	fil := printInfoOut{Filaments: []printFil{{Type: "ABS"}}}
-	if ty, from := tipSource(fil, bambu.State{}); ty != "ABS" || from != "the job's filaments" {
+	if ty, from, _ := tipSource(fil, bambu.State{}); ty != "ABS" || from != "the job's filaments" {
 		t.Fatalf("%q %q", ty, from)
 	}
 	spool := bambu.State{Trays: []bambu.Tray{{Type: "PLA", Active: true}}}
-	if ty, from := tipSource(printInfoOut{}, spool); ty != "PLA" || from != "the spool in use" {
+	if ty, from, _ := tipSource(printInfoOut{}, spool); ty != "PLA" || from != "the spool in use" {
 		t.Fatalf("%q %q", ty, from)
 	}
 	hot := printInfoOut{JobNozzleC: 270, JobBedC: 90}
-	if ty, from := tipSource(hot, bambu.State{}); ty != "ABS" || from != "the job's temperatures" {
+	if ty, from, _ := tipSource(hot, bambu.State{}); ty != "ABS" || from != "the job's temperatures" {
 		t.Fatalf("an ABS-like job with no list and no active spool: %q %q", ty, from)
 	}
-	if ty, _ := tipSource(printInfoOut{JobNozzleC: 215, JobBedC: 60}, bambu.State{}); ty != "" {
+	if ty, _, _ := tipSource(printInfoOut{JobNozzleC: 215, JobBedC: 60}, bambu.State{}); ty != "" {
 		t.Fatalf("PLA-like temperatures give no door tip: %q", ty)
 	}
 	live := bambu.State{Phase: "printing", Nozzle: bambu.Temp{Target: 260}}
-	if ty, from := tipSource(printInfoOut{}, live); ty != "ABS" || from != "the nozzle's temperature" {
+	if ty, from, _ := tipSource(printInfoOut{}, live); ty != "ABS" || from != "the nozzle's temperature" {
 		t.Fatalf("%q %q", ty, from)
 	}
-	if ty, _ := tipSource(printInfoOut{}, bambu.State{Phase: "idle", Nozzle: bambu.Temp{Target: 260}}); ty != "" {
+	if ty, _, _ := tipSource(printInfoOut{}, bambu.State{Phase: "idle", Nozzle: bambu.Temp{Target: 260}}); ty != "" {
 		t.Fatal("a nozzle target says nothing when nothing is printing")
+	}
+	// the spool in use comes before the job's list; a profile id names the family when the type is blank; the stricter material wins a disagreement
+	both := bambu.State{Trays: []bambu.Tray{{Type: "PETG", Active: true}}}
+	if ty, from, conf := tipSource(fil, both); ty != "ABS" || from != "the job's filaments" || conf != "medium" {
+		t.Fatalf("the job says ABS, the spool PETG: the stricter wins: %q %q %q", ty, from, conf)
+	}
+	if ty, from, conf := tipSource(printInfoOut{Filaments: []printFil{{Type: "PLA"}}}, bambu.State{Trays: []bambu.Tray{{Type: "ABS", Active: true}}}); ty != "ABS" || from != "the spool in use" || conf != "high" {
+		t.Fatalf("%q %q %q", ty, from, conf)
+	}
+	prof := bambu.State{Trays: []bambu.Tray{{Profile: "GFB01", Active: true}}}
+	if ty, _, conf := tipSource(printInfoOut{}, prof); ty != "ASA" || conf != "medium" {
+		t.Fatalf("GFB01 is ASA: %q %q", ty, conf)
+	}
+	ext := bambu.State{Ext: &bambu.Tray{Type: "PLA", Active: true}}
+	if ty, from, _ := tipSource(printInfoOut{}, ext); ty != "PLA" || from != "the external spool" {
+		t.Fatalf("%q %q", ty, from)
+	}
+	if ty, _, conf := tipSource(printInfoOut{}, bambu.State{Trays: []bambu.Tray{{TempMax: 270, Active: true}}}); ty != "ABS" || conf != "low" {
+		t.Fatalf("a hot tag range with no type is ABS-class, low confidence: %q %q", ty, conf)
 	}
 }

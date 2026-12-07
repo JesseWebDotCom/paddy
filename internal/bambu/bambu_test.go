@@ -319,3 +319,33 @@ func TestActiveTraySurvivesPartialPushesAndNumbers(t *testing.T) {
 		t.Fatalf("255 is none: %d", act())
 	}
 }
+
+func TestPartialAMSPushesKeepTheTraysAndExternalSpool(t *testing.T) {
+	st := NewStore("P1S")
+	full := `{"print":{"ams":{"tray_now":"254","tray_tar":"255","ams":[{"id":"0","humidity":"4","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF","remain":80,"tray_sub_brands":"Bambu PLA Basic","tray_info_idx":"GFA00","nozzle_temp_min":"190","nozzle_temp_max":"230","tray_uuid":"A1B2","tag_uid":"C3D4"}]}]},"vt_tray":{"tray_type":"ABS","tray_color":"00FF00FF","nozzle_temp_max":"270"}}}`
+	st.Apply([]byte(full))
+	s := st.Snapshot()
+	if len(s.Trays) != 1 || s.Trays[0].Profile != "GFA00" || s.Trays[0].Sub != "Bambu PLA Basic" || s.Trays[0].TempMax != 230 || s.Trays[0].Active {
+		t.Fatalf("%+v", s.Trays)
+	}
+	if s.Ext == nil || !s.Ext.Active || s.Ext.Type != "ABS" || s.Ext.TempMax != 270 || s.Changing {
+		t.Fatalf("254 is the external spool: %+v", s.Ext)
+	}
+	// a partial push carries only the remain: the type, profile and the 254 survive
+	st.Apply([]byte(`{"print":{"ams":{"ams":[{"id":"0","tray":[{"id":"0","remain":79}]}]}}}`))
+	s = st.Snapshot()
+	if s.Trays[0].Type != "PLA" || s.Trays[0].Profile != "GFA00" || s.Trays[0].Remain != 79 || s.Trays[0].Color != "#ff0000" || !s.Ext.Active {
+		t.Fatalf("%+v %+v", s.Trays[0], s.Ext)
+	}
+	// a filament change: tray_tar names another tray
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":"0","tray_tar":"1","ams":[]}}}`))
+	s = st.Snapshot()
+	if !s.Changing || !s.Trays[0].Active || s.Ext.Active {
+		t.Fatalf("%+v changing=%v", s.Trays[0], s.Changing)
+	}
+	raw := st.RawAMS()
+	b, _ := json.Marshal(raw)
+	if strings.Contains(string(b), "A1B2") || strings.Contains(string(b), "C3D4") {
+		t.Fatalf("spool identifiers must not leave in the debug capture: %s", b)
+	}
+}

@@ -119,6 +119,12 @@ type Tray struct {
 	Weight int `json:"weight,omitempty"`
 	// Temp is the AMS unit's own temperature in degrees C, when the unit reports one.
 	Temp float64 `json:"temp,omitempty"`
+	// Sub is the maker's product line ("Bambu PLA Basic"), Profile the printer's profile id ("GFA00" is Bambu PLA Basic), and TempMin/TempMax the
+	// nozzle range the spool's tag asks for. They help tell a family when the plain type is generic or missing.
+	Sub     string `json:"sub,omitempty"`
+	Profile string `json:"profile,omitempty"`
+	TempMin int    `json:"tempMin,omitempty"`
+	TempMax int    `json:"tempMax,omitempty"`
 }
 
 // State is everything the UI needs, and nothing it does not.
@@ -205,7 +211,9 @@ type State struct {
 	Light      bool   `json:"light"`
 	Trays      []Tray `json:"trays"`
 	// Ext is the external spool (the one that feeds without an AMS); nil when the printer does not report one.
-	Ext       *Tray   `json:"ext,omitempty"`
+	Ext *Tray `json:"ext,omitempty"`
+	// Changing is true while the printer is swapping filament (tray_tar names a tray other than the one loaded).
+	Changing  bool    `json:"changing,omitempty"`
 	Error     string  `json:"error,omitempty"`
 	ErrorCode string  `json:"errorCode,omitempty"` // for searching, like 0300 400C
 	Alerts    []Alert `json:"alerts"`
@@ -226,7 +234,10 @@ type Store struct {
 	mu      sync.Mutex
 	s       State
 	trays   map[int]Tray
-	trayNow int // the last tray_now the printer said (see applyAMS)
+	trayNow int             // the last tray_now the printer said (see applyAMS)
+	trayTar int             // the last tray_tar: the tray a filament change is heading for, -1 none
+	rawAMS  json.RawMessage // the last ams and vt_tray objects as the printer sent them, for /api/debug/ams (see RawAMS)
+	rawExt  json.RawMessage
 	state   string
 	errCode int
 	// prepUntil: a print is being sent and sliced (the printer answers project_file and project_slicing) before its state says so;
@@ -235,7 +246,7 @@ type Store struct {
 }
 
 func NewStore(model string) *Store {
-	return &Store{s: State{Model: model, Name: model, Phase: "offline", Speed: 2, Trays: []Tray{}}, trays: map[int]Tray{}, trayNow: -1}
+	return &Store{s: State{Model: model, Name: model, Phase: "offline", Speed: 2, Trays: []Tray{}}, trays: map[int]Tray{}, trayNow: -1, trayTar: -1}
 }
 
 func (st *Store) Snapshot() State {
@@ -570,18 +581,24 @@ func (st *Store) Apply(raw []byte) bool {
 }
 
 func (st *Store) applyAMS(b json.RawMessage) {
+	st.rawAMS = append(json.RawMessage(nil), b...)
 	var a struct {
 		TrayNow json.RawMessage `json:"tray_now"` // text or a number, and absent from some partial pushes
+		TrayTar json.RawMessage `json:"tray_tar"`
 		Units   []struct {
 			ID       string `json:"id"`
 			Humidity string `json:"humidity"`
 			Temp     string `json:"temp"`
 			Trays    []struct {
-				ID     string      `json:"id"`
-				Weight string      `json:"tray_weight"`
-				Type   string      `json:"tray_type"`
-				Color  string      `json:"tray_color"`
-				Remain json.Number `json:"remain"`
+				ID      string      `json:"id"`
+				Weight  string      `json:"tray_weight"`
+				Type    *string     `json:"tray_type"`
+				Color   *string     `json:"tray_color"`
+				Remain  json.Number `json:"remain"`
+				Sub     *string     `json:"tray_sub_brands"`
+				Profile *string     `json:"tray_info_idx"`
+				TempMin string      `json:"nozzle_temp_min"`
+				TempMax string      `json:"nozzle_temp_max"`
 			} `json:"tray"`
 		} `json:"ams"`
 	}
@@ -590,13 +607,11 @@ func (st *Store) applyAMS(b json.RawMessage) {
 	}
 	// The tray in use: the printer says it as text ("3") or a number, 254 is the external spool and 255 none. A push that does not carry it (the
 	// printer sends partial ams updates) leaves what was last said, so the active spool does not blink out between pushes.
-	if len(a.TrayNow) > 0 {
-		var n int
-		if t := strings.Trim(string(a.TrayNow), `" `); t != "" {
-			if _, err := fmt.Sscanf(t, "%d", &n); err == nil {
-				st.trayNow = n
-			}
-		}
+	if n, ok := trayNum(a.TrayNow); ok {
+		st.trayNow = n
+	}
+	if n, ok := trayNum(a.TrayTar); ok {
+		st.trayTar = n
 	}
 	now := st.trayNow
 	for _, u := range a.Units {
@@ -614,17 +629,47 @@ func (st *Store) applyAMS(b json.RawMessage) {
 		for _, t := range u.Trays {
 			var slot int
 			fmt.Sscanf(t.ID, "%d", &slot)
-			rem, err := t.Remain.Int64()
-			if err != nil {
-				rem = -1
+			// A partial push names only what changed, so each field keeps its last value unless this push carries it.
+			cur, had := st.trays[unit*4+slot]
+			if !had {
+				cur = Tray{Unit: unit, Slot: slot, Remain: -1}
 			}
-			col := trayColor(t.Color)
-			var wt int
-			fmt.Sscanf(t.Weight, "%d", &wt)
-			if wt < 0 || wt > 20000 {
-				wt = 0
+			if rem, err := t.Remain.Int64(); err == nil {
+				cur.Remain = int(rem)
 			}
-			st.trays[unit*4+slot] = Tray{Unit: unit, Slot: slot, Type: trayType(t.Type), Color: col, Remain: int(rem), Humidity: hum, Weight: wt, Temp: utemp}
+			if t.Type != nil {
+				cur.Type = trayType(*t.Type)
+			}
+			if t.Color != nil {
+				cur.Color = trayColor(*t.Color)
+			}
+			if t.Sub != nil {
+				cur.Sub = trayType(*t.Sub)
+			}
+			if t.Profile != nil {
+				cur.Profile = trayType(*t.Profile)
+			}
+			if t.TempMin != "" {
+				cur.TempMin = tempC(t.TempMin)
+			}
+			if t.TempMax != "" {
+				cur.TempMax = tempC(t.TempMax)
+			}
+			if t.Weight != "" {
+				var wt int
+				fmt.Sscanf(t.Weight, "%d", &wt)
+				if wt < 0 || wt > 20000 {
+					wt = 0
+				}
+				cur.Weight = wt
+			}
+			if u.Humidity != "" {
+				cur.Humidity = hum
+			}
+			if u.Temp != "" {
+				cur.Temp = utemp
+			}
+			st.trays[unit*4+slot] = cur
 		}
 	}
 	out := make([]Tray, 0, len(st.trays))
@@ -635,6 +680,71 @@ func (st *Store) applyAMS(b json.RawMessage) {
 		}
 	}
 	st.s.Trays = out
+	st.s.Changing = st.trayTar >= 0 && st.trayTar != 255 && st.trayTar != now
+	st.markExt()
+}
+
+// trayNum reads tray_now or tray_tar, which arrive as text or a number.
+func trayNum(b json.RawMessage) (int, bool) {
+	t := strings.Trim(string(b), `" `)
+	if t == "" {
+		return 0, false
+	}
+	var n int
+	if _, err := fmt.Sscanf(t, "%d", &n); err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+// tempC reads a nozzle temperature the printer sent as text; anything outside 0 to 500 is dropped.
+func tempC(t string) int {
+	var n int
+	fmt.Sscanf(t, "%d", &n)
+	if n < 0 || n > 500 {
+		return 0
+	}
+	return n
+}
+
+// markExt marks the external spool active when the printer says 254.
+func (st *Store) markExt() {
+	if st.s.Ext != nil {
+		st.s.Ext.Active = st.trayNow == 254
+	}
+}
+
+// RawAMS returns the last ams and vt_tray objects as the printer sent them, with serials and spool identifiers removed, for the debug route.
+func (st *Store) RawAMS() map[string]any {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	out := map[string]any{}
+	for k, b := range map[string]json.RawMessage{"ams": st.rawAMS, "vt_tray": st.rawExt} {
+		var v any
+		if len(b) > 0 && json.Unmarshal(b, &v) == nil {
+			out[k] = redactAMS(v)
+		}
+	}
+	return out
+}
+
+func redactAMS(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, e := range x {
+			switch k {
+			case "sn", "tray_uuid", "tag_uid", "tray_id_name", "dev_id":
+				x[k] = "redacted"
+			default:
+				x[k] = redactAMS(e)
+			}
+		}
+	case []any:
+		for i := range x {
+			x[i] = redactAMS(x[i])
+		}
+	}
+	return v
 }
 
 var hex6 = regexp.MustCompile(`^[0-9a-fA-F]{6}`)
@@ -657,19 +767,46 @@ func trayType(t string) string {
 
 // applyExt reads the external spool the printer reports next to the AMS.
 func (st *Store) applyExt(b json.RawMessage) {
+	st.rawExt = append(json.RawMessage(nil), b...)
 	var t struct {
-		Type   string      `json:"tray_type"`
-		Color  string      `json:"tray_color"`
-		Remain json.Number `json:"remain"`
+		Type    *string     `json:"tray_type"`
+		Color   *string     `json:"tray_color"`
+		Remain  json.Number `json:"remain"`
+		Sub     *string     `json:"tray_sub_brands"`
+		Profile *string     `json:"tray_info_idx"`
+		TempMin string      `json:"nozzle_temp_min"`
+		TempMax string      `json:"nozzle_temp_max"`
 	}
 	if json.Unmarshal(b, &t) != nil {
 		return
 	}
-	rem, err := t.Remain.Int64()
-	if err != nil {
-		rem = -1
+	cur := Tray{Unit: -1, Slot: 0, Remain: -1}
+	if st.s.Ext != nil {
+		cur = *st.s.Ext
 	}
-	st.s.Ext = &Tray{Unit: -1, Slot: 0, Type: trayType(t.Type), Color: trayColor(t.Color), Remain: int(rem)}
+	if rem, err := t.Remain.Int64(); err == nil {
+		cur.Remain = int(rem)
+	}
+	if t.Type != nil {
+		cur.Type = trayType(*t.Type)
+	}
+	if t.Color != nil {
+		cur.Color = trayColor(*t.Color)
+	}
+	if t.Sub != nil {
+		cur.Sub = trayType(*t.Sub)
+	}
+	if t.Profile != nil {
+		cur.Profile = trayType(*t.Profile)
+	}
+	if t.TempMin != "" {
+		cur.TempMin = tempC(t.TempMin)
+	}
+	if t.TempMax != "" {
+		cur.TempMax = tempC(t.TempMax)
+	}
+	st.s.Ext = &cur
+	st.markExt()
 }
 
 // ---- commands ----

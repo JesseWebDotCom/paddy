@@ -447,11 +447,13 @@
     }
   ],
   "internalRoutes": {
-    "/api/state": "One-off read of the state. Both clients use the /api/events stream instead."
+    "/api/state": "One-off read of the state. Both clients use the /api/events stream instead.",
+    "/api/debug/ams": "Read-only capture of the last raw ams and vt_tray reports (serials removed), for saving a real example into a test. No screen uses it."
   },
   "stateFields": {
     "online": "built",
     "lightOffIn": "built",
+    "changing": "planned",
     "model": "built",
     "name": "built",
     "caps": "built",

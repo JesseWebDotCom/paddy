@@ -461,6 +461,8 @@ func (s *Server) watchRoutes(mux *http.ServeMux, guard func(http.Handler) http.H
 	mux.Handle("/api/watch/history", guard(http.HandlerFunc(s.watchHistory)))
 	mux.Handle("/api/watch/frame", guard(http.HandlerFunc(s.watchFrame)))
 	mux.Handle("/api/watch/test", guard(http.HandlerFunc(s.watchTest)))
+	// The last raw ams and vt_tray objects, serials and spool ids removed: read once to save a real report for tests. Read only.
+	mux.Handle("/api/debug/ams", guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.Store.RawAMS()) })))
 	mux.Handle("/api/watch/token", guard(http.HandlerFunc(s.watchToken)))
 	mux.Handle("/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.mcp(w, r, guard) }))
 }

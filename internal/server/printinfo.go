@@ -46,6 +46,7 @@ type printInfoOut struct {
 	// temperatures, or the nozzle's live target), so every screen shows the same tip and Details can say why. Empty when nothing is known.
 	TipType string `json:"tipType,omitempty"`
 	TipFrom string `json:"tipFrom,omitempty"`
+	TipConf string `json:"tipConf,omitempty"` // high, medium or low: how sure the source is
 }
 
 // pickPlate finds the plate of the running print in a file. The printer's plate number can be missing (0) or name a plate the file does not
@@ -68,26 +69,95 @@ const (
 	enclosureBedC    = 85
 )
 
-// tipSource decides the material the tips go by: the job's filament list, else the spool in use, else the temperatures the job asks for, else the
-// nozzle's live target while printing. It returns "" when nothing says.
-func tipSource(out printInfoOut, sn bambu.State) (typ, from string) {
-	for _, f := range out.Filaments {
-		if f.Type != "" {
-			return f.Type, "the job's filaments"
+// trayMaterial names the material of a spool: its type when that says something, else the maker's profile id (GFA is Bambu PLA, GFB ABS and ASA,
+// GFG PETG, GFC PC, GFU TPU, GFN nylon), else the product line's words, else the nozzle temperature its tag asks for. "" when none of them can.
+func trayMaterial(t bambu.Tray) (string, string) {
+	if ty := strings.TrimSpace(t.Type); ty != "" && !strings.EqualFold(ty, "unknown") {
+		return ty, "high"
+	}
+	prof := strings.ToUpper(t.Profile)
+	if strings.HasPrefix(prof, "GF") && len(prof) >= 3 {
+		switch prof[2] {
+		case 'A':
+			return "PLA", "medium"
+		case 'B':
+			if prof == "GFB01" || strings.Contains(strings.ToUpper(t.Sub), "ASA") {
+				return "ASA", "medium"
+			}
+			return "ABS", "medium"
+		case 'G':
+			return "PETG", "medium"
+		case 'C':
+			return "PC", "medium"
+		case 'U':
+			return "TPU", "medium"
+		case 'N':
+			return "PA", "medium"
 		}
 	}
-	for _, t := range sn.Trays {
-		if t.Active && t.Type != "" {
-			return t.Type, "the spool in use"
+	sub := strings.ToUpper(t.Sub)
+	for _, m := range []string{"ABS", "ASA", "PETG", "PLA", "PC", "TPU"} {
+		if strings.Contains(sub, m) {
+			return m, "medium"
 		}
 	}
-	if out.JobNozzleC >= enclosureNozzleC || out.JobBedC >= enclosureBedC {
-		return "ABS", "the job's temperatures"
-	}
-	if sn.Phase == "printing" && sn.Nozzle.Target >= enclosureNozzleC {
-		return "ABS", "the nozzle's temperature"
+	if t.TempMax >= enclosureNozzleC {
+		return "ABS", "low"
 	}
 	return "", ""
+}
+
+// enclosed says whether a material is printed with the door closed (ABS, ASA, PC, nylon and their blends).
+func enclosed(m string) bool {
+	m = strings.ToUpper(m)
+	for _, e := range []string{"ABS", "ASA", "PC", "PA"} {
+		if m == e || strings.HasPrefix(m, e+"-") {
+			return true
+		}
+	}
+	return false
+}
+
+// tipSource decides the material the tips go by, in this order: the spool the printer says is feeding (tray_now, or the external spool when it
+// says 254), the job's filament list, the temperatures the job asks for, the nozzle's live target while printing. When the first two disagree
+// the stricter one (the enclosed material) wins, so a wrong tip never tells someone to open the door on ABS. conf is high (the spool's own type),
+// medium (a profile id, the job's list) or low (temperatures). It returns "" when nothing says.
+func tipSource(out printInfoOut, sn bambu.State) (typ, from, conf string) {
+	spool, sconf, sfrom := "", "", ""
+	for _, t := range sn.Trays {
+		if t.Active {
+			if m, c := trayMaterial(t); m != "" {
+				spool, sconf, sfrom = m, c, "the spool in use"
+			}
+		}
+	}
+	if spool == "" && sn.Ext != nil && sn.Ext.Active {
+		if m, c := trayMaterial(*sn.Ext); m != "" {
+			spool, sconf, sfrom = m, c, "the external spool"
+		}
+	}
+	job := ""
+	for _, f := range out.Filaments {
+		if f.Type != "" {
+			job = f.Type
+			break
+		}
+	}
+	switch {
+	case spool != "" && job != "" && enclosed(job) && !enclosed(spool):
+		return job, "the job's filaments", "medium"
+	case spool != "":
+		return spool, sfrom, sconf
+	case job != "":
+		return job, "the job's filaments", "medium"
+	}
+	if out.JobNozzleC >= enclosureNozzleC || out.JobBedC >= enclosureBedC {
+		return "ABS", "the job's temperatures", "low"
+	}
+	if sn.Phase == "printing" && sn.Nozzle.Target >= enclosureNozzleC {
+		return "ABS", "the nozzle's temperature", "low"
+	}
+	return "", "", ""
 }
 
 type piEntry struct {
@@ -196,7 +266,7 @@ func colorName(hex string) string { return health.ColorName(hex) }
 func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 	sn := s.Store.Snapshot()
 	reply := func(o printInfoOut) { // the tip's material is decided at answer time: the live nozzle target can arrive after the file was read
-		o.TipType, o.TipFrom = tipSource(o, sn)
+		o.TipType, o.TipFrom, o.TipConf = tipSource(o, sn)
 		if o.TipType != "" {
 			logTipSource(sn.Job+"|"+sn.PrintID, o.TipType, o.TipFrom)
 		}
