@@ -149,7 +149,7 @@ function coolText(){
 }
 function sync(d){
  const wasDoor=S.door;
- S.srv=true;S.hasState=true;S.problem=d.problem||'';S.lastSeen=(d.lastSeen||0)*1000;S.conn=d.online?'ok':'offline';
+ S.srv=true;S.hasState=true;S.problem=d.problem||'';S.lastSeen=(d.lastSeen||0)*1000;S.conn=d.online?'ok':'offline';if(d.online)S.up=true;
  S.caps=d.caps||{chamber:true};S.askOn=!!d.askAlerts;S.printId=d.printId||'';
  if(d.askAlerts&&S.authed&&!S.sheet&&(Date.now()/1000-(+d.printId||0))<600){S.sheet='alerts';S.al={step:'ask',intent:'print'}}
  else if(!d.askAlerts&&S.sheet==='alerts'&&S.al&&S.al.intent==='print'&&(S.al.step==='ask'||S.al.step==='pick'))S.sheet=null;
@@ -276,7 +276,9 @@ const stale=()=>S.mode==='printing'&&S.conn==='ok'&&S.lastSeen&&Date.now()-S.las
 const spoolStrip=()=>{const used=filUsed(),sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:safeColor(EXT.color),r:EXT.remain,low:EXT.remain>=0&&EXT.remain<=12,act:EXT.active}]:[];const a=sl.concat(ex);if(!a.length)return'';
  return `<button class="spools" data-act="go" data-v="filaments" aria-label="Filaments">${a.map(t=>{const e=!t.t||t.t==='Empty';return `<span class="sp1"><i class="sd ${t.act?'act':''} ${used&&a.indexOf(t)<4?(used[a.indexOf(t)]?'use':e?'':'unused'):''} ${e||t.low?'dim':''}" style="background:${e?'var(--card2)':esc(t.c)}">${t.low&&!e?'<u></u>':''}</i><em class="${t.low&&!e?'low':''}">${!e&&t.r>=0?t.r:''}</em></span>`}).join('')}</button>`};
 const gearBtn=()=>`<button class="ibtn" data-act="go" data-v="settings" aria-label="Menu">${ic('gear',44)}</button>`;
-const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${aiBtn()}${healthBtn()}${spoolStrip()}${lampBtn()}${helpBtn()}${gearBtn()}`,true);
+// The header is a fixed row: left the Wi-Fi mark, a divider and the printer's name; right the eye (Print watch and Health in one), the spools, the light,
+// help and settings. No notice, door, update or health chips: those go in the top card or the first instruction line (psPanel).
+const homeTop=()=>`<div class="top v21t"><div class="tl"><span class="wf ${S.conn==='ok'?(stale()?'st':'ok'):'bad'}" aria-label="${S.conn==='ok'?(stale()?'Not updated for a while':'Connected'):'Offline'}">${ic('wifi',40)}</span><i class="vdiv"></i><span class="pname">${esc(S.conn==='ok'?(S.name||''):'Offline')}${S.role==='view'?' · View only':''}</span></div><span class="sp"></span><div class="tr">${aiBtn()}${spoolStrip()}${lampBtn()}${helpBtn()}${gearBtn()}</div></div>`;
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}${t==='Help'?'':helpBtn()}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
 const tileB=(i,l,v,a,hk)=>`<button class="tile" data-act="${hk?'heat':'go'}" data-v="${hk||'controls'}" aria-label="${l} ${deg(v)}${hk?', change the temperature':''}">${tIc(i,56,a)}<div>${sr(l)}<b>${deg(v)}</b></div>${tAr(a)}</button>`;
@@ -694,7 +696,15 @@ function alertSheet(){
  }return ''}
 function alertppl(){return `<div class="scr">${sub('Alert people')}<div class="list">${S.people.map(p=>`<div class="li" style="height:auto;min-height:92px;padding:12px 26px;gap:12px"><div class="grow" style="min-width:0"><b>${esc(p.name)}</b>${p.always?' <span class="pill" style="margin:0 0 0 8px;font-size:24px;padding:2px 12px">every print</span>':''}<div class="lbl">${p.methods.length?esc(p.methods.join(', ')):'No phone alerts yet'}</div></div><button class="btn sm" data-act="alp" data-v="test" data-k="${p.id}">Test</button><button class="btn sm" data-act="alp" data-v="addway" data-k="${p.id}">Add way</button><button class="btn sm dng" data-act="alp" data-v="remove" data-k="${p.id}">Remove</button></div>`).join('')||'<div class="lbl">Nobody yet. Add a person to get alerts about prints.</div>'}</div><button class="btn pri" style="flex:none" data-act="alp" data-v="new">${ic('plus',36)}Add a person</button></div>`}
 // What shows for the moment before the server has said whether this screen is signed in.
-function splash(){return `<div class="splash">${pose('connecting',260,'bob')}<b>Paddy</b><span>Connecting<span class="dots"><i></i><i></i><i></i></span></span></div>`}
+// ONE steady loading screen until the app has been up once: the mascot and one status line (Starting, Joining Wi-Fi, Reaching your printer).
+// "Reconnecting" is only for a link lost after the app was up, as a small banner over the last state (reconnectBanner).
+function loadWord(){return navigator.onLine===false?'Joining Wi-Fi':!S.srv?'Starting':'Reaching your printer'}
+function splash(){return `<div class="splash">${pose('connecting',260,'bob')}<b>Paddy</b><span>${loadWord()}<span class="dots"><i></i><i></i><i></i></span></span></div>`}
+const T0=Date.now();setTimeout(()=>{try{render()}catch(e){}},20500); // after 20 s a printer that never answered gets the plain offline card
+const loading=()=>S.authed!==false&&!S.up&&!(S.hasState&&S.problem==='code')&&(S.authed===null||Date.now()-T0<20000);
+function reconnectBanner(){
+ const nm=esc(S.name||'Printer'),w=navigator.onLine===false?'Joining Wi-Fi':!S.srv?'Reconnecting':S.lastSeen?nm+' is offline · last seen '+ago(new Date(S.lastSeen)):nm+' is offline';
+ return `<div class="rcb" role="status">${w}${S.srv&&navigator.onLine!==false?'':'<span class="dots"><i></i><i></i><i></i></span>'}</div>`}
 function offline(){
  const nm=esc(S.name||'Printer');
  let h,p,art,tone='err',busyDots=true;
@@ -735,7 +745,7 @@ function render(){
  const T=eff(),st=$('#stage');
  const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,...watchScreens,...healthScreens,tlset:tlsetScr,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,tips:tipsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
  const tint=T==='light'?'#f4f6f9':'#101114',live=S.tint&&S.authed!==false&&S.conn==='ok',glow=live?(GLOW[S.mode]||GLOW.idle):'var(--bg)';
- const html0=S.authed===null?splash():S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+tabBar()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?offline():''));
+ const html0=loading()?splash():S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+tabBar()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?(S.up?reconnectBanner():offline()):''));
  const html=gWrap(html0);
  const key=T+glow+PT+S.anim+html;if(key===last)return;last=key;
  st.className=(T==='light'?'light':'')+(PT?' pt':'')+(S.anim?'':' calm');st.style.setProperty('--tint',tint);st.style.setProperty('--glow',glow);st.style.setProperty('--gmix',live?(S.mode==='idle'?(T==='light'?'9%':'12%'):(T==='light'?'16%':'24%')):'0%');

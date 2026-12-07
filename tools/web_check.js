@@ -195,9 +195,10 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   const wd=(t,px,bold)=>[...t].reduce((a,c)=>a+('il tfjI.,:;\'|!() '.includes(c)?.30:'mwMW'.includes(c)?.86:/[A-Z0-9]/.test(c)?.68:.56),0)*px*(bold?1.07:1);
   const worst=X.PS.worst||{material:'PETG',pct:'100',what:'detached part',sees:'a detached part',What:'Detached part',words:'tangled filament',ago:'10 min ago'};
   const fit=(t,px,bold,box,name)=>{const f=X.psf(t,worst);if(wd(f,px,bold)>box)fail(`"${f}" (${name}) is too wide for one line (${Math.round(wd(f,px,bold))} of ${box} px). Shorten it.`)};
-  for(const [key,v] of Object.entries(X.PS.langs.en.panel)){fit(v.t,X.PS_SIZE.title,true,640,'panel '+key+' title');fit(v.s,X.PS_SIZE.sub,false,640,'panel '+key+' subtitle')}
-  for(const [key,t] of Object.entries(X.PS.langs.en.status))fit(t,X.PS_SIZE.status,true,440,'status '+key);
-  for(const [key,t] of Object.entries(X.PS.langs.en.issue))fit(t,34,key.endsWith('Title'),700,'issue '+key);
+  const F=X.PS.fit;
+  for(const [key,v] of Object.entries(X.PS.langs.en.panel)){fit(v.t,F.title.px,true,F.title.width,'panel '+key+' title');fit(v.s,F.sub.px,false,F.sub.width,'panel '+key+' subtitle')}
+  for(const [key,t] of Object.entries(X.PS.langs.en.status))fit(t,F.status.px,true,F.status.width,'status '+key);
+  for(const [key,t] of Object.entries(X.PS.langs.en.issue))key.endsWith('Part')?fit(t,F.issuePart.px,false,F.issuePart.width,'issue '+key):fit(t,F.issue.px,true,F.issue.width,'issue '+key);
 }
 // 11. Health: the header icon follows the worst status, and every row shows its dot class, title and one-line fix
 {
@@ -254,6 +255,25 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   for(let m=0;m<600;m++){const p=S.driftPos(1280,720,1180,640,m);if(p.x<0||p.y<0||p.x+1180>1290||p.y+640>730)fail('saver: the drift leaves the screen at minute '+m);jump=Math.max(jump,Math.abs(p.x-prev.x),Math.abs(p.y-prev.y));prev=p}
   ok(jump<=17,'the drift moves at most a few pixels a minute (moved '+jump+')');
   ok(jump>0,'the drift must move');
+}
+// 13. startup: one steady loading screen until the app has been up once, the status line says what is happening, "Reconnecting" only after
+{
+  const m0=src.match(/function loadWord\(\)[\s\S]*?\nfunction offline\(\)/),m=m0&&[m0[0].replace(/\nfunction offline\(\)$/,'')];
+  if(!m)fail('loading screen code not found');
+  else{
+    const S={authed:null,srv:false,up:false,hasState:false,problem:'',name:'P1S',lastSeen:0};const nav={onLine:true};
+    const f=new Function('S','navigator','pose','esc','ago','Date','setTimeout','render',m[0]+';return {loadWord,loading,splash,reconnectBanner}');
+    let now=1000;const g=f(S,nav,()=>'','x=>x'.length?x=>String(x):null,()=>'1 min ago',{now:()=>now},()=>{},()=>{});
+    if(g.loadWord()!=='Starting')fail('before the server answers the line must say Starting');
+    nav.onLine=false;if(g.loadWord()!=='Joining Wi-Fi')fail('without a network the line must say Joining Wi-Fi');
+    nav.onLine=true;S.srv=true;S.authed=true;if(g.loadWord()!=='Reaching your printer')fail('with the server up the line must say Reaching your printer');
+    if(!g.loading())fail('the loading screen must stay until the app has been up');
+    S.up=true;if(g.loading())fail('the loading screen must end once the app has been up');
+    S.up=false;S.authed=false;if(g.loading())fail('the sign-in screen must not be hidden by the loading screen');
+    S.authed=true;S.problem='code';S.hasState=true;if(g.loading())fail('a wrong access code must show its own card, not the loading screen');
+    S.up=true;S.srv=false;if(/Starting|Joining|Reaching/.test(g.reconnectBanner())||!/Reconnecting/.test(g.reconnectBanner()))fail('a link lost after the app was up must say Reconnecting');
+    if(/Reconnecting/.test(g.splash()))fail('the loading screen must never say Reconnecting');
+  }
 }
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);
