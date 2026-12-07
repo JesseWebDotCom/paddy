@@ -1685,7 +1685,7 @@ void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, i
     snprintf(out, n, "Plate cooling: about %d min until it is safe to take off", mins);
 }
 
-/* ---------- Print watch ---------- */
+/* ---------- AI Watch ---------- */
 
 void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c) {
     memset(c, 0, sizeof *c);

@@ -104,11 +104,11 @@ def heroes_docs():
 
 WATCH_HEAD = "Watches your print for you"
 WATCH_ALT = "Web app: the front page during a print with a red Looks like it is failing chip under the Printing label, and the AI's reason, from demo data"
-WATCH_CAP = "Print watch in the web app, with demo data: the chip says what the AI saw in the last camera picture."
+WATCH_CAP = "AI Watch in the web app, with demo data: the chip says what the AI saw in the last camera picture."
 
 
 def watch_md(p, readme):
-    """The Print watch headline: right after the opening, a short pitch and a picture. Optional in pitch.md."""
+    """The AI Watch headline: right after the opening, a short pitch and a picture. Optional in pitch.md."""
     text = p["sections"].get(WATCH_HEAD)
     if not text:
         return ""

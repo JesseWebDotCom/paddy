@@ -1,4 +1,4 @@
-// Package watch is Print watch: it asks a vision model whether a print still looks right, keeps the answers, and decides when one is
+// Package watch is AI Watch: it asks a vision model whether a print still looks right, keeps the answers, and decides when one is
 // worth an alert. The model is whatever the owner points it at (MaiPai Home, any OpenAI-compatible server, or Anthropic). Frames go only
 // to that address.
 package watch
@@ -31,7 +31,7 @@ const (
 )
 
 // The MaiPai Home preset: the Stack on the hub's own machine answers OpenAI-style requests on this address, and its vision role reads pictures.
-// A Paddy that runs on another machine needs the hub's own network address instead (see the Print watch page).
+// A Paddy that runs on another machine needs the hub's own network address instead (see the AI Watch page).
 const (
 	MaiPaiURL   = "http://127.0.0.1:8770"
 	MaiPaiModel = "vision"
@@ -159,7 +159,7 @@ func inconsistent(v Verdict) bool {
 // Emergency says whether a problem is smoke or flame. Such a verdict is failing, whatever the model called it, and raises an alert at once.
 func Emergency(problem string) bool { return problem == "smoke" || problem == "flame" }
 
-// EmergencyLook is how often Print watch looks after a smoke or flame verdict, and for how long it keeps looking that often.
+// EmergencyLook is how often AI Watch looks after a smoke or flame verdict, and for how long it keeps looking that often.
 const (
 	EmergencyEvery = 30 * time.Second
 	EmergencySpan  = 5 * time.Minute
@@ -308,7 +308,7 @@ func orElse(a, b string) string {
 
 // Errors the screens can show as they are.
 var (
-	ErrAuth    = errors.New("The vision server refused the key. Check the key in Print watch.")
+	ErrAuth    = errors.New("The vision server refused the key. Check the key in AI Watch.")
 	ErrTimeout = errors.New("The vision server did not answer in time.")
 	ErrForm    = errors.New("The model did not answer in the form Paddy asked for.")
 )
@@ -559,7 +559,7 @@ const (
 	UnclearToCamera = 5
 )
 
-// Findings says whether Print watch currently cannot see the part (camera) or the picture is too dark (light), confirmed by several looks in a row.
+// Findings says whether AI Watch currently cannot see the part (camera) or the picture is too dark (light), confirmed by several looks in a row.
 func (t *Tracker) Findings() (camera, light bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

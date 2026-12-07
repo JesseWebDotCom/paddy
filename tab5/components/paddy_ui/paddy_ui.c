@@ -202,7 +202,7 @@ static struct {
     paddy_cool_t cool;
     int hold_w; /* the width of the hold-to-stop bar */
     int hk, hv; /* the temperature sheet: which heater (0 nozzle, 1 bed) and the value being chosen */
-    int64_t watch_last; /* the Print watch alert time already seen */
+    int64_t watch_last; /* the AI Watch alert time already seen */
     bool watch_primed;
     paddy_heat_t heat; /* the bed and nozzle heating up on the idle screen */
     paddy_al_t al;
@@ -887,9 +887,9 @@ static void anim_loop(lv_obj_t *o, lv_anim_exec_xcb_t cb, int from, int to, int 
     lv_anim_start(&a);
 }
 
-/* The Print watch status as a round icon before the spools: a green eye while it watches (pulsing while it looks), an orange eye with a mark
+/* The AI Watch status as a round icon before the spools: a green eye while it watches (pulsing while it looks), an orange eye with a mark
  * pulsing slowly for a possible problem, a red triangle pulsing faster for a failing print, a gray crossed eye when the AI cannot be reached.
- * Nothing at all while Print watch is off. A tap opens what it last saw. */
+ * Nothing at all while AI Watch is off. A tap opens what it last saw. */
 static void ai_icon(lv_obj_t *p, int x, int y, int d, paddy_ai_t st) {
     if (st == PADDY_AI_HIDDEN) return;
     lv_obj_t *b = btn(p, x, y, d, d, NULL, 0, K_ICON, A_AI, 0, 0);
@@ -965,7 +965,7 @@ static void sun_btn(lv_obj_t *p, int x, int y, int d) {
 
 static void top_home(lv_obj_t *p) {
     /* A fixed row, the pills 42 px with a 13 px radius (target-clickable-mockup.html). Left: the Wi-Fi icon and the printer's name. Right, in fixed slots:
-     * the AI square (Print watch and Health in one), the spools, the light and the gear. Help is in the More sheet and Settings. */
+     * the AI square (AI Watch and Health in one), the spools, the light and the gear. Help is in the More sheet and Settings. */
     paddy_pcard_t pc;
     paddy_printcard(&G.st, &G.v, now_s(), &pc);
     const int ax = 1004;                           /* the AI slot */
@@ -991,7 +991,7 @@ static void top_home(lv_obj_t *p) {
     lv_obj_set_style_radius(gear, 8, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), eff_theme() == 0 ? hx(0xcfd8e5) : hx(0x33405a), 0);
     sun_btn(p, 1148, 22, 42);
-    {   /* the one square: Print watch and Health together; amber when a Health row needs a look, red when one needs fixing */
+    {   /* the one square: AI Watch and Health together; amber when a Health row needs a look, red when one needs fixing */
         bool hbad = G.st.health[0] && strcmp(G.st.health, "ok");
         paddy_ai_t st = pc.ai;
         if (hbad && (st == PADDY_AI_HIDDEN || st == PADDY_AI_WATCHING || st == PADDY_AI_CHECKING)) st = !strcmp(G.st.health, "bad") ? PADDY_AI_FAILING : PADDY_AI_POSSIBLE;
@@ -1607,8 +1607,8 @@ static void home_pill(lv_obj_t *p, int x, int y) { /* the state in one word: blu
     lab(pl, t, 30, paused ? hx(0x241800) : hx(0xffffff), 0, 11, w, LV_TEXT_ALIGN_CENTER);
 }
 
-/* The Print watch chip: calm "Watching, looks fine" with the time of the last look, amber for "Check the print", red for "Looks like it is
- * failing", each with its one-line reason. Nothing when Print watch is off or the printer is not printing. */
+/* The AI Watch chip: calm "Watching, looks fine" with the time of the last look, amber for "Check the print", red for "Looks like it is
+ * failing", each with its one-line reason. Nothing when AI Watch is off or the printer is not printing. */
 static void watch_chip_draw(lv_obj_t *p, int x, int y, int w, int h) {
     paddy_watch_chip_t wc;
     paddy_watch_chip(&G.st, G.v.mode, now_s(), &wc);
@@ -3048,9 +3048,9 @@ static void build_sheet(void) {
         }
         return;
     }
-    if (G.sheet == SH_AI) { /* what Print watch last saw: the verdict, how sure, when, how often, which AI */
+    if (G.sheet == SH_AI) { /* what AI Watch last saw: the verdict, how sure, when, how often, which AI */
         lv_obj_t *ac = box(l, 160, 100, 960, 520, P.card, 32);
-        lab(ac, "Print watch", 54, P.text, 48, 30, 700, LV_TEXT_ALIGN_LEFT);
+        lab(ac, "AI Watch", 54, P.text, 48, 30, 700, LV_TEXT_ALIGN_LEFT);
         btn(ac, 960 - 88 - 28, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
         char ln[5][100];
         paddy_ai_lines(&G.st, now_s(), ln);
@@ -3573,7 +3573,7 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)(paddy_temp_state(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_state(G.v.bed_now, G.v.bed_target) * 16 +
                           paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
     h = h32(h, (uint32_t)(skip_offered() ? 1 : 0));
-    {   /* the Print watch chip redraws when its color or presence changes (its words follow live) */
+    {   /* the AI Watch chip redraws when its color or presence changes (its words follow live) */
         paddy_watch_chip_t wq;
         paddy_watch_chip(&G.st, G.v.mode, now_s(), &wq);
         h = h32(h, (uint32_t)(wq.shown * 3 + wq.level * 5));
@@ -4910,7 +4910,7 @@ static void act(int a, int v, int k) {
         G.sheet = SH_NONE;
         break;
     }
-    case A_AI: if (G.st.has_watch && G.st.watch_on) G.sheet = SH_AI; else go(S_HEALTH); break; /* the eye: what the AI saw, or when Print watch is off, the Health page */
+    case A_AI: if (G.st.has_watch && G.st.watch_on) G.sheet = SH_AI; else go(S_HEALTH); break; /* the eye: what the AI saw, or when AI Watch is off, the Health page */
     case A_HLTH: G.sheet = SH_NONE; go(S_HEALTH); break;
     case A_CARD: { /* the card: a warning or an error opens what the AI saw, otherwise Print details */
         paddy_pcard_t cc;
@@ -5466,7 +5466,7 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     derive_view();
     paddy_mode_t m = G.v.mode;
     paddy_cool_feed(&G.cool, m, G.st.bed_now, mono_ms());
-    {   /* Print watch raised an alert: the usual warning (or failed) tone once, and the screen wakes so it is seen */
+    {   /* AI Watch raised an alert: the usual warning (or failed) tone once, and the screen wakes so it is seen */
         int wt = paddy_watch_tone(&G.st, &G.watch_last, &G.watch_primed);
         if (wt != PADDY_TONE_NONE) { play((paddy_tone_t)wt); saver_wake_for_event(); }
     }

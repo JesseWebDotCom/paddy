@@ -425,7 +425,7 @@
     },
     {
       "id": "print-watch",
-      "title": "Print watch: a vision model looks at the camera during a print",
+      "title": "AI Watch: a vision model looks at the camera during a print",
       "routes": [
         "/api/watch",
         "/api/watch/history",

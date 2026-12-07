@@ -25,7 +25,7 @@ const (
 	FirstLayer Type = "firstlayer"
 	Nearly     Type = "nearly"
 	Cooled     Type = "cooled"
-	// Watch is an alert from Print watch: the camera picture (or an outside agent) says the print looks wrong. Detail says what.
+	// Watch is an alert from AI Watch: the camera picture (or an outside agent) says the print looks wrong. Detail says what.
 	Watch Type = "watch"
 	// Safety is an alert from the heat and mechanical watchdogs (internal/safety). Detail says what; Level is "error" or "warning".
 	Safety Type = "safety"

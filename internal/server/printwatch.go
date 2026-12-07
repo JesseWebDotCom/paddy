@@ -17,7 +17,7 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/watch"
 )
 
-// Print watch: while a print runs the server looks at one camera picture every few minutes and asks a vision model whether it still looks
+// AI Watch: while a print runs the server looks at one camera picture every few minutes and asks a vision model whether it still looks
 // right. The answers are kept; a warning or a second failing answer in a row raises the usual alert. See internal/watch for the rules.
 
 type printWatch struct {
@@ -56,7 +56,7 @@ type printWatch struct {
 	lightNoAuto string // the print where a person turned the light off after Paddy turned it on
 }
 
-// EnableWatch turns Print watch on for this server (it still does nothing until the owner switches it on) and starts its timer.
+// EnableWatch turns AI Watch on for this server (it still does nothing until the owner switches it on) and starts its timer.
 func (s *Server) EnableWatch(st *watch.Store) {
 	s.pw = &printWatch{store: st, hc: &http.Client{}}
 	go func() {
@@ -66,7 +66,7 @@ func (s *Server) EnableWatch(st *watch.Store) {
 	}()
 }
 
-// watchInfo is what each screen is told about Print watch (nil when this server has none).
+// watchInfo is what each screen is told about AI Watch (nil when this server has none).
 func (s *Server) watchInfo() *bambu.WatchInfo {
 	if w := s.demoWatchInfo(); w != nil {
 		return w
@@ -100,7 +100,7 @@ func (s *Server) watchInfo() *bambu.WatchInfo {
 	return w
 }
 
-// watchTick looks once if Print watch is on and a look is due: every N minutes while a print runs, and once more when it has ended.
+// watchTick looks once if AI Watch is on and a look is due: every N minutes while a print runs, and once more when it has ended.
 func (s *Server) watchTick(now time.Time) {
 	s.watchLight(now)
 	pw := s.pw
@@ -122,7 +122,7 @@ func (s *Server) watchTick(now time.Time) {
 		go func() { // the second look at a doubt: a fresh picture, sent together with the first
 			defer pw.busy.Store(false)
 			if _, err := s.watchOnceStage(context.Background(), false, ""); err != nil {
-				log.Printf("Print watch: %v", err)
+				log.Printf("AI Watch: %v", err)
 			}
 		}()
 		return
@@ -179,7 +179,7 @@ func (s *Server) watchTick(now time.Time) {
 	go func() {
 		defer pw.busy.Store(false)
 		if _, err := s.watchOnceStage(context.Background(), final, stage); err != nil {
-			log.Printf("Print watch: %v", err)
+			log.Printf("AI Watch: %v", err)
 		}
 	}()
 }
@@ -426,21 +426,21 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 		pw.mu.Unlock()
 		detail := strings.ToUpper(lvlName[:1]) + lvlName[1:] + ": " + v.Reason
 		if s.Audit != nil {
-			s.Audit.Add("Print watch", fmt.Sprintf("%s (%s, %s)", detail, v.Problem, v.Source))
+			s.Audit.Add("AI Watch", fmt.Sprintf("%s (%s, %s)", detail, v.Problem, v.Source))
 		}
 		if s.Alerts != nil {
 			s.Alerts.Handle(events.Event{Type: events.Watch, Job: v.Job, Detail: detail, At: time.Now()})
 		}
 		if cfg.AutoPause && v.Status == "failing" && d.Level == 2 { // an error confirmed by several verdicts, never one picture
-			if err := s.pausePrint("Print watch paused the print: " + v.Reason); err != nil {
-				log.Printf("Print watch could not pause: %v", err)
+			if err := s.pausePrint("AI Watch paused the print: " + v.Reason); err != nil {
+				log.Printf("AI Watch could not pause: %v", err)
 			}
 		}
 	}
 	s.Notify()
 }
 
-// pausePrint sends the pause command. It is the one command Print watch can send, and only when the owner turned automatic pausing on.
+// pausePrint sends the pause command. It is the one command AI Watch can send, and only when the owner turned automatic pausing on.
 func (s *Server) pausePrint(why string) error {
 	st := s.Store.Snapshot()
 	if st.Phase != "printing" {
@@ -454,7 +454,7 @@ func (s *Server) pausePrint(why string) error {
 		return errors.New("The printer is not connected.")
 	}
 	if s.Audit != nil {
-		s.Audit.Add("Print watch", why)
+		s.Audit.Add("AI Watch", why)
 	}
 	return nil
 }
@@ -472,7 +472,7 @@ func (s *Server) watchRoutes(mux *http.ServeMux, guard func(http.Handler) http.H
 
 func (s *Server) controlOnly(w http.ResponseWriter, r *http.Request) bool {
 	if s.Auth != nil && s.Auth.Role(r) == "view" {
-		http.Error(w, "This screen is view only. Use the full PIN to change Print watch.", http.StatusForbidden)
+		http.Error(w, "This screen is view only. Use the full PIN to change AI Watch.", http.StatusForbidden)
 		return false
 	}
 	return true
@@ -480,7 +480,7 @@ func (s *Server) controlOnly(w http.ResponseWriter, r *http.Request) bool {
 
 func (s *Server) watchSettings(w http.ResponseWriter, r *http.Request) {
 	if s.pw == nil {
-		http.Error(w, "Print watch is not on this server.", 404)
+		http.Error(w, "AI Watch is not on this server.", 404)
 		return
 	}
 	pw := s.pw
@@ -505,7 +505,7 @@ func (s *Server) watchSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	old := pw.store.Config()
 	if q.AutoPause && !old.AutoPause && strings.TrimSpace(strings.ToLower(q.Confirm)) != watch.ConfirmAutoPause {
-		http.Error(w, "To let Print watch pause your prints, type: "+watch.ConfirmAutoPause, 400)
+		http.Error(w, "To let AI Watch pause your prints, type: "+watch.ConfirmAutoPause, 400)
 		return
 	}
 	if err := pw.store.SetConfig(q.Config); err != nil {
@@ -517,11 +517,11 @@ func (s *Server) watchSettings(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), 400)
 			return
 		}
-		s.logAction(r, "Print watch: the vision server key was "+map[bool]string{true: "set", false: "removed"}[strings.TrimSpace(*q.Key) != ""])
+		s.logAction(r, "AI Watch: the vision server key was "+map[bool]string{true: "set", false: "removed"}[strings.TrimSpace(*q.Key) != ""])
 	}
 	nw := pw.store.Config()
 	if nw.On != old.On || nw.AutoPause != old.AutoPause || nw.URL != old.URL || nw.Provider != old.Provider {
-		s.logAction(r, fmt.Sprintf("Print watch: %s, asking %s at %s, pausing by itself %s", map[bool]string{true: "on", false: "off"}[nw.On], nw.Model, nw.URL, map[bool]string{true: "on", false: "off"}[nw.AutoPause]))
+		s.logAction(r, fmt.Sprintf("AI Watch: %s, asking %s at %s, pausing by itself %s", map[bool]string{true: "on", false: "off"}[nw.On], nw.Model, nw.URL, map[bool]string{true: "on", false: "off"}[nw.AutoPause]))
 	}
 	s.Notify()
 	w.WriteHeader(204)
@@ -529,7 +529,7 @@ func (s *Server) watchSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) watchHistory(w http.ResponseWriter, r *http.Request) {
 	if s.pw == nil {
-		http.Error(w, "Print watch is not on this server.", 404)
+		http.Error(w, "AI Watch is not on this server.", 404)
 		return
 	}
 	writeJSON(w, s.pw.store.History())
@@ -555,7 +555,7 @@ func (s *Server) watchFrame(w http.ResponseWriter, r *http.Request) {
 // watchTest looks once now, whatever the printer is doing, and answers the verdict. It is how the owner checks the address and the key.
 func (s *Server) watchTest(w http.ResponseWriter, r *http.Request) {
 	if s.pw == nil {
-		http.Error(w, "Print watch is not on this server.", 404)
+		http.Error(w, "AI Watch is not on this server.", 404)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -566,7 +566,7 @@ func (s *Server) watchTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.pw.busy.CompareAndSwap(false, true) {
-		http.Error(w, "Print watch is looking right now. Try again in a moment.", 409)
+		http.Error(w, "AI Watch is looking right now. Try again in a moment.", 409)
 		return
 	}
 	defer s.pw.busy.Store(false)
@@ -581,7 +581,7 @@ func (s *Server) watchTest(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) watchToken(w http.ResponseWriter, r *http.Request) {
 	if s.pw == nil {
-		http.Error(w, "Print watch is not on this server.", 404)
+		http.Error(w, "AI Watch is not on this server.", 404)
 		return
 	}
 	if !s.controlOnly(w, r) {
@@ -589,7 +589,7 @@ func (s *Server) watchToken(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodPost {
 		s.pw.store.RotateToken()
-		s.logAction(r, "Print watch: the token for outside programs was replaced")
+		s.logAction(r, "AI Watch: the token for outside programs was replaced")
 	}
 	b, _ := json.Marshal(map[string]string{"token": s.pw.store.Token()})
 	w.Header().Set("Content-Type", "application/json")
@@ -597,7 +597,7 @@ func (s *Server) watchToken(w http.ResponseWriter, r *http.Request) {
 	w.Write(b)
 }
 
-// SetDemoWatch makes the demo's "ai-*" scenarios show a made-up Print watch answer (watching, warning, failing, down) so every state of the AI
+// SetDemoWatch makes the demo's "ai-*" scenarios show a made-up AI Watch answer (watching, warning, failing, down) so every state of the AI
 // icon and the print card can be seen without a camera or a model. An empty name clears it. Demo mode only.
 func (s *Server) SetDemoWatch(name string) {
 	s.pw0.Lock()

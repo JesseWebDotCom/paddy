@@ -144,11 +144,11 @@ func (s *Server) healthNeeds(job, printID string) {
 	s.hl.mu.Unlock()
 }
 
-// healthAI turns the Print watch answers about this print into rows.
+// healthAI turns the AI Watch answers about this print into rows.
 func (s *Server) healthAI() []health.Row {
 	group := "print"
 	off := func(id, name string) health.Row {
-		return health.Row{ID: id, Group: group, Name: name, Status: health.Gray, Title: name, Sub: "Needs Print watch: turn it on in Print watch"}
+		return health.Row{ID: id, Group: group, Name: name, Status: health.Gray, Title: name, Sub: "Needs AI Watch: turn it on in AI Watch"}
 	}
 	if s.pw == nil || !s.pw.store.Config().On {
 		return []health.Row{off("firstlayer", "First layer"), off("plateclear", "Plate clear"), off("platetype", "Build plate"), off("partready", "Part ready")}

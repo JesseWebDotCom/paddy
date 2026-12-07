@@ -90,8 +90,8 @@ typedef struct {
     int issue_count;     /* what the safety and mechanical watchdogs see right now (the server's own words for the top card) */
     struct { char level[10], word[28], title[100], sub[100], code[20]; } issues[3];
     char health[8];      /* the worst row of the Health page: ok, warn or bad; empty when the server does not say */
-    bool has_watch;      /* the server has Print watch (the "watch" part of the state) */
-    bool watch_on;       /* Print watch is switched on */
+    bool has_watch;      /* the server has AI Watch (the "watch" part of the state) */
+    bool watch_on;       /* AI Watch is switched on */
     char watch_status[12]; /* the last verdict: ok, warning or failing; empty before the first */
     char watch_problem[20]; /* spaghetti, detached, blob, layer-shift, no-extrusion, other, none */
     char watch_reason[120]; /* the model's one line */
@@ -164,7 +164,7 @@ paddy_show_t paddy_select_show(paddy_link_t link, const paddy_state_t *st);
 bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now_unix,
                         char *head, size_t head_n, char *sub, size_t sub_n);
 
-/* ---------- Print watch: the calm "Watching" chip and its last verdict ---------- */
+/* ---------- AI Watch: the calm "Watching" chip and its last verdict ---------- */
 
 typedef enum { PADDY_WATCH_CALM, PADDY_WATCH_WARN, PADDY_WATCH_FAIL } paddy_watch_level_t;
 typedef struct {
@@ -173,7 +173,7 @@ typedef struct {
     char text[64]; /* "Watching, looks fine", "Check the print", "Looks like it is failing" */
     char sub[160]; /* the reason (or the problem in words), then how long ago; "first look soon" before the first verdict */
 } paddy_watch_chip_t;
-/* Same wording as the web app (watch.js wChip). Shown while a print is on or just ended, and only when Print watch is on. */
+/* Same wording as the web app (watch.js wChip). Shown while a print is on or just ended, and only when AI Watch is on. */
 void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c);
 /* ---------- GET /api/health: the Health page, one row per check ---------- */
 #define PADDY_HEALTH_MAX 14
@@ -218,7 +218,7 @@ void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_
 /* The same, with the temperatures in the screen's units. */
 void paddy_printcard_u(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, int units, paddy_pcard_t *out);
 
-/* One state event: which tone to play when Print watch raised a new alert (PADDY_TONE_WARNING or PADDY_TONE_FAILED), else PADDY_TONE_NONE.
+/* One state event: which tone to play when AI Watch raised a new alert (PADDY_TONE_WARNING or PADDY_TONE_FAILED), else PADDY_TONE_NONE.
  * *last_alert holds the alert time already seen; the first state after a start only records it, so a reconnect is quiet. */
 int paddy_watch_tone(const paddy_state_t *s, int64_t *last_alert, bool *primed);
 

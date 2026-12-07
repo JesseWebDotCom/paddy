@@ -15,7 +15,7 @@ import (
 
 // MCP: Paddy speaks the Model Context Protocol (streamable HTTP, JSON answers) at /mcp, so an AI program such as Claude Desktop or Claude
 // Code can look at the printer and the camera, and post its own verdict about a print. It is reached with a signed-in screen's session or
-// with the token from Settings, Print watch. `paddy mcp` is the same thing over standard input and output for programs that start a command.
+// with the token from Settings, AI Watch. `paddy mcp` is the same thing over standard input and output for programs that start a command.
 
 const mcpVersion = "2025-03-26"
 
@@ -38,7 +38,7 @@ func (s *Server) mcp(w http.ResponseWriter, r *http.Request, guard func(http.Han
 	}
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		if !s.pw.store.TokenOK(strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))) {
-			http.Error(w, "That token is not right. Copy it again from Settings, Print watch.", http.StatusUnauthorized)
+			http.Error(w, "That token is not right. Copy it again from Settings, AI Watch.", http.StatusUnauthorized)
 			return
 		}
 		s.mcpServe(w, r)
@@ -116,11 +116,11 @@ func obj(props map[string]any, req ...string) map[string]any {
 
 func (s *Server) mcpTools() []mcpTool {
 	t := []mcpTool{
-		{"get_status", "The printer's state now: phase (idle, prepare, printing, paused, done, failed, offline), job name, percent, layer, minutes left, temperatures, filament, any printer error, and Print watch's last verdict.", obj(map[string]any{})},
+		{"get_status", "The printer's state now: phase (idle, prepare, printing, paused, done, failed, offline), job name, percent, layer, minutes left, temperatures, filament, any printer error, and AI Watch's last verdict.", obj(map[string]any{})},
 		{"get_camera_frame", "One live picture from the printer's camera, as a JPEG.", obj(map[string]any{})},
 		{"get_model_picture", "The picture of what the current print should look like when finished (from the print file), as an image. Fails when the print file has no picture.", obj(map[string]any{})},
-		{"get_print_watch_history", "The last verdicts from Print watch, oldest first: status, problem, confidence, reason, source.", obj(map[string]any{})},
-		{"report_verdict", "Tell Paddy what you think of the print after looking at the camera. A warning or failing verdict raises the same alert as Print watch's own (a failing one from you alerts at once).", obj(map[string]any{
+		{"get_print_watch_history", "The last verdicts from AI Watch, oldest first: status, problem, confidence, reason, source.", obj(map[string]any{})},
+		{"report_verdict", "Tell Paddy what you think of the print after looking at the camera. A warning or failing verdict raises the same alert as AI Watch's own (a failing one from you alerts at once).", obj(map[string]any{
 			"status":     map[string]any{"type": "string", "enum": []string{"ok", "warning", "failing"}},
 			"problem":    map[string]any{"type": "string", "enum": []string{"spaghetti", "detached", "blob", "layer-shift", "no-extrusion", "smoke", "flame", "toolhead-off", "plate-off", "knocked-loose", "toolhead-hit", "first-layer", "plate-not-clear", "plate-type", "other", "none"}},
 			"confidence": map[string]any{"type": "number", "minimum": 0, "maximum": 1},
@@ -128,7 +128,7 @@ func (s *Server) mcpTools() []mcpTool {
 		}, "status", "reason")},
 	}
 	if s.pw.store.Config().AutoPause {
-		t = append(t, mcpTool{"pause_print", "Pause the running print. Available only because the owner turned on automatic pausing in Print watch. It cannot resume or stop a print.", obj(map[string]any{"reason": map[string]any{"type": "string"}}, "reason")})
+		t = append(t, mcpTool{"pause_print", "Pause the running print. Available only because the owner turned on automatic pausing in AI Watch. It cannot resume or stop a print.", obj(map[string]any{"reason": map[string]any{"type": "string"}}, "reason")})
 	}
 	return t
 }
@@ -216,7 +216,7 @@ func (s *Server) mcpTool(name string, args json.RawMessage) ([]any, error) {
 		return []any{text(fmt.Sprintf("Recorded: %s. %s", v.Status, map[bool]string{true: "An alert was raised.", false: "No alert was needed."}[s.pw.lastAlerted()]))}, nil
 	case "pause_print":
 		if !s.pw.store.Config().AutoPause {
-			return nil, errors.New("Automatic pausing is off in Print watch.")
+			return nil, errors.New("Automatic pausing is off in AI Watch.")
 		}
 		var a struct{ Reason string }
 		json.Unmarshal(args, &a)

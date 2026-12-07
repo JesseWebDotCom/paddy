@@ -1503,7 +1503,7 @@ static void test_printcard(void) {
         paddy_state_t w;
         memset(&w, 0, sizeof w);
         paddy_ai_lines(&w, 2000, l);
-        CHECK(l[0][0] == 0); /* Print watch off: nothing */
+        CHECK(l[0][0] == 0); /* AI Watch off: nothing */
         w.has_watch = true; w.watch_on = true; w.watch_at = 1880; w.watch_conf = 70; w.watch_every = 3;
         snprintf(w.watch_status, sizeof w.watch_status, "warning");
         snprintf(w.watch_model, sizeof w.watch_model, "vision");

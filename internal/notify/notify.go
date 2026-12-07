@@ -79,7 +79,7 @@ func describe(e events.Event) (msg, bool) {
 	case events.Nearly:
 		return msg{job + " is almost done.", "hourglass", "low"}, true
 	case events.Watch:
-		return msg{"Print watch: " + job + ". " + e.Detail, "warning", "high"}, true
+		return msg{"AI Watch: " + job + ". " + e.Detail, "warning", "high"}, true
 	case events.Safety:
 		if e.Level == "error" {
 			return msg{e.Detail, "rotating_light", "urgent"}, true

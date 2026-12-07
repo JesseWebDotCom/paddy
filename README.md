@@ -28,14 +28,14 @@ Every few minutes during a print, Paddy sends one camera picture to an AI you ch
 
 It only alerts by default. Pausing a print is optional and off until you turn it on. Vision models make mistakes, so treat an alert as a reason to look. Pictures stay on your network unless you pick a remote service.
 
-[How Print watch works](https://jessewebdotcom.github.io/paddy/docs/print-watch.html) · [Connect an AI agent through MCP](https://jessewebdotcom.github.io/paddy/docs/print-watch.html#use-it-from-claude-or-another-ai-program) · [Compare the ways to run it](https://jessewebdotcom.github.io/paddy/docs/which-setup.html)
+[How AI Watch works](https://jessewebdotcom.github.io/paddy/docs/print-watch.html) · [Connect an AI agent through MCP](https://jessewebdotcom.github.io/paddy/docs/print-watch.html#use-it-from-claude-or-another-ai-program) · [Compare the ways to run it](https://jessewebdotcom.github.io/paddy/docs/which-setup.html)
 
 ## What you can do
 
 - **Watch a print:** progress, time left, temperatures, the camera and the filament in each AMS slot.
 - **Control it:** pause, resume, stop (press and hold), the light, temperatures, fan and speed.
 - **Start prints:** keep your sliced files in a library, check each one against your printer and filament, and print from a queue.
-- **Watch for failures:** an AI looks at the camera and warns you early. See Print watch above.
+- **Watch for failures:** an AI looks at the camera and warns you early. See AI Watch above.
 - **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
 <!-- pitch:end -->
 

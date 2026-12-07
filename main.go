@@ -127,11 +127,11 @@ func haWarning(broker string, useTLS bool) string {
 }
 
 // runMCP is `paddy mcp`: Model Context Protocol over standard input and output, for programs (Claude Desktop, Claude Code) that start a
-// command. It forwards to a running Paddy and needs that Paddy's address and token (Settings, Print watch shows both).
+// command. It forwards to a running Paddy and needs that Paddy's address and token (Settings, AI Watch shows both).
 func runMCP(args []string) {
 	fs := flag.NewFlagSet("mcp", flag.ExitOnError)
 	base := fs.String("url", env("PADDY_URL", "http://127.0.0.1:8080"), "address of the running Paddy")
-	token := fs.String("token", "", "the token from Settings, Print watch (or set PADDY_MCP_TOKEN, or use --data on the Paddy's own machine)")
+	token := fs.String("token", "", "the token from Settings, AI Watch (or set PADDY_MCP_TOKEN, or use --data on the Paddy's own machine)")
 	data := fs.String("data", env("PADDY_DATA", ""), "the Paddy data folder, to read the token from")
 	fs.Parse(args)
 	t := *token
@@ -260,7 +260,7 @@ func main() {
 			if name == "plate-clear" || name == "queue-running" {
 				demo.EnsureQueue(qu)
 			}
-			if srv != nil { // the "ai-*" scenarios show a made-up Print watch answer; any other name clears it
+			if srv != nil { // the "ai-*" scenarios show a made-up AI Watch answer; any other name clears it
 				srv.SetDemoWatch(name)
 				srv.SetDemoIssues(name)
 			}
@@ -364,9 +364,9 @@ func main() {
 	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
 	srv.SetPictureCache(*data) // MakerWorld covers are kept here, and only looked up when the owner leaves that switch on
 	if ws, err := watch.Open(*data); err == nil {
-		srv.EnableWatch(ws) // Print watch: off until the owner switches it on in Settings
+		srv.EnableWatch(ws) // AI Watch: off until the owner switches it on in Settings
 	} else {
-		log.Printf("Print watch is not available: %v", err)
+		log.Printf("AI Watch is not available: %v", err)
 	}
 	srv.StartTimelapseSync(ctx)
 	if *demoMode {

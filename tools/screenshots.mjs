@@ -22,7 +22,7 @@ ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id
 const cdp = (method, params = {}) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
 const js = async expr => (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
 
-// Print watch: a pretend vision server that always says the print is failing, so the pictures can show a warning. Demo data only.
+// AI Watch: a pretend vision server that always says the print is failing, so the pictures can show a warning. Demo data only.
 let vis;
 async function watchOn() {
   if (!vis) {

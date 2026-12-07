@@ -41,7 +41,7 @@ func ServeStdio(in io.Reader, out io.Writer, base, token string, hc *http.Client
 			continue
 		}
 		if resp.StatusCode == 401 {
-			out.Write([]byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Paddy refused the token. Copy it again from Settings, Print watch."}}` + "\n"))
+			out.Write([]byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32001,"message":"Paddy refused the token. Copy it again from Settings, AI Watch."}}` + "\n"))
 			continue
 		}
 		out.Write(append(bytes.ReplaceAll(bytes.TrimSpace(b), []byte("\n"), []byte(" ")), '\n'))

@@ -1,4 +1,4 @@
-/* What the home screens need from the print: Print watch and the watchdogs (psAi, psSafe, psTop), the issue words, the status word, the eye in the
+/* What the home screens need from the print: AI Watch and the watchdogs (psAi, psSafe, psTop), the issue words, the status word, the eye in the
    header with its detail sheet, and the clock screen saver's words (psSaver). The home screens themselves are in web/home.js.
    The words come from web/printstrings.js (made from help/printscreen.json, the one source the Tab5 uses too). The plan functions here are
    pure (state in, words out) so tools/web_check.js can test them without a page. */
@@ -8,7 +8,7 @@ const psL=()=>PS.langs.en;
 const psCap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 const psAgo=(at,now)=>{if(!at)return 'a moment ago';const m=Math.max(0,Math.round((now-at)/60));return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
 
-/* What Print watch says now: null when it is off or the print is not running; else {k: watching|possible|failing|down, pct, prob, ago}.
+/* What AI Watch says now: null when it is off or the print is not running; else {k: watching|possible|failing|down, pct, prob, ago}.
    An old verdict (older than four looks) is not shown as a problem: the print it was about may be over. */
 function psAi(w,now){
  if(!w||!w.on)return null;
@@ -57,7 +57,7 @@ function psStatus(mode,ai,word){
  return ai&&ai.k==='failing'?T.failing:ai&&ai.k==='possible'?T.check:T.printing;
 }
 
-/* ---------- the eye (header): Print watch and Health in one round icon ---------- */
+/* ---------- the eye (header): AI Watch and Health in one round icon ---------- */
 const psEye={watching:'eye',possible:'eyewarn',failing:'alert',down:'eyeoff'};
 // Which look the eye has, worst first: a failing print or a health problem (red), a possible problem or a health warning (orange or amber),
 // an AI that cannot be reached (gray), then green. Returns {k, ic, label} or null before the server has said anything.
@@ -86,7 +86,7 @@ function aiSheet(){
  return `<div class="ovl"><div class="sheet wide aish"><h3>${ic(psEye[ai.k],44)} ${esc(head)}</h3>${pic}
  <div class="aiL">${w.reason&&ai.k!=='down'?`<p>${esc(w.reason)}</p>`:''}${verdict&&ai.k!=='down'?`<div>${esc(verdict)}</div>`:''}${w.at?`<div>${esc(psf(L.when,{ago:psAgo(w.at,now)}))}</div>`:''}<div>${esc(psf(L.every,{min:w.every||3}))}</div>${w.model?`<div>${esc(psf(L.who,{model:w.model}))}</div>`:''}</div>
  ${S.health?`<div class="aiH ${S.health}">${S.health==='ok'?'Health: all good':S.health==='warn'?'Health: something needs a look':'Health: something needs fixing'}<button class="btn sm" data-act="go" data-v="health">Open Health</button></div>`:''}
- <div class="row" style="gap:18px;margin-top:14px;flex-wrap:nowrap"><button class="btn" data-act="go" data-v="watch">Print watch settings</button><button class="btn pri" data-act="close">Close</button></div></div></div>`;
+ <div class="row" style="gap:18px;margin-top:14px;flex-wrap:nowrap"><button class="btn" data-act="go" data-v="watch">AI Watch settings</button><button class="btn pri" data-act="close">Close</button></div></div></div>`;
 }
 
 /* ---------- the clock screen saver (dim stage): same rules as paddy_saver_card in the Tab5 core ---------- */

@@ -87,9 +87,9 @@ rest:
 
 To react to events instead of polling, set a webhook in the [Alerts](../user/alerts.md) page and use it as an automation trigger.
 
-## Print watch and MCP
+## AI Watch and MCP
 
-Paddy can ask a vision model whether a print looks right, and speaks MCP at `/mcp` for AI programs. Routes, the verdict format and the tool list are on [Print watch and MCP](print-watch.md).
+Paddy can ask a vision model whether a print looks right, and speaks MCP at `/mcp` for AI programs. Routes, the verdict format and the tool list are on [AI Watch and MCP](print-watch.md).
 
 ## Other changes
 

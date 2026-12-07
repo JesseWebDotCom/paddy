@@ -1698,7 +1698,7 @@ int main(int argc, char **argv) {
         EXPECT(HAS("PRINTING") && !HAS("CHECK PRINT"));
         tap_down(1025, 43); tap_up(); spin(20); /* the AI icon */
         shot("v21-ai-sheet");
-        EXPECT(HAS("Print watch") && HAS("Can't reach the AI") && HAS("Every 3 min"));
+        EXPECT(HAS("AI Watch") && HAS("Can't reach the AI") && HAS("Every 3 min"));
         EXPECT(tap_label("Close"));
         /* a filament runout: red, FILAMENT RUNOUT, the printer-error slot, Resume */
         feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"firmware\"", "\"error\":\"The AMS ran out of filament.\",\"errorCode\":\"0700 2000\",\"firmware\""));
@@ -1781,7 +1781,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("awake");
         feed(PRINTING);
     }
-    {   /* Print watch: the calm chip, a warning and a failing verdict, on the print screen and on Print details; the tone only for a new alert */
+    {   /* AI Watch: the calm chip, a warning and a failing verdict, on the print screen and on Print details; the tone only for a new alert */
         paddy_ui_init(&cb, &lb);
         paddy_ui_set_link(PADDY_LINK_LIVE);
         long long at = (long long)NOW - 180;

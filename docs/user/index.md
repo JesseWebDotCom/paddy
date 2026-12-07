@@ -30,21 +30,21 @@ A small server on your network does the work. [Set it up in about 5 minutes](ser
 
 <figure class="shot">
 <img class="shot" src="../img/web-print-watch-light.png" alt="Web app: the front page during a print with a red Looks like it is failing chip under the Printing label, and the AI's reason, from demo data">
-<figcaption>Print watch in the web app, with demo data: the chip says what the AI saw in the last camera picture.</figcaption>
+<figcaption>AI Watch in the web app, with demo data: the chip says what the AI saw in the last camera picture.</figcaption>
 </figure>
 
 Every few minutes during a print, Paddy sends one camera picture to an AI you choose: MaiPai Home, or any OpenAI-compatible server such as Ollama, LM Studio or OpenAI. If the print looks like it is failing, you get an alert before a failed print wastes the spool. Any AI agent can join in through MCP.
 
 It only alerts by default. Pausing a print is optional and off until you turn it on. Vision models make mistakes, so treat an alert as a reason to look. Pictures stay on your network unless you pick a remote service.
 
-[How Print watch works](print-watch.md) · [Connect an AI agent through MCP](print-watch.md#use-it-from-claude-or-another-ai-program) · [Compare the ways to run it](which-setup.md)
+[How AI Watch works](print-watch.md) · [Connect an AI agent through MCP](print-watch.md#use-it-from-claude-or-another-ai-program) · [Compare the ways to run it](which-setup.md)
 
 ## What you can do
 
 - **Watch a print:** progress, time left, temperatures, the camera and the filament in each AMS slot.
 - **Control it:** pause, resume, stop (press and hold), the light, temperatures, fan and speed.
 - **Start prints:** keep your sliced files in a library, check each one against your printer and filament, and print from a queue.
-- **Watch for failures:** an AI looks at the camera and warns you early. See Print watch above.
+- **Watch for failures:** an AI looks at the camera and warns you early. See AI Watch above.
 - **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
 <!-- pitch:end -->
 

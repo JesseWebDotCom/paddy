@@ -1,5 +1,5 @@
 // Package health is the Health page: one row per check, each green (ok), amber (warn), red (bad) or gray (nothing to check or unknown), with
-// a one-line cause and fix. The checks read what Paddy already has (the printer's state, one camera picture, the Print watch answers) and use
+// a one-line cause and fix. The checks read what Paddy already has (the printer's state, one camera picture, the AI Watch answers) and use
 // plain image math, not an AI call. Nothing here sends the printer a command.
 package health
 
@@ -385,7 +385,7 @@ func Housekeeping(cfg Config, h House) []Row {
 	}
 	switch {
 	case !h.AIOn:
-		rows = append(rows, row("ai", "house", "AI provider", Gray, "Print watch is off", "Turn it on in Print watch to use the AI"))
+		rows = append(rows, row("ai", "house", "AI provider", Gray, "AI Watch is off", "Turn it on in AI Watch to use the AI"))
 	case h.AIDown:
 		rows = append(rows, row("ai", "house", "AI provider", Warn, "Can't reach the AI", "Check that MaiPai Home is running"))
 	case h.AICamera:

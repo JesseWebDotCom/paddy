@@ -36,7 +36,7 @@ The names are in [Develop](../dev/develop.md#demo). The demo also fills the libr
 
 ## Watch your prints with AI
 
-Once your own printer is connected, [Print watch](print-watch.md) can send a camera picture every few minutes to an AI you choose (MaiPai Home or any OpenAI-compatible server) and alert you if a print looks like it is failing. It alerts only; pausing is optional and off. It takes about 5 minutes. AI agents can join in through [MCP](print-watch.md#use-it-from-claude-or-another-ai-program).
+Once your own printer is connected, [AI Watch](print-watch.md) can send a camera picture every few minutes to an AI you choose (MaiPai Home or any OpenAI-compatible server) and alert you if a print looks like it is failing. It alerts only; pausing is optional and off. It takes about 5 minutes. AI agents can join in through [MCP](print-watch.md#use-it-from-claude-or-another-ai-program).
 
 ## Next
 

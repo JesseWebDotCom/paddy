@@ -2,9 +2,9 @@
 group: Build
 order: 25
 ---
-# Print watch and MCP
+# AI Watch and MCP
 
-How the server looks at a print through its camera, and how outside AI programs reach Paddy. Users: see [Print watch](../user/print-watch.md).
+How the server looks at a print through its camera, and how outside AI programs reach Paddy. Users: see [AI Watch](../user/print-watch.md).
 
 ## Parts
 
@@ -56,7 +56,7 @@ Besides the regular looks, `watchTick` takes one look before each print starts (
 
 ## Pausing by itself
 
-`autoPause` is false until the owner types `pause my prints` (`watch.ConfirmAutoPause`) in the same request that turns it on. With it on, a failing alert (two in a row) sends the one pause command through `build(cmdReq{Action:"pause"})`, only while the phase is `printing`, and writes an audit line. Print watch never sends stop or resume.
+`autoPause` is false until the owner types `pause my prints` (`watch.ConfirmAutoPause`) in the same request that turns it on. With it on, a failing alert (two in a row) sends the one pause command through `build(cmdReq{Action:"pause"})`, only while the phase is `printing`, and writes an audit line. AI Watch never sends stop or resume.
 
 ## Files in the data folder
 

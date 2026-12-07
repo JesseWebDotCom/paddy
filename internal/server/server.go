@@ -81,9 +81,9 @@ type Server struct {
 	// PADDY_TEST_HOOKS=1; the release firmware has the matching hook compiled out.
 	TestHooks bool
 	jobs      printJobs
-	pw        *printWatch // Print watch (printwatch.go); nil until EnableWatch
+	pw        *printWatch // AI Watch (printwatch.go); nil until EnableWatch
 	pw0       sync.Mutex  // guards demoW
-	demoW     string      // the demo's made-up Print watch answer (SetDemoWatch)
+	demoW     string      // the demo's made-up AI Watch answer (SetDemoWatch)
 	sf        safetyRun   // the heat and mechanical watchdogs (safety.go)
 	hl        healthRun   // the Health page (health.go)
 	// DataDir is the folder Paddy keeps its data in; the Health page reads how much room is left on its disk. Empty: unknown.

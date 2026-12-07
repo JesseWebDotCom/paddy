@@ -122,7 +122,7 @@ type Tray struct {
 }
 
 // State is everything the UI needs, and nothing it does not.
-// WatchInfo is what the screens show about Print watch.
+// WatchInfo is what the screens show about AI Watch.
 type WatchInfo struct {
 	On        bool   `json:"on"`
 	Status    string `json:"status,omitempty"`  // the last verdict: ok, warning or failing; empty before the first
@@ -170,8 +170,8 @@ type State struct {
 	PrintTips  *bool    `json:"printTips,omitempty"`
 	TipsHidden []string `json:"tipsHidden,omitempty"`
 
-	// Watch is Print watch, filled in for each screen as the state is sent: whether it is on, the last verdict, and when it last raised an alert
-	// (a screen plays its warning tone when AlertAt changes). Nil on a server with no Print watch.
+	// Watch is AI Watch, filled in for each screen as the state is sent: whether it is on, the last verdict, and when it last raised an alert
+	// (a screen plays its warning tone when AlertAt changes). Nil on a server with no AI Watch.
 	Watch *WatchInfo `json:"watch,omitempty"`
 
 	// Issues are what the safety and mechanical watchdogs see right now (heat, a stalled print, a printer fault), filled in for each screen

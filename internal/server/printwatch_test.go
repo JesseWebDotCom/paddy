@@ -48,7 +48,7 @@ func newVis(t *testing.T) *vis {
 	return v
 }
 
-// watchEnv is a server with Print watch pointed at a fake vision server, a camera that gives one picture, and a webhook that hears alerts.
+// watchEnv is a server with AI Watch pointed at a fake vision server, a camera that gives one picture, and a webhook that hears alerts.
 type heardLog struct {
 	mu sync.Mutex
 	l  []string

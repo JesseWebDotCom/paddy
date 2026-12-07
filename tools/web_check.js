@@ -106,7 +106,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   }
 }
 
-// 9. Print watch alert tone: a new alert plays warn (or failed for a failing one) once; an old one already there at load is silent
+// 9. AI Watch alert tone: a new alert plays warn (or failed for a failing one) once; an old one already there at load is silent
 {
   const T=require(__dirname+'/../web/tones.js');
   const mk=w=>({online:true,phase:'printing',trays:[],bed:{now:60},watch:w});
@@ -152,7 +152,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   const X=vm.runInNewContext(W('printstrings.js')+'\n'+W('printscreen.js')+'\n'+W('home.js')+';({PS,psAi,psIssue,psStatus,psSafe,psTop,psf,hsPlan,hsSaverPos,hsPctSize,hsDoorTip,HS})',{esc:s=>String(s)});
   const now=1000000,w=(o)=>Object.assign({on:true,status:'ok',problem:'none',at:now-120,every:3,conf:90},o);
   const k=(o)=>{const a=X.psAi(o,now);return a&&a.k};
-  if(k(null)!==null||k({on:false})!==null)fail('Print watch off must hide the AI icon');
+  if(k(null)!==null||k({on:false})!==null)fail('AI Watch off must hide the AI icon');
   if(k(w({}))!=='watching')fail('an ok look must show Watching');
   if(k(w({status:'warning',problem:'spaghetti'}))!=='possible')fail('a warning must show a possible problem');
   if(k(w({status:'failing',problem:'spaghetti'}))!=='possible')fail('one failing look that has not alerted is still only a possible problem');

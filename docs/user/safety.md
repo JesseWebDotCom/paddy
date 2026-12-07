@@ -21,7 +21,7 @@ Two kinds of checks run while your printer is on. Neither one sends the printer 
 
 The alert says **Check the printer now** and why, for example "Nozzle 285° is 65° above target". It goes to the same places as your other alerts, and the print screen's top card turns red. Paddy never tells you to cut the power, because it cannot see what state the printer is in. Go and look.
 
-**Smoke and flame (needs Print watch).** When [Print watch](print-watch.md) is on, its AI can answer **smoke** or **flame**. That answer counts as failing at once, with no second look needed. Paddy then looks again every 30 seconds for 5 minutes.
+**Smoke and flame (needs AI Watch).** When [AI Watch](print-watch.md) is on, its AI can answer **smoke** or **flame**. That answer counts as failing at once, with no second look needed. Paddy then looks again every 30 seconds for 5 minutes.
 
 ## Mechanical checks
 
@@ -30,7 +30,7 @@ These raise an orange alert. They tell you to look, and they never stop anything
 - **Print looks stuck.** The layer and the percent have not moved for 12 minutes while the printer says it is printing. The first layer gets 25 minutes, because it can sit still for a long time. A pause you chose never counts. A pause the printer made because of an error counts after an hour.
 - **Nozzle is cooling.** While printing, the nozzle has been more than 25 degrees below its target for a minute and is not heating back up. The heater may have failed.
 - **Printer fault codes.** The printer reports its own codes. Paddy turns the common ones into one plain line: a clogged nozzle, tangled or empty filament, a toolhead or motor problem, a build plate it cannot find, and a failed homing or leveling. A code Paddy has no words for shows **Printer reported a problem** and the raw code, so you can look it up. The wiki page for a code is the source of its wording.
-- **What the AI can add.** With Print watch on, the AI can also say the toolhead is hanging loose or hit the print, the build plate is out of place, or the print was knocked loose.
+- **What the AI can add.** With AI Watch on, the AI can also say the toolhead is hanging loose or hit the print, the build plate is out of place, or the print was knocked loose.
 
 ## What Paddy can and cannot tell
 
@@ -41,7 +41,7 @@ Paddy can tell what the printer reports and what one camera picture shows. It ca
 - **A camera picture every few minutes is far too slow for a fire.** Even the 30 second looks are slow. By the time an alert reaches your phone, a fire can have grown.
 - **The AI can miss smoke.** It can also see steam or dust and call it smoke. Treat an alert as a reason to look, not as proof, and treat a quiet Paddy as no promise at all.
 - **Paddy cannot know the printer's real condition.** It only sees the numbers the printer reports. A broken sensor can report a normal temperature while the heater runs hot.
-- **Paddy cannot turn anything off.** The only command Print watch can ever send is Pause, and only if you switched that on.
+- **Paddy cannot turn anything off.** The only command AI Watch can ever send is Pause, and only if you switched that on.
 - **The air-quality sensor planned for the Tab5 is not a smoke alarm.** If it ships, it will show air quality in the room. It will not detect a fire.
 
 ## What you should do
@@ -55,7 +55,7 @@ Paddy can tell what the printer reports and what one camera picture shows. It ca
 
 The heat limits are the defaults in `safety.Config` in the Paddy source (`internal/safety/safety.go`). They are set to values that a normal printer never reaches. The fault codes Paddy understands are listed in `internal/safety/hms_issues.json`, each with where its wording comes from.
 
-Next: [Health](health.md) lists the everyday checks, [Print watch](print-watch.md) explains the AI looks, and [Alerts](alerts.md) says who hears about them.
+Next: [Health](health.md) lists the everyday checks, [AI Watch](print-watch.md) explains the AI looks, and [Alerts](alerts.md) says who hears about them.
 
 ## Still need help?
 
