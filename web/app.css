@@ -645,6 +645,7 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hs .hcv{position:absolute;left:50%;top:50%;width:680px;height:382.5px;margin:-191.25px 0 0 -340px;transform:scale(var(--hk,1.88));
  --by:206px;--r1:226px;--r2:276px;--bt:326px}
 .pt .hs .hcv{width:520px;height:580px;margin:-290px 0 0 -260px;--by:360px;--r1:384px;--r2:436px;--bt:522px}
+.hs img{-webkit-user-drag:none;user-select:none}
 .hs .hi{width:1em;height:1em;flex:none;display:inline-block;vertical-align:middle}
 .hs button{font:inherit;color:inherit;text-align:inherit;touch-action:manipulation}
 .hs .hd{position:absolute;left:14px;right:14px;top:8px;height:26px;display:flex;align-items:center;justify-content:space-between;font-size:13px}

@@ -78,7 +78,7 @@ const NOPIC=new Map(); // files whose plate picture did not load, with when: not
 const picKey=()=>[S.job,S.plate||1].join('|');
 const plateFail=()=>{NOPIC.set(picKey(),Date.now());render()};
 const noPic=()=>{const t=NOPIC.get(picKey());return t!==undefined&&Date.now()-t<45000};
-const plateImg=()=>S.job&&!noPic()?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="">`:'';
+const plateImg=()=>S.job&&!noPic()?`<img class="rpic" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="" draggable="false">`:'';
 // The details page shows the same plate picture as the home card (class rpic, so a failed load is remembered); the cube only when the file has none.
 const detPic=()=>S.job&&!noPic()?`<img class="rpic dpicimg" src="/api/library/thumb?name=${encodeURIComponent(S.job)}&plate=${S.plate||1}&fmt=jpg&w=256" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`:org();
 // A model that came from MakerWorld links to its page (the address is the author's own, read from the file). Nothing is fetched from the site.
@@ -735,7 +735,7 @@ function offline(){
 
 /* ---------- render ---------- */
 const GLOW={printing:'var(--acc)',heating:'var(--acc)',paused:'var(--warn)',lowfil:'var(--warn)',runout:'var(--err)',done:'var(--ok)',idle:'var(--acc)'};
-const camEl=document.createElement('img');camEl.className='live';camEl.alt='';
+const camEl=document.createElement('img');camEl.className='live';camEl.alt='';camEl.draggable=false;
 camEl.onerror=()=>{if(S.cam){S.cam=false;camEl.removeAttribute('src');render()}};
 let last='',dragging=false,lastSk='';
 // a11y begin
