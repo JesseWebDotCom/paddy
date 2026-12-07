@@ -54,6 +54,9 @@ type Values struct {
 	// MWPics is "Look up pictures on MakerWorld": when a print file came from MakerWorld and has no usable picture of its own, Paddy asks
 	// Bambu's public design service once for the model's cover and keeps it on disk. On by default; off means Paddy never contacts it.
 	MWPics bool `json:"mwPics"`
+	// LearnedFinish is "Use my learned finish times": off by default, so every screen shows exactly the printer's own estimate (what the
+	// Bambu app shows). On adjusts it by how long this printer's finished prints really took (history.Store.View).
+	LearnedFinish bool `json:"learnedFinish"`
 	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
 	Sites []help.Site `json:"sites,omitempty"`
 }

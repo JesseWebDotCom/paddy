@@ -83,6 +83,7 @@ func (s *Server) tab5Nav(w http.ResponseWriter, r *http.Request) {
 	var q struct {
 		Screen  string `json:"screen"`
 		Version string `json:"version"`
+		Force   bool   `json:"force"` // the owner said to install during a print: nothing is sent to the printer, only our connection drops for a minute
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&q) != nil || (!navScreens[q.Screen] && q.Screen != "install") {
 		http.Error(w, "Name one of the Tab5's screens, for example {\"screen\":\"find\"}, or {\"screen\":\"install\",\"version\":\"abc1234\"}.", http.StatusBadRequest)
@@ -96,7 +97,7 @@ func (s *Server) tab5Nav(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Name the published version to install.", http.StatusConflict)
 			return
 		}
-		if st := s.Store.Snapshot(); !st.Online || (st.Phase != "idle" && st.Phase != "done" && st.Phase != "failed") {
+		if st := s.Store.Snapshot(); !q.Force && (!st.Online || (st.Phase != "idle" && st.Phase != "done" && st.Phase != "failed")) {
 			http.Error(w, "The printer is busy or offline. Install when it is idle.", http.StatusConflict)
 			return
 		}

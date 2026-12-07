@@ -1150,8 +1150,10 @@ void paddy_clock_big(char *out, size_t n, char ampm[3], int64_t unix_s, int tz_m
     }
 }
 
+/* The learned correction (the server sends ratio 1 unless "Use my learned finish times" is on): applied only with at least 5 long finished
+ * prints behind it and never to the last 20 minutes of a print, so the screen shows the printer's own estimate unless the owner asked. */
 int paddy_minutes_left(int minutes, double ratio, int samples) {
-    if (samples >= 3 && ratio > 0) return rnd(minutes * ratio);
+    if (samples >= 5 && ratio > 0 && minutes >= 20) return rnd(minutes * ratio);
     return minutes;
 }
 
@@ -2902,7 +2904,7 @@ void paddy_file_line(const paddy_file_t *f, double ratio, int samples, char *out
     out[0] = 0;
     if (f->error[0] || f->plate_count < 1) { snprintf(out, n, "Not sliced"); return; }
     const paddy_plate_t *p = &f->plates[0];
-    int secs = samples >= 3 ? rnd(p->seconds * ratio) : p->seconds;
+    int secs = samples >= 5 && p->seconds >= 1200 ? rnd(p->seconds * ratio) : p->seconds;
     char d[24];
     dur_text(d, sizeof d, secs);
     if (f->plate_count > 1) snprintf(out, n, "%s | %d g | %d plates", d, rnd(p->grams), f->plate_count);
@@ -2914,7 +2916,7 @@ void paddy_cost_text(const paddy_costs_t *c, const paddy_plate_t *p, double rati
     char a[32] = "", b[32] = "";
     if (c->price_kg > 0 && p->grams > 0) snprintf(a, sizeof a, "%s%.2f filament", c->currency[0] ? c->currency : "$", p->grams * c->price_kg / 1000.0);
     if (c->kwh > 0 && p->seconds > 0) {
-        double secs = samples >= 3 ? p->seconds * ratio : p->seconds;
+        double secs = samples >= 5 && p->seconds >= 1200 ? p->seconds * ratio : p->seconds;
         snprintf(b, sizeof b, "%s%.2f power", c->currency[0] ? c->currency : "$", secs / 3600.0 * c->watts / 1000.0 * c->kwh);
     }
     if (a[0] && b[0]) snprintf(out, n, "%s, %s", a, b);

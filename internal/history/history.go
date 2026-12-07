@@ -49,6 +49,9 @@ type Store struct {
 	cur  *Print
 	done map[string]float64 // task id -> print hours when last done
 	Now  func() time.Time
+	// Learned says whether the owner turned on "Use my learned finish times". Nil or false: the ratio sent to screens is exactly 1, so every
+	// screen shows the printer's own estimate.
+	Learned func() bool
 }
 
 func Open(dir string) (*Store, error) {
@@ -146,10 +149,13 @@ type Maint struct {
 }
 
 type View struct {
-	// Ratio is how long prints really take compared with the printer's first
-	// estimate (1.1 means 10 percent longer). It is 1 until 3 prints are known.
+	// Ratio is what screens multiply the printer's estimate by. It is exactly 1 unless the owner turned on "Use my learned finish times" and
+	// at least minSamples long finished prints are known; then it is the median of how long they really took compared with the printer's
+	// first estimate (1.1 means 10 percent longer), clamped to 0.85 to 1.25. Samples is how many such prints are known; Learned says
+	// whether the setting is on.
 	Ratio   float64 `json:"ratio"`
 	Samples int     `json:"samples"`
+	Learned bool    `json:"learned"`
 	Prints  []Print `json:"prints"`
 	Totals  Totals  `json:"totals"`
 	// Week and Month are the prints that ended in the last 7 and 30 days.
@@ -163,6 +169,10 @@ func (s *Store) View() View {
 	defer s.mu.Unlock()
 	v := View{Prints: []Print{}, Ratio: 1}
 	v.Ratio, v.Samples = s.ratio()
+	v.Learned = s.Learned != nil && s.Learned()
+	if !v.Learned {
+		v.Ratio = 1 // the default: the printer's own estimate, as the Bambu app shows it
+	}
 	h := s.hours()
 	v.Totals.Hours = h
 	for _, p := range s.list {
@@ -203,15 +213,26 @@ func (s *Store) View() View {
 	return v
 }
 
+const (
+	minSamples = 5       // fewer long finished prints than this: no correction
+	maxSamples = 10      // the last this many count
+	minEstSecs = 20 * 60 // a print the printer estimated under 20 minutes is not a sample (and is never corrected)
+	ratioLow   = 0.85
+	ratioHigh  = 1.25
+)
+
+// ratio is the median of seconds over the printer's first estimate across the last maxSamples prints that finished (result done, never failed,
+// stopped or cancelled), had an estimate of at least 20 minutes and ran at least half of it (a print that "finished" far short of its
+// estimate was cut off, not learned from). Fewer than minSamples: 1. The result is clamped to 0.85..1.25.
 func (s *Store) ratio() (float64, int) { // caller holds s.mu
 	var r []float64
-	for i := len(s.list) - 1; i >= 0 && len(r) < 20; i-- {
+	for i := len(s.list) - 1; i >= 0 && len(r) < maxSamples; i-- {
 		p := s.list[i]
-		if p.Result == "done" && p.Est > 0 && p.Seconds > 0 {
+		if p.Result == "done" && p.Est >= minEstSecs && p.Seconds > 0 && float64(p.Seconds) >= 0.5*float64(p.Est) {
 			r = append(r, float64(p.Seconds)/float64(p.Est))
 		}
 	}
-	if len(r) < 3 {
+	if len(r) < minSamples {
 		return 1, len(r)
 	}
 	sort.Float64s(r)
@@ -219,11 +240,11 @@ func (s *Store) ratio() (float64, int) { // caller holds s.mu
 	if len(r)%2 == 0 {
 		m = (r[len(r)/2-1] + r[len(r)/2]) / 2
 	}
-	if m < 0.6 {
-		m = 0.6
+	if m < ratioLow {
+		m = ratioLow
 	}
-	if m > 1.8 {
-		m = 1.8
+	if m > ratioHigh {
+		m = ratioHigh
 	}
 	return m, len(r)
 }

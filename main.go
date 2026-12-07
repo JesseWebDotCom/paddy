@@ -231,6 +231,7 @@ func main() {
 	lib, lerr := library.Open(*data)
 	qu, qerr := queue.Open(*data)
 	set, setErr := settings.Open(*data)
+	hist.Learned = func() bool { return set != nil && set.Get().LearnedFinish } // "Use my learned finish times": off unless the owner turned it on
 	tl, tlerr := timelapse.Open(*data)
 	for _, e := range []error{lerr, qerr, setErr, tlerr} {
 		if e != nil {

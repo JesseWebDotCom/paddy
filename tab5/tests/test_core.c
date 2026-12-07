@@ -968,7 +968,7 @@ static void test_features(void) {
           !strcmp(lib.files[1].plates[0].fil[1].type, "PETG") && lib.files[2].error[0] && lib.files[2].plate_count == 0 && lib.files[0].plates[0].has_gcode);
     paddy_file_line(&lib.files[0], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "52 min | 21 g | 2 plates"));
     paddy_file_line(&lib.files[1], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "2 h 37 m | 53 g"));
-    paddy_file_line(&lib.files[1], 2.0, 5, t, sizeof t); CHECK(!strcmp(t, "5 h 13 m | 53 g")); /* learned ratio applies after 3 prints */
+    paddy_file_line(&lib.files[1], 2.0, 5, t, sizeof t); CHECK(!strcmp(t, "5 h 13 m | 53 g")); /* learned ratio applies after 5 prints */
     paddy_file_line(&lib.files[2], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "Not sliced"));
     paddy_costs_t price = {true, 22, 0.15, 110, "$", false, true, 5};
     paddy_cost_text(&price, &lib.files[0].plates[0], 1.0, 0, t, sizeof t); CHECK(!strcmp(t, "$0.46 filament, $0.01 power"));
@@ -1147,9 +1147,11 @@ static void test_units_clock(void) {
     CHECK(!strcmp(t, "--:--"));
 
     /* the learned ratio counts only from 3 samples */
-    CHECK(paddy_minutes_left(100, 1.2, 2) == 100);
-    CHECK(paddy_minutes_left(100, 1.2, 3) == 120);
+    CHECK(paddy_minutes_left(100, 1.2, 4) == 100);  /* under 5 prints: the printer's own estimate */
+    CHECK(paddy_minutes_left(100, 1.2, 5) == 120);
     CHECK(paddy_minutes_left(95, 1.1, 5) == 105);
+    CHECK(paddy_minutes_left(19, 1.2, 9) == 19);   /* never in the last 20 minutes */
+    CHECK(paddy_minutes_left(57, 1.0, 20) == 57);  /* ratio 1 (the default): exactly the printer's value */
     paddy_done_at(t, sizeof t, 1700000000, 120, -300, false);
     CHECK(!strcmp(t, "Done at 7:13 PM"));
     paddy_done_at(t, sizeof t, 1700000000, 0, 0, false);

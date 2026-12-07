@@ -92,20 +92,70 @@ func printWithEstimate(s *Store, start, estHours, actualHours float64) {
 	s.Handle(events.Event{Type: events.Done, Job: "x", At: at(start + actualHours)})
 }
 
+func learnedOn(s *Store) { s.Learned = func() bool { return true } }
+
+func TestDefaultIsThePrintersOwnEstimate(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	for i := 0; i < 8; i++ {
+		printWithEstimate(s, float64(i*10), 2, 3) // every print took 1.5 times its estimate
+	}
+	v := s.View()
+	if v.Ratio != 1 || v.Learned || v.Samples != 8 {
+		t.Fatalf("with the setting off the ratio is exactly 1: %+v", v)
+	}
+}
+
 func TestLearnsHowLongPrintsReallyTake(t *testing.T) {
 	s, _ := Open(t.TempDir())
+	learnedOn(s)
 	if r := s.View().Ratio; r != 1 {
 		t.Fatalf("no prints yet: %v", r)
 	}
-	printWithEstimate(s, 0, 2, 2.4)
-	printWithEstimate(s, 10, 2, 2.2)
-	if v := s.View(); v.Ratio != 1 || v.Samples != 2 {
-		t.Fatalf("two prints are too few to trust: %+v", v)
+	for i, act := range []float64{2.2, 2.4, 2.6, 2.2} {
+		printWithEstimate(s, float64(i*10), 2, act)
 	}
-	printWithEstimate(s, 20, 2, 2.6)
+	if v := s.View(); v.Ratio != 1 || v.Samples != 4 {
+		t.Fatalf("four prints are too few to trust (5 needed): %+v", v)
+	}
+	printWithEstimate(s, 50, 2, 2.4)
 	v := s.View()
-	if v.Samples != 3 || v.Ratio < 1.15 || v.Ratio > 1.25 {
-		t.Fatalf("median of 1.2, 1.1, 1.3 should be about 1.2: %+v", v)
+	if v.Samples != 5 || v.Ratio < 1.15 || v.Ratio > 1.25 || !v.Learned {
+		t.Fatalf("median of 1.1, 1.2, 1.3, 1.1, 1.2 should be 1.2: %+v", v)
+	}
+}
+
+func TestRatioIsClamped(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	learnedOn(s)
+	for i := 0; i < 5; i++ {
+		printWithEstimate(s, float64(i*10), 2, 3.6) // 1.8 times
+	}
+	if v := s.View(); v.Ratio != 1.25 {
+		t.Fatalf("clamped to 1.25: %+v", v)
+	}
+	s2, _ := Open(t.TempDir())
+	learnedOn(s2)
+	for i := 0; i < 5; i++ {
+		printWithEstimate(s2, float64(i*10), 2, 1.1) // 0.55 times
+	}
+	if v := s2.View(); v.Ratio != 1 && v.Ratio != 0.85 {
+		t.Fatalf("0.55 is a cut-off print, not a sample (1 with no samples), never below 0.85: %+v", v)
+	}
+}
+
+func TestShortPrintsAndCutOffPrintsAreIgnored(t *testing.T) {
+	s, _ := Open(t.TempDir())
+	learnedOn(s)
+	for i := 0; i < 8; i++ {
+		printWithEstimate(s, float64(i*10), 0.25, 0.4) // 15 minute estimate: too short to learn from
+	}
+	if v := s.View(); v.Samples != 0 || v.Ratio != 1 {
+		t.Fatalf("prints under 20 minutes are not samples: %+v", v)
+	}
+	// a print that "finished" after 11696 s of 42180 s was cut off
+	s.list = append(s.list, Print{Name: "x", Result: "done", Est: 42180, Seconds: 11696})
+	if v := s.View(); v.Samples != 0 {
+		t.Fatalf("a cut-off print is not a sample: %+v", v)
 	}
 }
 
@@ -117,6 +167,7 @@ func TestFailedPrintsDoNotTeachEstimates(t *testing.T) {
 		s.Tick(bambu.State{Percent: 5, Minutes: 120})
 		s.Handle(events.Event{Type: events.Failed, Job: "x", At: at(float64(i*10) + 0.3)})
 	}
+	learnedOn(s)
 	if v := s.View(); v.Samples != 0 || v.Ratio != 1 {
 		t.Fatalf("%+v", v)
 	}
