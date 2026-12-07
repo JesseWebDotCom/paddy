@@ -69,7 +69,7 @@ def problems(d):
                 w = {**worst, "what": pr["name"], "What": pr["name"][:1].upper() + pr["name"][1:], "sees": pr["sees"], "words": pr["words"]}
                 fulls.append(expand(text, w))
         lim = d.get("limits", {})
-        cap = lim.get("title") if (ident.endswith(".t") or grp == "issue") else lim.get("sub") if (ident.endswith(".s") or ident.startswith("home.") or grp == "issuePart") else None
+        cap = lim.get("title") if ident.endswith(".t") else lim.get("issueTitle", 24) if grp == "issue" else lim.get("sub") if (ident.endswith(".s") or ident.startswith("home.") or grp == "issuePart") else None
         for full in fulls:
             if cap and len(full) > cap:
                 out.append(f"{lang} {ident}: {full!r} has {len(full)} characters, the limit is {cap}: shorten it")

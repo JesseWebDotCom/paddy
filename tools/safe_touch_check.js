@@ -11,7 +11,7 @@ const WARN=/do not touch inside/i;
 let bad=0,n=0,reachN=0;
 const fail=m=>{bad++;console.log(m)};
 const temps=[0,22,38,39,40,41,44,45,46,60,200];
-const base={units:'C',pct:50,remMin:0,readyBy:'',warm:null,stage:'',ai:null,safe:null,notices:0,type:'PLA',tipsOn:true,coolMin:0,endedMin:5,tookMin:30,layers:100,fanAux:0,fanCh:0,door:false,filamentErr:false};
+const base={fanAux:40,fanCh:30,layer:10,vent:false,units:'C',pct:50,remMin:0,readyBy:'',warm:null,stage:'',ai:null,safe:null,notices:0,type:'PLA',tipsOn:true,coolMin:0,endedMin:5,tookMin:30,layers:100,fanAux:0,fanCh:0,door:false,filamentErr:false};
 for(const mode of ['idle','heating','printing','paused','done','failed','offline'])
  for(const bed of temps)for(const noz of temps)for(const coolMin of [0,12]){
   const x=Object.assign({},base,{mode,bed:[bed,bed],nozzle:[noz,noz],coolMin});
@@ -19,7 +19,9 @@ for(const mode of ['idle','heating','printing','paused','done','failed','offline
   n++;
   const band=H.hsBand(0,bed,noz,mode!=='offline');
   const live=['printing','paused','heating'].includes(mode);
-  const lines=o.slots.filter(Boolean).map(s=>s.t+' '+s.s);
+  const lines=o.grid.filter(c=>c&&!c.temps).map(s=>s.t+' '+s.s); // the four cells of the 2 by 2 grid
+  if(!o.grid[0]||!o.grid[2]||!o.grid[3])fail(`${mode} bed ${bed} nozzle ${noz}: an empty cell in the grid`);
+  if(live&&!o.grid[1]&&x.fanAux!==undefined)fail(`${mode}: the top right cell is empty`);
   const reach=lines.some(l=>REACH.test(l)),warn=lines.some(l=>WARN.test(l));
   if(reach)reachN++;
   if(reach&&band!==0)fail(`${mode} bed ${bed} nozzle ${noz}: reach-in line while not cool: ${lines.join(' | ')}`);

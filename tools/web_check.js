@@ -190,7 +190,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(pl({mode:'done',bed:[62,0],nozzle:[40,0]}).key!=='doneHot'||pl({mode:'done',bed:[31,0],nozzle:[30,0]}).key!=='doneCool')fail('done splits into hot and cool');
   if(pl({ai:warn}).key!=='warning'||pl({ai:err}).key!=='error'||!pl({ai:warn}).th.card||!pl({ai:err}).th.card||pl({ai:warn}).th.tone!=='amber'||pl({ai:err}).th.tone!=='red')fail('warning is an orange top card and error a red one (amber and red tones, filled card)');
   // slot 1 and 2 (the mock): the door tip only from the reported filament; the safety line while anything is above 45
-  if(s1(pl({}))!=='Keep door open a little'||pl({}).slots[0].s!=='PLA likes cool air'||pl({type:'PETG'}).slots[0].s!=='PETG likes cool air')fail('PLA and PETG must get the open-door tip with the material in the subtitle');
+  if(s1(pl({}))!=='Open door a little'||pl({}).slots[0].s!=='PLA likes cool air'||pl({type:'PETG'}).slots[0].s!=='PETG likes cool air')fail('PLA and PETG must get the open-door tip with the material in the subtitle');
   if(s1(pl({type:'ABS'}))!=='Keep door closed'||pl({type:'ASA'}).slots[0].s!=='ASA likes warm air')fail('ABS and ASA must get the closed-door tip');
   if(pl({type:'TPU'}).slots[0]!==null||pl({type:''}).slots[0]!==null||pl({tipsOn:false}).slots[0]!==null)fail('an unknown or unreported filament, or tips off, must give no door tip');
   for(const m of ['printing','paused'])if(s2(pl({mode:m,bed:[20,60],nozzle:[20,200]}))!=='Do not touch inside')fail('the safety line must stay in slot 2 while a print runs ('+m+')');
@@ -228,7 +228,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
    const lim=X.PS.limits||{title:24,sub:34},wst=X.PS.worst||{};
    const all=[];
    for(const v of Object.values(X.PS.langs.en.panel)){all.push([v.t,lim.title]);all.push([v.s,lim.sub])}
-   for(const [k,v] of Object.entries(X.PS.langs.en.issue))all.push([v,/Part$|CodeLine$/.test(k)?lim.sub:lim.title]);
+   for(const [k,v] of Object.entries(X.PS.langs.en.issue))all.push([v,/Part$|CodeLine$/.test(k)?lim.sub:(lim.issueTitle||lim.title)]);
    for(const v of Object.values(X.PS.langs.en.home||{}))all.push([v,lim.sub]);
    const worstAll=[...Object.values(X.PS.problems).map(p=>({what:p.name,What:p.name[0].toUpperCase()+p.name.slice(1),sees:p.sees,words:p.words})),{}];
    for(const [txt,cap] of all)for(const p of worstAll){const f=X.psf(txt,Object.assign({},wst,p));if(f.length>cap)fail(`"${f}" has ${f.length} characters, the limit is ${cap}`)}

@@ -2,13 +2,13 @@
 const PS={
  "fit": {
   "title": {
-   "px": 42,
-   "width": 617,
+   "px": 34,
+   "width": 502,
    "note": "an instruction panel title, bold, at the real 1280 px panel"
   },
   "sub": {
    "px": 26,
-   "width": 617,
+   "width": 502,
    "note": "an instruction panel subtitle"
   },
   "issue": {
@@ -38,9 +38,10 @@ const PS={
   }
  },
  "limits": {
-  "title": 24,
+  "title": 22,
+  "issueTitle": 24,
   "sub": 34,
-  "note": "Characters, not pixels: a panel or issue title is at most 24, a subtitle or part line at most 34, always on one line."
+  "note": "Characters, not pixels: a panel or issue title is at most 22, a subtitle or part line at most 34, always on one line."
  },
  "problems": {
   "spaghetti": {
@@ -150,7 +151,7 @@ const PS={
      "s": "{name} is {deg}"
     },
     "tipCool": {
-     "t": "Keep door open a little",
+     "t": "Open door a little",
      "s": "{material} likes cool air"
     },
     "tipWarm": {
@@ -170,7 +171,7 @@ const PS={
      "s": "{What} seen twice"
     },
     "printerError": {
-     "t": "Load filament and resume",
+     "t": "Load filament, resume",
      "s": "Resume when ready"
     },
     "lowFilament": {
@@ -182,7 +183,7 @@ const PS={
      "s": "The print is paused safely"
     },
     "issueError": {
-     "t": "Look at the printer now",
+     "t": "Check the printer now",
      "s": "See Details for what was found"
     },
     "issueWarn": {
@@ -204,6 +205,34 @@ const PS={
     "coolWaitTemp": {
      "t": "Wait for plate to cool",
      "s": "{name} is {temp}"
+    },
+    "fanAux": {
+     "t": "Aux fan",
+     "s": "Running at {speed}%"
+    },
+    "fanChamber": {
+     "t": "Chamber fan",
+     "s": "Running at {speed}%"
+    },
+    "stepCard": {
+     "t": "Printer step",
+     "s": "The printer's own step"
+    },
+    "layerCard": {
+     "t": "Layer {n} of {total}",
+     "s": "Printing"
+    },
+    "finishedDone": {
+     "t": "Print finished",
+     "s": "A moment ago"
+    },
+    "finishedFailed": {
+     "t": "Print failed",
+     "s": "A moment ago"
+    },
+    "finishedNow": {
+     "t": "Print finished",
+     "s": "A moment ago"
     },
     "coolWaitNo": {
      "t": "Wait for plate to cool",

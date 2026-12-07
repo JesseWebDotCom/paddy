@@ -1492,7 +1492,7 @@ static void test_printcard(void) {
     snprintf(st.trays[1].type, sizeof st.trays[1].type, "ABS");
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.level == PADDY_PC_OK && c.ai == PADDY_AI_HIDDEN && !strcmp(c.status, "PRINTING") && !c.issue);
-    CHECK(!strcmp(c.s1t, "Keep door open a little") && !strcmp(c.s1s, "PLA likes cool air"));
+    CHECK(!strcmp(c.s1t, "Open door a little") && !strcmp(c.s1s, "PLA likes cool air"));
     CHECK(!strcmp(c.s2t, "Do not touch inside") && !strcmp(c.s2s, "Nozzle and bed can burn you"));
     st.trays[0].active = false; st.trays[1].active = true;
     paddy_printcard(&st, &v, 2000, &c);
@@ -1535,7 +1535,7 @@ static void test_printcard(void) {
     memset(&st, 0, sizeof st);
     v.mode = PADDY_MODE_RUNOUT;
     paddy_printcard(&st, &v, 2000, &c);
-    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.status, "FILAMENT RUNOUT") && !strcmp(c.s1t, "Load filament and resume") && !strcmp(c.s1s, "Resume when ready"));
+    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.status, "FILAMENT RUNOUT") && !strcmp(c.s1t, "Load filament, resume") && !strcmp(c.s1s, "Resume when ready"));
     {   /* the AI detail sheet */
         char l[5][100];
         paddy_state_t w;
@@ -1580,7 +1580,7 @@ static void test_issues_health(void) {
     paddy_state_t st;
     const char *js = "{\"online\":true,\"phase\":\"printing\",\"health\":\"warn\",\"issues\":["
                      "{\"id\":\"nozzle-cooling\",\"level\":\"warning\",\"word\":\"CHECK PRINT\",\"title\":\"The nozzle is cooling\",\"sub\":\"It is 40 degrees under its target\",\"since\":1},"
-                     "{\"id\":\"heat-over\",\"level\":\"error\",\"word\":\"HEATER OVER\",\"title\":\"The bed is over its target\",\"sub\":\"Look at the printer now\",\"code\":\"0500 0200\"},"
+                     "{\"id\":\"heat-over\",\"level\":\"error\",\"word\":\"HEATER OVER\",\"title\":\"The bed is over its target\",\"sub\":\"Check the printer now\",\"code\":\"0500 0200\"},"
                      "{\"id\":\"a\",\"level\":\"warning\",\"word\":\"X\",\"title\":\"t\",\"sub\":\"s\"},{\"id\":\"b\",\"level\":\"warning\",\"word\":\"X\",\"title\":\"t\",\"sub\":\"s\"}]}";
     CHECK(paddy_state_parse(js, strlen(js), &st));
     CHECK(st.issue_count == 3 && !strcmp(st.health, "warn") && !strcmp(st.issues[1].level, "error") && !strcmp(st.issues[1].code, "0500 0200"));
@@ -1589,8 +1589,8 @@ static void test_issues_health(void) {
     v.mode = PADDY_MODE_PRINTING; v.nozzle_now = 100; v.bed_now = 60;
     paddy_pcard_t c;
     paddy_printcard(&st, &v, 100, &c);
-    CHECK(c.level == PADDY_PC_ERROR && c.issue && !strcmp(c.status, "HEATER OVER") && !strcmp(c.line1, "The bed is over its target") && !strcmp(c.line2, "Look at the printer now"));
-    CHECK(!strcmp(c.s1t, "Look at the printer now") && c.s2t[0]);
+    CHECK(c.level == PADDY_PC_ERROR && c.issue && !strcmp(c.status, "HEATER OVER") && !strcmp(c.line1, "The bed is over its target") && !strcmp(c.line2, "Check the printer now"));
+    CHECK(!strcmp(c.s1t, "Check the printer now") && c.s2t[0]);
     st.issues[1].level[0] = 0;
     snprintf(st.issues[1].level, sizeof st.issues[1].level, "warning");
     paddy_printcard(&st, &v, 100, &c);
@@ -2212,16 +2212,16 @@ int main(void) {
         memset(&m, 0, sizeof m);
         /* fallback to the active tray: PLA, none, ABS, none, PLA within 40 s gives one tip and keeps it */
         paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 0);
-        CHECK(paddy_tipmem_slots(&m, t, u) == 1 && !strcmp(t[0], "Keep door open a little"));
+        CHECK(paddy_tipmem_slots(&m, t, u) == 1 && !strcmp(t[0], "Open door a little"));
         paddy_tipmem_update(&m, "job1", NULL, 0, NULL, 10);
-        CHECK(paddy_tipmem_slots(&m, t, u) == 2 - 1 && !strcmp(t[0], "Keep door open a little")); /* no active tray: the tip stays */
+        CHECK(paddy_tipmem_slots(&m, t, u) == 2 - 1 && !strcmp(t[0], "Open door a little")); /* no active tray: the tip stays */
         paddy_tipmem_update(&m, "job1", NULL, 0, "ABS", 20);
         paddy_tipmem_slots(&m, t, u);
-        CHECK(!strcmp(t[0], "Keep door open a little")); /* ABS seen, but a tip that is showing stays 60 s */
+        CHECK(!strcmp(t[0], "Open door a little")); /* ABS seen, but a tip that is showing stays 60 s */
         paddy_tipmem_update(&m, "job1", NULL, 0, NULL, 30);
         paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 40);
         paddy_tipmem_slots(&m, t, u);
-        CHECK(!strcmp(t[0], "Keep door open a little"));
+        CHECK(!strcmp(t[0], "Open door a little"));
         paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 70); /* after 60 s the enclosure rule takes over for the rest of the print */
         CHECK(paddy_tipmem_slots(&m, t, u) == 2 && !strcmp(t[0], "Keep door closed") && !strcmp(t[1], "Ventilate the room") && !strcmp(u[1], "ABS gives off fumes"));
         paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 400);
@@ -2237,7 +2237,7 @@ int main(void) {
         /* a PLA-only job has no vent tip; another job starts over */
         const char *pla[1] = {"PLA"};
         paddy_tipmem_update(&m, "job3", pla, 1, NULL, 20);
-        CHECK(paddy_tipmem_slots(&m, t, u) == 1 && !strcmp(t[0], "Keep door open a little"));
+        CHECK(paddy_tipmem_slots(&m, t, u) == 1 && !strcmp(t[0], "Open door a little"));
         /* nothing known: no tip */
         memset(&m, 0, sizeof m);
         paddy_tipmem_update(&m, "job4", NULL, 0, NULL, 0);

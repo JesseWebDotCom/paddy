@@ -23,10 +23,10 @@ TABLE = {
         "margin": 14.3, "radiusCard": 6.4, "radiusRow": 6.4, "radiusButton": 4.3, "radiusBadge": 6.4, "radiusPill": 5.3, "radiusChip": 4.3, "radiusLamp": 5.3, "border": 0.53,
         "headerTop": 4.3, "headerHeight": 36.2, "pill": 31.9, "pillBig": 31.9,
         "cardY": 46.1, "cardHeight": 133.7, "stripe": 1.6, "stripeAlert": 4.8, "badge": 42.6, "glyphStatus": 23.4, "badgeRow": 31.9, "glyphRow": 17, "dot": 6.4, "dotActiveW": 19.1, "dotGap": 5.3,
-        "barTop": 185.1, "barHeight": 5.3, "row1Top": 195.7, "row1Height": 66.8, "row2Top": 266.2, "row2Height": 69.7,
+        "barTop": 185.1, "barHeight": 5.3, "row1Top": 195.7, "row1Height": 59.6, "row2Top": 260.1, "row2Height": 59.6,
         "buttonTop": 341.2, "buttonHeight": 30.9, "buttonGap": 6.4,
         "statusSize": 40.4, "timeSize": 53.2, "chipIcon": 13.8, "metricSize": 88.5, "metricSizeOneDigit": 98, "metricSizeThreeDigit": 77, "subSize": 12.2, "readySize": 21.3,
-        "rowTitleSize": 17, "rowSubSize": 11.7, "chipSize": 7, "chipLabelSize": 6.4, "chipValueSize": 13.8, "buttonSize": 10.6, "nameSize": 14.9,
+        "rowTitleSize": 18.1, "rowSubSize": 13.8, "chipSize": 7, "chipLabelSize": 6.4, "chipValueSize": 13.8, "buttonSize": 10.6, "nameSize": 14.9,
         "shadowBlur": 11.7, "shadowOffsetY": 3.2, "barGlowBlur": 6.4, "alertGlowBlur": 24,
     },
     "states": {

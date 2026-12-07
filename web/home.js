@@ -173,6 +173,25 @@ function hsPlan(x){
  }else{
   const a=fromP('pickPrint'),b=fromP('safeTouch');o.slots=[slot('books',HS.BLU,a.t,a.s),slot('check',HS.GRN,b.t,b.s)];
  }
+ // ---- the 2 by 2 grid (design/mockups/instructions-2x2.html): fixed, never reflows, never empty ----
+ // top left: the main action; top right: the second tip (ventilation) or a live fan card; bottom left: the safety line (hot) or the next useful line;
+ // bottom right: the live temperatures (nozzle, bed, fan). The alert replaces the top-left cell only.
+ let A=o.slots[0],C=o.slots[1];
+ if(hot&&!live){A=o.slots[1];C=o.slots[0]} // hot: the wait line is the action, the warning sits below it
+ const hasAlert=live&&(key==='warning'||key==='error');
+ const fanCh=hsDoorTip(x.type)==='tipWarm',fanV=fanCh?x.fanCh:x.fanAux;
+ const fanCell=typeof fanV==='number'?(()=>{const p=fromP(fanCh?'fanChamber':'fanAux',{speed:Math.round(fanV)});return{i:'fan',c:HS.BLU,t:p.t,s:p.s,go:'controls'}})():null;
+ const ventCell=live&&!hasAlert&&x.tipsOn&&x.vent?(()=>{const p=fromP('tipVent',{material:x.ventMat||x.type});return{i:'wind',c:HS.AMB,t:p.t,s:p.s}})():null;
+ const stepCell=live&&x.stage&&(!A||A.t!==x.stage)?{i:'printer',c:HS.BLU,t:x.stage,s:P.stepCard.s}:null;
+ const layerCell=x.layers>0&&x.layer>0?(()=>{const p=fromP('layerCard',{n:x.layer,total:x.layers});return{i:'square',c:HS.BLU,t:p.t,s:p.s}})():null;
+ const rest=[ventCell,stepCell,fanCell,layerCell].filter(Boolean);
+ if(!A)A=rest.shift()||null;
+ let B=rest.shift()||null;
+ if(!C&&live)C=rest.shift()||(()=>{const w=x.warm||{name:'Bed',now:x.bed[0],tgt:x.bed[1]},p=fromP('warming',{name:w.name,temp:deg(w.now)+(w.tgt>0?' of '+deg(w.tgt):'')});return{i:'clock',c:HS.BLU,t:p.t,s:p.s}})(); // cool and heating: no safety line yet, so the next useful line
+ if(!C&&(done||failed)){const p=fromP(failed?'finishedFailed':'finishedDone');C={i:failed?'octagon':'check',c:failed?HS.RED:HS.GRN,t:p.t,s:x.endedMin>=0?hsAgoMin(x.endedMin):P.finishedNow.s}}
+ const tone=v=>v>45?'heat':v>=40?'warm':'cool';
+ const D={temps:true,chips:[{k:tone(x.nozzle[0]),ic:'flame',lab:H.chipNozzle,v:deg(x.nozzle[0])},{k:tone(x.bed[0]),ic:'bed',lab:H.chipBed,v:deg(x.bed[0])}].concat(typeof fanV==='number'?[{k:'fan',ic:'fan',lab:fanCh?H.chipChamberFan:H.chipAuxFan,v:Math.round(fanV)+'%'}]:[])};
+ o.grid=[A,B,C,D];
  return o;
 }
 
@@ -226,7 +245,8 @@ function hsMore(b){
  return `<button class="hmask" data-act="more" aria-label="Close"></button><div class="hmore" role="menu">${item('skip','amber','Skip part','data-act="go" data-v="objects"',!b.skip)}${item('info','blue','Details','data-act="go" data-v="details"')}${item('adjust','blue','Controls','data-act="go" data-v="controls"')}${item('spool','green','Filaments','data-act="go" data-v="filaments"')}</div>`;
 }
 // a live chip: a tiny spaced-caps label over a bold value; the heat chips are red, the fan chip is blue and opens the Controls (speed and fans)
-const hsChip=c=>c.k==='fan'?`<button class="chp fan" data-act="go" data-v="controls" aria-label="${esc(c.lab)} ${esc(c.v)}, change the speed and fans"><i class="ci">${hi(c.ic)}</i><span class="cc"><small>${esc(c.lab)}</small><b class="hfl">${esc(c.v)}</b></span></button>`:`<span class="chp heat"><i class="ci">${hi(c.ic)}</i><span class="cc"><small>${esc(c.lab)}</small><b class="hfl">${esc(c.v)}</b></span></span>`;
+const hsChip=c=>c.k==='warm'||c.k==='cool'?`<span class="chp ${c.k==='warm'?'warm':'fan'} st"><i class="ci">${hi(c.ic)}</i><span class="cc"><small>${esc(c.lab)}</small><b class="hfl">${esc(c.v)}</b></span></span>`:c.k==='fan'?`<button class="chp fan" data-act="go" data-v="controls" aria-label="${esc(c.lab)} ${esc(c.v)}, change the speed and fans"><i class="ci">${hi(c.ic)}</i><span class="cc"><small>${esc(c.lab)}</small><b class="hfl">${esc(c.v)}</b></span></button>`:`<span class="chp heat"><i class="ci">${hi(c.ic)}</i><span class="cc"><small>${esc(c.lab)}</small><b class="hfl">${esc(c.v)}</b></span></span>`;
+const hsCell=(s,n)=>!s?'':s.temps?`<div class="hrow g${n} gt">${s.chips.map(hsChip).join('')}</div>`:`<div class="hrow g${n}"${s.go?` data-act="go" data-v="${s.go}"`:''}><i class="hic tn-${s.c}">${hi(s.i,s.beat?'hp':'')}</i><div class="rcopy"><b class="hfl">${esc(s.t)}</b><span class="hfl">${esc(s.s)}</span></div></div>`;
 const hsRow=(s,top)=>s?`<div class="hrow r${top}"><i class="hic tn-${s.c}">${hi(s.i,s.beat?'hp':'')}</i><div class="rcopy"><b class="hfl">${esc(s.t)}</b><span class="hfl">${esc(s.s)}</span></div>${s.chips&&s.chips.length?`<div class="rextra">${s.chips.map(hsChip).join('')}</div>`:''}</div>`:'';
 function hsMain(p,x){
  const pc=p.pc;
@@ -237,7 +257,7 @@ function hsMain(p,x){
  const right=pc&&pc.kind==='pct'?sub:'';
  const big=`<div class="hbig hfl${p.bigSize?' txt':''}">${esc(p.big)}</div>`;
  return `<div class="tc"></div><div class="left"><div class="hst"><i class="bdg">${hi(p.icon)}</i><span class="hfl">${esc(p.status)}</span></div><div class="lb">${big}${left}</div></div><div class="pcw">${metric}${right}</div>`
-  +`<div class="bar"><i${p.key==='printing'?' class="hshim"':''} style="width:${p.bar.w}%"></i></div>${hsRow(p.slots[0],1)}${hsRow(p.slots[1],2)}`;
+  +`<div class="bar"><i${p.key==='printing'?' class="hshim"':''} style="width:${p.bar.w}%"></i></div>${hsCell(p.grid[0],1)}${hsCell(p.grid[1],2)}${hsCell(p.grid[2],3)}${hsCell(p.grid[3],4)}`;
 }
 
 /* Page 2: the printer. d: {nozzle:[lab,cls,deg], bed:[...], light, speed, fan, wifi} */

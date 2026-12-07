@@ -18,7 +18,7 @@
 #define PS_PANEL_SAFETY_S "Nozzle and bed can burn you"
 #define PS_PANEL_SAFETY_TEMP_T "Do not touch inside"
 #define PS_PANEL_SAFETY_TEMP_S "{name} is {deg}"
-#define PS_PANEL_TIP_COOL_T "Keep door open a little"
+#define PS_PANEL_TIP_COOL_T "Open door a little"
 #define PS_PANEL_TIP_COOL_S "{material} likes cool air"
 #define PS_PANEL_TIP_WARM_T "Keep door closed"
 #define PS_PANEL_TIP_WARM_S "{material} likes warm air"
@@ -28,13 +28,13 @@
 #define PS_PANEL_WARN_S "Possible {what}"
 #define PS_PANEL_ERROR_T "Stop the print"
 #define PS_PANEL_ERROR_S "{What} seen twice"
-#define PS_PANEL_PRINTER_ERROR_T "Load filament and resume"
+#define PS_PANEL_PRINTER_ERROR_T "Load filament, resume"
 #define PS_PANEL_PRINTER_ERROR_S "Resume when ready"
 #define PS_PANEL_LOW_FILAMENT_T "Check the spool"
 #define PS_PANEL_LOW_FILAMENT_S "It may not last the whole print"
 #define PS_PANEL_PRINTER_FIX_T "Fix it, then resume"
 #define PS_PANEL_PRINTER_FIX_S "The print is paused safely"
-#define PS_PANEL_ISSUE_ERROR_T "Look at the printer now"
+#define PS_PANEL_ISSUE_ERROR_T "Check the printer now"
 #define PS_PANEL_ISSUE_ERROR_S "See Details for what was found"
 #define PS_PANEL_ISSUE_WARN_T "Check the printer soon"
 #define PS_PANEL_ISSUE_WARN_S "See Details for what was found"
@@ -46,6 +46,20 @@
 #define PS_PANEL_COOL_WAIT_S "About {min} min left"
 #define PS_PANEL_COOL_WAIT_TEMP_T "Wait for plate to cool"
 #define PS_PANEL_COOL_WAIT_TEMP_S "{name} is {temp}"
+#define PS_PANEL_FAN_AUX_T "Aux fan"
+#define PS_PANEL_FAN_AUX_S "Running at {speed}%"
+#define PS_PANEL_FAN_CHAMBER_T "Chamber fan"
+#define PS_PANEL_FAN_CHAMBER_S "Running at {speed}%"
+#define PS_PANEL_STEP_CARD_T "Printer step"
+#define PS_PANEL_STEP_CARD_S "The printer's own step"
+#define PS_PANEL_LAYER_CARD_T "Layer {n} of {total}"
+#define PS_PANEL_LAYER_CARD_S "Printing"
+#define PS_PANEL_FINISHED_DONE_T "Print finished"
+#define PS_PANEL_FINISHED_DONE_S "A moment ago"
+#define PS_PANEL_FINISHED_FAILED_T "Print failed"
+#define PS_PANEL_FINISHED_FAILED_S "A moment ago"
+#define PS_PANEL_FINISHED_NOW_T "Print finished"
+#define PS_PANEL_FINISHED_NOW_S "A moment ago"
 #define PS_PANEL_COOL_WAIT_NO_T "Wait for plate to cool"
 #define PS_PANEL_COOL_WAIT_NO_S "It is still too hot"
 #define PS_PANEL_REMOVE_PART_T "Remove the part"
@@ -134,58 +148,72 @@ static const ps_line_t PS_LINES[] = {
     {"status.error", "PRINTER ERROR", 52, 868},
     {"status.ready", "READY", 52, 868},
     {"status.done", "DONE", 52, 868},
-    {"panel.safety.t", "Do not touch inside", 42, 617},
-    {"panel.safety.s", "Nozzle and bed can burn you", 26, 617},
-    {"panel.safetyTemp.t", "Do not touch inside", 42, 617},
-    {"panel.safetyTemp.s", "Nozzle is 120°C", 26, 617},
-    {"panel.tipCool.t", "Keep door open a little", 42, 617},
-    {"panel.tipCool.s", "PETG likes cool air", 26, 617},
-    {"panel.tipWarm.t", "Keep door closed", 42, 617},
-    {"panel.tipWarm.s", "PETG likes warm air", 26, 617},
-    {"panel.tipVent.t", "Ventilate the room", 42, 617},
-    {"panel.tipVent.s", "PETG gives off fumes", 26, 617},
-    {"panel.warn.t", "Pause and check", 42, 617},
-    {"panel.warn.s", "Possible bad first layer", 26, 617},
-    {"panel.error.t", "Stop the print", 42, 617},
-    {"panel.error.s", "Bad first layer seen twice", 26, 617},
-    {"panel.printerError.t", "Load filament and resume", 42, 617},
-    {"panel.printerError.s", "Resume when ready", 26, 617},
-    {"panel.lowFilament.t", "Check the spool", 42, 617},
-    {"panel.lowFilament.s", "It may not last the whole print", 26, 617},
-    {"panel.printerFix.t", "Fix it, then resume", 42, 617},
-    {"panel.printerFix.s", "The print is paused safely", 26, 617},
-    {"panel.issueError.t", "Look at the printer now", 42, 617},
-    {"panel.issueError.s", "See Details for what was found", 26, 617},
-    {"panel.issueWarn.t", "Check the printer soon", 42, 617},
-    {"panel.issueWarn.s", "See Details for what was found", 26, 617},
-    {"panel.lookError.t", "Go look at the printer", 42, 617},
-    {"panel.lookError.s", "Paddy cannot tell what is wrong", 26, 617},
-    {"panel.warming.t", "Printing starts soon", 42, 617},
-    {"panel.warming.s", "Nozzle 100°C of 110°C", 26, 617},
-    {"panel.coolWait.t", "Wait for plate to cool", 42, 617},
-    {"panel.coolWait.s", "About 15 min left", 26, 617},
-    {"panel.coolWaitTemp.t", "Wait for plate to cool", 42, 617},
-    {"panel.coolWaitTemp.s", "Nozzle is 100°C of 110°C", 26, 617},
-    {"panel.coolWaitNo.t", "Wait for plate to cool", 42, 617},
-    {"panel.coolWaitNo.s", "It is still too hot", 26, 617},
-    {"panel.removePart.t", "Remove the part", 42, 617},
-    {"panel.removePart.s", "Plate is 120°C", 26, 617},
-    {"panel.clearPlate.t", "Clear the plate", 42, 617},
-    {"panel.clearPlate.s", "Before the next print", 26, 617},
-    {"panel.clearPlateAgo.t", "Clear the plate", 42, 617},
-    {"panel.clearPlateAgo.s", "Finished 10 min ago", 26, 617},
-    {"panel.pickPrint.t", "Pick a print", 42, 617},
-    {"panel.pickPrint.s", "Open the Library", 26, 617},
-    {"panel.safeTouch.t", "Safe to touch", 42, 617},
-    {"panel.safeTouch.s", "The door can be opened", 26, 617},
-    {"panel.failedCheck.t", "Check plate and nozzle", 42, 617},
-    {"panel.failedCheck.s", "Look before you print again", 26, 617},
-    {"panel.doorOpen.t", "The door is open", 42, 617},
-    {"panel.doorOpen.s", "Close it so the print stays warm", 26, 617},
-    {"panel.notice1.t", "1 printer notice", 42, 617},
-    {"panel.notice1.s", "Tap Details to read it", 26, 617},
-    {"panel.noticeN.t", "3 printer notices", 42, 617},
-    {"panel.noticeN.s", "Tap Details to read them", 26, 617},
+    {"panel.safety.t", "Do not touch inside", 34, 502},
+    {"panel.safety.s", "Nozzle and bed can burn you", 26, 502},
+    {"panel.safetyTemp.t", "Do not touch inside", 34, 502},
+    {"panel.safetyTemp.s", "Nozzle is 120°C", 26, 502},
+    {"panel.tipCool.t", "Open door a little", 34, 502},
+    {"panel.tipCool.s", "PETG likes cool air", 26, 502},
+    {"panel.tipWarm.t", "Keep door closed", 34, 502},
+    {"panel.tipWarm.s", "PETG likes warm air", 26, 502},
+    {"panel.tipVent.t", "Ventilate the room", 34, 502},
+    {"panel.tipVent.s", "PETG gives off fumes", 26, 502},
+    {"panel.warn.t", "Pause and check", 34, 502},
+    {"panel.warn.s", "Possible bad first layer", 26, 502},
+    {"panel.error.t", "Stop the print", 34, 502},
+    {"panel.error.s", "Bad first layer seen twice", 26, 502},
+    {"panel.printerError.t", "Load filament, resume", 34, 502},
+    {"panel.printerError.s", "Resume when ready", 26, 502},
+    {"panel.lowFilament.t", "Check the spool", 34, 502},
+    {"panel.lowFilament.s", "It may not last the whole print", 26, 502},
+    {"panel.printerFix.t", "Fix it, then resume", 34, 502},
+    {"panel.printerFix.s", "The print is paused safely", 26, 502},
+    {"panel.issueError.t", "Check the printer now", 34, 502},
+    {"panel.issueError.s", "See Details for what was found", 26, 502},
+    {"panel.issueWarn.t", "Check the printer soon", 34, 502},
+    {"panel.issueWarn.s", "See Details for what was found", 26, 502},
+    {"panel.lookError.t", "Go look at the printer", 34, 502},
+    {"panel.lookError.s", "Paddy cannot tell what is wrong", 26, 502},
+    {"panel.warming.t", "Printing starts soon", 34, 502},
+    {"panel.warming.s", "Nozzle 100°C of 110°C", 26, 502},
+    {"panel.coolWait.t", "Wait for plate to cool", 34, 502},
+    {"panel.coolWait.s", "About 15 min left", 26, 502},
+    {"panel.coolWaitTemp.t", "Wait for plate to cool", 34, 502},
+    {"panel.coolWaitTemp.s", "Nozzle is 100°C of 110°C", 26, 502},
+    {"panel.fanAux.t", "Aux fan", 34, 502},
+    {"panel.fanAux.s", "Running at 100%", 26, 502},
+    {"panel.fanChamber.t", "Chamber fan", 34, 502},
+    {"panel.fanChamber.s", "Running at 100%", 26, 502},
+    {"panel.stepCard.t", "Printer step", 34, 502},
+    {"panel.stepCard.s", "The printer's own step", 26, 502},
+    {"panel.layerCard.t", "Layer 3 of 300", 34, 502},
+    {"panel.layerCard.s", "Printing", 26, 502},
+    {"panel.finishedDone.t", "Print finished", 34, 502},
+    {"panel.finishedDone.s", "A moment ago", 26, 502},
+    {"panel.finishedFailed.t", "Print failed", 34, 502},
+    {"panel.finishedFailed.s", "A moment ago", 26, 502},
+    {"panel.finishedNow.t", "Print finished", 34, 502},
+    {"panel.finishedNow.s", "A moment ago", 26, 502},
+    {"panel.coolWaitNo.t", "Wait for plate to cool", 34, 502},
+    {"panel.coolWaitNo.s", "It is still too hot", 26, 502},
+    {"panel.removePart.t", "Remove the part", 34, 502},
+    {"panel.removePart.s", "Plate is 120°C", 26, 502},
+    {"panel.clearPlate.t", "Clear the plate", 34, 502},
+    {"panel.clearPlate.s", "Before the next print", 26, 502},
+    {"panel.clearPlateAgo.t", "Clear the plate", 34, 502},
+    {"panel.clearPlateAgo.s", "Finished 10 min ago", 26, 502},
+    {"panel.pickPrint.t", "Pick a print", 34, 502},
+    {"panel.pickPrint.s", "Open the Library", 26, 502},
+    {"panel.safeTouch.t", "Safe to touch", 34, 502},
+    {"panel.safeTouch.s", "The door can be opened", 26, 502},
+    {"panel.failedCheck.t", "Check plate and nozzle", 34, 502},
+    {"panel.failedCheck.s", "Look before you print again", 26, 502},
+    {"panel.doorOpen.t", "The door is open", 34, 502},
+    {"panel.doorOpen.s", "Close it so the print stays warm", 26, 502},
+    {"panel.notice1.t", "1 printer notice", 34, 502},
+    {"panel.notice1.s", "Tap Details to read it", 26, 502},
+    {"panel.noticeN.t", "3 printer notices", 34, 502},
+    {"panel.noticeN.s", "Tap Details to read them", 26, 502},
     {"issue.warnTitle", "Possible bad first layer", 30, 868},
     {"issue.warnPart", "Something on the plate, 10 min ago", 22, 868},
     {"issue.errorTitle", "Bad first layer detected", 30, 868},
@@ -217,31 +245,31 @@ static const ps_line_t PS_LINES[] = {
     {"saver.readyByPct", "Ready by 11:06 PM · 100%", 46, 1180},
     {"saver.readyByBed", "Ready by 11:06 PM · Bed 100°C of 110°C", 46, 1180},
     {"saver.wake", "Tap to wake", 46, 1180},
-    {"home.startingSoon", "Starting soon", 26, 617},
-    {"home.preheating", "Preheating", 26, 617},
-    {"home.preheatSub", "Not printing yet", 26, 617},
-    {"home.almostDone", "Almost done", 26, 617},
-    {"home.heaterLab", "Nozzle, target 100°C of 110°C", 26, 617},
-    {"home.plateCooling", "Cooling down", 26, 617},
-    {"home.waitTouch", "Wait before you touch it", 26, 617},
-    {"home.readyToPrint", "Ready to print", 26, 617},
-    {"home.readySub", "Nothing is printing", 26, 617},
-    {"home.plateLab", "plate", 26, 617},
-    {"home.nozzleLab", "nozzle", 26, 617},
-    {"home.failedBig", "Print failed", 26, 617},
-    {"home.failedSub", "Stopped at 100%", 26, 617},
-    {"home.tookFor", "Print took 10 h 35 m", 26, 617},
-    {"home.layersDone", "3 layers printed", 26, 617},
-    {"home.printDone", "Print finished", 26, 617},
-    {"home.chipAuxFan", "Aux fan", 26, 617},
-    {"home.chipChamberFan", "Chamber fan", 26, 617},
-    {"home.chipNozzle", "Nozzle", 26, 617},
-    {"home.chipBed", "Bed", 26, 617},
+    {"home.startingSoon", "Starting soon", 26, 502},
+    {"home.preheating", "Preheating", 26, 502},
+    {"home.preheatSub", "Not printing yet", 26, 502},
+    {"home.almostDone", "Almost done", 26, 502},
+    {"home.heaterLab", "Nozzle, target 100°C of 110°C", 26, 502},
+    {"home.plateCooling", "Cooling down", 26, 502},
+    {"home.waitTouch", "Wait before you touch it", 26, 502},
+    {"home.readyToPrint", "Ready to print", 26, 502},
+    {"home.readySub", "Nothing is printing", 26, 502},
+    {"home.plateLab", "plate", 26, 502},
+    {"home.nozzleLab", "nozzle", 26, 502},
+    {"home.failedBig", "Print failed", 26, 502},
+    {"home.failedSub", "Stopped at 100%", 26, 502},
+    {"home.tookFor", "Print took 10 h 35 m", 26, 502},
+    {"home.layersDone", "3 layers printed", 26, 502},
+    {"home.printDone", "Print finished", 26, 502},
+    {"home.chipAuxFan", "Aux fan", 26, 502},
+    {"home.chipChamberFan", "Chamber fan", 26, 502},
+    {"home.chipNozzle", "Nozzle", 26, 502},
+    {"home.chipBed", "Bed", 26, 502},
     {"problem.smoke.errorTitle", "Bad first layer seen", 30, 868},
-    {"problem.smoke.panelSub", "Bad first layer seen", 26, 617},
+    {"problem.smoke.panelSub", "Bad first layer seen", 26, 502},
     {"problem.smoke.errorPart", "Seen 10 min ago", 22, 868},
     {"problem.flame.errorTitle", "Bad first layer seen", 30, 868},
-    {"problem.flame.panelSub", "Bad first layer seen", 26, 617},
+    {"problem.flame.panelSub", "Bad first layer seen", 26, 502},
     {"problem.flame.errorPart", "Seen 10 min ago", 22, 868},
 };
 

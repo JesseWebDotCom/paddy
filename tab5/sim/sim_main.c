@@ -1616,7 +1616,7 @@ int main(int argc, char **argv) {
         spin(20);
         shot("v21-printing");
         EXPECT(HAS("PRINTING") && HAS("Ready by") && HAS("42") && HAS("Pause") && HAS("Hold to stop") && HAS("More"));
-        EXPECT(HAS("Keep door open a little") && HAS("Do not touch inside") && HAS("NOZZLE") && HAS("AUX FAN")); /* the data chips of the two rows */
+        EXPECT(HAS("Open door a little") && HAS("Do not touch inside") && HAS("NOZZLE") && HAS("AUX FAN")); /* the data chips of the two rows */
         PAGE(2);
         shot("v26-dbg-page2");
         EXPECT(HAS("AMS 2 Pro Lattice Dry Pods") && HAS("Part: Feeder cover and 3 more"));
@@ -1727,14 +1727,14 @@ int main(int argc, char **argv) {
         feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"firmware\"", "\"error\":\"The AMS ran out of filament.\",\"errorCode\":\"0700 2000\",\"firmware\""));
         spin(20);
         shot("v21-runout");
-        EXPECT(HAS("FILAMENT RUNOUT") && HAS("Filament ran out") && HAS("Load filament and resume") && HAS("Resume when ready") && HAS("Resume") && HAS("Hold to stop"));
+        EXPECT(HAS("FILAMENT RUNOUT") && HAS("Filament ran out") && HAS("Load filament, resume") && HAS("Resume when ready") && HAS("Resume") && HAS("Hold to stop"));
         /* the watchdogs: the server's own words on the card, per problem; the Health icon in the header */
         PAGE(0);
         feed(edit(PRINTING, "\"firmware\"", "\"health\":\"warn\",\"issues\":[{\"id\":\"nozzle-cooling\",\"level\":\"warning\",\"word\":\"NOZZLE COOLING\",\"title\":\"The nozzle is cooling down\",\"sub\":\"It is 40 degrees under its target\"}],\"firmware\""));
         spin(20);
         shot("v21-issue-warning");
         EXPECT(HAS("NOZZLE COOLING") && HAS("The nozzle is cooling down") && HAS("It is 40 degrees under its target") && HAS("Check the printer soon") && !HAS("AMS 2 Pro Lattice Dry Pods"));
-        feed(edit(PRINTING, "\"firmware\"", "\"health\":\"bad\",\"issues\":[{\"id\":\"heat-over\",\"level\":\"error\",\"word\":\"HEATER OVER\",\"title\":\"The bed is over its target\",\"sub\":\"Look at the printer now\"}],\"firmware\""));
+        feed(edit(PRINTING, "\"firmware\"", "\"health\":\"bad\",\"issues\":[{\"id\":\"heat-over\",\"level\":\"error\",\"word\":\"HEATER OVER\",\"title\":\"The bed is over its target\",\"sub\":\"Check the printer now\"}],\"firmware\""));
         spin(20);
         shot("v21-issue-error");
         EXPECT(HAS("HEATER OVER") && HAS("The bed is over its target") && HAS("Hold to stop"));
@@ -2187,6 +2187,8 @@ int main(int argc, char **argv) {
                     EXPECT(!HAS("Clear the plate") && !HAS("Remove the part") && !HAS("Plate cooling"));
                     if (ci == 0) shot("ready-hot-nozzle80");
                     if (ci == 0) EXPECT(HAS("nozzle") && HAS("80") && HAS("Cooling down") && HAS("Do not touch inside") && HAS("Wait for the plate to cool"));
+                    if (ci == 1) shot("grid-ready-warm");
+                    if (ci == 2) shot("grid-done-warm");
                     if (ci >= 1 && ci < 3) EXPECT(HAS("Wait for the plate to cool") && !HAS("Do not touch inside"));
                     if (ci == 0 || ci == 3) { /* READY and DONE at nozzle 80, bed 74: no timer, nothing clipped, the card is only the status, one line and the big number, the rows never repeat a subtitle */
                         EXPECT(!HAS("Closes in") && !HAS("Bed hot") && !HAS("Nozzle hot"));
@@ -2208,6 +2210,23 @@ int main(int argc, char **argv) {
                         EXPECT(HAS(st_tx[k]));
                         layout_rule(k ? "prepare stage" : "printing stage", 40, 80);
                         if (k == 0) shot("printing-stage");
+                    }
+                    {   /* printing ABS: the ventilation tip fills the top right cell */
+                        paddy_ui_init(&cb, &lb);
+                        paddy_ui_set_link(PADDY_LINK_LIVE);
+                        feed(edit(edit(PRINTING, "\"active\":true", "\"active\":false"), "Benchy hull", "ABS vase"));
+                        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"ABS vase\",\"filaments\":[{\"type\":\"ABS\",\"color\":\"#ff4020\"}],\"source\":\"library\"}");
+                        paddy_ui_goto("home");
+                        spin(20);
+                        EXPECT(HAS("Keep door closed") && HAS("Ventilate the room"));
+                        layout_rule("printing ABS", 40, 80);
+                        shot("grid-printing-abs");
+                        feed(PRINTING); spin(20);
+                    }
+                    {   char *t2_ = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\",\"stageWord\":\"Leveling the bed\""));
+                        feed(t2_); spin(40); feed(t2_); spin(40); free(t2_);
+                        layout_rule("warming 2x2", 40, 80);
+                        shot("grid-warming");
                     }
                     feed(PRINTING); spin(40); feed(PRINTING); spin(40);
                     EXPECT(!HAS("Cleaning the nozzle") && !HAS("Leveling the bed"));
@@ -3653,7 +3672,7 @@ int main(int argc, char **argv) {
         on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
         spin(20);
         shot("tip-chip-about");
-        EXPECT(HAS("Keep door open a little") && HAS("PLA likes cool air")); /* the tip is the first row of the main page */
+        EXPECT(HAS("Open door a little") && HAS("PLA likes cool air")); /* the tip is the first row of the main page */
         EXPECT(HAS("Do not touch inside") && HAS("Nozzle and bed can burn you")); /* the safety slot stays while anything is hot */
         overlap_rule("door tip with the item card");
         layout_rule("door tip with the item card", 16, 36);
@@ -3661,10 +3680,10 @@ int main(int argc, char **argv) {
         on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
         feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"));
         spin(20);
-        EXPECT(!HAS("Keep door open a little"));
+        EXPECT(!HAS("Open door a little"));
         feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"paused\""));
         spin(20);
-        EXPECT(HAS("Keep door open a little"));
+        EXPECT(HAS("Open door a little"));
         feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"prepare\""));
         spin(20);
         EXPECT(HAS("Printing starts soon")); /* warming up: nothing for you to do */
@@ -3680,7 +3699,7 @@ int main(int argc, char **argv) {
 
         printf("  --- the details sheet\n");
         spin(20);
-        EXPECT(tap_label("Keep door open a little"));
+        EXPECT(tap_label("Open door a little"));
         spin(20);
         shot("tip-details-sheet");
         EXPECT(HAS("PLA tips") && HAS("PLA: door open or top lid off") && HAS("Close") && HAS("Plate:") && HAS("Nozzle:") && HAS("Drying:") && HAS("AMS:"));
@@ -3696,7 +3715,7 @@ int main(int argc, char **argv) {
         spin(20);
         EXPECT(!HAS("PLA tips"));
         /* the ? on the sheet opens the Print tips lesson */
-        EXPECT(tap_label("Keep door open a little"));
+        EXPECT(tap_label("Open door a little"));
         spin(20);
         qm_check("tip-sheet", "s-tips");
 
@@ -3834,7 +3853,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
         spin(20);
-        EXPECT(HAS("Keep door open a little"));
+        EXPECT(HAS("Open door a little"));
 
         printf("  --- the setting\n");
         paddy_ui_goto("settings");
@@ -3914,9 +3933,9 @@ int main(int argc, char **argv) {
             paddy_ui_goto("home");
             spin(30);
             shot("tip-dark-home");
-            EXPECT(HAS("Keep door open a little"));
+            EXPECT(HAS("Open door a little"));
             overlap_rule("tip chip dark");
-            EXPECT(tap_label("Keep door open a little"));
+            EXPECT(tap_label("Open door a little"));
             spin(30);
             shot("tip-dark-sheet");
             EXPECT(HAS("PLA tips"));

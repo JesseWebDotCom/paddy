@@ -394,7 +394,7 @@ function home(){
  const nowS=Date.now()/1000,live=['printing','paused','heating'].includes(S.mode);
  const ai=live?psAi(S.watch,nowS):null,safe=psSafe(S.issues),pi=pinfo()||{},pg=Math.max(0,Math.min(HS_PAGES-1,S.hp||0));
  const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),band:S.band,stage:S.stageWord||'',ai,safe,
-  type:tipStable(pi,nowS),tipsOn:tipsOn(),fanAux:S.fanAux,fanCh:S.fanCh,door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
+  type:tipStable(pi,nowS),vent:!!(TIPM&&TIPM.vent&&['printing','paused','heating'].includes(S.mode)),ventMat:(TIPM&&TIPM.vmat)||'',layer:S.layer,tipsOn:tipsOn(),fanAux:S.fanAux,fanCh:S.fanCh,door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
   endedMin:S.endedAt&&nowS>=S.endedAt&&!live?Math.floor((nowS-S.endedAt)/60):-1,tookMin:S.ranMin||S.runMin||-1,layers:S.total,coolMin:coolMins()};
  const p=hsPlan(x),h=hsHead(pg);
  let body;

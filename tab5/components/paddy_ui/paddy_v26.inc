@@ -266,29 +266,30 @@ static void v_dots(lv_obj_t *r, int pages, int page, lv_color_t c, int cx) {
     }
 }
 
-/* A data chip at the right of a row: a tiny spaced-caps label over a bold value, tinted red (nozzle, bed) or blue (a fan). */
-static void v_chip(lv_obj_t *p, int x, int y, int w, int h, const char *cap, const char *val, bool red, int icon) {
-    lv_obj_t *c = box(p, x, y, w, h, red ? hx(v_dark ? 0x2b2024 : 0xfbe4e2) : hx(v_dark ? 0x1b2a40 : 0xe3edfb), 8);
+/* A data chip: a tiny spaced-caps label over a bold value with its icon, tinted by tone: 0 blue (cool, a fan), 1 red (hot), 2 amber (warm). */
+static void v_chip(lv_obj_t *p, int x, int y, int w, int h, const char *cap, const char *val, int tone, int icon) {
+    const bool red = tone == 1, amber = tone == 2;
+    lv_obj_t *c = box(p, x, y, w, h, red ? hx(v_dark ? 0x2b2024 : 0xfbe4e2) : amber ? hx(v_dark ? 0x2b2417 : 0xfdf0d6) : hx(v_dark ? 0x1b2a40 : 0xe3edfb), 8);
     lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_border_width(c, V->bw, 0);
-    lv_obj_set_style_border_color(c, red ? hx(v_dark ? 0x5c343a : 0xefb3ad) : hx(v_dark ? 0x2f4a73 : 0xb5cdee), 0);
-    const uint32_t tint = red ? (v_dark ? 0xff8a82 : 0xc0261b) : (v_dark ? 0x7db4ff : 0x0a54d4);
-    v_icon(c, icon, 12, (h - 26) / 2 - V->bw, 26, hx(tint), false); /* the icon at the left, 26 px, in the chip's tint */
-    lv_obj_t *l = labb(c, cap, 14, hx(v_dark ? (red ? 0xb6a5a8 : 0x9fb4d4) : 0x5b667a), 0, 8, w - 16, LV_TEXT_ALIGN_RIGHT);
+    lv_obj_set_style_border_color(c, red ? hx(v_dark ? 0x5c343a : 0xefb3ad) : amber ? hx(v_dark ? 0x6b5226 : 0xe8c98a) : hx(v_dark ? 0x2f4a73 : 0xb5cdee), 0);
+    const uint32_t tint = red ? (v_dark ? 0xff8a82 : 0xc0261b) : amber ? (v_dark ? 0xffc266 : 0x9a5b00) : (v_dark ? 0x7db4ff : 0x0a54d4);
+    v_icon(c, icon, 10, (h - 26) / 2 - V->bw, 26, hx(tint), false); /* the icon at the left, 26 px, in the chip's tint */
+    lv_obj_t *l = labb(c, cap, 14, hx(v_dark ? (red ? 0xb6a5a8 : amber ? 0xb8a98a : 0x9fb4d4) : 0x5b667a), 0, 8, w - 14, LV_TEXT_ALIGN_RIGHT);
     lv_obj_set_style_text_letter_space(l, 1, 0);
-    labb(c, val, 26, hx(tint), 0, 28, w - 16, LV_TEXT_ALIGN_RIGHT);
+    labb(c, val, 26, hx(tint), 0, 28, w - 14, LV_TEXT_ALIGN_RIGHT);
 }
 
 /* A row (.tip-row): a bordered card, its icon in a tinted square, a title (up to 24 characters) and a subtitle (up to 34), centered in the row. */
-static lv_obj_t *v_row(lv_obj_t *r, int y, int h, int kind, lv_color_t ic, bool pulse, const char *t, const char *s, bool tinted) {
+static lv_obj_t *v_row(lv_obj_t *r, int x, int y, int w, int h, int kind, lv_color_t ic, bool pulse, const char *t, const char *s, bool tinted) {
     (void)tinted;
-    lv_obj_t *o = v_card(r, SC(14), y, 1280 - 2 * SC(14), h, V->row0, V->row1, V->row_border, false);
+    lv_obj_t *o = v_card(r, x, y, w, h, V->row0, V->row1, V->row_border, false);
     lv_obj_set_style_radius(o, 12, 0);
     const int bs = 60, bx = 16;
     v_badge(o, kind, bx, (h - bs) / 2 - V->bw, bs, lv_color_to_u32(ic) & 0xffffff, pulse);
-    const int tx = bx + bs + 18;
-    labb(o, t, 34, v_txt, tx, (h - 41 - 27) / 2 - 3, 780, LV_TEXT_ALIGN_LEFT);
-    lab(o, s, 22, v_dimc, tx, (h - 41 - 27) / 2 + 40, 780, LV_TEXT_ALIGN_LEFT);
+    const int tx = bx + bs + 16, tw = w - tx - 12;
+    labb(o, t, 34, v_txt, tx, (h - 41 - 32) / 2 - 3, tw, LV_TEXT_ALIGN_LEFT);
+    lab(o, s, 26, v_dimc, tx, (h - 41 - 32) / 2 + 40, tw, LV_TEXT_ALIGN_LEFT); /* the subtitle is 26 px: one line, never cut */
     return o;
 }
 
@@ -692,7 +693,7 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     /* two rows: what to do (a data chip at the right), and the safety line (the nozzle and bed temperatures at the right) */
     paddy_safety_info_t sf;
     paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
-    char t1[64], s1[100], t2[64], s2[64];
+    char t1[64], s1[100], t2[64], s2[64], tip2t[64] = "", tip2s[100] = "";
     int k1 = V_DOOR, k2 = V_ERASER;
     lv_color_t c1 = hx(V->c_amber), c2 = hx(V->c_blue);
     bool hot = G.touch == PADDY_TOUCH_HOT, warm_t = G.touch == PADDY_TOUCH_WARM; /* missing readings count as hot */
@@ -751,41 +752,80 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         int nsl = !G.st.has_tips || G.st.tips_on ? paddy_tipmem_slots(&G.tipmem, tt, ts) : 0; /* unknown counts as on, as before */
         t1[0] = s1[0] = 0;
         if (nsl > 0) { snprintf(t1, sizeof t1, "%s", tt[0]); snprintf(s1, sizeof s1, "%s", ts[0]); }
+        if (nsl > 1) { snprintf(tip2t, sizeof tip2t, "%s", tt[1]); snprintf(tip2s, sizeof tip2s, "%s", ts[1]); }
         k1 = V_DOOR;
         c1 = hx(V->c_amber);
     }
-    const int rw = 1280 - 2 * SC(14);
-    if (t1[0]) {
-        lv_obj_t *o1 = v_row(r, VY_ROW1, VH_ROW1, k1, c1, false, t1, s1, false);
-        if (k1 == V_DOOR) { /* a live fan chip: the printer's own reading (aux fan for PLA and PETG, chamber fan for ABS and ASA); none when the report has no fan value */
-            const bool warm = G.tipmem.kind == 2;
-            const int fv = warm ? G.st.fan_exhaust : G.st.fan_aux;
-            if (fv > 0 || (warm ? G.st.fan_exhaust : G.st.fan_aux) == 0) {
-                char fb[16];
-                snprintf(fb, sizeof fb, "%d%%", fv);
-                lv_obj_t *ch = btn(o1, rw - 16 - 190, (VH_ROW1 - 70) / 2 - V->bw, 190, 70, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0); /* tap: the speed and fans screen */
-                lv_obj_set_style_bg_opa(ch, LV_OPA_TRANSP, 0);
-                v_chip(ch, 0, 0, 190, 70, warm ? "CHAMBER FAN" : "AUX FAN", fb, false, V_FAN);
-            }
-        }
+    /* The 2 by 2 grid (design/mockups/instructions-2x2.html): a fixed layout that never reflows. Top left is the main action, top right the second tip or a live
+     * fan card, bottom left the safety line (hot) or the next useful line, bottom right the live temperatures. Cells are never empty. */
+    const int CW = (1280 - 2 * SC(14) - 16) / 2, CX0 = SC(14), CX1 = SC(14) + CW + 16;
+    const bool live_state = vs == VS_PRINT || vs == VS_PAUSED || vs == VS_WARM || vs == VS_WARN || vs == VS_ERR;
+    if (hot && (vs == VS_DONE || vs == VS_FAILED || vs == VS_READY)) { /* hot: the wait line is the action, the warning sits below it */
+        char tt_[64], ss_[100];
+        int kk = k1; lv_color_t cc = c1;
+        snprintf(tt_, sizeof tt_, "%s", t1); snprintf(ss_, sizeof ss_, "%s", s1);
+        snprintf(t1, sizeof t1, "%s", t2); snprintf(s1, sizeof s1, "%s", s2); k1 = k2; c1 = c2;
+        snprintf(t2, sizeof t2, "%s", tt_); snprintf(s2, sizeof s2, "%s", ss_); k2 = kk; c2 = cc;
     }
-    if (t2[0]) {
-        lv_obj_t *o2 = v_row(r, VY_ROW2, VH_ROW2, k2, k2 == V_HAND || k2 == V_FLAME || k2 == V_CLUB ? hx(V->c_red) : c2, false, t2, s2, false);
-        if (k2 == V_HAND || k2 == V_FLAME || k2 == V_CLUB) {
-            char nz[16], bd[16];
-            paddy_temp_text(nz, sizeof nz, G.v.nozzle_now, G.pf.units);
-            paddy_temp_text(bd, sizeof bd, G.v.bed_now, G.pf.units);
-            v_chip(o2, rw - 16 - 170 - 10 - 170, (VH_ROW2 - 70) / 2 - V->bw, 170, 70, "NOZZLE", nz, true, V_NOZZLE);
-            v_chip(o2, rw - 16 - 170, (VH_ROW2 - 70) / 2 - V->bw, 170, 70, "BED", bd, true, V_BED);
-        }
+    /* top left and top right come from this list: the main action, the second tip, the printer's own step, the live fan, the layer count */
+    struct { char t[64], s[100]; int kind; lv_color_t col; int special; } cand[5];
+    int nc = 0;
+    memset(cand, 0, sizeof cand);
+    if (t1[0]) { snprintf(cand[nc].t, 64, "%s", t1); snprintf(cand[nc].s, 100, "%s", s1); cand[nc].kind = k1; cand[nc].col = c1; nc++; }
+    if (tip2t[0]) { snprintf(cand[nc].t, 64, "%s", tip2t); snprintf(cand[nc].s, 100, "%s", tip2s); cand[nc].kind = V_FAN; cand[nc].col = hx(V->c_amber); nc++; }
+    if (live_state && G.st.stage_word[0] && strcmp(G.st.stage_word, t1)) { snprintf(cand[nc].t, 64, "%s", G.st.stage_word); snprintf(cand[nc].s, 100, "%s", "The printer's own step"); cand[nc].kind = V_PRINTER; cand[nc].col = hx(V->c_blue); nc++; }
+    {   /* the live fan: the aux fan for PLA, PETG and when no material is known, the chamber fan for ABS and ASA */
+        const bool chamber = G.tipmem.kind == 2;
+        const int fv = chamber ? G.st.fan_exhaust : G.st.fan_aux;
+        snprintf(cand[nc].t, 64, "%s", chamber ? "Chamber fan" : "Aux fan");
+        snprintf(cand[nc].s, 100, "Running at %d%%", fv);
+        cand[nc].kind = V_FAN; cand[nc].col = hx(V->c_blue); cand[nc].special = 1; nc++;
     }
-    if ((vs == VS_DONE || vs == VS_FAILED) && G.touch == PADDY_TOUCH_COOL && t2[0]) { /* the plate is cool: this row clears the finished print */
-        lv_obj_t *cl = btn(r, SC(14), VY_ROW2, rw, VH_ROW2, NULL, 0, K_ICON, A_F, F_CLEAR, 0);
+    if (G.st.layers > 0) { snprintf(cand[nc].t, 64, "Layer %d of %d", G.st.layer, G.st.layers); snprintf(cand[nc].s, 100, "%s", "Printing"); cand[nc].kind = V_SQSQ; cand[nc].col = hx(V->c_blue); nc++; }
+    #define CELL(ci, x, y) do { lv_obj_t *o_ = v_row(r, x, y, CW, VH_ROW1, cand[ci].kind, cand[ci].col, false, cand[ci].t, cand[ci].s, false); \
+        if (cand[ci].special == 1) { lv_obj_t *fb_ = btn(o_, 0, 0, CW, VH_ROW1, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0); lv_obj_set_style_bg_opa(fb_, LV_OPA_TRANSP, 0); } } while (0)
+    if (nc > 0) CELL(0, CX0, VY_ROW1);
+    if (nc > 1) CELL(1, CX1, VY_ROW1);
+    /* bottom left: the safety line or the next useful line */
+    char bt[64], bs_[100];
+    int bk = k2;
+    lv_color_t bc = k2 == V_HAND || k2 == V_FLAME || k2 == V_CLUB ? hx(V->c_red) : c2;
+    bt[0] = bs_[0] = 0;
+    if (t2[0]) { snprintf(bt, sizeof bt, "%s", t2); snprintf(bs_, sizeof bs_, "%s", s2); }
+    else if (vs == VS_DONE || vs == VS_FAILED) { /* warm and nothing else to say: when it ended */
+        char ag[24] = "";
+        if (G.st.ended_at > 0) paddy_ago(ag, sizeof ag, G.st.ended_at, now_s());
+        snprintf(bt, sizeof bt, "%s", vs == VS_FAILED ? "Print failed" : "Print finished");
+        snprintf(bs_, sizeof bs_, "%s", ag[0] ? ag : "A moment ago");
+        bk = vs == VS_FAILED ? V_OCT : V_CHECK; bc = hx(vs == VS_FAILED ? V->c_red : V->c_green);
+    }
+    lv_obj_t *oc = NULL;
+    if (bt[0]) oc = v_row(r, CX0, VY_ROW2, CW, VH_ROW2, bk, bc, false, bt, bs_, false);
+    /* bottom right: the live temperatures, chips that scale to the cell: nozzle, bed and the fan */
+    {
+        lv_obj_t *od = v_card(r, CX1, VY_ROW2, CW, VH_ROW2, V->row0, V->row1, V->row_border, false);
+        lv_obj_set_style_radius(od, 12, 0);
+        char nz[16], bd[16], fb[16];
+        paddy_temp_text(nz, sizeof nz, G.v.nozzle_now, G.pf.units);
+        paddy_temp_text(bd, sizeof bd, G.v.bed_now, G.pf.units);
+        const bool chamber = G.tipmem.kind == 2;
+        snprintf(fb, sizeof fb, "%d%%", chamber ? G.st.fan_exhaust : G.st.fan_aux);
+        const int tn = G.v.nozzle_now > 45 ? 1 : G.v.nozzle_now >= 40 ? 2 : 0, tb = G.v.bed_now > 45 ? 1 : G.v.bed_now >= 40 ? 2 : 0; /* heat colors: red hot, amber warm, blue cool */
+        const int pad = 12, gap = 8, cw3 = (CW - 2 * pad - 2 * gap - 2 * V->bw) / 3, chh = 76, cy = (VH_ROW2 - chh) / 2 - V->bw;
+        v_chip(od, pad, cy, cw3, chh, "NOZZLE", nz, tn, V_NOZZLE);
+        v_chip(od, pad + cw3 + gap, cy, cw3, chh, "BED", bd, tb, V_BED);
+        v_chip(od, pad + 2 * (cw3 + gap), cy, cw3, chh, chamber ? "CHAMBER FAN" : "AUX FAN", fb, 0, V_FAN);
+        lv_obj_t *tp = btn(od, 0, 0, CW, VH_ROW2, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0); /* tap: the speed, fans and temperatures */
+        lv_obj_set_style_bg_opa(tp, LV_OPA_TRANSP, 0);
+    }
+    (void)oc;
+    if ((vs == VS_DONE || vs == VS_FAILED) && G.touch == PADDY_TOUCH_COOL && t2[0]) { /* the plate is cool: this cell clears the finished print */
+        lv_obj_t *cl = btn(r, CX0, VY_ROW2, CW, VH_ROW2, NULL, 0, K_ICON, A_F, F_CLEAR, 0);
         lv_obj_set_style_bg_opa(cl, LV_OPA_TRANSP, 0);
     }
     paddy_tip_t tpt;
     if (vs == VS_PRINT && t1[0] && tip_chip_model(&tpt)) { /* the door tip opens the print tips for this material */
-        lv_obj_t *tb = btn(r, SC(14), VY_ROW1, rw - 230, VH_ROW1, NULL, 0, K_ICON, A_F, f_tip_open_id(), 0); /* the row opens the print tips; the fan chip at the right has its own tap */
+        lv_obj_t *tb = btn(r, CX0, VY_ROW1, CW, VH_ROW1, NULL, 0, K_ICON, A_F, f_tip_open_id(), 0);
         lv_obj_set_style_bg_opa(tb, LV_OPA_TRANSP, 0);
     }
     (void)sf;
