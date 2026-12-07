@@ -790,6 +790,7 @@ function fit(){
  w.style.width=st.style.width=W+'px';w.style.height=st.style.height=H+'px';
  w.style.transform=`translate(-50%,-50%) scale(${Math.min(iw/W,ih/H)})`;
  st.classList.toggle('pt',PT);st.style.setProperty('--extra',Math.max(0,H-1100)+'px');
+ st.style.setProperty('--ws',String(Math.min(iw/W,ih/H)));
  st.style.setProperty('--hk',String(PT?W/HS.PW:Math.min(W/HS.W,H/HS.H)));
  if(PT!==lastPT){lastPT=PT;render()}
 }
@@ -809,6 +810,8 @@ function act(a,v,k){
   case 'wsave':case 'wtest':case 'wtog':case 'wauto':case 'wprov':case 'wmin':case 'wthr':case 'wtok':case 'wrot':wAct(a,v);return;
   case 'ggo':case 'gfix':case 'gfixc':case 'tipx':case 'tipgo':gAct(a,v);break;
   case 'help':case 'lesson':case 'hnext':case 'hprev':case 'hagain':case 'hclose':case 'wgo':case 'wskip':helpAct(a,v);break;
+  case 'page':S.hp=Math.max(0,Math.min(HS_PAGES-1,+v||0));break;
+  case 'pagedir':S.hp=Math.max(0,Math.min(HS_PAGES-1,(S.hp||0)+(+v||0)));break;
   case 'light':cmd({action:'light',on:!S.light});return;
   case 'ask':S.confirm={...CONF[v]};S.sheet='confirm';break;
   case 'okconf':{const c=S.confirm;S.sheet=null;
@@ -934,7 +937,8 @@ document.addEventListener('pointerdown',()=>{S.lastTouch=Date.now();if(S.saver){
 setInterval(screenTick,1000);
 document.addEventListener('pointerdown',()=>audio(),{once:true});
 // The preview pager: web/gesture.js decides tap or swipe (a swipe never presses a button) and calls back here with the way to turn.
-paddyGesture.Pager.attach(document,dir=>{S.hp=Math.max(0,Math.min(HS_PAGES-1,(S.hp||0)+dir));S.swiped=Date.now();render()},{filter:e=>!!(e.target.closest&&e.target.closest('.hs:not(.sv)'))});
+paddyGesture.Pager.attach(document,dir=>{S.hp=Math.max(0,Math.min(HS_PAGES-1,(S.hp||0)+dir));S.swiped=Date.now();render()},{filter:e=>!!(e.target.closest&&e.target.closest('.hs:not(.sv),.welc')),
+ keyOk:()=>S.authed===true&&S.screen==='home'&&!S.sheet&&!S.saver&&!S.helpOpen&&!!document.querySelector('.hs:not(.sv)')});
 // A picture that fails to load. Inline onerror attributes cannot run under the page's Content-Security-Policy, and error events do not
 // bubble, so one listener on the way down (capture) handles every plate picture and library thumbnail.
 document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG')return;

@@ -3,7 +3,7 @@
 //   node tools/gesture_test.js
 const fs=require('fs');
 const T=JSON.parse(fs.readFileSync(__dirname+'/../help/gesture-table.json','utf8'));
-const {Gest,Hold,Controller,GK}=require(__dirname+'/../web/gesture.js');
+const {Gest,Hold,Wheel,Controller,GK}=require(__dirname+'/../web/gesture.js');
 let bad=0,checks=0;
 const ok=(c,m)=>{checks++;if(!c){bad++;console.log('FAIL '+m)}};
 const quiet=c=>c.quiet!==undefined&&c.quiet>=0;
@@ -44,5 +44,15 @@ for(const c of T.cases){
 {const ct=new Controller({now:()=>0,scale:()=>1});ok(ct.click(0,false)===true,'keyboard click passes')}
 // distances scale with the stage: at half size, a 6 px wobble is 12 px of design, so it is not a tap
 {const ct=new Controller({now:()=>0,scale:()=>.5});ct.pointer(0,100,100,true,'a');ct.pointer(30,106,100,true,'a');const r=ct.pointer(60,106,100,false,'a');ok(!r.includes('tap'),'scaled wobble is not a tap')}
+// wheel and trackpad: one page per gesture, however long the coasting lasts; vertical movement never pages; a new gesture after a quiet gap pages again
+{const w=new Wheel(),q=GK.wheelQuietMs;let t=1000,pages=[];
+ for(let i=0;i<40;i++){const r=w.feed(t,i<10?30:3,2);if(r)pages.push(r);t+=16}
+ ok(pages.length===1&&pages[0]===1,'one trackpad swipe pages once, got '+JSON.stringify(pages));
+ t+=q+1;pages=[];for(let i=0;i<10;i++){const r=w.feed(t,-30,0);if(r)pages.push(r);t+=16}
+ ok(pages.length===1&&pages[0]===-1,'the next gesture pages back, got '+JSON.stringify(pages));
+ t+=q+1;pages=[];for(let i=0;i<20;i++){const r=w.feed(t,2,60);if(r)pages.push(r);t+=16}
+ ok(pages.length===0,'vertical scrolling does not page');
+ t+=q+1;ok(w.feed(t,GK.wheelMin-1,0)===0&&w.feed(t+10,1,0)===1,'a small nudge adds up to a page at wheelMin');
+ t+=q+30;ok(w.feed(t,GK.wheelMin,0)===1&&w.feed(t+q-5,GK.wheelMin,0)===0,'events closer than wheelQuietMs stay one gesture');}
 console.log('gesture: '+checks+' checks, '+bad+' failed');
 process.exit(bad?1:0);

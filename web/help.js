@@ -67,7 +67,7 @@ function helpAct(a,v){
 function helpWelcome(){
  if(HP.welc===null)HP.welc=hget('help')!=='done'&&(+hget('helpskips')||0)<3;
  if(!HP.welc||S.screen!=='home'||S.sheet||S.authed!==true||S.saver||S.conn!=='ok')return '';
- return `<div class="ovl"><div class="sheet wide welc"><img class="wq" src="icons/mascot.png" height="130" alt="" draggable="false"><h3>Welcome</h3><p>Here is how this works. A short tour shows what the printer does and what each button is for. It takes about two minutes.</p><div class="row" style="gap:18px;margin-top:22px;flex-wrap:nowrap"><button class="btn f1" data-act="wskip">Not now</button><button class="btn pri f2" data-act="wgo">Show me</button></div></div></div>`;
+ return `<div class="ovl nm"><div class="sheet wide welc"><img class="wq" src="icons/mascot.png" height="130" alt="" draggable="false"><h3>Welcome</h3><p>Here is how this works. A short tour shows what the printer does and what each button is for. It takes about two minutes.</p><div class="row" style="gap:18px;margin-top:22px;flex-wrap:nowrap"><button class="btn f1" data-act="wskip">Not now</button><button class="btn pri f2" data-act="wgo">Show me</button></div></div></div>`;
 }
 
 function helpList(){

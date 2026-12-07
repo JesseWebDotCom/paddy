@@ -13,7 +13,9 @@
   "holdMs": 1200,
   "holdMove": 8,
   "minTargetH": 56,
-  "minGap": 12
+  "minGap": 12,
+  "wheelMin": 40,
+  "wheelQuietMs": 220
  },
  "width": 1280,
  "cases": [

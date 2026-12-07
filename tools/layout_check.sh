@@ -13,3 +13,4 @@ go build -o "$WORK/paddy" .
 SRV=$!
 curl -fs -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$PORT/"
 node tools/layout_check.mjs "$CHROME" "http://127.0.0.1:$PORT" "$WORK/profile"
+node tools/paging_check.mjs "$CHROME" "http://127.0.0.1:$PORT" "$WORK/profile-paging"

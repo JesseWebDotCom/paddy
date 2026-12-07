@@ -644,7 +644,7 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hs .hbg{position:absolute;inset:0}
 .hs .hcv{position:absolute;left:50%;top:50%;width:680px;height:382.5px;margin:-191.25px 0 0 -340px;transform:scale(var(--hk,1.88));
  --by:206px;--r1:226px;--r2:276px;--bt:326px}
-.pt .hs .hcv{width:520px;height:580px;margin:-290px 0 0 -260px;--by:360px;--r1:384px;--r2:436px;--bt:522px}
+.pt .hs .hcv{width:520px;height:650px;margin:-325px 0 0 -260px;--by:360px;--r1:384px;--r2:436px;--bt:522px}
 .hs img{-webkit-user-drag:none;user-select:none}
 .hs .hi{width:1em;height:1em;flex:none;display:inline-block;vertical-align:middle}
 .hs button{font:inherit;color:inherit;text-align:inherit;touch-action:manipulation}
@@ -652,8 +652,23 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hs .hhl{display:flex;align-items:center;gap:8px;color:#333;min-width:0;max-width:280px;flex:0 1 auto}
 .hs .hhl .hpname{flex:1 1 0;min-width:0;white-space:nowrap}
 .hs .hwf{font-size:20px;display:flex;flex:none;color:#1a9a3c}.hs .hwf.st{color:#c26500}.hs .hwf.bad{color:#c0261b}
-.hs .pg{display:flex;gap:6px}
-.hs .pg i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.25)}.hs .pg i.on{width:20px;border-radius:4px;background:currentColor}
+/* The page dots are buttons. Each one is 48 screen px square to touch (--ws is the page's scale to the screen, --hk the canvas's scale to the page); the dot you see stays small. */
+.hs .pg{display:flex;gap:0;align-items:center}
+.hs .pgd{--tt:calc(48px / (var(--hk,1.88) * var(--ws,1)));width:var(--tt);height:var(--tt);min-width:13px;display:flex;align-items:center;justify-content:center;padding:0;background:none;border:0;cursor:pointer;flex:none;margin:calc((26px - var(--tt)) / 2) 0}
+.hs .pgd i{width:7px;height:7px;border-radius:50%;background:rgba(0,0,0,.25);display:block}.hs .pgd.on i{width:20px;border-radius:4px;background:currentColor}
+.hs .pgc{position:absolute;top:50%;z-index:3;width:calc(48px / var(--ws,1));height:calc(48px / var(--ws,1));margin-top:calc(-24px / var(--ws,1));padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center;font-size:calc(28px / var(--ws,1));color:#10131a;cursor:pointer}
+.hs .pgc[hidden]{display:none}.hs .pgc.l{left:calc(2px / var(--ws,1))}.hs .pgc.r{right:calc(2px / var(--ws,1))}
+.hs .pgc .hi{width:calc(30px / var(--ws,1));height:calc(30px / var(--ws,1));padding:calc(2px / var(--ws,1));border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 1px 4px rgba(0,0,0,.3)}
+@media (max-width:599px) and (pointer:coarse){.hs .pgc{display:none}}
+.pt .hs .pg{position:absolute;left:0;right:0;top:594px;justify-content:center}
+.hs,.hs *{touch-action:pan-y}
+/* the first-run welcome never blocks the page: no veil, the card sits low, and a swipe on it still turns the page */
+.ovl.nm{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none;place-items:end center;padding-bottom:14px}
+.pt .ovl.nm{place-items:start center;padding:12px 0 0}
+.ovl.nm .sheet{pointer-events:auto;display:grid;grid-template-columns:auto 1fr auto;column-gap:22px;align-items:center;padding:14px 24px;width:min(1000px,96%);border-radius:24px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+.ovl.nm .welc .wq{height:76px;width:auto;grid-column:1;grid-row:1/3}.ovl.nm .welc h3{margin:0;font-size:30px;grid-column:2;grid-row:1;text-align:left}.ovl.nm .welc p{margin:2px 0 0;font-size:21px;line-height:1.25;grid-column:2;grid-row:2;text-align:left}
+.ovl.nm .welc .row{margin:0!important;gap:12px!important;grid-column:3;grid-row:1/3}.ovl.nm .welc .row .btn{min-width:150px;height:64px;font-size:26px}
+.pt .ovl.nm .sheet{grid-template-columns:auto 1fr;width:96%}.pt .ovl.nm .welc .row{grid-column:1/3;grid-row:3;margin-top:10px!important}
 .hs .hhr{display:flex;gap:7px;align-items:center}
 .hs .ib{position:relative;width:26px;height:26px;border-radius:8px;background:rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;font-size:16px;flex:none}
 .hs .ib::after{content:"";position:absolute;inset:-4px}

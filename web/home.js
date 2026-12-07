@@ -28,7 +28,9 @@ const HI={
  wifi:'<path d="M12 18l.01 0"/><path d="M9.172 15.172a4 4 0 0 1 5.656 0"/><path d="M6.343 12.343a8 8 0 0 1 11.314 0"/><path d="M3.515 9.515c4.686-4.687 12.284-4.687 16.97 0"/>',
  bulb:'<path d="M3 12h1m8-9v1m8 8h1m-15.4-6.4l.7.7m12.1-.7l-.7.7"/><path d="M9 16a5 5 0 1 1 6 0a3.5 3.5 0 0 0-1 3a2 2 0 0 1-4 0a3.5 3.5 0 0 0-1-3"/><path d="M9.7 17h4.6"/>',
  gear:'<path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 0 0-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 0 0-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 0 0-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 0 0-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 0 0 1.066-2.573c-.94-1.543.826-3.31 2.37-2.37c1 .608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/>',
- play:'<path d="M7 4v16l13-8z"/>'
+ play:'<path d="M7 4v16l13-8z"/>',
+ 'chev-l':'<path d="M15 6l-6 6l6 6"/>',
+ 'chev-r':'<path d="M9 6l6 6l-6 6"/>'
 };
 const hi=(n,cls='')=>`<svg class="hi ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HI[n]||''}</svg>`;
 // the printing icon: a toolhead that slides along the rail while the print runs (still when animations are off)
@@ -159,10 +161,10 @@ function hsSaverHtml(o,ctx){
 /* ---------- drawing the home ---------- */
 // h: {name, wifi:'ok'|'st'|'bad', pg, ai:{k,ic,label,go}|null, spools:[{c,act,dim}], light}
 function hsHeader(h,th){
- const dots=[0,1,2,3].map(k=>`<i${k===h.pg?' class="on"':''}></i>`).join('');
+ const dots=[0,1,2,3].map(k=>`<button class="pgd${k===h.pg?' on':''}" data-act="page" data-v="${k}" aria-label="Page ${k+1} of 4"${k===h.pg?' aria-current="true"':''}><i></i></button>`).join('');
  const ai=h.ai?`<button class="ib aic ${h.ai.k}" ${h.ai.go} aria-label="${esc(h.ai.label)}">${hi(h.ai.ic)}</button>`:'';
  const sp=h.spools&&h.spools.length?`<button class="spl" data-act="go" data-v="filaments" aria-label="Filaments">${h.spools.map(s=>`<i class="hsd${s.act?' act':''}${s.dim?' dim':''}" style="background:${s.c}"></i>`).join('')}</button>`:'';
- return `<div class="hd"><div class="hhl"><span class="hwf ${h.wifi}" aria-label="${h.wifi==='bad'?'Offline':h.wifi==='st'?'Not updated for a while':'Connected'}">${hi('wifi')}</span><span class="hpname hfl">${esc(h.name)}</span></div><div class="pg" style="color:${th.hc}" aria-hidden="true">${dots}</div><div class="hhr">${ai}${sp}<button class="ib hlamp${h.light?' on':''}" data-act="light" aria-label="Chamber light, ${h.light?'on':'off'}" aria-pressed="${h.light?'true':'false'}">${hi('bulb')}</button><button class="ib" data-act="go" data-v="settings" aria-label="Menu">${hi('gear')}</button></div></div>`;
+ return `<div class="hd"><div class="hhl"><span class="hwf ${h.wifi}" aria-label="${h.wifi==='bad'?'Offline':h.wifi==='st'?'Not updated for a while':'Connected'}">${hi('wifi')}</span><span class="hpname hfl">${esc(h.name)}</span></div><nav class="pg" style="color:${th.hc}" aria-label="Pages">${dots}</nav><div class="hhr">${ai}${sp}<button class="ib hlamp${h.light?' on':''}" data-act="light" aria-label="Chamber light, ${h.light?'on':'off'}" aria-pressed="${h.light?'true':'false'}">${hi('bulb')}</button><button class="ib" data-act="go" data-v="settings" aria-label="Menu">${hi('gear')}</button></div></div>`;
 }
 // b: {btn, paused, skip (a part can be skipped)}. Positions are the mock's (left, width in canvas px; all at top 326).
 function hsButtons(b){
@@ -204,10 +206,13 @@ function hsPrint(d){
 /* Page 4: the camera. d: {cam (html)} */
 const hsCamera=d=>`<button class="pic hcm" data-act="go" data-v="camera" aria-label="Open the live camera">${d.cam}</button>`;
 
+// The left and right page buttons at the screen edges (hidden on a narrow phone by the style sheet; the end pages hide the one that has nowhere to go)
+const hsChevrons=pg=>`<button class="pgc l" data-act="pagedir" data-v="-1" aria-label="Previous page"${pg<=0?' hidden':''}>${hi('chev-l')}</button><button class="pgc r" data-act="pagedir" data-v="1" aria-label="Next page"${pg>=3?' hidden':''}>${hi('chev-r')}</button>`;
+
 /* One frame: tint, header, the page. x: the plan input; h: the header data; pages: {printer, print, camera} html builders results. */
 function hsFrame(p,h,body,btn){
  const th=p.th;
- return `<div class="hs ${p.key}" data-k="${p.key}" style="background:${th.bg};--hc:${th.hc}"><div class="hbg${th.cls?' '+th.cls:''}" style="background:${th.bg}"></div><div class="hcv">${hsHeader(h,th)}${body}${hsButtons(btn)}</div></div>`;
+ return `<div class="hs ${p.key}" data-k="${p.key}" style="background:${th.bg};--hc:${th.hc}"><div class="hbg${th.cls?' '+th.cls:''}" style="background:${th.bg}"></div><div class="hcv">${hsHeader(h,th)}${body}${hsButtons(btn)}</div>${hsChevrons(h.pg)}</div>`;
 }
 
 // Make every line fit on one line by scaling its type down (never wrapped, never cut with dots). Call after the html is in the page.
