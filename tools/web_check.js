@@ -55,46 +55,55 @@ else{
 }
 if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upload answer');
 
-// 7. heating on the home view: progress while a heater is below its target, "ready" once for 5 s and one success tone
+// 7. heating up, ready, hot and cool: the Tab5's rules (web/heat.js = paddy_heat_feed), the same sequences as test_heat, and the lines app.js draws from them
 {
-  const hm=src.match(/const HEAT_NEAR[\s\S]*?\nfunction coolText/);
-  if(!hm)fail('heat block not found');
+  const {HEAT,heatNew,heatFeed}=require(__dirname+'/../web/heat.js');
+  const feed=(h,b,bt,n,nt,t,m='idle')=>heatFeed(h,m,b,bt,n,nt,t);
+  let h=heatNew();
+  if(feed(h,25,0,25,0,0)||h.st[0]!==HEAT.NONE)fail('heat: nothing set must show nothing');
+  feed(h,50,60,25,0,1000);if(h.st[0]!==HEAT.WARMING||h.st[1]!==HEAT.NONE)fail('heat: a bed target above the reading must start heating');
+  feed(h,58,60,25,0,2000);feed(h,59,60,25,0,2200);feed(h,60,60,25,0,2600);
+  if(h.st[0]!==HEAT.WARMING)fail('heat: the first reading at the target must not be enough');
+  if(!feed(h,60,60,25,0,3000)||h.st[0]!==HEAT.READY)fail('heat: the second reading at the target must be ready, with the tone');
+  if(feed(h,60,60,25,0,6000)||h.st[0]!==HEAT.READY)fail('heat: no second tone while ready');
+  feed(h,60,60,25,0,8000);if(h.st[0]!==HEAT.HOT)fail('heat: after 5 s ready becomes just hot');
+  feed(h,58,60,25,0,9000);if(h.st[0]!==HEAT.HOT)fail('heat: a wobble of two degrees must stay quiet');
+  feed(h,55,60,25,0,10000);if(h.st[0]!==HEAT.WARMING)fail('heat: a dip of more than 3 must show heating again');
+  feed(h,60,60,25,0,11000);const again=feed(h,60,60,25,0,12000);if(again||h.st[0]===HEAT.READY)fail('heat: the same target must not announce itself twice');
+  feed(h,60,90,25,0,13000);if(h.st[0]!==HEAT.WARMING)fail('heat: a changed target must re-arm');
+  feed(h,90,90,25,0,14000);if(!feed(h,91,90,25,0,15000))fail('heat: a re-armed target must tone again');
+  // Jesse's sequence: 96, 98, 99, 100, 100, 101 with the target 100 fires at the second 100
+  h=heatNew();const fired=[96,98,99,100,100,101].map((v,i)=>feed(h,v,100,25,0,i*1000));
+  if(JSON.stringify(fired)!=='[false,false,false,false,true,false]')fail('heat: 96,98,99,100,100,101 must fire at the second 100, got '+JSON.stringify(fired));
+  // both heaters: one tone, when the last one is there
+  h=heatNew();feed(h,40,60,150,220,0);feed(h,60,60,190,220,1000);feed(h,60,60,190,220,1200);
+  if(h.st[0]!==HEAT.READY||h.st[1]!==HEAT.WARMING)fail('heat: the bed is ready while the nozzle still warms');
+  feed(h,60,60,220,220,2000);if(!feed(h,60,60,220,220,2200))fail('heat: the one tone comes with the last heater');
+  // already hot when seen: no ready, no tone; a print or a switch-off clears it
+  h=heatNew();if(feed(h,60,60,25,0,0)||h.st[0]!==HEAT.HOT)fail('heat: already hot must be hot, quiet');
+  h=heatNew();feed(h,30,60,25,0,0);feed(h,31,0,25,0,1000);if(h.st[0]!==HEAT.NONE)fail('heat: switched off while heating must clear');
+  feed(h,30,60,25,0,2000);if(feed(h,61,60,25,0,3000,'printing')||h.st[0]!==HEAT.NONE)fail('heat: nothing during a print');
+  // hot from 45, kept until under 40, then cool for 5 s
+  h=heatNew();feed(h,50,0,25,0,0);if(h.st[0]!==HEAT.HOT)fail('hot: 50 must be hot');
+  feed(h,42,0,25,0,1000);if(h.st[0]!==HEAT.HOT)fail('hot: must stay hot at 42');
+  feed(h,39,0,25,0,2000);if(h.st[0]!==HEAT.COOLED)fail('hot: under 40 must be cool');
+  feed(h,39,0,25,0,8000);if(h.st[0]!==HEAT.NONE)fail('hot: cool must go after 5 s');
+  h=heatNew();feed(h,44,0,25,0,0);if(h.st[0]!==HEAT.NONE)fail('hot: 44 without having been hot must show nothing');
+  // the lines app.js draws
+  const hm=src.match(/\/\/ ---- heating up[\s\S]*?\nfunction coolText/);
+  if(!hm)fail('heat block not found in app.js');
   else{
-    const body=hm[0].replace(/\nfunction coolText$/,'');
-    const tones=[];let now=1000;
-    const S={mode:'idle',bed:[30,60],nozzle:[26,0],heatSeen:{},heatFrom:{},ready:null,units:'C'};
-    const f=new Function('S','play','ic','esc','deg','Date','setTimeout','render',body+';return {heatTick,heatLine,heatParts}');
-    const D={now:()=>now};
-    const h=f(S,n=>tones.push(n),()=>'',x=>x,v=>v+'°',D,()=>{},()=>{});
-    h.heatTick();
-    if(!/Heating the bed 30° of 60°/.test(h.heatLine()))fail('no heating line for a plate below its target');
-    S.bed=[45,60];h.heatTick();if(!/style="width:50%"/.test(h.heatLine()))fail('the heating bar is not half way at 45 of 60 from 30');
-    S.nozzle=[100,215];S.heatFrom.nozzle=100;h.heatTick();if(!/the bed[\s\S]*the nozzle/.test(h.heatLine()))fail('bed and nozzle are not both shown while both heat');
-    S.nozzle=[26,0];delete S.heatFrom.nozzle;S.heatSeen={bed:true};
-    S.bed=[59,60];h.heatTick();
+    const tones=[];const S={mode:'idle',bed:[30,60],nozzle:[26,0],units:'C',heat:Object.assign(heatNew(),{from:[undefined,undefined]})};
+    const m=new Function('S','play','ic','esc','deg','setTimeout','render','HEAT','heatNew','heatFeed',hm[0].replace(/\nfunction coolText$/,'')+';return {heatTick,heatLine,hotLine}');
+    const f=m(S,n=>tones.push(n),()=>'',x=>x,v=>v+'°',()=>{},()=>{},HEAT,heatNew,heatFeed);
+    f.heatTick();if(!/Heating the bed 30° of 60°/.test(f.heatLine()))fail('no heating line for a plate below its target');
+    S.bed=[45,60];f.heatTick();if(!/style="width:50%"/.test(f.heatLine()))fail('the heating bar is not half way at 45 of 60 from 30');
+    S.bed=[60,60];f.heatTick();f.heatTick();
     if(tones.length!==1||tones[0]!=='success')fail('reaching the target did not play the success tone once');
-    if(!/Bed ready/.test(h.heatLine()))fail('no "Bed ready" at the target');
-    h.heatTick();if(tones.length!==1)fail('the success tone played twice');
-    now+=6000;if(/ready/.test(h.heatLine()))fail('"ready" stays longer than 5 s');
-    S.bed=[60,0];h.heatTick();if(h.heatLine()!==''||tones.length!==1)fail('a heater let go played a tone or showed a line');
-    S.mode='printing';S.bed=[30,60];h.heatTick();if(h.heatLine()!=='')fail('heating line shown during a print');
+    if(!/Bed ready, 60°/.test(f.heatLine()))fail('no "Bed ready, 60°" at the target');
+    S.bed=[50,0];S.heat=Object.assign(heatNew(),{from:[undefined,undefined]});f.heatTick();if(!/Bed hot, 50°/.test(f.hotLine()))fail('no "Bed hot, 50°"');
+    S.mode='printing';f.heatTick();if(f.hotLine()!==''||f.heatLine()!=='')fail('heat lines shown during a print');
   }
-}
-
-// 8. hot chip: from 45 up with nothing heating, kept until under 40, then "cool" for 8 s
-{
-  const hm=src.match(/const HEAT_NEAR[\s\S]*?\nfunction coolText/);
-  const f=new Function('S','play','ic','esc','deg','Date','setTimeout','render',hm[0].replace(/\nfunction coolText$/,'')+';return {hotTick,hotLine}');
-  let now=1000;const S={mode:'idle',bed:[50,0],nozzle:[26,0],hot:{},coolAt:0,units:'C'};
-  const h=f(S,()=>{},()=>'',x=>x,v=>v+'°',{now:()=>now},()=>{},()=>{});
-  h.hotTick();if(!/Bed hot, 50°/.test(h.hotLine()))fail('no "Bed hot, 50°" at 50');
-  S.bed=[42,0];h.hotTick();if(!/Bed hot, 42°/.test(h.hotLine()))fail('the hot chip dropped at 42, before 40');
-  S.bed=[39,0];h.hotTick();if(!/Bed cool/.test(h.hotLine()))fail('no "Bed cool" under 40');
-  now+=9000;if(h.hotLine()!=='')fail('"cool" stays longer than 8 s');
-  S.bed=[44,0];h.hotTick();if(h.hotLine()!=='')fail('hot chip shown at 44 without having been hot');
-  S.nozzle=[120,0];S.bed=[30,0];h.hotTick();if(!/Nozzle hot, 120°/.test(h.hotLine()))fail('no nozzle chip');
-  S.mode='printing';h.hotTick();if(h.hotLine()!=='')fail('hot chip shown during a print');
-  S.mode='idle';S.nozzle=[100,215];h.hotTick();if(h.hotLine()!=='')fail('hot chip shown while heating');
 }
 
 // 9. Print watch alert tone: a new alert plays warn (or failed for a failing one) once; an old one already there at load is silent

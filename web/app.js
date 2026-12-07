@@ -92,7 +92,7 @@ const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[],EXT=null;
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
 let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','light'),tint:store('tint','0')==='1',anim:store('anim','1')==='1',light:false,
- nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,heatSeen:{},hot:{},coolAt:0,heatFrom:{},ready:null,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,lib:null,libTab:'library',pf:null,fs:null,queue:null,cfg:{pricePerKg:0,kwhPrice:0,watts:100,currency:'$',timelapse:false},tls:null,objs:null,objSel:[],sch:null,qdismiss:false,role:'control',clean:0,cool:[],cooled:false,audit:null,snaps:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),vol:store('vol','2'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,hasState:false,sstage:'full',off:false,hop:0,hopAt:0,sx:0,sy:0,offMin:offClamp(+store('off','30')),dimLv:dimClamp(+store('dim','2')),fw:'',fwNew:'',door:false,ack:'',wifi:'',err:'',cam:true};
+ nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,heat:Object.assign(heatNew(),{from:[undefined,undefined]}),sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,lib:null,libTab:'library',pf:null,fs:null,queue:null,cfg:{pricePerKg:0,kwhPrice:0,watts:100,currency:'$',timelapse:false},tls:null,objs:null,objSel:[],sch:null,qdismiss:false,role:'control',clean:0,cool:[],cooled:false,audit:null,snaps:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),vol:store('vol','2'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,hasState:false,sstage:'full',off:false,hop:0,hopAt:0,sx:0,sy:0,offMin:offClamp(+store('off','30')),dimLv:dimClamp(+store('dim','2')),fw:'',fwNew:'',door:false,ack:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
 const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode);
@@ -107,45 +107,33 @@ const isQuiet=()=>{const q=S.quiet;if(!q.on)return false;const h=new Date().getH
 
 // Heating on the home view (idle or preparing): a heater whose target is above its temperature shows "Heating the bed 50° of 60°" with a bar.
 // At the target (within 2°) the line turns to "Bed ready" for 5 s and the success tone plays once. Cooling text is untouched.
-const HEAT_NEAR=2,READY_MS=5000;
-function heatParts(){
- if(S.mode!=='idle'&&S.mode!=='heating')return [];
- const o=[];
- if(S.bed[1]>S.bed[0]+HEAT_NEAR)o.push({n:'bed',now:S.bed[0],tgt:S.bed[1],from:S.heatFrom.bed});
- if(S.nozzle[1]>S.nozzle[0]+HEAT_NEAR)o.push({n:'nozzle',now:S.nozzle[0],tgt:S.nozzle[1],from:S.heatFrom.nozzle});
- return o;
-}
+// ---- heating up (web/heat.js: the same rules as paddy_heat_feed in the Tab5 core) ----
+// A heater is ready when its rounded reading has reached the rounded target and held for two reports; the message shows the target.
 function heatTick(){
- const was=S.heatSeen,cur={},act=S.mode==='idle'||S.mode==='heating',T={bed:S.bed,nozzle:S.nozzle};
- for(const k of ['bed','nozzle']){
-  const v=T[k];
-  if(act&&v[1]>v[0]+HEAT_NEAR){cur[k]=true;if(!(k in S.heatFrom))S.heatFrom[k]=v[0]}
-  else if(!(act&&v[1]>0))delete S.heatFrom[k]
- }
- const done=Object.keys(was).filter(k=>!cur[k]&&act&&T[k][1]>0&&T[k][0]>=T[k][1]-HEAT_NEAR);
- if(done.length){S.ready={t:Date.now(),what:done.length>1?'Bed and nozzle':done[0]==='bed'?'Bed':'Nozzle'};done.forEach(k=>delete S.heatFrom[k]);play('success');setTimeout(render,READY_MS+50)}
- S.heatSeen=cur;
+ const H=S.heat,was=H.st.slice(),now=Date.now();
+ if(heatFeed(H,S.mode,S.bed[0],S.bed[1],S.nozzle[0],S.nozzle[1],now))play('success');
+ [S.bed,S.nozzle].forEach((v,k)=>{
+  if(H.st[k]===HEAT.WARMING&&was[k]!==HEAT.WARMING)H.from[k]=v[0];
+  if((H.st[k]===HEAT.READY||H.st[k]===HEAT.COOLED)&&was[k]!==H.st[k])setTimeout(render,HEAT.READY_MS+50);
+ });
 }
-// A hot plate or nozzle with nothing heating or printing: a warning chip from 45 degrees up, kept until it is under 40, then "Bed cool" for 8 s.
-const HOT_ON=45,HOT_OFF=40,COOL_MS=8000;
-function hotTick(){
- const T={bed:S.bed,nozzle:S.nozzle},act=S.mode==='idle'||S.mode==='done'||S.mode==='failed',h=S.hot||{},was=Object.keys(h).length;
- const nh={};
- for(const k of ['bed','nozzle']){const v=T[k][0];if(act&&T[k][1]<=v+HEAT_NEAR&&(v>HOT_ON||(h[k]&&v>=HOT_OFF)))nh[k]=true}
- if(was&&!Object.keys(nh).length&&act){S.coolAt=Date.now();S.coolWhat=Object.keys(h).length>1?'Bed and nozzle':h.bed?'Bed':'Nozzle';setTimeout(render,COOL_MS+50)}
- if(!act)S.coolAt=0;
- S.hot=nh;
-}
-function hotLine(){
- const h=Object.keys(S.hot||{});
- if(h.length)return `<div class="hotc">${h.map(k=>`<span class="hchip">${ic('heat',34)}${k==='bed'?'Bed':'Nozzle'} hot, ${deg(S[k==='bed'?'bed':'nozzle'][0])}</span>`).join('')}</div>`;
- if(S.coolAt&&Date.now()-S.coolAt<COOL_MS)return `<div class="hotc"><span class="hchip cool">${ic('check',34)}${esc(S.coolWhat)} cool</span></div>`;
- return '';
-}
+const heatTgt=k=>(k?S.nozzle:S.bed);
 function heatLine(){
- if(S.ready&&Date.now()-S.ready.t<READY_MS)return `<div class="heatl ok"><span>${ic('check',34)}${esc(S.ready.what)} ready</span></div>`;
- return heatParts().map(x=>{const f=x.from===undefined?x.now:Math.min(x.from,x.now),pct=Math.max(2,Math.min(100,Math.round((x.now-f)/Math.max(1,x.tgt-f)*100)));
-  return `<div class="heatl"><span>Heating the ${x.n} ${deg(x.now)} of ${deg(x.tgt)}</span><div class="pbar"><i style="width:${pct}%"></i></div></div>`}).join('');
+ const H=S.heat,o=[];
+ [0,1].forEach(k=>{const n=k?'nozzle':'bed',v=heatTgt(k);
+  if(H.st[k]===HEAT.WARMING){const f=H.from[k]===undefined?v[0]:Math.min(H.from[k],v[0]),pct=Math.max(2,Math.min(100,Math.round((v[0]-f)/Math.max(1,v[1]-f)*100)));
+   o.push(`<div class="heatl"><span>Heating the ${n} ${deg(v[0])} of ${deg(v[1])}</span><div class="pbar"><i style="width:${pct}%"></i></div></div>`)}
+  else if(H.st[k]===HEAT.READY)o.push(`<div class="heatl ok"><span>${ic('check',34)}${k?'Nozzle':'Bed'} ready, ${deg(H.shown[k])}</span></div>`)});
+ return o.join('');
+}
+// A hot plate or nozzle with nothing heating or printing: a warning chip from 45 degrees up, kept until it is under 40, then "cool" for 5 s.
+function hotTick(){}
+function hotLine(){
+ const H=S.heat,c=[];
+ [0,1].forEach(k=>{const n=k?'Nozzle':'Bed';
+  if(H.st[k]===HEAT.HOT)c.push(`<span class="hchip">${ic('heat',34)}${n} hot, ${deg(heatTgt(k)[0])}</span>`);
+  else if(H.st[k]===HEAT.COOLED)c.push(`<span class="hchip cool">${ic('check',34)}${n} cool</span>`)});
+ return c.length?`<div class="hotc">${c.join('')}</div>`:'';
 }
 function coolText(){
  if(S.mode!=='done'&&S.mode!=='idle'&&S.mode!=='failed')return '';
@@ -192,7 +180,7 @@ function sync(d){
  if(S.saver&&(((m==='runout'||m==='failed'||m==='lowfil')&&S.mode!==m)||(d.door&&!wasDoor)))wakeScreen();
  if(!S.lib&&!S.libTried&&S.authed&&['printing','paused','lowfil','runout'].includes(m)){S.libTried=true;loadLib()} // plate grams for the filament chip
  gWatch(m);S.mode=m;S.light=d.light;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
- heatTick();hotTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
+ heatTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  if(S.authed&&(m==='printing'||m==='paused')&&S.objsJob!==S.job){S.objsJob=S.job;S.objs=null;loadObjs()} // ask once per print whether it has objects to skip
  const bedOk=S.bed[1]>0&&S.bed[0]>=S.bed[1]-3,nzOk=S.nozzle[1]>0&&S.nozzle[0]>=S.nozzle[1]-3;
