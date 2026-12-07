@@ -67,5 +67,7 @@
   "web-screen-units-light.png": "Sounds and units: each unit can follow the server or be set by hand.",
   "web-sheet-ai-light.png": "Tap the AI Watch icon to see the last look and how sure the AI was.",
   "web-sheet-more-light.png": "The More sheet holds the less common buttons.",
-  "web-sheet-temperature-light.png": "The temperature sheet on the web."
+  "web-sheet-temperature-light.png": "The temperature sheet on the web.",
+  "tab5-about.png": "Menu, About on the Tab5: one plain line about sponsoring Paddy, the address and a QR code.",
+  "web-screen-about-light.png": "Menu, About in the web app: the same line, the address and a QR code."
 }

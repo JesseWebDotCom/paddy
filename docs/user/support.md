@@ -6,6 +6,10 @@ order: 495
 
 Paddy is free and open source. If you find it useful, you can sponsor its development on GitHub: [github.com/sponsors/JesseWebDotCom](https://github.com/sponsors/JesseWebDotCom). Nothing in Paddy depends on it.
 
+![Web app: the About page with one plain line about sponsoring Paddy on GitHub, the address, and a QR code](../img/web-screen-about-light.png)
+
+*Menu, About in the web app. The Tab5 has the same page, and the QR code opens the Sponsors page on your phone.*
+
 ## What sponsorship pays for
 
 - **Time.** Building new parts, testing them on a real printer and keeping the whole thing working after printer firmware changes.
