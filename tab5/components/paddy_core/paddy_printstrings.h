@@ -135,6 +135,11 @@
 #define PS_SAVER_READY_BY_PCT "Ready by {at} · {pct}%"
 #define PS_SAVER_READY_BY_BED "Ready by {at} · Bed {temp}"
 #define PS_SAVER_WAKE "Tap to wake"
+#define PS_ABOUT_TITLE "About Paddy"
+#define PS_ABOUT_LINE "Paddy is free and open source. If you find it useful, you can sponsor its development on GitHub."
+#define PS_ABOUT_URL "https://github.com/sponsors/JesseWebDotCom"
+#define PS_ABOUT_SCAN "Scan to open the Sponsors page on your phone. Nothing is sent from here."
+#define PS_ABOUT_CLOSE "Close"
 
 /* the problem words, by the model's problem key */
 typedef struct { const char *key, *name, *sees, *words, *errTitle, *errPart; } ps_problem_t;

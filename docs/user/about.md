@@ -16,6 +16,10 @@ Nothing here is started, and we promise no dates. From the [backlog](../dev/back
 
 AI helped build Paddy. All code is tested before a release.
 
+## Support Paddy
+
+Paddy is free and open source. If you find it useful, you can sponsor its development on GitHub. [Support Paddy](support.md) says what it pays for and other ways to help.
+
 ## Still need help?
 
 Ask in an [issue](https://github.com/JesseWebDotCom/paddy/issues). Security problems go private: see [Security](security.md).

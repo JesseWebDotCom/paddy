@@ -67,5 +67,7 @@
   "web-screen-units-light.png": "Web app: the Sounds and units page with Sounds, Volume, Quiet hours, Temperature in Auto, C and F, and Clock in Auto, 12 h and 24 h",
   "web-sheet-ai-light.png": "Web app: the Possible problem sheet with the AI's reason, how sure it was, when it looked, how often, the model, an Open Health button and Close",
   "web-sheet-more-light.png": "Web app: the More sheet open over the print page with Skip part, Details, Controls and Filaments",
-  "web-sheet-temperature-light.png": "Web app: the Nozzle temperature sheet with Off, PLA, PETG, ABS, ASA and TPU presets in F, a stepper at 428 F, and Cancel and Set"
+  "web-sheet-temperature-light.png": "Web app: the Nozzle temperature sheet with Off, PLA, PETG, ABS, ASA and TPU presets in F, a stepper at 428 F, and Cancel and Set",
+  "tab5-about.png": "Tab5: the About page with one plain line about sponsoring Paddy on GitHub, the address, and a QR code",
+  "web-screen-about-light.png": "Web app: the About page with one plain line about sponsoring Paddy on GitHub, the address, and a QR code"
 }

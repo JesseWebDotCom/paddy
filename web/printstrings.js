@@ -377,6 +377,13 @@ const PS={
    }
   }
  },
+ "aboutPage": {
+  "title": "About Paddy",
+  "line": "Paddy is free and open source. If you find it useful, you can sponsor its development on GitHub.",
+  "url": "https://github.com/sponsors/JesseWebDotCom",
+  "scan": "Scan to open the Sponsors page on your phone. Nothing is sent from here.",
+  "close": "Close"
+ },
  "presets": {
   "job": "Job",
   "bed": [

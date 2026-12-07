@@ -114,7 +114,7 @@ def presets():
 def make_web(d):
     pre, _ = presets()
     return ("// Generated from help/printscreen.json and help/presets.json by tools/genprintstrings.py. Do not edit.\n"
-            "const PS=" + json.dumps({"fit": d["fit"], "limits": d.get("limits", {}), "problems": d["problems"], "langs": d["langs"], "presets": pre}, ensure_ascii=False, indent=1) + ";\n")
+            "const PS=" + json.dumps({"fit": d["fit"], "limits": d.get("limits", {}), "problems": d["problems"], "langs": d["langs"], "aboutPage": d["aboutPage"], "presets": pre}, ensure_ascii=False, indent=1) + ";\n")
 
 
 def snake(k):
@@ -136,6 +136,8 @@ def make_c(d):
         o.append("#define PS_AI_%s %s" % (snake(k), c_str(v)))
     for k, v in en.get("saver", {}).items():
         o.append("#define PS_SAVER_%s %s" % (snake(k), c_str(v)))
+    for k, v in d["aboutPage"].items():
+        o.append("#define PS_ABOUT_%s %s" % (snake(k), c_str(v)))
     o += ["", "/* the problem words, by the model's problem key */",
           "typedef struct { const char *key, *name, *sees, *words, *errTitle, *errPart; } ps_problem_t;",
           "static const ps_problem_t PS_PROBLEMS[] = {"]

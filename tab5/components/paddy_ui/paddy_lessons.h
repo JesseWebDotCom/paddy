@@ -1599,6 +1599,7 @@ static const help_ctx_t HELP_CTX[] = {
     {"tips", 59, 0},
     {"auto", 43, 0},
     {"health", 37, 0},
+    {"about", 39, 0},
     {"sheet:tip", 59, 1},
 };
 #define HELP_CTX_N ((int)(sizeof HELP_CTX / sizeof HELP_CTX[0]))

@@ -11,7 +11,7 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "tab5", "tests", "qr_fixtures.h")
-TEXTS = ["https://makerworld.com/", "https://www.printables.com/", "http://192.168.1.20:8080/send",
+TEXTS = ["https://github.com/sponsors/JesseWebDotCom", "https://makerworld.com/", "https://www.printables.com/", "http://192.168.1.20:8080/send",
          "https://duckduckgo.com/?q=bambu+lab+sliced+3mf", "A", "x" * 120, "https://example.com/" + "a" * 190]
 JS = """
 const q=require(process.argv[1]);const texts=JSON.parse(process.argv[2]);

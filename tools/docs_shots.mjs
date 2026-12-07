@@ -84,6 +84,7 @@ const jobs = [
   J('web-screen-history-light.png', 'idle', { ...T, screen: 'history' }),
   J('web-screen-library-light.png', 'idle', { ...T, screen: 'library' }),
   J('web-screen-menu-light.png', 'idle', { ...T, screen: 'settings' }),
+  J('web-screen-about-light.png', 'idle', { ...D, screen: 'about' }),
   J('web-screen-filaments-light.png', 'idle', { ...T, screen: 'filaments' }),
   J('web-screen-timelapse-light.png', 'idle', { ...T, screen: 'timelapse' }),
   J('web-screen-tips-light.png', 'idle', { ...T, screen: 'tips' }),

@@ -84,6 +84,8 @@ Work so far, from 4 December 2026 to 7 December 2026. See [Updates](updates.md) 
 - The Tab5 can't play timelapse videos or schedule a print yet, and it talks plain http only.
 - No Windows download. The code compiles for Windows, and we haven't run it there.
 
+Paddy is free and open source. If you find it useful, you can sponsor its development on GitHub: [Support Paddy](support.md).
+
 ## Still need help?
 
 If something here doesn't match what you see, open an [issue](https://github.com/JesseWebDotCom/paddy/issues) and say what you ran.

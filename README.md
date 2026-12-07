@@ -67,6 +67,7 @@ The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's t
 - [User docs](https://jessewebdotcom.github.io/paddy/): install, connect, use and fix. Why we made it, what's next and how it was built are on the [About page](https://jessewebdotcom.github.io/paddy/docs/about.html).
 - [Develop](https://jessewebdotcom.github.io/paddy/dev/develop.html), [CONTRIBUTING.md](CONTRIBUTING.md) and the [Tab5 app](tab5/README.md).
 - [Issues](https://github.com/JesseWebDotCom/paddy/issues). Security problems go private: see [SECURITY.md](SECURITY.md).
+- [Support Paddy](https://jessewebdotcom.github.io/paddy/docs/support.html): other ways to help, and what sponsorship pays for.
 
 <details>
 <summary>Legal notice</summary>
@@ -74,5 +75,7 @@ The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's t
 Paddy is free and open source software under the MIT License: you may use, copy, change and share it under the terms in [LICENSE](LICENSE). It is built for your own printer on your own network. It is not affiliated with, endorsed by, or sponsored by Bambu Lab or any platform it can connect to. All product names and trademarks belong to their respective owners. You are responsible for complying with the terms and laws that apply to you and the services you access.
 
 </details>
+
+Paddy is free and open source. If you find it useful, you can [sponsor its development on GitHub](https://github.com/sponsors/JesseWebDotCom).
 
 MIT License. See [LICENSE](LICENSE).

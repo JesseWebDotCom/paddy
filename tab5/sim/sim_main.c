@@ -2232,6 +2232,14 @@ int main(int argc, char **argv) {
                     }
                     feed(PRINTING); spin(40); feed(PRINTING); spin(40);
                     EXPECT(!HAS("Cleaning the nozzle") && !HAS("Leveling the bed"));
+                    {   /* About (Menu only): the sponsor line, the URL, a QR code and Close; no pop-up, no timer */
+                        { char *ii = strdup(cool(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""))); feed(ii); spin(40); free(ii); } /* idle: no print hint over the page */
+                        paddy_ui_goto("about"); spin(30);
+                        EXPECT(HAS("About Paddy") && HAS("Paddy is free and open source. If you find it useful, you can sponsor its development on GitHub.") && HAS("https://github.com/sponsors/JesseWebDotCom") && HAS("Close") && !HAS("Closes in"));
+                        layout_rule("about", 40, 80);
+                        shot("about");
+                        paddy_ui_goto("home"); feed(PRINTING); spin(40); feed(PRINTING); spin(40);
+                    }
                     {   /* the header page dots are 48 px targets, 48 px apart and centered: the second one opens the printer page, the first brings the main page back */
                         paddy_ui_set_home_page(0); spin(20);
                         tap_down(616, 43); tap_up(); spin(30);

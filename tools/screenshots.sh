@@ -75,6 +75,7 @@ png "$WORK/sim-main/filaments-ams.bmp"        tab5-filaments
 png "$WORK/sim-docs/docs-find-qr.bmp"         tab5-find-qr
 png "$WORK/sim-main/ref-light-menu.bmp"       tab5-settings
 png "$WORK/sim-main/ref-light-wake-near.bmp"  tab5-wake-near
+png "$WORK/sim-main/about.bmp"               tab5-about
 png "$WORK/sim-main/tip-chip-about.bmp"       tab5-print-tips
 png "$WORK/sim-main/tip-details-sheet.bmp"    tab5-print-tips-sheet
 else

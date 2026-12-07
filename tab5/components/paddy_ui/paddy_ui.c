@@ -112,7 +112,7 @@ static const lv_font_t *F(int px) {
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
-       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_HEALTH, S_COUNT };
+       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_HEALTH, S_ABOUT, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
@@ -2420,7 +2420,7 @@ static void build_alert(void);
 static void build_settings(lv_obj_t *r) {
     top_sub(r, "Menu", false);
     /* three columns; S_COUNT as the screen means an action instead of a page (Clean screen) */
-    static const struct { const char *sym, *name; int s; } rows[23] = {
+    static const struct { const char *sym, *name; int s; } rows[24] = {
         {LV_SYMBOL_DIRECTORY, "Find models", S_FIND}, {LV_SYMBOL_LIST, "Library", S_LIBRARY},
         {LV_SYMBOL_LIST, "Queue", S_QUEUE},
         {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},
@@ -2434,9 +2434,9 @@ static void build_settings(lv_obj_t *r) {
         {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},   {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
         {LV_SYMBOL_OK, "Signed-in screens", S_DEVICES},
         {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1},
-        {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}, {"i", "Print tips", S_TIPS}, {LV_SYMBOL_CHARGE, "Health", S_HEALTH}};
+        {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}, {"i", "Print tips", S_TIPS}, {LV_SYMBOL_CHARGE, "Health", S_HEALTH}, {"i", "About", S_ABOUT}};
     int w = (1192 - 2 * 16) / 3;
-    for (int i = 0; i < 23; i++) {
+    for (int i = 0; i < 24; i++) {
         if (!rows[i].name) continue;
         if (rows[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue; /* no usable front camera: the setting is hidden */
         int x = PADX + (i % 3) * (w + 16), y = 120 + (i / 3) * 72; /* eight rows of 66 px, 6 px apart: they end at 690 */
@@ -2852,6 +2852,19 @@ static void build_maint(lv_obj_t *r) {
 
 /* Settings > Health: one card per check, the worst first, a colored dot (green fine, amber needs a look, red needs fixing, gray nothing to check),
  * a one-line title and the cause and fix under it. The server does the checking (internal/health). */
+/* About, in the Menu only: what Paddy is and one plain line about sponsoring it, with a QR code of the Sponsors page. A page you open, never a pop-up: nothing on the
+ * status screens, the alerts or AI Watch, no timer, no counter. The Tab5 does not fetch the link: the QR is drawn here and a phone opens it. */
+static void build_about(lv_obj_t *r) {
+    top_sub(r, PS_ABOUT_TITLE, false);
+    lv_obj_t *c = card(r, PADX, 128, 1192, 380);
+    lv_obj_t *t = labw(c, PS_ABOUT_LINE, 38, P.text, 36, 36, 700);
+    (void)t;
+    lab(c, PS_ABOUT_URL, 26, P.dim, 36, 232, 760, LV_TEXT_ALIGN_LEFT);
+    labw(c, PS_ABOUT_SCAN, 24, P.dim, 36, 282, 700);
+    paddy_guide_ui_qr(c, 1192 - 36 - 300, 40, 300, PS_ABOUT_URL);
+    btn(r, PADX, 536, 420, 96, PS_ABOUT_CLOSE, 34, K_PRI, A_BACK, 0, 0);
+}
+
 static void build_health(lv_obj_t *r) {
     top_sub(r, "Health", false);
     const paddy_health_t *h = &FT.health;
@@ -2967,6 +2980,7 @@ static void build_page(void) {
     case S_PRESTEST: build_prestest(r); break;
     case S_AUTO: build_auto(r); break;
     case S_HEALTH: build_health(r); break;
+    case S_ABOUT: build_about(r); break;
     case S_TIPS: feat_build_tips(r); break;
     case S_NETWORK: feat_build_network(r); break;
     case S_MOVE: build_move(r); break;
@@ -4739,7 +4753,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -5796,7 +5810,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {

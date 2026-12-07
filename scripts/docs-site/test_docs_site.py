@@ -97,6 +97,15 @@ class DocsSite(unittest.TestCase):
             m = re.search(r'url=([^"]+)"', stub.read_text(encoding="utf-8"))
             self.assertTrue(m and (self.out / m.group(1)).is_file(), "%s.html points at a page that is not there" % slug)
 
+    def test_support_page_is_linked_from_the_footer_and_about(self):
+        self.assertTrue((self.out / "docs" / "support.html").is_file(), "the Support Paddy page is missing")
+        for name in ("docs/index.html", "docs/about.html", "docs/server.html"):
+            t = (self.out / name).read_text(encoding="utf-8")
+            self.assertIn("support.html", t, "%s has no link to Support Paddy" % name)
+        t = (self.out / "docs" / "support.html").read_text(encoding="utf-8")
+        self.assertIn("https://github.com/sponsors/JesseWebDotCom", t)
+        self.assertIn("Paddy is free and open source. If you find it useful, you can sponsor its development on GitHub", html.unescape(re.sub(r"<[^>]+>", "", t)))
+
     def test_installer_page_keeps_its_button_and_files(self):
         t = (self.out / "docs" / "tab5-install.html").read_text(encoding="utf-8")
         self.assertIn("<esp-web-install-button", t)

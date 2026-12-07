@@ -457,7 +457,7 @@ def page(out_url, title, body, description="", extra_head="", body_class="", sid
 %(body)s
 </main>
 <footer class="foot"><div class="wrap"><p>%(disc)s</p>
-<p class="small">This site sets no cookies and loads nothing from other sites. Paddy is pre-1.0.</p></div></footer>
+<p class="small">This site sets no cookies and loads nothing from other sites. Paddy is pre-1.0. <a href="%(up)sdocs/support.html">Support Paddy</a></p></div></footer>
 <script src="%(up)sassets/theme-button.js"></script>
 <script src="%(up)sassets/search.js"></script>
 </body>
