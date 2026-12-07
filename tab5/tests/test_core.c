@@ -113,6 +113,17 @@ static void test_view(void) {
     s.bed_now = 40;
     paddy_view_derive(&s, false, &v);
     CHECK(v.mode == PADDY_MODE_HEATING && v.stage == 0);
+    {   /* the printer's own step names the warming row; without one the row says what it always said */
+        paddy_pcard_t pc;
+        paddy_state_t s2 = s;
+        paddy_printcard_u(&s2, &v, 1000, 0, &pc);
+        CHECK(!strcmp(pc.s1t, "Printing starts soon"));
+        strcpy(s2.stage_word, "Leveling the bed");
+        paddy_printcard_u(&s2, &v, 1000, 0, &pc);
+        CHECK(!strcmp(pc.s1t, "Leveling the bed"));
+        CHECK(paddy_state_parse("{\"stageWord\":\"Cleaning the nozzle\"}", strlen("{\"stageWord\":\"Cleaning the nozzle\"}"), &s2) && !strcmp(s2.stage_word, "Cleaning the nozzle"));
+    }
+    
     s.bed_now = 58;
     s.nozzle_now = 100;
     paddy_view_derive(&s, false, &v);

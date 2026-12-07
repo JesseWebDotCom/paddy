@@ -189,7 +189,7 @@ function sync(d){
  {const rk=(d.printId||'')+'|'+(d.job||'');
   if(m==='printing'||m==='heating'||m==='paused'){if(S.runFor!==rk){S.runFor=rk;S.runMin=0;const el=d.percent>2&&d.percent<100&&d.minutes>0?Math.round(d.minutes*d.percent/(100-d.percent)):0;S.runStart=Date.now()-el*60000}}
   else if(m==='done'&&S.runStart&&!S.runMin)S.runMin=Math.max(1,Math.round(((d.endedAt?d.endedAt*1000:Date.now())-S.runStart)/60000))}
- S.mode=m;S.light=d.light;S.lightIn=d.lightOffIn||0;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
+ S.mode=m;S.stageWord=d.stageWord||'';S.light=d.light;S.lightIn=d.lightOffIn||0;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
  heatTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.fanAux=d.fanAux;S.fanCh=d.fanExhaust;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  if(S.authed&&(m==='printing'||m==='paused')&&S.objsJob!==S.job){S.objsJob=S.job;S.objs=null;loadObjs()} // ask once per print whether it has objects to skip
@@ -391,7 +391,7 @@ function home(){
  if(S.mode==='lowfil'||S.mode==='runout')return alertScr();
  const nowS=Date.now()/1000,live=['printing','paused','heating'].includes(S.mode);
  const ai=live?psAi(S.watch,nowS):null,safe=psSafe(S.issues),pi=pinfo()||{},pg=Math.max(0,Math.min(HS_PAGES-1,S.hp||0));
- const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),ai,safe,
+ const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),stage:S.stageWord||'',ai,safe,
   type:tipStable(pi,nowS),tipsOn:tipsOn(),fanAux:S.fanAux,fanCh:S.fanCh,door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
   endedMin:S.endedAt&&nowS>=S.endedAt&&!live?Math.floor((nowS-S.endedAt)/60):-1,tookMin:S.runMin||-1,layers:S.total,coolMin:coolMins()};
  const p=hsPlan(x),h=hsHead(pg);

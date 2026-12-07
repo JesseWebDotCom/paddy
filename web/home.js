@@ -79,7 +79,7 @@ const HS_TONE={"printing":"blue","paused":"amber","warming":"amber","ready":"gra
 const HS_TH=Object.fromEntries(Object.entries(HS_TONE).map(([k,t])=>[k,{tone:t,card:k==='warning'||k==='error'}]));
 const HS_BTN={printing:'p',paused:'p',warming:'w',ready:'i',doneHot:'d',doneCool:'d',failed:'d',warning:'a',error:'e'};
 
-/* The plan of the main page. in x: {mode, units, pct, remMin, readyBy, bed:[now,target], nozzle:[now,target], warm:{name,now,tgt}|null,
+/* The plan of the main page. in x: {mode, units, pct, remMin, readyBy, bed:[now,target], nozzle:[now,target], warm:{name,now,tgt}|null, stage (the printer's step in words, '' when none),
    ai, safe (psAi, psSafe results), type (the REPORTED filament), tipsOn, door, notices, filamentErr, endedMin (minutes since the print ended, -1 unknown),
    tookMin (-1 unknown), layers, coolMin (-1 unknown), conn}
    out: {key, th, status, icon, big, bigSize, sub, pc:{kind:'pct'|'deg', n, lab}, bar, slots:[s1,s2], btn, top} */
@@ -142,7 +142,7 @@ function hsPlan(x){
   else if(paused&&x.filamentErr){const p=fromP('printerError');s1=slot('triangle',HS.AMB,p.t,p.s)}
   else if(x.door){const p=fromP('doorOpen');s1=slot('door',HS.AMB,p.t,p.s,false,fanChip())}
   else if(x.notices>0){const p=fromP(x.notices>1?'noticeN':'notice1',{n:x.notices});s1=slot('triangle',HS.AMB,p.t,p.s)}
-  else if(x.mode==='heating'||x.warm){const w=x.warm||{name:'Bed',now:x.bed[0],tgt:x.bed[1]};const p=fromP('warming',{name:w.name,temp:deg(w.now)+(w.tgt>0?' of '+deg(w.tgt):'')});s1=slot('clock',HS.BLU,p.t,p.s)}
+  else if(x.mode==='heating'||x.warm){const w=x.warm||{name:'Bed',now:x.bed[0],tgt:x.bed[1]};const p=fromP('warming',{name:w.name,temp:deg(w.now)+(w.tgt>0?' of '+deg(w.tgt):'')});s1=slot('clock',HS.BLU,x.stage||p.t,p.s)} /* the printer's own step in plain words (Leveling the bed) when it says one */
   else if(x.tipsOn&&hsDoorTip(x.type)){const k=hsDoorTip(x.type),p=fromP(k,{material:x.type});s1=slot('door',HS.AMB,p.t,p.s,false,fanChip())}
   o.slots[0]=s1;
   if(hot||x.mode==='printing'||x.mode==='paused'){const p=fromP('safety');o.slots[1]=slot('hand-stop',HS.RED,p.t,p.s,true,heat)}

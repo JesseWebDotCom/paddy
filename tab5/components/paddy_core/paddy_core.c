@@ -420,6 +420,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "percent")) return js_int(j, &s->percent);
     if (!strcmp(k, "layer")) return js_int(j, &s->layer);
     if (!strcmp(k, "lightOffIn")) return js_int(j, &s->light_off_in);
+    if (!strcmp(k, "stageWord")) return js_string(j, s->stage_word, sizeof s->stage_word);
     if (!strcmp(k, "layers")) return js_int(j, &s->layers);
     if (!strcmp(k, "minutes")) return js_int(j, &s->minutes);
     if (!strcmp(k, "fanPart")) return js_int(j, &s->fan_part);
@@ -2009,7 +2010,7 @@ void paddy_printcard_u(const paddy_state_t *s, const paddy_view_t *v, int64_t no
             if (pr.target > 0) snprintf(tt, sizeof tt, "%s of %s", a, b); else snprintf(tt, sizeof tt, "%s", a);
             const char *wk[] = {"name", "temp"};
             const char *wv[] = {pr.nozzle ? "Nozzle" : "Bed", tt};
-            snprintf(out->s1t, sizeof out->s1t, "%s", PS_PANEL_WARMING_T);
+            snprintf(out->s1t, sizeof out->s1t, "%s", s->stage_word[0] ? s->stage_word : PS_PANEL_WARMING_T);
             ps_fill_kv(out->s1s, sizeof out->s1s, PS_PANEL_WARMING_S, wk, wv, 2);
         } else {
         /* the door tip comes from the filament the printer reports in use, never from the file; unknown or other: no tip */
