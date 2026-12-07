@@ -291,7 +291,11 @@ const PS={
     "failedSub": "Stopped at {pct}%",
     "tookFor": "Print took {dur}",
     "layersDone": "{n} layers printed",
-    "printDone": "Print finished"
+    "printDone": "Print finished",
+    "chipAuxFan": "Aux fan",
+    "chipChamberFan": "Chamber fan",
+    "chipNozzle": "Nozzle",
+    "chipBed": "Bed"
    }
   }
  },

@@ -188,7 +188,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}).key!=='warming'||pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}).pc.lab!=='bed, target 75°')fail('the warming state is wrong');
   if(pl({mode:'idle',bed:[26,0],nozzle:[26,0]}).key!=='ready'||pl({mode:'idle',bed:[62,0],nozzle:[30,0]}).key!=='ready')fail('idle must be the ready state');
   if(pl({mode:'done',bed:[62,0],nozzle:[40,0]}).key!=='doneHot'||pl({mode:'done',bed:[31,0],nozzle:[30,0]}).key!=='doneCool')fail('done splits into hot and cool');
-  if(pl({ai:warn}).key!=='warning'||pl({ai:err}).key!=='error'||pl({ai:warn}).th.bg!=='#e8890c'||pl({ai:err}).th.bg!=='#d3322a')fail('warning is orange and error is red, full screen');
+  if(pl({ai:warn}).key!=='warning'||pl({ai:err}).key!=='error'||!pl({ai:warn}).th.card||!pl({ai:err}).th.card||pl({ai:warn}).th.tone!=='amber'||pl({ai:err}).th.tone!=='red')fail('warning is an orange top card and error a red one (amber and red tones, filled card)');
   // slot 1 and 2 (the mock): the door tip only from the reported filament; the safety line while anything is above 45
   if(s1(pl({}))!=='Keep door open a little'||pl({}).slots[0].s!=='PLA likes cool air'||pl({type:'PETG'}).slots[0].s!=='PETG likes cool air')fail('PLA and PETG must get the open-door tip with the material in the subtitle');
   if(s1(pl({type:'ABS'}))!=='Keep door closed'||pl({type:'ASA'}).slots[0].s!=='ASA likes warm air')fail('ABS and ASA must get the closed-door tip');
@@ -217,7 +217,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(s1(pl({safe:heat}))!=='Go look at the printer'||pl({safe:heat}).key!=='error')fail('a heat error must tell the person to look at the printer');
   if(/power|unplug|switch off|turn off/i.test(JSON.stringify(X.PS.langs.en.panel)))fail('never tell the person to cut power');
   // the percentage: top aligned, sized by digits
-  if(X.hsPctSize(5)!==128||X.hsPctSize(25)!==116||X.hsPctSize(100)!==100)fail('the percentage size by digits is 128, 116, 100');
+  if(X.hsPctSize(5)!==98||X.hsPctSize(25)!==88.5||X.hsPctSize(100)!==77)fail('the percentage size by digits is 98, 88.5, 77 (style table metricSize rows)');
   // no confidence percentage in alert copy
   for(const [kind,grp] of Object.entries({panel:X.PS.langs.en.panel,issue:X.PS.langs.en.issue}))for(const [k,v] of Object.entries(grp)){const txt=typeof v==='string'?v:v.t+' '+v.s;if(/\{pct\}|% sure|percent sure/i.test(txt))fail(`${kind}.${k} shows a confidence percentage: ${txt}`)}
   for(const [k,v] of Object.entries(X.PS.problems))for(const f of ['errorTitle','errorPart'])if(v[f]&&/\{pct\}|% sure/.test(v[f]))fail(`problem ${k} ${f} shows a confidence percentage`);

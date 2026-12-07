@@ -73,7 +73,7 @@ async function touchSuite(name, w, h, welcome) {
   // tap every dot, in a scrambled order
   for (const k of [2, 0, 3, 1, 0]) {
     const d = await dotTarget(k);
-    check(d && d.w >= 47.5 && d.h >= 47.5, `${tag}: dot ${k + 1} is ${d && Math.round(d.w)}x${d && Math.round(d.h)} screen px, needs 48 x 48`);
+    check(d && d.h >= 47.5 && d.w >= (h > w ? 47.5 : 20), `${tag}: dot ${k + 1} is ${d && Math.round(d.w)}x${d && Math.round(d.h)} screen px, needs 48 tall (48 wide on a tall screen, at least 20 wide beside a wide one)`);
     if (!d) continue;
     await tap(d.x, d.y);
     check(await page() === k, `${tag}: tapping dot ${k + 1} shows page ${await page() + 1}`);
@@ -87,18 +87,18 @@ async function touchSuite(name, w, h, welcome) {
   // ghost click: swipe that starts ON a button must not press it; a tap afterwards must
   await js(`S.hp=0;render()`); await sleep(300);
   const b = await rectOf('.hs .hbt:not(.off):last-of-type') || await rectOf('.hs .hbt:not(.off)');
-  const stateKey = `S.screen+'|'+S.sheet+'|'+S.hp`;
+  const stateKey = `S.screen+'|'+S.sheet+'|'+!!S.more`;
   const before = await js(stateKey);
   await swipe(b.x + 5, b.y, Math.max(8, b.x - w * 0.5), b.y);
-  const afterSwipe = await js(`S.screen+'|'+S.sheet`);
-  check(afterSwipe === before.split('|').slice(0, 2).join('|'), `${tag}: a swipe that starts on a button pressed it (${afterSwipe})`);
+  const afterSwipe = await js(stateKey);
+  check(afterSwipe === before, `${tag}: a swipe that starts on a button pressed it (${afterSwipe})`);
   check(await page() === 1, `${tag}: a swipe that starts on a button should still page`);
   await js(`S.hp=0;render()`); await sleep(300);
   const b2 = await rectOf('.hs .hbt:not(.off):last-of-type') || await rectOf('.hs .hbt:not(.off)');
   await tap(b2.x, b2.y);
-  const afterTap = await js(`S.screen+'|'+S.sheet`);
-  check(afterTap !== before.split('|').slice(0, 2).join('|'), `${tag}: a tap on the button after the swipe did nothing (${afterTap})`);
-  await js(`S.sheet=null;S.screen='home';S.stack=[];S.hp=0;render()`); await sleep(300);
+  const afterTap = await js(stateKey);
+  check(afterTap !== before, `${tag}: a tap on the button after the swipe did nothing (${afterTap})`);
+  await js(`S.sheet=null;S.more=false;S.screen='home';S.stack=[];S.hp=0;render()`); await sleep(300);
 }
 
 async function desktopSuite(welcome) {

@@ -91,10 +91,13 @@ const store=(k,d)=>{try{return localStorage.getItem('paddy.'+k)??d}catch(e){retu
 const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[],EXT=null;
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
-let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','light'),tint:store('tint','0')==='1',anim:store('anim','1')==='1',light:false,
+let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','0')==='1',anim:store('anim','1')==='1',light:false,
  nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,heat:Object.assign(heatNew(),{from:[undefined,undefined]}),sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,lib:null,libTab:'library',pf:null,fs:null,queue:null,cfg:{pricePerKg:0,kwhPrice:0,watts:100,currency:'$',timelapse:false},tls:null,objs:null,objSel:[],sch:null,qdismiss:false,role:'control',clean:0,cool:[],cooled:false,audit:null,snaps:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),vol:store('vol','2'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,hasState:false,sstage:'full',off:false,hop:0,hopAt:0,sx:0,sy:0,offMin:offClamp(+store('off','30')),dimLv:dimClamp(+store('dim','2')),fw:'',fwNew:'',door:false,ack:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
-const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
+// Auto: with the room-brightness setting on, dark during the dark hours and light otherwise; with it off, this device's own light or dark setting
+const roomNight=()=>{const c=S.cfg;if(!c||!c.autoBright)return null;const h=new Date().getHours(),f=c.darkFrom??19,t=c.darkTo??7;return f>t?(h>=f||h<t):(h>=f&&h<t)};
+const eff=()=>{if(S.theme!=='auto')return S.theme;const n=roomNight();return n!==null?(n?'dark':'light'):(dark.matches?'light':'dark')};
+setInterval(()=>{if(S.theme==='auto'&&roomNight()!==null)render()},60000);
 const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode);
 const ended=()=>S.mode==='done'||S.mode==='failed';
 const R=n=>Math.round(n);
@@ -185,7 +188,7 @@ function sync(d){
   if(m==='printing'||m==='heating'||m==='paused'){if(S.runFor!==rk){S.runFor=rk;S.runMin=0;const el=d.percent>2&&d.percent<100&&d.minutes>0?Math.round(d.minutes*d.percent/(100-d.percent)):0;S.runStart=Date.now()-el*60000}}
   else if(m==='done'&&S.runStart&&!S.runMin)S.runMin=Math.max(1,Math.round(((d.endedAt?d.endedAt*1000:Date.now())-S.runStart)/60000))}
  S.mode=m;S.light=d.light;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
- heatTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
+ heatTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.fanAux=d.fanAux;S.fanCh=d.fanExhaust;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  if(S.authed&&(m==='printing'||m==='paused')&&S.objsJob!==S.job){S.objsJob=S.job;S.objs=null;loadObjs()} // ask once per print whether it has objects to skip
  const bedOk=S.bed[1]>0&&S.bed[0]>=S.bed[1]-3,nzOk=S.nozzle[1]>0&&S.nozzle[0]>=S.nozzle[1]-3;
@@ -378,7 +381,7 @@ function home(){
  const nowS=Date.now()/1000,live=['printing','paused','heating'].includes(S.mode);
  const ai=live?psAi(S.watch,nowS):null,safe=psSafe(S.issues),pi=pinfo()||{},pg=Math.max(0,Math.min(HS_PAGES-1,S.hp||0));
  const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),ai,safe,
-  type:tipActiveType(),tipsOn:tipsOn(),door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
+  type:tipActiveType(),tipsOn:tipsOn(),fanAux:S.fanAux,fanCh:S.fanCh,door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
   endedMin:S.endedAt&&nowS>=S.endedAt&&!live?Math.floor((nowS-S.endedAt)/60):-1,tookMin:S.runMin||-1,layers:S.total,coolMin:coolMins()};
  const p=hsPlan(x),h=hsHead(pg);
  let body;
@@ -397,7 +400,7 @@ function home(){
   if(S.runStart&&S.mode!=='idle')rows.push(['Started',tstr(new Date(S.runStart))]);
   body=hsPrint({pic:plateImg()||'<span class="nopic">No picture</span>',title:S.mode==='idle'?'Nothing is printing':(pi.title||jn()),part:S.mode==='idle'?'':part,rows});
  }else body=hsCamera({cam:camBox('full')});
- return hsFrame(p,h,body,{btn:p.btn,paused:S.mode==='paused',skip:['printing','paused'].includes(S.mode)&&skipOffered()});
+ return hsFrame(p,h,body,{btn:p.btn,paused:S.mode==='paused',skip:['printing','paused'].includes(S.mode)&&skipOffered(),more:!!S.more});
 }
 // Preparing: the heater the printer is waiting for, how far along it is, shown in the ring instead of a misleading percent
 // The temperature indicators (top right of the print screen): Heating, Hot, Cooling, Cool; same rules as paddy_temp_label in the Tab5's core.
@@ -470,7 +473,7 @@ function saverScr(){
  const o=psSaver({mode:S.mode,conn:S.conn,pct:S.pct,remMin:rm,readyBy:rm?eta().replace('Done at ',''):'',now:Date.now()/1000,endedAt:S.endedAt,bed:S.bed,nozzle:S.nozzle,stage:S.stage,ai:live?psAi(S.watch,Date.now()/1000):null,units:S.units});
  const cw=PT?HS.PW:HS.W,ch=PT?HS.PH:HS.H,pos=hsSaverPos(Math.floor(Date.now()/60000),cw,ch,HS_SV.W,HS_SV.H);
  const hot=Math.max(S.bed[0],S.nozzle[0])>HS.HOT_C;
- return `<div class="hs sv ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="hbg ${o.level==='er'?'errc':o.level==='wa'?'warnc':''}"></div><div class="hcv">${hsSaverHtml(o,{clock:hm,safety:(live||hot)&&S.conn==='ok',pos})}</div></div>`}
+ return `<div class="hs sv ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="hcv">${hsSaverHtml(o,{clock:hm,safety:(live||hot)&&S.conn==='ok',pos})}</div></div>`}
 // ---------- the saver stages: full, dim (a clock that roams), off ----------
 const aiBad=()=>{const a=psAi(S.watch,Date.now()/1000);return !!(a&&(a.k==='possible'||a.k==='failing'))};
 const anyAlert=()=>S.alerts.length>0||aiBad()||['runout','lowfil','failed'].includes(S.mode)||S.sheet==='qprompt';
@@ -620,7 +623,7 @@ function ambientCards(){const c=S.cfg;if(!c||c.autoBright===undefined)return '';
  return card('Tab5 auto brightness',tog('autobright',c.autoBright),`When the Tab5's Theme is Auto, its backlight follows the room too, and its theme turns dark in a dark room. ${PRES_OPTIN} With Wake when someone is near off, it takes one short look about every 45 seconds, only while Theme is Auto. This applies to the Tab5. It changes nothing on this screen.`)
   +`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Tab5 dark hours</span></div><div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From',f)}${step('to','To',t)}</div><div class="lbl" style="margin-top:8px">The Tab5 is dark in this window when its Theme is Auto and its front camera cannot be used.</div></div>`}
 function display(){const half=(label,ctl)=>`<div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span>${ctl}</div></div>`;
- return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Follows this device's own light or dark setting. Using ${eff()} now. The Tab5 follows the room's brightness instead.`:'')}${card('Start the clock screen after',seg('idle',idleClamp(S.idleMin),[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min'],[0,'Never']]),'While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing.')}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}${presenceCards()}${ambientCards()}${mwCards()}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
+ return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Follows the room: dark in the Tab5 dark hours while its auto brightness is on, otherwise this device's own light or dark setting. Using ${eff()} now.`:'')}${card('Start the clock screen after',seg('idle',idleClamp(S.idleMin),[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min'],[0,'Never']]),'While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing.')}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}${presenceCards()}${ambientCards()}${mwCards()}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
 function sounds(){const q=S.quiet,pad=h=>String(h).padStart(2,'0')+':00';
  const step=(k,l)=>`<span style="font-size:30px">${l}</span><div class="seg"><button class="btn sm" data-act="qh" data-k="${k}" data-v="-1">${ic('minus',34)}</button><b class="hrs">${pad(q[k])}</b><button class="btn sm" data-act="qh" data-k="${k}" data-v="1">${ic('plus',34)}</button></div>`;
  const quiet=`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Quiet hours</span>${tog('quiet',q.on)}</div>${q.on?`<div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From')}${step('to','To')}</div><div class="lbl" style="margin-top:8px">Only error tones play in this window.</div>`:''}</div>`;
@@ -800,6 +803,7 @@ let lastPT=null;
 function go(s){for(const k in PGS)PGS[k]=0;if(s==='clean'){S.clean=Date.now()+30000;render();return}S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='find'){S.sinfo||loadInfo();loadSites()}if(s==='sites')loadSites();if(s==='watch'){WD.msg=WD.err='';wLoad()}if(s==='health'){hLoad()}if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}if(s==='activity'){S.audit=null;loadAudit()}if(s==='library'){S.lib=null;S.pf=null;loadLib();loadCfg()}if(s==='display')loadCfg();if(s==='queue'){S.queue=null;loadQueue()}if(s==='timelapse'){S.tls=null;loadTL()}if(s==='costs'||s==='tlset')loadCfg();if(s==='objects'){S.objs=null;loadObjs()}if(s==='photos'){S.snaps=null;loadSnaps()}if(s==='alertppl')loadPeople().then(render)}
 const CTRL=new Set(['wsave','wtest','wtog','wauto','wprov','wmin','wthr','wrot','mwpics','fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','presence','preslv','tlfetch','tldelp','tlkeep','tlcap','tlsync','tlvdel','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok','tiphide','tipsw','tipsreset','heat','hstep','hpre','hset']);
 function act(a,v,k){
+ if(a!=='more')S.more=false;
  if(S.role==='view'&&CTRL.has(a)){toast('This screen is view only. Sign in with the full PIN to control the printer.',true);return}
  switch(a){
   case 'go':go(v);break;
@@ -810,6 +814,7 @@ function act(a,v,k){
   case 'wsave':case 'wtest':case 'wtog':case 'wauto':case 'wprov':case 'wmin':case 'wthr':case 'wtok':case 'wrot':wAct(a,v);return;
   case 'ggo':case 'gfix':case 'gfixc':case 'tipx':case 'tipgo':gAct(a,v);break;
   case 'help':case 'lesson':case 'hnext':case 'hprev':case 'hagain':case 'hclose':case 'wgo':case 'wskip':helpAct(a,v);break;
+  case 'more':S.more=!S.more;break;
   case 'page':S.hp=Math.max(0,Math.min(HS_PAGES-1,+v||0));break;
   case 'pagedir':S.hp=Math.max(0,Math.min(HS_PAGES-1,(S.hp||0)+(+v||0)));break;
   case 'light':cmd({action:'light',on:!S.light});return;
@@ -937,7 +942,7 @@ document.addEventListener('pointerdown',()=>{S.lastTouch=Date.now();if(S.saver){
 setInterval(screenTick,1000);
 document.addEventListener('pointerdown',()=>audio(),{once:true});
 // The preview pager: web/gesture.js decides tap or swipe (a swipe never presses a button) and calls back here with the way to turn.
-paddyGesture.Pager.attach(document,dir=>{S.hp=Math.max(0,Math.min(HS_PAGES-1,(S.hp||0)+dir));S.swiped=Date.now();render()},{filter:e=>!!(e.target.closest&&e.target.closest('.hs:not(.sv),.welc')),
+paddyGesture.Pager.attach(document,dir=>{S.more=false;S.hp=Math.max(0,Math.min(HS_PAGES-1,(S.hp||0)+dir));S.swiped=Date.now();render()},{filter:e=>!!(e.target.closest&&e.target.closest('.hs:not(.sv),.welc')),
  keyOk:()=>S.authed===true&&S.screen==='home'&&!S.sheet&&!S.saver&&!S.helpOpen&&!!document.querySelector('.hs:not(.sv)')});
 // A picture that fails to load. Inline onerror attributes cannot run under the page's Content-Security-Policy, and error events do not
 // bubble, so one listener on the way down (capture) handles every plate picture and library thumbnail.
