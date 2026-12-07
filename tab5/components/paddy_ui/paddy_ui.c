@@ -7,6 +7,7 @@
 #include "paddy_guide_ui.h"
 #include "paddy_mascot.h"
 #include "paddy_motion.h"
+#include "paddy_gesture.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,7 +21,7 @@ _Static_assert(OFFLINE_HEAD_PX >= 64, "offline headline must be at least 64 px")
 _Static_assert(OFFLINE_SUB_PX >= 40, "offline second line must be at least 40 px");
 #define PAIR_CODE_PX 144 /* the pairing code, at least 96 */
 _Static_assert(PAIR_CODE_PX >= 96, "pairing code must be at least 96 px");
-#define HOLD_MS 900 /* hold to stop, as web/app.js */
+#define HOLD_MS PADDY_G_HOLD_MS /* hold to stop (1.2 s, paddy_gesture.h) */
 #define PADX 44
 
 /* ---------- palette (web/app.css tokens) ---------- */
@@ -161,6 +162,7 @@ static struct {
     lv_obj_t *ta_ssid, *ta_pass, *ta_srv, *save_btn, *show_btn;
     lv_obj_t *hold_bar;
     uint32_t hold_t0;
+    paddy_gest_t gest; paddy_hold_t hold; bool gest_att, no_click; int pic_x, pic_y, pic_w, pic_h; /* touch rules: paddy_gesture.c */
     lv_timer_t *hold_timer, *clock_timer;
     lv_obj_t *sub_l, *off_sub;
     /* later batches */
@@ -1353,31 +1355,76 @@ static void clamp_words(char *out, size_t n, const char *text, int px, int width
     }
 }
 
+/* ---------- touch rules: one module (paddy_gesture.c) decides tap, swipe, scroll and hold ---------- */
+static int home_pages(void);
+static int home_pages(void);
+static void render_async_cb(void *u) { (void)u; G.rev++; render(true); }
+/* Every control asks this before it acts: a swipe, a scroll, a slow press or a second click inside 250 ms never fires one. */
+static bool tap_ok(int id) {
+    paddy_gest_t *g = &G.gest;
+    if (G.gest_att) {
+        uint32_t t = lv_tick_get();
+        if (G.no_click) return false;
+        if (g->st == 1 && (g->maxd >= PADDY_G_TAP_MOVE || t - g->t0 >= PADDY_G_TAP_MS)) { g->spoiled++; return false; }
+        if (!paddy_gest_click_ok(g, t, id)) return false;
+    }
+    return true;
+}
+static void gest_sample(lv_indev_t *in, bool down) {
+    lv_point_t p;
+    lv_indev_get_point(in, &p);
+    int ev = paddy_gest_feed(&G.gest, lv_tick_get(), p.x, p.y, down);
+    if (ev & PADDY_GE_PRESS) G.no_click = false;
+    if (ev & (PADDY_GE_UNPRESS | PADDY_GE_IGNORED | PADDY_GE_SCROLL)) {
+        G.no_click = true;
+        if (ev & PADDY_GE_UNPRESS) lv_indev_reset(in, NULL); /* the button under the finger lets go: no click will come */
+    }
+    if (ev & (PADDY_GE_PAGE_LEFT | PADDY_GE_PAGE_RIGHT)) {
+        int x0 = G.gest.x0, y0 = G.gest.y0;
+        if (G.pic_w && x0 >= G.pic_x && x0 < G.pic_x + G.pic_w && y0 >= G.pic_y && y0 < G.pic_y + G.pic_h) {
+            int n = home_pages();
+            G.home_page = (G.home_page % n + ((ev & PADDY_GE_PAGE_LEFT) ? 1 : n - 1)) % n; /* left: the next page, right: the one before; it wraps */
+            lv_async_call(render_async_cb, NULL);
+        }
+    }
+}
+/* LVGL tells an indev about presses and releases but not about the samples in between, so a 20 ms timer reads those. */
+static void gest_cb(lv_event_t *e) {
+    lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_PRESSED) { gest_sample(lv_event_get_target(e), true); }
+    else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) gest_sample(lv_event_get_target(e), false);
+}
+static void gest_poll(lv_timer_t *t) {
+    lv_indev_t *in = lv_timer_get_user_data(t);
+    if (!in) return;
+    if (lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED) gest_sample(in, true);
+    else if (G.gest.st != 0) gest_sample(in, false); /* the release was lost (the pressed screen was rebuilt): let go now */
+}
+static void gest_attach(void) {
+    static lv_indev_t *attached; /* the callback and timer are added once per input device; a second paddy_ui_init (the simulator) only resets the rules */
+    if (G.gest_att) return;
+    lv_indev_t *in = lv_indev_get_next(NULL);
+    if (!in) return;
+    paddy_gest_init(&G.gest, PADDY_W);
+    paddy_hold_init(&G.hold);
+    if (attached != in) {
+        lv_indev_set_scroll_limit(in, PADDY_G_SWIPE_START);
+        lv_indev_add_event_cb(in, gest_cb, LV_EVENT_ALL, NULL);
+        lv_timer_create(gest_poll, 20, in);
+        attached = in;
+    }
+    G.gest_att = true;
+}
+/* The log line for the boot and debug report: what the touch rules decided since start. */
+void paddy_ui_touch_report(char *out, int n) { if (G.gest_att) paddy_gest_report(&G.gest, out, n); else snprintf(out, (size_t)n, "touch rules not attached"); }
+
 /* The picture area of the front page: the print (the slicer's picture in the filament color; with none, the file name big on the color),
  * the camera, or the details. Swipe sideways to change; the dots show where you are; a tap opens the bigger view. */
-static bool s_swiped;
 /* The picture area has three pages on the finished and failed screens (the print, the camera, the details) and two while a print is on (the
  * temperature indicators, then the camera): the plate picture lives in the item card then. */
 static int home_pages(void) { return G.v.mode == PADDY_MODE_PRINTING || G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_HEATING || G.v.mode == PADDY_MODE_RUNOUT || G.v.mode == PADDY_MODE_LOWFIL ? 2 : 3; }
 static void home_pic_cb(lv_event_t *e) {
-    static int x0, y0;
-    lv_event_code_t c = lv_event_get_code(e);
-    lv_indev_t *in = lv_indev_active();
-    if (!in) return;
-    lv_point_t p;
-    lv_indev_get_point(in, &p);
-    if (c == LV_EVENT_PRESSED) {
-        x0 = p.x; y0 = p.y; s_swiped = false;
-    } else if (c == LV_EVENT_RELEASED) {
-        int dx = p.x - x0, dy = p.y - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
-        if (ax >= 90 && ax >= 2 * ay) {
-            int np = (G.home_page % home_pages() + (dx < 0 ? 1 : home_pages() - 1)) % home_pages(); /* left: the next page, right: the one before; it wraps */
-            s_swiped = true;
-            G.home_page = np;
-            G.rev++;
-            render(true);
-        }
-    } else if (c == LV_EVENT_CLICKED && !s_swiped) { /* a tap turns the page too: print, camera, details, print... */
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && tap_ok(7777)) { /* a tap turns the page too: print, camera, details, print... */
         G.home_page = (G.home_page % home_pages() + 1) % home_pages();
         G.rev++;
         render(true);
@@ -1396,7 +1443,7 @@ static void home_picture(lv_obj_t *r, int x, int y, int w, int h) {
         if (two) { /* the printer box: the drawing on the left and a column of chips (Nozzle, Bed, Light) on the right; swipe for the camera */
             lv_obj_set_style_bg_color(c, hx(0x1d1f24), 0);
             lv_obj_set_style_radius(c, 24, 0);
-            const int cwid = w * 44 / 100 - 8, cx0 = w - cwid - 12, chh = 62;
+            const int cwid = w * 44 / 100 - 8, cx0 = w - cwid - 12, chh = PADDY_G_MIN_TARGET_H;
             const int top = 14, bot = h - 36, gap = (bot - top - 3 * chh) / 2;
             bool heating[2], isHot[2];
             lv_color_t chip_bg[2], chip_fg[2], draw_col[2];
@@ -1461,8 +1508,7 @@ static void home_picture(lv_obj_t *r, int x, int y, int w, int h) {
         }
     }
     lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(c, home_pic_cb, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(c, home_pic_cb, LV_EVENT_RELEASED, NULL);
+    G.pic_x = x; G.pic_y = y; G.pic_w = w; G.pic_h = h;
     lv_obj_add_event_cb(c, home_pic_cb, LV_EVENT_CLICKED, NULL);
     if (page == 1) { /* the camera page: a corner button opens it full screen */
         lv_obj_t *ex = btn(c, w - 12 - 96, 12, 96, 56, "Full", 26, K_ICON, A_GO, S_CAMERA, 0);
@@ -2866,6 +2912,7 @@ static const struct { const char *t, *b, *ok; bool dng; } CONF[6] = {
 static void hold_tick(lv_timer_t *t) {
     (void)t;
     uint32_t el = lv_tick_elaps(G.hold_t0);
+    if (G.hold.dead) { lv_timer_pause(t); return; }
     if (G.hold_bar) lv_obj_set_width(G.hold_bar, (G.hold_w ? G.hold_w : 420) * (int)(el > HOLD_MS ? HOLD_MS : el) / HOLD_MS);
     if (el >= HOLD_MS) {
         lv_timer_pause(G.hold_timer);
@@ -2880,11 +2927,23 @@ static void hold_tick(lv_timer_t *t) {
 
 static void hold_cb(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_PRESSING && G.hold_timer) {
+        lv_indev_t *in = lv_indev_active();
+        lv_point_t p;
+        if (in) { lv_indev_get_point(in, &p); paddy_hold_feed(&G.hold, lv_tick_get(), p.x, p.y, true, NULL); }
+        if (G.hold.dead) { lv_timer_pause(G.hold_timer); if (G.hold_bar) lv_obj_set_width(G.hold_bar, 0); } /* moved: the hold is cancelled */
+    }
     if (c == LV_EVENT_PRESSED) {
+        lv_indev_t *in = lv_indev_active();
+        lv_point_t p = {0, 0};
+        if (in) lv_indev_get_point(in, &p);
+        paddy_hold_init(&G.hold);
+        paddy_hold_feed(&G.hold, lv_tick_get(), p.x, p.y, true, NULL);
         G.hold_t0 = lv_tick_get();
         if (!G.hold_timer) G.hold_timer = lv_timer_create(hold_tick, 30, NULL);
         lv_timer_resume(G.hold_timer);
     } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
+        paddy_hold_feed(&G.hold, lv_tick_get(), 0, 0, false, NULL);
         if (G.hold_timer) lv_timer_pause(G.hold_timer);
         if (G.hold_bar) lv_obj_set_width(G.hold_bar, 0);
     }
@@ -3847,6 +3906,7 @@ static void saver_hide(void) {
     G.idle.stage = PADDY_SCREEN_FULL;
     G.saver_stage = PADDY_SCREEN_FULL;
     G.saver_waking = false;
+    paddy_gest_quiet(&G.gest, lv_tick_get());
     G.saver_pdim = false;
     lv_anim_delete(G.saver_blk, fade_exec);
     lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
@@ -4055,6 +4115,7 @@ static void ota_quiet_check(void) {
     if (G.cb.post) G.cb.post(PADDY_NET_OTA_CHECK, "", G.cb.user);
 }
 static void tick_cb(lv_timer_t *t) {
+    gest_attach();
     (void)t;
     ota_quiet_check();
     if (ota_busy()) { paddy_idle_touch(&G.idle); return; } /* no saver, no tips, no prompts while it installs */
@@ -4998,6 +5059,7 @@ static void act(int a, int v, int k) {
 static void on_click(lv_event_t *e) {
     if (lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_DISABLED)) return;
     ab_t *a = lv_event_get_user_data(e);
+    if (lv_event_get_code(e) == LV_EVENT_CLICKED && !tap_ok(a ? (a->a * 100003) ^ (a->v * 131) ^ a->k : 1)) return; /* the control is told apart by what it does: screens are rebuilt, so an address would repeat */
     if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) {
         /* the fan slider */
         lv_obj_t *s = lv_event_get_target_obj(e);

@@ -1477,6 +1477,33 @@ int main(int argc, char **argv) {
         EXPECT(tap_label("Cancel"));
         EXPECT(last_cmd[0] == 0); /* Cancel sends nothing */
     }
+    {   /* the touch rules on the real pointer: a tap acts, a swipe, a drag, a slow press or a scroll over a button does not */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(PRINTING);
+        paddy_ui_goto("home");
+        advance(3000); /* the touch rules attach on the first clock tick; the quiet time after a start passes */
+        last_cmd[0] = 0;
+        tap_down(1138, 530); tap_up(); /* Light chip: a clean tap */
+        EXPECT(strstr(last_cmd, "light"));
+        advance(1000);
+        last_cmd[0] = 0;
+        tap_down(1138, 530); PX = 1100; spin(2); PX = 1000; spin(2); tap_up(); /* a swipe that starts on the chip */
+        EXPECT(!last_cmd[0]);
+        advance(1000);
+        tap_down(1138, 530); spin(20); tap_up(); /* held 600 ms: not a tap */
+        EXPECT(!last_cmd[0]);
+        advance(1000);
+        tap_down(1138, 530); PY = 400; spin(2); PY = 300; spin(2); tap_up(); /* a vertical drag that starts on the chip */
+        EXPECT(!last_cmd[0]);
+        advance(1000);
+        tap_down(1138, 530); PX = 1143; PY = 533; spin(2); tap_up(); /* 5 px of wobble is still a tap */
+        EXPECT(strstr(last_cmd, "light"));
+        char tr[160];
+        paddy_ui_touch_report(tr, sizeof tr);
+        printf("  touch report: %s\n", tr);
+        EXPECT(strstr(tr, "taps=2") && strstr(tr, "swipes=1") && strstr(tr, "scrolls=1"));
+    }
     {   /* the print screen as item details: a plate of a multi-plate file, with its parts, and while it prepares */
         paddy_ui_init(&cb, &lb);
         paddy_ui_set_link(PADDY_LINK_LIVE);

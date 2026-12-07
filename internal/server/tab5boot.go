@@ -66,6 +66,11 @@ func (s *Server) tab5Boot(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "That is not a boot report. It is a small JSON object.", http.StatusBadRequest)
 		return
 	}
+	if rec["kind"] == "touch" { // what the touch rules decided: one log line, not a boot record
+		log.Printf("tab5 touch: version=%s %s", lq(rec["version"]), lq(rec["touch"]))
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	rec["at"] = time.Now().UTC().Format(time.RFC3339)
 	t := &s.tab5Boot_
 	t.mu.Lock()

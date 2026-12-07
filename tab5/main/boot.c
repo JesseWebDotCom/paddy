@@ -9,6 +9,7 @@
  *  - boot_history_text() gives "Last restarts: Update, Power on" for Printer & server > Tab5 software. */
 #include <stdio.h>
 #include <string.h>
+#include "paddy_ui.h"
 
 #include "esp_app_desc.h"
 #include "esp_attr.h"
@@ -245,8 +246,29 @@ static void post_report(void) {
     esp_http_client_cleanup(c);
 }
 
+/* What the touch rules decided (taps, swipes, pages, scrolls, ignored, spoiled, debounced), sent when it changed, at most once a minute,
+ * so a false press while swiping shows up in the server log ("tab5 touch: ...") without a cable. */
+static void post_touch(void) {
+    static char last[120];
+    static int64_t at;
+    int64_t now = esp_timer_get_time() / 1000000;
+    if (now - at < 60) return;
+    char t[120];
+    paddy_ui_touch_report(t, sizeof t);
+    if (!strcmp(t, last) || !strncmp(t, "touch rules not", 15)) return;
+    at = now;
+    esp_http_client_handle_t c = open_post();
+    if (!c) return;
+    char body[240];
+    int n = snprintf(body, sizeof body, "{\"kind\":\"touch\",\"version\":\"%s\",\"touch\":\"%s\"}", esp_app_get_description()->version, t);
+    esp_http_client_set_post_field(c, body, n);
+    if (esp_http_client_perform(c) == ESP_OK && esp_http_client_get_status_code(c) == 204) snprintf(last, sizeof last, "%s", t);
+    esp_http_client_cleanup(c);
+}
+
 void boot_tick(void) {
     s_rtc.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000);
+    if (s_sent) post_touch();
     if (!s_sent && s_tries < 40) {
         s_tries++;
         post_report();

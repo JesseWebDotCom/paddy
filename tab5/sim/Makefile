@@ -10,7 +10,7 @@ CORE = ../components/paddy_core
 
 CFLAGS = -std=gnu11 -O1 -g -w -I. -I$(LVGL) -I$(LVGL)/include -I$(LVGL)/include/lvgl -I$(UI) -I$(CORE) -DLV_CONF_INCLUDE_SIMPLE $(EXTRA)
 LVSRC = $(shell find $(LVGL)/src -name '*.c' -not -path '*/arm2d/*' -not -path '*/nxp/*' -not -path '*/renesas/*' -not -path '*/stm32/*' -not -path '*/opengles/*' -not -path '*/dave2d/*' -not -path '*/sdl/*' -not -path '*/draw/vg_lite/*' -not -path '*/draw/eve/*' -not -path '*/draw/opengles/*' -not -path '*/drivers/*' -not -path '*/libs/*' -not -path '*/draw/nema_gfx/*' -not -path '*/draw/espressif/*' -not -path '*/draw/sw/blend/neon/*' -not -path '*/draw/sw/blend/helium/*' -not -path '*/draw/nanovg/*' -not -path '*/draw/dma2d/*' -not -path '*/draw/pxp/*' -not -path '*/draw/g2d/*' -not -path '*/draw/ppa/*' -not -path '*/draw/vglite/*' -not -path '*/draw/sw/blend/riscv_v/*' -not -path '*/draw/renesas/*')
-OBJS = $(patsubst %.c,$(BUILD)/%.o,$(subst $(LVGL)/,lvgl/,$(LVSRC))) $(BUILD)/ui.o $(BUILD)/help.o $(BUILD)/guide.o $(BUILD)/guideui.o $(BUILD)/qr.o $(BUILD)/mascot.o $(BUILD)/core.o $(BUILD)/motion.o $(BUILD)/ambient.o $(BUILD)/main.o $(BUILD)/font.o
+OBJS = $(patsubst %.c,$(BUILD)/%.o,$(subst $(LVGL)/,lvgl/,$(LVSRC))) $(BUILD)/ui.o $(BUILD)/help.o $(BUILD)/guide.o $(BUILD)/guideui.o $(BUILD)/qr.o $(BUILD)/mascot.o $(BUILD)/core.o $(BUILD)/motion.o $(BUILD)/gesture.o $(BUILD)/ambient.o $(BUILD)/main.o $(BUILD)/font.o
 
 all: $(BUILD)/sim
 	mkdir -p $(OUT)
@@ -25,7 +25,7 @@ $(BUILD)/lvgl/%.o: $(LVGL)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h $(UI)/paddy_features.inc $(UI)/paddy_mascot.h $(UI)/paddy_help.h $(UI)/paddy_guide_ui.h $(CORE)/paddy_core.h $(CORE)/paddy_motion.h $(CORE)/paddy_ambient.h $(CORE)/paddy_printstrings.h
+$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h $(UI)/paddy_features.inc $(UI)/paddy_mascot.h $(UI)/paddy_help.h $(UI)/paddy_guide_ui.h $(CORE)/paddy_core.h $(CORE)/paddy_motion.h $(CORE)/paddy_gesture.h $(CORE)/paddy_ambient.h $(CORE)/paddy_printstrings.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Wall -Wextra -Wno-unused-parameter -c $< -o $@
 
@@ -86,3 +86,7 @@ thumbs/boat.thumb: $(wildcard ../../internal/demo/plates/*.png) ../../tools/mkde
 
 clean:
 	rm -rf $(BUILD)
+
+$(BUILD)/gesture.o: $(CORE)/paddy_gesture.c $(CORE)/paddy_gesture.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
