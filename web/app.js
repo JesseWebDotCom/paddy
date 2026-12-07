@@ -404,7 +404,7 @@ function home(){
  if(pg===0)body=hsMain(p,x);
  else if(pg===1){
   const nz=tLabel(S.nozzle),bd=tLabel(S.bed);
-  body=hsPrinter({nozzle:{lab:nz[0],cls:nz[1],deg:deg(S.nozzle[0])},bed:{lab:bd[0],cls:bd[1],deg:deg(S.bed[0])},light:S.light,lightIn:S.lightIn,rows:[['Speed',SPEEDS[S.speed-1]||'-'],['Part fan',(S.fan||0)+'%'],['Wi-Fi',wifiWord(S.wifi)]]});
+  body=hsPrinter({nozzle:{lab:nz[0],cls:nz[1],deg:deg(S.nozzle[0])},bed:{lab:bd[0],cls:bd[1],deg:deg(S.bed[0])},light:S.light,lightIn:S.lightIn,lightAuto:!!(S.watch&&S.watch.lightAuto),rows:[['Speed',SPEEDS[S.speed-1]||'-'],['Part fan',(S.fan||0)+'%'],['Wi-Fi',wifiWord(S.wifi)]]});
  }else if(pg===2){
   const fl=pi.filaments||[],names=fl.map(f=>((f.name?f.name+' ':'')+(f.type||'')).trim()).filter(Boolean).join(', ')||(live||S.mode==='done'?tipActiveType():''),parts=pi.parts||[],pc=pi.partCount||parts.length;
   let part=parts[0]?'Part: '+parts[0]+(pc>1?' and '+(pc-1)+' more':''):'';

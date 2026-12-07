@@ -30,6 +30,8 @@ type Row struct {
 	Status string `json:"status"`
 	Title  string `json:"title"`
 	Sub    string `json:"sub"`
+	// Action names a one-tap fix the page can offer on the row: "light-on" turns the chamber light on.
+	Action string `json:"action,omitempty"`
 }
 
 // Worst is the status the header icon shows: bad, warn or ok.

@@ -2036,7 +2036,7 @@ int main(int argc, char **argv) {
         tap_down(500, 470); PX = 900; spin(6); tap_up(); spin(20); /* right: the page before, the camera */
         tap_down(500, 470); PX = 900; spin(6); tap_up(); spin(20); /* the print page */
         tap_down(500, 470); PX = 900; spin(6); tap_up(); spin(20); /* the printer page */
-        EXPECT(HAS("HOT") && !HAS("Fan"));
+        EXPECT(HAS("HOT") && !HAS("Fan speed") && !HAS("AUX FAN"));
         paddy_ui_goto("home");
         spin(40);
         paddy_ui_prefs_t on = {0, false, true, 0};
@@ -2232,6 +2232,13 @@ int main(int argc, char **argv) {
                     }
                     feed(PRINTING); spin(40); feed(PRINTING); spin(40);
                     EXPECT(!HAS("Cleaning the nozzle") && !HAS("Leveling the bed"));
+                    {   /* the header page dots are 48 px targets, 48 px apart and centered: the second one opens the printer page, the first brings the main page back */
+                        paddy_ui_set_home_page(0); spin(20);
+                        tap_down(616, 43); tap_up(); spin(30);
+                        EXPECT(HAS("Part fan") && HAS("Fans follow the printer's own settings for the material"));
+                        tap_down(568, 43); tap_up(); spin(30);
+                        EXPECT(HAS("Ready by") && !HAS("Part fan"));
+                    }
                 }
             }
             }

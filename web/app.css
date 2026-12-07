@@ -844,3 +844,5 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hs .nzs{animation:hsnz 1.4s ease-in-out infinite alternate}
 #stage.calm .hs .nzs{animation:none}
 @media (prefers-reduced-motion:reduce){.hs .nzs{animation:none}}
+
+.hs .fnote{position:absolute;left:calc(50% + 4px);right:var(--s-margin);top:308px;font-size:7.4px;color:var(--s-muted);white-space:nowrap;overflow:hidden}.pt .hs .fnote{left:var(--s-margin);right:var(--s-margin);top:500px}

@@ -77,6 +77,15 @@ function aiBtn(){
  const go=S.watch&&S.watch.on?'data-act="aisheet"':'data-act="go" data-v="health"';
  return `<button class="ibtn aib ${e.k}" ${go} aria-label="${esc(e.label)}">${ic(e.ic,44)}</button>`;
 }
+// the evidence behind the last look, in plain words: what kind of finding it was, how many looks agree, how many pictures were compared, the light
+function psAiEvidence(w,L){
+ const o=[],kind={print:L.kindPrint,safety:L.kindSafety,camera:L.kindCamera,light:L.kindLight,unclear:L.kindUnclear}[w.class];
+ if(kind)o.push(kind);
+ if(w.need>0&&w.votes>0)o.push(psf(L.votes,{votes:w.votes,need:w.need}));
+ if(w.frames>1)o.push(psf(L.frames,{frames:w.frames}));
+ if(w.lightAuto)o.push(L.lightAuto);
+ return o;
+}
 function aiSheet(){
  const w=S.watch,ai=psAi(w,Date.now()/1000);if(!ai)return '';
  const L=psL().ai,now=Date.now()/1000;
@@ -84,7 +93,7 @@ function aiSheet(){
  const verdict=w.status?psf(L.verdict,{verdict:w.status==='ok'?'looks fine':w.status==='warning'?'possible problem':'failing',pct:w.conf>0?w.conf:50}):'';
  const pic=w.alertAt?`<img class="wframe" src="/api/watch/frame?t=${w.alertAt}" alt="The camera picture from the last alert">`:'';
  return `<div class="ovl"><div class="sheet wide aish"><button class="x" data-act="close" aria-label="Close">&times;</button><h3>${ic(psEye[ai.k],44)} ${esc(head)}</h3>${pic}
- <div class="aiL">${w.reason&&ai.k!=='down'?`<p>${esc(w.reason)}</p>`:''}${verdict&&ai.k!=='down'?`<div>${esc(verdict)}</div>`:''}${w.at?`<div>${esc(psf(L.when,{ago:psAgo(w.at,now)}))}</div>`:''}<div>${esc(psf(L.every,{min:w.every||3}))}</div>${w.model?`<div>${esc(psf(L.who,{model:w.model}))}</div>`:''}</div>
+ <div class="aiL">${w.reason&&ai.k!=='down'?`<p>${esc(w.reason)}</p>`:''}${verdict&&ai.k!=='down'?`<div>${esc(verdict)}</div>`:''}${w.at?`<div>${esc(psf(L.when,{ago:psAgo(w.at,now)}))}</div>`:''}<div>${esc(psf(L.every,{min:w.every||3}))}</div>${w.model?`<div>${esc(psf(L.who,{model:w.model}))}</div>`:''}${psAiEvidence(w,L).map(t=>`<div>${esc(t)}</div>`).join('')}</div>
  ${S.health?`<div class="aiH ${S.health}">${esc(healthLine())}<button class="btn sm" data-act="go" data-v="health">Open Health</button></div>`:''}
  <div class="row" style="gap:18px;margin-top:14px;flex-wrap:nowrap"><button class="btn" data-act="go" data-v="watch">AI Watch settings</button><button class="btn pri" data-act="close">Close</button></div></div></div>`;
 }

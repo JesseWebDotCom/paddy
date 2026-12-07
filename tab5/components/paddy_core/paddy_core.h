@@ -107,6 +107,8 @@ typedef struct {
     char watch_alert[12];  /* that alert's status: warning or failing */
     bool watch_checking;   /* a look is being taken right now */
     bool watch_down;       /* the last look failed: the AI could not be reached */
+    int watch_votes, watch_need, watch_frames; /* the evidence behind the last look: agreeing looks, looks needed, pictures compared */
+    bool watch_light_auto; /* AI Watch turned the chamber light on and will turn it off at the end of the print */
     char watch_class[12];  /* what kind of finding the last look was: print, safety, camera, light or unclear */
     int watch_conf;        /* how sure the last verdict was, percent (0 when it gave none) */
     int watch_every;       /* minutes between looks */
@@ -194,7 +196,7 @@ void paddy_fil_cell(const paddy_state_t *s, const char *job_material, paddy_cell
 void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c);
 /* ---------- GET /api/health: the Health page, one row per check ---------- */
 #define PADDY_HEALTH_MAX 14
-typedef struct { char id[20], group[12], name[28], status[8], title[90], sub[130]; } paddy_hrow_t;
+typedef struct { char id[20], group[12], name[28], status[8], title[90], sub[130], action[12]; } paddy_hrow_t;
 typedef struct { bool loaded; char status[8]; int count; paddy_hrow_t rows[PADDY_HEALTH_MAX]; } paddy_health_t;
 bool paddy_health_parse(const char *json, size_t len, paddy_health_t *out);
 /* The rows worst first (bad, warn, ok, gray), the order the Tab5 shows them in: the order[] indexes into rows. */
@@ -229,6 +231,8 @@ typedef struct {
 /* rem_min: the minutes left (0 unknown). The caller shows the time left in its own large font when time is true. */
 void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy_pcard_t *pc, int64_t now_unix, int rem_min, int tz_min, bool clock24, int units, paddy_saver_t *out);
 /* The lines of the AI detail sheet (what it said last, how sure, when, how often, which AI); a line is empty when it is not known. */
+/* The evidence lines of the AI sheet: what kind of finding the look was, how many looks agree, how many pictures were compared, and whether AI Watch lit the chamber. */
+void paddy_ai_evidence(const paddy_state_t *s, char out[4][100]);
 void paddy_ai_lines(const paddy_state_t *s, int64_t now_unix, char out[5][100]);
 /* now_unix: for "2 min ago". The title and the part come from paddy_pinfo_card. */
 void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out);

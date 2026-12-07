@@ -114,6 +114,14 @@
 #define PS_AI_WHEN "Checked {ago}"
 #define PS_AI_EVERY "Every {min} min"
 #define PS_AI_WHO "Checked by the vision model ({model})"
+#define PS_AI_KIND_PRINT "Looked at: the print itself"
+#define PS_AI_KIND_SAFETY "Looked at: smoke and flame"
+#define PS_AI_KIND_CAMERA "Looked at: the camera picture"
+#define PS_AI_KIND_LIGHT "Looked at: the chamber light"
+#define PS_AI_KIND_UNCLEAR "Looked at: a picture it could not judge"
+#define PS_AI_VOTES "{votes} of {need} looks agree"
+#define PS_AI_FRAMES "Compared {frames} pictures"
+#define PS_AI_LIGHT_AUTO "AI Watch turned the light on"
 #define PS_SAVER_READY "READY"
 #define PS_SAVER_DONE "DONE"
 #define PS_SAVER_FINISHED "Finished {ago}"
@@ -264,6 +272,14 @@ static const ps_line_t PS_LINES[] = {
     {"ai.when", "Checked 10 min ago", 22, 700},
     {"ai.every", "Every 15 min", 22, 700},
     {"ai.who", "Checked by the vision model (MaiPai Home vision)", 22, 700},
+    {"ai.kindPrint", "Looked at: the print itself", 22, 700},
+    {"ai.kindSafety", "Looked at: smoke and flame", 22, 700},
+    {"ai.kindCamera", "Looked at: the camera picture", 22, 700},
+    {"ai.kindLight", "Looked at: the chamber light", 22, 700},
+    {"ai.kindUnclear", "Looked at: a picture it could not judge", 22, 700},
+    {"ai.votes", "3 of 3 looks agree", 22, 700},
+    {"ai.frames", "Compared 2 pictures", 22, 700},
+    {"ai.lightAuto", "AI Watch turned the light on", 22, 700},
     {"saver.ready", "READY", 46, 1180},
     {"saver.done", "DONE", 46, 1180},
     {"saver.finished", "Finished 10 min ago", 46, 1180},

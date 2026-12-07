@@ -173,6 +173,20 @@ static void test_view(void) {
         paddy_fil_cell(&sw, NULL, &c);
         CHECK(c.shown && !strcmp(c.t, "PETG, external spool"));
     }
+    {   /* the AI sheet's evidence lines, in plain words */
+        paddy_state_t se;
+        char ev[4][100];
+        memset(&se, 0, sizeof se);
+        se.has_watch = true; se.watch_on = true; se.watch_votes = 2; se.watch_need = 3; se.watch_frames = 2; se.watch_light_auto = true;
+        strcpy(se.watch_class, "camera");
+        paddy_ai_evidence(&se, ev);
+        CHECK(!strcmp(ev[0], "Looked at: the camera picture") && !strcmp(ev[1], "2 of 3 looks agree") && !strcmp(ev[2], "Compared 2 pictures") && !strcmp(ev[3], "AI Watch turned the light on"));
+        se.watch_frames = 1; se.watch_votes = 0; se.watch_light_auto = false; strcpy(se.watch_class, "print");
+        paddy_ai_evidence(&se, ev);
+        CHECK(!strcmp(ev[0], "Looked at: the print itself") && !ev[1][0] && !ev[2][0] && !ev[3][0]);
+        const char *jw = "{\"watch\":{\"on\":true,\"class\":\"light\",\"votes\":1,\"need\":2,\"frames\":2,\"lightAuto\":true}}";
+        CHECK(paddy_state_parse(jw, strlen(jw), &se) && se.watch_votes == 1 && se.watch_need == 2 && se.watch_frames == 2 && se.watch_light_auto && !strcmp(se.watch_class, "light"));
+    }
     /* the reach-in rule: three bands by the worse of bed and nozzle (C), a missing reading is hot, 1 degree of hysteresis at each edge */
     CHECK(paddy_safe_touch(true, 30, 30) && paddy_safe_touch(true, 39, 20) && !paddy_safe_touch(true, 40, 30) && !paddy_safe_touch(true, 30, 44));
     CHECK(!paddy_safe_touch(true, 0, 30) && !paddy_safe_touch(true, 30, 0) && !paddy_safe_touch(false, 30, 30));

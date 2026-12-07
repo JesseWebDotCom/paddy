@@ -82,3 +82,15 @@ func TestContextRowsOnlyAtTheirOwnTime(t *testing.T) {
 		}
 	}
 }
+
+func TestLightOffHealthRowOffersOneTapTurnOn(t *testing.T) {
+	e, _, _ := watchEnv(t)
+	e.st.Apply([]byte(`{"print":{"gcode_state":"IDLE","lights_report":[{"node":"chamber_light","mode":"off"}]}}`))
+	e.s.healthInit()
+	e.s.hl.mu.Lock()
+	e.s.hl.lightRow = health.Row{ID: "light", Group: "camera", Name: "Light", Status: health.Gray, Title: "Light is off", Sub: "Checked when the printer's light is on"}
+	e.s.hl.mu.Unlock()
+	if r := aiRowOf(e.s.healthRows(time.Now()), "light"); r.Action != "light-on" {
+		t.Fatalf("the light row must offer Turn on: %+v", r)
+	}
+}

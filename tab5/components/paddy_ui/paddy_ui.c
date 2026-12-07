@@ -116,7 +116,7 @@ enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPL
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
-enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
+enum { A_GO, A_HPG, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
        A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_AI, A_CARD, A_HLTH };
 /* what the alert prompt's buttons do (A_AL, v) */
@@ -2868,11 +2868,13 @@ static void build_health(lv_obj_t *r) {
         lv_color_t dc = !strcmp(row->status, "bad") ? P.err : !strcmp(row->status, "warn") ? P.warn : !strcmp(row->status, "ok") ? P.ok : P.dim;
         lv_obj_t *c = card(r, x, y, 588, 96);
         dot(c, 22, 30, 22, dc);
-        lv_obj_t *t = lab(c, row->title, 26, P.text, 62, 8, 506, LV_TEXT_ALIGN_LEFT);
+        const int rtw = !strcmp(row->action, "light-on") && !G.view ? 340 : 506; /* a row with a button keeps its words left of it */
+        lv_obj_t *t = lab(c, row->title, 26, P.text, 62, 8, rtw, LV_TEXT_ALIGN_LEFT);
         lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
-        lv_obj_t *sb = labw(c, row->sub, 22, P.dim, 62, 38, 506);
+        lv_obj_t *sb = labw(c, row->sub, 22, P.dim, 62, 38, rtw);
         lv_obj_set_height(sb, 54);
         lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
+        if (!strcmp(row->action, "light-on") && !G.view) btn(c, 588 - 16 - 150, 8, 150, 80, "Turn on", 26, K_PRI, A_LIGHT, 0, 0); /* one tap turns the chamber light on */
     }
 }
 
@@ -3069,18 +3071,32 @@ static void build_sheet(void) {
         lv_obj_t *ac = box(l, 160, 100, 960, 520, P.card, 32);
         lab(ac, "AI Watch", 54, P.text, 48, 30, 700, LV_TEXT_ALIGN_LEFT);
         btn(ac, 960 - 88 - 28, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
-        char ln[5][100];
+        /* the lines scroll when they do not fit: the verdict, how sure, when, how often, which AI, then the evidence in plain words and the AI's own sentence */
+        lv_obj_t *sc = box(ac, 40, 112, 880, 296, P.card, 0);
+        lv_obj_set_style_border_width(sc, 0, 0);
+        lv_obj_add_flag(sc, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_scroll_dir(sc, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(sc, LV_SCROLLBAR_MODE_AUTO);
+        char ln[5][100], ev[4][100];
         paddy_ai_lines(&G.st, now_s(), ln);
+        paddy_ai_evidence(&G.st, ev);
+        int yy = 0;
         for (int i = 0; i < 5; i++) {
             if (!ln[i][0]) continue;
-            lv_obj_t *t = lab(ac, ln[i], i == 0 ? 40 : 28, i == 0 ? P.text : P.dim, 48, 130 + i * 62 + (i ? 14 : 0), 860, LV_TEXT_ALIGN_LEFT);
-            lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+            lab(sc, ln[i], i == 0 ? 40 : 28, i == 0 ? P.text : P.dim, 8, yy, 840, LV_TEXT_ALIGN_LEFT);
+            yy += i == 0 ? 62 : 44;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (!ev[i][0]) continue;
+            lab(sc, ev[i], 28, P.dim, 8, yy, 840, LV_TEXT_ALIGN_LEFT);
+            yy += 44;
         }
         if (G.st.watch_reason[0]) {
-            lv_obj_t *rr = labw(ac, G.st.watch_reason, 28, P.text, 48, 130 + 5 * 62 + 14, 860);
-            lv_obj_set_height(rr, 70);
-            lv_label_set_long_mode(rr, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_t *rr = labw(sc, G.st.watch_reason, 28, P.text, 8, yy + 10, 840);
+            lv_obj_update_layout(rr);
+            yy += 10 + lv_obj_get_height(rr);
         }
+        (void)yy;
         if (G.st.health[0]) btn(ac, 48, 424, 420, 80, "Health", 34, K_NORM, A_HLTH, 0, 0);
         btn(ac, G.st.health[0] ? 492 : 48, 424, G.st.health[0] ? 420 : 864, 80, "Close", 34, K_PRI, A_CLOSE, 0, 0);
         return;
@@ -4891,6 +4907,7 @@ static void act(int a, int v, int k) {
     }
     switch (a) {
     case A_GO: if (G.sheet == SH_MORE) G.sheet = SH_NONE; go(v); break;
+    case A_HPG: G.home_page = v; G.rev++; render(true); break; /* a header page dot: its 48 px target jumps to that page */
     case A_TAB: if (v != G.screen) { go(v); G.sp = 0; } G.sheet = SH_NONE; break;
     case A_BACK: G.screen = G.sp ? G.stack[--G.sp] : S_HOME; G.sheet = SH_NONE; break;
     case A_LIGHT: post("light", NULL, 0, !G.st.light); return;

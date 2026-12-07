@@ -149,7 +149,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
 {
   const vm=require('vm');
   const W=n=>fs.readFileSync(__dirname+'/../web/'+n,'utf8');
-  const X=vm.runInNewContext(W('printstrings.js')+'\n'+W('printscreen.js')+'\n'+W('home.js')+';({PS,psAi,psIssue,psStatus,psSafe,psTop,psf,hsPlan,hsSaverPos,hsPctSize,hsDoorTip,HS})',{esc:s=>String(s)});
+  const X=vm.runInNewContext(W('printstrings.js')+'\n'+W('printscreen.js')+'\n'+W('home.js')+';({PS,psAi,psAiEvidence,psIssue,psStatus,psSafe,psTop,psf,hsPlan,hsSaverPos,hsPctSize,hsDoorTip,HS})',{esc:s=>String(s)});
   const now=1000000,w=(o)=>Object.assign({on:true,status:'ok',problem:'none',at:now-120,every:3,conf:90},o);
   const k=(o)=>{const a=X.psAi(o,now);return a&&a.k};
   if(k(null)!==null||k({on:false})!==null)fail('AI Watch off must hide the AI icon');
@@ -199,6 +199,9 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(s2(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}))!=='Do not touch inside')fail('a hot warming printer needs the safety line');
   const hot62=pl({mode:'idle',bed:[62,0],nozzle:[30,0]});
   if(s1(hot62)!=='Do not touch inside'||hot62.slots[0].s!=='Nozzle and bed can burn you'||hot62.slots[1].s===hot62.slots[0].s||hot62.slots[0].c!==X.HS.RED)fail('a hot idle printer leads with the red safety line naming the temperature');
+  {const ev=X.psAiEvidence({class:'camera',need:3,votes:2,frames:2,lightAuto:true},X.PS.langs.en.ai);
+   if(ev.join('|')!=='Looked at: the camera picture|2 of 3 looks agree|Compared 2 pictures|AI Watch turned the light on')fail('the AI sheet evidence lines: '+ev.join('|'));
+   if(X.psAiEvidence({class:'print'},X.PS.langs.en.ai).length!==1)fail('a look with no votes or frames shows only its kind')}
   if(pl({mode:'printing'}).icon!=='printer'||pl({mode:'paused'}).icon!=='pause'||pl({mode:'heating'}).icon!=='flame')fail('the PRINTING badge is the printer glyph, PAUSED the pause bars, WARMING UP the flame');
   if(!/@keyframes hsnz\{from\{transform:translateX\(-/.test(fs.readFileSync(__dirname+'/../web/app.css','utf8'))||!/\.nzs\{animation:hsnz 1\.4s/.test(fs.readFileSync(__dirname+'/../web/app.css','utf8'))||!/calm \.hs \.nzs\{animation:none/.test(fs.readFileSync(__dirname+'/../web/app.css','utf8')))fail('the sliding nozzle keyframes, or the calm and reduced-motion stops, are missing');
   if(pl({mode:'idle',bed:[44,0],nozzle:[30,0]}).slots[0].t==='Do not touch inside')fail('44 degrees is warm, not hot: no red warning');

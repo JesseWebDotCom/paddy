@@ -327,7 +327,15 @@ const PS={
     "verdict": "Last look: {verdict}, {pct}% sure",
     "when": "Checked {ago}",
     "every": "Every {min} min",
-    "who": "Checked by the vision model ({model})"
+    "who": "Checked by the vision model ({model})",
+    "kindPrint": "Looked at: the print itself",
+    "kindSafety": "Looked at: smoke and flame",
+    "kindCamera": "Looked at: the camera picture",
+    "kindLight": "Looked at: the chamber light",
+    "kindUnclear": "Looked at: a picture it could not judge",
+    "votes": "{votes} of {need} looks agree",
+    "frames": "Compared {frames} pictures",
+    "lightAuto": "AI Watch turned the light on"
    },
    "saver": {
     "ready": "READY",

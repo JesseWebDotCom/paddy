@@ -48,6 +48,7 @@ type printWatch struct {
 	prevAt    time.Time
 	lastBad   watch.Verdict // the newest suspicious verdict (what a confirmed state reports)
 	lastClass string        // the class of the last look
+	lastFrames int          // how many pictures the last look compared
 	// AI Watch also manages the chamber light: when a look is too dark and the light is off, it turns the light on and remembers that it did; it turns it
 	// off again at the end of the print only if it was the one that turned it on. If a person turns it off during the print, it stops for that print.
 	lightOwned  bool
@@ -94,7 +95,7 @@ func (s *Server) watchInfo() *bambu.WatchInfo {
 		w.Status, w.Problem, w.Reason = "failing", s.pw.lastBad.Problem, s.pw.lastBad.Reason
 	}
 	w.Checking = s.pw.pending || s.pw.busy.Load()
-	w.Votes, w.Need, w.Class = s.pw.votes, s.pw.need, s.pw.lastClass
+	w.Votes, w.Need, w.Class, w.Frames = s.pw.votes, s.pw.need, s.pw.lastClass, s.pw.lastFrames
 	w.LightAuto = s.pw.lightOwned
 	s.pw.mu.Unlock()
 	return w
@@ -385,6 +386,7 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 	pw.mu.Lock()
 	cls := watch.ClassOf(v)
 	pw.lastClass = cls
+	pw.lastFrames = v.Frames
 	if cls == watch.ClassPrint || cls == watch.ClassSafety { // camera, light and unclear looks leave the doubt about the print alone
 		pw.pending, pw.votes, pw.need = d.Pending, d.Votes, d.Need
 		switch {

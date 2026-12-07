@@ -26,7 +26,7 @@ async function hLoad(){
 }
 
 function hRow(r){
- return `<div class="hrow ${r.status}"><i class="hdot" aria-hidden="true"></i><div class="hmain"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div></div>`;
+ return `<div class="hrow ${r.status}"><i class="hdot" aria-hidden="true"></i><div class="hmain"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div>${r.action==='light-on'?'<button class="btn sm pri" data-act="light">Turn on</button>':''}</div>`;
 }
 
 function healthScr(){

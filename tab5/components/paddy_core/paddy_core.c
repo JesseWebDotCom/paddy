@@ -360,6 +360,10 @@ static bool watch_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "checking")) return js_bool(j, &s->watch_checking);
     if (!strcmp(k, "down")) return js_bool(j, &s->watch_down);
     if (!strcmp(k, "class")) return js_string(j, s->watch_class, sizeof s->watch_class);
+    if (!strcmp(k, "votes")) return js_int(j, &s->watch_votes);
+    if (!strcmp(k, "need")) return js_int(j, &s->watch_need);
+    if (!strcmp(k, "frames")) return js_int(j, &s->watch_frames);
+    if (!strcmp(k, "lightAuto")) return js_bool(j, &s->watch_light_auto);
     if (!strcmp(k, "conf")) return js_int(j, &s->watch_conf);
     if (!strcmp(k, "every")) return js_int(j, &s->watch_every);
     if (!strcmp(k, "at") || !strcmp(k, "alertAt")) {
@@ -1835,6 +1839,23 @@ static void ps_fill_kv(char *out, size_t n, const char *tmpl, const char *const 
     out[o < n ? o : n - 1] = 0;
 }
 
+void paddy_ai_evidence(const paddy_state_t *s, char out[4][100]) {
+    for (int i = 0; i < 4; i++) out[i][0] = 0;
+    if (!s->has_watch || !s->watch_on) return;
+    const char *kind = !strcmp(s->watch_class, "print") ? PS_AI_KIND_PRINT : !strcmp(s->watch_class, "safety") ? PS_AI_KIND_SAFETY :
+                       !strcmp(s->watch_class, "camera") ? PS_AI_KIND_CAMERA : !strcmp(s->watch_class, "light") ? PS_AI_KIND_LIGHT :
+                       !strcmp(s->watch_class, "unclear") ? PS_AI_KIND_UNCLEAR : "";
+    snprintf(out[0], 100, "%s", kind);
+    char v[8], n[8], f[8];
+    snprintf(v, sizeof v, "%d", s->watch_votes);
+    snprintf(n, sizeof n, "%d", s->watch_need);
+    snprintf(f, sizeof f, "%d", s->watch_frames);
+    const char *k[] = {"votes", "need", "frames"}, *vl[] = {v, n, f};
+    if (s->watch_need > 0 && s->watch_votes > 0) ps_fill_kv(out[1], 100, PS_AI_VOTES, k, vl, 3);
+    if (s->watch_frames > 1) ps_fill_kv(out[2], 100, PS_AI_FRAMES, k, vl, 3);
+    if (s->watch_light_auto) snprintf(out[3], 100, "%s", PS_AI_LIGHT_AUTO);
+}
+
 void paddy_ai_lines(const paddy_state_t *s, int64_t now_unix, char out[5][100]) {
     for (int i = 0; i < 5; i++) out[i][0] = 0;
     if (!s->has_watch || !s->watch_on) return;
@@ -1869,6 +1890,7 @@ static bool hrow_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "status")) return js_string(j, r->status, sizeof r->status);
     if (!strcmp(k, "title")) return js_string(j, r->title, sizeof r->title);
     if (!strcmp(k, "sub")) return js_string(j, r->sub, sizeof r->sub);
+    if (!strcmp(k, "action")) return js_string(j, r->action, sizeof r->action);
     return false;
 }
 static bool hrow_item(js_t *j, int i, void *ctx) {

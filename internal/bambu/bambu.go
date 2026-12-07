@@ -145,6 +145,7 @@ type WatchInfo struct {
 	Checking  bool   `json:"checking,omitempty"`  // a look is being taken right now, or a doubt is waiting for a second look (the quiet "checking again" state)
 	LightAuto bool   `json:"lightAuto,omitempty"` // AI Watch turned the chamber light on and will turn it off at the end of the print
 	Class     string `json:"class,omitempty"`     // what kind of finding the last look was: print, safety, camera, light or unclear
+	Frames    int    `json:"frames,omitempty"`    // how many pictures the last look compared (2 for a re-check)
 	Votes     int    `json:"votes,omitempty"`     // agreeing verdicts so far on a doubt or a confirmed state
 	Need      int    `json:"need,omitempty"`      // how many the next level needs
 	Conf      int    `json:"conf,omitempty"`      // how sure the model said it was in the last verdict, percent (0 when it gave none)

@@ -277,6 +277,9 @@ func (s *Server) healthRows(now time.Time) []health.Row {
 		lightRow.Status, lightRow.Title, lightRow.Sub = health.Gray, "Light not checked", "There is no camera to compare"
 	}
 	rows := append([]health.Row{}, s.healthAI()...)
+	if lightRow.Title == "Light is off" && st.Online {
+		lightRow.Action = "light-on" // the camera check waits for the light: one tap turns it on
+	}
 	rows = append(rows, camRow, lightRow)
 	rows = append(rows, health.Filaments(cfg, trays, needs, st.Percent)...)
 	// the printer's own faults, from the watchdogs' map

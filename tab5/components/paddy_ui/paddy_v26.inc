@@ -35,7 +35,7 @@ typedef struct {
 } v_style_t;
 static const v_style_t V_DARK = {0x111720, 0x0c1017, 0x1b2533, 0x171d27, 0x303b4b, 0x1a222d, 0x171d26, 0x2a3441, 0xf5f7fa, 0xa4afbe, 0x283241, 0x202833, 0x202833, 0x3a414b,
     0x4b9aff, 0xffb020, 0x2fbf71, 0xaab4c8, 0xff5a4f, 0xf29a1c, 0xd97706, 0xe8483d, 0xc0261b, 0xff5a4f, 0xffb020, 0x4d9bff, 0x2fbf71, 0x000000, 90, 12, 2, 24, 12};
-static const v_style_t V_LIGHT = {0xeef3fb, 0xe3eaf6, 0xffffff, 0xffffff, 0xdbe2ee, 0xffffff, 0xffffff, 0xdbe2ee, 0x121722, 0x5b667a, 0xdfe5f0, 0xffffff, 0xffffff, 0xd5dce9,
+static const v_style_t V_LIGHT = {0xeef3fb, 0xe4ebf6, 0xffffff, 0xf8fafd, 0xd3dbe8, 0xffffff, 0xfafcff, 0xdbe2ee, 0x121722, 0x5b667a, 0xdfe5f0, 0xffffff, 0xffffff, 0xd5dce9,
     0x0a6cff, 0xc77a00, 0x14803d, 0x44506a, 0xd3322a, 0xf29a1c, 0xd97706, 0xe8483d, 0xc0261b, 0xd3322a, 0xc77a00, 0x0a6cff, 0x14803d, 0x1e325a, 40, 12, 2, 24, 12};
 static const v_style_t *V = &V_DARK;
 
@@ -257,12 +257,14 @@ static void v_header_style(lv_obj_t *r, uint32_t from, const v_pal_t *pal) {
 
 /* Header page dots, in the middle: the one you are on is a short bar. */
 static void v_dots(lv_obj_t *r, int pages, int page, lv_color_t c, int cx) {
-    const int d = 12, gap = 10, on = 36;
-    int w = (pages - 1) * (d + gap) + on, x = cx - w / 2;
+    const int d = 12, on = 36, pitch = 48; /* each dot has a 48 px touch target, so the dot centers are 48 px apart and the targets do not overlap */
+    const int c0 = cx - (pages - 1) * pitch / 2;
     for (int i = 0; i < pages; i++) {
-        lv_obj_t *o = box(r, x, 37, i == page ? on : d, d, i == page ? c : lv_color_mix(c, hx(0xffffff), 60), d / 2);
+        const int dw = i == page ? on : d, mid = c0 + i * pitch;
+        lv_obj_t *o = box(r, mid - dw / 2, 37, dw, d, i == page ? c : lv_color_mix(c, hx(0xffffff), 60), d / 2);
         if (i != page) lv_obj_set_style_bg_opa(o, LV_OPA_50, 0);
-        x += (i == page ? on : d) + gap;
+        lv_obj_t *hit = btn(r, mid - 24, 43 - 24, 48, 48, NULL, 0, K_ICON, A_HPG, i, 0); /* the dot's tap target, centered on it */
+        lv_obj_set_style_bg_opa(hit, LV_OPA_TRANSP, 0);
     }
 }
 
@@ -465,8 +467,10 @@ static void v_page_printer(lv_obj_t *r, const v_pal_t *pal) {
     lab(lc, "Light", 38, G.st.light ? hx(0x2a2200) : hx(0xb4b8c2), 26, (chh - 46) / 2 - 2, cw - 52, LV_TEXT_ALIGN_LEFT);
     char lt[40];
     if (G.st.light && G.st.light_off_in > 0) snprintf(lt, sizeof lt, "ON, off in %d min", (G.st.light_off_in + 59) / 60); /* only while the printer is idle and the timeout is counting */
+    else if (G.st.light && G.st.watch_light_auto) snprintf(lt, sizeof lt, "ON, auto"); /* AI Watch lit it and turns it off at the end of the print */
     else snprintf(lt, sizeof lt, "%s", G.st.light ? "ON" : "OFF");
     lab(lc, lt, 22, G.st.light ? hx(0x2a2200) : hx(0xb4b8c2), cw - 26 - 300, (chh - 26) / 2 + 1, 300, LV_TEXT_ALIGN_RIGHT);
+    lab(r, "Fans follow the printer's own settings for the material", 22, v_dimc, cx + 6, SC(196) + 3 * 62 + 16 + 12, cw - 12, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *card_ = v_card(r, cx, SC(196), cw, 3 * 62 + 16, V->card0, V->card1, V->border, false);
     lv_obj_remove_flag(card_, LV_OBJ_FLAG_CLICKABLE);
     static const struct { const char *name; int arg; } rows[3] = {{"Speed", 6}, {"Part fan", 7}, {"Layer", 2}};
@@ -884,7 +888,7 @@ static void build_v26(lv_obj_t *r) {
         lv_obj_set_style_bg_opa(hl, LV_OPA_60, 0);
         lv_obj_remove_flag(hl, LV_OBJ_FLAG_CLICKABLE);
     }
-    v_dots(r, home_pages(), G.home_page % home_pages(), hx(V->acc_print), 547);
+    v_dots(r, home_pages(), G.home_page % home_pages(), hx(V->acc_print), 640); /* centered on the screen */
     G.pic_x = 0; G.pic_y = 76; G.pic_w = 1280; G.pic_h = 644; /* a swipe anywhere below the header turns the page */
     switch (page) {
     case VP_PRINTER: v_page_printer(r, &pal); break;
