@@ -409,8 +409,10 @@ bool paddy_sound_allowed_quiet(int mode, paddy_tone_t t, bool quiet_now);
 /* ---------- idle screen ---------- */
 
 #define PADDY_IDLE_DIM_PCT 12 /* the Medium dim level */
-/* 0 (off), 2, 5 or 10 minutes; anything else becomes 5, the web app's default. */
+/* 0 (never), 1, 2, 5, 10, 15 or 30 minutes; anything else becomes 5, the web app's default. */
 int paddy_idle_clamp(int minutes);
+/* The delay the saver really waits: the setting, but while a print runs or warms up never under 10 minutes since the last touch. */
+int paddy_saver_delay_min(int idle_min, bool print_busy);
 typedef enum { PADDY_SCREEN_FULL, PADDY_SCREEN_DIM, PADDY_SCREEN_OFF } paddy_screen_t;
 typedef struct { bool saver; paddy_screen_t stage; } paddy_idle_t;
 /* Called every few seconds with the time since the last touch. blocked: the camera, a sheet, a sign-in or
@@ -436,6 +438,8 @@ paddy_screen_t paddy_idle_stage(int idle_min, int off_min, uint32_t inactive_ms,
 /* The saver starts after the idle delay in every state: a dialog up, a done or failed card, the offline screen, the
  * alert prompt. Only the live camera while a print runs holds it off (a person is watching the print). */
 bool paddy_saver_blocked(bool camera_open, bool print_running);
+/* More that holds the saver off: a sheet, a dialog or the keyboard open, help open, or any alert (warning, error, AI, Health, a notice) active. */
+bool paddy_saver_held(bool camera_open, bool print_running, bool overlay_open, bool help_open, bool alert_active);
 
 /* ---------- timed dialogs ----------
  * A dialog that does not need an answer closes itself after a quiet spell, and shows a thin shrinking bar. The spell

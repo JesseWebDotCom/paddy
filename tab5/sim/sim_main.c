@@ -2433,17 +2433,23 @@ int main(int argc, char **argv) {
             EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE && paddy_ui_dialog() == PADDY_DLG_NONE);
             free(unseen);
         }
-        printf("  --- the plate question never closes by itself, and the saver still starts over it\n");
+        printf("  --- the plate question never closes by itself, and while it is up the clock screen does not start\n");
         feed(edit(idle, "\"askAlerts\":true", "\"askAlerts\":false"));
         on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"}],\"awaitingClear\":true}");
         lv_display_trigger_activity(NULL);
         advance(100000);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && paddy_ui_dialog() == PADDY_DLG_NONE);
         advance(25000);
-        EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
-        tap_down(600, 300);
-        tap_up();
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL); /* a question on screen holds the clock screen off */
+        on_http(PADDY_API_QUEUE, 200, "{\"items\":[],\"awaitingClear\":false}");
+        spin(5);
+        printf("  --- a printer notice (an alert) holds the clock screen off\n");
+        paddy_ui_goto("awake");
+        feed(edit(idle, "\"firmware\"", "\"alerts\":[{\"code\":\"0300 400C\",\"text\":\"The nozzle temperature is abnormal.\"}],\"firmware\""));
+        lv_display_trigger_activity(NULL);
+        advance(125000);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
+        feed(idle);
         printf("  --- a failed card and the offline screen do not hold the saver off\n");
         paddy_ui_goto("awake");
         feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\""));
@@ -2529,6 +2535,8 @@ int main(int argc, char **argv) {
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
         feed(PRINTING);
         advance(5 * 60000);
+        EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL); /* a running print waits at least 10 minutes after the last touch */
+        advance(6 * 60000);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM);
         feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\""));
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
@@ -3010,7 +3018,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("display");
         spin(30);
         EXPECT(HAS("Auto settings"));
-        layout_rule("display with auto", 22, 28);
+        layout_rule("display with auto", 28, 28);
         overlap_rule("display with auto");
         shot("auto-display");
         EXPECT(tap_label("Auto settings"));

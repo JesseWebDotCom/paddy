@@ -1210,7 +1210,8 @@ bool paddy_sound_allowed_quiet(int mode, paddy_tone_t t, bool quiet_now) {
 
 /* ---------- idle screen ---------- */
 
-int paddy_idle_clamp(int minutes) { return (minutes == 0 || minutes == 2 || minutes == 5 || minutes == 10) ? minutes : 5; }
+int paddy_idle_clamp(int minutes) { return (minutes == 0 || minutes == 1 || minutes == 2 || minutes == 5 || minutes == 10 || minutes == 15 || minutes == 30) ? minutes : 5; }
+int paddy_saver_delay_min(int idle_min, bool print_busy) { return idle_min > 0 && print_busy && idle_min < 10 ? 10 : idle_min; }
 
 bool paddy_idle_tick(paddy_idle_t *s, int idle_min, uint32_t inactive_ms, bool blocked) {
     if (s->saver || blocked || idle_min <= 0) return false;
@@ -1234,6 +1235,10 @@ paddy_screen_t paddy_idle_stage(int idle_min, int off_min, uint32_t inactive_ms,
 }
 
 bool paddy_saver_blocked(bool camera_open, bool print_running) { return camera_open && print_running; }
+bool paddy_saver_held(bool camera_open, bool print_running, bool overlay_open, bool help_open, bool alert_active) {
+    (void)print_running; /* a running print does not hold it off: it only waits at least 10 minutes (paddy_saver_delay_min) */
+    return camera_open || overlay_open || help_open || alert_active;
+}
 
 int paddy_dialog_timeout_s(paddy_dlg_t k) {
     switch (k) {

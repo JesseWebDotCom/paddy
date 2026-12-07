@@ -1626,6 +1626,22 @@ static void test_saver_card(void) {
     CHECK(!strcmp(sv.line2, "Plate cooling 41\xC2\xB0")); /* above 40: the plate is still cooling */
 }
 
+static void test_saver_delay(void) {
+    CHECK(paddy_idle_clamp(5) == 5 && paddy_idle_clamp(0) == 0 && paddy_idle_clamp(1) == 1 && paddy_idle_clamp(15) == 15 && paddy_idle_clamp(30) == 30);
+    CHECK(paddy_idle_clamp(7) == 5 && paddy_idle_clamp(-1) == 5); /* anything else is the default, 5 minutes */
+    CHECK(paddy_saver_delay_min(5, false) == 5 && paddy_saver_delay_min(1, false) == 1);
+    CHECK(paddy_saver_delay_min(1, true) == 10 && paddy_saver_delay_min(5, true) == 10 && paddy_saver_delay_min(15, true) == 15 && paddy_saver_delay_min(0, true) == 0);
+    /* the stages with a fake clock: default 5 minutes, then dim, a print waits 10 */
+    CHECK(paddy_idle_stage(paddy_saver_delay_min(5, false), 30, 299000, false, false) == PADDY_SCREEN_FULL);
+    CHECK(paddy_idle_stage(paddy_saver_delay_min(5, false), 30, 301000, false, false) == PADDY_SCREEN_DIM);
+    CHECK(paddy_idle_stage(paddy_saver_delay_min(5, true), 30, 301000, false, true) == PADDY_SCREEN_FULL);
+    CHECK(paddy_idle_stage(paddy_saver_delay_min(5, true), 30, 601000, false, true) == PADDY_SCREEN_DIM);
+    /* held off: the camera, an open sheet or the keyboard, help, any alert */
+    CHECK(!paddy_saver_held(false, false, false, false, false));
+    CHECK(paddy_saver_held(true, false, false, false, false) && paddy_saver_held(false, false, true, false, false));
+    CHECK(paddy_saver_held(false, false, false, true, false) && paddy_saver_held(false, true, false, false, true));
+}
+
 static void test_heat(void) {
     paddy_heat_t h;
     char t[80];
@@ -2141,6 +2157,7 @@ int main(void) {
     test_printcard();
     test_issues_health();
     test_saver_card();
+    test_saver_delay();
     test_alert_flow();
     test_photos();
     printf("%d checks, %d failed\n", checks, failed);

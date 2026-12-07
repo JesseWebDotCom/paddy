@@ -2354,11 +2354,11 @@ static void build_display(lv_obj_t *r) {
     btn(c, 1192 - 28 - 200, 8, 200, 80, "Auto", 30, G.pf.theme == 2 ? K_SEL : K_NORM, A_THEME, 2, 0);
     /* Screen saver: after this long untouched, a dim clock that moves around. */
     lv_obj_t *i = card(r, PADX, 224, 1192, 96);
-    lab(i, "Screen saver after", 30, P.text, 28, 30, 380, LV_TEXT_ALIGN_LEFT);
-    static const int mins[4] = {0, 2, 5, 10};
-    static const char *nm[4] = {"Off", "2 min", "5 min", "10 min"};
-    for (int k = 0; k < 4; k++)
-        btn(i, 1192 - 28 - (4 - k) * 150 - (3 - k) * 12, 8, 150, 80, nm[k], 28, G.pf.idle_min == mins[k] ? K_SEL : K_NORM, A_IDLE, mins[k], 0);
+    lab(i, "Start the clock screen after", 30, P.text, 28, 30, 420, LV_TEXT_ALIGN_LEFT);
+    static const int mins[7] = {1, 2, 5, 10, 15, 30, 0};
+    static const char *nm[7] = {"1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"};
+    for (int k = 0; k < 7; k++)
+        btn(i, 1192 - 28 - (7 - k) * 104 - (6 - k) * 8, 8, 104, 80, nm[k], 24, G.pf.idle_min == mins[k] ? K_SEL : K_NORM, A_IDLE, mins[k], 0);
     /* Screen off: this long after the saver starts the backlight goes out (never while a print runs or an alert waits). */
     lv_obj_t *o = card(r, PADX, 328, 1192, 96);
     lab(o, "Screen off after", 30, P.text, 28, 30, 380, LV_TEXT_ALIGN_LEFT);
@@ -3934,7 +3934,7 @@ static void presence_sync(void) {
 /* While the saver is up: the stage the touch timers give, except that a screen that would be off stays dim (15 percent) for as long as
  * there has been motion within the hold time. Strong motion wakes the screen in paddy_ui_motion, not here. */
 static void saver_follow(void) {
-    int stage = (int)paddy_idle_stage(G.pf.idle_min, G.pf.off_min, lv_display_get_inactive_time(NULL), false, saver_keep_dim());
+    int stage = (int)paddy_idle_stage(paddy_saver_delay_min(G.pf.idle_min, busy()), G.pf.off_min, lv_display_get_inactive_time(NULL), false, saver_keep_dim());
     if (stage == PADDY_SCREEN_FULL) stage = PADDY_SCREEN_DIM; /* only a touch ends the saver */
     bool pdim = false;
     if (G.pf.presence && G.pres_mode == PADDY_PMODE_WATCH) {
@@ -4081,8 +4081,13 @@ static void tick_cb(lv_timer_t *t) {
     theme_follow();
     bl_follow();
     if (G.screen == S_AUTO) render(false); /* the page says whether the camera's readings are in use */
-    bool blocked = paddy_saver_blocked(G.screen == S_CAMERA, busy()); /* a dialog, a done card or offline never hold the saver off */
-    int stage = (int)paddy_idle_stage(G.pf.idle_min, G.pf.off_min, lv_display_get_inactive_time(NULL), blocked && !G.idle.saver, saver_keep_dim());
+    paddy_pcard_t hk;
+    paddy_printcard(&G.st, &G.v, 0, &hk);
+    /* the clock screen never starts over the camera, a sheet, a dialog or the keyboard, help, or any active alert; and while a print runs or warms up
+     * it waits at least 10 minutes after the last touch */
+    bool blocked = paddy_saver_held(G.screen == S_CAMERA, busy(), G.sheet != SH_NONE || G.al_kb != NULL,
+                                    paddy_help_is_open(), hk.level != PADDY_PC_OK || G.st.alert_count > 0 || (G.st.health[0] && strcmp(G.st.health, "ok")));
+    int stage = (int)paddy_idle_stage(paddy_saver_delay_min(G.pf.idle_min, busy()), G.pf.off_min, lv_display_get_inactive_time(NULL), blocked && !G.idle.saver, saver_keep_dim());
     if (G.idle.saver) {
         saver_follow();
         if (G.saver_stage == PADDY_SCREEN_DIM) {
