@@ -1591,7 +1591,7 @@ static void test_printcard(void) {
         snprintf(w.watch_status, sizeof w.watch_status, "warning");
         snprintf(w.watch_model, sizeof w.watch_model, "vision");
         paddy_ai_lines(&w, 2000, l);
-        CHECK(!strcmp(l[0], "Possible problem") && !strcmp(l[1], "Last look: possible problem, 70% sure") && !strcmp(l[2], "Checked 2 min ago") && !strcmp(l[3], "Every 3 min") && !strcmp(l[4], "Looked at by vision"));
+        CHECK(!strcmp(l[0], "Possible problem") && !strcmp(l[1], "Last look: possible problem, 70% sure") && !strcmp(l[2], "Checked 2 min ago") && !strcmp(l[3], "Every 3 min") && !strcmp(l[4], "Checked by the vision model (vision)"));
         w.watch_down = true;
         paddy_ai_lines(&w, 2000, l);
         CHECK(!strcmp(l[0], "Can't reach the AI"));
