@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Paddy home screen mockups (v21)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Reference design for the Tab5 and web home screen. Each .frame is the real 1280x720 panel (drawn at 680 px and zoomed 1.882x).
+     Build to match these pixel sizes, colors and positions. Open this file in a browser at 100% to compare with a capture. -->
+<style>
+body{margin:0;background:#888;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.frame{width:1280px;height:720px;margin:20px auto;overflow:hidden;background:#f4f6fb}
+.zoom{width:680px;height:382.5px;zoom:1.8824;position:relative;color:#16181d}
+h1{font:600 18px sans-serif;color:#fff;max-width:1280px;margin:20px auto 0}
+.abs{position:absolute}
+.btn{border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;border:1px solid #c9ced8;background:#e3e6ed}
+.btn.p{background:#0a6cff;color:#fff;border-color:#0a6cff}
+.card{background:#fff;border:1px solid #e1e4ea;border-radius:12px}
+.card.warm{background:#fff}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.pic{background:#2a2d33;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#cfd3da;font-size:10px;text-align:center}
+.bx{background:#1d1f24;border-radius:12px;position:absolute;overflow:hidden;display:flex}
+.chip{border-radius:10px;padding:5px 8px;font-size:13px;font-weight:600;display:flex;gap:5px;align-items:center;justify-content:space-between;white-space:nowrap}
+.lbl{font-size:9px;font-weight:700}
+.dots{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;gap:6px}
+.ins{display:flex;align-items:center;gap:12px;min-width:0}
+.ins i{font-size:30px;flex:none;font-style:normal;width:30px;text-align:center}
+.ins b{display:block;font-size:22px;font-weight:700;line-height:1.15;white-space:nowrap}
+.ins span{display:block;font-size:14px;color:#444;line-height:1.25;white-space:nowrap}
+.ib{width:26px;height:26px;border-radius:8px;background:#e6e9f0;display:flex;align-items:center;justify-content:center;font-size:13px}
+</style></head><body>
+
+<h1>Printing</h1>
+<div class="frame"><div class="zoom">
+  <div class="abs" style="left:3%;top:1.5%;height:6%;display:flex;align-items:center;gap:8px"><span style="font-size:13px;color:#1a9a3c">Wi-Fi</span><span style="width:1px;height:16px;background:#cfd3da"></span><span style="font-size:13px;color:#444">Bambu P1S</span></div>
+  <div class="abs" style="right:3%;top:1.5%;height:6%;display:flex;gap:7px;align-items:center">
+    <span class="ib" style="background:#dff3e4;color:#16692f;width:30px;border-radius:99px">AI</span>
+    <span style="display:flex;gap:6px;background:#e6e9f0;border-radius:99px;padding:5px 9px"><i class="dot" style="background:#e22;opacity:.3"></i><i class="dot" style="background:#fff;border:1px solid #ccc;opacity:.4"></i><i class="dot" style="background:#24d;opacity:.3"></i><i class="dot" style="background:#111;box-shadow:0 0 0 2px #f4f6fb,0 0 0 3px #0a6cff"></i></span>
+    <span class="ib" style="background:#ffd84d">Li</span><span class="ib">?</span><span class="ib">Se</span>
+  </div>
+  <div class="abs card" style="left:3%;right:3%;top:8.5%;height:38.5%;padding:10px;display:flex;gap:14px">
+    <div class="pic" style="width:128px;height:100%;flex:none">plate picture<br>(current plate)</div>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1"><span style="font-size:28px;font-weight:800;letter-spacing:.5px;color:#0a6cff">PRINTING</span><span style="font-size:18px;font-weight:600;color:#333;white-space:nowrap">Ready by 11:06 PM</span></div>
+      <div style="min-width:0;line-height:1.2"><div style="font-size:17px;font-weight:700;white-space:nowrap">AMS 2 Pro Lattice Dry Pods</div><div style="font-size:12px;color:#667;white-space:nowrap">Part: Dry Pod body · plate 1 of 1</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;line-height:1"><span style="font-size:46px;font-weight:700;color:#0a6cff">25%</span><span style="font-size:40px;font-weight:700;white-space:nowrap">1 h 24 m</span></div>
+      <div style="height:8px;background:#dfe3ea;border-radius:4px"><div style="width:25%;height:100%;background:#0a6cff;border-radius:4px"></div></div>
+    </div>
+  </div>
+  <div class="abs card" style="left:3%;width:59%;top:49%;height:35.5%;padding:6px 16px;display:flex;flex-direction:column;justify-content:center;gap:14px">
+    <div class="ins"><i style="color:#b35c00">&#9776;</i><div><b>Keep door open a little</b><span>You're printing PLA, which likes cool air</span></div></div>
+    <div class="ins"><i style="color:#b3261e">&#9888;</i><div><b>Do not touch inside</b><span>The hot nozzle and bed could burn you</span></div></div>
+  </div>
+  <div class="bx" style="right:3%;width:34%;top:49%;height:35.5%">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="flex:1;min-width:0;height:100%;padding:4px 0 14px"><rect x="9" y="4" width="82" height="92" rx="7" fill="#33363d" stroke="#5a5e68" stroke-width="2"/><rect x="15" y="20" width="70" height="70" rx="4" fill="#939cac"/><rect x="22" y="78" width="56" height="6" fill="#ff5a4d"/><rect x="44" y="38" width="13" height="11" rx="2" fill="#ff5a4d"/></svg>
+    <div style="width:44%;padding:8px 8px 18px 0;display:flex;flex-direction:column;justify-content:space-between">
+      <div class="chip" style="background:#4a1f1d;color:#ff8a80"><span>220°</span><span class="lbl">HOT</span></div>
+      <div class="chip" style="background:#4a1f1d;color:#ff8a80"><span>60°</span><span class="lbl">HOT</span></div>
+      <div class="chip" style="background:#ffd84d;color:#2a2200"><span>Light</span><span class="lbl">ON</span></div>
+    </div>
+    <div class="dots"><i style="width:16px;height:6px;border-radius:3px;background:#fff"></i><i style="width:6px;height:6px;border-radius:50%;background:#8a8f99"></i><i style="width:6px;height:6px;border-radius:50%;background:#8a8f99"></i></div>
+  </div>
+  <div class="abs btn" style="left:3%;top:87%;width:22%;height:10%">Skip part</div>
+  <div class="abs btn p" style="left:27.3%;top:87%;width:22%;height:10%">Pause</div>
+  <div class="abs btn" style="left:55%;top:87%;width:20%;height:10%">Hold to stop</div>
+  <div class="abs btn" style="left:77%;top:87%;width:20%;height:10%">Details</div>
+</div></div>
+
+<h1>Warming up</h1>
+<div class="frame"><div class="zoom">
+  <div class="abs" style="left:3%;top:1.5%;height:6%;display:flex;align-items:center;gap:8px"><span style="font-size:13px;color:#1a9a3c">Wi-Fi</span><span style="width:1px;height:16px;background:#cfd3da"></span><span style="font-size:13px;color:#444">Bambu P1S</span></div>
+  <div class="abs card" style="left:3%;right:3%;top:8.5%;height:38.5%;padding:10px;display:flex;gap:14px">
+    <div class="pic" style="width:128px;height:100%;flex:none">plate picture<br>(current plate)</div>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;line-height:1"><span style="font-size:28px;font-weight:800;letter-spacing:.5px;color:#0a6cff">WARMING UP</span><span style="font-size:18px;font-weight:600;color:#333;white-space:nowrap">Ready by 10:55 PM</span></div>
+      <div style="min-width:0;line-height:1.2"><div style="font-size:17px;font-weight:700;white-space:nowrap">AMS 2 Pro Lattice Dry Pods</div><div style="font-size:12px;color:#667;white-space:nowrap">Part: Dry Pod body · plate 1 of 1</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;line-height:1"><span style="font-size:34px;font-weight:700;color:#e8890c">Bed 64° of 75°</span><span style="font-size:40px;font-weight:700;white-space:nowrap">1 h 53 m</span></div>
+      <div style="height:8px;background:#dfe3ea;border-radius:4px"><div style="width:85%;height:100%;background:#e8890c;border-radius:4px"></div></div>
+    </div>
+  </div>
+  <div class="abs card" style="left:3%;width:59%;top:49%;height:35.5%;padding:6px 16px;display:flex;flex-direction:column;justify-content:center;gap:14px">
+    <div class="ins"><i style="color:#0a4fc2">&#9202;</i><div><b>Printing starts soon</b><span>Bed 64° of 75°, nothing for you to do</span></div></div>
+    <div class="ins"><i style="color:#b3261e">&#9888;</i><div><b>Do not touch inside</b><span>The hot nozzle and bed could burn you</span></div></div>
+  </div>
+  <div class="bx" style="right:3%;width:34%;top:49%;height:35.5%">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="flex:1;min-width:0;height:100%;padding:4px 0 14px"><rect x="9" y="4" width="82" height="92" rx="7" fill="#33363d" stroke="#5a5e68" stroke-width="2"/><rect x="15" y="20" width="70" height="70" rx="4" fill="#15161a"/><rect x="22" y="78" width="56" height="6" fill="#f0a020"/><rect x="44" y="38" width="13" height="11" rx="2" fill="#f0a020"/></svg>
+    <div style="width:44%;padding:8px 8px 18px 0;display:flex;flex-direction:column;justify-content:space-between">
+      <div class="chip" style="background:#4a3411;color:#ffc062"><span>180°</span><span class="lbl">HEATING</span></div>
+      <div class="chip" style="background:#4a3411;color:#ffc062"><span>64°</span><span class="lbl">HEATING</span></div>
+      <div class="chip" style="background:#3a3d45;color:#b4b8c2"><span>Light</span><span class="lbl">OFF</span></div>
+    </div>
+    <div class="dots"><i style="width:16px;height:6px;border-radius:3px;background:#fff"></i><i style="width:6px;height:6px;border-radius:50%;background:#8a8f99"></i><i style="width:6px;height:6px;border-radius:50%;background:#8a8f99"></i></div>
+  </div>
+  <div class="abs btn" style="left:3%;top:87%;width:46%;height:10%">Cancel</div>
+  <div class="abs btn" style="left:51%;top:87%;width:46%;height:10%">Details</div>
+</div></div>
+
+<h1>Idle (Ready)</h1>
+<div class="frame"><div class="zoom">
+  <div class="abs" style="left:3%;top:1.5%;height:6%;display:flex;align-items:center;gap:8px"><span style="font-size:13px;color:#1a9a3c">Wi-Fi</span><span style="width:1px;height:16px;background:#cfd3da"></span><span style="font-size:13px;color:#444">Bambu P1S</span></div>
+  <div class="abs card" style="left:3%;right:3%;top:8.5%;height:30%;padding:10px;display:flex;gap:14px">
+    <div class="pic" style="width:110px;height:100%;flex:none;background:#d8f1f5;color:#2a6">mascot</div>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px;line-height:1.1"><div style="font-size:48px;font-weight:800;letter-spacing:.5px;color:#0a6cff">READY</div><div style="font-size:20px;color:#444">Last print finished 6 min ago</div></div>
+    <div style="display:flex;flex-direction:column;justify-content:center;align-items:flex-end;line-height:1.1"><div style="font-size:13px;color:#667">Plate</div><div style="font-size:40px;font-weight:700;color:#d3322a">62°</div><div style="font-size:13px;color:#d3322a;font-weight:600">cooling</div></div>
+  </div>
+  <div class="abs card" style="left:3%;width:59%;top:41%;height:35.5%;padding:6px 16px;display:flex;flex-direction:column;justify-content:center;gap:14px">
+    <div class="ins"><i style="color:#b35c00">&#9998;</i><div><b>Clear the plate</b><span>Last print finished 6 min ago</span></div></div>
+    <div class="ins"><i style="color:#b3261e">&#9888;</i><div><b>Do not touch inside</b><span>The hot nozzle and bed could burn you</span></div></div>
+  </div>
+  <div class="bx" style="right:3%;width:34%;top:41%;height:35.5%">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" style="flex:1;min-width:0;height:100%;padding:4px 0 14px"><rect x="9" y="4" width="82" height="92" rx="7" fill="#33363d" stroke="#5a5e68" stroke-width="2"/><rect x="15" y="20" width="70" height="70" rx="4" fill="#15161a"/><rect x="22" y="78" width="56" height="6" fill="#ff5a4d"/><rect x="44" y="38" width="13" height="11" rx="2" fill="#5aa9ff"/></svg>
+    <div style="width:44%;padding:8px 8px 18px 0;display:flex;flex-direction:column;justify-content:space-between">
+      <div class="chip" style="background:#173250;color:#7db8ff"><span>48°</span><span class="lbl">COOL</span></div>
+      <div class="chip" style="background:#4a1f1d;color:#ff8a80"><span>62°</span><span class="lbl">HOT</span></div>
+      <div class="chip" style="background:#3a3d45;color:#b4b8c2"><span>Light</span><span class="lbl">OFF</span></div>
+    </div>
+    <div class="dots"><i style="width:16px;height:6px;border-radius:3px;background:#fff"></i><i style="width:6px;height:6px;border-radius:50%;background:#8a8f99"></i></div>
+  </div>
+  <div class="abs btn p" style="left:3%;top:79%;width:35%;height:17%;font-size:17px">Find something to print</div>
+  <div class="abs btn" style="left:40%;top:79%;width:18%;height:17%">Library</div>
+  <div class="abs btn" style="left:60%;top:79%;width:18%;height:17%">Filaments</div>
+  <div class="abs btn" style="left:80%;top:79%;width:17%;height:17%">Controls</div>
+</div></div>
+</body></html>
