@@ -1873,7 +1873,7 @@ void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy
         char a[16], b[16];
         paddy_temp_text(a, sizeof a, pr.now, units);
         paddy_temp_text(b, sizeof b, pr.target, units);
-        if (pr.target > 0) snprintf(temp, sizeof temp, "%s of %s", a, b); else snprintf(temp, sizeof temp, "%s", a);
+        if (pr.target > 0) snprintf(temp, sizeof temp, "%.8s of %.8s", a, b); else snprintf(temp, sizeof temp, "%.8s", a);
         out->kind = PADDY_SV_WARMING;
         out->bar = true;
         out->pct = pr.pct;
