@@ -58,7 +58,7 @@ Menu, **Sounds & units**.
 | Volume | Web and Tab5 | Low, Mid, High. Default: Mid. | Changing it plays a sample. On the Tab5, Low is 35 percent, Mid 65 and High 100. |
 | Quiet hours | Web and Tab5 | On or off, with a From and a To hour. Default: off, 22:00 to 07:00. | Only error tones play inside this window. |
 | Temperature | Web and Tab5 | °C or °F. Default: °C. | The unit shown for the nozzle, bed and chamber. |
-| Clock | Web and Tab5 | 12 h or 24 h. Default: 12 h. | How times show on screen, such as "Ready at". |
+| Clock | Web and Tab5 | 12 h or 24 h. Default: 12 h. | How times show on screen, such as "Ready by". |
 
 ## Costs, light, timelapse and time zone {#server-side}
 
@@ -72,7 +72,7 @@ Web: Menu, **Costs & timelapse**. Tab5: Menu, **Costs**. These are saved on the 
 | Currency | Web and Tab5 | $, € or £. Default: $. | The symbol next to the costs. |
 | Timelapse | Web and Tab5 | On or off. Default: off. | Keeps the camera on during prints and records a timelapse. See [Library and timelapse](library-and-timelapse.md). |
 | Turn light off when not printing | Web and Tab5 | Never, 1, 5 or 15 minutes. Default: 5 minutes. | The server turns the chamber light off once the printer has been idle this long. |
-| Time zone | Web (Costs & timelapse) and Tab5 (Sounds & units) | A zone name such as `America/New_York`. Default: automatic. | Sets the clock, "Ready at" and quiet hours on every screen. Automatic uses the zone the first signed-in browser reported, then the server's own zone. On the Tab5 you step through the zones and it shows "Set on the server". |
+| Time zone | Web (Costs & timelapse) and Tab5 (Sounds & units) | A zone name such as `America/New_York`. Default: automatic. | Sets the clock, "Ready by" and quiet hours on every screen. Automatic uses the zone the first signed-in browser reported, then the server's own zone. On the Tab5 you step through the zones and it shows "Set on the server". |
 
 If a number is out of range, the screen says "Those numbers are out of range." Enter a value inside the range above and save again. If a time zone is not known, it says "That time zone is not known." Pick one from the list.
 

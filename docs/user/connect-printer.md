@@ -43,7 +43,7 @@ Use your own values. The access code is never taken as a command-line option, so
 
 The first start prints a PIN. Open `http://localhost:8080` (or the address of the machine running Paddy) and type it. You'll know it worked when the top left says **Online**.
 
-Check the time zone once. Paddy uses the zone of the first browser that signs in, so the clock and "Ready at" are usually right at once. If they are not, choose your zone in **Settings**, **Costs**, **Time zone** (on the Tab5, **Sounds & units**).
+Check the time zone once. Paddy uses the zone of the first browser that signs in, so the clock and "Ready by" are usually right at once. If they are not, choose your zone in **Settings**, **Costs**, **Time zone** (on the Tab5, **Sounds & units**).
 
 ## If it doesn't connect
 

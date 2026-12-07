@@ -368,7 +368,7 @@ function home(){
  const cam=`<button class="prev" data-act="go" data-v="${hp===1?'camera':'details'}">${pbody}${dots}</button>`;
  const pill=`<span class="spill ${paused?'pa':done?'ok':failed?'er':''}">${heat?'Preparing':paused?'Paused':done?'Done':failed?'Failed':'Printing'}</span>`;
  const sf=safety(); // before mid: the done line reads it
- const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>${heatLine()}`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready at')}</div>`;
+ const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>${heatLine()}`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready by')}</div>`;
  const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(jn())}</button>${mid}${pill}${wChip()}${fChip()}</div>`;
  const sbar=sf?`<div class="sbar ${sf.k}">${ic(sf.k==='ok'?'check':'alert',40)}<b>${sf.h}</b><span>${sf.t}</span></div>`:'';
  const pi=pinfo()||{},fl=pi.filaments||[];
@@ -379,7 +379,26 @@ function home(){
  const strip=!rich&&!facts&&!chip?'':`<div class="about ${rich?'':'slim'}" ${rich||facts?'data-act="go" data-v="details"':''}>${rich?`<div class="ab1">${own?`<b>${esc(pi.title)}</b>`:''}${pi.designer?`<span>by ${esc(pi.designer)}</span>`:''}</div>`:''}<div class="abf">${sw}<span class="abt">${esc(facts)}</span>${chip}</div></div>`;
  const acts=`<div class="acts a3">${done||failed?`<button class="btn pri f1" data-act="go" data-v="library">${ic('play',34)}Print again</button><button class="btn f1" data-act="done">Clear plate</button>`:`${heat?'':paused?`<button class="btn pri f1" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f1" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1 stp" data-act="stopask"><i class="sq"></i>${heat?'Cancel':'Stop'}</button>${!heat&&skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}`}<button class="btn f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`;
  const sbarBig=sf?`<div class="sbar big ${sf.k}">${ic(sf.k==='ok'?'check':'alert',84)}<div><b>${sf.h}</b><span>${sf.t}</span></div></div>`:'';
+ if(heat||paused||S.mode==='printing'){ // the print screen: ring and status word, the time and "Ready by", the plate picture, one item card
+  const p=prep(),word=heat?(steps[S.stage]||steps[0]):paused?'Paused':'Printing';
+  const col=heat?`<div class="hcol"><div class="stw">${esc(word)}</div><div class="big">${deg(Math.round(p.now))}${p.tgt>0?' of '+deg(p.tgt):''}</div><div class="rdy">${startsIn()}</div></div>`
+   :`<div class="hcol"><div class="stw${paused?' pa':''}">${word}</div><div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready by')}</div></div>`;
+  return `<div class="scr">${homeTop()}<div class="mid">${heat?ringPrep(p):ring(true)}${col}${cam}</div>${itemCard(heat,sf)}${acts}</div>`}
  return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${strip?sbar+strip:sbarBig}${acts}</div>`}
+// Preparing: the heater the printer is waiting for, how far along it is, shown in the ring instead of a misleading percent
+function prep(){const st=S.stage||0,noz=st>=2,now=noz?S.nozzle[0]:S.bed[0],tgt=noz?S.nozzle[1]:S.bed[1];return{now,tgt,noz,pct:tgt>0?Math.max(0,Math.min(100,Math.round(now*100/tgt))):0}}
+function ringPrep(p){const r=118,c=2*Math.PI*r;return `<div class="ring m-heating"><svg viewBox="0 0 280 280"><circle cx="140" cy="140" r="${r}" fill="none" stroke="var(--card2)" stroke-width="26"/><circle class="arc" cx="140" cy="140" r="${r}" fill="none" stroke="currentColor" stroke-width="26" stroke-linecap="round" stroke-dasharray="${c}" style="stroke-dashoffset:${c*(1-p.pct/100)}" transform="rotate(-90 140 140)"/></svg><b style="font-size:72px">${deg(Math.round(p.now))}</b></div>`}
+// The item details card, the same words as the Tab5 (paddy_pinfo_card): title, part and plate, a short summary, material and layer, the Watching and safety chips
+function itemCard(heat,sf){
+ const pi=pinfo()||{},fl=pi.filaments||[],parts=pi.parts||[],pc=pi.partCount||parts.length;
+ let part=parts[0]?'Part: '+parts[0]+(pc>1?' and '+(pc-1)+' more':''):'';
+ if(pi.plate)part+=(part?'  ·  ':'')+(pi.plates?(part?'plate ':'Plate ')+pi.plate+' of '+pi.plates:'Plate '+pi.plate);
+ const facts=[pc?pc+' part'+(pc===1?'':'s'):'',pi.layerMM?pi.layerMM+' mm layers':'',pi.nozzleMM?pi.nozzleMM+' mm nozzle':''].filter(Boolean).join('  ·  ');
+ const mat=[fl.map(f=>f.type).filter(Boolean).join(' + '),pi.grams?Math.round(pi.grams)+' g':''].filter(Boolean).join('  ·  ');
+ const sw=fl.filter(f=>f.color&&f.color[0]==='#').map(f=>`<i class="sw" style="background:${esc(f.color)}"></i>`).join('');
+ const layer=!heat&&S.total>0?`Layer ${S.layer} of ${S.total}`:'';
+ const sch=sf?`<span class="schip ${sf.k}">${ic(sf.k==='ok'?'check':'alert',26)}${sf.h}  ·  ${sf.t}</span>`:'';
+ return `<div class="icard" data-act="go" data-v="details"><div class="it">${esc(pi.title||jn())}</div>${part?`<div class="ip">${esc(part)}</div>`:''}${facts?`<div class="ip">${esc(facts)}</div>`:''}<div class="im">${sw}${mat?`<span>${esc(mat)}</span>`:''}${layer?`<span>${layer}</span>`:''}${tipChipBtn()}</div><div class="ichips">${wChip()}${sch}</div></div>`}
 function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?`Slot ${S.sel+1} (${esc(a.t)}) has ${a.r}% left.`:'Check the spool.';
  const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${esc(jn())} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;
