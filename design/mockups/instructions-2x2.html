@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Instruction rows as a 2 by 2 grid</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+body{margin:0;background:#8b93a1;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px;width:1300px}
+.cap{font:600 14px sans-serif;color:#fff;margin:0 0 5px}
+.vp{width:630px;height:354px;overflow:hidden;border-radius:10px;position:relative}
+.s{width:680px;height:382.5px;transform-origin:0 0;transform:scale(.926);position:absolute;left:0;top:0;background:radial-gradient(120% 90% at 20% 0%,#1a2230 0%,#0d1117 60%);color:#f2f5fa}
+.abs{position:absolute}.muted{color:#9aa4b5}
+.card{position:absolute;border-radius:12px;background:linear-gradient(180deg,#1b212b,#161b23);border:1px solid #2a313d;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 16px rgba(0,0,0,.35)}
+.hd{position:absolute;left:14px;right:14px;top:8px;height:26px;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.ib{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;border:1px solid rgba(128,140,160,.35);background:rgba(128,140,160,.12)}
+.badge{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.cell{position:absolute;height:60px;display:flex;align-items:center;gap:9px;padding:0 9px;border-radius:12px;background:linear-gradient(180deg,#1b212b,#161b23);border:1px solid #2a313d;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.cell b{display:block;font-size:17px;font-weight:800;line-height:1.1;white-space:nowrap}.cell span{display:block;font-size:12px;color:#9aa4b5;margin-top:2px;white-space:nowrap}
+.chip{display:flex;align-items:center;gap:5px;border-radius:8px;padding:4px 7px;border:1px solid}
+.chip small{display:block;font-size:8px;letter-spacing:1px;font-weight:700;opacity:.85}.chip b{font-size:15px}
+.btn{position:absolute;top:326px;height:46px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;background:linear-gradient(180deg,#1f2631,#181e27);border:1px solid #2c3441}
+</style></head><body><div class="grid" id="g"></div>
+<script>
+function bd(i,c){return '<div class="badge" style="background:'+c+'26;color:'+c+';border:1px solid '+c+'55"><i class="ti '+i+'"></i></div>';}
+function cell(x,y,w,i,c,t,s){return '<div class="cell" style="left:'+x+'px;top:'+y+'px;width:'+w+'px">'+bd(i,c)+'<div style="min-width:0"><b>'+t+'</b><span>'+s+'</span></div></div>';}
+function chip(l,v,ic,col,bg){return '<div class="chip" style="color:'+col+';background:'+bg+';border-color:'+col+'55"><i class="ti '+ic+'" style="font-size:16px"></i><div><small>'+l+'</small><b>'+v+'</b></div></div>';}
+function head(){return '<div class="hd"><div style="display:flex;gap:8px;align-items:center"><i class="ti ti-wifi" style="color:#2fbf71;font-size:18px"></i>Bambu P1S</div><div style="display:flex;gap:4px"><i style="width:18px;height:6px;border-radius:3px;background:#4d9bff"></i><i style="width:6px;height:6px;border-radius:50%;background:#414b5a"></i><i style="width:6px;height:6px;border-radius:50%;background:#414b5a"></i></div><div style="display:flex;gap:6px"><span class="ib" style="color:#2fbf71"><i class="ti ti-eye"></i></span><span class="ib" style="color:#ffd061"><i class="ti ti-sun"></i></span><span class="ib"><i class="ti ti-settings"></i></span></div></div>'+
+ '<div class="card" style="left:14px;right:14px;top:42px;height:120px"></div><div class="abs" style="left:26px;top:50px;line-height:1"><div style="display:flex;align-items:center;gap:8px"><span class="badge" style="width:38px;height:38px;background:#4d9bff26;color:#4d9bff;border:1px solid #4d9bff66"><i class="ti ti-printer" style="font-size:22px"></i></span><span style="font-size:34px;font-weight:800;color:#4d9bff">PRINTING</span></div><div style="font-size:44px;font-weight:800;margin-top:10px">1h24m</div></div><div class="abs" style="right:30px;top:46px;text-align:right;line-height:1"><div style="font-size:92px;font-weight:800;color:#4d9bff">25<span style="font-size:32px">%</span></div><div style="font-size:19px;font-weight:800;margin-top:4px;color:#e6edf7">Ready by 11:06 PM</div></div>'+
+ '<div class="abs" style="left:14px;right:14px;top:170px;height:9px;border-radius:5px;background:#262d39"><i style="display:block;width:25%;height:100%;border-radius:5px;background:linear-gradient(90deg,#4d9bffaa,#4d9bff)"></i></div>';}
+var btns='<div class="btn" style="left:14px;width:262px;background:linear-gradient(180deg,#4d9bff,#2f7fe6);border-color:#4d9bff;color:#fff">Pause</div><div class="btn" style="left:284px;width:230px;color:#ff6b61;border-color:#ff6b6155">Hold to stop</div><div class="btn" style="left:522px;width:144px">More</div>';
+var W=321;
+var temps=chip('NOZZLE','220°','ti-flame','#ff8a80','#2b2024')+chip('BED','60°','ti-temperature','#ff8a80','#2b2024')+chip('FAN','40%','ti-propeller','#6db3ff','#16263a');
+var tempcard='<div class="cell" style="left:'+(14+W+8)+'px;top:254px;width:'+W+'px;gap:6px;justify-content:space-between;padding:0 6px">'+temps+'</div>';
+var S=[
+['ABS: 2 by 2 (door, ventilation, safety, live temperatures)',head()+cell(14,186,W,'ti-door','#ffb020','Keep door closed','ABS likes warm air')+cell(14+W+8,186,W,'ti-wind','#ffb020','Ventilate the room','ABS fumes smell strong')+cell(14,254,W,'ti-hand-stop','#ff5a4f','Do not touch inside','Nozzle and bed can burn you')+tempcard+btns],
+['PLA: 2 by 2 (door, second tip only when it matters, safety, live temperatures)',head()+cell(14,186,W,'ti-door','#ffb020','Door open a little','PLA likes cool air')+cell(14+W+8,186,W,'ti-circle-check','#2fbf71','Smell is mild','No fume warning for PLA')+cell(14,254,W,'ti-hand-stop','#ff5a4f','Do not touch inside','Nozzle and bed can burn you')+tempcard+btns]
+];
+var g=document.getElementById('g');S.forEach(function(x){var d=document.createElement('div');d.innerHTML='<p class="cap">'+x[0]+'</p><div class="vp"><div class="s">'+x[1]+'</div></div>';g.appendChild(d);});
+</script></body></html>
