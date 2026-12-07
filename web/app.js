@@ -191,7 +191,7 @@ function sync(d){
  else if(d.bed.now>0&&d.bed.now<=35&&S.cool.length){S.cool=[];S.cooled=true}
  if(S.saver&&(((m==='runout'||m==='failed'||m==='lowfil')&&S.mode!==m)||(d.door&&!wasDoor)))wakeScreen();
  if(!S.lib&&!S.libTried&&S.authed&&['printing','paused','lowfil','runout'].includes(m)){S.libTried=true;loadLib()} // plate grams for the filament chip
- gWatch(m);S.mode=m;S.light=d.light;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
+ gWatch(m);S.mode=m;S.light=d.light;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
  heatTick();hotTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  if(S.authed&&(m==='printing'||m==='paused')&&S.objsJob!==S.job){S.objsJob=S.job;S.objs=null;loadObjs()} // ask once per print whether it has objects to skip
@@ -456,16 +456,12 @@ function saverScr(){
  if(S.sstage==='off')return `<div class="scr saver off"></div>`;
  const d=new Date(),hm=S.clock24?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s?[AP]M/i,'');
  const ap=S.clock24?'':(d.getHours()<12?'AM':'PM');
- let line;
- if(S.conn!=='ok')line='Printer offline';
- else if(busy())line=`${esc(jn())} · ${S.pct}% · ${fmt(rem())} left`;
- else if(S.mode==='done')line='Print complete';
- else if(S.mode==='failed')line='Print failed';
- else line='Ready';
- const bar=busy()&&S.conn==='ok'?`<div class="saverbar"><i style="width:${S.pct}%"></i></div>`:'';
- return `<div class="scr saver" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="sblk" style="left:${S.sx}px;top:${S.sy}px"><div class="sclock">${hm}<small>${ap}</small></div><div class="sline">${line}</div>${bar}<div class="shint">Tap to wake</div>${pose('sleeping',150,'sleepy')}</div></div>`}
+ const live=['printing','paused','heating'].includes(S.mode),rm=live?rem():0;
+ const o=psSaver({mode:S.mode,conn:S.conn,pct:S.pct,remMin:rm,readyBy:rm?eta().replace('Done at ',''):'',now:Date.now()/1000,endedAt:S.endedAt,bed:S.bed,nozzle:S.nozzle,stage:S.stage,ai:live?psAi(S.watch,Date.now()/1000):null,units:S.units});
+ const alertIc=o.level?`<span class="svic">${ic(o.level==='er'?'alert':'eyewarn',46)}</span>`:'';
+ return `<div class="scr saver ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="sblk" style="left:${S.sx}px;top:${S.sy}px"><div class="sclock">${hm}<small>${ap}</small></div><div class="sst">${alertIc}${esc(o.status)}</div>${o.time>=0?`<div class="stime">${fmt(o.time)}</div>`:''}${o.line1?`<div class="sline">${esc(o.line1)}</div>`:''}${o.line2?`<div class="sline">${esc(o.line2)}</div>`:''}${o.bar>=0?`<div class="saverbar"><i style="width:${o.bar}%"></i></div>`:''}${o.alert?`<div class="sline sal">${esc(o.alert)}</div>`:''}<div class="shint">${esc(psL().saver.wake)}</div></div></div>`}
 // ---------- the saver stages: full, dim (a clock that roams), off ----------
-const keepDim=()=>busy()||S.alerts.length>0||S.mode==='failed'||S.sheet==='qprompt';
+const keepDim=()=>busy()||S.alerts.length>0||!!(psAi(S.watch,Date.now()/1000)&&['possible','failing'].includes(psAi(S.watch,Date.now()/1000).k))||S.mode==='failed'||S.sheet==='qprompt';
 function placeSaver(){const st=$('#stage'),p=spot(S.hop,SB_W,SB_H,st.offsetWidth,st.offsetHeight);S.sx=p.x;S.sy=p.y}
 function setStage(next){
  const was=S.sstage;if(next===was)return;S.sstage=next;

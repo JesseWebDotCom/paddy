@@ -134,3 +134,35 @@ function printScreen(){
  const box=hp===1?`<button class="pbox cam" data-act="go" data-v="camera"><div class="pbin">${camBox('sq')}</div>${dots}</button>`:`<div class="pboxw">${psPrinter()}${dots}</div>`;
  return `<div class="scr v21">${homeTop()}${top}<div class="bot">${panel}${box}</div>${acts}</div>`;
 }
+
+/* ---------- the clock screen saver (dim stage): same rules as paddy_saver_card in the Tab5 core ---------- */
+// in: {mode, conn, pct, remMin, now (unix s), endedAt, bed:[now,target], nozzle:[now,target], stage (heating step), ai, issue, units, hm}
+// out: {kind, status, line1, line2, alert, bar (percent or -1), time (minutes left or -1), level: ''|'wa'|'er'}
+function psSaver(x){
+ const L=psL().saver,T=psL().status,live=['printing','paused','heating'].includes(x.mode);
+ const o={kind:'ready',status:L.ready,line1:'',line2:'',alert:'',bar:-1,time:-1,level:''};
+ const deg=v=>x.units==='F'?Math.round(v*9/5+32)+'°':Math.round(v)+'°';
+ if(x.conn!=='ok'){o.kind='offline';o.status=L.offline;return o}
+ const at=x.remMin>0?x.readyBy||'':'';
+ const ago=x.endedAt&&x.now>x.endedAt?psAgo(x.endedAt,x.now):'';
+ if(x.mode==='heating'){
+  const noz=(x.stage||0)>=2,now=noz?x.nozzle[0]:x.bed[0],tgt=noz?x.nozzle[1]:x.bed[1];
+  o.kind='warming';o.status=T.warming;o.bar=tgt>0?Math.max(0,Math.min(100,Math.round(now*100/tgt))):0;o.time=x.remMin>0?x.remMin:-1;
+  o.line2=at?psf(L.readyByBed,{at,temp:Math.round(now)+' of '+deg(tgt)}):psf(L.readyByBed.replace(/^Ready by \{at\} · /,''),{temp:Math.round(now)+' of '+deg(tgt)});
+ }else if(live){
+  o.kind=x.mode==='paused'?'paused':'printing';o.status=x.mode==='paused'?T.paused:T.printing;o.bar=x.pct;o.time=x.remMin;
+  o.line2=at?psf(L.readyByPct,{at,pct:x.pct}):x.pct+'%';
+ }else if(x.mode==='done'){
+  const hot=x.bed[0]>40||x.nozzle[0]>40;
+  o.kind=hot?'cooling':'done';o.status=hot?T.cooling:L.done;
+  if(ago)o.line1=psf(L.finished,{ago});
+  o.line2=hot?psf(L.cooling,{temp:deg(x.bed[0])}):L.remove;
+ }else if(x.mode==='failed'){
+  o.kind='failed';o.status=T.failed;if(ago)o.line1=psf(L.failedAgo,{ago});
+ }else if(x.bed[0]>40){o.kind='cooling';o.status=T.cooling;o.line2=psf(L.cooling,{temp:deg(x.bed[0])})}
+ if(live&&x.ai&&(x.ai.k==='possible'||x.ai.k==='failing')){
+  o.level=x.ai.k==='failing'?'er':'wa';o.status=psStatus(x.mode,x.ai);
+  o.alert=x.ai.k==='possible'?psf(L.lookWarn,{what:x.ai.prob.name}):L.look;
+ }
+ return o;
+}

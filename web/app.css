@@ -695,3 +695,18 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hrow{display:flex;align-items:flex-start;gap:16px;padding:10px 0;border-top:1px solid var(--line)}.hrow:first-of-type{border-top:0}
 .hdot{flex:none;width:22px;height:22px;border-radius:50%;margin-top:10px;background:var(--dim)}.hrow.ok .hdot{background:var(--ok)}.hrow.warn .hdot{background:var(--warn)}.hrow.bad .hdot{background:var(--err)}.hrow.gray .hdot{background:var(--dim);opacity:.6}
 .hmain{display:flex;flex-direction:column;gap:2px;min-width:0}.hmain b{font-size:30px;font-weight:600;line-height:1.2}.hmain span{font-size:26px;color:var(--dim);line-height:1.2}
+/* the clock saver, v21: near-black, a status word, the time left large, a thin bar; tinted when Print watch has a problem */
+.saver .sclock{font-size:84px;letter-spacing:-2px;color:#b9bdc6}.saver .sclock small{font-size:34px}
+.saver .sst{font-size:52px;font-weight:700;letter-spacing:1px;margin-top:6px;color:#8a909a;display:flex;align-items:center;justify-content:center;gap:14px;white-space:nowrap}
+.saver .stime{font-size:124px;font-weight:600;line-height:1.05;color:#cdd0d7;white-space:nowrap;margin-top:4px}
+.saver .sline{font-size:30px;color:#8a909a;margin-top:10px;white-space:nowrap;overflow:visible;text-overflow:clip}
+.saver .saverbar{height:10px;margin-top:16px}.saver .saverbar i{background:#2a64c8}
+.saver.k-printing .sst{color:#4a8bf0}.saver.k-warming .sst,.saver.k-paused .sst{color:#e0a22f}.saver.k-warming .saverbar i,.saver.k-paused .saverbar i{background:#9a6a12}
+.saver.k-cooling .sst{color:#8fa3b8}.saver.k-done .sst{color:#2fd27a}.saver.k-failed .sst{color:#ff5d52}.saver.k-ready .sst{color:#8a909a}
+.saver.wa{background:#2a1800!important}.saver.er{background:#2b0b0b!important}
+.saver.wa .sst,.saver.er .sst{color:#fff3e0}.saver.wa .saverbar i{background:#a0540a}.saver.er .saverbar i{background:#a02020}
+.saver .sal{color:#ffb454;font-size:32px}.saver.er .sal{color:#ff8a80}
+.saver .svic{display:inline-flex;color:#e8760c;animation:pico 1.6s ease-in-out infinite}.saver.er .svic{color:#ff5d52;animation-duration:.9s}
+.pt .saver .sclock{font-size:70px}.pt .saver .stime{font-size:110px}.pt .saver .sst{font-size:42px}.pt .saver .sline{font-size:26px}
+@media (prefers-reduced-motion:reduce){.saver .svic{animation:none!important}}
+.calm .saver .svic{animation:none!important}

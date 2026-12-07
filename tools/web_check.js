@@ -199,5 +199,28 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(!/hrow warn/.test(h)||!/hrow ok/.test(h)||!/hrow gray/.test(h)||!/Light looks off/.test(h)||!/Camera is working/.test(h)||!/Something needs a look/.test(h)||!/smoke alarm/.test(h))fail('the Health page is missing a row, a dot class or its summary');
   if(!/data-v="health"/.test(src)&&!/'Health','health'/.test(src))fail('Settings must list Health');
 }
+// 11. the clock saver: the status word, lines and tint follow the Tab5's rules (paddy_saver_card), and every line fits the roaming block
+{
+  const vm=require('vm');
+  const X=vm.runInNewContext(fs.readFileSync(__dirname+'/../web/printstrings.js','utf8')+'\n'+fs.readFileSync(__dirname+'/../web/printscreen.js','utf8')+';({PS,psSaver,psAi})',{});
+  const base={mode:'printing',conn:'ok',pct:42,remMin:95,readyBy:'6:48 PM',now:2000000,endedAt:0,bed:[60,60],nozzle:[220,220],stage:0,ai:null,units:'C'};
+  const sv=o=>X.psSaver(Object.assign({},base,o));
+  let o=sv({});if(o.status!=='PRINTING'||o.line2!=='Ready by 6:48 PM · 42%'||o.bar!==42||o.time!==95||o.level!=='')fail('saver printing is wrong: '+JSON.stringify(o));
+  o=sv({mode:'heating',remMin:5,bed:[48,60],nozzle:[30,220]});if(o.status!=='WARMING UP'||o.line2!=='Ready by 6:48 PM · Bed 48 of 60°'||o.bar!==80)fail('saver warming is wrong: '+JSON.stringify(o));
+  o=sv({mode:'paused'});if(o.status!=='PAUSED')fail('saver paused is wrong');
+  o=sv({mode:'done',remMin:0,endedAt:2000000-25*60,bed:[30,0],nozzle:[30,0]});if(o.status!=='DONE'||o.line1!=='Finished 25 min ago'||o.line2!=='Part ready to remove')fail('saver done is wrong: '+JSON.stringify(o));
+  o=sv({mode:'done',remMin:0,endedAt:2000000-60,bed:[50,0],nozzle:[30,0]});if(o.status!=='COOLING DOWN'||!/^Plate cooling 50/.test(o.line2))fail('saver cooling after a print is wrong: '+JSON.stringify(o));
+  o=sv({mode:'failed',remMin:0,endedAt:2000000-120});if(o.status!=='FAILED'||o.line1!=='Failed 2 min ago')fail('saver failed is wrong: '+JSON.stringify(o));
+  o=sv({mode:'idle',remMin:0,bed:[41,0]});if(o.status!=='COOLING DOWN')fail('saver idle with a warm plate must say cooling down');
+  o=sv({mode:'idle',remMin:0,bed:[30,0]});if(o.status!=='READY'||o.line2!=='')fail('saver idle must say READY');
+  o=sv({conn:'off'});if(o.status!=='Printer offline')fail('saver offline is wrong');
+  const now=2000000,w=a=>Object.assign({on:true,status:'ok',problem:'none',at:now-60,every:3,conf:90},a);
+  o=sv({ai:X.psAi(w({status:'warning',problem:'spaghetti'}),now)});if(o.level!=='wa'||o.status!=='CHECK PRINT'||o.alert!=='Possible spaghetti · tap to look')fail('saver warning is wrong: '+JSON.stringify(o));
+  o=sv({ai:X.psAi(w({status:'failing',problem:'spaghetti',alert:'failing'}),now)});if(o.level!=='er'||o.status!=='PRINT FAILING'||o.alert!=='Look at the printer · tap to look')fail('saver error is wrong: '+JSON.stringify(o));
+  const wd=(t,px)=>[...t].reduce((a,c)=>a+('il tfjI.,:;\'|!() '.includes(c)?.30:'mwMW'.includes(c)?.86:/[A-Z0-9]/.test(c)?.68:.56),0)*px;
+  const sw=X.PS.worst||{};
+  for(const [k,t] of Object.entries(X.PS.langs.en.saver)){const f=t.replace(/\{(\w+)\}/g,(m,n)=>sw[n]!=null?sw[n]:'WWWW');if(wd(f,30)>620)fail(`saver line "${f}" (${k}) is too wide for the block at 30 px (${Math.round(wd(f,30))} of 620). Shorten it.`)}
+  if(wd('1 h 35 m',124)>640)fail('the saver time left does not fit the block');
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);
