@@ -93,7 +93,7 @@ typedef struct { int a, v, k; } ab_t;
 
 /* live bindings: values that change every second are updated in place, no rebuild */
 enum { B_PCT, B_REMAIN, B_LAYERLINE, B_JOB_PCT, B_TILE_N, B_TILE_B, B_TILE_C, B_ARC, B_BAR, B_CELL, B_CUR_N, B_CUR_B,
-       B_COOL, B_UNUSED };
+       B_COOL, B_HEAT, B_HBAR, B_UNUSED };
 typedef struct { lv_obj_t *o; int kind, arg; char cache[128]; int num; } bind_t;
 
 static struct {
@@ -164,6 +164,7 @@ static struct {
     char photo_title[96];
     lv_obj_t *photo_l;
     paddy_cool_t cool;
+    paddy_heat_t heat; /* the bed and nozzle heating up on the idle screen */
     paddy_al_t al;
     paddy_idle_t idle;
     lv_obj_t *ota_l, *ota_title, *ota_sub, *ota_stat, *ota_bar, *ota_fill, *ota_pct, *ota_pose; /* the one calm screen shown while the update installs */
@@ -535,6 +536,11 @@ static void live_text(const bind_t *b, char *out, size_t n) {
         paddy_cool_text(&G.cool, v->mode, s->bed_now, G.pf.units, out, n);
         if (!out[0] && b->arg == 1) snprintf(out, n, "%s", paddy_guide_what()); /* the idle screen's own line */
         break;
+    case B_HEAT: {
+        int w = b->arg;
+        paddy_heat_text(&G.heat, w, w ? s->nozzle_now : s->bed_now, w ? s->nozzle_target : s->bed_target, G.pf.units, out, n);
+        break;
+    }
     case B_JOB_PCT: snprintf(out, n, "%s  |  %d%%", s->job[0] ? s->job : "Print", s->percent); break;
     case B_TILE_N: case B_CUR_N: degs(out, n, v->nozzle_now); break;
     case B_TILE_B: case B_CUR_B: degs(out, n, v->bed_now); break;
@@ -604,6 +610,15 @@ static void arc_exec(void *o, int32_t v) { lv_arc_set_value((lv_obj_t *)o, v); }
 static void refresh_live(void) {
     for (int i = 0; i < G.nbind; i++) {
         bind_t *b = &G.bind[i];
+        if (b->kind == B_HBAR) {
+            int w = b->arg;
+            int pct = paddy_heat_state(&G.heat, w) == PADDY_HEAT_READY ? 100
+                    : paddy_heat_pct(w ? G.st.nozzle_now : G.st.bed_now, w ? G.st.nozzle_target : G.st.bed_target);
+            if (b->num == pct) continue;
+            lv_obj_set_width(b->o, lv_obj_get_style_width(lv_obj_get_parent(b->o), LV_PART_MAIN) * pct / 100);
+            b->num = pct;
+            continue;
+        }
         if (b->kind == B_ARC || b->kind == B_BAR) {
             int pct = G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent;
             if (b->num == pct) continue;
@@ -1303,8 +1318,21 @@ static void build_home(lv_obj_t *r) {
         art_pill(r, PADX + 122, midy + 210, B_TILE_B, G.v.bed_now, G.v.bed_target);
         int wy = paddy_guide_ui_idle(r, &gf, midy, fil);
         bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
-        bound(lab(r, "", 26, P.dim, 348, wy, 880, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
-        G.bind[G.nbind - 1].cache[0] = 0;
+        int hn = 0, hw[PADDY_HEAT_N];
+        for (int i = 0; i < PADDY_HEAT_N; i++) if (paddy_heat_state(&G.heat, i) != PADDY_HEAT_NONE) hw[hn++] = i;
+        if (hn) { /* a heater is heating or just got there: the line and a bar take the place of the plate line */
+            int cw = hn == 2 ? 430 : 880;
+            for (int k = 0; k < hn; k++) {
+                bool rdy = paddy_heat_state(&G.heat, hw[k]) == PADDY_HEAT_READY;
+                int cx = 348 + k * (cw + 20);
+                bound(lab(r, "", 26, rdy ? P.ok : P.text, cx, wy - 4, cw, LV_TEXT_ALIGN_LEFT), B_HEAT, hw[k]);
+                lv_obj_t *tr = box(r, cx, wy + 32, cw, 10, lv_color_mix(hx(0x808080), P.card, 90), 5);
+                bound(box(tr, 0, 0, 0, 10, rdy ? P.ok : P.acc, 5), B_HBAR, hw[k]);
+            }
+        } else {
+            bound(lab(r, "", 26, P.dim, 348, wy, 880, LV_TEXT_ALIGN_LEFT), B_COOL, notready ? 2 : 1);
+            G.bind[G.nbind - 1].cache[0] = 0;
+        }
         int y = 604, w = (1192 - 28 * 2) / 3;
         btn(r, PADX, y, w, 76, LV_SYMBOL_LIST "  Filaments", 32, K_NORM, A_GO, S_FILAMENTS, 0);
         btn(r, PADX + w + 28, y, w, 76, LV_SYMBOL_SETTINGS "  Controls", 32, K_NORM, A_GO, S_CONTROLS, 0);
@@ -2922,6 +2950,7 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)(paddy_temp_state(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_state(G.v.bed_now, G.v.bed_target) * 16 +
                           paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
     h = h32(h, (uint32_t)(skip_offered() ? 1 : 0));
+    h = h32(h, (uint32_t)(G.heat.st[0] * 3 + G.heat.st[1] * 9)); /* which heater line is on the idle screen */
     {   /* print tips: the setting, and on the front page the words of the chip (they follow the bed target) */
         paddy_tip_t tq;
         h = h32(h, (uint32_t)(G.st.has_tips * 3 + G.st.tips_on * 5 + G.st.tips_hidden * 7));
@@ -4530,6 +4559,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     if (G.pf.quiet_from < 0 || G.pf.quiet_from > 23) G.pf.quiet_from = 22;
     if (G.pf.quiet_to < 0 || G.pf.quiet_to > 23) G.pf.quiet_to = 7;
     paddy_cool_init(&G.cool);
+    paddy_heat_init(&G.heat);
     paddy_al_init(&G.al);
     load_pal(EFF_THEME());
     lv_obj_t *scr = lv_screen_active();
@@ -4656,7 +4686,7 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     derive_view();
     paddy_mode_t m = G.v.mode;
     paddy_cool_feed(&G.cool, m, G.st.bed_now, mono_ms());
-    if (G.cb.fetch && G.st.job[0] && strcmp(G.pinfo_job, G.st.job) && m != PADDY_MODE_IDLE) { /* the front page tells about the model: ask once per print */
+    if (paddy_heat_feed(&G.heat, m, G.st.bed_now, G.st.bed_target, G.st.nozzle_now, G.st.nozzle_target, mono_ms())) play(PADDY_TONE_SUCCESS);    if (G.cb.fetch && G.st.job[0] && strcmp(G.pinfo_job, G.st.job) && m != PADDY_MODE_IDLE) { /* the front page tells about the model: ask once per print */
         snprintf(G.pinfo_job, sizeof G.pinfo_job, "%s", G.st.job);
         FT.pinfo.loaded = false;
         f_get(PADDY_API_PRINTINFO);

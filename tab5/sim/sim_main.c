@@ -223,7 +223,8 @@ static void pref(const char *k, int v, void *u) {
 static void setup(const char *a, const char *b, const char *c, void *u) { (void)u; (void)b; printf("  setup ssid=%s server=%s\n", a, c); }
 static void signout(void *u) { (void)u; printf("  sign out\n"); }
 static int64_t now(void *u) { (void)u; return NOW; }
-static void sound(int t, void *u) { (void)u; printf("  sound %d\n", t); }
+static int n_tone[32];
+static void sound(int t, void *u) { (void)u; if (t >= 0 && t < 32) n_tone[t]++; printf("  sound %d\n", t); }
 static void pair(int c, void *u) { (void)u; printf("  pairing command %d\n", c); }
 static int last_fetch, last_post_what, n_fetch, n_post;
 static char last_post_body[800];
@@ -1379,6 +1380,35 @@ int main(int argc, char **argv) {
         }
         paddy_ui_goto("home");
         shot("b-home-idle-cooling");
+    }
+    {   /* heating up while idle: the bed, the nozzle, both, and the moment each gets there (one success tone each) */
+        const char *HOT = "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}";
+        char *idle = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        char *cold = strdup(edit(idle, HOT, "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":25,\"target\":0}"));
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(cold);
+        paddy_ui_goto("home");
+        int t0 = n_tone[PADDY_TONE_SUCCESS];
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":50,\"target\":60}"));
+        shot("b-home-idle-heating-bed");
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":150,\"target\":220},\"bed\":{\"now\":25,\"target\":0}"));
+        shot("b-home-idle-heating-nozzle");
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":150,\"target\":220},\"bed\":{\"now\":50,\"target\":60}"));
+        shot("b-home-idle-heating-both");
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0);
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":160,\"target\":220},\"bed\":{\"now\":59,\"target\":60}"));
+        shot("b-home-idle-bed-ready");
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 1);
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":165,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 1);
+        for (int i = 0; i < 6; i++) { lv_tick_inc(1000); lv_timer_handler(); }
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":219,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
+        shot("b-home-idle-nozzle-ready");
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 2);
+        for (int i = 0; i < 7; i++) { lv_tick_inc(1000); lv_timer_handler(); }
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":220,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
+        shot("b-home-idle-hot-quiet");
     }
 
     /* 8. the alert prompt */

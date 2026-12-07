@@ -1312,6 +1312,69 @@ static void test_move(void) {
     CHECK(paddy_extrude_mm(1) == 1 && paddy_extrude_mm(50) == 50 && paddy_extrude_mm(80) == 50);
 }
 
+static void test_heat(void) {
+    paddy_heat_t h;
+    char t[80];
+    paddy_heat_init(&h);
+    /* nothing set: nothing shown */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 25, 0, 25, 0, 0));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    /* the bed target goes to 60 while it is 50: heating, with the line and the bar */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 50, 60, 25, 0, 1000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_NONE);
+    paddy_heat_text(&h, PADDY_HEAT_BED, 50, 60, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Heating the bed 50\xC2\xB0 of 60\xC2\xB0"));
+    paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 25, 0, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, ""));
+    CHECK(paddy_heat_pct(50, 60) == 83);
+    CHECK(paddy_heat_pct(70, 60) == 100);
+    CHECK(paddy_heat_pct(5, 0) == 0);
+    /* 57 is not there yet (within 2 means 58), 58 is: ready once, with the tone */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 57, 60, 25, 0, 2000));
+    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 58, 60, 25, 0, 3000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_READY);
+    paddy_heat_text(&h, PADDY_HEAT_BED, 58, 60, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Bed ready, 60\xC2\xB0"));
+    paddy_heat_text(&h, PADDY_HEAT_BED, 58, 60, PADDY_UNITS_F, t, sizeof t);
+    CHECK(!strcmp(t, "Bed ready, 140\xC2\xB0"));
+    /* no second tone while it stays; ready lasts 5 s, then nothing */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 6000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_READY);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 8000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    /* a heater that wobbles one degree under the target does not start again or repeat the tone */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 58, 60, 25, 0, 9000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    /* both at once: two lines, one tone when the first arrives, one more for the second */
+    paddy_heat_init(&h);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 40, 60, 150, 220, 0));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING && paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_WARMING);
+    paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 150, 220, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Heating the nozzle 150\xC2\xB0 of 220\xC2\xB0"));
+    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 190, 220, 1000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_WARMING);
+    CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 219, 220, 2000));
+    paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 219, 220, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Nozzle ready, 220\xC2\xB0"));
+    /* already hot when seen: no "ready", no tone */
+    paddy_heat_init(&h);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 0));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    /* switched off while heating, or a print starts: gone, no tone */
+    paddy_heat_init(&h);
+    paddy_heat_feed(&h, PADDY_MODE_IDLE, 30, 60, 25, 0, 0);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 31, 0, 25, 0, 1000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    paddy_heat_feed(&h, PADDY_MODE_IDLE, 30, 60, 25, 0, 2000);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_PRINTING, 61, 60, 25, 0, 3000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    /* cooling toward a lower target is not heating */
+    paddy_heat_init(&h);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 80, 60, 25, 0, 0));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+}
+
 static void test_cool(void) {
     paddy_cool_t c;
     char t[96];
@@ -1698,6 +1761,7 @@ int main(void) {
     test_bodies_more();
     test_move();
     test_cool();
+    test_heat();
     test_alert_flow();
     test_photos();
     printf("%d checks, %d failed\n", checks, failed);

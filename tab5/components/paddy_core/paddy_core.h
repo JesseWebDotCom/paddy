@@ -482,6 +482,28 @@ void paddy_cool_feed(paddy_cool_t *c, paddy_mode_t mode, double bed_now, int64_t
 /* "Plate cooling: about 12 min until it is safe to take off", "The plate is cool. Ready to take off.", or "". */
 void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, int units, char *out, size_t n);
 
+/* ---------- heating up: "Heating the bed 50° of 60°" with a bar, then "Bed ready, 60°" ---------- */
+
+enum { PADDY_HEAT_BED, PADDY_HEAT_NOZZLE, PADDY_HEAT_N };
+typedef enum { PADDY_HEAT_NONE, PADDY_HEAT_WARMING, PADDY_HEAT_READY } paddy_heat_state_t;
+#define PADDY_HEAT_READY_MS 5000 /* how long "ready" stays on screen */
+#define PADDY_HEAT_AT 2          /* within this many degrees of the target counts as there */
+#define PADDY_HEAT_START 3       /* below the target by more than this starts a new "heating" (keeps a wobbling heater from repeating the tone) */
+typedef struct {
+    paddy_heat_state_t st[PADDY_HEAT_N];
+    int64_t until[PADDY_HEAT_N];
+    int shown_target[PADDY_HEAT_N];
+} paddy_heat_t;
+void paddy_heat_init(paddy_heat_t *h);
+/* One state event. Only an idle printer shows this (a print has its own screens). Returns true once when a heater that was
+ * heating just reached its target: the caller plays the success tone. "Ready" is not shown for a heater that was already hot. */
+bool paddy_heat_feed(paddy_heat_t *h, paddy_mode_t mode, double bed_now, double bed_target, double nozzle_now, double nozzle_target, int64_t now_ms);
+paddy_heat_state_t paddy_heat_state(const paddy_heat_t *h, int which);
+/* "Heating the bed 50° of 60°", "Bed ready, 60°", or "" (which is PADDY_HEAT_BED or PADDY_HEAT_NOZZLE). */
+void paddy_heat_text(const paddy_heat_t *h, int which, double now, double target, int units, char *out, size_t n);
+/* The bar: current over target, 0..100. */
+int paddy_heat_pct(double now, double target);
+
 /* ---------- the safety bar: can you touch it, can you open the door? ---------- */
 
 #define PADDY_SAFE_NOZZLE_C 50  /* at or above: too hot to touch */
