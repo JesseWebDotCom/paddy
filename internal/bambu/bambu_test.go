@@ -3,6 +3,7 @@ package bambu
 import (
 	"encoding/json"
 	"github.com/JesseWebDotCom/paddy/internal/hms"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -422,5 +423,41 @@ func TestSpoolIdentityAndChange(t *testing.T) {
 	s = st.Snapshot()
 	if s.SpoolChanged != "Spool changed in slot 2" || s.SpoolChangedAt == 0 {
 		t.Fatalf("%q", s.SpoolChanged)
+	}
+}
+
+// A real report from a P1S with four AMS trays (three PLA, one ABS) and an empty external spool, saved with serials removed from /api/debug/ams.
+func TestRealP1SAMSReport(t *testing.T) {
+	raw, err := os.ReadFile("testdata/ams_p1s_redacted.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cap map[string]json.RawMessage
+	if json.Unmarshal(raw, &cap) != nil {
+		t.Fatal("bad capture")
+	}
+	push, _ := json.Marshal(map[string]any{"print": map[string]json.RawMessage{"ams": cap["ams"], "vt_tray": cap["vt_tray"]}})
+	st := NewStore("P1S")
+	st.Apply(push)
+	s := st.Snapshot()
+	if len(s.Trays) != 4 || s.Trays[0].Type != "PLA" || s.Trays[3].Type != "ABS" || s.Trays[3].Profile != "GFB99" || s.Trays[3].TempMax != 280 || s.Trays[0].Color != "#f72323" {
+		t.Fatalf("%+v", s.Trays)
+	}
+	for _, tr := range s.Trays {
+		if tr.Active {
+			t.Fatal("this capture carries no tray_now: nothing is active yet")
+		}
+	}
+	// the printer says tray 3 is feeding, in a push that carries nothing else; a later partial push with only a remain keeps everything
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":"3"}}}`))
+	st.Apply([]byte(`{"print":{"ams":{"ams":[{"id":"0","tray":[{"id":"3","remain":88}]}]}}}`))
+	s = st.Snapshot()
+	if !s.Trays[3].Active || s.Trays[3].Type != "ABS" || s.Trays[3].Remain != 88 || s.Trays[3].Profile != "GFB99" {
+		t.Fatalf("%+v", s.Trays[3])
+	}
+	st.Apply([]byte(`{"print":{"ams":{"ams":[{"id":"0","ams_id":"SERIAL123","chip_id":"CHIP456","tray":[]}]}}}`))
+	b, _ := json.Marshal(st.RawAMS())
+	if strings.Contains(string(b), "SERIAL123") || strings.Contains(string(b), "CHIP456") {
+		t.Fatal("the AMS serial must not leave in the debug capture")
 	}
 }

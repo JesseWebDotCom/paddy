@@ -801,7 +801,7 @@ func redactAMS(v any) any {
 	case map[string]any:
 		for k, e := range x {
 			switch k {
-			case "sn", "tray_uuid", "tag_uid", "tray_id_name", "dev_id":
+			case "sn", "tray_uuid", "tag_uid", "tray_id_name", "dev_id", "ams_id", "chip_id":
 				x[k] = "redacted"
 			default:
 				x[k] = redactAMS(e)
