@@ -233,8 +233,27 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   o=sv({ai:X.psAi(w({status:'failing',problem:'spaghetti',alert:'failing'}),now)});if(o.level!=='er'||o.status!=='PRINT FAILING'||o.alert!=='Look at the printer · tap to look')fail('saver error is wrong: '+JSON.stringify(o));
   const wd=(t,px)=>[...t].reduce((a,c)=>a+('il tfjI.,:;\'|!() '.includes(c)?.30:'mwMW'.includes(c)?.86:/[A-Z0-9]/.test(c)?.68:.56),0)*px;
   const sw=X.PS.worst||{};
-  for(const [k,t] of Object.entries(X.PS.langs.en.saver)){const f=t.replace(/\{(\w+)\}/g,(m,n)=>sw[n]!=null?sw[n]:'WWWW');if(wd(f,30)>620)fail(`saver line "${f}" (${k}) is too wide for the block at 30 px (${Math.round(wd(f,30))} of 620). Shorten it.`)}
-  if(wd('1 h 35 m',124)>640)fail('the saver time left does not fit the block');
+  for(const [k,t] of Object.entries(X.PS.langs.en.saver)){const f=t.replace(/\{(\w+)\}/g,(m,n)=>sw[n]!=null?sw[n]:'WWWW');if(wd(f,46)>1100)fail(`saver line "${f}" (${k}) is too wide for the block at 46 px (${Math.round(wd(f,46))} of 1100). Shorten it.`)}
+  if(wd('10 h 35 m',130)>1100)fail('the saver time left does not fit the block');
+  for(const [k,t] of Object.entries(X.PS.langs.en.status)){const sz=t.length>13?80:100;if(wd(t,sz)*1.07>1100)fail(`saver status "${t}" is too wide at ${sz} px`)}
+}
+// 12. the clock screen start: the delay, the print wait, what holds it off, the stages with a fake clock, and the drift
+{
+  const S=require(__dirname+'/../web/saver.js');
+  const ok=(c,m)=>{if(!c)fail('saver: '+m)};
+  for(const m of [0,1,2,5,10,15,30])ok(S.idleClamp(m)===m,'delay '+m+' must be kept');
+  ok(S.idleClamp(7)===5&&S.idleClamp(-1)===5&&S.idleClamp(undefined)===5,'any other delay is the default, 5 minutes');
+  ok(S.saverDelayMin(5,false)===5&&S.saverDelayMin(1,false)===1,'an idle printer uses the delay as set');
+  ok(S.saverDelayMin(1,true)===10&&S.saverDelayMin(5,true)===10&&S.saverDelayMin(15,true)===15&&S.saverDelayMin(0,true)===0,'a running print waits at least 10 minutes, Never stays Never');
+  ok(S.stageFor(S.saverDelayMin(5,false),30,299000,false,false)==='full'&&S.stageFor(S.saverDelayMin(5,false),30,301000,false,false)==='dim','5 minutes idle: full, then dim');
+  ok(S.stageFor(S.saverDelayMin(5,true),30,301000,false,true)==='full'&&S.stageFor(S.saverDelayMin(5,true),30,601000,false,true)==='dim','a print waits 10 minutes');
+  ok(S.stageFor(S.saverDelayMin(0,false),30,99999999,false,false)==='full','Never never starts it');
+  ok(!S.saverHeld(false,false,false,false,false),'nothing open must not hold it off');
+  ok(S.saverHeld(true,false,false,false,false)&&S.saverHeld(false,true,false,false,false)&&S.saverHeld(false,false,true,false,false)&&S.saverHeld(false,false,false,true,false)&&S.saverHeld(false,false,false,false,true),'the camera, a sheet, help, an alert and the keyboard each hold it off');
+  let max=0,jump=0,prev=S.driftPos(1280,720,1180,640,0);
+  for(let m=0;m<600;m++){const p=S.driftPos(1280,720,1180,640,m);if(p.x<0||p.y<0||p.x+1180>1290||p.y+640>730)fail('saver: the drift leaves the screen at minute '+m);jump=Math.max(jump,Math.abs(p.x-prev.x),Math.abs(p.y-prev.y));prev=p}
+  ok(jump<=17,'the drift moves at most a few pixels a minute (moved '+jump+')');
+  ok(jump>0,'the drift must move');
 }
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

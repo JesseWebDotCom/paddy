@@ -20,7 +20,7 @@ Menu, **Display**.
 | Setting | Where | Choices and default | What it does |
 |---|---|---|---|
 | Theme | Web and Tab5 | Dark, Light, Auto. Default: Light. | Picks the colors. Auto follows the device's own light or dark setting on the web. On the Tab5 it follows the room's brightness, seen through the front camera, and goes by the clock when no camera works. See [Auto appearance](#auto-appearance). |
-| Screen saver after | Web and Tab5 | Off, 2, 5 or 10 minutes. Default: 5 minutes. | Starts a dim clock that moves around the screen after this long without a touch. A touch wakes it. |
+| Start the clock screen after | Web and Tab5 | 1, 2, 5, 10, 15 or 30 minutes, or Never. Default: 5 minutes. | Starts a dim clock after this long without a touch. While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing. |
 | Screen off after | Web and Tab5 | Never, 10, 30 or 60 minutes. Default: 30 minutes. | Turns the screen dark this long after the saver starts. During a print the saver stays dim and the screen does not go dark. |
 | Saver brightness | Web and Tab5 | Low, Medium, High. Default: Medium. | How bright the saver clock is. On the Tab5 these are 5, 12 and 25 percent of full brightness. |
 | Glow by status | Web and Tab5 | On or off. Default: off. | Tints the screen with the status color. See [Status colors, sounds and poses](status-colors-sounds-and-poses.md). |

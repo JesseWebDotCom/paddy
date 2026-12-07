@@ -8,7 +8,7 @@
 // screen shows something else. The cure is the same: never leave one picture lit. Stage 1 is the normal screen. Stage 2
 // (after the idle delay) is a dim saver with a clock that hops to a new spot every 30 to 60 seconds. Stage 3 (after the
 // screen-off delay, counted from the start of the saver) is a black screen.
-const IDLE_MINUTES=[0,2,5,10];
+const IDLE_MINUTES=[0,1,2,5,10,15,30]; // 0 is Never; the default is 5 (same as paddy_idle_clamp)
 const OFF_MINUTES=[0,10,30,60];
 const DIM_LEVELS={1:.05,2:.12,3:.25};
 const offClamp=m=>OFF_MINUTES.includes(m)?m:30;
@@ -42,4 +42,12 @@ const DIALOG_SECS={toast:6,alert:60,done:60,sheet:30};
 const dialogSecs=k=>DIALOG_SECS[k]||0;
 const dialogLeft=(k,quietMs)=>{const t=dialogSecs(k);if(!t)return -1;const tot=t*1000;return quietMs>=tot?0:Math.ceil((tot-quietMs)/1000)};
 const dialogPct=(k,quietMs)=>{const t=dialogSecs(k);if(!t)return 0;const tot=t*1000;return quietMs>=tot?0:Math.floor((tot-quietMs)*100/tot)};
-if(typeof module!=='undefined')module.exports={saverBlocked,dialogSecs,dialogLeft,dialogPct,IDLE_MINUTES,OFF_MINUTES,DIM_LEVELS,offClamp,dimClamp,mix32,stageFor,spot,hopMs};
+// The delay as set, 5 for anything else; a running print waits at least 10 minutes after the last touch (paddy_idle_clamp, paddy_saver_delay_min).
+const idleClamp=m=>IDLE_MINUTES.includes(m)?m:5;
+const saverDelayMin=(idleMin,printBusy)=>idleMin>0&&printBusy&&idleMin<10?10:idleMin;
+// The clock screen never starts over the live camera, a sheet or dialog or the keyboard, help, or any alert (paddy_saver_held).
+const saverHeld=(camera,overlay,help,alert,keyboard)=>!!(camera||overlay||help||alert||keyboard);
+// The block drifts a few pixels each minute (no fade, no jump): centered, then a slow wander of at most 10 pixels across and 7 down.
+const drift=min=>({x:Math.round(10*Math.sin(min*0.9)),y:Math.round(7*Math.cos(min*0.7))});
+function driftPos(scrW,scrH,boxW,boxH,min){const d=drift(min);return {x:Math.max(0,Math.round((scrW-boxW)/2)+d.x),y:Math.max(0,Math.round((scrH-boxH)/2)+d.y)}}
+if(typeof module!=='undefined')module.exports={idleClamp,saverDelayMin,saverHeld,drift,driftPos,saverBlocked,dialogSecs,dialogLeft,dialogPct,IDLE_MINUTES,OFF_MINUTES,DIM_LEVELS,offClamp,dimClamp,mix32,stageFor,spot,hopMs};

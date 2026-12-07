@@ -439,23 +439,26 @@ function controls(){
  <button class="card cs" data-act="go" data-v="move" style="text-align:left"><span class="lbl">Motion</span><div class="row" style="flex-wrap:nowrap;justify-content:space-between;font-size:30px"><b>${ic('move',34)} Move &amp; extrude</b>${ic('right',34)}</div></button></div>
  <div class="row" style="gap:20px"><button class="btn sm ${d.n===215&&d.b===60?'sel':''}" data-act="pre" data-v="pla">PLA</button><button class="btn sm ${d.n===250&&d.b===70?'sel':''}" data-act="pre" data-v="petg">PETG</button><button class="btn sm" data-act="pre" data-v="cool">Cooldown</button><span class="sp"></span><button class="btn sm pri" data-act="apply" ${chg?'':'disabled'}>Apply changes</button></div></div>`}
 function joinScr(){return `<div class="scr" style="align-items:center;justify-content:center">${helpFab()}<div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Approve this screen</div><div class="dim" style="font-size:30px;margin-top:8px;line-height:1.35">On a screen that is already signed in, open Settings, then Signed-in screens, and tap Approve.</div><div class="pcode">${esc(S.join.code)}</div><div class="dim" style="font-size:28px">Check that the code matches.</div><div class="retry" style="margin-top:22px">Waiting<span class="dots"><i></i><i></i><i></i></span></div></div><div style="display:flex;flex-direction:column;gap:20px;min-width:300px"><button class="btn" data-act="canceljoin">Cancel</button></div></div></div>`}
-const SB_W=640,SB_H=540; // the block that roams: clock, status line, progress bar, hint
+const SB_W=1180,SB_H=640; // the block that roams: clock, status line, progress bar, hint
 function saverScr(){
  if(S.sstage==='off')return `<div class="scr saver off"></div>`;
+ placeSaver();
  const d=new Date(),hm=S.clock24?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s?[AP]M/i,'');
  const ap=S.clock24?'':(d.getHours()<12?'AM':'PM');
  const live=['printing','paused','heating'].includes(S.mode),rm=live?rem():0;
  const o=psSaver({mode:S.mode,conn:S.conn,pct:S.pct,remMin:rm,readyBy:rm?eta().replace('Done at ',''):'',now:Date.now()/1000,endedAt:S.endedAt,bed:S.bed,nozzle:S.nozzle,stage:S.stage,ai:live?psAi(S.watch,Date.now()/1000):null,units:S.units});
- const alertIc=o.level?`<span class="svic">${ic(o.level==='er'?'alert':'eyewarn',46)}</span>`:'';
- return `<div class="scr saver ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="sblk" style="left:${S.sx}px;top:${S.sy}px"><div class="sclock">${hm}<small>${ap}</small></div><div class="sst">${alertIc}${esc(o.status)}</div>${o.time>=0?`<div class="stime">${fmt(o.time)}</div>`:''}${o.line1?`<div class="sline">${esc(o.line1)}</div>`:''}${o.line2?`<div class="sline">${esc(o.line2)}</div>`:''}${o.bar>=0?`<div class="saverbar"><i style="width:${o.bar}%"></i></div>`:''}${o.alert?`<div class="sline sal">${esc(o.alert)}</div>`:''}<div class="shint">${esc(psL().saver.wake)}</div></div></div>`}
+ const alertIc=o.level?`<span class="svic">${ic(o.level==='er'?'alert':'eyewarn',84)}</span>`:'';
+ return `<div class="scr saver ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="sblk" style="left:${S.sx}px;top:${S.sy}px"><div class="sclock">${hm}<small>${ap}</small></div><div class="sst${o.status.length>13?' long':''}">${alertIc}${esc(o.status)}</div>${o.time>=0?`<div class="stime">${fmt(o.time)}</div>`:''}${o.line1?`<div class="sline">${esc(o.line1)}</div>`:''}${o.line2?`<div class="sline">${esc(o.line2)}</div>`:''}${o.bar>=0?`<div class="saverbar"><i style="width:${o.bar}%"></i></div>`:''}${o.alert?`<div class="sline sal">${esc(o.alert)}</div>`:''}<div class="shint">${esc(psL().saver.wake)}</div></div></div>`}
 // ---------- the saver stages: full, dim (a clock that roams), off ----------
+const aiBad=()=>{const a=psAi(S.watch,Date.now()/1000);return !!(a&&(a.k==='possible'||a.k==='failing'))};
+const anyAlert=()=>S.alerts.length>0||aiBad()||['runout','lowfil','failed'].includes(S.mode)||S.sheet==='qprompt';
 const keepDim=()=>busy()||S.alerts.length>0||!!(psAi(S.watch,Date.now()/1000)&&['possible','failing'].includes(psAi(S.watch,Date.now()/1000).k))||S.mode==='failed'||S.sheet==='qprompt';
-function placeSaver(){const st=$('#stage'),p=spot(S.hop,SB_W,SB_H,st.offsetWidth,st.offsetHeight);S.sx=p.x;S.sy=p.y}
+function placeSaver(){const st=$('#stage'),p=driftPos(st.offsetWidth,st.offsetHeight,SB_W,SB_H,(Date.now()-(S.saverAt||Date.now()))/60000);S.sx=p.x;S.sy=p.y}
 function setStage(next){
  const was=S.sstage;if(next===was)return;S.sstage=next;
  if(next==='full'){S.saver=false;S.off=false;wake()}
  else{
-  if(was==='full'){S.hop=0;S.hopAt=Date.now()+hopMs(0);placeSaver()}
+  if(was==='full')S.saverAt=Date.now();placeSaver();
   S.saver=true;S.off=next==='off';
   if(S.off){try{if(wl){wl.release();wl=null}}catch(e){}}else if(was==='off')wake();
  }
@@ -463,11 +466,6 @@ function setStage(next){
 }
 // Something that needs a person woke the screen: the saver goes away without a touch.
 function wakeScreen(){S.lastTouch=Date.now();if(S.saver)setStage('full')}
-function hopSaver(){
- S.hop++;S.hopAt=Date.now()+hopMs(S.hop);placeSaver();
- const b=document.querySelector('.sblk');
- if(b){b.style.opacity=0;const x=S.sx,y=S.sy;setTimeout(()=>{if(S.sstage!=='dim')return;b.style.left=x+'px';b.style.top=y+'px';b.style.opacity=1},450)}
-}
 // Timed dialogs close themselves after a quiet spell and show a thin bar with the seconds left.
 // The plate question, a failed card and a runout never close by themselves.
 function dialogNow(){
@@ -489,11 +487,11 @@ function dialogTick(){
 function screenTick(){
  if(!S.authed||S.clean>Date.now())return;
  dialogTick();
- const blocked=!S.saver&&saverBlocked(S.screen==='camera',busy()); // a dialog, a done card or offline never hold the saver off
- let st=stageFor(S.idleMin,S.offMin,Date.now()-S.lastTouch,blocked,keepDim());
+ const blocked=!S.saver&&saverHeld(S.screen==='camera',!!(S.sheet||S.confirm),S.screen==='help'||!!S.helpOpen,anyAlert(),!!(document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)));
+ let st=stageFor(saverDelayMin(idleClamp(S.idleMin),busy()),S.offMin,Date.now()-S.lastTouch,blocked,keepDim());
  if(S.saver&&st==='full')st='dim'; // only a touch ends the saver
  setStage(st);
- if(S.sstage==='dim'){if(Date.now()>=S.hopAt)hopSaver();render()}
+ if(S.sstage==='dim')render();
 }
 function loginScr(){
  if(S.join)return joinScr();
@@ -601,7 +599,7 @@ function ambientCards(){const c=S.cfg;if(!c||c.autoBright===undefined)return '';
  return card('Tab5 auto brightness',tog('autobright',c.autoBright),`When the Tab5's Theme is Auto, its backlight follows the room too, and its theme turns dark in a dark room. ${PRES_OPTIN} With Wake when someone is near off, it takes one short look about every 45 seconds, only while Theme is Auto. This applies to the Tab5. It changes nothing on this screen.`)
   +`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Tab5 dark hours</span></div><div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From',f)}${step('to','To',t)}</div><div class="lbl" style="margin-top:8px">The Tab5 is dark in this window when its Theme is Auto and its front camera cannot be used.</div></div>`}
 function display(){const half=(label,ctl)=>`<div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span>${ctl}</div></div>`;
- return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Follows this device's own light or dark setting. Using ${eff()} now. The Tab5 follows the room's brightness instead.`:'')}${card('Screen saver after',seg('idle',S.idleMin,[[0,'Off'],[2,'2 min'],[5,'5 min'],[10,'10 min']]))}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}${presenceCards()}${ambientCards()}${mwCards()}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
+ return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Follows this device's own light or dark setting. Using ${eff()} now. The Tab5 follows the room's brightness instead.`:'')}${card('Start the clock screen after',seg('idle',idleClamp(S.idleMin),[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min'],[0,'Never']]),'While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing.')}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}${presenceCards()}${ambientCards()}${mwCards()}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
 function sounds(){const q=S.quiet,pad=h=>String(h).padStart(2,'0')+':00';
  const step=(k,l)=>`<span style="font-size:30px">${l}</span><div class="seg"><button class="btn sm" data-act="qh" data-k="${k}" data-v="-1">${ic('minus',34)}</button><b class="hrs">${pad(q[k])}</b><button class="btn sm" data-act="qh" data-k="${k}" data-v="1">${ic('plus',34)}</button></div>`;
  const quiet=`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Quiet hours</span>${tog('quiet',q.on)}</div>${q.on?`<div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From')}${step('to','To')}</div><div class="lbl" style="margin-top:8px">Only error tones play in this window.</div>`:''}</div>`;

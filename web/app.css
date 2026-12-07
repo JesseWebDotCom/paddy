@@ -292,7 +292,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 .sclock{font-size:210px;font-weight:700;letter-spacing:-6px;line-height:1;color:#c9ccd2}
 .sclock small{font-size:72px;letter-spacing:0;margin-left:18px;color:var(--dim);font-weight:600}
 .sline{font-size:38px;margin-top:14px;color:#8a909a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sblk{position:absolute;width:640px;height:540px;transition:opacity .45s ease;filter:brightness(var(--dim,.6));text-align:center}
+.sblk{position:absolute;width:1180px;height:640px;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:left 60s linear,top 60s linear;filter:brightness(var(--dim,.6));text-align:center}
 .shint{font-size:28px;color:#6c727c;margin-top:22px}
 .saver.off{background:#000}
 .saverbar{width:560px;max-width:90%;height:12px;border-radius:6px;background:#1b1d22;margin:18px auto 0;overflow:hidden}.saverbar i{display:block;height:100%;background:#17479c}
@@ -695,19 +695,21 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hrow{display:flex;align-items:flex-start;gap:16px;padding:10px 0;border-top:1px solid var(--line)}.hrow:first-of-type{border-top:0}
 .hdot{flex:none;width:22px;height:22px;border-radius:50%;margin-top:10px;background:var(--dim)}.hrow.ok .hdot{background:var(--ok)}.hrow.warn .hdot{background:var(--warn)}.hrow.bad .hdot{background:var(--err)}.hrow.gray .hdot{background:var(--dim);opacity:.6}
 .hmain{display:flex;flex-direction:column;gap:2px;min-width:0}.hmain b{font-size:30px;font-weight:600;line-height:1.2}.hmain span{font-size:26px;color:var(--dim);line-height:1.2}
-/* the clock saver, v21: near-black, a status word, the time left large, a thin bar; tinted when Print watch has a problem */
-.saver .sclock{font-size:84px;letter-spacing:-2px;color:#b9bdc6}.saver .sclock small{font-size:34px}
-.saver .sst{font-size:52px;font-weight:700;letter-spacing:1px;margin-top:6px;color:#8a909a;display:flex;align-items:center;justify-content:center;gap:14px;white-space:nowrap}
-.saver .stime{font-size:124px;font-weight:600;line-height:1.05;color:#cdd0d7;white-space:nowrap;margin-top:4px}
-.saver .sline{font-size:30px;color:#8a909a;margin-top:10px;white-space:nowrap;overflow:visible;text-overflow:clip}
-.saver .saverbar{height:10px;margin-top:16px}.saver .saverbar i{background:#2a64c8}
-.saver.k-printing .sst{color:#4a8bf0}.saver.k-warming .sst,.saver.k-paused .sst{color:#e0a22f}.saver.k-warming .saverbar i,.saver.k-paused .saverbar i{background:#9a6a12}
-.saver.k-cooling .sst{color:#8fa3b8}.saver.k-done .sst{color:#2fd27a}.saver.k-failed .sst{color:#ff5d52}.saver.k-ready .sst{color:#8a909a}
+/* the clock saver, v21 (sizes for 1280x720; the same as the Tab5): time 170, status 100 (80 when long), time left 130, lines 46, bar 14, hint 28 */
+.saver .sclock{font-size:170px;letter-spacing:-4px;color:#c9ccd2;line-height:1}.saver .sclock small{font-size:60px;letter-spacing:0;margin-left:14px;color:#9aa0aa}
+.saver .sst{font-size:100px;font-weight:700;letter-spacing:1px;line-height:1.1;margin-top:6px;color:#b4bac4;display:flex;align-items:center;justify-content:center;gap:20px;white-space:nowrap}
+.saver .sst.long{font-size:80px}
+.saver .stime{font-size:130px;font-weight:600;line-height:1.05;color:#e6e8ec;white-space:nowrap;margin-top:2px}
+.saver .sline{font-size:46px;color:#aab0ba;margin-top:8px;white-space:nowrap;overflow:visible;text-overflow:clip}
+.saver .saverbar{width:760px;max-width:80%;height:14px;margin-top:18px;background:#1b1d22;border-radius:7px;overflow:hidden}.saver .saverbar i{background:#3f86ff}
+.saver .shint{font-size:28px;color:#7d848f;margin-top:16px}
+.saver.k-printing .sst{color:#6aa6ff}.saver.k-warming .sst,.saver.k-paused .sst{color:#ffb347}.saver.k-warming .saverbar i,.saver.k-paused .saverbar i{background:#d98a1f}
+.saver.k-cooling .sst{color:#7fc4ee}.saver.k-done .sst{color:#5fdc94}.saver.k-failed .sst{color:#ff6b6b}.saver.k-ready .sst{color:#b4bac4}
 .saver.wa{background:#2a1800!important}.saver.er{background:#2b0b0b!important}
-.saver.wa .sst,.saver.er .sst{color:#fff3e0}.saver.wa .saverbar i{background:#a0540a}.saver.er .saverbar i{background:#a02020}
-.saver .sal{color:#ffb454;font-size:32px}.saver.er .sal{color:#ff8a80}
-.saver .svic{display:inline-flex;color:#e8760c;animation:pico 1.6s ease-in-out infinite}.saver.er .svic{color:#ff5d52;animation-duration:.9s}
-.pt .saver .sclock{font-size:70px}.pt .saver .stime{font-size:110px}.pt .saver .sst{font-size:42px}.pt .saver .sline{font-size:26px}
+.saver.wa .sst,.saver.er .sst{color:#fff1e0}.saver.wa .saverbar i{background:#c8650c}.saver.er .saverbar i{background:#c83030}
+.saver .sal{color:#ffb35c;font-size:48px}.saver.er .sal{color:#ff8a8a}
+.saver .svic{display:inline-flex;color:#ffb35c;animation:pico 1.6s ease-in-out infinite}.saver.er .svic{color:#ff8a8a;animation-duration:.9s}
+.pt .saver .sblk{width:100%;left:0!important}.pt .saver .sclock{font-size:96px}.pt .saver .sst{font-size:56px}.pt .saver .stime{font-size:84px}.pt .saver .sline{font-size:30px}.pt .saver .sal{font-size:30px}.pt .saver .saverbar{width:80%}
 @media (prefers-reduced-motion:reduce){.saver .svic{animation:none!important}}
 .calm .saver .svic{animation:none!important}
 .heats .hpre{display:flex;flex-wrap:nowrap;gap:8px;margin:10px 0 0}.heats .hpre .chp{flex:1;min-width:0;height:100px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.1}
