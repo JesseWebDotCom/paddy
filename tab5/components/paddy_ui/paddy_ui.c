@@ -187,6 +187,7 @@ static struct {
     int jog;                        /* Move step: 1, 10 or 50 mm */
     struct { char axis; int mm; } pend_jog;
     paddy_hist_t hist;
+    paddy_tipmem_t tipmem; /* the steady door and air tips of this print (paddy_tipmem_update) */
     int hist_state;                 /* 0 not asked, 1 loading, 2 loaded, 3 failed */
     paddy_audit_t audit[PADDY_AUDIT_MAX];
     int audit_n, audit_state;

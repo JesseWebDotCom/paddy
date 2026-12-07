@@ -22,6 +22,8 @@
 #define PS_PANEL_TIP_COOL_S "{material} likes cool air"
 #define PS_PANEL_TIP_WARM_T "Keep door closed"
 #define PS_PANEL_TIP_WARM_S "{material} likes warm air"
+#define PS_PANEL_TIP_VENT_T "Ventilate the room"
+#define PS_PANEL_TIP_VENT_S "{material} fumes smell strong"
 #define PS_PANEL_WARN_T "Pause and check"
 #define PS_PANEL_WARN_S "Possible {what}"
 #define PS_PANEL_ERROR_T "Stop the print"
@@ -138,6 +140,8 @@ static const ps_line_t PS_LINES[] = {
     {"panel.tipCool.s", "PETG likes cool air", 26, 617},
     {"panel.tipWarm.t", "Keep door closed", 42, 617},
     {"panel.tipWarm.s", "PETG likes warm air", 26, 617},
+    {"panel.tipVent.t", "Ventilate the room", 42, 617},
+    {"panel.tipVent.s", "PETG fumes smell strong", 26, 617},
     {"panel.warn.t", "Pause and check", 42, 617},
     {"panel.warn.s", "Possible bad first layer", 26, 617},
     {"panel.error.t", "Stop the print", 42, 617},

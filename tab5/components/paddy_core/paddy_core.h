@@ -699,6 +699,25 @@ typedef struct {
 bool paddy_tip_resolve(const char *type, const char *model, paddy_tip_t *out);
 /* The most demanding of several types (closed door first, then fresh air, then the table order). false when none is known. */
 bool paddy_tip_pick(const char *const *types, int n, const char *model, paddy_tip_t *out);
+
+/* The door and air tips of the running print, kept steady. They come from the JOB's filament list (the plate's types), else from the filament in
+ * use; every type seen during the job counts, so a multi-color job passing through "no active tray" or through ABS keeps one tip. A job that
+ * mixes enclosure filaments (ABS, ASA, PC, PA, PET-CF) with open-door ones gets the enclosure tip for the whole print. A tip that is showing
+ * stays at least 60 seconds, and it never goes away because the filament in use is momentarily unknown. A job with ABS, ASA, PC or PA also
+ * gets the ventilation tip. up to two slots: 0 the door tip, 1 the ventilation tip. */
+typedef struct {
+    char job[96];
+    int kind; /* 0 none, 1 door open a little (PLA, PETG), 2 door closed (ABS, ASA, PC, PA, PET-CF) */
+    char mat[16];
+    bool vent;
+    char vmat[16];
+    int64_t at; /* when the shown tip was last set */
+    bool seen_warm, seen_cool, seen_vent;
+    char warm_mat[16], cool_mat[16], vent_mat[16];
+} paddy_tipmem_t;
+void paddy_tipmem_update(paddy_tipmem_t *m, const char *job, const char *const *types, int n, const char *active, int64_t now_s);
+/* Fills slot 0 and 1 (title and subtitle); returns how many slots have a tip. */
+int paddy_tipmem_slots(const paddy_tipmem_t *m, char t[2][64], char s[2][100]);
 /* The door advice for a bed target in C (0 or less: not known). Over bed_over a closed door opens a crack; at or under it crack and open become SHUT_OK. */
 int paddy_tip_door_at(const paddy_tip_t *t, double bed_c);
 /* The text of the tip chip on the printing screen: "Door: crack open", "Keep door closed, ventilate". Never empty. */

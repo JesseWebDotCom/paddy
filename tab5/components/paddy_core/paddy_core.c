@@ -3528,6 +3528,56 @@ bool paddy_tip_pick(const char *const *types, int n, const char *model, paddy_ti
     return found;
 }
 
+/* ---- the steady door and air tips ---- */
+#define TIPMEM_HOLD_S 60
+static bool tm_is(const char *ty, const char *const *list) {
+    for (int i = 0; list[i]; i++) if (!strcasecmp(ty, list[i])) return true;
+    return false;
+}
+static void tm_see(paddy_tipmem_t *m, const char *ty) {
+    static const char *const warm[] = {"ABS", "ASA", "PC", "PA", "PET-CF", "PETCF", "PA-CF", "PAHT", "PPS", NULL};
+    static const char *const fume[] = {"ABS", "ASA", "PC", "PA", NULL};
+    static const char *const cool[] = {"PLA", "PETG", NULL};
+    if (!ty || !ty[0]) return;
+    if (tm_is(ty, warm)) { if (!m->seen_warm) snprintf(m->warm_mat, sizeof m->warm_mat, "%.15s", ty); m->seen_warm = true; }
+    else if (tm_is(ty, cool)) { if (!m->seen_cool) snprintf(m->cool_mat, sizeof m->cool_mat, "%.15s", ty); m->seen_cool = true; }
+    if (tm_is(ty, fume)) { if (!m->seen_vent) snprintf(m->vent_mat, sizeof m->vent_mat, "%.15s", ty); m->seen_vent = true; }
+}
+
+void paddy_tipmem_update(paddy_tipmem_t *m, const char *job, const char *const *types, int n, const char *active, int64_t now_s) {
+    if (strcmp(m->job, job ? job : "")) { /* another print: start over */
+        memset(m, 0, sizeof *m);
+        snprintf(m->job, sizeof m->job, "%s", job ? job : "");
+    }
+    for (int i = 0; i < n; i++) tm_see(m, types[i]);
+    tm_see(m, active);
+    int kind = m->seen_warm ? 2 : m->seen_cool ? 1 : 0;
+    const char *mat = kind == 2 ? m->warm_mat : kind == 1 ? m->cool_mat : "";
+    if (kind == 0) { /* nothing known yet (or nothing that needs a tip): keep what is showing; the vent flag can still be new */
+        if (m->seen_vent) { m->vent = true; snprintf(m->vmat, sizeof m->vmat, "%s", m->vent_mat); }
+        return;
+    }
+    if (m->kind == 0) { m->kind = kind; snprintf(m->mat, sizeof m->mat, "%s", mat); m->at = now_s; }
+    else if ((kind != m->kind || strcmp(mat, m->mat)) && now_s - m->at >= TIPMEM_HOLD_S) { m->kind = kind; snprintf(m->mat, sizeof m->mat, "%s", mat); m->at = now_s; }
+    if (m->seen_vent) { m->vent = true; snprintf(m->vmat, sizeof m->vmat, "%s", m->vent_mat); }
+}
+
+int paddy_tipmem_slots(const paddy_tipmem_t *m, char t[2][64], char s[2][100]) {
+    int n = 0;
+    t[0][0] = t[1][0] = s[0][0] = s[1][0] = 0;
+    if (m->kind) {
+        ps_fill(t[0], 64, m->kind == 2 ? PS_PANEL_TIP_WARM_T : PS_PANEL_TIP_COOL_T, m->mat, 0, NULL, "");
+        ps_fill(s[0], 100, m->kind == 2 ? PS_PANEL_TIP_WARM_S : PS_PANEL_TIP_COOL_S, m->mat, 0, NULL, "");
+        n = 1;
+    }
+    if (m->vent) {
+        ps_fill(t[n], 64, PS_PANEL_TIP_VENT_T, m->vmat, 0, NULL, "");
+        ps_fill(s[n], 100, PS_PANEL_TIP_VENT_S, m->vmat, 0, NULL, "");
+        n++;
+    }
+    return n;
+}
+
 int paddy_tip_door_at(const paddy_tip_t *t, double bed_c) {
     int v = t->door;
     if (t->bed_over == 0 || !(bed_c > 0)) return v;

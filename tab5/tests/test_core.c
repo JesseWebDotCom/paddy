@@ -2162,6 +2162,43 @@ int main(void) {
     test_saver_delay();
     test_alert_flow();
     test_photos();
+    {   /* the door tip is steady: from the job's filament list, else the filament in use; mixed jobs get the enclosure rule; 60 s hold; vent tip */
+        paddy_tipmem_t m;
+        char t[2][64], u[2][100];
+        memset(&m, 0, sizeof m);
+        /* fallback to the active tray: PLA, none, ABS, none, PLA within 40 s gives one tip and keeps it */
+        paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 0);
+        CHECK(paddy_tipmem_slots(&m, t, u) == 1 && !strcmp(t[0], "Keep door open a little"));
+        paddy_tipmem_update(&m, "job1", NULL, 0, NULL, 10);
+        CHECK(paddy_tipmem_slots(&m, t, u) == 2 - 1 && !strcmp(t[0], "Keep door open a little")); /* no active tray: the tip stays */
+        paddy_tipmem_update(&m, "job1", NULL, 0, "ABS", 20);
+        paddy_tipmem_slots(&m, t, u);
+        CHECK(!strcmp(t[0], "Keep door open a little")); /* ABS seen, but a tip that is showing stays 60 s */
+        paddy_tipmem_update(&m, "job1", NULL, 0, NULL, 30);
+        paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 40);
+        paddy_tipmem_slots(&m, t, u);
+        CHECK(!strcmp(t[0], "Keep door open a little"));
+        paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 70); /* after 60 s the enclosure rule takes over for the rest of the print */
+        CHECK(paddy_tipmem_slots(&m, t, u) == 2 && !strcmp(t[0], "Keep door closed") && !strcmp(t[1], "Ventilate the room") && !strcmp(u[1], "ABS fumes smell strong"));
+        paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 400);
+        CHECK(paddy_tipmem_slots(&m, t, u) == 2 && !strcmp(t[0], "Keep door closed")); /* and stays */
+        /* from the job's own list: PLA red, white, blue and ABS black: the enclosure tip at once, whatever the tray does */
+        const char *job[4] = {"PLA", "PLA", "PLA", "ABS"};
+        memset(&m, 0, sizeof m);
+        paddy_tipmem_update(&m, "job2", job, 4, "PLA", 0);
+        CHECK(paddy_tipmem_slots(&m, t, u) == 2 && !strcmp(t[0], "Keep door closed") && !strcmp(u[0], "ABS likes warm air"));
+        paddy_tipmem_update(&m, "job2", job, 4, NULL, 5);
+        paddy_tipmem_update(&m, "job2", job, 4, "PLA", 10);
+        CHECK(paddy_tipmem_slots(&m, t, u) == 2 && !strcmp(t[0], "Keep door closed"));
+        /* a PLA-only job has no vent tip; another job starts over */
+        const char *pla[1] = {"PLA"};
+        paddy_tipmem_update(&m, "job3", pla, 1, NULL, 20);
+        CHECK(paddy_tipmem_slots(&m, t, u) == 1 && !strcmp(t[0], "Keep door open a little"));
+        /* nothing known: no tip */
+        memset(&m, 0, sizeof m);
+        paddy_tipmem_update(&m, "job4", NULL, 0, NULL, 0);
+        CHECK(paddy_tipmem_slots(&m, t, u) == 0);
+    }
     printf("%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
 }

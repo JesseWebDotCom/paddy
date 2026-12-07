@@ -336,5 +336,16 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
     if(g.adjSecs(3600)!==4320)fail('a long file estimate takes the ratio');
   }
 }
+
+{ /* the door tip is steady (same rules as the Tab5's paddy_tipmem_update) */
+  const H=require('../web/home.js'),m={};
+  H.hsTipMem(m,'a',[],'PLA',0);if(m.kind!==1)fail('PLA gives the open-door tip');
+  H.hsTipMem(m,'a',[],'',10);if(m.kind!==1)fail('no active tray must not remove the tip');
+  H.hsTipMem(m,'a',[],'ABS',20);if(m.kind!==1)fail('a tip that is showing stays 60 seconds');
+  H.hsTipMem(m,'a',[],'PLA',40);if(m.kind!==1)fail('the tip stays one tip through PLA, none, ABS, none, PLA');
+  H.hsTipMem(m,'a',[],'PLA',70);if(m.kind!==2||m.mat!=='ABS'||!m.vent||m.vmat!=='ABS')fail('after 60 s the enclosure rule and the ventilation tip apply for the rest of the print');
+  const j={};H.hsTipMem(j,'b',['PLA','PLA','PLA','ABS'],'PLA',0);if(j.kind!==2||!j.vent)fail('a job with PLA and ABS gets the enclosure rule at once');
+  const n={};H.hsTipMem(n,'c',[],'',0);if(n.kind)fail('an unknown filament gives no tip');
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

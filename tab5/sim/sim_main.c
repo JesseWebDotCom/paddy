@@ -3587,7 +3587,7 @@ int main(int argc, char **argv) {
         overlap_rule("door tip while heating");
         feed(PRINT_ON);
         /* an unknown material shows no tip; the safety slot stays */
-        feed(edit(PRINT_ON, "\"type\":\"PLA\",\"color\":\"#ff8800\"", "\"type\":\"Mystery\",\"color\":\"#ff8800\""));
+        feed(edit(edit(PRINT_ON, "\"type\":\"PLA\",\"color\":\"#ff8800\"", "\"type\":\"Mystery\",\"color\":\"#ff8800\""), "\"job\":\"Benchy hull\"", "\"job\":\"Mystery job\""));
         on_http(PADDY_API_PRINTINFO, 200, PINFO_NONE);
         spin(20);
         shot("tip-unknown-material");

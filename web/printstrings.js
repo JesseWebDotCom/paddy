@@ -157,6 +157,10 @@ const PS={
      "t": "Keep door closed",
      "s": "{material} likes warm air"
     },
+    "tipVent": {
+     "t": "Ventilate the room",
+     "s": "{material} fumes smell strong"
+    },
     "warn": {
      "t": "Pause and check",
      "s": "Possible {what}"

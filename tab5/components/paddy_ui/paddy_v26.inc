@@ -212,6 +212,7 @@ static lv_obj_t *v_icon(lv_obj_t *p, int kind, int x, int y, int s, lv_color_t c
 }
 
 /* The percentage: digits sized by how many there are, a small % beside them, the whole group centered in the box. */
+static bool tips_on(void);
 static int v_pcx, v_pcy, v_pcw;
 static lv_obj_t *v_pcsign;
 static int v_pct_px(int digits) { (void)digits; return 170; } /* the mock's 166 px at 1280 wide, for one to three digits */
@@ -703,13 +704,30 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         else if (vs == VS_ERR) { k1 = V_STOP; c1 = hx(V->c_red); }
         else if (!strstr(t1, "door") && !strstr(t1, "Door") && t1[0]) { k1 = V_TRI; c1 = hx(V->c_amber); }
     }
+    paddy_tip_t tpm_unused;
+    (void)tpm_unused;
+    if (vs == VS_PRINT && !issue) { /* the door tip is steady: from the job's filament list, else the filament in use (paddy_tipmem_update) */
+        const paddy_pinfo_t *pq = pinfo_get();
+        const char *ty[PADDY_PINFO_FIL + 1];
+        int nty = 0;
+        if (pq->loaded && pq->job[0] && !strcmp(pq->job, G.st.job))
+            for (int i = 0; i < pq->nfil && i < PADDY_PINFO_FIL; i++) if (pq->fil[i].type[0]) ty[nty++] = pq->fil[i].type;
+        const char *act = NULL;
+        for (int i = 0; i < G.st.tray_count && i < 4; i++) if (G.st.trays[i].active && G.st.trays[i].type[0] && strcmp(G.st.trays[i].type, "Empty")) act = G.st.trays[i].type;
+        if (!act && G.st.has_ext && G.st.ext.active && G.st.ext.type[0]) act = G.st.ext.type;
+        paddy_tipmem_update(&G.tipmem, G.st.job, ty, nty, act, now_s());
+        char tt[2][64], ts[2][100];
+        int nsl = !G.st.has_tips || G.st.tips_on ? paddy_tipmem_slots(&G.tipmem, tt, ts) : 0; /* unknown counts as on, as before */
+        t1[0] = s1[0] = 0;
+        if (nsl > 0) { snprintf(t1, sizeof t1, "%s", tt[0]); snprintf(s1, sizeof s1, "%s", ts[0]); }
+        k1 = V_DOOR;
+        c1 = hx(V->c_amber);
+    }
     const int rw = 1280 - 2 * SC(14);
     if (t1[0]) {
         lv_obj_t *o1 = v_row(r, VY_ROW1, VH_ROW1, k1, c1, false, t1, s1, false);
         if (k1 == V_DOOR) { /* a live fan chip: the printer's own reading (aux fan for PLA and PETG, chamber fan for ABS and ASA); none when the report has no fan value */
-            const paddy_tray_t *tr = NULL;
-            for (int i = 0; i < G.st.tray_count; i++) if (G.st.trays[i].active) tr = &G.st.trays[i];
-            const bool warm = tr && (!strcasecmp(tr->type, "ABS") || !strcasecmp(tr->type, "ASA"));
+            const bool warm = G.tipmem.kind == 2;
             const int fv = warm ? G.st.fan_exhaust : G.st.fan_aux;
             if (fv > 0 || (warm ? G.st.fan_exhaust : G.st.fan_aux) == 0) {
                 char fb[16];

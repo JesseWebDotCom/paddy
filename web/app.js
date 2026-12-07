@@ -337,6 +337,9 @@ function pinfo(){if(S.job&&piJob!==S.job){piJob=S.job;PI=null;fetch('/api/print/
 const tipsOn=()=>S.printTips===true;
 function tipSync(d){let on=d.printTips,hid=d.tipsHidden||[];if(S.tipHold&&Date.now()-S.tipHold.t<4000&&on!==undefined){on=S.tipHold.on;hid=S.tipHold.hid}S.printTips=on;S.tipsHidden=hid;if(S.cfg&&on!==undefined){S.cfg.printTips=on;S.cfg.tipsHidden=hid}}
 function tipSave(on,hid){S.tipHold={t:Date.now(),on,hid};S.printTips=on;S.tipsHidden=hid;if(S.cfg){S.cfg.printTips=on;S.cfg.tipsHidden=hid}post('/api/settings',{printTips:on,tipsHidden:hid}).catch(e=>toast(e.message))}
+const TIPM={};
+// the steady door tip: from the job's own filament list, else the filament in use; kept for the whole print (hsTipMem in home.js)
+function tipStable(pi,nowS){if(!['printing','paused','heating'].includes(S.mode))return tipActiveType();const types=(pi&&pi.filaments||[]).map(f=>f.type).filter(Boolean);const m=hsTipMem(TIPM,S.job||'',types,tipActiveType(),nowS);return m.kind?m.mat:''}
 function tipActiveType(){const a=AMS.find(t=>t.act&&t.t&&t.t!=='Empty');return a?a.t:EXT&&EXT.active&&EXT.type&&EXT.type!=='Empty'?EXT.type:''}
 // the material of the running print: the sliced file's filament types, else the spool in use; with several, the most demanding one
 function tipPrint(){const pi=pinfo(),ty=((pi&&pi.job===S.job&&pi.filaments)||[]).map(f=>f.type).filter(Boolean);if(!ty.length&&tipActiveType())ty.push(tipActiveType());return tipPick(ty,S.model)}
@@ -383,7 +386,7 @@ function home(){
  const nowS=Date.now()/1000,live=['printing','paused','heating'].includes(S.mode);
  const ai=live?psAi(S.watch,nowS):null,safe=psSafe(S.issues),pi=pinfo()||{},pg=Math.max(0,Math.min(HS_PAGES-1,S.hp||0));
  const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),ai,safe,
-  type:tipActiveType(),tipsOn:tipsOn(),fanAux:S.fanAux,fanCh:S.fanCh,door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
+  type:tipStable(pi,nowS),tipsOn:tipsOn(),fanAux:S.fanAux,fanCh:S.fanCh,door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
   endedMin:S.endedAt&&nowS>=S.endedAt&&!live?Math.floor((nowS-S.endedAt)/60):-1,tookMin:S.runMin||-1,layers:S.total,coolMin:coolMins()};
  const p=hsPlan(x),h=hsHead(pg);
  let body;
