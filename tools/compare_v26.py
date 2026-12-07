@@ -11,13 +11,19 @@ screens; layout, sizes and colors are what to read in the pictures."""
 import os, struct, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MOCK = os.path.join(ROOT, "design/mockups/home-v26.html")
+POLISHED = len(sys.argv) > 2 and sys.argv[2] == "v27" # python3 tools/compare_v26.py OUT_DIR v27: against home-v27-polished.html (dark pro and light)
+MOCK = os.path.join(ROOT, "design/mockups/home-v27-polished.html" if POLISHED else "design/mockups/home-v26.html")
 SHOTS = os.path.join(ROOT, "tab5/sim/shots")
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PAIRS = [("1-printing", "v21-printing", 0), ("2-warming", "v21-warming", 1), ("3-ready", "cmp-3-ready", 2), ("4-done-hot", "cmp-4-done-hot", 3),
          ("5-done-cool", "cmp-5-done-cool", 4), ("6-warning", "v21-ai-warning", 5), ("7-error", "v21-ai-error", 6),
          ("8-page-printer", "cmp-8-printer", 7), ("9-page-print", "cmp-9-print", 8), ("10-saver-1", "saver-dim-first-spot", 9),
          ("11-saver-2", "saver-dim-second-spot", 10)]
+
+
+if POLISHED:
+    PAIRS = [("1-print-dark", "cmp27-1-print-dark", 0), ("2-warning-dark", "cmp27-2-warning-dark", 1), ("3-done-dark", "cmp27-3-done-dark", 2),
+             ("4-print-light", "v21-printing", 3)]
 
 
 def bmp(png, out):
@@ -53,7 +59,7 @@ def write(path, w, h, rows):
 def mock_shot(n, tmp):
     src = open(MOCK).read()
     inj = ('<script>(function(){var vs=document.querySelectorAll(".vp"),cs=document.querySelectorAll(".cap");document.body.style.background="#000";'
-           'document.querySelector(".leg").style.display="none";var g=document.getElementById("g");g.style.display="block";g.style.padding="0";'
+           'var lg=document.querySelector(".leg");if(lg)lg.style.display="none";var g=document.getElementById("g");g.style.display="block";g.style.padding="0";'
            'g.style.maxWidth="none";document.querySelectorAll("#g > div").forEach(function(d,i){d.style.display=(i==%d)?"block":"none";});'
            'cs[%d].style.display="none";var v=vs[%d];v.style.width="1280px";v.style.height="720px";v.style.borderRadius="0";'
            'v.firstChild.style.transform="scale("+(1280/680)+")";document.body.style.margin="0";})();</script>') % (n, n, n)

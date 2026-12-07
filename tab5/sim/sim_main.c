@@ -1578,7 +1578,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         spin(20);
         shot("v21-printing");
-        EXPECT(HAS("PRINTING") && HAS("Ready by") && HAS("42") && HAS("Pause") && HAS("Hold to stop") && HAS("Details"));
+        EXPECT(HAS("PRINTING") && HAS("Ready by") && HAS("42") && HAS("Pause") && HAS("Hold to stop") && HAS("More"));
         EXPECT(HAS("Keep door open a little") && HAS("Do not touch inside") && HAS("NOZZLE") == false);
         PAGE(2);
         shot("v26-dbg-page2");
@@ -1635,6 +1635,34 @@ int main(int argc, char **argv) {
             PAGE(2);
             shot("cmp-9-print");
             PAGE(0);
+            {   /* the dark theme (the default), for the polished mock's dark frames */
+                paddy_ui_prefs_t dk = lb;
+                dk.theme = 0;
+                paddy_ui_init(&cb, &dk);
+                paddy_ui_set_link(PADDY_LINK_LIVE);
+                snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, "");
+                feed(edit(PRINTING, "\"firmware\"", w));
+                paddy_ui_goto("home");
+                spin(20);
+                shot("cmp27-1-print-dark");
+                snprintf(w, sizeof w, WT, "warning", "spaghetti", "Loose strands", at, (long long)NOW - 100, "warning", 70, "");
+                feed(edit(PRINTING, "\"firmware\"", w));
+                spin(20);
+                shot("cmp27-2-warning-dark");
+                feed(edit(done2, hot2, "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":31,\"target\":0}"));
+                spin(20);
+                shot("cmp27-3-done-dark");
+                snprintf(w, sizeof w, WT, "failing", "spaghetti", "Spaghetti", at, (long long)NOW - 60, "failing", 88, "");
+                feed(edit(PRINTING, "\"firmware\"", w));
+                spin(20);
+                shot("cmp27-5-error-dark");
+                paddy_ui_init(&cb, &lbl);
+                paddy_ui_set_link(PADDY_LINK_LIVE);
+                snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, "");
+                feed(edit(PRINTING, "\"firmware\"", w));
+                paddy_ui_goto("home");
+                spin(20);
+            }
         }
         /* the AI cannot be reached: gray crossed eye, the card stays calm; the sheet says so */
         snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, ",\"down\":true");
@@ -2029,7 +2057,7 @@ int main(int argc, char **argv) {
                 spin(40);
             }
             shot("moment-printing");
-            EXPECT(HAS("Pause") && HAS("Hold to stop") && HAS("Details"));
+            EXPECT(HAS("Pause") && HAS("Hold to stop") && HAS("More"));
             EXPECT(!HAS("Speed")); /* speed is on the printer page, not the main page */
             EXPECT(HAS("Ready by") && !HAS("Finished"));
             /* about what is being printed: the model's own words, who made it, the facts; nothing when the server has none */

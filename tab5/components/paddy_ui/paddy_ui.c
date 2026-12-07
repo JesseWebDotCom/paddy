@@ -2985,7 +2985,7 @@ static void build_sheet(void) {
         btn(mc, 960 - 88 - 28, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
         const struct { const char *t; int a, v; bool on; } it[6] = {
             {LV_SYMBOL_LOOP "  Speed", A_GO, S_CONTROLS, true}, {LV_SYMBOL_REFRESH "  Fans", A_GO, S_CONTROLS, true},
-            {LV_SYMBOL_NEXT "  Skip", A_GO, S_OBJECTS, skip_offered()}, {LV_SYMBOL_VIDEO "  Camera", A_GO, S_CAMERA, true},
+            {LV_SYMBOL_NEXT "  Skip part", A_GO, S_OBJECTS, skip_offered()}, {LV_SYMBOL_LIST "  Details", A_GO, S_DETAILS, true},
             {G.st.light ? LV_SYMBOL_POWER "  Light off" : LV_SYMBOL_POWER "  Light on", A_LIGHT, 0, true}, {LV_SYMBOL_LIST "  Filaments", A_GO, S_FILAMENTS, true}};
         for (int i = 0; i < 6; i++) {
             lv_obj_t *b2 = btn(mc, 48 + (i % 3) * 306, 140 + (i / 3) * 124, 290, 100, it[i].t, 32, K_NORM, it[i].a, it[i].v, 0);

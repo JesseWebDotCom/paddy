@@ -9,22 +9,78 @@ enum { VS_PRINT, VS_WARM, VS_PAUSED, VS_WARN, VS_ERR, VS_DONE, VS_FAILED, VS_REA
 enum { V_PRINTER, V_FLAME, V_CLOCK, V_DOOR, V_HAND, V_PAUSE, V_STOP, V_CHECK, V_TRI, V_OCT, V_READY, V_ERASER };
 enum { VP_MAIN, VP_PRINTER, VP_PRINT, VP_CAM };
 
-typedef struct { uint32_t bg, hc, sc, sub, pct, bar; bool white; } v_pal_t;
-/* the colors that change with the theme: text, the dim text, and the white rows (a dark theme keeps the state's tint, only darker) */
+static lv_obj_t *v_icon(lv_obj_t *p, int kind, int x, int y, int s, lv_color_t c, bool pulse);
+static lv_obj_t *v_ring(lv_obj_t *p, int x, int y, int w, int h, lv_color_t c, int bw, int rad);
+
+/* ---- the style: every color, radius, border and shadow of the polished look (design/mockups/home-v27-polished.html) in one table per theme.
+ * A restyle is a change to these two tables (help/style-table.json is the shared source for the web app). ---- */
+typedef struct {
+    uint32_t bg0, bg1;             /* the screen, top to bottom */
+    uint32_t card0, card1, border; /* a card: top and bottom of its fill, its 1 px border */
+    uint32_t text, muted, track;   /* text, quiet text, the bar's empty track */
+    uint32_t btn0, btn1, btn_border;
+    uint32_t acc_print, acc_warm, acc_done, acc_ready, acc_failed; /* the status color of each state */
+    uint32_t warn0, warn1, err0, err1;                             /* the cards that fill orange or red */
+    uint32_t c_red, c_amber, c_blue, c_green;                      /* icon colors by meaning */
+    uint32_t shadow;
+    uint8_t shadow_opa;
+    int radius, bw, shadow_w, shadow_y;                            /* at 1280 px: 16 px radius = 30, 1 px border = 2 */
+} v_style_t;
+static const v_style_t V_DARK = {0x1a2230, 0x0d1117, 0x1b212b, 0x161b23, 0x2a313d, 0xf2f5fa, 0x9aa4b5, 0x262d39, 0x1f2631, 0x181e27, 0x2c3441,
+    0x4d9bff, 0xffb020, 0x2fbf71, 0xaab4c8, 0xff5a4f, 0xf29a1c, 0xd97706, 0xe8483d, 0xc0261b, 0xff5a4f, 0xffb020, 0x4d9bff, 0x2fbf71, 0x000000, 90, 30, 2, 24, 12};
+static const v_style_t V_LIGHT = {0xeef3fb, 0xe3eaf6, 0xffffff, 0xffffff, 0xdbe2ee, 0x121722, 0x5b667a, 0xdfe5f0, 0xffffff, 0xffffff, 0xd5dce9,
+    0x0a6cff, 0xc77a00, 0x14803d, 0x44506a, 0xd3322a, 0xf29a1c, 0xd97706, 0xe8483d, 0xc0261b, 0xd3322a, 0xc77a00, 0x0a6cff, 0x14803d, 0x1e325a, 40, 30, 2, 24, 12};
+static const v_style_t *V = &V_DARK;
+
+typedef struct { uint32_t acc, bg0, bg1, card0, card1, border; bool filled; } v_pal_t; /* one state: its color, and what the top card is filled with */
+/* the colors that change with the theme (read all over the page code) */
 static lv_color_t v_txt, v_dimc, v_rowc;
 static lv_opa_t v_rowo;
 static bool v_dark;
 
 static v_pal_t v_pal(int vs) {
+    v_pal_t p = {V->acc_print, V->bg0, V->bg1, V->card0, V->card1, V->border, false};
     switch (vs) {
-    case VS_WARM: case VS_PAUSED: return (v_pal_t){0xffe9c7, 0xb35c00, 0xa85a00, 0x6a4a1a, 0xa85a00, 0xd97706, false};
-    case VS_WARN: return (v_pal_t){0xe8890c, 0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffffff, true};
-    case VS_ERR: return (v_pal_t){0xd3322a, 0xffffff, 0xffffff, 0xffffff, 0xffffff, 0xffffff, true};
-    case VS_DONE: return (v_pal_t){0xd9f3df, 0x16692f, 0x14692f, 0x2c5a3a, 0x14692f, 0x14692f, false};
-    case VS_FAILED: return (v_pal_t){0xfde2df, 0xc0261b, 0xc0261b, 0x7a2a24, 0xc0261b, 0xc0261b, false};
-    case VS_READY: return (v_pal_t){0xe9ecf2, 0x44506a, 0x44506a, 0x44506a, 0x44506a, 0x44506a, false};
-    default: return (v_pal_t){0xdbe8ff, 0x0a6cff, 0x0a54d4, 0x33405a, 0x0a54d4, 0x0a54d4, false};
+    case VS_WARM: case VS_PAUSED: p.acc = V->acc_warm; break;
+    case VS_WARN: p.acc = 0xffffff; p.card0 = V->warn0; p.card1 = V->warn1; p.border = 0xffd28a; p.filled = true; p.bg0 = v_dark ? 0x2a1c08 : 0xfff0d8; break;
+    case VS_ERR: p.acc = 0xffffff; p.card0 = V->err0; p.card1 = V->err1; p.border = 0xff9a90; p.filled = true; p.bg0 = v_dark ? 0x2b0f0d : 0xffe0dc; break;
+    case VS_DONE: p.acc = V->acc_done; break;
+    case VS_FAILED: p.acc = V->acc_failed; break;
+    case VS_READY: p.acc = V->acc_ready; break;
+    default: break;
     }
+    return p;
+}
+
+/* A bordered card: a soft top-to-bottom fill, a 1 px border, a thin highlight along the top edge, and (only where it is worth it) a shadow. */
+static lv_obj_t *v_card(lv_obj_t *p, int x, int y, int w, int h, uint32_t c0, uint32_t c1, uint32_t border, bool shadow) {
+    lv_obj_t *o = box(p, x, y, w, h, hx(c0), V->radius);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_grad_color(o, hx(c1), 0);
+    lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_border_width(o, V->bw, 0);
+    lv_obj_set_style_border_color(o, hx(border), 0);
+    if (shadow) {
+        lv_obj_set_style_shadow_width(o, V->shadow_w, 0);
+        lv_obj_set_style_shadow_offset_y(o, V->shadow_y, 0);
+        lv_obj_set_style_shadow_color(o, hx(V->shadow), 0);
+        lv_obj_set_style_shadow_opa(o, V->shadow_opa, 0);
+    }
+    lv_obj_t *hl = box(o, V->radius, 0, w - 2 * V->radius, 2, hx(0xffffff), 1); /* the inner top highlight */
+    lv_obj_set_style_bg_opa(hl, v_dark ? LV_OPA_10 : LV_OPA_COVER, 0);
+    lv_obj_remove_flag(hl, LV_OBJ_FLAG_CLICKABLE);
+    return o;
+}
+
+/* An icon in a rounded-square badge tinted in its meaning color. */
+static lv_obj_t *v_badge(lv_obj_t *p, int kind, int x, int y, int s, uint32_t color, bool pulse) {
+    lv_obj_t *b = box(p, x, y, s, s, lv_color_mix(hx(color), hx(V->card0), 46), s * 3 / 10);
+    lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_border_width(b, V->bw, 0);
+    lv_obj_set_style_border_color(b, lv_color_mix(hx(color), hx(V->card0), 150), 0);
+    const int is = s * 56 / 100;
+    v_icon(b, kind, (s - is) / 2 - V->bw, (s - is) / 2 - V->bw, is, hx(color), pulse);
+    return b;
 }
 
 static void v_nz_exec(void *o, int32_t v) { lv_obj_set_style_translate_x((lv_obj_t *)o, v, 0); }
@@ -75,14 +131,14 @@ static lv_obj_t *v_icon(lv_obj_t *p, int kind, int x, int y, int s, lv_color_t c
         v_ring(h, s * 18 / 100, s * 6 / 100, s * 64 / 100, s * 88 / 100, c, 5, 6);
         dot(h, s * 60 / 100, s * 48 / 100, 8, c);
         break;
-    case V_HAND: lab(h, LV_SYMBOL_WARNING, s * 9 / 10, c, 0, s / 12, s, LV_TEXT_ALIGN_CENTER); break;
-    case V_PAUSE: lab(h, LV_SYMBOL_PAUSE, s * 8 / 10, c, 0, s / 8, s, LV_TEXT_ALIGN_CENTER); break;
+    case V_HAND: lab(h, LV_SYMBOL_WARNING, s * 9 / 10, c, -10, s / 12, s + 20, LV_TEXT_ALIGN_CENTER); break;
+    case V_PAUSE: lab(h, LV_SYMBOL_PAUSE, s * 8 / 10, c, -10, s / 8, s + 20, LV_TEXT_ALIGN_CENTER); break;
     case V_STOP: box(h, s * 18 / 100, s * 18 / 100, s * 64 / 100, s * 64 / 100, c, 9); break;
     case V_CHECK:
         v_ring(h, 0, 0, s, s, c, 5, LV_RADIUS_CIRCLE);
-        lab(h, LV_SYMBOL_OK, s * 5 / 10, c, 0, s * 24 / 100, s, LV_TEXT_ALIGN_CENTER);
+        lab(h, LV_SYMBOL_OK, s * 5 / 10, c, -10, s * 24 / 100, s + 20, LV_TEXT_ALIGN_CENTER);
         break;
-    case V_TRI: lab(h, LV_SYMBOL_WARNING, s, c, 0, -s / 6, s, LV_TEXT_ALIGN_CENTER); break;
+    case V_TRI: lab(h, LV_SYMBOL_WARNING, s, c, -10, -s / 6, s + 20, LV_TEXT_ALIGN_CENTER); break;
     case V_OCT:
         v_ring(h, 0, 0, s, s, c, 5, s * 30 / 100);
         box(h, s / 2 - 3, s * 24 / 100, 6, s * 30 / 100, c, 3);
@@ -127,20 +183,29 @@ static void v_pct_place(lv_obj_t *dg, int digits) {
     }
 }
 
-/* The header in the mock's colors: light buttons (a dark tint of the screen) with dark icons; the light button keeps its yellow. */
+/* The header buttons as bordered rounded squares (the polished style): a faint tint of the screen, a 1 px border, the icon in the text color. */
 static void v_header_style(lv_obj_t *r, uint32_t from, const v_pal_t *pal) {
     uint32_t n = lv_obj_get_child_count(r);
     for (uint32_t i = from; i < n; i++) {
         lv_obj_t *c = lv_obj_get_child(r, (int32_t)i);
-        if (!lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) || lv_obj_get_y(c) > 12 || lv_obj_get_height(c) > 70) continue;
-        if (G.st.light && lv_obj_get_x(c) == 1280 - 44 - 80 * 3 - 24) continue; /* the light button, yellow while it is on */
-        lv_obj_set_style_bg_color(c, pal->white ? lv_color_mix(hx(0xffffff), hx(pal->bg), 60) : v_dark ? P.card : lv_color_mix(hx(0x000000), hx(pal->bg), 22), 0);
+        if (!lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) || lv_obj_get_y(c) > 12 || lv_obj_get_height(c) > 70 || lv_obj_get_x(c) < 700) continue; /* the Wi-Fi icon and the name stay plain */
+        const bool lightbtn = lv_obj_get_x(c) == 1280 - 44 - 80 * 3 - 24;
+        lv_obj_set_style_radius(c, 20, 0);
+        lv_obj_set_style_border_width(c, V->bw, 0);
+        if (lightbtn && G.st.light) { /* the light button keeps its yellow while the light is on */
+            lv_obj_set_style_bg_color(c, lv_color_mix(hx(0xffd84d), hx(V->bg1), 70), 0);
+            lv_obj_set_style_border_color(c, hx(0xe0b83a), 0);
+            continue;
+        }
+        lv_obj_set_style_bg_color(c, lv_color_mix(hx(V->border), hx(V->bg1), v_dark ? 70 : 20), 0);
+        lv_obj_set_style_border_color(c, hx(V->border), 0);
         uint32_t m = lv_obj_get_child_count(c);
         for (uint32_t k = 0; k < m; k++) {
             lv_obj_t *ch = lv_obj_get_child(c, (int32_t)k);
-            if (lv_obj_check_type(ch, &lv_label_class)) lv_obj_set_style_text_color(ch, pal->white ? hx(0xffffff) : v_txt, 0);
+            if (lv_obj_check_type(ch, &lv_label_class)) lv_obj_set_style_text_color(ch, v_txt, 0);
         }
     }
+    (void)pal;
 }
 
 /* Header page dots, in the middle: the one you are on is a short bar. */
@@ -154,14 +219,16 @@ static void v_dots(lv_obj_t *r, int pages, int page, lv_color_t c, int cx) {
     }
 }
 
+/* A row: a bordered card with its icon in a tinted badge, a title (up to 24 characters) and a subtitle (up to 34). */
 static lv_obj_t *v_row(lv_obj_t *r, int y, int kind, lv_color_t ic, bool pulse, const char *t, const char *s, bool tinted) {
-    lv_obj_t *o = box(r, SC(14), y, 1280 - 2 * SC(14), SC(46), v_rowc, SC(12));
-    lv_obj_set_style_bg_opa(o, tinted ? LV_OPA_80 : v_rowo, 0);
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
-    v_icon(o, kind, SC(12) + 4, (SC(46) - 56) / 2, 56, ic, pulse);
-    lv_obj_t *a = lab(o, t, 42, v_txt, SC(12) + SC(34) + SC(12), 6, 1000, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *b = lab(o, s, 26, v_dimc, SC(12) + SC(34) + SC(12), 6 + 46, 1000, LV_TEXT_ALIGN_LEFT);
-    (void)a; (void)b;
+    (void)tinted;
+    const int h = SC(46) + 1;
+    lv_obj_t *o = v_card(r, SC(14), y, 1280 - 2 * SC(14), h, V->card0, V->card1, V->border, false);
+    const int bs = SC(40), bx = SC(10) + 2;
+    v_badge(o, kind, bx, (h - bs) / 2 - V->bw, bs, lv_color_to_u32(ic) & 0xffffff, pulse);
+    const int tx = bx + bs + SC(12);
+    lab(o, t, 42, v_txt, tx, 6, 1000, LV_TEXT_ALIGN_LEFT);
+    lab(o, s, 26, v_dimc, tx, 6 + 46, 1000, LV_TEXT_ALIGN_LEFT);
     return o;
 }
 
@@ -186,64 +253,112 @@ static int v_page(void) {
 }
 static int home_pages(void) { return G.v.mode == PADDY_MODE_IDLE ? 3 : 4; }
 
-/* A button in the mock's colors: a tint of the screen, or solid. */
-static lv_obj_t *v_bs(lv_obj_t *o, lv_color_t bg, lv_color_t fg) {
-    lv_obj_set_style_bg_color(o, bg, 0);
-    lv_obj_set_style_bg_color(o, lv_color_mix(hx(0x000000), bg, 40), LV_STATE_PRESSED);
+/* A button restyled: a top-to-bottom fill, a border, a label color. */
+static lv_obj_t *v_bs2(lv_obj_t *o, uint32_t c0, uint32_t c1, uint32_t border, lv_color_t fg) {
+    lv_obj_set_style_radius(o, 26, 0);
+    lv_obj_set_style_bg_color(o, hx(c0), 0);
+    lv_obj_set_style_bg_grad_color(o, hx(c1), 0);
+    lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_color(o, lv_color_mix(hx(0x000000), hx(c0), 40), LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(o, V->bw, 0);
+    lv_obj_set_style_border_color(o, hx(border), 0);
     if (lv_obj_get_child_count(o) > 0) lv_obj_set_style_text_color(lv_obj_get_child(o, 0), fg, 0);
     return o;
 }
 
-/* Bottom buttons, at the mock's x and widths. */
+/* A button: a round disc with its icon, then the label, centered as one group (the polished style). */
+static lv_obj_t *v_btn(lv_obj_t *r, int x, int y, int w, int h, const char *label, int kind, uint32_t c0, uint32_t c1, uint32_t border, lv_color_t fg,
+                       uint32_t disc, int a, int v, int k) {
+    lv_obj_t *o = btn(r, x, y, w, h, NULL, 0, K_NORM, a, v, k);
+    v_bs2(o, c0, c1, border, fg);
+    if (c0 == c1) lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_NONE, 0);
+    const int ds = h * 62 / 100;
+    lv_point_t sz;
+    lv_text_get_size(&sz, label, F(34), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const int gw = (kind >= 0 ? ds + 16 : 0) + sz.x, gx = (w - gw) / 2;
+    if (kind >= 0) {
+        lv_obj_t *d = box(o, gx, (h - ds) / 2 - V->bw, ds, ds, lv_color_mix(hx(disc), hx(c0), 70), LV_RADIUS_CIRCLE);
+        lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
+        if (kind == V_STOP) { v_ring(d, ds * 30 / 100, ds * 30 / 100, ds * 40 / 100, ds * 40 / 100, fg, 3, 5); }
+        else if (kind == V_PAUSE) { box(d, ds * 33 / 100, ds * 28 / 100, 6, ds * 44 / 100, fg, 3); box(d, ds * 55 / 100, ds * 28 / 100, 6, ds * 44 / 100, fg, 3); }
+        else if (kind == V_CHECK) { for (int i = 0; i < 3; i++) dot(d, ds * (24 + i * 18) / 100, ds * 46 / 100, 8, fg); } /* More: three dots */
+        else lab(d, LV_SYMBOL_PLAY, ds * 5 / 10, fg, 0, ds * 24 / 100, ds, LV_TEXT_ALIGN_CENTER);
+    }
+    lab(o, label, 34, fg, gx + (kind >= 0 ? ds + 16 : 0), (h - 41) / 2 - V->bw, 0, LV_TEXT_ALIGN_LEFT);
+    return o;
+}
+
 static void v_buttons(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *pal) {
-    const int by = 613, bh = 76;
-    const lv_color_t nbg = v_dark && !pal->white ? P.card2 : lv_color_mix(hx(0x000000), hx(pal->bg), 26), nfg = pal->white ? hx(0x10131a) : v_txt, /* the mock draws these in dark text, also on the orange and red screens */ blue = hx(0x0a6cff), wht = hx(0xffffff);
+    const int by = 613, bh = 78, gap = 16, X0 = SC(14);
     const bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
-    const int gap = SC(8);
-    const int X0 = SC(14);
+    const lv_color_t txt = v_txt, red = hx(V->c_red);
+    const uint32_t prim = V->acc_print;
+    const uint32_t prim1 = lv_color_to_u32(lv_color_mix(hx(0x000000), hx(prim), 38)) & 0xffffff;
     if (vs == VS_READY) {
-        v_bs(cbtn(r, X0, by, SC(322), bh, "Library", 34, K_PRI, A_GO, S_LIBRARY, 0), blue, wht);
-        v_bs(btn(r, X0 + SC(322) + gap, by, SC(156), bh, "Filaments", 28, K_NORM, A_GO, S_FILAMENTS, 0), nbg, nfg);
-        v_bs(btn(r, X0 + SC(322) + gap + SC(156) + gap, by, 1280 - X0 - (X0 + SC(322) + 2 * gap + SC(156)), bh, "Controls", 28, K_NORM, A_GO, S_CONTROLS, 0), nbg, nfg);
+        const int w1 = 560, w2 = (1280 - 2 * X0 - w1 - 2 * gap) / 2;
+        v_btn(r, X0, by, w1, bh, "Library", -1, prim, prim1, prim, hx(0xffffff), 0xffffff, A_GO, S_LIBRARY, 0);
+        v_btn(r, X0 + w1 + gap, by, w2, bh, "Filaments", -1, V->btn0, V->btn1, V->btn_border, txt, 0, A_GO, S_FILAMENTS, 0);
+        v_btn(r, X0 + w1 + gap + w2 + gap, by, w2, bh, "Controls", -1, V->btn0, V->btn1, V->btn_border, txt, 0, A_GO, S_CONTROLS, 0);
         return;
     }
     if (vs == VS_DONE || vs == VS_FAILED) {
-        v_bs(cbtn(r, X0, by, SC(322), bh, "Print again", 34, K_PRI, A_F, F_AGAIN, 0), blue, wht);
-        v_bs(btn(r, X0 + SC(322) + gap, by, 1280 - 2 * X0 - SC(322) - gap, bh, "Library", 32, K_NORM, A_GO, S_LIBRARY, 0), nbg, nfg);
+        const int w1 = 700;
+        v_btn(r, X0, by, w1, bh, "Print again", V_PAUSE + 100, prim, prim1, prim, hx(0xffffff), 0xffffff, A_F, F_AGAIN, 0);
+        v_btn(r, X0 + w1 + gap, by, 1280 - 2 * X0 - w1 - gap, bh, "Library", -1, V->btn0, V->btn1, V->btn_border, txt, 0, A_GO, S_LIBRARY, 0);
         return;
     }
     if (heat) {
-        lv_obj_t *st = v_bs(btn(r, X0, by, SC(322), bh, "Cancel", 32, K_NORM, A_STOPASK, 0, 0), nbg, nfg);
+        const int w1 = (1280 - 2 * X0 - gap) / 2;
+        lv_obj_t *st = v_btn(r, X0, by, w1, bh, "Cancel", V_STOP, V->btn0, V->btn1, 0x6b2f2b, red, 0xff5a4f, A_STOPASK, 0, 0);
         if (G.view) disable(st);
-        v_bs(btn(r, X0 + SC(322) + gap, by, 1280 - 2 * X0 - SC(322) - gap, bh, "Details", 32, K_NORM, A_GO, S_DETAILS, 0), nbg, nfg);
+        v_btn(r, X0 + w1 + gap, by, w1, bh, "More", V_CHECK, V->btn0, V->btn1, V->btn_border, txt, 0x808a9c, A_MORE, 0, 0);
         return;
     }
-    const bool sk = skip_offered();
+    const int w1 = SC(262), w2 = SC(232), w3 = 1280 - 2 * X0 - w1 - w2 - 2 * gap;
     int x = X0;
-    if (sk) { v_bs(btn(r, x, by, SC(150), bh, "Skip part", 28, K_NORM, A_GO, S_OBJECTS, 0), nbg, nfg); x += SC(150) + gap; }
+    const uint32_t p0 = vs == VS_WARN ? 0xffffff : prim, p1 = vs == VS_WARN ? 0xffffff : prim1;
+    const lv_color_t pf = vs == VS_WARN ? hx(0xa85a00) : hx(0xffffff);
     lv_obj_t *pb;
-    const int pw = sk ? SC(150) : SC(150) + 60;
-    if (paused || G.v.mode == PADDY_MODE_RUNOUT) pb = cbtn(r, x, by, pw, bh, LV_SYMBOL_PLAY "  Resume", 30, K_PRI, A_RESUME, 0, 0);
-    else if (G.v.mode == PADDY_MODE_LOWFIL) pb = cbtn(r, x, by, pw, bh, "Continue", 30, K_PRI, A_DISMISS, 0, 0);
-    else pb = cbtn(r, x, by, pw, bh, LV_SYMBOL_PAUSE "  Pause", 30, K_PRI, A_ASK, C_PAUSE, 0);
-    if (vs == VS_WARN) v_bs(pb, wht, hx(0xa85a00));
-    else if (vs == VS_ERR) v_bs(pb, nbg, nfg);
-    else v_bs(pb, blue, wht);
-    x += pw + gap;
-    const int hw = SC(170);
-    lv_obj_t *hb = btn(r, x, by, hw, bh, NULL, 0, K_NORM, 99, 0, 0); /* hold to stop: it fills while it is held and stops the print when full */
+    if (paused || G.v.mode == PADDY_MODE_RUNOUT) pb = cbtn(r, x, by, w1, bh, NULL, 0, K_NORM, A_RESUME, 0, 0);
+    else if (G.v.mode == PADDY_MODE_LOWFIL) pb = cbtn(r, x, by, w1, bh, NULL, 0, K_NORM, A_DISMISS, 0, 0);
+    else pb = cbtn(r, x, by, w1, bh, NULL, 0, K_NORM, A_ASK, C_PAUSE, 0);
+    {   /* the primary button: Pause, or Resume or Continue; it fills with the accent, and turns white on a warning */
+        const char *lbl = paused || G.v.mode == PADDY_MODE_RUNOUT ? "Resume" : G.v.mode == PADDY_MODE_LOWFIL ? "Continue" : "Pause";
+        v_bs2(pb, p0, p1, vs == VS_WARN ? 0xffffff : prim, pf);
+        if (vs == VS_ERR) v_bs2(pb, V->btn0, V->btn1, V->btn_border, txt);
+        lv_obj_set_style_shadow_width(pb, vs == VS_WARN || vs == VS_ERR ? 0 : 24, 0);
+        lv_obj_set_style_shadow_color(pb, hx(prim), 0);
+        lv_obj_set_style_shadow_opa(pb, LV_OPA_30, 0);
+        lv_obj_set_style_shadow_offset_y(pb, 8, 0);
+        const lv_color_t fg2 = vs == VS_ERR ? txt : pf;
+        const int ds = bh * 62 / 100;
+        lv_point_t sz;
+        lv_text_get_size(&sz, lbl, F(34), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        const int gw = ds + 16 + sz.x, gx = (w1 - gw) / 2;
+        lv_obj_t *d = box(pb, gx, (bh - ds) / 2 - V->bw, ds, ds, lv_color_mix(hx(0xffffff), hx(vs == VS_WARN ? 0xffe2b8 : p0), vs == VS_WARN ? 0 : 70), LV_RADIUS_CIRCLE);
+        lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
+        if (vs == VS_WARN) lv_obj_set_style_bg_color(d, hx(0xffe2b8), 0);
+        if (paused || G.v.mode == PADDY_MODE_RUNOUT || G.v.mode == PADDY_MODE_LOWFIL) lab(d, LV_SYMBOL_PLAY, ds * 5 / 10, fg2, 0, ds * 24 / 100, ds, LV_TEXT_ALIGN_CENTER);
+        else { box(d, ds * 33 / 100, ds * 28 / 100, 6, ds * 44 / 100, fg2, 3); box(d, ds * 55 / 100, ds * 28 / 100, 6, ds * 44 / 100, fg2, 3); }
+        lab(pb, lbl, 34, fg2, gx + ds + 16, (bh - 41) / 2 - V->bw, 0, LV_TEXT_ALIGN_LEFT);
+    }
+    x += w1 + gap;
+    /* Hold to stop: red outline, a round disc with a square; it fills while it is held and stops the print when full */
+    lv_obj_t *hb = v_btn(r, x, by, w2, bh, "Hold to stop", V_STOP, vs == VS_ERR ? V->err0 : V->btn0, vs == VS_ERR ? V->err1 : V->btn1, 0x6b2f2b, vs == VS_ERR ? hx(0xffffff) : red, 0xff5a4f, 99, 0, 0);
+    if (vs == VS_ERR) lv_obj_set_style_border_color(hb, hx(0xff9a90), 0);
     lv_obj_set_style_clip_corner(hb, true, 0);
-    v_bs(hb, vs == VS_ERR ? wht : nbg, nfg);
-    lv_obj_t *hbar = box(hb, 0, 0, 0, bh, lv_color_mix(P.err, P.dngbg, 120), 0);
+    lv_obj_t *hbar = box(hb, 0, 0, 0, bh, lv_color_mix(hx(0xff5a4f), hx(V->btn0), 90), 0);
+    lv_obj_set_style_bg_opa(hbar, LV_OPA_50, 0);
     lv_obj_remove_flag(hbar, LV_OBJ_FLAG_CLICKABLE);
-    lab(hb, vs == VS_ERR ? LV_SYMBOL_STOP "  Hold to stop" : "Hold to stop", 28, vs == VS_ERR ? hx(0xc0261b) : nfg, 0, (bh - 34) / 2, hw, LV_TEXT_ALIGN_CENTER);
+    lv_obj_move_background(hbar);
     G.hold_bar = hbar;
-    G.hold_w = hw;
+    G.hold_w = w2;
     lv_obj_add_event_cb(hb, hold_cb, LV_EVENT_ALL, NULL);
     if (G.view) disable(hb);
-    x += hw + gap;
-    v_bs(btn(r, x, by, 1280 - X0 - x, bh, "Details", 28, K_NORM, A_GO, S_DETAILS, 0), nbg, nfg);
-    (void)pc;
+    x += w2 + gap;
+    v_btn(r, x, by, w3, bh, "More", V_CHECK, V->btn0, V->btn1, V->btn_border, txt, 0x808a9c, A_MORE, 0, 0);
+    (void)pc; (void)pal;
 }
 
 /* ---- page 1: the printer ---- */
@@ -289,14 +404,13 @@ static void v_page_printer(lv_obj_t *r, const v_pal_t *pal) {
     lv_obj_set_style_radius(lc, SC(12), 0);
     lab(lc, "Light", 38, G.st.light ? hx(0x2a2200) : hx(0xb4b8c2), 26, (chh - 46) / 2 - 2, cw - 52, LV_TEXT_ALIGN_LEFT);
     lab(lc, G.st.light ? "ON" : "OFF", 22, G.st.light ? hx(0x2a2200) : hx(0xb4b8c2), cw - 26 - 160, (chh - 26) / 2 + 1, 160, LV_TEXT_ALIGN_RIGHT);
-    lv_obj_t *card_ = box(r, cx, SC(196), cw, 3 * 62 + 16, v_rowc, SC(12));
-    lv_obj_set_style_bg_opa(card_, v_rowo, 0);
+    lv_obj_t *card_ = v_card(r, cx, SC(196), cw, 3 * 62 + 16, V->card0, V->card1, V->border, false);
     lv_obj_remove_flag(card_, LV_OBJ_FLAG_CLICKABLE);
     static const struct { const char *name; int arg; } rows[3] = {{"Speed", 6}, {"Part fan", 7}, {"Layer", 2}};
     for (int i = 0; i < 3; i++) {
         lab(card_, rows[i].name, 32, v_txt, 26, 8 + i * 62 + 10, 360, LV_TEXT_ALIGN_LEFT);
         bound(lab(card_, "-", 32, v_txt, 300, 8 + i * 62 + 10, cw - 326, LV_TEXT_ALIGN_RIGHT), B_CELL, rows[i].arg);
-        if (i < 2) box(card_, 26, 8 + (i + 1) * 62 - 1, cw - 52, 2, v_txt, 0);
+        if (i < 2) box(card_, 26, 8 + (i + 1) * 62 - 1, cw - 52, 2, hx(V->border), 0);
     }
 }
 
@@ -334,8 +448,7 @@ static void v_page_print(lv_obj_t *r) {
     lv_obj_t *p2 = lab(r, part, 30, v_dimc, cx, py + 64, cw, LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(p2, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_add_flag(p2, LV_OBJ_FLAG_USER_1);
-    lv_obj_t *card_ = box(r, cx, SC(112), cw, 4 * 62 + 16, v_rowc, SC(12));
-    lv_obj_set_style_bg_opa(card_, v_rowo, 0);
+    lv_obj_t *card_ = v_card(r, cx, SC(112), cw, 4 * 62 + 16, V->card0, V->card1, V->border, false);
     lv_obj_remove_flag(card_, LV_OBJ_FLAG_CLICKABLE);
     char lay[60] = "-", ready[40] = "-";
     if (G.st.layers > 0) snprintf(lay, sizeof lay, "%d of %d", G.st.layer, G.st.layers);
@@ -347,7 +460,7 @@ static void v_page_print(lv_obj_t *r) {
         lv_obj_t *vl = lab(card_, vals[i], 32, v_txt, 300, 8 + i * 62 + 10, cw - 326, LV_TEXT_ALIGN_RIGHT);
         lv_label_set_long_mode(vl, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_add_flag(vl, LV_OBJ_FLAG_USER_1);
-        if (i < 3) box(card_, 26, 8 + (i + 1) * 62 - 1, cw - 52, 2, v_txt, 0);
+        if (i < 3) box(card_, 26, 8 + (i + 1) * 62 - 1, cw - 52, 2, hx(V->border), 0);
     }
 }
 
@@ -360,55 +473,79 @@ static void v_page_camera(lv_obj_t *r) {
 
 /* ---- page 0: the main page of every state ---- */
 static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *pal) {
-    const lv_color_t sc = hx(pal->sc), subc = hx(pal->sub), pcc = hx(pal->pct), barc = hx(pal->bar);
+    const lv_color_t acc = hx(pal->acc), subc = pal->filled ? hx(0xffffff) : v_dimc;
+    const lv_color_t big_c = pal->filled ? hx(0xffffff) : v_txt;
     const bool heat = vs == VS_WARM, issue = vs == VS_WARN || vs == VS_ERR;
-    const int lx = SC(14), top = SC(42);
-    /* status: icon and the word in capitals */
+    const int cx0 = SC(14), cy0 = SC(42), cw = 1280 - 2 * SC(14), ch = SC(150) + 2;
+    /* the top card: label, badge and status word, the time (or the issue), and the percentage */
+    lv_obj_t *card = v_card(r, cx0, cy0, cw, ch, pal->card0, pal->card1, pal->border, true);
+    if (issue) {
+        lv_obj_set_style_shadow_color(card, hx(vs == VS_WARN ? 0xf29a1c : 0xe8483d), 0);
+        lv_obj_set_style_shadow_opa(card, LV_OPA_50, 0);
+        lv_obj_set_style_shadow_width(card, 44, 0);
+        if (G.pf.anim) { pc_base = hx(pal->card0); pc_hi = hx(vs == VS_WARN ? 0xffb347 : 0xff6a5a); anim_loop(card, pc_fill_exec, 0, 255, vs == VS_WARN ? 1600 : 900, 0); }
+    }
+    const char *lab_t = vs == VS_WARN ? "Check needed" : vs == VS_ERR ? "Problem" : vs == VS_READY ? "Printer status" : "Print status";
+    lv_obj_t *lt = lab(card, lab_t, 22, acc, 26, 16, 600, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_letter_space(lt, 4, 0);
     const char *stw = vs == VS_DONE ? "DONE" : vs == VS_FAILED ? "FAILED" : vs == VS_READY ? "READY" : pc->status;
     int ik = vs == VS_WARM ? V_FLAME : vs == VS_DONE ? V_CHECK : vs == VS_READY ? V_READY : vs == VS_WARN ? V_TRI : vs == VS_ERR || vs == VS_FAILED ? V_OCT : V_PRINTER;
-    v_icon(r, ik, lx, top + 2, 82, sc, issue);
-    lab(r, stw, 72, sc, lx + 82 + 19, top - 2, 760, LV_TEXT_ALIGN_LEFT);
-    /* big line and the sub line under it */
-    const int by0 = top + SC(46) + SC(6);
+    {   /* the glowing badge by the status word */
+        const int bs = 80;
+        lv_obj_t *bd = v_badge(card, ik, 26, 50, bs, pal->acc, issue);
+        if (pal->filled) { lv_obj_set_style_bg_color(bd, lv_color_mix(hx(0xffffff), hx(pal->card0), 70), 0); lv_obj_set_style_border_color(bd, lv_color_mix(hx(0xffffff), hx(pal->card0), 140), 0); }
+        else { lv_obj_set_style_shadow_width(bd, 22, 0); lv_obj_set_style_shadow_color(bd, acc, 0); lv_obj_set_style_shadow_opa(bd, LV_OPA_30, 0); }
+        int spx = 72;
+        for (;;) { /* the status word at the largest size that fits beside the percentage */
+            lv_point_t sz;
+            lv_text_get_size(&sz, stw, F(spx), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (sz.x <= 600 || spx <= 42) break;
+            spx = spx > 60 ? 60 : spx > 52 ? 52 : 42;
+        }
+        lab(card, stw, spx, acc, 26 + bs + 19, 44 + (72 - spx) / 3, 640, LV_TEXT_ALIGN_LEFT);
+    }
+    /* the big line (the time left, or the issue) and the line under it */
+    const int by0 = 140;
     if (issue) {
-        int bpx = 72; /* the issue at the largest size that fits beside the percentage */
+        int bpx = 72;
         while (bpx > 46) {
             lv_point_t bz;
             lv_text_get_size(&bz, pc->line1, F(bpx), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            if (bz.x <= 740) break;
+            if (bz.x <= 720) break;
             bpx = bpx > 60 ? 60 : bpx > 52 ? 52 : 46;
         }
-        lv_obj_t *b = lab(r, pc->line1, bpx, hx(0xffffff), lx, by0 + 4 + (72 - bpx) / 3, 740, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *b = lab(card, pc->line1, bpx, big_c, 26, by0 + 8 + (72 - bpx) / 3, 740, LV_TEXT_ALIGN_LEFT);
         lv_obj_add_flag(b, LV_OBJ_FLAG_USER_1);
-        lab(r, pc->line2, 42, subc, lx, by0 + 112, 780, LV_TEXT_ALIGN_LEFT);
+        lab(card, pc->line2, 38, subc, 26, by0 + 90, 740, LV_TEXT_ALIGN_LEFT);
     } else if (vs == VS_DONE || vs == VS_FAILED) {
-        bound(lab(r, "", 100, pal->white ? hx(0xffffff) : v_txt, lx, by0 - 12, 780, LV_TEXT_ALIGN_LEFT), B_AGO, 0);
+        bound(lab(card, "", 100, big_c, 26, by0 - 4, 740, LV_TEXT_ALIGN_LEFT), B_AGO, 0);
         const char *sb = vs == VS_FAILED && G.st.error[0] ? G.st.error : G.st.job[0] ? jname() : "Print";
-        lv_obj_t *sl = lab(r, sb, 42, subc, lx, by0 + 108, 780, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *sl = lab(card, sb, 38, subc, 26, by0 + 100, 740, LV_TEXT_ALIGN_LEFT);
         lv_obj_add_flag(sl, LV_OBJ_FLAG_USER_1);
     } else if (vs == VS_READY) {
         char fin[40];
         if (G.st.ended_at > 0) { char ag[24]; paddy_ago(ag, sizeof ag, G.st.ended_at, now_s()); snprintf(fin, sizeof fin, "Finished %s", ag); }
         else snprintf(fin, sizeof fin, "Nothing printing");
-        lab(r, fin, 72, v_txt, lx, by0 + 4, 780, LV_TEXT_ALIGN_LEFT);
+        lab(card, fin, 72, big_c, 26, by0 + 8, 740, LV_TEXT_ALIGN_LEFT);
         int hn = 0, hw[PADDY_HEAT_N];
         for (int i = 0; i < PADDY_HEAT_N; i++) if (paddy_heat_state(&G.heat, i) != PADDY_HEAT_NONE) hw[hn++] = i;
         if (hn) { /* a heater is heating, just got there, is hot, or just cooled: its line takes the sub line (the colors say hot or ready) */
             for (int k = 0; k < hn && k < 2; k++) {
                 paddy_heat_state_t hs = paddy_heat_state(&G.heat, hw[k]);
-                lv_color_t tone = hs == PADDY_HEAT_HOT ? hx(0xc0261b) : hs == PADDY_HEAT_READY ? hx(0x14692f) : hs == PADDY_HEAT_COOLED ? hx(0x0a54d4) : subc;
-                bound(lab(r, "", 42, tone, lx, by0 + 100 + k * 50, 780, LV_TEXT_ALIGN_LEFT), B_HEAT, hw[k]);
+                lv_color_t tone = hs == PADDY_HEAT_HOT ? hx(V->c_red) : hs == PADDY_HEAT_READY ? hx(V->c_green) : hs == PADDY_HEAT_COOLED ? hx(V->c_blue) : subc;
+                bound(lab(card, "", 34, tone, 26, by0 + 100 + k * 44, 740, LV_TEXT_ALIGN_LEFT), B_HEAT, hw[k]);
             }
-        } else lab(r, G.v.bed_now > PADDY_HEAT_HOT_C ? "Plate cooling" : "Pick something to print", 42, subc, lx, by0 + 112, 780, LV_TEXT_ALIGN_LEFT);
+        } else lab(card, G.v.bed_now > PADDY_HEAT_HOT_C ? "Plate cooling" : "Pick something to print", 38, subc, 26, by0 + 96, 740, LV_TEXT_ALIGN_LEFT);
     } else {
-        bound(lab(r, "0 min", 100, v_txt, lx, by0 - 12, 780, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
-        bound(lab(r, "", 42, subc, lx, by0 + 108, 780, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* Ready by 11:06 PM */
+        bound(lab(card, "0 min", 100, big_c, 26, by0 - 4, 740, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
+        bound(lab(card, "", 34, subc, 28, by0 + 100, 740, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* Ready by 11:06 PM */
     }
     /* the percentage (or the temperature) at the right, top-aligned, centered over its caption */
     v_pcw = SC(250);
-    v_pcx = 1280 - SC(14) - v_pcw;
-    v_pcy = SC(40) - 6;
+    v_pcx = 1280 - SC(14) - v_pcw - 60;
+    v_pcy = cy0 + 8;
     v_pcsign = NULL;
+    const lv_color_t pcc = pal->filled ? hx(0xffffff) : acc;
     if (heat) {
         bound(lab(r, "", 200, pcc, v_pcx, v_pcy, v_pcw, LV_TEXT_ALIGN_CENTER), B_PTEMP, 0);
         char cap[40], b[16];
@@ -416,60 +553,66 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         paddy_prep(&G.v, &pr);
         paddy_temp_text(b, sizeof b, pr.target, G.pf.units);
         snprintf(cap, sizeof cap, "%s, target %s", pr.nozzle ? "nozzle" : "bed", b);
-        lab(r, cap, 30, pcc, v_pcx, v_pcy + 218, v_pcw, LV_TEXT_ALIGN_CENTER);
+        lab(r, cap, 30, pcc, v_pcx, v_pcy + 212, v_pcw, LV_TEXT_ALIGN_CENTER);
     } else if (vs == VS_READY) {
         char a[16];
         paddy_temp_text(a, sizeof a, G.v.bed_now, G.pf.units);
-        lab(r, a, 200, G.v.bed_now > PADDY_HEAT_HOT_C ? hx(0xc0261b) : pcc, v_pcx, v_pcy, v_pcw, LV_TEXT_ALIGN_CENTER);
-        lab(r, "plate", 30, pcc, v_pcx, v_pcy + 218, v_pcw, LV_TEXT_ALIGN_CENTER);
+        lab(r, a, 200, G.v.bed_now > PADDY_HEAT_HOT_C ? hx(V->c_red) : pcc, v_pcx, v_pcy, v_pcw, LV_TEXT_ALIGN_CENTER);
+        lab(r, "plate", 30, G.v.bed_now > PADDY_HEAT_HOT_C ? hx(V->c_red) : pcc, v_pcx, v_pcy + 212, v_pcw, LV_TEXT_ALIGN_CENTER);
     } else {
         v_pcsign = lab(r, "%", 86, pcc, v_pcx, v_pcy, 0, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *dg = lab(r, "0", 240, pcc, v_pcx, v_pcy, 0, LV_TEXT_ALIGN_LEFT);
         bound(dg, B_PCTD, 0);
         { char t0[8]; snprintf(t0, sizeof t0, "%d", G.v.mode == PADDY_MODE_DONE ? 100 : G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent); lv_label_set_text(dg, t0); v_pct_place(dg, 0); }
     }
-    /* the bar */
+    /* the bar: a gradient fill with a soft shine that sweeps over it while printing */
     {
-        lv_obj_t *trk = box(r, lx, SC(206), 1280 - 2 * lx, SC(14), pal->white ? lv_color_mix(hx(0xffffff), hx(pal->bg), 90) : lv_color_mix(hx(0x000000), hx(pal->bg), 30), SC(7));
+        const int by = SC(200) + 1, bh = SC(12) + 1;
+        lv_obj_t *trk = box(r, cx0, by, cw, bh, hx(V->track), bh / 2);
         lv_obj_set_style_clip_corner(trk, true, 0);
-        lv_obj_t *fill = box(trk, 0, 0, vs == VS_DONE ? 1280 - 2 * lx : 0, SC(14), barc, SC(7));
-        if (vs == VS_DONE) lv_obj_set_width(fill, 1280 - 2 * lx);
+        lv_obj_remove_flag(trk, LV_OBJ_FLAG_CLICKABLE);
+        const uint32_t f0 = pal->filled ? 0xffffff : lv_color_to_u32(lv_color_mix(hx(pal->acc), hx(V->track), 170)) & 0xffffff;
+        lv_obj_t *fill = box(trk, 0, 0, vs == VS_DONE ? cw : 0, bh, hx(f0), bh / 2);
+        lv_obj_set_style_bg_grad_color(fill, hx(pal->acc), 0);
+        lv_obj_set_style_bg_grad_dir(fill, LV_GRAD_DIR_HOR, 0);
+        if (vs == VS_DONE) lv_obj_set_width(fill, cw);
         else if (vs != VS_READY) bound(fill, heat ? B_PBAR : B_BAR, 0);
         if (!heat && vs != VS_READY && vs != VS_DONE && vs != VS_FAILED && G.v.mode == PADDY_MODE_PRINTING && G.pf.anim && G.st.percent > 0 && G.st.percent < 100) {
-            lv_obj_t *sh = box(fill, 0, 0, 94, SC(14), hx(0xffffff), SC(7));
+            lv_obj_t *sh = box(fill, 0, 0, 94, bh, hx(0xffffff), bh / 2);
             lv_obj_set_style_bg_opa(sh, LV_OPA_50, 0);
             lv_obj_remove_flag(sh, LV_OBJ_FLAG_CLICKABLE);
-            lv_anim_t a;
-            lv_anim_init(&a);
-            lv_anim_set_var(&a, sh);
-            lv_anim_set_exec_cb(&a, shimmer_exec);
-            lv_anim_set_values(&a, 0, 1000);
-            lv_anim_set_duration(&a, 1600);
-            lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-            lv_anim_start(&a);
+            lv_anim_t an;
+            lv_anim_init(&an);
+            lv_anim_set_var(&an, sh);
+            lv_anim_set_exec_cb(&an, shimmer_exec);
+            lv_anim_set_values(&an, 0, 1000);
+            lv_anim_set_duration(&an, 1600);
+            lv_anim_set_repeat_count(&an, LV_ANIM_REPEAT_INFINITE);
+            lv_anim_start(&an);
         }
     }
     /* two rows: what to do, and the safety line */
-    const int y1 = SC(226), y2 = SC(276);
+    const int y1 = SC(222) + 1, y2 = SC(278) + 1;
     paddy_safety_info_t sf;
     paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
     char t1[64], s1[100], t2[64], s2[64];
     int k1 = V_DOOR, k2 = V_ERASER;
-    lv_color_t c1 = hx(0xb35c00), c2 = hx(0x0a54d4);
+    lv_color_t c1 = hx(V->c_amber), c2 = hx(V->c_blue);
     bool hot = G.v.nozzle_now > PADDY_HEAT_HOT_C || G.v.bed_now > PADDY_HEAT_HOT_C;
     t1[0] = s1[0] = t2[0] = s2[0] = 0;
     if (vs == VS_DONE || vs == VS_FAILED || vs == VS_READY) {
         char dg[24];
         paddy_temp_text(dg, sizeof dg, G.v.bed_now, G.pf.units);
         if (hot) {
-            k1 = V_HAND; c1 = hx(0xc0261b);
+            k1 = V_HAND; c1 = hx(V->c_red);
             snprintf(t1, sizeof t1, "Do not touch inside");
             snprintf(s1, sizeof s1, "Bed is %s", dg);
             if (vs == VS_READY) { snprintf(t2, sizeof t2, "Clear the plate"); snprintf(s2, sizeof s2, "Before the next print"); }
             else { k2 = V_CLOCK; snprintf(t2, sizeof t2, "Wait for the plate to cool"); snprintf(s2, sizeof s2, "Bed is %s", dg); }
         } else {
-            if (vs == VS_READY) { k1 = V_CHECK; c1 = hx(0x14692f); snprintf(t1, sizeof t1, "Printer is ready"); snprintf(s1, sizeof s1, "Plate is %s", dg); }
-            else { k1 = V_CHECK; c1 = hx(0x14692f); snprintf(t1, sizeof t1, "Remove the part"); snprintf(s1, sizeof s1, "Plate is %s", dg); }
+            k1 = V_CHECK; c1 = hx(V->c_green);
+            if (vs == VS_READY) { snprintf(t1, sizeof t1, "Printer is ready"); snprintf(s1, sizeof s1, "Plate is %s", dg); }
+            else { snprintf(t1, sizeof t1, "Remove the part"); snprintf(s1, sizeof s1, "Plate is %s", dg); }
             if (vs == VS_READY) { k2 = V_READY; snprintf(t2, sizeof t2, "Pick a file to print"); snprintf(s2, sizeof s2, "Open the Library"); }
             else { snprintf(t2, sizeof t2, "Clear the plate"); snprintf(s2, sizeof s2, "Before the next print"); }
         }
@@ -479,14 +622,14 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         snprintf(t2, sizeof t2, "%s", pc->s2t);
         snprintf(s2, sizeof s2, "%s", pc->s2s);
         k2 = V_HAND;
-        c2 = hx(0xc0261b);
-        if (vs == VS_WARM) { k1 = V_CLOCK; c1 = hx(0x0a54d4); }
-        else if (vs == VS_WARN) { k1 = V_PAUSE; c1 = hx(0xb35c00); }
-        else if (vs == VS_ERR) { k1 = V_STOP; c1 = hx(0xc0261b); }
-        else if (!strstr(t1, "door") && !strstr(t1, "Door") && t1[0]) { k1 = V_TRI; c1 = hx(0xb35c00); }
+        c2 = hx(V->c_red);
+        if (vs == VS_WARM) { k1 = V_CLOCK; c1 = hx(V->c_blue); }
+        else if (vs == VS_WARN) { k1 = V_PAUSE; c1 = hx(V->c_amber); }
+        else if (vs == VS_ERR) { k1 = V_STOP; c1 = hx(V->c_red); }
+        else if (!strstr(t1, "door") && !strstr(t1, "Door") && t1[0]) { k1 = V_TRI; c1 = hx(V->c_amber); }
     }
     if (t1[0]) v_row(r, y1, k1, c1, false, t1, s1, false);
-    if (t2[0]) v_row(r, y2, k2, k2 == V_HAND ? hx(0xc0261b) : c2, k2 == V_HAND, t2, s2, false);
+    if (t2[0]) v_row(r, y2, k2, k2 == V_HAND ? hx(V->c_red) : c2, k2 == V_HAND, t2, s2, false);
     if ((vs == VS_DONE || vs == VS_FAILED) && !hot && t2[0]) { /* the plate is cool: this row clears the finished print */
         lv_obj_t *cl = btn(r, SC(14), y2, 1280 - 2 * SC(14), SC(46), NULL, 0, K_ICON, A_F, F_CLEAR, 0);
         lv_obj_set_style_bg_opa(cl, LV_OPA_TRANSP, 0);
@@ -504,32 +647,22 @@ static void build_v26(lv_obj_t *r) {
     paddy_pcard_t pc;
     paddy_printcard_u(&G.st, &G.v, now_s(), G.pf.units, &pc);
     const int vs = v_state(&pc);
-    v_pal_t pal = v_pal(vs);
     v_dark = eff_theme() == 0;
-    v_txt = v_dark ? P.text : hx(0x10131a);
-    v_dimc = v_dark ? P.dim : hx(0x3a4150);
-    v_rowc = v_dark ? P.card : hx(0xffffff);
-    v_rowo = v_dark ? LV_OPA_COVER : (lv_opa_t)184;
-    if (v_dark && !pal.white) { /* the same tints, dark: the screen keeps its state's hue and the accents lighten */
-        pal.bg = lv_color_to_u32(lv_color_mix(hx(pal.bg), P.bg, 34)) & 0xffffff;
-        pal.hc = lv_color_to_u32(lv_color_mix(hx(pal.hc), hx(0xffffff), 150)) & 0xffffff;
-        pal.sc = lv_color_to_u32(lv_color_mix(hx(pal.sc), hx(0xffffff), 150)) & 0xffffff;
-        pal.pct = lv_color_to_u32(lv_color_mix(hx(pal.pct), hx(0xffffff), 150)) & 0xffffff;
-        pal.bar = lv_color_to_u32(lv_color_mix(hx(pal.bar), hx(0xffffff), 190)) & 0xffffff;
-        pal.sub = lv_color_to_u32(P.dim) & 0xffffff;
-    }
+    V = v_dark ? &V_DARK : &V_LIGHT;
+    v_txt = hx(V->text);
+    v_dimc = hx(V->muted);
+    v_rowc = hx(V->card0);
+    v_rowo = LV_OPA_COVER;
+    const v_pal_t pal = v_pal(vs);
     const int page = v_page();
-    lv_obj_t *bg = box(r, 0, 0, 1280, 720, hx(pal.bg), 0);
+    lv_obj_t *bg = box(r, 0, 0, 1280, 720, hx(pal.bg0), 0); /* the screen: a soft gradient, a tint of the state on a warning or an error */
     lv_obj_remove_flag(bg, LV_OBJ_FLAG_CLICKABLE);
-    if (vs == VS_WARN || vs == VS_ERR) {
-        pc_base = hx(pal.bg);
-        pc_hi = vs == VS_WARN ? hx(0xffa93d) : hx(0xff5b5b);
-        if (G.pf.anim) anim_loop(bg, pc_fill_exec, 0, 255, vs == VS_WARN ? 1600 : 900, 0);
-    }
+    lv_obj_set_style_bg_grad_color(bg, hx(pal.bg1), 0);
+    lv_obj_set_style_bg_grad_dir(bg, LV_GRAD_DIR_VER, 0);
     uint32_t hfrom = lv_obj_get_child_count(r);
     top_home(r);
     v_header_style(r, hfrom, &pal);
-    v_dots(r, home_pages(), G.home_page % home_pages(), hx(pal.hc), hdr_dots_cx());
+    v_dots(r, home_pages(), G.home_page % home_pages(), hx(pal.filled ? V->acc_print : pal.acc == 0xffffff ? V->acc_print : V->acc_print), hdr_dots_cx());
     G.pic_x = 0; G.pic_y = 76; G.pic_w = 1280; G.pic_h = 644; /* a swipe anywhere below the header turns the page */
     switch (page) {
     case VP_PRINTER: v_page_printer(r, &pal); break;
@@ -538,7 +671,7 @@ static void build_v26(lv_obj_t *r) {
     default: v_main(r, vs, &pc, &pal); break;
     }
     v_buttons(r, vs, &pc, &pal);
-    lv_obj_t *tap = btn(r, 0, SC(42), 1280, SC(160), NULL, 0, K_ICON, A_CARD, 0, 0);
+    lv_obj_t *tap = btn(r, 0, SC(42), 1280, SC(150), NULL, 0, K_ICON, A_CARD, 0, 0);
     lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
     if (page != VP_MAIN) lv_obj_add_flag(tap, LV_OBJ_FLAG_HIDDEN);
 }

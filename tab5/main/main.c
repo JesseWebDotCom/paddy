@@ -19,7 +19,7 @@ static paddy_cfg_t cfg;
 
 void cfg_load(paddy_cfg_t *c) {
     memset(c, 0, sizeof *c);
-    c->theme = 1; /* Light by default; Display can pick Dark or Auto */
+    c->theme = 0; /* Dark by default (the polished style); Display can pick Light or Auto */
     c->anim = 1;
     c->tint = 0;
     c->sound = PADDY_SOUND_ALERTS;
