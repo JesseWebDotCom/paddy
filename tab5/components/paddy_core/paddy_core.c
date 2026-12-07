@@ -420,6 +420,10 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "percent")) return js_int(j, &s->percent);
     if (!strcmp(k, "layer")) return js_int(j, &s->layer);
     if (!strcmp(k, "lightOffIn")) return js_int(j, &s->light_off_in);
+    if (!strcmp(k, "tempUnit")) return js_string(j, s->temp_unit, sizeof s->temp_unit);
+    if (!strcmp(k, "clock24")) { s->has_clock24 = true; return js_bool(j, &s->clock24); }
+    if (!strcmp(k, "dateOrder")) return js_string(j, s->date_order, sizeof s->date_order);
+    if (!strcmp(k, "regionName")) return js_string(j, s->region_name, sizeof s->region_name);
     if (!strcmp(k, "stageWord")) return js_string(j, s->stage_word, sizeof s->stage_word);
     if (!strcmp(k, "layers")) return js_int(j, &s->layers);
     if (!strcmp(k, "minutes")) return js_int(j, &s->minutes);
@@ -1119,7 +1123,7 @@ int paddy_temp_value(double celsius, int units) {
 }
 
 void paddy_temp_text(char *out, size_t n, double celsius, int units) {
-    snprintf(out, n, "%d\xC2\xB0", paddy_temp_value(celsius, units));
+    snprintf(out, n, "%d\xC2\xB0%c", paddy_temp_value(celsius, units), units == PADDY_UNITS_F ? 'F' : 'C');
 }
 
 static int64_t floor_div(int64_t a, int64_t b) { return a / b - ((a % b != 0) && ((a < 0) != (b < 0))); }
@@ -1868,7 +1872,7 @@ void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy
         char a[16], b[16];
         paddy_temp_text(a, sizeof a, pr.now, units);
         paddy_temp_text(b, sizeof b, pr.target, units);
-        if (pr.target > 0) { a[strlen(a) - 2] = 0; snprintf(temp, sizeof temp, "%s of %s", a, b); } else snprintf(temp, sizeof temp, "%s", a);
+        if (pr.target > 0) snprintf(temp, sizeof temp, "%s of %s", a, b); else snprintf(temp, sizeof temp, "%s", a);
         out->kind = PADDY_SV_WARMING;
         out->bar = true;
         out->pct = pr.pct;
@@ -3325,19 +3329,20 @@ void paddy_safety(const paddy_state_t *s, paddy_mode_t mode, const paddy_cool_t 
         snprintf(o->line, sizeof o->line, "Keep door closed");
         return;
     }
-    bool hot = s->nozzle_now >= PADDY_SAFE_NOZZLE_C || s->bed_now >= PADDY_SAFE_BED_C;
-    bool warm = s->caps_chamber && s->chamber_now >= PADDY_SAFE_CHAMBER_C;
+    const paddy_touch_t band = paddy_touch_band(PADDY_TOUCH_COOL, true, s->bed_now, s->nozzle_now); /* a missing reading is hot */
+    bool hot = band == PADDY_TOUCH_HOT;
+    bool warm = band == PADDY_TOUCH_WARM || (s->caps_chamber && s->chamber_now >= PADDY_SAFE_CHAMBER_C);
     bool ended = mode == PADDY_MODE_DONE || mode == PADDY_MODE_FAILED;
     if (hot) {
         o->level = PADDY_SAFE_TOO_HOT;
         snprintf(o->head, sizeof o->head, "Too hot to touch");
-        o->wait_min = cool ? paddy_cool_minutes_to(cool, s->bed_now, PADDY_SAFE_BED_C - 1) : -1;
+        o->wait_min = cool ? paddy_cool_minutes_to(cool, s->bed_now, 44) : -1;
         if (o->wait_min > 0) snprintf(o->line, sizeof o->line, "Wait about %d min", o->wait_min);
         else snprintf(o->line, sizeof o->line, "Wait, it is still cooling");
     } else if (warm) {
         o->level = PADDY_SAFE_WARM;
         snprintf(o->head, sizeof o->head, "Warm");
-        snprintf(o->line, sizeof o->line, "Careful, still warm");
+        snprintf(o->line, sizeof o->line, "Wait for the plate to cool");
     } else if (ended) { /* idle and cold shows no bar; a finished print says it is safe */
         o->level = PADDY_SAFE_OK;
         snprintf(o->head, sizeof o->head, "Safe to touch");

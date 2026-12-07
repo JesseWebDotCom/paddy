@@ -321,13 +321,13 @@ function fChip(){
  return `<button class="fchip ${cls}" data-act="go" data-v="filaments" aria-label="Filament: ${esc(a.t)}, ${slot}${amt}${note}">${low||short?ic('warn',30):''}<i class="sw" style="background:${a.c}"></i>${esc(a.t)}<span>${slot}${amtS}</span></button>`;
 }
 function skipOffered(){const o=S.objs;return !!(o&&o.found&&(o.objects||[]).filter(x=>!x.skipped).length>=2)}
-// The safety bar and the heat colors: the same thresholds as paddy_core (nozzle 50, bed 45, chamber 40).
+// The safety bar and the heat colors: the same bands as paddy_core (cool under 40, warm 40 to 45, hot over 45; the worse of nozzle and bed).
 function safety(){
  if(S.conn!=='ok')return null;
  if(['printing','heating','paused'].includes(S.mode))return{k:'err',h:'Hot inside',t:'Keep door closed'};
- const hot=S.nozzle[0]>=50||S.bed[0]>=45,warm=S.caps.chamber&&S.chamber>=40,ended=S.mode==='done'||S.mode==='failed';
+ const b=hsBand(0,S.bed[0],S.nozzle[0],true),hot=b===2,warm=b===1||(S.caps.chamber&&S.chamber>=40),ended=S.mode==='done'||S.mode==='failed';
  if(hot)return{k:'err',h:'Too hot to touch',t:'Wait, it is still cooling'};
- if(warm)return{k:'warn',h:'Warm',t:'Careful, still warm'};
+ if(warm)return{k:'warn',h:'Warm',t:'Wait for the plate to cool'};
  return ended?{k:'ok',h:'Safe to touch',t:'Door can be opened'}:null}
 const tcol=a=>'tc-'+tst(a);
 function startsIn(){const gn=S.nozzle[1]-S.nozzle[0],gb=S.bed[1]-S.bed[0],m=Math.ceil(Math.max(gn>0?gn/3:0,gb>0?gb/0.35:0)/60);return m>=1?'Starts in about '+m+' min':'Starting now'}
@@ -628,6 +628,17 @@ const tog=(act,on)=>`<button class="tg ${on?'on':''}" data-act="${act}"></button
 const PRES_OPTIN=`Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent.`;
 function learnCards(){const c=S.cfg;if(!c||c.learnedFinish===undefined)return '';if(!S.hist&&!S.histAsk){S.histAsk=1;loadHist()}const n=S.hist?S.hist.samples:0;
  return card('Use my learned finish times',tog('learned',c.learnedFinish),'Adjusts the printer\'s estimate by how long your prints really take.'+(n<5?` Needs 5 long finished prints (you have ${n}).`:''))}
+async function loadRegion(){try{const r=await fetch('/api/region');if(r.ok){S.reg=await r.json();render()}}catch(e){}}
+const saveRegion=()=>Promise.resolve(saveCfg()).then(loadRegion);
+// Region and units: the server keeps them; the web app, the Tab5, the saver, the alerts and the messages all follow
+function regionCards(){const c=S.cfg;if(!c||c.tempUnit===undefined)return '';
+ if(!S.reg&&!S.regAsk){S.regAsk=1;loadRegion()}
+ const r=S.reg;if(!r)return '';
+ const g=r.resolved.region,rs=r.resolved;
+ const where=g.code?`${esc(g.name)} (${g.source==='chosen'?'chosen by you':'detected from your '+esc(g.source)})`:'Not detected: Paddy uses metric units and a 24 hour clock until you pick a country.';
+ const sel=`<select id="regionsel" class="btn sm"><option value="" ${c.region?'':'selected'}>Detect from the server</option>${r.countries.map(x=>`<option value="${esc(x.code)}" ${c.region===x.code?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`;
+ const auto=(v,label)=>v?label:'Auto';
+ return card('Region',sel,'Region: '+where)+card('Temperature unit',seg('rtemp',c.tempUnit||'auto',[['auto','Auto ('+(rs.temp==='F'?'°F':'°C')+')'],['C','°C'],['F','°F']]),'Paddy treats under 40°C / 104°F as safe to reach in.')+card('Clock',seg('rclock',c.clock||'auto',[['auto','Auto ('+(rs.clock24?'24':'12')+' h)'],['12','12 h'],['24','24 h']]))+card('Date order',seg('rdate',c.dateOrder||'auto',[['auto','Auto ('+(rs.dateOrder==='mdy'?'month first':'day first')+')'],['mdy','Month first'],['dmy','Day first']]))+card('Show weights in ounces',tog('rwoz',!!c.weightOz),'Lengths stay in millimeters and filament in grams, the printing standard. Cost estimates use '+esc(rs.currency)+' unless you set a currency under Costs.')}
 function mwCards(){const c=S.cfg;if(!c||c.mwPics===undefined)return ''; // the server keeps it; it applies to every screen, the Tab5 included
  return card('Look up pictures on MakerWorld',tog('mwpics',c.mwPics),'A print file with no picture of its own, from a MakerWorld model, gets that model\'s cover picture. Paddy asks Bambu\'s public design service once per model and keeps the picture. It sends no account and no cookie. Off: Paddy never contacts it, and draws a picture from the file instead.')}
 function presenceCards(){const c=S.cfg;if(!c||c.presenceLevel===undefined)return ''; // only once the server's own settings are in: saving posts them all back
@@ -638,7 +649,7 @@ function ambientCards(){const c=S.cfg;if(!c||c.autoBright===undefined)return '';
  return card('Tab5 auto brightness',tog('autobright',c.autoBright),`When the Tab5's Theme is Auto, its backlight follows the room too, and its theme turns dark in a dark room. ${PRES_OPTIN} With Wake when someone is near off, it takes one short look about every 45 seconds, only while Theme is Auto. This applies to the Tab5. It changes nothing on this screen.`)
   +`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Tab5 dark hours</span></div><div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From',f)}${step('to','To',t)}</div><div class="lbl" style="margin-top:8px">The Tab5 is dark in this window when its Theme is Auto and its front camera cannot be used.</div></div>`}
 function display(){const half=(label,ctl)=>`<div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span>${ctl}</div></div>`;
- return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Follows the room: dark in the Tab5 dark hours while its auto brightness is on, otherwise this device's own light or dark setting. Using ${eff()} now.`:'')}${card('Start the clock screen after',seg('idle',idleClamp(S.idleMin),[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min'],[0,'Never']]),'While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing.')}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}${presenceCards()}${ambientCards()}${learnCards()}${mwCards()}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
+ return `<div class="scr tight" style="gap:10px">${sub('Display')}${card('Theme',seg('theme',S.theme,[['dark','Dark'],['light','Light'],['auto','Auto']]),S.theme==='auto'?`Follows the room: dark in the Tab5 dark hours while its auto brightness is on, otherwise this device's own light or dark setting. Using ${eff()} now.`:'')}${card('Start the clock screen after',seg('idle',idleClamp(S.idleMin),[[1,'1 min'],[2,'2 min'],[5,'5 min'],[10,'10 min'],[15,'15 min'],[30,'30 min'],[0,'Never']]),'While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing.')}${card('Screen off after',seg('offmin',S.offMin,[[0,'Never'],[10,'10 min'],[30,'30 min'],[60,'60 min']]))}${card('Saver brightness',seg('dimlv',S.dimLv,[[1,'Low'],[2,'Medium'],[3,'High']]))}${regionCards()}${presenceCards()}${ambientCards()}${learnCards()}${mwCards()}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Glow by status',tog('tint',S.tint))}${half('Animations',tog('anim',S.anim))}</div><div class="lbl">A touch wakes the saver. During a print it stays dim and never goes black.</div></div>`}
 function sounds(){const q=S.quiet,pad=h=>String(h).padStart(2,'0')+':00';
  const step=(k,l)=>`<span style="font-size:30px">${l}</span><div class="seg"><button class="btn sm" data-act="qh" data-k="${k}" data-v="-1">${ic('minus',34)}</button><b class="hrs">${pad(q[k])}</b><button class="btn sm" data-act="qh" data-k="${k}" data-v="1">${ic('plus',34)}</button></div>`;
  const quiet=`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Quiet hours</span>${tog('quiet',q.on)}</div>${q.on?`<div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From')}${step('to','To')}</div><div class="lbl" style="margin-top:8px">Only error tones play in this window.</div>`:''}</div>`;
@@ -924,6 +935,10 @@ function act(a,v,k){
   case 'tlvdel':post('/api/timelapse/video/delete',{name:v}).then(loadTL).catch(e=>toast(e.message));return;
   case 'tlsync':S.tlv=Object.assign({},S.tlv,{status:{state:'busy',message:'Checking the printer...'}});render();post('/api/timelapse/sync',{}).then(loadTL).catch(e=>toast(e.message));return;
   case 'presence':S.cfg.presence=!S.cfg.presence;saveCfg();break;
+  case 'rtemp':S.cfg.tempUnit=v==='auto'?'':v;saveRegion();break;
+  case 'rclock':S.cfg.clock=v==='auto'?'':v;saveRegion();break;
+  case 'rdate':S.cfg.dateOrder=v==='auto'?'':v;saveRegion();break;
+  case 'rwoz':S.cfg.weightOz=!S.cfg.weightOz;saveRegion();break;
   case 'mwpics':S.cfg.mwPics=!S.cfg.mwPics;saveCfg();break;
   case 'learned':S.cfg.learnedFinish=!S.cfg.learnedFinish;saveCfg().then(loadHist);break;
   case 'autobright':S.cfg.autoBright=!S.cfg.autoBright;saveCfg();break;
@@ -952,7 +967,7 @@ function act(a,v,k){
  }
  render();
 }
-document.addEventListener('change',async e=>{if(e.target&&e.target.id==='zonesel'){S.cfg.zone=e.target.value;saveCfg();return}if(!e.target||e.target.id!=='up'||!e.target.files[0])return;const f=e.target.files[0];toast('Uploading '+f.name+'...',true);try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/library/upload',{method:'POST',headers:{'X-Paddy':'1'},body:fd});if(!r.ok)throw new Error((await r.text()).trim());toast('Added '+f.name+'.',true);loadLib()}catch(err){toast(err.message)}e.target.value=''});
+document.addEventListener('change',async e=>{if(e.target&&e.target.id==='zonesel'){S.cfg.zone=e.target.value;saveRegion();return}if(e.target&&e.target.id==='regionsel'){S.cfg.region=e.target.value;saveRegion();return}if(!e.target||e.target.id!=='up'||!e.target.files[0])return;const f=e.target.files[0];toast('Uploading '+f.name+'...',true);try{const fd=new FormData();fd.append('file',f);const r=await fetch('/api/library/upload',{method:'POST',headers:{'X-Paddy':'1'},body:fd});if(!r.ok)throw new Error((await r.text()).trim());toast('Added '+f.name+'.',true);loadLib()}catch(err){toast(err.message)}e.target.value=''});
 let swallow=false;
 document.addEventListener('pointerdown',()=>{S.lastTouch=Date.now();if(S.saver){swallow=true;setTimeout(()=>swallow=false,500);setStage('full')}},true);
 setInterval(screenTick,1000);

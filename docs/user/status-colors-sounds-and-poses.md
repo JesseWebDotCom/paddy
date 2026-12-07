@@ -59,13 +59,13 @@ A filament spool in the Tab5 spool row gets a small red mark and a dim color whe
 
 ### The safety bar <span class="tag untested">Untested</span>
 
-The safety bar sits across the home screen under the picture. It tells you if you can touch the print and open the door. It uses the temperatures the printer reports: the nozzle at 50 degrees C or more, the bed at 45 or more, or the chamber at 40 or more (only on printers with a chamber sensor).
+The safety bar sits across the home screen under the picture. It tells you if you can touch the print and open the door. It uses the hotter of the nozzle and the bed that the printer reports, in degrees C, and the chamber (only on printers with a chamber sensor). Under 40°C (104°F) is cool, 40 to 45°C is warm, and over 45°C (113°F) is hot. A missing reading counts as hot. See [Region and units](region-and-units.md).
 
 | Color | Words on the bar | What picks it | What to do |
 |---|---|---|---|
 | Red | Hot inside, Keep door closed | The printer is heating, printing or paused. | Keep the door closed. |
-| Red | Too hot to touch, Wait, it is still cooling | The nozzle is at 50 degrees C or more, or the bed is at 45 or more. The Tab5 may say "Wait about N min" when it can estimate the cooling time. | Wait. |
-| Amber | Warm, Careful, still warm | Nozzle and bed are cool enough, but the chamber is at 40 degrees C or more. | Take care when you reach in. |
+| Red | Too hot to touch, Wait, it is still cooling | The nozzle or the bed is over 45°C (113°F), or the printer does not report one. The Tab5 may say "Wait about N min" when it can estimate the cooling time. | Wait. |
+| Amber | Warm, Wait for the plate to cool | The nozzle or the bed is 40 to 45°C, or the chamber is at 40°C or more. | Wait before you reach in. |
 | Green | Safe to touch, Door can be opened | The print is done or failed, and everything has cooled. | Take the print off. |
 
 There is no bar when the printer is idle and cold, or offline.

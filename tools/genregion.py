@@ -2,7 +2,7 @@
 """Writes internal/region/zones.go from the system's tz database tables: zone.tab (time zone to country) and iso3166.tab (country names).
 Run it after a tzdata update:  python3 tools/genregion.py        (--check fails when the checked-in file differs; it is skipped when the
 tables are not on this machine, so a build box without tzdata still passes)."""
-import os, sys
+import os, shutil, subprocess, sys
 
 SRC = os.environ.get("ZONEINFO", "/usr/share/zoneinfo")
 OUT = os.path.join(os.path.dirname(__file__), "..", "internal", "region", "zones.go")
@@ -35,7 +35,10 @@ def build():
     for c in sorted(names):
         out.append('\t"%s": "%s",' % (c, names[c].replace('"', '\\"')))
     out += ["}", ""]
-    return "\n".join(out)
+    text = "\n".join(out)
+    if shutil.which("gofmt"):  # the file is kept gofmt-clean, so the generator writes it that way
+        text = subprocess.run(["gofmt"], input=text, capture_output=True, text=True, check=True).stdout
+    return text
 
 if __name__ == "__main__":
     if not os.path.exists(os.path.join(SRC, "zone.tab")):

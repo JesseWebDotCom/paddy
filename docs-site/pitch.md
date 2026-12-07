@@ -38,3 +38,4 @@ It only alerts by default. Pausing a print is optional and off until you turn it
 - **Start prints:** keep your sliced files in a library, check each one against your printer and filament, and print from a queue.
 - **Watch for failures:** an AI looks at the camera and warns you early. See Print watch above.
 - **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
+- **Your units:** temperatures, the clock and dates follow the country your server is in, and you can change each one.

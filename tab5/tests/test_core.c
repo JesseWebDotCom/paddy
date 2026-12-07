@@ -112,6 +112,22 @@ static void test_view(void) {
     s.error[0] = 0;
     s.bed_now = 40;
     paddy_view_derive(&s, false, &v);
+    {   /* every temperature carries its unit: 72 C is "72 C" and "162 F", the server's units are parsed */
+        char t[24];
+        paddy_temp_text(t, sizeof t, 72, PADDY_UNITS_C);
+        CHECK(!strcmp(t, "72\xC2\xB0" "C"));
+        paddy_temp_text(t, sizeof t, 72, PADDY_UNITS_F);
+        CHECK(!strcmp(t, "162\xC2\xB0" "F"));
+        paddy_temp_text(t, sizeof t, 60, PADDY_UNITS_F);
+        CHECK(!strcmp(t, "140\xC2\xB0" "F"));
+        paddy_state_t su;
+        const char *js = "{\"tempUnit\":\"F\",\"clock24\":false,\"dateOrder\":\"mdy\",\"regionName\":\"United States\"}";
+        CHECK(paddy_state_parse(js, strlen(js), &su) && su.temp_unit[0] == 'F' && su.has_clock24 && !su.clock24 && !strcmp(su.date_order, "mdy") && !strcmp(su.region_name, "United States"));
+        const char *js2 = "{\"tempUnit\":\"C\",\"clock24\":true}";
+        CHECK(paddy_state_parse(js2, strlen(js2), &su) && su.temp_unit[0] == 'C' && su.has_clock24 && su.clock24);
+        const char *js3 = "{\"phase\":\"idle\"}";
+        CHECK(paddy_state_parse(js3, strlen(js3), &su) && su.temp_unit[0] == 0 && !su.has_clock24); /* an older server sends nothing: the screen's own choice stands */
+    }
     /* the reach-in rule: three bands by the worse of bed and nozzle (C), a missing reading is hot, 1 degree of hysteresis at each edge */
     CHECK(paddy_safe_touch(true, 30, 30) && paddy_safe_touch(true, 39, 20) && !paddy_safe_touch(true, 40, 30) && !paddy_safe_touch(true, 30, 44));
     CHECK(!paddy_safe_touch(true, 0, 30) && !paddy_safe_touch(true, 30, 0) && !paddy_safe_touch(false, 30, 30));
@@ -1139,7 +1155,7 @@ static void test_units_clock(void) {
     CHECK(paddy_temp_value(60.4, PADDY_UNITS_F) == 140 && paddy_temp_value(0, PADDY_UNITS_F) == 32);
     CHECK(paddy_temp_value(-10, PADDY_UNITS_C) == -10);
     paddy_temp_text(t, sizeof t, 60, PADDY_UNITS_F);
-    CHECK(!strcmp(t, "140\xC2\xB0"));
+    CHECK(!strcmp(t, "140\xC2\xB0" "F"));
     /* 1700000000 is 2023-11-14 22:13:20 UTC */
     int h, m;
     paddy_local_hm(1700000000, 0, &h, &m);
@@ -1545,7 +1561,7 @@ static void test_printcard(void) {
     CHECK(!strcmp(c.status, "WARMING UP"));
     v.bed_now = 64; v.bed_target = 75; v.nozzle_now = 100; v.nozzle_target = 215; v.stage = 0;
     paddy_printcard(&st, &v, 2000, &c);
-    CHECK(!strcmp(c.s1t, "Printing starts soon") && !strcmp(c.s1s, "Bed 64\xC2\xB0 of 75\xC2\xB0"));
+    CHECK(!strcmp(c.s1t, "Printing starts soon") && !strcmp(c.s1s, "Bed 64\xC2\xB0" "C of 75\xC2\xB0" "C"));
     v.mode = PADDY_MODE_PAUSED;
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(!strcmp(c.status, "PAUSED"));
@@ -1619,7 +1635,7 @@ static void test_saver_card(void) {
     v.mode = PADDY_MODE_HEATING; v.bed_now = 48; v.bed_target = 60; v.nozzle_now = 40; v.nozzle_target = 215;
     paddy_printcard(&st, &v, 1700000000, &pc);
     paddy_saver_card(&st, &v, &pc, 1700000000, 95, 0, false, PADDY_UNITS_C, &sv);
-    CHECK(sv.kind == PADDY_SV_WARMING && !strcmp(sv.status, "WARMING UP") && sv.bar && sv.pct == 80 && strstr(sv.line2, "Bed 48 of 60"));
+    CHECK(sv.kind == PADDY_SV_WARMING && !strcmp(sv.status, "WARMING UP") && sv.bar && sv.pct == 80 && strstr(sv.line2, "Bed 48\xC2\xB0" "C of 60\xC2\xB0" "C"));
     /* done: green, how long ago, part ready; still hot: cooling down with the plate temperature */
     memset(&v, 0, sizeof v);
     v.mode = PADDY_MODE_DONE; v.bed_now = 30; v.nozzle_now = 30;
@@ -1629,7 +1645,7 @@ static void test_saver_card(void) {
     CHECK(sv.kind == PADDY_SV_DONE && !strcmp(sv.status, "DONE") && !strcmp(sv.line1, "Finished 12 min ago") && !strcmp(sv.line2, "Part ready to remove") && !sv.time && !sv.bar);
     v.bed_now = 62;
     paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
-    CHECK(sv.kind == PADDY_SV_COOLING && !strcmp(sv.status, "COOLING DOWN") && !strcmp(sv.line2, "Plate 62\xC2\xB0"));
+    CHECK(sv.kind == PADDY_SV_COOLING && !strcmp(sv.status, "COOLING DOWN") && !strcmp(sv.line2, "Plate 62\xC2\xB0" "C"));
     /* failed, and idle: ready alone, ready with the plate cooling */
     v.mode = PADDY_MODE_FAILED;
     paddy_printcard(&st, &v, 1700000000, &pc);
@@ -1644,7 +1660,7 @@ static void test_saver_card(void) {
     v.bed_now = 41;
     paddy_printcard(&st, &v, 1700000000, &pc);
     paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
-    CHECK(!strcmp(sv.line2, "Plate 41\xC2\xB0")); /* above 40: the plate is still cooling */
+    CHECK(!strcmp(sv.line2, "Plate 41\xC2\xB0" "C")); /* above 40: the plate is still cooling */
 }
 
 static void test_saver_delay(void) {
@@ -1675,7 +1691,7 @@ static void test_heat(void) {
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
     CHECK(paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_NONE);
     paddy_heat_text(&h, PADDY_HEAT_BED, 50, 60, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Heating the bed 50\xC2\xB0 of 60\xC2\xB0"));
+    CHECK(!strcmp(t, "Heating the bed 50\xC2\xB0" "C of 60\xC2\xB0" "C"));
     paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 25, 0, PADDY_UNITS_C, t, sizeof t);
     CHECK(!strcmp(t, ""));
     CHECK(paddy_heat_pct(50, 60) == 83);
@@ -1690,9 +1706,9 @@ static void test_heat(void) {
     CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 3000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_READY);
     paddy_heat_text(&h, PADDY_HEAT_BED, 61, 60, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Bed ready, 60\xC2\xB0"));
+    CHECK(!strcmp(t, "Bed ready, 60\xC2\xB0" "C"));
     paddy_heat_text(&h, PADDY_HEAT_BED, 59, 60, PADDY_UNITS_F, t, sizeof t);
-    CHECK(!strcmp(t, "Bed ready, 140\xC2\xB0"));
+    CHECK(!strcmp(t, "Bed ready, 140\xC2\xB0" "F"));
     /* no second tone while it stays; ready lasts 5 s, then nothing */
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 6000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_READY);
@@ -1717,21 +1733,21 @@ static void test_heat(void) {
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 96, 100, 25, 0, 0));
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 98, 100, 25, 0, 1000));
     paddy_heat_text(&h, PADDY_HEAT_BED, 98, 100, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Heating the bed 98\xC2\xB0 of 100\xC2\xB0"));
+    CHECK(!strcmp(t, "Heating the bed 98\xC2\xB0" "C of 100\xC2\xB0" "C"));
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 99, 100, 25, 0, 2000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 100, 100, 25, 0, 3000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
     CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 100, 100, 25, 0, 4000));
     paddy_heat_text(&h, PADDY_HEAT_BED, 101, 100, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Bed ready, 100\xC2\xB0")); /* the target, not the live jitter */
+    CHECK(!strcmp(t, "Bed ready, 100\xC2\xB0" "C")); /* the target, not the live jitter */
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 101, 100, 25, 0, 5000));
     /* both at once: two lines, one tone when the first arrives, one more for the second */
     paddy_heat_init(&h);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 40, 60, 150, 220, 0));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING && paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_WARMING);
     paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 150, 220, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Heating the nozzle 150\xC2\xB0 of 220\xC2\xB0"));
+    CHECK(!strcmp(t, "Heating the nozzle 150\xC2\xB0" "C of 220\xC2\xB0" "C"));
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 190, 220, 1000));
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 190, 220, 1200));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_READY); /* the bed is there, but the tone waits for the last heater */
@@ -1739,7 +1755,7 @@ static void test_heat(void) {
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 220, 220, 2000));
     CHECK(paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 220, 220, 2200)); /* the second report at 220: the one tone, for both */
     paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 219, 220, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Nozzle ready, 220\xC2\xB0"));
+    CHECK(!strcmp(t, "Nozzle ready, 220\xC2\xB0" "C"));
     /* already hot when seen: no "ready", no tone */
     paddy_heat_init(&h);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 0));
@@ -1763,9 +1779,9 @@ static void test_heat(void) {
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 50, 0, 120, 0, 1000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT && paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_HOT);
     paddy_heat_text(&h, PADDY_HEAT_BED, 50, 0, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Bed hot, 50\xC2\xB0"));
+    CHECK(!strcmp(t, "Bed hot, 50\xC2\xB0" "C"));
     paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 120, 0, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Nozzle hot, 120\xC2\xB0"));
+    CHECK(!strcmp(t, "Nozzle hot, 120\xC2\xB0" "C"));
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 42, 0, 120, 0, 2000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 39, 0, 120, 0, 3000));
@@ -1792,9 +1808,9 @@ static void test_cool(void) {
     CHECK(t[0] == 0);
     paddy_cool_feed(&c, PADDY_MODE_DONE, 60, 0);
     paddy_cool_text(&c, PADDY_MODE_DONE, 60, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Plate cooling: 60\xC2\xB0"));
+    CHECK(!strcmp(t, "Plate cooling: 60\xC2\xB0" "C"));
     paddy_cool_text(&c, PADDY_MODE_DONE, 60, PADDY_UNITS_F, t, sizeof t);
-    CHECK(!strcmp(t, "Plate cooling: 140\xC2\xB0"));
+    CHECK(!strcmp(t, "Plate cooling: 140\xC2\xB0" "F"));
     paddy_cool_feed(&c, PADDY_MODE_DONE, 59, 10000); /* too soon after the last sample: skipped */
     CHECK(c.n == 1);
     /* Newton cooling toward 25 degrees: b = 25 + 35 * exp(-0.03 t) with t in minutes */
@@ -1819,7 +1835,7 @@ static void test_cool(void) {
     paddy_cool_init(&c);
     for (int i = 0; i < 4; i++) paddy_cool_feed(&c, PADDY_MODE_DONE, 60, i * 30000);
     paddy_cool_text(&c, PADDY_MODE_DONE, 60, PADDY_UNITS_C, t, sizeof t);
-    CHECK(!strcmp(t, "Plate cooling: 60\xC2\xB0"));
+    CHECK(!strcmp(t, "Plate cooling: 60\xC2\xB0" "C"));
     /* only 12 samples are kept */
     paddy_cool_init(&c);
     for (int i = 0; i < 20; i++) paddy_cool_feed(&c, PADDY_MODE_DONE, 70 - i, i * 20000);
@@ -2071,18 +2087,24 @@ static void test_safety(void) {
     CHECK(o.level == PADDY_SAFE_HOT_INSIDE);
     paddy_safety(&s, PADDY_MODE_DONE, NULL, &o); /* done and hot, no samples yet: it is still too hot, no number promised */
     CHECK(o.level == PADDY_SAFE_TOO_HOT && o.wait_min == -1 && strstr(o.line, "cooling"));
-    s.nozzle_now = 49; s.bed_now = 44; s.chamber_now = 30; /* just under both limits */
+    s.nozzle_now = 39; s.bed_now = 38; s.chamber_now = 30; /* both under 40: cool, safe to reach in */
     paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
     CHECK(o.level == PADDY_SAFE_OK && !strcmp(o.head, "Safe to touch") && !strcmp(o.line, "Door can be opened"));
-    s.nozzle_now = 50; /* the nozzle limit */
+    s.nozzle_now = 40; /* 40 to 45: warm, only wait */
+    paddy_safety(&s, PADDY_MODE_FAILED, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_WARM && !strcmp(o.line, "Wait for the plate to cool"));
+    s.nozzle_now = 46; /* over 45: hot */
     paddy_safety(&s, PADDY_MODE_FAILED, NULL, &o);
     CHECK(o.level == PADDY_SAFE_TOO_HOT);
-    s.nozzle_now = 30; s.bed_now = 45; /* the bed limit */
+    s.nozzle_now = 30; s.bed_now = 45; /* the bed at 45 is still only warm */
+    paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
+    CHECK(o.level == PADDY_SAFE_WARM);
+    s.bed_now = 0; /* a missing reading counts as hot */
     paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
     CHECK(o.level == PADDY_SAFE_TOO_HOT);
     s.bed_now = 30; s.chamber_now = 40; /* only the chamber is warm */
     paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
-    CHECK(o.level == PADDY_SAFE_WARM && !strcmp(o.line, "Careful, still warm"));
+    CHECK(o.level == PADDY_SAFE_WARM && !strcmp(o.line, "Wait for the plate to cool"));
     s.caps_chamber = false; /* a printer without a chamber sensor: advice from the nozzle and bed alone */
     paddy_safety(&s, PADDY_MODE_DONE, NULL, &o);
     CHECK(o.level == PADDY_SAFE_OK);

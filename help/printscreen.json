@@ -50,10 +50,10 @@
   "verdict": "possible problem",
   "name": "Nozzle",
   "code": "0300 0100 0001 0007",
-  "temp": "100° of 110°",
+  "temp": "100°C of 110°C",
   "at": "11:06 PM",
   "title": "Possible bad first layer",
-  "deg": "120°",
+  "deg": "120°C",
   "n": "3",
   "dur": "10 h 35 m"
  },

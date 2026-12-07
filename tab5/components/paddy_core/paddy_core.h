@@ -59,6 +59,10 @@ typedef struct {
     int percent, layer, layers, minutes;
     double nozzle_now, nozzle_target, bed_now, bed_target, chamber_now, chamber_target;
     int fan_part, fan_aux, fan_exhaust, speed;
+    char temp_unit[2];     /* "C" or "F": the server's Region and units setting; empty from an older server (then the screen's own choice stands) */
+    bool has_clock24, clock24; /* the server's 12 or 24 hour clock */
+    char date_order[4];    /* "mdy" or "dmy" */
+    char region_name[40];  /* "United States" */
     char stage_word[28]; /* the printer's own step in plain words ("Leveling the bed"), empty when it names none */
     int light_off_in; /* seconds until the light goes off by itself while the printer is idle; 0: not counting down */
     bool light;
@@ -388,7 +392,7 @@ bool paddy_session_parse(const char *body, size_t len, paddy_session_t *out);
 enum { PADDY_UNITS_C = 0, PADDY_UNITS_F = 1 };
 /* "215" for Celsius, "419" for Fahrenheit (the caller adds the degree sign). */
 int paddy_temp_value(double celsius, int units);
-void paddy_temp_text(char *out, size_t n, double celsius, int units); /* "215degree sign" */
+void paddy_temp_text(char *out, size_t n, double celsius, int units); /* always with its unit: "72" degree sign "C" or "162" degree sign "F" */
 
 /* The Tab5 only knows the server's clock in UTC, so the person sets a UTC offset (minutes) in Settings. */
 void paddy_local_hm(int64_t unix_s, int tz_min, int *hour, int *minute);
@@ -602,9 +606,7 @@ int paddy_heat_pct(double now, double target);
 
 /* ---------- the safety bar: can you touch it, can you open the door? ---------- */
 
-#define PADDY_SAFE_NOZZLE_C 50  /* at or above: too hot to touch */
-#define PADDY_SAFE_BED_C 45
-#define PADDY_SAFE_CHAMBER_C 40 /* above this (with a chamber sensor) it is only warm */
+#define PADDY_SAFE_CHAMBER_C 40 /* above this (with a chamber sensor) it is only warm; the nozzle and bed use paddy_touch_band (40 and 45) */
 typedef enum { PADDY_SAFE_NONE, PADDY_SAFE_HOT_INSIDE, PADDY_SAFE_TOO_HOT, PADDY_SAFE_WARM, PADDY_SAFE_OK } paddy_safety_t;
 typedef struct {
     paddy_safety_t level;

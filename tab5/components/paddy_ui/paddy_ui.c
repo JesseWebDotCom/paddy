@@ -604,7 +604,7 @@ static void live_text(const bind_t *b, char *out, size_t n) {
         char a[16], t2[16];
         paddy_temp_text(a, sizeof a, now, G.pf.units);
         paddy_temp_text(t2, sizeof t2, tg, G.pf.units);
-        if (tg > 0) { a[strlen(a) - 2] = 0; snprintf(out, n, "%s/%s", a, t2); } /* the degree sign is in the second number only */
+        if (tg > 0) { a[strlen(a) - 3] = 0; snprintf(out, n, "%s/%s", a, t2); } /* the degree sign is in the second number only */
         else snprintf(out, n, "%s", a);
         break;
     }
@@ -615,6 +615,7 @@ static void live_text(const bind_t *b, char *out, size_t n) {
         paddy_temp_text(a, sizeof a, pr.now, G.pf.units);
         paddy_temp_text(t2, sizeof t2, pr.target, G.pf.units);
         if (b->arg == 0) snprintf(out, n, "%s", a);
+        else if (b->arg == 6) { a[strlen(a) - 1] = 0; snprintf(out, n, "%s", a); } /* the number and its degree sign: the unit letter is drawn smaller beside it */
         else if (b->arg == 3) { /* the percent slot while warming: "Bed 64° of 75°" */
             if (pr.target > 0) snprintf(out, n, "%s %s of %s", pr.nozzle ? "Nozzle" : "Bed", a, t2);
             else snprintf(out, n, "%s %s", pr.nozzle ? "Nozzle" : "Bed", a);
@@ -1298,12 +1299,12 @@ static void tile(lv_obj_t *p, int x, int y, int w, int kind, int bkind, int now,
 
 /* a small pill on the printer picture: the live number in its heat color, with the arrow while it heats or cools */
 static void art_pill(lv_obj_t *p, int x, int y, int bkind, int now, int target) {
-    lv_obj_t *b = box(p, x, y, 106, 46, P.card, LV_RADIUS_CIRCLE);
+    lv_obj_t *b = box(p, x, y, 138, 46, P.card, LV_RADIUS_CIRCLE); /* room for "215" degree sign "C" and the arrow */
     lv_obj_set_style_border_width(b, 2, 0);
     lv_obj_set_style_border_color(b, P.line, 0);
-    bound(lab(b, "0", 28, temp_color(now, target), 12, 7, 66, LV_TEXT_ALIGN_LEFT), bkind, 0);
+    bound(lab(b, "0", 28, temp_color(now, target), 12, 7, 96, LV_TEXT_ALIGN_LEFT), bkind, 0);
     int a = paddy_temp_arrow(now, target);
-    if (a) lab(b, a > 0 ? LV_SYMBOL_UP : LV_SYMBOL_DOWN, 28, temp_color(now, target), 76, 7, 0, LV_TEXT_ALIGN_LEFT);
+    if (a) lab(b, a > 0 ? LV_SYMBOL_UP : LV_SYMBOL_DOWN, 28, temp_color(now, target), 108, 7, 0, LV_TEXT_ALIGN_LEFT);
 }
 
 static void pulse_exec(void *o, int32_t v) {
@@ -2699,12 +2700,20 @@ static void build_sounds(lv_obj_t *r) {
     int y = 232 + (qon ? 190 : 96) + 12;
     lv_obj_t *u = card(r, PADX, y, 590, 96);
     lab(u, "Temperature", 32, P.text, 24, 28, 230, LV_TEXT_ALIGN_LEFT);
+    if (G.have_state && G.st.temp_unit[0]) { /* the server decides (Settings, Display, Region and units); this screen follows it */
+        lab(u, G.st.temp_unit[0] == 'F' ? "\xC2\xB0""F  from the server" : "\xC2\xB0""C  from the server", 30, P.dim, 300, 28, 270, LV_TEXT_ALIGN_RIGHT);
+    } else {
     btn(u, 590 - 24 - 2 * 130 - 12, 8, 130, 80, "\xC2\xB0""C", 32, G.pf.units == PADDY_UNITS_C ? K_SEL : K_NORM, A_UNITS, PADDY_UNITS_C, 0);
     btn(u, 590 - 24 - 130, 8, 130, 80, "\xC2\xB0""F", 32, G.pf.units == PADDY_UNITS_F ? K_SEL : K_NORM, A_UNITS, PADDY_UNITS_F, 0);
+    }
     lv_obj_t *k = card(r, PADX + 602, y, 590, 96);
     lab(k, "Clock", 32, P.text, 24, 28, 150, LV_TEXT_ALIGN_LEFT);
+    if (G.have_state && G.st.has_clock24) {
+        lab(k, G.st.clock24 ? "24 h  from the server" : "12 h  from the server", 30, P.dim, 200, 28, 370, LV_TEXT_ALIGN_RIGHT);
+    } else {
     btn(k, 590 - 24 - 2 * 130 - 12, 8, 130, 80, "12 h", 32, !G.pf.clock24 ? K_SEL : K_NORM, A_CLOCK, 0, 0);
     btn(k, 590 - 24 - 130, 8, 130, 80, "24 h", 32, G.pf.clock24 ? K_SEL : K_NORM, A_CLOCK, 1, 0);
+    }
     y += 96 + 12;
     lv_obj_t *z = card(r, PADX, y, 1192, 96);
     lab(z, "Time zone", 32, P.text, 28, 28, 260, LV_TEXT_ALIGN_LEFT);
@@ -3101,7 +3110,7 @@ static void build_sheet(void) {
         if (G.hv == 0) snprintf(hvb, sizeof hvb, "Off");
         lab(hc, hvb, 88, P.text, 260, 262, 440, LV_TEXT_ALIGN_CENTER);
         char lim[48];
-        snprintf(lim, sizeof lim, "0 to %d\xC2\xB0", bed ? 110 : 300);
+        { char lo[16], hi[16]; paddy_temp_text(lo, sizeof lo, 0, G.pf.units); paddy_temp_text(hi, sizeof hi, bed ? 110 : 300, G.pf.units); snprintf(lim, sizeof lim, "%s to %s", lo, hi); }
         lab(hc, lim, 24, P.dim, 260, 236, 440, LV_TEXT_ALIGN_CENTER);
         btn(hc, 48, 392, 300, 100, "Cancel", 34, K_NORM, A_CLOSE, 0, 0);
         btn(hc, 48 + 300 + 20, 392, 960 - 96 - 320, 100, "Set", 36, K_PRI, A_HSET, 0, 0);
@@ -5467,6 +5476,8 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     if (G.v.mode != PADDY_MODE_PRINTING) G.dismissed = G.dismissed && G.v.mode == PADDY_MODE_LOWFIL;
     derive_view();
     paddy_mode_t m = G.v.mode;
+    if (G.st.temp_unit[0]) G.pf.units = G.st.temp_unit[0] == 'F' ? PADDY_UNITS_F : PADDY_UNITS_C; /* the Tab5 always uses the server's Region and units */
+    if (G.st.has_clock24) G.pf.clock24 = G.st.clock24;
     G.touch = paddy_touch_band(G.touch, G.st.online, G.st.bed_now, G.st.nozzle_now);
     paddy_cool_feed(&G.cool, m, G.st.bed_now, mono_ms());
     {   /* AI Watch raised an alert: the usual warning (or failed) tone once, and the screen wakes so it is seen */

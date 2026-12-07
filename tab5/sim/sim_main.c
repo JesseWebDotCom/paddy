@@ -1568,7 +1568,7 @@ int main(int argc, char **argv) {
         feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":40,\"target\":215},\"bed\":{\"now\":48,\"target\":60}"), "\"firmware\"", "\"firmware\""));
         spin(20);
         shot("b-print-preparing");
-        EXPECT(HAS("WARMING UP") && HAS("Bed 48\xC2\xB0 of 60\xC2\xB0") && HAS("Cancel") && !HAS("42%"));
+        EXPECT(HAS("WARMING UP") && HAS("Bed 48\xC2\xB0" "C of 60\xC2\xB0" "C") && HAS("Cancel") && !HAS("42%"));
         on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}"); /* forget it: later checks start from a print the server knows nothing about */
     }
     {   /* the header with every slot lit at once: nothing overlaps, nothing is clipped, at the real 1280 px width */
@@ -1635,7 +1635,7 @@ int main(int argc, char **argv) {
         feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":40,\"target\":215},\"bed\":{\"now\":48,\"target\":60}"));
         spin(20);
         shot("v21-warming");
-        EXPECT(HAS("WARMING UP") && HAS("Bed 48\xC2\xB0 of 60\xC2\xB0") && HAS("Cancel") && !HAS("Hold to stop"));
+        EXPECT(HAS("WARMING UP") && HAS("Bed 48\xC2\xB0" "C of 60\xC2\xB0" "C") && HAS("Cancel") && !HAS("Hold to stop"));
         PAGE(1);
         EXPECT(HAS("HEATING"));
         PAGE(0);
@@ -1770,7 +1770,7 @@ int main(int argc, char **argv) {
         feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":40,\"target\":215},\"bed\":{\"now\":48,\"target\":60}"));
         paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
         shot("v21-saver-warming");
-        EXPECT(HAS("WARMING UP") && HAS("Bed 48 of 60"));
+        EXPECT(HAS("WARMING UP") && HAS("Bed 48\xC2\xB0" "C of 60\xC2\xB0" "C"));
         feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""));
         paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
         EXPECT(HAS("PAUSED"));

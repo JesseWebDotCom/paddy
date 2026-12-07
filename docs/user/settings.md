@@ -57,8 +57,10 @@ Menu, **Sounds & units**.
 | Sounds | Web and Tab5 | Off, Alerts, All taps. Default: Alerts. | Off is mute. Alerts plays a tone for each printer event. All taps adds a tick on every button. |
 | Volume | Web and Tab5 | Low, Mid, High. Default: Mid. | Changing it plays a sample. On the Tab5, Low is 35 percent, Mid 65 and High 100. |
 | Quiet hours | Web and Tab5 | On or off, with a From and a To hour. Default: off, 22:00 to 07:00. | Only error tones play inside this window. |
-| Temperature | Web and Tab5 | °C or °F. Default: °C. | The unit shown for the nozzle, bed and chamber. |
-| Clock | Web and Tab5 | 12 h or 24 h. Default: 12 h. | How times show on screen, such as "Ready by". |
+| Temperature | Web and Tab5 | Auto, °C or °F. Default: Auto. | The unit shown for the nozzle, bed and chamber. Auto follows the server's Region and units setting. A Tab5 always follows the server. |
+| Clock | Web and Tab5 | Auto, 12 h or 24 h. Default: Auto. | How times show on screen, such as "Ready by". Auto follows the server's region. |
+
+The server's own region, temperature unit, clock, date order and weight setting are under Menu, **Display**. See [Region and units](region-and-units.md).
 
 ## Costs, light, timelapse and time zone {#server-side}
 

@@ -631,7 +631,8 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     v_pcsign = NULL;
     const lv_color_t pcc = pal->filled ? hx(0xffffff) : acc;
     if (heat) {
-        bound(labb(r, "", 170, pcc, v_pcx, v_pcy, v_pcw, LV_TEXT_ALIGN_RIGHT), B_PTEMP, 0);
+        bound(labb(r, "", 170, pcc, v_pcx, v_pcy, v_pcw - 66, LV_TEXT_ALIGN_RIGHT), B_PTEMP, 6);
+        labb(r, G.pf.units == PADDY_UNITS_F ? "F" : "C", 60, pcc, v_pcx + v_pcw - 58, v_pcy + 34, 58, LV_TEXT_ALIGN_LEFT);
         char cap[40], b[16];
         paddy_prep_t pr;
         paddy_prep(&G.v, &pr);
@@ -642,8 +643,10 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         char a[16];
         const bool noz_big = G.v.nozzle_now > G.v.bed_now; /* the big number is the hotter of the two, with its own label */
         paddy_temp_text(a, sizeof a, noz_big ? G.v.nozzle_now : G.v.bed_now, G.pf.units);
+        a[strlen(a) - 1] = 0; /* the number and the degree sign; the unit letter is drawn smaller beside it */
         const lv_color_t tc = G.touch == PADDY_TOUCH_HOT ? hx(V->c_red) : G.touch == PADDY_TOUCH_WARM ? hx(V->c_amber) : pcc;
-        labb(r, a, 170, tc, v_pcx, v_pcy, v_pcw, LV_TEXT_ALIGN_RIGHT);
+        labb(r, a, 170, tc, v_pcx, v_pcy, v_pcw - 66, LV_TEXT_ALIGN_RIGHT);
+        labb(r, G.pf.units == PADDY_UNITS_F ? "F" : "C", 60, tc, v_pcx + v_pcw - 58, v_pcy + 34, 58, LV_TEXT_ALIGN_LEFT);
         lab(r, noz_big ? "nozzle" : "plate", 22, tc, v_pcx, VY_CARD + 202, v_pcw, LV_TEXT_ALIGN_RIGHT);
     } else {
         v_pcsign = labb(r, "%", 52, pcc, v_pcx, v_pcy, 0, LV_TEXT_ALIGN_LEFT);

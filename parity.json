@@ -155,8 +155,7 @@
       "id": "settings",
       "title": "Costs and timelapse settings",
       "routes": [
-        "/api/settings",
-        "/api/region"
+        "/api/settings"
       ],
       "tab5": "built"
     },
@@ -445,6 +444,16 @@
       ],
       "tab5": "built",
       "note": "The Tab5 shows the same rows from /api/health in Settings > Health (build_health in paddy_ui.c, worst first), turns a header icon amber or red from the state field health, and shows the watchdog issues from the state field issues on the print card in the server's own words."
+    },
+    {
+      "id": "region-units",
+      "title": "Region and units: the server detects the country from its time zone and sets temperature, clock and date order",
+      "routes": [
+        "/api/region"
+      ],
+      "tab5": "never",
+      "note": "The web app's Display settings choose the region and each unit. The Tab5 needs no route: it follows the state fields tempUnit, clock24, dateOrder and regionName, and its Temperature and Clock settings say they come from the server.",
+      "why": "it follows the state fields instead of calling the route"
     }
   ],
   "internalRoutes": {
@@ -455,10 +464,10 @@
     "online": "built",
     "lightOffIn": "built",
     "changing": "planned",
-    "tempUnit": "planned",
-    "clock24": "planned",
-    "dateOrder": "planned",
-    "regionName": "planned",
+    "tempUnit": "built",
+    "clock24": "built",
+    "dateOrder": "built",
+    "regionName": "built",
     "spoolChanged": "planned",
     "spoolChangedAt": "planned",
     "cmdEcho": "planned",
