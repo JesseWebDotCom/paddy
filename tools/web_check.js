@@ -135,7 +135,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
 {
   const vm=require('vm');
   const ps=fs.readFileSync(__dirname+'/../web/printstrings.js','utf8'),pc=fs.readFileSync(__dirname+'/../web/printscreen.js','utf8');
-  const X=vm.runInNewContext(ps+'\n'+pc+';({PS,PS_SIZE,psAi,psIssue,psPanel,psStatus,psf})',{});
+  const X=vm.runInNewContext(ps+'\n'+pc+';({PS,PS_SIZE,psAi,psIssue,psPanel,psStatus,psSafe,psTop,psf})',{});
   const now=1000000,w=(o)=>Object.assign({on:true,status:'ok',problem:'none',at:now-120,every:3,conf:90},o);
   const k=(o)=>{const a=X.psAi(o,now);return a&&a.k};
   if(k(null)!==null||k({on:false})!==null)fail('Print watch off must hide the AI icon');
@@ -149,6 +149,23 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(X.psIssue(warn).t!=='Possible spaghetti, 70% sure'||!/^AI saw tangled filament 2 min ago$/.test(X.psIssue(warn).s))fail('the warning card lines are wrong: '+JSON.stringify(X.psIssue(warn)));
   if(X.psIssue(err).t!=='Spaghetti, twice in a row')fail('the error card title is wrong');
   if(X.psStatus('printing',warn)!=='CHECK PRINT'||X.psStatus('printing',err)!=='PRINT FAILING'||X.psStatus('heating',null)!=='WARMING UP'||X.psStatus('done',null)!=='FINISHED')fail('a status word is wrong');
+  // the watchdogs (heat, stall, printer faults): an error owns the card over the AI, a warning only when the AI is not failing
+  const heat=X.psSafe([{id:'over-nozzle',level:'error',word:'CHECK PRINTER',title:'Check the printer now',sub:'Nozzle 285° is 65° above target'}]);
+  const stuck=X.psSafe([{id:'stall',level:'warning',word:'CHECK PRINT',title:'Print looks stuck',sub:'No progress for 12 min'}]);
+  if(X.psSafe([])!==null||X.psSafe(undefined)!==null)fail('no issues must give no card');
+  if(X.psTop(null,heat).k!=='er'||X.psTop(null,heat).t!=='Check the printer now'||X.psTop(null,heat).s!=='Nozzle 285° is 65° above target'||X.psTop(null,heat).word!=='CHECK PRINTER')fail('a heat error must own the card');
+  if(X.psTop(warn,heat).src!=='safe'||X.psTop(err,heat).src!=='safe')fail('a watchdog error must beat the AI');
+  if(X.psTop(err,stuck).src!=='ai'||X.psTop(warn,stuck).src!=='safe'||X.psTop(null,stuck).k!=='wa')fail('a watchdog warning must lose to a failing AI and beat a possible problem');
+  if(X.psTop(null,null)!==null)fail('nothing wrong must leave the card alone');
+  if(X.psStatus('printing',null,'CHECK PRINTER')!=='CHECK PRINTER')fail('the watchdog status word must show');
+  if(X.psPanel({mode:'printing',ai:null,safe:heat,type:'PLA',tipsOn:true,hot:true}).s1.t!=='Go and look at the printer'||X.psPanel({mode:'printing',ai:null,safe:heat,type:'PLA',tipsOn:true,hot:true}).cls!=='er')fail('a heat error must tell the person to look at the printer');
+  for(const t of ['Go and look at the printer','Paddy cannot tell what is wrong'])if(/power|unplug|switch off|turn off/i.test(t))fail('never tell the person to cut power');
+  // smoke and flame are seen once, so the words must not say "twice in a row"
+  for(const kk of ['smoke','flame']){
+   const ai=X.psAi(w({status:'failing',problem:kk,alert:'failing',conf:90}),now),is=X.psIssue(ai);
+   if(ai.k!=='failing'||/twice/.test(is.t+is.s)||!/seen$/.test(is.t))fail(kk+' must be a failing card with its own words: '+JSON.stringify(is));
+   if(/twice/.test(X.psPanel({mode:'printing',ai,type:'PLA',tipsOn:true,hot:true}).s1.s))fail(kk+' panel must not say twice in a row');
+  }
   const pan=(o)=>X.psPanel(Object.assign({mode:'printing',ai:null,type:'PLA',tipsOn:true,hot:true},o));
   if(pan({}).s1.t!=='Keep door open a little'||pan({type:'PETG'}).s1.t!=='Keep door open a little')fail('PLA and PETG must get the open-door tip');
   if(pan({type:'ABS'}).s1.t!=='Keep door closed'||pan({type:'ASA'}).s1.t!=='Keep door closed')fail('ABS and ASA must get the closed-door tip');

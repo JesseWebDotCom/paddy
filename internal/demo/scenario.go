@@ -48,11 +48,13 @@ var scenarios = map[string]scenario{
 		s.state, s.percent, s.job = "IDLE", 0, ""
 		s.nozzle, s.nTarget, s.bed, s.bTarget = 120, 0, 58, 0
 	}},
-	"printing":    {"A print at 37 percent.", func(s *Sim) {}},
-	"ai-watching": {"A print at 37 percent; Print watch is on and the last look was fine.", func(s *Sim) {}},
-	"ai-warning":  {"A print at 37 percent; Print watch saw a possible problem (70 percent sure).", func(s *Sim) {}},
-	"ai-error":    {"A print at 37 percent; Print watch saw the print failing twice in a row.", func(s *Sim) {}},
-	"ai-down":     {"A print at 37 percent; Print watch is on but its AI is not answering.", func(s *Sim) {}},
+	"printing":       {"A print at 37 percent.", func(s *Sim) {}},
+	"ai-watching":    {"A print at 37 percent; Print watch is on and the last look was fine.", func(s *Sim) {}},
+	"ai-warning":     {"A print at 37 percent; Print watch saw a possible problem (70 percent sure).", func(s *Sim) {}},
+	"ai-error":       {"A print at 37 percent; Print watch saw the print failing twice in a row.", func(s *Sim) {}},
+	"ai-down":        {"A print at 37 percent; Print watch is on but its AI is not answering.", func(s *Sim) {}},
+	"safety-heat":    {"A print at 37 percent; the heat watchdog says the nozzle is 65 degrees above its target (a made-up reading).", func(s *Sim) {}},
+	"safety-warning": {"A print at 37 percent; the mechanical watchdog says the print looks stuck (a made-up reading).", func(s *Sim) {}},
 	"paused": {"Paused by a person, no error.", func(s *Sim) {
 		s.state, s.percent = "PAUSE", 52
 	}},

@@ -179,7 +179,7 @@ function sync(d){
  if(m==='printing'&&low>=0&&!S.dismissed){m='lowfil';S.sel=low}
  if(m!=='printing'&&m!=='lowfil')S.dismissed=false;
  if(m==='runout'){const i=AMS.findIndex(a=>a.act);if(i>=0)S.sel=i}
- S.watch=d.watch||null;cue(d);
+ S.watch=d.watch||null;S.issues=d.issues||[];cue(d);
  // The plate question belongs to a free printer only. When the printer is busy, preparing, offline or the item left the queue, it goes away by itself.
  const qOk=()=>!!(S.queue&&S.queue.awaitingClear&&S.queue.items.length&&S.free&&(m==='idle'||m==='done'||m==='failed'));
  if(S.sheet==='qprompt'&&!qOk()){S.sheet=null;S.qerr=''}

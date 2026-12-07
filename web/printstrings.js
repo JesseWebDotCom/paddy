@@ -53,6 +53,20 @@ const PS={
    "sees": "no extrusion",
    "words": "no filament out"
   },
+  "smoke": {
+   "name": "smoke",
+   "sees": "smoke",
+   "words": "smoke",
+   "errorTitle": "{What} seen",
+   "errorPart": "AI saw {words} {ago}"
+  },
+  "flame": {
+   "name": "flame",
+   "sees": "a flame",
+   "words": "a flame",
+   "errorTitle": "{What} seen",
+   "errorPart": "AI saw {words} {ago}"
+  },
   "other": {
    "name": "problem",
    "sees": "a problem",

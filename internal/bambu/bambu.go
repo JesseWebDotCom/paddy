@@ -71,6 +71,19 @@ type Alert struct {
 	Text string `json:"text"`
 }
 
+// Issue is one problem the watchdogs found, in the words a screen shows: Title is the card's first line, Sub its second, Word the status
+// word in capitals. Level is "error" (look at the printer now) or "warning" (worth a look soon).
+type Issue struct {
+	ID    string `json:"id"`
+	Level string `json:"level"`
+	Word  string `json:"word"`
+	Title string `json:"title"`
+	Sub   string `json:"sub"`
+	Code  string `json:"code,omitempty"` // the printer's own code, when it reported one
+	Link  string `json:"link,omitempty"` // where that code is explained
+	Since int64  `json:"since,omitempty"`
+}
+
 // Caps is what this model can show, so the screens hide what it doesn't have.
 type Caps struct {
 	Chamber bool   `json:"chamber"`
@@ -113,7 +126,7 @@ type Tray struct {
 type WatchInfo struct {
 	On          bool   `json:"on"`
 	Status      string `json:"status,omitempty"`  // the last verdict: ok, warning or failing; empty before the first
-	Problem     string `json:"problem,omitempty"` // spaghetti, detached, blob, layer-shift, no-extrusion, other or none
+	Problem     string `json:"problem,omitempty"` // spaghetti, detached, blob, layer-shift, no-extrusion, smoke, flame, other or none
 	Reason      string `json:"reason,omitempty"`
 	At          int64  `json:"at,omitempty"`          // when that verdict was made (unix seconds)
 	AlertAt     int64  `json:"alertAt,omitempty"`     // when the last alert was raised (unix seconds); 0 for none
@@ -156,6 +169,10 @@ type State struct {
 	// Watch is Print watch, filled in for each screen as the state is sent: whether it is on, the last verdict, and when it last raised an alert
 	// (a screen plays its warning tone when AlertAt changes). Nil on a server with no Print watch.
 	Watch *WatchInfo `json:"watch,omitempty"`
+
+	// Issues are what the safety and mechanical watchdogs see right now (heat, a stalled print, a printer fault), filled in for each screen
+	// as the state is sent, worst first. Empty when all is well. See internal/safety.
+	Issues []Issue `json:"issues,omitempty"`
 
 	AskAlerts bool   `json:"askAlerts"`       // a print just started and nobody has answered "want alerts?"
 	Plate     int    `json:"plate,omitempty"` // which plate is printing

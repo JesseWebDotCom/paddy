@@ -97,7 +97,16 @@ type Verdict struct {
 	Alerted    bool    `json:"alerted,omitempty"`
 }
 
-var problems = map[string]bool{"spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "other": true, "none": true}
+var problems = map[string]bool{"spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "other": true, "none": true}
+
+// Emergency says whether a problem is smoke or flame. Such a verdict is failing, whatever the model called it, and raises an alert at once.
+func Emergency(problem string) bool { return problem == "smoke" || problem == "flame" }
+
+// EmergencyLook is how often Print watch looks after a smoke or flame verdict, and for how long it keeps looking that often.
+const (
+	EmergencyEvery = 30 * time.Second
+	EmergencySpan  = 5 * time.Minute
+)
 
 // Normalize makes a verdict safe to store and show: known words only, a plain short reason.
 func (v *Verdict) Normalize() error {
@@ -111,6 +120,9 @@ func (v *Verdict) Normalize() error {
 	}
 	if v.Status == "ok" {
 		v.Problem = "none"
+	}
+	if Emergency(v.Problem) && v.Status != "ok" {
+		v.Status = "failing" // smoke or flame is never "only a warning"
 	}
 	if v.Confidence < 0 || v.Confidence != v.Confidence {
 		v.Confidence = 0
@@ -130,8 +142,9 @@ func (v *Verdict) Normalize() error {
 // Prompt is the fixed instruction every model gets.
 const Prompt = `You watch a 3D print on a Bambu Lab printer through its camera, which looks down into the printer at the build plate. Look at the picture and say whether the print looks right.
 A good print is a solid part standing on the plate: smooth walls, layers lined up, the nozzle above it. A failed print looks like loose, tangled strands of filament piled on the plate (spaghetti), a part lying on its side or off the plate (detached), a lump of filament stuck to the nozzle (blob), layers that slid sideways (layer-shift), or a nozzle laying down nothing over a part that stops growing (no-extrusion). A picture that is mostly strands or a heap of thin lines instead of a solid part is spaghetti, even when it is blurry.
+Smoke or flame is an emergency: wisps or a haze of smoke rising from the printer, the nozzle or the part, or any flame or glowing fire, is problem smoke or flame with status failing. Steam, dust and a bright light are not smoke.
 Reply with one JSON object and nothing else, in this form:
-{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
+{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
 status ok: the part looks like it is printing normally. warning: something looks off and a person should look soon. failing: the print has clearly gone wrong. problem none goes with status ok. confidence is how sure you are, from 0 to 1.
 If the picture is dark or blocked so you cannot see the plate at all, say warning with problem other and say why. Do not call a print failing only because the picture is dark or the nozzle is moving.`
 
@@ -397,7 +410,7 @@ func rank(s string) int {
 
 // Tracker decides which verdicts raise an alert. A failing verdict needs two in a row, so one odd frame stays quiet; a warning alerts at
 // once when the threshold is warning. Each level alerts once per run of trouble: it speaks again only when things get worse or after an ok.
-// A verdict from an outside agent has done its own thinking, so a failing one alerts at once.
+// A verdict from an outside agent has done its own thinking, so a failing one alerts at once. So does smoke or flame: nobody waits for a second look.
 type Tracker struct {
 	mu    sync.Mutex
 	job   string
@@ -423,7 +436,7 @@ func (t *Tracker) Observe(v Verdict, threshold string) bool {
 		return false
 	}
 	if r == 2 {
-		if prev != "failing" && v.Source != "agent" {
+		if prev != "failing" && v.Source != "agent" && !Emergency(v.Problem) {
 			return false
 		}
 	} else if threshold == "failing" {

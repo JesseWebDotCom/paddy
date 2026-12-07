@@ -283,3 +283,28 @@ func TestRealFrame(t *testing.T) {
 	}
 	t.Logf("%.1fs: %+v", time.Since(start).Seconds(), v)
 }
+
+func TestSmokeAndFlameAreFailingAndAlertAtOnce(t *testing.T) {
+	for _, p := range []string{"smoke", "flame"} {
+		v, err := ParseVerdict(`{"status":"warning","problem":"` + p + `","confidence":0.7,"reason":"Something is burning."}`)
+		if err != nil || v.Status != "failing" || v.Problem != p {
+			t.Fatalf("%s: %+v %v", p, v, err)
+		}
+		var tr Tracker
+		v.Job = "Benchy"
+		if !tr.Observe(v, "failing") {
+			t.Fatalf("%s must alert on the first look, even with the threshold at failing", p)
+		}
+		if tr.Observe(v, "failing") {
+			t.Fatal("the same emergency must not alert again at every look")
+		}
+	}
+	var tr Tracker
+	v := Verdict{Job: "x", Status: "failing", Problem: "spaghetti"}
+	if tr.Observe(v, "warning") {
+		t.Fatal("spaghetti still needs two looks")
+	}
+	if !strings.Contains(Prompt, "smoke|flame") {
+		t.Fatal("the prompt must offer smoke and flame")
+	}
+}

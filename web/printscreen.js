@@ -22,18 +22,37 @@ function psAi(w,now){
  return o;
 }
 
-/* The words of the top card's status line and the two issue lines (the card's title and part lines are replaced when there is an issue). */
+/* The words of the top card's status line and the two issue lines (the card's title and part lines are replaced when there is an issue).
+   A problem may carry its own error lines (smoke and flame are seen once, not twice in a row). */
 function psIssue(ai){
  if(!ai||(ai.k!=='possible'&&ai.k!=='failing'))return null;
  const L=psL().issue,v={what:ai.prob.name,What:psCap(ai.prob.name),sees:ai.prob.sees,words:ai.prob.words,pct:ai.pct,ago:ai.ago};
- return ai.k==='possible'?{t:psf(L.warnTitle,v),s:psf(L.warnPart,v)}:{t:psf(L.errorTitle,v),s:psf(L.errorPart,v)};
+ return ai.k==='possible'?{t:psf(L.warnTitle,v),s:psf(L.warnPart,v)}:{t:psf(ai.prob.errorTitle||L.errorTitle,v),s:psf(ai.prob.errorPart||L.errorPart,v)};
+}
+
+/* What the watchdogs (heat, stall, printer faults) say: the server sends the issues worst first, already in words. null when all is well. */
+function psSafe(issues){
+ const i=(issues||[])[0];
+ return i?{k:i.level==='error'?'er':'wa',t:i.title,s:i.sub,word:i.word||'',code:i.code||'',link:i.link||''}:null;
+}
+
+/* Which problem owns the top card: a watchdog error, then the AI failing, then a watchdog warning, then the AI's possible problem.
+   Returns {k:'er'|'wa', t, s, word, src:'safe'|'ai'} or null. */
+function psTop(ai,safe){
+ const a=psIssue(ai);
+ if(safe&&safe.k==='er')return{k:'er',t:safe.t,s:safe.s,word:safe.word,src:'safe'};
+ if(a&&ai.k==='failing')return{k:'er',t:a.t,s:a.s,word:'',src:'ai'};
+ if(safe)return{k:'wa',t:safe.t,s:safe.s,word:safe.word,src:'safe'};
+ if(a)return{k:'wa',t:a.t,s:a.s,word:'',src:'ai'};
+ return null;
 }
 
 /* The instruction panel: slot 1 (replaceable) and slot 2 (safety, kept while anything is above 45). in: {mode, ai, type, tipsOn, hot, err, filamentErr, cool} */
 function psPanel(x){
  const P=psL().panel,live=['printing','paused','heating'].includes(x.mode),v={material:x.type||''};
  let s1=null,cls='';
- if(live&&x.ai&&x.ai.k==='failing'){s1={t:P.error.t,s:psf(P.error.s,{What:psCap(x.ai.prob.name)})};cls='er'}
+ if(x.safe&&x.safe.k==='er'){s1={t:'Go and look at the printer',s:'Paddy cannot tell what is wrong'};cls='er'}
+ else if(live&&x.ai&&x.ai.k==='failing'){s1={t:P.error.t,s:psf(x.ai.prob.errorTitle||P.error.s,{What:psCap(x.ai.prob.name)})};cls='er'}
  else if(live&&x.ai&&x.ai.k==='possible'){s1={t:P.warn.t,s:psf(P.warn.s,{pct:x.ai.pct,sees:x.ai.prob.sees})};cls='wa'}
  else if(x.mode==='paused'&&x.filamentErr){s1={t:P.printerError.t,s:P.printerError.s};cls='wa'}
  else if(live&&x.tipsOn&&/^(PLA|PETG)$/i.test(x.type||''))s1={t:P.tipCool.t,s:psf(P.tipCool.s,v)};
@@ -47,8 +66,9 @@ function psPanel(x){
 }
 
 /* The status word, all capitals. */
-function psStatus(mode,ai){
+function psStatus(mode,ai,word){
  const T=psL().status;
+ if(word)return word;
  if(mode==='heating')return T.warming;
  if(mode==='paused')return ai&&ai.k==='failing'?T.failing:ai&&ai.k==='possible'?T.check:T.paused;
  if(mode==='done')return T.finished;
@@ -84,11 +104,11 @@ function psPrinter(){
 }
 function printScreen(){
  const mode=S.mode,heat=mode==='heating',done=mode==='done',failed=mode==='failed',paused=mode==='paused',live=!done&&!failed;
- const ai=live?psAi(S.watch,Date.now()/1000):null,issue=psIssue(ai),pi=pinfo()||{},two=pgMax()===1;
+ const ai=live?psAi(S.watch,Date.now()/1000):null,safe=psSafe(S.issues),top0=psTop(ai,safe),issue=top0,pi=pinfo()||{},two=pgMax()===1;
  const hp=Math.min(S.hp||0,two?1:2);
  const sf=safety(),hot=S.nozzle[0]>=45||S.bed[0]>=45;
- const pl=psPanel({mode,ai,type:tipActiveType(),tipsOn:tipsOn(),hot,filamentErr:paused&&/filament|runout/i.test(S.err||'')});
- const state=ai&&ai.k==='failing'?'er':ai&&ai.k==='possible'?'wa':'';
+ const pl=psPanel({mode,ai,safe,type:tipActiveType(),tipsOn:tipsOn(),hot,filamentErr:paused&&/filament|runout/i.test(S.err||'')});
+ const state=top0?top0.k:'';
  // the top card
  const p=prep(),parts=pi.parts||[],pc=pi.partCount||parts.length;
  let part=parts[0]?'Part: '+parts[0]+(pc>1?' and '+(pc-1)+' more':''):'';
@@ -99,8 +119,8 @@ function printScreen(){
  const ready=heat||done||failed?'':eta().replace('Done at','Ready by');
  const icon=state?ic(state==='er'?'alert':'eyewarn',34):'';
  const tt=issue?issue.t:pi.title||jn(),ps=issue?issue.s:part;
- const top=`<div class="pcard ${state}${paused?' pa':''}${done?' dn':''}${failed?' fl':''}${heat?' ht':''}" data-act="${issue?'aisheet':'go'}" data-v="details"><div class="pcpic">${plateImg()||'<span class="ipn"></span>'}</div>
-  <div class="pcr"><div class="pc1"><b class="pcs">${icon}${esc(psStatus(mode,ai))}</b><span class="pcrb">${esc(ready)}</span></div>
+ const top=`<div class="pcard ${state}${paused?' pa':''}${done?' dn':''}${failed?' fl':''}${heat?' ht':''}" data-act="${issue&&issue.src==='ai'?'aisheet':'go'}" data-v="details"><div class="pcpic">${plateImg()||'<span class="ipn"></span>'}</div>
+  <div class="pcr"><div class="pc1"><b class="pcs">${icon}${esc(psStatus(mode,ai,top0&&top0.word))}</b><span class="pcrb">${esc(ready)}</span></div>
   <div class="pc2">${esc(tt)}</div><div class="pc3">${esc(ps)}</div>
   <div class="pc4"><b class="pcp">${esc(pct)}</b><b class="pct">${esc(right)}</b></div>
   <div class="pbar2${heat?' wm':''}${live&&!paused&&!heat?' shim':''}"><i style="width:${bar}%"></i></div></div></div>`;

@@ -1,0 +1,67 @@
+package server
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/watch"
+)
+
+func hot(e *env, nozzle int) {
+	e.st.Apply([]byte(`{"print":{"gcode_state":"RUNNING","nozzle_temper":` + strconv.Itoa(nozzle) + `,"nozzle_target_temper":220,"bed_temper":60,"bed_target_temper":60}}`))
+}
+
+func TestHeatWatchdogRaisesOneErrorAlertAndShowsInState(t *testing.T) {
+	e, _, heard := watchEnv(t)
+	hot(e, 285)
+	t0 := time.Now()
+	for i := 0; i <= 12; i++ {
+		e.s.safetyTick(t0.Add(time.Duration(i) * 5 * time.Second))
+	}
+	is := e.s.safetyIssues()
+	if len(is) != 1 || is[0].Level != "error" || is[0].Sub != "Nozzle 285° is 65° above target" {
+		t.Fatalf("issues: %+v", is)
+	}
+	waitFor(t, func() bool { return len(heard.all()) == 1 })
+	if got := heard.all()[0]; !strings.Contains(got, "Check the printer now") || !strings.Contains(got, "safety") {
+		t.Fatalf("alert: %s", got)
+	}
+	for i := 13; i < 20; i++ {
+		e.s.safetyTick(t0.Add(time.Duration(i) * 5 * time.Second))
+	}
+	time.Sleep(100 * time.Millisecond)
+	if len(heard.all()) != 1 {
+		t.Fatal("the same problem alerted twice")
+	}
+	hot(e, 220)
+	e.s.safetyTick(t0.Add(2 * time.Minute))
+	if len(e.s.safetyIssues()) != 0 {
+		t.Fatal("the issue must clear")
+	}
+}
+
+func TestSmokeVerdictAlertsAtOnceAndLooksEvery30Seconds(t *testing.T) {
+	e, vs, heard := watchEnv(t)
+	vs.reply.Store(`{"status":"warning","problem":"smoke","confidence":0.8,"reason":"Smoke is rising from the nozzle."}`)
+	v, err := e.s.watchOnce(context.Background(), false)
+	if err != nil || v.Status != "failing" || v.Problem != "smoke" {
+		t.Fatalf("verdict %+v err %v", v, err)
+	}
+	waitFor(t, func() bool { return len(heard.all()) == 1 })
+	now := time.Now()
+	e.s.pw.mu.Lock()
+	e.s.pw.lastRun = now
+	e.s.pw.mu.Unlock()
+	calls := vs.calls.Load()
+	e.s.watchTick(now.Add(10 * time.Second))
+	time.Sleep(100 * time.Millisecond)
+	if vs.calls.Load() != calls {
+		t.Fatal("looked too soon")
+	}
+	e.s.watchTick(now.Add(31 * time.Second))
+	waitFor(t, func() bool { return vs.calls.Load() == calls+1 })
+	_ = watch.EmergencyEvery
+}

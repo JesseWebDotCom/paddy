@@ -35,6 +35,7 @@ type printWatch struct {
 	alertFrame  []byte
 	plateJob    string
 	plate       []byte
+	fastUntil   time.Time // after a smoke or flame verdict: look every 30 seconds until then
 }
 
 // EnableWatch turns Print watch on for this server (it still does nothing until the owner switches it on) and starts its timer.
@@ -97,7 +98,11 @@ func (s *Server) watchTick(now time.Time) {
 		return
 	}
 	pw.mu.Lock()
-	due := final || now.Sub(pw.lastRun) >= time.Duration(cfg.Minutes)*time.Minute
+	every := time.Duration(cfg.Minutes) * time.Minute
+	if now.Before(pw.fastUntil) {
+		every = watch.EmergencyEvery // smoke or flame was just seen: keep looking closely for a while
+	}
+	due := final || now.Sub(pw.lastRun) >= every
 	if due {
 		pw.lastRun = now
 	}
@@ -205,6 +210,11 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 	cfg := pw.store.Config()
 	alert := pw.tr.Observe(v, cfg.Threshold)
 	v.Alerted = alert
+	if watch.Emergency(v.Problem) && v.Status == "failing" {
+		pw.mu.Lock()
+		pw.fastUntil = time.Now().Add(watch.EmergencySpan)
+		pw.mu.Unlock()
+	}
 	pw.store.Add(v)
 	if alert {
 		if len(frame) == 0 {

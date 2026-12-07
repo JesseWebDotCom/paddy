@@ -55,6 +55,8 @@ static const ps_problem_t PS_PROBLEMS[] = {
     {"blob", "blob", "a blob", "a nozzle blob"},
     {"layer-shift", "layer shift", "a layer shift", "layers shifted"},
     {"no-extrusion", "no extrusion", "no extrusion", "no filament out"},
+    {"smoke", "smoke", "smoke", "smoke"},
+    {"flame", "flame", "a flame", "a flame"},
     {"other", "problem", "a problem", "something odd"},
 };
 

@@ -84,6 +84,7 @@ type Server struct {
 	pw        *printWatch // Print watch (printwatch.go); nil until EnableWatch
 	pw0       sync.Mutex  // guards demoW
 	demoW     string      // the demo's made-up Print watch answer (SetDemoWatch)
+	sf        safetyRun   // the heat and mechanical watchdogs (safety.go)
 	tab5      tab5Screen
 	tab5Boot_ tab5Boots
 	soundRep  map[string]any // the last speaker report from a Tab5 (guarded by tab5Boot_.mu)
@@ -213,6 +214,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			sn.PrintTips, sn.TipsHidden = &tips, cfg.TipsHidden
 		}
 		sn.Watch = s.watchInfo()
+		sn.Issues = s.safetyIssues()
 		b, _ := json.Marshal(sn)
 		fmt.Fprintf(w, "data: %s\n\n", b)
 		fl.Flush()

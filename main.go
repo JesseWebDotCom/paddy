@@ -261,6 +261,7 @@ func main() {
 			}
 			if srv != nil { // the "ai-*" scenarios show a made-up Print watch answer; any other name clears it
 				srv.SetDemoWatch(name)
+				srv.SetDemoIssues(name)
 			}
 		}
 		starters = append(starters, func() { go sim.Run(ctx.Done()) })
@@ -371,6 +372,7 @@ func main() {
 		srv.FetchTransport = demo.FetchTransport()
 	}
 	go srv.RunScheduler(ctx)
+	srv.RunSafety(ctx) // the heat and mechanical watchdogs: no AI, no printer commands
 	go srv.RunLightOff(ctx)
 	if *haBroker != "" {
 		b, herr := hamqtt.New(hamqtt.Config{Broker: *haBroker, Username: *haUser, Password: os.Getenv("PADDY_HA_PASSWORD"), TLS: *haTLS,

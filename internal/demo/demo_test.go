@@ -30,7 +30,7 @@ func TestEveryScenarioReachesTheRightPhase(t *testing.T) {
 		"failed": "failed", "unknown-error": "failed", "long-error": "paused", "runout": "paused", "lowfilament": "printing",
 		"ams-many": "printing", "no-ams": "printing", "door-open": "paused", "plate-clear": "printing", "queue-running": "printing",
 		"firmware-update": "idle", "offline": "offline", "offline-code": "offline", "short-spool": "printing", "external-spool": "printing",
-		"ai-watching": "printing", "ai-warning": "printing", "ai-error": "printing", "ai-down": "printing", "heating-bed": "idle", "heating-both": "idle", "heated": "idle", "hot-bed": "idle", "hot-both": "idle",
+		"ai-watching": "printing", "ai-warning": "printing", "ai-error": "printing", "ai-down": "printing", "safety-heat": "printing", "safety-warning": "printing", "heating-bed": "idle", "heating-both": "idle", "heated": "idle", "hot-bed": "idle", "hot-both": "idle",
 	}
 	if len(want) != len(scenarios) {
 		t.Fatalf("test lists %d scenarios, code has %d", len(want), len(scenarios))

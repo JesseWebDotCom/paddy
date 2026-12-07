@@ -56,6 +56,7 @@ function makeToner(){
   if(d.phase==='printing'&&!near&&(d.percent>=95||(d.percent>=50&&d.minutes>0&&d.minutes<=5))){near=true;return 'nearly'}
   if(cool&&(d.phase==='done'||d.phase==='idle'||d.phase==='failed')&&d.bed&&d.bed.now>0&&d.bed.now<=35){cool=false;return 'cooled'}
   if(d.watch&&was.watch&&d.watch.alertAt&&d.watch.alertAt!==was.watch.alertAt)return d.watch.alert==='failing'?'failed':'warn';
+  {const old=(was.issues||[]).map(i=>i.id),fresh=(d.issues||[]).filter(i=>!old.includes(i.id));if(fresh.length)return fresh.some(i=>i.level==='error')?'failed':'warn'} // a watchdog found something new
   if(!was.firmwareNew&&d.firmwareNew)return 'update';
   return null;
  };

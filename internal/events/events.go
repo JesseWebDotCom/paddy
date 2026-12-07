@@ -27,6 +27,8 @@ const (
 	Cooled     Type = "cooled"
 	// Watch is an alert from Print watch: the camera picture (or an outside agent) says the print looks wrong. Detail says what.
 	Watch Type = "watch"
+	// Safety is an alert from the heat and mechanical watchdogs (internal/safety). Detail says what; Level is "error" or "warning".
+	Safety Type = "safety"
 )
 
 type Event struct {
@@ -35,6 +37,7 @@ type Event struct {
 	Layers  int
 	Resumed bool   // Paddy started while a print was already running
 	Detail  string // Watch: the status and the reason, in a sentence
+	Level   string // Safety: error or warning
 	At      time.Time
 }
 

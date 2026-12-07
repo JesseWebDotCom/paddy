@@ -16,7 +16,7 @@ How the server looks at a print through its camera, and how outside AI programs 
 
 ## The loop
 
-`EnableWatch` starts a 15 second timer. Each tick `watchTick` checks the setting (off by default), the camera, the printer being online, and the phase. While the phase is `printing` or `paused` it looks every `minutes` (1 to 60, default 3). When the server sees a print end (`EndedAt` set, not one already there at start-up) it looks once more. One look at a time (`busy`).
+`EnableWatch` starts a 15 second timer. Each tick `watchTick` checks the setting (off by default), the camera, the printer being online, and the phase. While the phase is `printing` or `paused` it looks every `minutes` (1 to 60, default 3), and every 30 seconds for 5 minutes after a smoke or flame verdict (`watch.EmergencyEvery`, `EmergencySpan`). When the server sees a print end (`EndedAt` set, not one already there at start-up) it looks once more. One look at a time (`busy`).
 
 A look grabs one frame by holding the camera like a viewer does (`acquireCam`), so the printer still sees one connection. It sends the frame, the job name, the layer and percent, the active filament types and colors, and the plate picture of the print file (read once per job, shrunk to 384 pixels) to the model.
 
@@ -25,7 +25,7 @@ A look grabs one frame by holding the camera like a viewer does (`acquireCam`), 
 `watch.Ask` sends one chat request. The fixed prompt is `watch.Prompt`; the model must answer one JSON object:
 
 ```
-{"status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|other|none","confidence":0.0,"reason":"one sentence"}
+{"status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|other|none","confidence":0.0,"reason":"one sentence"}
 ```
 
 (The prompt also asks for a leading `seen` sentence, which helps small models; Paddy ignores it.) The parser accepts a code fence or a reasoning block around the object, clamps confidence to 0..1, forces `problem` to `none` for `ok`, and trims the reason to 240 characters. Anything else is `ErrForm`.
@@ -42,9 +42,13 @@ MaiPai Home's Stack answers on the hub machine's port 8770 and needs an app key 
 
 ## Alert rules
 
-`watch.Tracker`: a warning alerts at once unless the threshold is `failing`; a failing answer needs two in a row; each level alerts once until an `ok` or a worse level; a new job starts clean. A verdict posted through MCP (`source: agent`) alerts at once when failing.
+`watch.Tracker`: a warning alerts at once unless the threshold is `failing`; a failing answer needs two in a row; smoke or flame (`watch.Emergency`) is always failing and alerts at once, with no second look needed; each level alerts once until an `ok` or a worse level; a new job starts clean. A verdict posted through MCP (`source: agent`) alerts at once when failing.
 
 An alert is an `events.Watch` event with `Detail` set. It goes through `notify.Handle` to the same targets as other alerts, writes an audit line, keeps the frame for `GET /api/watch/frame`, and sets `watch.alertAt` in the state stream. The web app plays `warn` (or `failed`) when `alertAt` changes (`web/tones.js`). The Tab5 has the field in `parity.json` as planned.
+
+## The watchdogs that need no AI
+
+Heat and mechanical checks run in `internal/safety` (see [docs/user/safety.md](../user/safety.md)). They read the printer's own numbers, never call the model, and never send the printer a command. `server/safety.go` runs them every 5 seconds, puts what they find in the state's `issues` (the top card turns orange or red) and raises one `events.Safety` alert per problem. All thresholds are in `safety.Config`; the fault codes the printer reports are mapped in `internal/safety/hms_issues.json`.
 
 ## Pausing by itself
 

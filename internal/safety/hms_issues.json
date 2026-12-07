@@ -1,0 +1,14 @@
+{
+ "about": "The printer's own fault codes (HMS) that Paddy turns into one plain issue line on the print screen. Each rule matches the start of a code (8 digits match every code of that part, 16 digits one code) and the longest match wins. A code with no rule shows 'Printer reported a problem' and the raw code. The words are short on purpose: the title and sub must each fit one line on the card. Source of every code and its wording: Bambu Lab's public error list (https://e.bambulab.com/query.php?lang=en, built into internal/hms) and the Bambu Lab wiki page for the code (link below).",
+ "source": "https://wiki.bambulab.com/en/hms/error-code",
+ "link": "https://wiki.bambulab.com/en/x1/troubleshooting/hmscode/{code}",
+ "unknown": {"level": "warning", "word": "PRINTER PROBLEM", "title": "Printer reported a problem", "sub": "Code {code}"},
+ "rules": [
+  {"prefix": "03000100", "kind": "heat", "level": "error", "word": "CHECK PRINTER", "title": "Check the printer now", "sub": "The bed heater reported a fault"},
+  {"prefix": "03000200", "kind": "heat", "level": "error", "word": "CHECK PRINTER", "title": "Check the printer now", "sub": "The nozzle heater reported a fault"},
+  {"prefix": "03009000", "kind": "heat", "level": "error", "word": "CHECK PRINTER", "title": "Check the printer now", "sub": "The chamber heater reported a fault"},
+  {"prefix": "03009300", "kind": "heat", "level": "error", "word": "CHECK PRINTER", "title": "Check the printer now", "sub": "A chamber heat sensor reported a fault"},
+  {"prefix": "03008008", "kind": "heat", "level": "error", "word": "CHECK PRINTER", "title": "Check the printer now", "sub": "The nozzle temperature is abnormal"},
+  {"prefix": "0300806E", "kind": "heat", "level": "error", "word": "CHECK PRINTER", "title": "Check the printer now", "sub": "The nozzle heater may be damaged"}
+ ]
+}
