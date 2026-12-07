@@ -6,6 +6,7 @@ package bambu
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/JesseWebDotCom/paddy/internal/spools"
 	"log"
 	"math"
 	"regexp"
@@ -125,6 +126,10 @@ type Tray struct {
 	Profile string `json:"profile,omitempty"`
 	TempMin int    `json:"tempMin,omitempty"`
 	TempMax int    `json:"tempMax,omitempty"`
+	// Spool is a short private id of the spool's own tag (never the raw tag), empty when the printer says unknown (all zeros). New is true the
+	// first time Paddy sees that spool.
+	Spool string `json:"spool,omitempty"`
+	New   bool   `json:"new,omitempty"`
 }
 
 // State is everything the UI needs, and nothing it does not.
@@ -223,6 +228,10 @@ type State struct {
 	PrinterAI *PrinterAI `json:"printerAI,omitempty"`
 	// CmdEcho is the plain failure when the printer did not confirm the last temperature command; empty when it did or nothing was sent.
 	CmdEcho string `json:"cmdEcho,omitempty"`
+	// SpoolChanged is "Spool changed in slot 2" when a tray's spool id differs from the last one seen there, with the unix time; clients show it
+	// once per time stamp.
+	SpoolChanged   string `json:"spoolChanged,omitempty"`
+	SpoolChangedAt int64  `json:"spoolChangedAt,omitempty"`
 	// LightMode is the chamber light's own word (on, off or flashing); WorkLight is the work light's, only when the printer has one.
 	LightMode string  `json:"lightMode,omitempty"`
 	WorkLight string  `json:"workLight,omitempty"`
@@ -243,17 +252,19 @@ type State struct {
 
 // Store holds the latest State and merges reports into it.
 type Store struct {
-	mu       sync.Mutex
-	s        State
-	trays    map[int]Tray
-	trayNow  int // the last tray_now the printer said (see applyAMS)
-	trayTar  int // the last tray_tar: the tray a filament change is heading for, -1 none
-	echoSeen bool
-	echo     []echoLine      // the last 20 printer log lines about gcode it ran; memory only, never written to disk or logged
-	rawAMS   json.RawMessage // the last ams and vt_tray objects as the printer sent them, for /api/debug/ams (see RawAMS)
-	rawExt   json.RawMessage
-	state    string
-	errCode  int
+	mu        sync.Mutex
+	s         State
+	trays     map[int]Tray
+	trayNow   int // the last tray_now the printer said (see applyAMS)
+	trayTar   int // the last tray_tar: the tray a filament change is heading for, -1 none
+	echoSeen  bool
+	OnSpool   func(id string, slot int, now int64) bool // set once at start: records a spool and says whether it is new
+	slotSpool map[int]string
+	echo      []echoLine      // the last 20 printer log lines about gcode it ran; memory only, never written to disk or logged
+	rawAMS    json.RawMessage // the last ams and vt_tray objects as the printer sent them, for /api/debug/ams (see RawAMS)
+	rawExt    json.RawMessage
+	state     string
+	errCode   int
 	// prepUntil: a print is being sent and sliced (the printer answers project_file and project_slicing) before its state says so;
 	// until then a finished print's phase would read done and the screens would offer to move or heat it.
 	prepUntil time.Time
@@ -626,6 +637,8 @@ func (st *Store) applyAMS(b json.RawMessage) {
 				Profile *string     `json:"tray_info_idx"`
 				TempMin string      `json:"nozzle_temp_min"`
 				TempMax string      `json:"nozzle_temp_max"`
+				UUID    string      `json:"tray_uuid"`
+				TagUID  string      `json:"tag_uid"`
 			} `json:"tray"`
 		} `json:"ams"`
 	}
@@ -695,6 +708,28 @@ func (st *Store) applyAMS(b json.RawMessage) {
 			}
 			if u.Temp != "" {
 				cur.Temp = utemp
+			}
+			if t.UUID != "" || t.TagUID != "" {
+				id := spools.ID(t.UUID, t.TagUID)
+				idx := unit*4 + slot
+				if id == "" { // the tag says unknown: the spool left or has no tag
+					cur.Spool, cur.New = "", false
+				} else {
+					now := time.Now().Unix()
+					if prev := st.slotSpool[idx]; prev != "" && prev != id {
+						st.s.SpoolChanged, st.s.SpoolChangedAt = fmt.Sprintf("Spool changed in slot %d", idx+1), now
+					}
+					if st.slotSpool == nil {
+						st.slotSpool = map[int]string{}
+					}
+					st.slotSpool[idx] = id
+					isNew := false
+					if st.OnSpool != nil {
+						isNew = st.OnSpool(id, idx, now)
+					}
+					cur.Spool = id
+					cur.New = isNew
+				}
 			}
 			st.trays[unit*4+slot] = cur
 		}

@@ -8,6 +8,7 @@ import (
 	"embed"
 	"flag"
 	"fmt"
+	"github.com/JesseWebDotCom/paddy/internal/spools"
 	"io/fs"
 	"log"
 	"net"
@@ -79,7 +80,7 @@ func (l *links) publish(srv *server.Server, ha *hamqtt.Bridge) {
 }
 
 // makeChanged returns what runs whenever the printer's state changes: it records history, sends alerts and wakes the open screens.
-func makeChanged(lk *links, store *bambu.Store, det *events.Detector, hist *history.Store, nt *notify.Notifier, pp *people.Store) func() {
+func makeChanged(lk *links, book *spools.Book, store *bambu.Store, det *events.Detector, hist *history.Store, nt *notify.Notifier, pp *people.Store) func() {
 	return func() {
 		srv, ha := lk.srv.Load(), lk.ha.Load()
 		snapNow := store.Snapshot()
@@ -99,6 +100,13 @@ func makeChanged(lk *links, store *bambu.Store, det *events.Detector, hist *hist
 				go srv.Capture(string(e.Type), e.Job) // a photo of how it ended
 			}
 			nt.Handle(e)
+			if e.Type == events.Done && srv != nil { // a finished print is counted on the spool that fed it, with the job's own filament grams
+				for _, t := range snapNow.Trays {
+					if t.Active && t.Spool != "" {
+						book.Used(t.Spool, srv.JobGrams(snapNow))
+					}
+				}
+			}
 			if e.Type == events.Started && !e.Resumed {
 				pp.NewPrint() // a new print: nobody has asked for alerts yet
 				// A print that is already well along was started before Paddy (re)started: the question was asked or
@@ -196,6 +204,8 @@ func main() {
 		web = os.DirFS(*webDir)
 	}
 	store := bambu.NewStore(m.Name)
+	book := spools.Open(*data)
+	store.OnSpool = book.Seen
 	store.SetName(*name)
 	store.SetModel(m)
 	ctx, cancel := signal.NotifyContext(context.Background(), stopSignals...)
@@ -240,7 +250,7 @@ func main() {
 	}
 	var openFiles func() (server.PrinterFiles, error)
 	var srv *server.Server
-	changed := makeChanged(&lk, store, det, hist, nt, pp)
+	changed := makeChanged(&lk, book, store, det, hist, nt, pp)
 	var printer server.Printer
 	var cam server.Camera
 	var demoSim *demo.Sim

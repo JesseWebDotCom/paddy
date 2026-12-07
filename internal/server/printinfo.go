@@ -388,3 +388,11 @@ func (s *Server) printFile(job string) *threemf.Info {
 	}
 	return nil
 }
+
+// JobGrams is the filament weight the running or just-finished job asks for, from the cached file info; 0 when it was never read.
+func (s *Server) JobGrams(sn bambu.State) float64 {
+	if o, ok := piGet(sn.Job + "|" + sn.PrintID); ok {
+		return o.Grams
+	}
+	return 0
+}

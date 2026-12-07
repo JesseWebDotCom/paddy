@@ -401,3 +401,26 @@ func TestEchoAndPrinterAI(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+func TestSpoolIdentityAndChange(t *testing.T) {
+	st := NewStore("P1S")
+	seen := map[string]int{}
+	st.OnSpool = func(id string, slot int, now int64) bool { seen[id]++; return seen[id] == 1 }
+	push := func(uuid string) {
+		st.Apply([]byte(`{"print":{"ams":{"ams":[{"id":"0","tray":[{"id":"1","tray_type":"PLA","tray_uuid":"` + uuid + `","tag_uid":"0000000000000000"}]}]}}}`))
+	}
+	push("00000000000000000000000000000000")
+	if s := st.Snapshot(); s.Trays[0].Spool != "" || s.SpoolChanged != "" {
+		t.Fatalf("all zeros is unknown: %+v", s.Trays[0])
+	}
+	push("AAAA1111")
+	s := st.Snapshot()
+	if s.Trays[0].Spool == "" || s.Trays[0].Spool == "AAAA1111" || !s.Trays[0].New || s.SpoolChanged != "" {
+		t.Fatalf("a first spool is new, not a change: %+v %q", s.Trays[0], s.SpoolChanged)
+	}
+	push("BBBB2222")
+	s = st.Snapshot()
+	if s.SpoolChanged != "Spool changed in slot 2" || s.SpoolChangedAt == 0 {
+		t.Fatalf("%q", s.SpoolChanged)
+	}
+}

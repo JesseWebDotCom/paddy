@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/JesseWebDotCom/paddy/internal/spools"
 	"sync"
 	"testing"
 	"testing/fstest"
@@ -26,7 +27,7 @@ func TestChangedIsSafeWhileTheServerIsStillBeingBuilt(t *testing.T) {
 	pp, _ := people.Open(dir, "")
 	store := bambu.NewStore("P1S")
 	var lk links
-	changed := makeChanged(&lk, store, events.New(), hist, notify.New("", "", "x"), pp)
+	changed := makeChanged(&lk, spools.Open(t.TempDir()), store, events.New(), hist, notify.New("", "", "x"), pp)
 
 	var wg sync.WaitGroup
 	stop := make(chan struct{})
