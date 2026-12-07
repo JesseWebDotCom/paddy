@@ -2738,15 +2738,15 @@ static void build_maint(lv_obj_t *r) {
  * status screens, the alerts or AI Watch, no timer, no counter. The Tab5 does not fetch the link: the QR is drawn here and a phone opens it. */
 static void build_about(lv_obj_t *r) {
     top_sub(r, PS_ABOUT_TITLE, false);
-    lv_obj_t *c = card(r, PADX, 128, 1192, 424);
+    lv_obj_t *c = card(r, PADX, 128, 1192, 450);
     lv_obj_t *t = labw(c, PS_ABOUT_LINE, 38, P.text, 36, 36, 700);
     (void)t;
     lab(c, PS_ABOUT_URL, 26, P.dim, 36, 232, 760, LV_TEXT_ALIGN_LEFT);
     labw(c, PS_ABOUT_SCAN, 24, P.dim, 36, 282, 700);
-    lab(c, PS_ABOUT_MAIPAI, 24, P.dim, 36, 340, 820, LV_TEXT_ALIGN_LEFT); /* text only: AI Watch works with MaiPai Home */
-    lab(c, PS_ABOUT_MAIPAI_URL, 24, P.dim, 36, 376, 820, LV_TEXT_ALIGN_LEFT);
+    lab(c, PS_ABOUT_MAIPAI, 24, P.dim, 36, 362, 820, LV_TEXT_ALIGN_LEFT); /* text only: AI Watch works with MaiPai Home */
+    lab(c, PS_ABOUT_MAIPAI_URL, 24, P.dim, 36, 396, 820, LV_TEXT_ALIGN_LEFT);
     paddy_guide_ui_qr(c, 1192 - 36 - 300, 40, 300, PS_ABOUT_URL);
-    btn(r, PADX, 576, 420, 96, PS_ABOUT_CLOSE, 34, K_PRI, A_BACK, 0, 0);
+    btn(r, PADX, 596, 420, 96, PS_ABOUT_CLOSE, 34, K_PRI, A_BACK, 0, 0);
 }
 
 static void build_health(lv_obj_t *r) {
