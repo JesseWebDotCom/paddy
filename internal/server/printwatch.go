@@ -1,0 +1,368 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/events"
+	"github.com/JesseWebDotCom/paddy/internal/watch"
+)
+
+// Print watch: while a print runs the server looks at one camera picture every few minutes and asks a vision model whether it still looks
+// right. The answers are kept; a warning or a second failing answer in a row raises the usual alert. See internal/watch for the rules.
+
+type printWatch struct {
+	store *watch.Store
+	tr    watch.Tracker
+	hc    *http.Client
+	busy  atomic.Bool
+
+	mu          sync.Mutex
+	lastRun     time.Time
+	finalKey    string // the ended print that already got its last look
+	alertAt     int64
+	alertStatus string
+	alertFrame  []byte
+	plateJob    string
+	plate       []byte
+}
+
+// EnableWatch turns Print watch on for this server (it still does nothing until the owner switches it on) and starts its timer.
+func (s *Server) EnableWatch(st *watch.Store) {
+	s.pw = &printWatch{store: st, hc: &http.Client{}}
+	go func() {
+		for range time.Tick(15 * time.Second) {
+			s.watchTick(time.Now())
+		}
+	}()
+}
+
+// watchInfo is what each screen is told about Print watch (nil when this server has none).
+func (s *Server) watchInfo() *bambu.WatchInfo {
+	if s.pw == nil {
+		return nil
+	}
+	cfg := s.pw.store.Config()
+	w := &bambu.WatchInfo{On: cfg.On}
+	if v, ok := s.pw.store.Last(); ok {
+		w.Status, w.Problem, w.Reason, w.At = v.Status, v.Problem, v.Reason, v.At
+	}
+	s.pw.mu.Lock()
+	w.AlertAt, w.Alert = s.pw.alertAt, s.pw.alertStatus
+	s.pw.mu.Unlock()
+	return w
+}
+
+// watchTick looks once if Print watch is on and a look is due: every N minutes while a print runs, and once more when it has ended.
+func (s *Server) watchTick(now time.Time) {
+	pw := s.pw
+	cfg := pw.store.Config()
+	if !cfg.On || s.Camera == nil {
+		return
+	}
+	st := s.Store.Snapshot()
+	if !st.Online {
+		return
+	}
+	final := false
+	switch st.Phase {
+	case "printing", "paused":
+	case "done", "failed":
+		key := st.PrintID + "|" + st.Phase + "|" + st.Job
+		pw.mu.Lock()
+		again := pw.finalKey != key && st.EndedAt > 0 // an end the server saw happen, not one that was already there at start-up
+		if again {
+			pw.finalKey = key
+		}
+		pw.mu.Unlock()
+		if !again {
+			return
+		}
+		final = true
+	default:
+		return
+	}
+	pw.mu.Lock()
+	due := final || now.Sub(pw.lastRun) >= time.Duration(cfg.Minutes)*time.Minute
+	if due {
+		pw.lastRun = now
+	}
+	pw.mu.Unlock()
+	if !due || !pw.busy.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer pw.busy.Store(false)
+		if _, err := s.watchOnce(context.Background(), final); err != nil {
+			log.Printf("Print watch: %v", err)
+		}
+	}()
+}
+
+// grabFrame takes one camera picture. It holds the camera like a viewer would, so the printer still sees one connection.
+func (s *Server) grabFrame() ([]byte, error) {
+	if s.Camera == nil {
+		return nil, errors.New("This printer model's camera is not supported yet.")
+	}
+	if !s.acquireCam() {
+		return nil, errors.New("The camera is busy. Try again in a moment.")
+	}
+	defer s.releaseCam()
+	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		if f := s.latestFrame(); len(f) > 0 {
+			return append([]byte(nil), f...), nil
+		}
+	}
+	return nil, errors.New("The camera did not send a picture. Check that the printer is on.")
+}
+
+func (s *Server) watchFilaments() []string {
+	var out []string
+	for _, t := range s.Store.Snapshot().Trays {
+		if t.Active && t.Type != "" {
+			out = append(out, strings.TrimSpace(t.Type+" "+t.Color))
+		}
+	}
+	return out
+}
+
+// watchPlate is the picture of the finished plate for the running print, kept for the job (reading the print file takes a moment).
+func (s *Server) watchPlate(job string, plate int) []byte {
+	pw := s.pw
+	pw.mu.Lock()
+	if pw.plateJob == job {
+		b := pw.plate
+		pw.mu.Unlock()
+		return b
+	}
+	pw.mu.Unlock()
+	var out []byte
+	if s.jobs.Library != nil {
+		if b, ok := s.printerThumb(job, plate); ok {
+			if j, err := pngToJPEG(b, 384); err == nil {
+				out = j
+			}
+		}
+	}
+	pw.mu.Lock()
+	pw.plateJob, pw.plate = job, out
+	pw.mu.Unlock()
+	return out
+}
+
+// watchOnce takes a picture, asks the model, and handles the answer.
+func (s *Server) watchOnce(ctx context.Context, final bool) (watch.Verdict, error) {
+	pw := s.pw
+	cfg := pw.store.Config()
+	frame, err := s.grabFrame()
+	if err != nil {
+		return watch.Verdict{}, err
+	}
+	st := s.Store.Snapshot()
+	in := watch.Input{Frame: frame, Job: st.Job, Filaments: s.watchFilaments(), Layer: st.Layer, Layers: st.Layers, Percent: st.Percent, Final: final}
+	if st.Job != "" {
+		in.Plate = s.watchPlate(st.Job, st.Plate)
+	}
+	v, err := watch.Ask(ctx, pw.hc, cfg, pw.store.Key(), in)
+	if err != nil {
+		return watch.Verdict{}, err
+	}
+	s.watchRecord(v, frame)
+	return v, nil
+}
+
+// watchRecord keeps a verdict (from the model or from an outside agent) and raises the alert when the rules say so.
+func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
+	pw := s.pw
+	cfg := pw.store.Config()
+	alert := pw.tr.Observe(v, cfg.Threshold)
+	v.Alerted = alert
+	pw.store.Add(v)
+	if alert {
+		if len(frame) == 0 {
+			frame = s.latestFrame()
+		}
+		pw.mu.Lock()
+		pw.alertAt, pw.alertStatus, pw.alertFrame = time.Now().Unix(), v.Status, frame
+		pw.mu.Unlock()
+		detail := strings.ToUpper(v.Status[:1]) + v.Status[1:] + ": " + v.Reason
+		if s.Audit != nil {
+			s.Audit.Add("Print watch", fmt.Sprintf("%s (%s, %s)", detail, v.Problem, v.Source))
+		}
+		if s.Alerts != nil {
+			s.Alerts.Handle(events.Event{Type: events.Watch, Job: v.Job, Detail: detail, At: time.Now()})
+		}
+		if cfg.AutoPause && v.Status == "failing" {
+			if err := s.pausePrint("Print watch paused the print: " + v.Reason); err != nil {
+				log.Printf("Print watch could not pause: %v", err)
+			}
+		}
+	}
+	s.Notify()
+}
+
+// pausePrint sends the pause command. It is the one command Print watch can send, and only when the owner turned automatic pausing on.
+func (s *Server) pausePrint(why string) error {
+	st := s.Store.Snapshot()
+	if st.Phase != "printing" {
+		return errors.New("The printer is not printing.")
+	}
+	b, err := s.build(cmdReq{Action: "pause"})
+	if err != nil {
+		return err
+	}
+	if err := s.Printer.Send(b); err != nil {
+		return errors.New("The printer is not connected.")
+	}
+	if s.Audit != nil {
+		s.Audit.Add("Print watch", why)
+	}
+	return nil
+}
+
+// ---- routes ----
+
+func (s *Server) watchRoutes(mux *http.ServeMux, guard func(http.Handler) http.Handler) {
+	mux.Handle("/api/watch", guard(http.HandlerFunc(s.watchSettings)))
+	mux.Handle("/api/watch/history", guard(http.HandlerFunc(s.watchHistory)))
+	mux.Handle("/api/watch/frame", guard(http.HandlerFunc(s.watchFrame)))
+	mux.Handle("/api/watch/test", guard(http.HandlerFunc(s.watchTest)))
+	mux.Handle("/api/watch/token", guard(http.HandlerFunc(s.watchToken)))
+	mux.Handle("/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { s.mcp(w, r, guard) }))
+}
+
+func (s *Server) controlOnly(w http.ResponseWriter, r *http.Request) bool {
+	if s.Auth != nil && s.Auth.Role(r) == "view" {
+		http.Error(w, "This screen is view only. Use the full PIN to change Print watch.", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+func (s *Server) watchSettings(w http.ResponseWriter, r *http.Request) {
+	if s.pw == nil {
+		http.Error(w, "Print watch is not on this server.", 404)
+		return
+	}
+	pw := s.pw
+	if r.Method == http.MethodGet {
+		cfg := pw.store.Config()
+		out := map[string]any{"config": cfg, "hasKey": pw.store.Key() != "", "info": s.watchInfo(), "camera": s.Camera != nil,
+			"presets": map[string]any{"maipai": map[string]string{"url": watch.MaiPaiURL, "model": watch.MaiPaiModel}}, "confirmText": watch.ConfirmAutoPause}
+		writeJSON(w, out)
+		return
+	}
+	if !s.controlOnly(w, r) {
+		return
+	}
+	var q struct {
+		watch.Config
+		Key     *string `json:"key"` // set when given; "" removes it
+		Confirm string  `json:"confirm"`
+	}
+	q.Config = pw.store.Config() // what is left out keeps its value
+	if !body(w, r, &q) {
+		return
+	}
+	old := pw.store.Config()
+	if q.AutoPause && !old.AutoPause && strings.TrimSpace(strings.ToLower(q.Confirm)) != watch.ConfirmAutoPause {
+		http.Error(w, "To let Print watch pause your prints, type: "+watch.ConfirmAutoPause, 400)
+		return
+	}
+	if err := pw.store.SetConfig(q.Config); err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	if q.Key != nil {
+		if err := pw.store.SetKey(*q.Key); err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		s.logAction(r, "Print watch: the vision server key was "+map[bool]string{true: "set", false: "removed"}[strings.TrimSpace(*q.Key) != ""])
+	}
+	nw := pw.store.Config()
+	if nw.On != old.On || nw.AutoPause != old.AutoPause || nw.URL != old.URL || nw.Provider != old.Provider {
+		s.logAction(r, fmt.Sprintf("Print watch: %s, asking %s at %s, pausing by itself %s", map[bool]string{true: "on", false: "off"}[nw.On], nw.Model, nw.URL, map[bool]string{true: "on", false: "off"}[nw.AutoPause]))
+	}
+	s.Notify()
+	w.WriteHeader(204)
+}
+
+func (s *Server) watchHistory(w http.ResponseWriter, r *http.Request) {
+	if s.pw == nil {
+		http.Error(w, "Print watch is not on this server.", 404)
+		return
+	}
+	writeJSON(w, s.pw.store.History())
+}
+
+func (s *Server) watchFrame(w http.ResponseWriter, r *http.Request) {
+	if s.pw == nil {
+		http.NotFound(w, r)
+		return
+	}
+	s.pw.mu.Lock()
+	b := s.pw.alertFrame
+	s.pw.mu.Unlock()
+	if len(b) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(b)
+}
+
+// watchTest looks once now, whatever the printer is doing, and answers the verdict. It is how the owner checks the address and the key.
+func (s *Server) watchTest(w http.ResponseWriter, r *http.Request) {
+	if s.pw == nil {
+		http.Error(w, "Print watch is not on this server.", 404)
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST only", 405)
+		return
+	}
+	if !s.controlOnly(w, r) {
+		return
+	}
+	if !s.pw.busy.CompareAndSwap(false, true) {
+		http.Error(w, "Print watch is looking right now. Try again in a moment.", 409)
+		return
+	}
+	defer s.pw.busy.Store(false)
+	st := s.Store.Snapshot()
+	v, err := s.watchOnce(r.Context(), st.Phase == "done" || st.Phase == "failed")
+	if err != nil {
+		http.Error(w, err.Error(), 502)
+		return
+	}
+	writeJSON(w, v)
+}
+
+func (s *Server) watchToken(w http.ResponseWriter, r *http.Request) {
+	if s.pw == nil {
+		http.Error(w, "Print watch is not on this server.", 404)
+		return
+	}
+	if !s.controlOnly(w, r) {
+		return
+	}
+	if r.Method == http.MethodPost {
+		s.pw.store.RotateToken()
+		s.logAction(r, "Print watch: the token for outside programs was replaced")
+	}
+	b, _ := json.Marshal(map[string]string{"token": s.pw.store.Token()})
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(b)
+}

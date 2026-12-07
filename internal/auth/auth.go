@@ -420,6 +420,14 @@ func (a *Auth) Devices(w http.ResponseWriter, r *http.Request) {
 // Open reports whether sign-in is switched off.
 func (a *Auth) Open() bool { return a.open }
 
+// Role is "control" or "view" for the screen that sent the request, "" when it is not signed in.
+func (a *Auth) Role(r *http.Request) string {
+	if d := a.device(r); d != nil {
+		return d.Role
+	}
+	return ""
+}
+
 // DeviceCount is how many screens are signed in.
 func (a *Auth) DeviceCount() int {
 	a.mu.Lock()

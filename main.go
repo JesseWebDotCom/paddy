@@ -43,6 +43,7 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/timelapse"
 	"github.com/JesseWebDotCom/paddy/internal/tlsgen"
 	"github.com/JesseWebDotCom/paddy/internal/version"
+	"github.com/JesseWebDotCom/paddy/internal/watch"
 	"github.com/JesseWebDotCom/paddy/internal/webpush"
 )
 
@@ -125,7 +126,36 @@ func haWarning(broker string, useTLS bool) string {
 	return w
 }
 
+// runMCP is `paddy mcp`: Model Context Protocol over standard input and output, for programs (Claude Desktop, Claude Code) that start a
+// command. It forwards to a running Paddy and needs that Paddy's address and token (Settings, Print watch shows both).
+func runMCP(args []string) {
+	fs := flag.NewFlagSet("mcp", flag.ExitOnError)
+	base := fs.String("url", env("PADDY_URL", "http://127.0.0.1:8080"), "address of the running Paddy")
+	token := fs.String("token", "", "the token from Settings, Print watch (or set PADDY_MCP_TOKEN, or use --data on the Paddy's own machine)")
+	data := fs.String("data", env("PADDY_DATA", ""), "the Paddy data folder, to read the token from")
+	fs.Parse(args)
+	t := *token
+	if t == "" {
+		t = os.Getenv("PADDY_MCP_TOKEN")
+	}
+	if t == "" && *data != "" {
+		t = watch.TokenFrom(*data)
+	}
+	if t == "" {
+		fmt.Fprintln(os.Stderr, "paddy mcp needs the token: pass --token, set PADDY_MCP_TOKEN, or pass --data with the Paddy data folder.")
+		os.Exit(2)
+	}
+	if err := watch.ServeStdio(os.Stdin, os.Stdout, *base, t, nil); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		runMCP(os.Args[2:])
+		return
+	}
 	listen := flag.String("listen", env("PADDY_LISTEN", ":8080"), "address to serve the touch UI on")
 	ip := flag.String("printer", env("PADDY_PRINTER_IP", ""), "printer IP address")
 	serial := flag.String("serial", env("PADDY_SERIAL", ""), "printer serial number")
@@ -327,6 +357,11 @@ func main() {
 	srv.TestHooks = os.Getenv("PADDY_TEST_HOOKS") == "1"
 	srv.EnablePrintJobs(lib, qu, set, tl, openFiles)
 	srv.SetPictureCache(*data) // MakerWorld covers are kept here, and only looked up when the owner leaves that switch on
+	if ws, err := watch.Open(*data); err == nil {
+		srv.EnableWatch(ws) // Print watch: off until the owner switches it on in Settings
+	} else {
+		log.Printf("Print watch is not available: %v", err)
+	}
 	srv.StartTimelapseSync(ctx)
 	if *demoMode {
 		srv.ExtraFetchHosts = []string{demo.FetchHost}

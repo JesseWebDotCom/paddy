@@ -81,6 +81,7 @@ type Server struct {
 	// PADDY_TEST_HOOKS=1; the release firmware has the matching hook compiled out.
 	TestHooks bool
 	jobs      printJobs
+	pw        *printWatch // Print watch (printwatch.go); nil until EnableWatch
 	tab5      tab5Screen
 	tab5Boot_ tab5Boots
 	soundRep  map[string]any // the last speaker report from a Tab5 (guarded by tab5Boot_.mu)
@@ -161,6 +162,7 @@ func (s *Server) Handler() http.Handler {
 		s.peopleRoutes(mux, guard)
 	}
 	s.extraRoutes(mux, guard)
+	s.watchRoutes(mux, guard)
 	s.firmwareRoutes(mux, guard)
 	s.tab5Routes(mux, guard)
 	s.tab5BootRoutes(mux, guard)
@@ -208,6 +210,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			tips := cfg.PrintTips
 			sn.PrintTips, sn.TipsHidden = &tips, cfg.TipsHidden
 		}
+		sn.Watch = s.watchInfo()
 		b, _ := json.Marshal(sn)
 		fmt.Fprintf(w, "data: %s\n\n", b)
 		fl.Flush()

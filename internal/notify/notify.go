@@ -78,6 +78,8 @@ func describe(e events.Event) (msg, bool) {
 		return msg{"The first layer of " + job + " is done. A good moment to check it.", "eyes", "low"}, true
 	case events.Nearly:
 		return msg{job + " is almost done.", "hourglass", "low"}, true
+	case events.Watch:
+		return msg{"Print watch: " + job + ". " + e.Detail, "warning", "high"}, true
 	case events.Cooled:
 		return msg{"The plate is cool. You can take " + job + " off.", "snowflake", "default"}, true
 	}

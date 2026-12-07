@@ -25,13 +25,16 @@ const (
 	FirstLayer Type = "firstlayer"
 	Nearly     Type = "nearly"
 	Cooled     Type = "cooled"
+	// Watch is an alert from Print watch: the camera picture (or an outside agent) says the print looks wrong. Detail says what.
+	Watch Type = "watch"
 )
 
 type Event struct {
 	Type    Type
 	Job     string
 	Layers  int
-	Resumed bool // Paddy started while a print was already running
+	Resumed bool   // Paddy started while a print was already running
+	Detail  string // Watch: the status and the reason, in a sentence
 	At      time.Time
 }
 

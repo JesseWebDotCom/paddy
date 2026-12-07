@@ -108,6 +108,17 @@ type Tray struct {
 }
 
 // State is everything the UI needs, and nothing it does not.
+// WatchInfo is what the screens show about Print watch.
+type WatchInfo struct {
+	On      bool   `json:"on"`
+	Status  string `json:"status,omitempty"`  // the last verdict: ok, warning or failing; empty before the first
+	Problem string `json:"problem,omitempty"` // spaghetti, detached, blob, layer-shift, no-extrusion, other or none
+	Reason  string `json:"reason,omitempty"`
+	At      int64  `json:"at,omitempty"`      // when that verdict was made (unix seconds)
+	AlertAt int64  `json:"alertAt,omitempty"` // when the last alert was raised (unix seconds); 0 for none
+	Alert   string `json:"alert,omitempty"`   // the status of that alert: warning or failing
+}
+
 type State struct {
 	Online  bool   `json:"online"`
 	Model   string `json:"model"`
@@ -135,6 +146,10 @@ type State struct {
 	// filled in for each screen as the state is sent. PrintTips is a pointer so an explicit false is sent.
 	PrintTips  *bool    `json:"printTips,omitempty"`
 	TipsHidden []string `json:"tipsHidden,omitempty"`
+
+	// Watch is Print watch, filled in for each screen as the state is sent: whether it is on, the last verdict, and when it last raised an alert
+	// (a screen plays its warning tone when AlertAt changes). Nil on a server with no Print watch.
+	Watch *WatchInfo `json:"watch,omitempty"`
 
 	AskAlerts bool   `json:"askAlerts"`       // a print just started and nobody has answered "want alerts?"
 	Plate     int    `json:"plate,omitempty"` // which plate is printing
