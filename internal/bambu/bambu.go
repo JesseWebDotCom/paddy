@@ -132,6 +132,7 @@ type WatchInfo struct {
 	AlertAt  int64  `json:"alertAt,omitempty"`  // when the last alert was raised (unix seconds); 0 for none
 	Alert    string `json:"alert,omitempty"`    // the status of that alert: warning or failing
 	Checking bool   `json:"checking,omitempty"` // a look is being taken right now, or a doubt is waiting for a second look (the quiet "checking again" state)
+	Class    string `json:"class,omitempty"`    // what kind of finding the last look was: print, safety, camera, light or unclear
 	Votes    int    `json:"votes,omitempty"`    // agreeing verdicts so far on a doubt or a confirmed state
 	Need     int    `json:"need,omitempty"`     // how many the next level needs
 	Conf     int    `json:"conf,omitempty"`     // how sure the model said it was in the last verdict, percent (0 when it gave none)

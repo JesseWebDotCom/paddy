@@ -32,6 +32,18 @@ One odd picture is never enough. A shadow, a reflection or a moving toolhead can
 
 A program that reports a verdict through MCP counts as one look, the same as Paddy's own. Automatic pausing, if you turned it on, waits for an error confirmed this way. Open the eye to see how many looks agreed, and when.
 
+## What Print watch looks for, and what it ignores
+
+Each look gets one of five classes, and each class has its own rule:
+
+- **Print:** loose strands, a part that came off or was knocked over, a plate out of place, a toolhead that hangs loose or hit the part. Two agreeing looks make a warning, three an error.
+- **Safety:** smoke or flame. Two agreeing looks within 30 seconds, with a new look every 10 seconds.
+- **Camera:** no picture or a black picture, a frozen picture, a blocked lens, a picture blurred all over, or steam or glare over the part. Three looks in a row make an amber Health row, **Can't see the part**. It never raises a print alert and it is never ignored.
+- **Light:** the picture is too dark to judge. Three looks in a row make an amber Health row, **Light looks off**.
+- **Unclear:** the part is in view but one picture cannot be judged, for example when the toolhead hides part of it. It raises nothing. Five in a row count as a camera problem.
+
+The toolhead, the gantry and the nozzle are normally blurred while they move. That is normal and never a finding, and Paddy checks sharpness only on the lower two thirds of the picture, where the plate and the part are. A picture that is dark or smeared all over is taken again up to three times, a few seconds apart, before it counts. If the AI says "warning" while its own words say the part looks fine ("mostly intact", "no sign of"), Paddy ignores that look.
+
 ## What it does
 
 - While a print runs, Paddy takes one camera picture every few minutes (3 by default; you can pick 1 to 15) and asks the model whether the print looks right. It also looks once more when the print ends.

@@ -85,10 +85,14 @@ func (c Config) Clean() (Config, error) {
 
 // Verdict is one answer about the print.
 type Verdict struct {
-	At         int64   `json:"at"` // unix seconds
-	Job        string  `json:"job"`
-	Status     string  `json:"status"`  // ok, warning, failing
-	Problem    string  `json:"problem"` // spaghetti, detached, blob, layer-shift, no-extrusion, other, none
+	At      int64  `json:"at"` // unix seconds
+	Job     string `json:"job"`
+	Status  string `json:"status"`  // ok, warning, failing
+	Problem string `json:"problem"` // spaghetti, detached, blob, layer-shift, no-extrusion, other, none
+	// Class says what kind of finding this is: print (the part, the plate or the printer going wrong), safety (smoke or flame), camera (no picture, a frozen
+	// or blocked camera, the whole picture blurred, steam or glare over the part), light (too dark to judge) or unclear (the part is in view but one picture
+	// cannot be judged). It decides which rule counts the verdict (see Tracker).
+	Class      string  `json:"class,omitempty"`
 	Confidence float64 `json:"confidence"`
 	Reason     string  `json:"reason"`
 	Source     string  `json:"source"`          // model, or agent for one an outside program posted
@@ -104,7 +108,53 @@ type Verdict struct {
 	Frames    int  `json:"frames,omitempty"`
 }
 
-var problems = map[string]bool{"spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "toolhead-off": true, "plate-off": true, "knocked-loose": true, "toolhead-hit": true, "first-layer": true, "plate-not-clear": true, "plate-type": true, "other": true, "none": true}
+var problems = map[string]bool{"no-image": true, "frozen": true, "lens-blocked": true, "blur": true, "glare": true, "dark": true, "spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "toolhead-off": true, "plate-off": true, "knocked-loose": true, "toolhead-hit": true, "first-layer": true, "plate-not-clear": true, "plate-type": true, "other": true, "none": true}
+
+// The classes of a verdict.
+const (
+	ClassPrint   = "print"
+	ClassSafety  = "safety"
+	ClassCamera  = "camera"
+	ClassLight   = "light"
+	ClassUnclear = "unclear"
+)
+
+// ClassOf is the class a verdict belongs to: the problem decides (smoke and flame are safety, a camera problem is camera, too dark is light); a
+// problem of the print itself is print; the model's own class settles the rest.
+func ClassOf(v Verdict) string {
+	switch v.Problem {
+	case "smoke", "flame":
+		return ClassSafety
+	case "no-image", "frozen", "lens-blocked", "blur", "glare":
+		return ClassCamera
+	case "dark":
+		return ClassLight
+	case "spaghetti", "detached", "blob", "layer-shift", "no-extrusion", "toolhead-off", "plate-off", "knocked-loose", "toolhead-hit", "first-layer", "plate-not-clear", "plate-type":
+		return ClassPrint
+	}
+	switch v.Class {
+	case ClassCamera, ClassLight, ClassUnclear, ClassSafety, ClassPrint:
+		return v.Class
+	}
+	return ClassPrint
+}
+
+// inconsistent says a verdict calls something wrong while its own reason says the print looks fine ("mostly intact", "no sign of ..."): such an answer is not
+// a finding. The words are what a model says when it is unsure and picked warning to be safe.
+var fineWords = []string{"mostly intact", "appears fine", "looks fine", "appears normal", "looks normal", "no sign of", "no signs of", "not detached", "hard to confirm", "hard to tell", "cannot confirm", "can't confirm"}
+
+func inconsistent(v Verdict) bool {
+	if v.Status == "ok" || Emergency(v.Problem) || ClassOf(v) != ClassPrint {
+		return false
+	}
+	r := strings.ToLower(v.Reason)
+	for _, w := range fineWords {
+		if strings.Contains(r, w) {
+			return true
+		}
+	}
+	return false
+}
 
 // Emergency says whether a problem is smoke or flame. Such a verdict is failing, whatever the model called it, and raises an alert at once.
 func Emergency(problem string) bool { return problem == "smoke" || problem == "flame" }
@@ -118,6 +168,10 @@ const (
 // Normalize makes a verdict safe to store and show: known words only, a plain short reason.
 func (v *Verdict) Normalize() error {
 	v.Status = strings.ToLower(strings.TrimSpace(v.Status))
+	v.Class = strings.ToLower(strings.TrimSpace(v.Class))
+	if v.Status == "unclear" { // an old habit of some models: not a status, a class
+		v.Status, v.Class = "ok", ClassUnclear
+	}
 	if v.Status != "ok" && v.Status != "warning" && v.Status != "failing" {
 		return errors.New("status must be ok, warning or failing")
 	}
@@ -140,6 +194,17 @@ func (v *Verdict) Normalize() error {
 	if Emergency(v.Problem) && v.Status != "ok" {
 		v.Status = "failing" // smoke or flame is never "only a warning"
 	}
+	if v.Class == ClassUnclear && v.Status != "ok" { // unclear never raises anything
+		v.Status, v.Problem = "ok", "none"
+	}
+	v.Class = ClassOf(*v)
+	if v.Status == "ok" && v.Class != ClassUnclear && v.Class != ClassCamera && v.Class != ClassLight {
+		v.Class = ClassPrint
+	}
+	if inconsistent(*v) {
+		v.Reason += " (Paddy ignored this look: the AI's own words say the print looks fine.)"
+		v.Status, v.Problem, v.Class, v.Confidence = "ok", "none", ClassUnclear, 0
+	}
 	if v.Confidence < 0 || v.Confidence != v.Confidence {
 		v.Confidence = 0
 	}
@@ -160,10 +225,12 @@ const Prompt = `You watch a 3D print on a Bambu Lab printer through its camera, 
 A good print is a solid part standing on the plate: smooth walls, layers lined up, the nozzle above it. A failed print looks like loose, tangled strands of filament piled on the plate (spaghetti), a part lying on its side or off the plate (detached), a lump of filament stuck to the nozzle (blob), layers that slid sideways (layer-shift), or a nozzle laying down nothing over a part that stops growing (no-extrusion). A picture that is mostly strands or a heap of thin lines instead of a solid part is spaghetti, even when it is blurry.
 Also look for the printer itself going wrong: the nozzle or toolhead hanging loose, dangling or tilted away from where it should be (toolhead-off); the build plate fallen, tilted or out of place (plate-off); a print that was knocked loose and now sits off its spot or on its side while still printing (knocked-loose); or the toolhead pushing into or having struck the print, with the part knocked or torn (toolhead-hit).
 Smoke or flame is an emergency: wisps or a haze of smoke rising from the printer, the nozzle or the part, or any flame or glowing fire, is problem smoke or flame with status failing. Steam, dust and a bright light are not smoke.
+The toolhead, the gantry and the nozzle are normally blurred while they move: that is normal and never a problem. Judge only the printed part, the build plate and the filament.
+Pick one class for what you see and say why in one sentence: print (the part, the plate or the printer going wrong, as above), safety (smoke or flame), camera (no picture or a black picture, a frozen picture, the lens blocked, the whole picture blurred, steam or glare covering the part), light (too dark to judge the part) or unclear (the part is in view but this one picture cannot be judged, for example it is partly hidden by the moving toolhead). Use unclear, with status ok, instead of warning when you cannot tell: never answer warning just because the picture is imperfect.
 Reply with one JSON object and nothing else, in this form:
-{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|first-layer|plate-not-clear|plate-type|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
+{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","class":"print|safety|camera|light|unclear","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|first-layer|plate-not-clear|plate-type|no-image|frozen|lens-blocked|blur|glare|dark|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
 status ok: the part looks like it is printing normally. warning: something looks off and a person should look soon. failing: the print has clearly gone wrong. problem none goes with status ok. confidence is how sure you are, from 0 to 1.
-If the picture is dark or blocked so you cannot see the plate at all, say warning with problem other and say why. Do not call a print failing only because the picture is dark or the nozzle is moving.`
+If the picture is dark, say class light with problem dark; if it is blocked, black, frozen or blurred over the whole picture, say class camera with the matching problem, and say why. Do not call a print failing only because the picture is dark or the nozzle is moving.`
 
 // Input is what is sent with the question.
 type Input struct {
@@ -479,6 +546,24 @@ type Tracker struct {
 	run   []Verdict // the suspicious verdicts in a row about one kind of problem, newest last
 	level int       // the highest level alerted since the last ok
 	shown int       // the level the latest verdicts confirm right now
+	// camera and light findings are never print alerts: CameraLooks and LightLooks count the looks in a row of that class (an unclear look counts toward the
+	// camera only after UnclearToCamera in a row), and the matching Finding is set once the count is high enough, until a look of the print itself says otherwise.
+	cam, lite, unclear  int
+	camFound, liteFound bool
+}
+
+// How many looks in a row make a camera or light finding.
+const (
+	CameraLooks     = 3
+	LightLooks      = 3
+	UnclearToCamera = 5
+)
+
+// Findings says whether Print watch currently cannot see the part (camera) or the picture is too dark (light), confirmed by several looks in a row.
+func (t *Tracker) Findings() (camera, light bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.camFound, t.liteFound
 }
 
 // The numbers behind the rules, in one place.
@@ -511,7 +596,28 @@ func (t *Tracker) Observe(v Verdict, threshold string) Decision {
 	defer t.mu.Unlock()
 	if v.Job != t.job {
 		t.job, t.run, t.level, t.shown = v.Job, nil, 0, 0
+		t.cam, t.lite, t.unclear, t.camFound, t.liteFound = 0, 0, 0, false, false
 	}
+	switch ClassOf(v) {
+	case ClassCamera: // the part cannot be seen: three looks in a row make a finding, never a print alert
+		t.lite, t.unclear = 0, 0
+		if t.cam++; t.cam >= CameraLooks {
+			t.camFound = true
+		}
+		return Decision{Level: t.shown, Votes: t.cam, Need: CameraLooks}
+	case ClassLight:
+		t.cam, t.unclear = 0, 0
+		if t.lite++; t.lite >= LightLooks {
+			t.liteFound = true
+		}
+		return Decision{Level: t.shown, Votes: t.lite, Need: LightLooks}
+	case ClassUnclear: // ignored for alerts; five in a row count as a camera problem
+		if t.unclear++; t.unclear >= UnclearToCamera {
+			t.camFound = true
+		}
+		return Decision{Level: t.shown}
+	}
+	t.cam, t.lite, t.unclear, t.camFound, t.liteFound = 0, 0, 0, false, false // a real look at the print: the camera and the light are fine
 	if rank(v.Status) == 0 {
 		t.run, t.level, t.shown = nil, 0, 0
 		return Decision{}

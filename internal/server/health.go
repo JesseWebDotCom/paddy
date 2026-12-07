@@ -248,6 +248,7 @@ func (s *Server) healthRows(now time.Time) []health.Row {
 		s.pw.mu.Lock()
 		h.AIDown = s.pw.down
 		s.pw.mu.Unlock()
+		h.AICamera, h.AILight = s.pw.tr.Findings()
 	}
 	return append(rows, health.Housekeeping(cfg, h)...)
 }

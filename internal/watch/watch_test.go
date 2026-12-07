@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -412,5 +415,123 @@ func TestAReCheckSendsBothPictures(t *testing.T) {
 	}
 	if one, _ := Ask(context.Background(), nil, cfg(s.URL), "", in()); one.Frames != 1 {
 		t.Fatal("a regular look compares one picture")
+	}
+}
+
+func jpegOf(t *testing.T, f func(x, y int) uint8) []byte {
+	t.Helper()
+	img := image.NewGray(image.Rect(0, 0, 160, 90))
+	for y := 0; y < 90; y++ {
+		for x := 0; x < 160; x++ {
+			img.SetGray(x, y, color.Gray{Y: f(x, y)})
+		}
+	}
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, img, &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestFrameQualityIgnoresTheToolheadAndJudgesThePart(t *testing.T) {
+	sharp := jpegOf(t, func(x, y int) uint8 { // a sharp part area: fine detail
+		if (x/2+y/2)%2 == 0 {
+			return 200
+		}
+		return 60
+	})
+	if s, m, err := Quality(sharp); err != nil || s < SharpMin*10 || m < DarkMean {
+		t.Fatalf("a sharp picture: sharp %.1f mean %.1f %v", s, m, err)
+	}
+	flat := jpegOf(t, func(x, y int) uint8 { return 128 })
+	if s, _, _ := Quality(flat); s >= SharpMin {
+		t.Fatalf("a smeared picture must score low: %.1f", s)
+	}
+	dark := jpegOf(t, func(x, y int) uint8 { return 4 })
+	if _, m, _ := Quality(dark); m >= DarkMean {
+		t.Fatalf("a dark picture must be dark: %.1f", m)
+	}
+	// a blurred toolhead (the top third smeared) over a sharp part is fine: only the lower two thirds count
+	headBlur := jpegOf(t, func(x, y int) uint8 {
+		if y < 30 {
+			return 128
+		}
+		if (x/2+y/2)%2 == 0 {
+			return 200
+		}
+		return 60
+	})
+	if s, _, _ := Quality(headBlur); s < SharpMin*10 {
+		t.Fatalf("a blurred toolhead must not count against the part: %.1f", s)
+	}
+}
+
+func TestClassesAndTheConsistencyCheck(t *testing.T) {
+	cases := []struct{ json, class, status string }{
+		{`{"status":"warning","class":"print","problem":"spaghetti","confidence":0.8,"reason":"Loose strands on the plate."}`, ClassPrint, "warning"},
+		{`{"status":"warning","class":"safety","problem":"smoke","confidence":0.7,"reason":"Smoke rises."}`, ClassSafety, "failing"},
+		{`{"status":"warning","class":"camera","problem":"lens-blocked","confidence":0.6,"reason":"Something covers the lens."}`, ClassCamera, "warning"},
+		{`{"status":"warning","class":"light","problem":"dark","confidence":0.6,"reason":"Too dark to judge."}`, ClassLight, "warning"},
+		{`{"status":"unclear","reason":"One picture cannot be judged."}`, ClassUnclear, "ok"},
+		{`{"status":"warning","class":"unclear","problem":"other","reason":"The toolhead hides part of it."}`, ClassUnclear, "ok"},
+		// the live false positive: warning, while its own reason says the part is fine, and a blurred toolhead
+		{`{"status":"warning","class":"print","problem":"other","confidence":0.7,"reason":"Motion blur and some distortion, hard to confirm; the object appears mostly intact and not detached."}`, ClassUnclear, "ok"},
+	}
+	for _, c := range cases {
+		v, err := ParseVerdict(c.json)
+		if err != nil || v.Class != c.class || v.Status != c.status {
+			t.Errorf("%s: got class %q status %q (%v)", c.json, v.Class, v.Status, err)
+		}
+	}
+}
+
+func TestCameraLightAndUnclearLooksNeverAlert(t *testing.T) {
+	look := func(class, problem string, at int64) Verdict {
+		return Verdict{Job: "J", Status: "warning", Problem: problem, Class: class, At: at}
+	}
+	var tr Tracker
+	for i := 0; i < 2; i++ {
+		if d := tr.Observe(look(ClassCamera, "blur", int64(1000+i)), "warning"); d.Alert || d.Level != 0 {
+			t.Fatalf("a camera look must never be a print alert: %+v", d)
+		}
+	}
+	if c, _ := tr.Findings(); c {
+		t.Fatal("two camera looks are not a finding")
+	}
+	tr.Observe(look(ClassCamera, "blur", 1010), "warning")
+	if c, _ := tr.Findings(); !c {
+		t.Fatal("three camera looks in a row are a finding")
+	}
+	if _, l := tr.Findings(); l {
+		t.Fatal("no light finding yet")
+	}
+	tr.Observe(Verdict{Job: "J", Status: "ok", Class: ClassPrint, At: 1100}, "warning")
+	if c, _ := tr.Findings(); c {
+		t.Fatal("a real look at the print clears the camera finding")
+	}
+	var t2 Tracker
+	for i := 0; i < 3; i++ {
+		t2.Observe(look(ClassLight, "dark", int64(2000+i)), "warning")
+	}
+	if _, l := t2.Findings(); !l {
+		t.Fatal("three dark looks in a row are a light finding")
+	}
+	var t3 Tracker
+	for i := 0; i < 4; i++ {
+		t3.Observe(Verdict{Job: "J", Status: "ok", Class: ClassUnclear, At: int64(3000 + i)}, "warning")
+	}
+	if c, _ := t3.Findings(); c {
+		t.Fatal("four unclear looks are not enough")
+	}
+	t3.Observe(Verdict{Job: "J", Status: "ok", Class: ClassUnclear, At: 3100}, "warning")
+	if c, _ := t3.Findings(); !c {
+		t.Fatal("five unclear looks in a row count as a camera problem")
+	}
+	// unclear and camera looks do not break a pending doubt about the print
+	var t4 Tracker
+	t4.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", Class: ClassPrint, At: 4000}, "warning")
+	t4.Observe(Verdict{Job: "J", Status: "ok", Class: ClassUnclear, At: 4012}, "warning")
+	if d := t4.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", Class: ClassPrint, At: 4024}, "warning"); !d.Alert {
+		t.Fatalf("an unclear look in between must not reset the count: %+v", d)
 	}
 }

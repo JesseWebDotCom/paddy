@@ -47,6 +47,7 @@ type printWatch struct {
 	prevFrame []byte
 	prevAt    time.Time
 	lastBad   watch.Verdict // the newest suspicious verdict (what a confirmed state reports)
+	lastClass string        // the class of the last look
 }
 
 // EnableWatch turns Print watch on for this server (it still does nothing until the owner switches it on) and starts its timer.
@@ -87,7 +88,7 @@ func (s *Server) watchInfo() *bambu.WatchInfo {
 		w.Status, w.Problem, w.Reason = "failing", s.pw.lastBad.Problem, s.pw.lastBad.Reason
 	}
 	w.Checking = s.pw.pending || s.pw.busy.Load()
-	w.Votes, w.Need = s.pw.votes, s.pw.need
+	w.Votes, w.Need, w.Class = s.pw.votes, s.pw.need, s.pw.lastClass
 	s.pw.mu.Unlock()
 	return w
 }
@@ -243,6 +244,40 @@ func (s *Server) watchOnceStage(ctx context.Context, final bool, stage string) (
 		s.watchDown(true)
 		return watch.Verdict{}, err
 	}
+	// A cheap check before the model sees the picture: judged on the lower two thirds only (a moving toolhead is normally blurred and never counts).
+	// A smeared or dark picture is taken again up to 3 times; if it stays that way the look is recorded as a camera or a light finding without asking the model.
+	var bad string
+	for try := 0; ; try++ {
+		sharp, mean, qerr := watch.Quality(frame)
+		switch {
+		case qerr != nil:
+			bad = ""
+		case mean < watch.DarkMean:
+			bad = "dark"
+		case sharp < watch.SharpMin:
+			bad = "blur"
+		default:
+			bad = ""
+		}
+		if bad == "" || try >= 2 {
+			break
+		}
+		time.Sleep(watchRetakeWait)
+		if f, err := s.grabFrame(); err == nil {
+			frame = f
+		}
+	}
+	if bad != "" {
+		s.watchDown(false)
+		v := watch.Verdict{At: time.Now().Unix(), Job: s.Store.Snapshot().Job, Status: "warning", Problem: bad, Source: "check", Stage: stage, Frames: 1, Confidence: 1}
+		v.Class = watch.ClassOf(v)
+		v.Reason = "The picture is too dark to judge the print."
+		if bad == "blur" {
+			v.Reason = "The picture is blurred all over, so the part cannot be judged."
+		}
+		s.watchRecord(v, frame)
+		return v, nil
+	}
 	st := s.Store.Snapshot()
 	pw.mu.Lock()
 	prev, prevAt := pw.prevFrame, pw.prevAt
@@ -271,6 +306,9 @@ func (s *Server) watchOnceStage(ctx context.Context, final bool, stage string) (
 	return v, nil
 }
 
+// watchRetakeWait is how long to wait before taking a smeared or dark picture again (a variable so tests need not wait).
+var watchRetakeWait = 4 * time.Second
+
 // watchDown notes whether the last look failed, so the screens can show "AI not answering" instead of a stale "Watching".
 func (s *Server) watchDown(down bool) {
 	s.pw.mu.Lock()
@@ -294,19 +332,24 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 	v.Alerted = alert
 	v.Votes, v.Need, v.Confirmed = d.Votes, d.Need, d.Level > 0
 	pw.mu.Lock()
-	pw.pending, pw.votes, pw.need = d.Pending, d.Votes, d.Need
-	if v.Status == "ok" {
-		pw.votes, pw.need = 0, 0
-		pw.recheckAt, pw.prevFrame = time.Time{}, nil
-	} else {
-		pw.lastBad = v
-		if d.Recheck > 0 {
-			pw.recheckAt = time.Now().Add(d.Recheck)
-			if len(frame) > 0 {
-				pw.prevFrame, pw.prevAt = frame, time.Now()
-			}
-		} else {
+	cls := watch.ClassOf(v)
+	pw.lastClass = cls
+	if cls == watch.ClassPrint || cls == watch.ClassSafety { // camera, light and unclear looks leave the doubt about the print alone
+		pw.pending, pw.votes, pw.need = d.Pending, d.Votes, d.Need
+		switch {
+		case v.Status == "ok":
+			pw.votes, pw.need = 0, 0
 			pw.recheckAt, pw.prevFrame = time.Time{}, nil
+		default:
+			pw.lastBad = v
+			if d.Recheck > 0 {
+				pw.recheckAt = time.Now().Add(d.Recheck)
+				if len(frame) > 0 {
+					pw.prevFrame, pw.prevAt = frame, time.Now()
+				}
+			} else {
+				pw.recheckAt, pw.prevFrame = time.Time{}, nil
+			}
 		}
 	}
 	if watch.Emergency(v.Problem) && v.Status == "failing" && d.Level == 2 {

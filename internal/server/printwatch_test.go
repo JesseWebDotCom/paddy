@@ -1,8 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -371,5 +375,111 @@ func TestOneSuspiciousPictureIsNeverAnAlert(t *testing.T) {
 	}
 	if w = e.s.watchInfo(); w.Status != "ok" || w.Checking {
 		t.Fatalf("an ok clears the pending state: %+v", w)
+	}
+}
+
+func testJPEG(t *testing.T, f func(x, y int) uint8) []byte {
+	t.Helper()
+	img := image.NewGray(image.Rect(0, 0, 160, 90))
+	for y := 0; y < 90; y++ {
+		for x := 0; x < 160; x++ {
+			img.SetGray(x, y, color.Gray{Y: f(x, y)})
+		}
+	}
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, img, &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func detail(x, y int) uint8 {
+	if (x/2+y/2)%2 == 0 {
+		return 200
+	}
+	return 60
+}
+
+func TestSmearedAndDarkPicturesAreCameraAndLightFindingsNotPrintAlerts(t *testing.T) {
+	watchRetakeWait = time.Millisecond
+	e, vs, heard := watchEnv(t)
+	frame := testJPEG(t, func(x, y int) uint8 { return 128 }) // smeared all over
+	e.s.Camera = func(stop <-chan struct{}, on func([]byte)) error { on(frame); <-stop; return nil }
+	calls := vs.calls.Load()
+	for i := 0; i < 3; i++ {
+		v, err := e.s.watchOnce(context.Background(), false)
+		if err != nil || v.Class != watch.ClassCamera || v.Problem != "blur" || v.Source != "check" {
+			t.Fatalf("a smeared picture is a camera look: %+v %v", v, err)
+		}
+	}
+	if vs.calls.Load() != calls {
+		t.Fatal("a picture that cannot be judged must not be sent to the model")
+	}
+	time.Sleep(150 * time.Millisecond)
+	if len(heard.all()) != 0 {
+		t.Fatalf("a camera problem is never a print alert: %v", heard.all())
+	}
+	if cam, _ := e.s.pw.tr.Findings(); !cam {
+		t.Fatal("three smeared looks in a row make a camera finding")
+	}
+	rows := e.s.healthRows(time.Now())
+	found := false
+	for _, r := range rows {
+		if r.ID == "ai" && r.Title == "Can't see the part" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the Health page needs its amber row: %+v", rows)
+	}
+	dark := testJPEG(t, func(x, y int) uint8 { return 3 })
+	e.s.Camera = func(stop <-chan struct{}, on func([]byte)) error { on(dark); <-stop; return nil }
+	e.s.mu.Lock()
+	e.s.frame = dark
+	e.s.mu.Unlock()
+	e.s.pw.tr = watch.Tracker{}
+	for i := 0; i < 3; i++ {
+		if v, _ := e.s.watchOnce(context.Background(), false); v.Class != watch.ClassLight {
+			t.Fatalf("a dark picture is a light look: %+v", v)
+		}
+	}
+	if _, light := e.s.pw.tr.Findings(); !light {
+		t.Fatal("three dark looks in a row make a light finding")
+	}
+}
+
+func TestABlurredToolheadOverASharpPartIsJudgedNormally(t *testing.T) {
+	watchRetakeWait = time.Millisecond
+	e, vs, heard := watchEnv(t)
+	head := testJPEG(t, func(x, y int) uint8 { // the top third (the moving toolhead) smeared, the part sharp
+		if y < 30 {
+			return 128
+		}
+		return detail(x, y)
+	})
+	e.s.Camera = func(stop <-chan struct{}, on func([]byte)) error { on(head); <-stop; return nil }
+	e.s.mu.Lock()
+	e.s.frame = head
+	e.s.mu.Unlock()
+	vs.reply.Store(`{"status":"ok","class":"print","problem":"none","confidence":0.9,"reason":"The part is intact."}`)
+	calls := vs.calls.Load()
+	v, err := e.s.watchOnce(context.Background(), false)
+	if err != nil || v.Status != "ok" || vs.calls.Load() != calls+1 {
+		t.Fatalf("a blurred toolhead must not cause a retake or an unclear look: %+v %v", v, err)
+	}
+	// the live false positive: the model says warning while its own words say the part is fine
+	vs.reply.Store(`{"status":"warning","class":"print","problem":"other","confidence":0.7,"reason":"Motion blur makes it hard to confirm, but the object appears mostly intact and not detached."}`)
+	for i := 0; i < 3; i++ {
+		v, _ = e.s.watchOnce(context.Background(), false)
+		if v.Status != "ok" || v.Class != watch.ClassUnclear {
+			t.Fatalf("a warning that contradicts itself is downgraded to unclear: %+v", v)
+		}
+	}
+	time.Sleep(150 * time.Millisecond)
+	if len(heard.all()) != 0 {
+		t.Fatalf("nothing may be raised: %v", heard.all())
+	}
+	if w := e.s.watchInfo(); w.Status != "ok" {
+		t.Fatalf("the icon stays on the last real state: %+v", w)
 	}
 }

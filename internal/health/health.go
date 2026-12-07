@@ -348,6 +348,8 @@ type House struct {
 	FirmwareNew string
 	AIOn        bool
 	AIDown      bool
+	AICamera    bool    // AI Watch cannot see the part (a blocked, frozen or blurred camera, or unclear looks, confirmed by several looks)
+	AILight     bool    // the picture is too dark for AI Watch to judge
 	DiskPercent float64 // free space on the data folder, percent; negative when unknown
 }
 
@@ -385,6 +387,10 @@ func Housekeeping(cfg Config, h House) []Row {
 		rows = append(rows, row("ai", "house", "AI provider", Gray, "Print watch is off", "Turn it on in Print watch to use the AI"))
 	case h.AIDown:
 		rows = append(rows, row("ai", "house", "AI provider", Warn, "Can't reach the AI", "Check that MaiPai Home is running"))
+	case h.AICamera:
+		rows = append(rows, row("ai", "house", "AI provider", Warn, "Can't see the part", "Check the camera and its view"))
+	case h.AILight:
+		rows = append(rows, row("ai", "house", "AI provider", Warn, "Light looks off", "Turn the light on to let it see"))
 	default:
 		rows = append(rows, row("ai", "house", "AI provider", OK, "AI answers", "The last look worked"))
 	}
