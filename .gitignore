@@ -13,3 +13,15 @@
 /tools/preview/.url
 /tools/preview/.port
 /tools/preview/preview-bin
+
+# Host test binaries built by tab5/tests/Makefile
+/tab5/tests/test_core
+/tab5/tests/test_motion
+/tab5/tests/test_gesture
+/tab5/tests/test_ambient
+/tab5/tests/guide_check
+/tab5/tests/qr_check
+/tab5/tests/qr_stack
+/tab5/tests/tips_check
+/tab5/tests/live_check
+/tab5/tests/*.dSYM/
