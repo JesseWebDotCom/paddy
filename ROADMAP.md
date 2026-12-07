@@ -125,3 +125,11 @@ Left out, with the reason:
 - **Power-loss and recovery information.** The printer reports it in fields that were not captured.
 - **Remote start from outside the home.** Possible through Tailscale (see Away from home); building anything more would put a print job on the open internet.
 - **Failure detection from the camera, 3D progress view, server-side slicing.** Heavy, and not testable without a real printer and files.
+
+## Design backlog (2026-12-07), in order
+
+1. **A friendly line on the idle page.** The mascot says one short line under READY, such as the printer's hours or a small milestone ("100 hours together"). Never longer than one line, never in the way of a warning.
+2. **A printer picture with the temperatures on it.** Page 2 shows the printer drawn large, with nozzle, bed and light chips beside it and the filament colors in use.
+3. **Print history and statistics on the Tab5.** The server already keeps history, totals and success rate (batch 1). The Tab5 gets a page with prints, success rate and print time for the last 7 and 30 days and for all time.
+4. **Install from the browser.** A page on the project site that flashes the Tab5 from Chrome or Edge, using the same installer image as the release.
+5. **A mount for the Tab5, last.** Paddy is tested with the community Tab5 wall mount on MakerWorld (<https://makerworld.com/en/models/2401222-m5stack-tab5-wall-mount>). The docs link to it with credit. A Paddy-specific printable mount comes after everything above.
