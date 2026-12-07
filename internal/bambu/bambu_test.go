@@ -370,3 +370,34 @@ func TestStagesAndLights(t *testing.T) {
 		t.Fatal("a push without stg_cur keeps the stage")
 	}
 }
+
+func TestEchoAndPrinterAI(t *testing.T) {
+	st := NewStore("P1S")
+	t0 := time.Now().Add(-time.Second)
+	if st.SawEcho() || st.Echo("M140 S60", t0) != "" {
+		t.Fatal("no echo yet")
+	}
+	st.Apply([]byte(`{"print":{"mc_print":{"push_info":"[LINK] GcodeLine x ok: M140 S60"}}}`))
+	if !st.SawEcho() || st.Echo("M140 S60", t0) != "ok" {
+		t.Fatal("ok echo")
+	}
+	st.Apply([]byte(`{"print":{"push_info":"[LINK] GcodeLine y failed M104 S300"}}`))
+	if st.Echo("M104 S300", t0) != "failed" {
+		t.Fatal("failed echo")
+	}
+	for i := 0; i < 30; i++ {
+		st.Apply([]byte(`{"print":{"push_info":"[LINK] GcodeLine z ok: G28"}}`))
+	}
+	if len(st.echo) != 20 {
+		t.Fatalf("keeps 20, has %d", len(st.echo))
+	}
+	if st.Snapshot().PrinterAI != nil {
+		t.Fatal("absent until reported")
+	}
+	st.Apply([]byte(`{"print":{"xcam":{"spaghetti_detector":true,"halt_print_sensitivity":"medium","first_layer_inspector":false}}}`))
+	st.Apply([]byte(`{"print":{"xcam":{"printing_monitor":true},"print_option":{"auto_recovery":1}}}`))
+	a := st.Snapshot().PrinterAI
+	if a == nil || !a.Flags["spaghetti_detector"] || a.Flags["first_layer_inspector"] || !a.Flags["printing_monitor"] || !a.Flags["auto_recovery"] || a.Sensitivity != "medium" {
+		t.Fatalf("%+v", a)
+	}
+}

@@ -284,6 +284,9 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 		// Ask for a full report right away: a light or fan change is not always sent back on its own, and the screens wait for it.
 		go s.Printer.Send(bambu.PushAll())
 	}
+	if q.Action == "heat" {
+		go s.confirmGcode(b, t0)
+	}
 	if s.Audit != nil {
 		who := ""
 		if s.Auth != nil {
@@ -594,4 +597,32 @@ func (s *Server) location() *time.Location {
 // EnablePrintJobs turns on the library, queue, settings and timelapse.
 func (s *Server) EnablePrintJobs(lib *library.Store, q *queue.Store, st *settings.Store, tl *timelapse.Store, open func() (PrinterFiles, error)) {
 	s.jobs.Library, s.jobs.Queue, s.jobs.Settings, s.jobs.Timelapse, s.jobs.OpenFiles = lib, q, st, tl, open
+}
+
+// confirmGcode waits up to 10 seconds for the printer's own log to say it ran the gcode line ("ok: M140 S60"). If the log names the line without
+// ok, or says nothing, the state carries a plain sentence for the screens; a later confirmed command clears it. The log lines stay in memory.
+func (s *Server) confirmGcode(sent []byte, t0 time.Time) {
+	var m struct {
+		Print struct {
+			Param string `json:"param"`
+		} `json:"print"`
+	}
+	if json.Unmarshal(sent, &m) != nil || strings.TrimSpace(m.Print.Param) == "" {
+		return
+	}
+	line := strings.TrimSpace(m.Print.Param)
+	for i := 0; i < 20; i++ {
+		switch s.Store.Echo(line, t0) {
+		case "ok":
+			s.Store.SetCmdEcho("")
+			return
+		case "failed":
+			s.Store.SetCmdEcho("The printer did not accept the temperature change. Try again.")
+			return
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	if s.Store.SawEcho() { // a printer that never sends its log cannot confirm anything: say nothing rather than guess
+		s.Store.SetCmdEcho("The printer did not confirm the temperature change. Check that it is on and try again.")
+	}
 }

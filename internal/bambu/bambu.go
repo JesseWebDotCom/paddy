@@ -219,6 +219,10 @@ type State struct {
 	Stage     int    `json:"stage"`
 	StageWord string `json:"stageWord,omitempty"`
 	Prepare   int    `json:"prepare,omitempty"`
+	// PrinterAI is what the printer itself says about its own detectors (xcam and print_option); nil when it reports none. Read only.
+	PrinterAI *PrinterAI `json:"printerAI,omitempty"`
+	// CmdEcho is the plain failure when the printer did not confirm the last temperature command; empty when it did or nothing was sent.
+	CmdEcho string `json:"cmdEcho,omitempty"`
 	// LightMode is the chamber light's own word (on, off or flashing); WorkLight is the work light's, only when the printer has one.
 	LightMode string  `json:"lightMode,omitempty"`
 	WorkLight string  `json:"workLight,omitempty"`
@@ -239,15 +243,17 @@ type State struct {
 
 // Store holds the latest State and merges reports into it.
 type Store struct {
-	mu      sync.Mutex
-	s       State
-	trays   map[int]Tray
-	trayNow int             // the last tray_now the printer said (see applyAMS)
-	trayTar int             // the last tray_tar: the tray a filament change is heading for, -1 none
-	rawAMS  json.RawMessage // the last ams and vt_tray objects as the printer sent them, for /api/debug/ams (see RawAMS)
-	rawExt  json.RawMessage
-	state   string
-	errCode int
+	mu       sync.Mutex
+	s        State
+	trays    map[int]Tray
+	trayNow  int // the last tray_now the printer said (see applyAMS)
+	trayTar  int // the last tray_tar: the tray a filament change is heading for, -1 none
+	echoSeen bool
+	echo     []echoLine      // the last 20 printer log lines about gcode it ran; memory only, never written to disk or logged
+	rawAMS   json.RawMessage // the last ams and vt_tray objects as the printer sent them, for /api/debug/ams (see RawAMS)
+	rawExt   json.RawMessage
+	state    string
+	errCode  int
 	// prepUntil: a print is being sent and sliced (the printer answers project_file and project_slicing) before its state says so;
 	// until then a finished print's phase would read done and the screens would offer to move or heat it.
 	prepUntil time.Time
@@ -554,6 +560,8 @@ func (st *Store) Apply(raw []byte) bool {
 			}
 		}
 	}
+	st.readEcho(p)
+	st.readPrinterAI(p)
 	if v, ok := num("stg_cur"); ok {
 		s.Stage = int(v)
 		s.StageWord = StageWord(s.Stage)
@@ -921,4 +929,139 @@ func Extrude(mm int) ([]byte, error) {
 		return nil, fmt.Errorf("extrude 1 to 100 mm")
 	}
 	return GCode(fmt.Sprintf("M83\nG1 E%d F300", mm)), nil
+}
+
+// PrinterAI is the printer's own detection settings. Flags keeps each on/off switch it reports (spaghetti_detector, first_layer_inspector,
+// buildplate_marker_detector, printing_monitor, pileup, clump and airprint detectors, allow_skip_parts, auto_recovery, filament_tangle_detect,
+// nozzle_blob_detect); Sensitivity is halt_print_sensitivity. Partial pushes keep what an earlier one said.
+type PrinterAI struct {
+	Flags       map[string]bool `json:"flags"`
+	Sensitivity string          `json:"sensitivity,omitempty"`
+}
+
+var aiFlagNames = map[string]bool{
+	"spaghetti_detector": true, "first_layer_inspector": true, "buildplate_marker_detector": true, "printing_monitor": true,
+	"pileup_detector": true, "clump_detector": true, "airprint_detector": true, "allow_skip_parts": true,
+	"auto_recovery": true, "filament_tangle_detect": true, "nozzle_blob_detect": true,
+}
+
+func (st *Store) readPrinterAI(p map[string]json.RawMessage) {
+	for _, key := range []string{"xcam", "print_option"} {
+		b, ok := p[key]
+		if !ok {
+			continue
+		}
+		var m map[string]json.RawMessage
+		if json.Unmarshal(b, &m) != nil {
+			continue
+		}
+		for k, v := range m {
+			var on bool
+			switch {
+			case aiFlagNames[k] && json.Unmarshal(v, &on) == nil:
+				st.aiFlag(k, on)
+			case aiFlagNames[k]: // some firmware sends 0/1 or "true"
+				var n int
+				var t string
+				if json.Unmarshal(v, &n) == nil {
+					st.aiFlag(k, n != 0)
+				} else if json.Unmarshal(v, &t) == nil {
+					st.aiFlag(k, t == "true" || t == "1")
+				}
+			case k == "halt_print_sensitivity":
+				var t string
+				if json.Unmarshal(v, &t) == nil && len(t) <= 16 {
+					st.s.PrinterAI = st.aiCopy()
+					st.s.PrinterAI.Sensitivity = t
+				}
+			}
+		}
+	}
+}
+
+func (st *Store) aiFlag(k string, on bool) {
+	st.s.PrinterAI = st.aiCopy()
+	st.s.PrinterAI.Flags[k] = on
+}
+
+// aiCopy returns a private copy of the detector settings (snapshots share the old one, so it is never changed in place).
+func (st *Store) aiCopy() *PrinterAI {
+	n := &PrinterAI{Flags: map[string]bool{}}
+	if o := st.s.PrinterAI; o != nil {
+		n.Sensitivity = o.Sensitivity
+		for k, v := range o.Flags {
+			n.Flags[k] = v
+		}
+	}
+	return n
+}
+
+type echoLine struct {
+	at   time.Time
+	text string
+}
+
+// readEcho keeps the printer's own log lines about gcode it ran ("[LINK] GcodeLine ... ok: M140 S60"), the last 20, in memory only.
+func (st *Store) readEcho(p map[string]json.RawMessage) {
+	var lines []string
+	for _, b := range []json.RawMessage{p["push_info"], p["mc_print"]} {
+		if len(b) == 0 {
+			continue
+		}
+		var t string
+		if json.Unmarshal(b, &t) == nil {
+			lines = append(lines, t)
+			continue
+		}
+		var o struct {
+			Push string `json:"push_info"`
+		}
+		if json.Unmarshal(b, &o) == nil && o.Push != "" {
+			lines = append(lines, o.Push)
+		}
+	}
+	for _, l := range lines {
+		for _, one := range strings.Split(l, "\n") {
+			if strings.Contains(one, "GcodeLine") {
+				st.echoSeen = true
+				st.echo = append(st.echo, echoLine{time.Now(), strings.TrimSpace(one)})
+				if len(st.echo) > 20 {
+					st.echo = st.echo[len(st.echo)-20:]
+				}
+			}
+		}
+	}
+}
+
+// Echo says whether the printer confirmed a gcode line since a time: "ok" when its log has "ok: <gcode>", "failed" when it names the line without
+// ok, "" when it said nothing.
+func (st *Store) Echo(gcode string, since time.Time) string {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	res := ""
+	for _, e := range st.echo {
+		if e.at.Before(since) || !strings.Contains(e.text, gcode) {
+			continue
+		}
+		if strings.Contains(e.text, "ok: "+gcode) || strings.Contains(e.text, "ok:"+gcode) {
+			return "ok"
+		}
+		res = "failed"
+	}
+	return res
+}
+
+// SetCmdEcho records or clears the plain failure shown when a command was not confirmed.
+func (st *Store) SetCmdEcho(msg string) {
+	st.mu.Lock()
+	st.s.CmdEcho = msg
+	st.mu.Unlock()
+}
+
+// SawEcho says whether the printer has ever sent a gcode log line since Paddy started. A printer that never does cannot confirm anything, so a
+// missing confirmation is only a problem when it does.
+func (st *Store) SawEcho() bool {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.echoSeen
 }

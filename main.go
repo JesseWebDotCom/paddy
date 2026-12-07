@@ -292,6 +292,11 @@ func main() {
 			c.Publish(req, bambu.PushAll())
 			c.Publish(req, bambu.GetVersion())
 		}
+		go func() { // a slow resync every 5 minutes (the P1 can lag behind its own state); a failed publish while offline is ignored
+			for range time.Tick(5 * time.Minute) {
+				c.Publish(req, bambu.PushAll())
+			}
+		}()
 		c.OnMessage = func(_ string, p []byte) {
 			if store.Apply(p) {
 				changed()
