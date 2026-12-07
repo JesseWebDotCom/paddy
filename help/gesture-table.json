@@ -1,0 +1,749 @@
+{
+ "note": "Shared by tab5/tests/test_gesture.c and web/gesture.js's test. Path rows are [ms, x, y, down 1|0]. width 1280. expect is the events after the press, in order: unpress tap page_left page_right snap_back scroll ignored. clicks: the answers of the 250 ms debounce for each tap. quiet: a wake at that ms. constants: the one place for the numbers (px at 1280 wide, ms); tools/gengesture.py writes them into web/gesture.js and checks tab5 paddy_gesture.h against them.",
+ "constants": {
+  "tapMove": 10,
+  "tapMs": 450,
+  "swipeStart": 12,
+  "pagePct": 25,
+  "flingX10": 8,
+  "flingMin": 40,
+  "fastX10": 15,
+  "ignoreMs": 150,
+  "debounceMs": 250,
+  "holdMs": 1200,
+  "holdMove": 8,
+  "minTargetH": 56,
+  "minGap": 12
+ },
+ "width": 1280,
+ "cases": [
+  {
+   "name": "clean tap",
+   "path": [
+    [
+     0,
+     100,
+     100,
+     1
+    ],
+    [
+     60,
+     100,
+     100,
+     1
+    ],
+    [
+     60,
+     100,
+     100,
+     0
+    ]
+   ],
+   "expect": "tap",
+   "clicks": [
+    true
+   ]
+  },
+  {
+   "name": "tap with 6 px jitter",
+   "path": [
+    [
+     0,
+     100,
+     100,
+     1
+    ],
+    [
+     30,
+     104,
+     102,
+     1
+    ],
+    [
+     60,
+     106,
+     101,
+     1
+    ],
+    [
+     90,
+     106,
+     101,
+     0
+    ]
+   ],
+   "expect": "tap",
+   "clicks": [
+    true
+   ]
+  },
+  {
+   "name": "tap held 600 ms: no click",
+   "path": [
+    [
+     0,
+     100,
+     100,
+     1
+    ],
+    [
+     300,
+     100,
+     100,
+     1
+    ],
+    [
+     600,
+     100,
+     100,
+     1
+    ],
+    [
+     600,
+     100,
+     100,
+     0
+    ]
+   ],
+   "expect": "unpress"
+  },
+  {
+   "name": "slow drag across a button: no click",
+   "path": [
+    [
+     0,
+     100,
+     100,
+     1
+    ],
+    [
+     500,
+     160,
+     100,
+     1
+    ],
+    [
+     1000,
+     220,
+     100,
+     1
+    ],
+    [
+     2000,
+     300,
+     100,
+     1
+    ],
+    [
+     2000,
+     300,
+     100,
+     0
+    ]
+   ],
+   "expect": "unpress snap_back"
+  },
+  {
+   "name": "swipe starting on a button: page turns, no click",
+   "path": [
+    [
+     0,
+     900,
+     300,
+     1
+    ],
+    [
+     60,
+     700,
+     300,
+     1
+    ],
+    [
+     120,
+     500,
+     300,
+     1
+    ],
+    [
+     200,
+     300,
+     300,
+     1
+    ],
+    [
+     200,
+     300,
+     300,
+     0
+    ]
+   ],
+   "expect": "unpress page_left"
+  },
+  {
+   "name": "swipe right pages back",
+   "path": [
+    [
+     0,
+     300,
+     300,
+     1
+    ],
+    [
+     80,
+     500,
+     300,
+     1
+    ],
+    [
+     160,
+     800,
+     300,
+     1
+    ],
+    [
+     160,
+     800,
+     300,
+     0
+    ]
+   ],
+   "expect": "unpress page_right"
+  },
+  {
+   "name": "short fling turns the page",
+   "path": [
+    [
+     0,
+     900,
+     300,
+     1
+    ],
+    [
+     50,
+     800,
+     300,
+     1
+    ],
+    [
+     100,
+     700,
+     300,
+     1
+    ],
+    [
+     100,
+     700,
+     300,
+     0
+    ]
+   ],
+   "expect": "unpress page_left"
+  },
+  {
+   "name": "short slow swipe snaps back",
+   "path": [
+    [
+     0,
+     900,
+     300,
+     1
+    ],
+    [
+     200,
+     850,
+     300,
+     1
+    ],
+    [
+     400,
+     800,
+     300,
+     1
+    ],
+    [
+     400,
+     800,
+     300,
+     0
+    ]
+   ],
+   "expect": "unpress snap_back"
+  },
+  {
+   "name": "diagonal swipe (more across than down)",
+   "path": [
+    [
+     0,
+     900,
+     300,
+     1
+    ],
+    [
+     100,
+     700,
+     330,
+     1
+    ],
+    [
+     200,
+     500,
+     360,
+     1
+    ],
+    [
+     200,
+     500,
+     360,
+     0
+    ]
+   ],
+   "expect": "unpress page_left"
+  },
+  {
+   "name": "vertical scroll starting on a button",
+   "path": [
+    [
+     0,
+     400,
+     500,
+     1
+    ],
+    [
+     60,
+     405,
+     440,
+     1
+    ],
+    [
+     120,
+     410,
+     300,
+     1
+    ],
+    [
+     120,
+     410,
+     300,
+     0
+    ]
+   ],
+   "expect": "unpress scroll"
+  },
+  {
+   "name": "vertical first, then sideways: still a scroll, never pages",
+   "path": [
+    [
+     0,
+     400,
+     500,
+     1
+    ],
+    [
+     60,
+     405,
+     430,
+     1
+    ],
+    [
+     120,
+     700,
+     420,
+     1
+    ],
+    [
+     180,
+     900,
+     420,
+     1
+    ],
+    [
+     180,
+     900,
+     420,
+     0
+    ]
+   ],
+   "expect": "unpress scroll"
+  },
+  {
+   "name": "long press then a move: nothing happens",
+   "path": [
+    [
+     0,
+     100,
+     100,
+     1
+    ],
+    [
+     500,
+     100,
+     100,
+     1
+    ],
+    [
+     560,
+     300,
+     100,
+     1
+    ],
+    [
+     600,
+     300,
+     100,
+     0
+    ]
+   ],
+   "expect": "unpress"
+  },
+  {
+   "name": "touch right after wake is ignored",
+   "quiet": 1000,
+   "path": [
+    [
+     1050,
+     100,
+     100,
+     1
+    ],
+    [
+     1110,
+     100,
+     100,
+     1
+    ],
+    [
+     1110,
+     100,
+     100,
+     0
+    ]
+   ],
+   "expect": "ignored"
+  },
+  {
+   "name": "touch after the quiet time works",
+   "quiet": 1000,
+   "path": [
+    [
+     1200,
+     100,
+     100,
+     1
+    ],
+    [
+     1260,
+     100,
+     100,
+     1
+    ],
+    [
+     1260,
+     100,
+     100,
+     0
+    ]
+   ],
+   "expect": "tap",
+   "clicks": [
+    true
+   ]
+  },
+  {
+   "name": "double tap: the second click is dropped",
+   "path": [
+    [
+     0,
+     100,
+     100,
+     1
+    ],
+    [
+     60,
+     100,
+     100,
+     1
+    ],
+    [
+     60,
+     100,
+     100,
+     0
+    ],
+    [
+     150,
+     100,
+     100,
+     1
+    ],
+    [
+     210,
+     100,
+     100,
+     1
+    ],
+    [
+     210,
+     100,
+     100,
+     0
+    ]
+   ],
+   "expect": "tap tap",
+   "clicks": [
+    true,
+    false
+   ]
+  },
+  {
+   "name": "two taps 300 ms apart both click",
+   "path": [
+    [
+     0,
+     100,
+     100,
+     1
+    ],
+    [
+     60,
+     100,
+     100,
+     1
+    ],
+    [
+     60,
+     100,
+     100,
+     0
+    ],
+    [
+     400,
+     100,
+     100,
+     1
+    ],
+    [
+     460,
+     100,
+     100,
+     1
+    ],
+    [
+     460,
+     100,
+     100,
+     0
+    ]
+   ],
+   "expect": "tap tap",
+   "clicks": [
+    true,
+    true
+   ]
+  },
+  {
+   "name": "touch right after a page turn is ignored",
+   "path": [
+    [
+     0,
+     900,
+     300,
+     1
+    ],
+    [
+     100,
+     600,
+     300,
+     1
+    ],
+    [
+     200,
+     300,
+     300,
+     1
+    ],
+    [
+     200,
+     300,
+     300,
+     0
+    ],
+    [
+     250,
+     300,
+     300,
+     1
+    ],
+    [
+     300,
+     300,
+     300,
+     0
+    ],
+    [
+     500,
+     300,
+     300,
+     1
+    ],
+    [
+     560,
+     300,
+     300,
+     0
+    ]
+   ],
+   "expect": "unpress page_left ignored tap",
+   "clicks": [
+    true
+   ]
+  },
+  {
+   "name": "hold to stop completes",
+   "hold": true,
+   "path": [
+    [
+     0,
+     200,
+     200,
+     1
+    ],
+    [
+     300,
+     200,
+     200,
+     1
+    ],
+    [
+     600,
+     201,
+     200,
+     1
+    ],
+    [
+     900,
+     200,
+     201,
+     1
+    ],
+    [
+     1200,
+     200,
+     200,
+     1
+    ],
+    [
+     1300,
+     200,
+     200,
+     1
+    ],
+    [
+     1300,
+     200,
+     200,
+     0
+    ]
+   ],
+   "fired": true
+  },
+  {
+   "name": "hold to stop cancelled by movement",
+   "hold": true,
+   "path": [
+    [
+     0,
+     200,
+     200,
+     1
+    ],
+    [
+     500,
+     200,
+     200,
+     1
+    ],
+    [
+     700,
+     215,
+     200,
+     1
+    ],
+    [
+     1300,
+     215,
+     200,
+     1
+    ],
+    [
+     1500,
+     215,
+     200,
+     1
+    ],
+    [
+     1500,
+     215,
+     200,
+     0
+    ]
+   ],
+   "fired": false
+  },
+  {
+   "name": "hold to stop cancelled by letting go",
+   "hold": true,
+   "path": [
+    [
+     0,
+     200,
+     200,
+     1
+    ],
+    [
+     600,
+     200,
+     200,
+     1
+    ],
+    [
+     900,
+     200,
+     200,
+     1
+    ],
+    [
+     900,
+     200,
+     200,
+     0
+    ]
+   ],
+   "fired": false
+  },
+  {
+   "name": "a tap never completes the hold",
+   "hold": true,
+   "path": [
+    [
+     0,
+     200,
+     200,
+     1
+    ],
+    [
+     80,
+     200,
+     200,
+     1
+    ],
+    [
+     80,
+     200,
+     200,
+     0
+    ]
+   ],
+   "fired": false
+  }
+ ]
+}

@@ -458,7 +458,7 @@ const keepDim=()=>busy()||S.alerts.length>0||!!(psAi(S.watch,Date.now()/1000)&&[
 function placeSaver(){const st=$('#stage'),p=driftPos(st.offsetWidth,st.offsetHeight,SB_W,SB_H,(Date.now()-(S.saverAt||Date.now()))/60000);S.sx=p.x;S.sy=p.y}
 function setStage(next){
  const was=S.sstage;if(next===was)return;S.sstage=next;
- if(next==='full'){S.saver=false;S.off=false;wake()}
+ if(next==='full'){S.saver=false;S.off=false;wake();paddyGesture.notifyWake()}
  else{
   if(was==='full')S.saverAt=Date.now();placeSaver();
   S.saver=true;S.off=next==='off';
@@ -467,7 +467,7 @@ function setStage(next){
  render();
 }
 // Something that needs a person woke the screen: the saver goes away without a touch.
-function wakeScreen(){S.lastTouch=Date.now();if(S.saver)setStage('full')}
+function wakeScreen(){S.lastTouch=Date.now();if(S.saver)setStage('full');paddyGesture.notifyWake()}
 // Timed dialogs close themselves after a quiet spell and show a thin bar with the seconds left.
 // The plate question, a failed card and a runout never close by themselves.
 function dialogNow(){
@@ -654,7 +654,7 @@ function sheet(){
  {const x=startSheets(s);if(x!==null)return x}
  if(s==='photo'&&S.photo)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/snapshots/get?name=${encodeURIComponent(S.photo)}" alt=""></div>`;
  if(s==='alerts'&&S.al)return alertSheet();
- if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${esc(jn())} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i></button></div></div></div>`;
+ if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${esc(jn())} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i><s class="hring"></s></button></div></div></div>`;
  if(s==='heat'&&S.hs)return heatSheet();
  if(s==='confirm'){const c=S.confirm;return `<div class="ovl"><div class="sheet"><h3>${c.t}</h3><p>${c.b}</p><div class="row" style="gap:64px"><button class="btn" data-act="close">Not now</button><button class="btn ${c.d?'dng':'pri'}" data-act="okconf">${c.ok}</button></div></div></div>`}
  return ''}
@@ -912,9 +912,8 @@ let swallow=false;
 document.addEventListener('pointerdown',()=>{S.lastTouch=Date.now();if(S.saver){swallow=true;setTimeout(()=>swallow=false,500);setStage('full')}},true);
 setInterval(screenTick,1000);
 document.addEventListener('pointerdown',()=>audio(),{once:true});
-let swp=null;
-document.addEventListener('pointerdown',e=>{const p=e.target.closest&&e.target.closest('.prev');swp=p?{x:e.clientX,y:e.clientY}:null});
-document.addEventListener('pointerup',e=>{if(!swp)return;const dx=e.clientX-swp.x,dy=e.clientY-swp.y;swp=null;if(Math.abs(dx)>=60&&Math.abs(dx)>=2*Math.abs(dy)){S.hp=Math.max(0,Math.min(pgMax(),(S.hp||0)+(dx<0?1:-1)));S.swiped=Date.now();render()}});
+// The preview pager: web/gesture.js decides tap or swipe (a swipe never presses a button) and calls back here with the way to turn.
+paddyGesture.Pager.attach(document,dir=>{S.hp=Math.max(0,Math.min(pgMax(),(S.hp||0)+dir));S.swiped=Date.now();render()},{filter:e=>!!(e.target.closest&&e.target.closest('.prev'))});
 // A picture that fails to load. Inline onerror attributes cannot run under the page's Content-Security-Policy, and error events do not
 // bubble, so one listener on the way down (capture) handles every plate picture and library thumbnail.
 document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG')return;
@@ -924,9 +923,8 @@ document.addEventListener('click',e=>{if(S.swiped&&Date.now()-S.swiped<400)retur
 document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.f&&S.al){S.al.form=S.al.form||{};S.al.form[e.target.dataset.f]=e.target.value;const mk=document.querySelector('[data-act=al][data-v=mk]');if(mk)mk.disabled=!formOk(S.al.form,true);const ad=document.querySelector('[data-act=al][data-v=addm]');if(ad)ad.disabled=!formOk(S.al.form,false);return}if('fan' in e.target.dataset){S.draftTouched=true;S.draft.f=+e.target.value;const l=document.querySelector('[data-fl]');if(l)l.textContent=e.target.value+'%'}});
 document.addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range]'))dragging=true});
 document.addEventListener('pointerup',()=>{if(dragging){dragging=false;render()}});
-let hold=null;
-document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-hold]');if(!h)return;h.classList.add('on');hold=setTimeout(()=>{S.sheet=null;if(S.role==='view'){toast('This screen is view only.',true);render();return}play('warn');cmd({action:'stop'});render()},900)});
-['pointerup','pointerleave','pointercancel'].forEach(ev=>document.addEventListener(ev,()=>{if(hold){clearTimeout(hold);hold=null;document.querySelectorAll('.hold.on').forEach(x=>x.classList.remove('on'))}}));
+// Hold to stop: web/gesture.js runs the 1.2 s hold with the ring, cancels it on movement or release, and sends 'paddyhold' when it completes.
+document.addEventListener('paddyhold',()=>{S.sheet=null;if(S.role==='view'){toast('This screen is view only.',true);render();return}play('warn');cmd({action:'stop'});render()});
 addEventListener('online',()=>{S.srv=true;render()});addEventListener('offline',()=>render());addEventListener('resize',fit);addEventListener('orientationchange',fit);dark.addEventListener&&dark.addEventListener('change',render);
 fit();render();
 let es=null;

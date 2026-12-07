@@ -303,7 +303,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:64px;heigh
 
 /* ---------- small, cute, cheap motion ---------- */
 .btn,.tile,.slot,.li,.ibtn{transition:transform .14s ease,background-color .2s ease}
-.btn:active,.tile:active,.slot:active,.li:active,.ibtn:active{transform:scale(.96)}
+.btn.pressed,.tile.pressed,.slot.pressed,.li.pressed,.ibtn.pressed{transform:scale(.96)} /* web/gesture.js adds .pressed on touch and removes it when the touch turns into a swipe, so a swipe never looks like a press */
 .cf{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;opacity:0;animation:burst 1.1s ease-out .15s both;pointer-events:none}
 .cf:nth-child(even){width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:3px}
 @keyframes burst{0%{transform:translate(0,0) scale(.3);opacity:1}80%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(1);opacity:0}}
@@ -718,8 +718,20 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .pt .saver .sblk{width:100%;left:0!important}.pt .saver .sclock{font-size:96px}.pt .saver .sst{font-size:56px}.pt .saver .stime{font-size:84px}.pt .saver .sline{font-size:30px}.pt .saver .sal{font-size:30px}.pt .saver .saverbar{width:80%}
 @media (prefers-reduced-motion:reduce){.saver .svic{animation:none!important}}
 .calm .saver .svic{animation:none!important}
-.heats .hpre{display:flex;flex-wrap:nowrap;gap:8px;margin:10px 0 0}.heats .hpre .chp{flex:1;min-width:0;height:100px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.1}
+.heats .hpre{display:flex;flex-wrap:nowrap;gap:12px;margin:10px 0 0}.heats .hpre .chp{flex:1;min-width:0;height:100px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.1}
 .heats .hpre .chp small{font-size:22px;opacity:.8}.heats .hpre .chp b{font-size:32px}
 /* the small banner over the last state when a link is lost after the app was up */
 .rcb{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:30;background:var(--warnbg);color:var(--warn);font-size:28px;font-weight:600;padding:8px 26px;border-radius:999px;white-space:nowrap;display:flex;align-items:center;max-width:90%;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .rcb .dots{margin:0 0 0 12px}
+
+/* Touch rules (web/gesture.js, help/gesture-table.json): tap targets stay at least 56 px tall with 12 px between them at 1280x720. */
+.btn,.ibtn,.tile,.slot,.li,.tchip{min-height:56px}
+[data-act]{touch-action:manipulation}
+.ibtn{min-width:56px}
+.prev{touch-action:pan-y}
+/* Hold to stop: a ring that fills clockwise while the finger stays down (--p is 0 to 1000, set by web/gesture.js). */
+.hold{--p:0}
+.hold .hring{display:none;position:absolute;right:22px;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:50%;pointer-events:none;
+ background:conic-gradient(#fff calc(var(--p)*.36deg),rgba(255,255,255,.25) 0);-webkit-mask:radial-gradient(circle,transparent 15px,#000 16px);mask:radial-gradient(circle,transparent 15px,#000 16px)}
+.hold.on .hring{display:block}
+.hold.on i{transform:scaleX(calc(var(--p)/1000));transition:none}
