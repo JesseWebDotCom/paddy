@@ -285,3 +285,37 @@ func TestRefusalTextSaysWhy(t *testing.T) {
 		t.Fatalf("the busy text must not suggest the authorization fix: %q", al[0].Text)
 	}
 }
+
+func TestActiveTraySurvivesPartialPushesAndNumbers(t *testing.T) {
+	st := NewStore("P1S")
+	st.SetOnline(true)
+	full := `{"print":{"ams":{"tray_now":"3","ams":[{"id":"0","tray":[{"id":"0","tray_type":"PLA","tray_color":"FF0000FF"},{"id":"3","tray_type":"ABS","tray_color":"161616FF"}]}]}}}`
+	st.Apply([]byte(full))
+	act := func() int {
+		n := -1
+		for i, tr := range st.Snapshot().Trays {
+			if tr.Active {
+				n = i
+			}
+		}
+		return n
+	}
+	if act() != 1 {
+		t.Fatalf("the spool in use is slot 3: %d", act())
+	}
+	// a partial push that carries the spools but not tray_now: the active one stays
+	st.Apply([]byte(`{"print":{"ams":{"ams":[{"id":"0","humidity":"3","tray":[{"id":"3","remain":80}]}]}}}`))
+	if act() != 1 {
+		t.Fatalf("a partial push must not blink the active spool out: %d", act())
+	}
+	// a number instead of text
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":0,"ams":[]}}}`))
+	if act() != 0 {
+		t.Fatalf("tray_now as a number: %d", act())
+	}
+	// 255 means none
+	st.Apply([]byte(`{"print":{"ams":{"tray_now":"255"}}}`))
+	if act() != -1 {
+		t.Fatalf("255 is none: %d", act())
+	}
+}

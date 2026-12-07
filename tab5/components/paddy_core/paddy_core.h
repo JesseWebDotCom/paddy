@@ -836,6 +836,7 @@ typedef struct {
     int plates, part_count;  /* plates in the file; parts on this plate */
     char parts[3][28];       /* names of up to three of them */
     double layer_mm, nozzle_mm;
+    char tip_type[16], tip_from[40]; /* the material the door and air tips go by, and where that came from ("the job's temperatures"); empty when unknown */
     int job_nozzle_c, job_bed_c; /* the temperatures the print's own settings ask for, 0 when not known */
 } paddy_pinfo_t;
 bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out);

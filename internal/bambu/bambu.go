@@ -226,6 +226,7 @@ type Store struct {
 	mu      sync.Mutex
 	s       State
 	trays   map[int]Tray
+	trayNow int // the last tray_now the printer said (see applyAMS)
 	state   string
 	errCode int
 	// prepUntil: a print is being sent and sliced (the printer answers project_file and project_slicing) before its state says so;
@@ -234,7 +235,7 @@ type Store struct {
 }
 
 func NewStore(model string) *Store {
-	return &Store{s: State{Model: model, Name: model, Phase: "offline", Speed: 2, Trays: []Tray{}}, trays: map[int]Tray{}}
+	return &Store{s: State{Model: model, Name: model, Phase: "offline", Speed: 2, Trays: []Tray{}}, trays: map[int]Tray{}, trayNow: -1}
 }
 
 func (st *Store) Snapshot() State {
@@ -570,7 +571,7 @@ func (st *Store) Apply(raw []byte) bool {
 
 func (st *Store) applyAMS(b json.RawMessage) {
 	var a struct {
-		TrayNow string `json:"tray_now"`
+		TrayNow json.RawMessage `json:"tray_now"` // text or a number, and absent from some partial pushes
 		Units   []struct {
 			ID       string `json:"id"`
 			Humidity string `json:"humidity"`
@@ -587,8 +588,17 @@ func (st *Store) applyAMS(b json.RawMessage) {
 	if json.Unmarshal(b, &a) != nil {
 		return
 	}
-	var now = -1
-	fmt.Sscanf(a.TrayNow, "%d", &now)
+	// The tray in use: the printer says it as text ("3") or a number, 254 is the external spool and 255 none. A push that does not carry it (the
+	// printer sends partial ams updates) leaves what was last said, so the active spool does not blink out between pushes.
+	if len(a.TrayNow) > 0 {
+		var n int
+		if t := strings.Trim(string(a.TrayNow), `" `); t != "" {
+			if _, err := fmt.Sscanf(t, "%d", &n); err == nil {
+				st.trayNow = n
+			}
+		}
+	}
+	now := st.trayNow
 	for _, u := range a.Units {
 		var unit, hum int
 		fmt.Sscanf(u.ID, "%d", &unit)

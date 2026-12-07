@@ -3380,6 +3380,8 @@ static bool pinfo_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "nozzleMM")) return js_number(j, &p->nozzle_mm);
     if (!strcmp(k, "jobNozzleC")) return js_int(j, &p->job_nozzle_c);
     if (!strcmp(k, "jobBedC")) return js_int(j, &p->job_bed_c);
+    if (!strcmp(k, "tipType")) return js_string(j, p->tip_type, sizeof p->tip_type);
+    if (!strcmp(k, "tipFrom")) return js_string(j, p->tip_from, sizeof p->tip_from);
     if (!strcmp(k, "parts")) {
         ws(j);
         if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }

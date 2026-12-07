@@ -338,8 +338,14 @@ const tipsOn=()=>S.printTips===true;
 function tipSync(d){let on=d.printTips,hid=d.tipsHidden||[];if(S.tipHold&&Date.now()-S.tipHold.t<4000&&on!==undefined){on=S.tipHold.on;hid=S.tipHold.hid}S.printTips=on;S.tipsHidden=hid;if(S.cfg&&on!==undefined){S.cfg.printTips=on;S.cfg.tipsHidden=hid}}
 function tipSave(on,hid){S.tipHold={t:Date.now(),on,hid};S.printTips=on;S.tipsHidden=hid;if(S.cfg){S.cfg.printTips=on;S.cfg.tipsHidden=hid}post('/api/settings',{printTips:on,tipsHidden:hid}).catch(e=>toast(e.message))}
 const TIPM={};
+// the AI sheet closes with Esc, a tap outside it, or a swipe down on it (its X is in the sheet)
+addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet==='ai'){S.sheet=null;render()}});
+addEventListener('click',e=>{if(S.sheet==='ai'&&e.target&&e.target.classList&&e.target.classList.contains('ovl')){S.sheet=null;render()}});
+let aiTouchY=null;
+addEventListener('touchstart',e=>{const s=e.target.closest&&e.target.closest('.aish');aiTouchY=s&&s.scrollTop<=0&&e.touches.length===1?e.touches[0].clientY:null},{passive:true});
+addEventListener('touchend',e=>{if(aiTouchY!==null&&S.sheet==='ai'&&e.changedTouches[0].clientY-aiTouchY>90){S.sheet=null;render()}aiTouchY=null},{passive:true});
 // the steady door tip: from the job's own filament list, else the filament in use; kept for the whole print (hsTipMem in home.js)
-function tipStable(pi,nowS){if(!['printing','paused','heating'].includes(S.mode))return tipActiveType();const types=(pi&&pi.filaments||[]).map(f=>f.type).filter(Boolean);const m=hsTipMem(TIPM,S.job||'',types,tipActiveType(),nowS);return m.kind?m.mat:''}
+function tipStable(pi,nowS){if(!['printing','paused','heating'].includes(S.mode))return tipActiveType();const types=(pi&&pi.filaments||[]).map(f=>f.type).filter(Boolean);if(!types.length&&!tipActiveType()&&pi&&pi.tipType)types.push(pi.tipType); // the server inferred it from the job's temperaturesconst m=hsTipMem(TIPM,S.job||'',types,tipActiveType(),nowS);return m.kind?m.mat:''}
 function tipActiveType(){const a=AMS.find(t=>t.act&&t.t&&t.t!=='Empty');return a?a.t:EXT&&EXT.active&&EXT.type&&EXT.type!=='Empty'?EXT.type:''}
 // the material of the running print: the sliced file's filament types, else the spool in use; with several, the most demanding one
 function tipPrint(){const pi=pinfo(),ty=((pi&&pi.job===S.job&&pi.filaments)||[]).map(f=>f.type).filter(Boolean);if(!ty.length&&tipActiveType())ty.push(tipActiveType());return tipPick(ty,S.model)}

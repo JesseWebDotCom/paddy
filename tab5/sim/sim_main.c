@@ -1493,6 +1493,19 @@ int main(int argc, char **argv) {
         EXPECT(tap_label("Cancel"));
         EXPECT(last_cmd[0] == 0); /* Cancel sends nothing */
     }
+    {   /* the live ABS job: no tray is marked active and the file's filament list is empty, but the server inferred the material from the job's temperatures */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(edit(edit(PRINTING, "\"active\":true", "\"active\":false"), "Benchy hull", "Hot job"));
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Hot job\",\"filaments\":[],\"jobNozzleC\":270,\"jobBedC\":90,\"tipType\":\"ABS\",\"tipFrom\":\"the job's temperatures\",\"source\":\"library\"}");
+        paddy_ui_goto("home");
+        spin(20);
+        EXPECT(HAS("Keep door closed") && HAS("Do not touch inside"));
+        paddy_ui_set_home_page(2);
+        spin(10);
+        EXPECT(HAS("Door tip: from the job's temperatures")); /* the page says where the tip comes from */
+        paddy_ui_set_home_page(0);
+    }
     {   /* the touch rules on the real pointer: a tap acts, a swipe, a drag, a slow press or a scroll over a button does not */
         paddy_ui_init(&cb, &lb);
         paddy_ui_set_link(PADDY_LINK_LIVE);

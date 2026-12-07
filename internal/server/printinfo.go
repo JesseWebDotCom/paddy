@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/health"
 	"github.com/JesseWebDotCom/paddy/internal/printjob"
 	"github.com/JesseWebDotCom/paddy/internal/threemf"
@@ -41,6 +42,52 @@ type printInfoOut struct {
 	JobNozzleC int        `json:"jobNozzleC,omitempty"` // the temperatures the print's own settings ask for (the temperature sheet's Job chip)
 	JobBedC    int        `json:"jobBedC,omitempty"`
 	Source     string     `json:"source"` // library, printer or none
+	// TipType is the material the door and air tips go by, and TipFrom says where it came from (the job's filaments, the spool in use, the job's
+	// temperatures, or the nozzle's live target), so every screen shows the same tip and Details can say why. Empty when nothing is known.
+	TipType string `json:"tipType,omitempty"`
+	TipFrom string `json:"tipFrom,omitempty"`
+}
+
+// pickPlate finds the plate of the running print in a file. The printer's plate number can be missing (0) or name a plate the file does not
+// have (a file with only plate 3 in it), so: the named plate, else the only plate, else the first.
+func pickPlate(info *threemf.Info, want int) (*threemf.Plate, bool) {
+	if info == nil || len(info.Plates) == 0 {
+		return nil, false
+	}
+	if want >= 1 {
+		if p, ok := info.Plate(want); ok {
+			return p, true
+		}
+	}
+	return &info.Plates[0], true
+}
+
+// Enclosure-class filaments (ABS, ASA, PC and the like) are printed with the door closed; the job's own temperatures give them away when no list says so.
+const (
+	enclosureNozzleC = 245
+	enclosureBedC    = 85
+)
+
+// tipSource decides the material the tips go by: the job's filament list, else the spool in use, else the temperatures the job asks for, else the
+// nozzle's live target while printing. It returns "" when nothing says.
+func tipSource(out printInfoOut, sn bambu.State) (typ, from string) {
+	for _, f := range out.Filaments {
+		if f.Type != "" {
+			return f.Type, "the job's filaments"
+		}
+	}
+	for _, t := range sn.Trays {
+		if t.Active && t.Type != "" {
+			return t.Type, "the spool in use"
+		}
+	}
+	if out.JobNozzleC >= enclosureNozzleC || out.JobBedC >= enclosureBedC {
+		return "ABS", "the job's temperatures"
+	}
+	if sn.Phase == "printing" && sn.Nozzle.Target >= enclosureNozzleC {
+		return "ABS", "the nozzle's temperature"
+	}
+	return "", ""
 }
 
 type piEntry struct {
@@ -148,20 +195,27 @@ func colorName(hex string) string { return health.ColorName(hex) }
 
 func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 	sn := s.Store.Snapshot()
+	reply := func(o printInfoOut) { // the tip's material is decided at answer time: the live nozzle target can arrive after the file was read
+		o.TipType, o.TipFrom = tipSource(o, sn)
+		if o.TipType != "" {
+			logTipSource(sn.Job+"|"+sn.PrintID, o.TipType, o.TipFrom)
+		}
+		writeJSON(w, o)
+	}
 	out := printInfoOut{Job: sn.Job, Plate: sn.Plate, Layers: sn.Layers, Source: "none", Filaments: []printFil{}}
 	if sn.Job == "" {
-		writeJSON(w, out)
+		reply(out)
 		return
 	}
 	key := sn.Job + "|" + sn.PrintID
 	if o, ok := piGet(key); ok {
-		writeJSON(w, o)
+		reply(o)
 		return
 	}
 	piFlight.Lock()
 	defer piFlight.Unlock()
 	if o, ok := piGet(key); ok { // another screen asked first and has just filled it
-		writeJSON(w, o)
+		reply(o)
 		return
 	}
 	info := s.printFile(sn.Job)
@@ -171,11 +225,7 @@ func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 		out.Plates = len(info.Plates)
 		out.LayerMM, out.NozzleMM = info.Project.LayerMM, info.Project.NozzleMM
 		out.JobNozzleC, out.JobBedC = info.Project.NozzleC, info.Project.BedC
-		pl := sn.Plate
-		if pl < 1 {
-			pl = 1
-		}
-		if p, ok := info.Plate(pl); ok {
+		if p, ok := pickPlate(info, sn.Plate); ok {
 			out.Grams = math.Round(p.Grams*10) / 10
 			out.Plate = p.Index
 			out.PartCount = len(p.Objects)
@@ -197,7 +247,18 @@ func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	piPut(key, out)
-	writeJSON(w, out)
+	reply(out)
+}
+
+var tipLogged sync.Map
+
+// logTipSource writes down which source the tips used for a print, once per print and source.
+func logTipSource(key, typ, from string) {
+	if v, ok := tipLogged.Load(key); ok && v == typ+"|"+from {
+		return
+	}
+	tipLogged.Store(key, typ+"|"+from)
+	log.Printf("print tips: %s from %s", typ, from)
 }
 
 // printFile finds the 3MF of the running print: in the library, then in the printer's storage (cache and the top folder).

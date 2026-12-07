@@ -524,6 +524,11 @@ static void v_page_print(lv_obj_t *r) {
         lv_obj_add_flag(vl, LV_OBJ_FLAG_USER_1);
         if (i < 3) box(card_, 26, 8 + (i + 1) * 62 - 1, cw - 52, 2, hx(V->border), 0);
     }
+    if (pi->tip_from[0] && !strcmp(pi->job, G.st.job)) { /* where the door tip comes from, so it is not a mystery */
+        char tf[80];
+        snprintf(tf, sizeof tf, "Door tip: from %s", pi->tip_from);
+        lab(r, tf, 22, v_dimc, cx, SC(112) + 4 * 62 + 28, cw, LV_TEXT_ALIGN_LEFT);
+    }
 }
 
 static void v_page_camera(lv_obj_t *r) {
@@ -718,6 +723,7 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         const char *act = NULL;
         for (int i = 0; i < G.st.tray_count && i < 4; i++) if (G.st.trays[i].active && G.st.trays[i].type[0] && strcmp(G.st.trays[i].type, "Empty")) act = G.st.trays[i].type;
         if (!act && G.st.has_ext && G.st.ext.active && G.st.ext.type[0]) act = G.st.ext.type;
+        if (nty == 0 && !act && pq->job[0] && !strcmp(pq->job, G.st.job) && pq->tip_type[0]) ty[nty++] = pq->tip_type; /* the server inferred it (the job's temperatures) */
         paddy_tipmem_update(&G.tipmem, G.st.job, ty, nty, act, now_s());
         char tt[2][64], ts[2][100];
         int nsl = !G.st.has_tips || G.st.tips_on ? paddy_tipmem_slots(&G.tipmem, tt, ts) : 0; /* unknown counts as on, as before */

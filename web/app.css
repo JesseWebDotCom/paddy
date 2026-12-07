@@ -826,3 +826,7 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .pt .ovl.nm .sheet{grid-template-columns:auto 1fr;width:96%}.pt .ovl.nm .welc .row{grid-column:1/3;grid-row:3;margin-top:10px!important}
 
 .hs .chip em.lin{display:block;font-size:.62em;font-style:normal;opacity:.85;font-weight:600}
+
+/* the AI Watch sheet: a close button (X, 48 px) at the top right, scrollable so its last line is never cut off */
+.aish{position:relative;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.aish .x{position:absolute;top:8px;right:8px;width:48px;height:48px;border:1px solid var(--line,#394353);border-radius:8px;background:transparent;color:inherit;font-size:30px;line-height:1;cursor:pointer}

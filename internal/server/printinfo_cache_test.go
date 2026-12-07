@@ -8,6 +8,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/threemf"
 )
 
 // A file the printer could not be asked about (it was offline for a moment) must not stay "none" for six hours, and several screens
@@ -59,5 +62,49 @@ func TestPrintInfoCacheIsTrimmed(t *testing.T) {
 	piMu.Unlock()
 	if n > piMax {
 		t.Fatalf("%d entries kept, limit %d", n, piMax)
+	}
+}
+
+func TestPickPlateAndTheTipSource(t *testing.T) {
+	// a file that only has plate 3 (the structure of the live ABS job): the printer says no plate, or plate 1, and the file's own plate is still found
+	info := &threemf.Info{Plates: []threemf.Plate{{Index: 3, Filaments: []threemf.Filament{{ID: 1, Type: "ABS", Color: "#161616", UsedG: 32.6}}}}}
+	for _, want := range []int{0, 1, 3, 7} {
+		p, ok := pickPlate(info, want)
+		if !ok || p.Index != 3 || len(p.Filaments) != 1 || p.Filaments[0].Type != "ABS" {
+			t.Fatalf("plate %d: %+v %v", want, p, ok)
+		}
+	}
+	two := &threemf.Info{Plates: []threemf.Plate{{Index: 1}, {Index: 2}}}
+	if p, _ := pickPlate(two, 2); p.Index != 2 {
+		t.Fatal("the named plate wins")
+	}
+	if p, _ := pickPlate(two, 0); p.Index != 1 {
+		t.Fatal("no plate named: the first")
+	}
+	if _, ok := pickPlate(&threemf.Info{}, 1); ok {
+		t.Fatal("no plates, no pick")
+	}
+	// where the tip's material comes from
+	fil := printInfoOut{Filaments: []printFil{{Type: "ABS"}}}
+	if ty, from := tipSource(fil, bambu.State{}); ty != "ABS" || from != "the job's filaments" {
+		t.Fatalf("%q %q", ty, from)
+	}
+	spool := bambu.State{Trays: []bambu.Tray{{Type: "PLA", Active: true}}}
+	if ty, from := tipSource(printInfoOut{}, spool); ty != "PLA" || from != "the spool in use" {
+		t.Fatalf("%q %q", ty, from)
+	}
+	hot := printInfoOut{JobNozzleC: 270, JobBedC: 90}
+	if ty, from := tipSource(hot, bambu.State{}); ty != "ABS" || from != "the job's temperatures" {
+		t.Fatalf("an ABS-like job with no list and no active spool: %q %q", ty, from)
+	}
+	if ty, _ := tipSource(printInfoOut{JobNozzleC: 215, JobBedC: 60}, bambu.State{}); ty != "" {
+		t.Fatalf("PLA-like temperatures give no door tip: %q", ty)
+	}
+	live := bambu.State{Phase: "printing", Nozzle: bambu.Temp{Target: 260}}
+	if ty, from := tipSource(printInfoOut{}, live); ty != "ABS" || from != "the nozzle's temperature" {
+		t.Fatalf("%q %q", ty, from)
+	}
+	if ty, _ := tipSource(printInfoOut{}, bambu.State{Phase: "idle", Nozzle: bambu.Temp{Target: 260}}); ty != "" {
+		t.Fatal("a nozzle target says nothing when nothing is printing")
 	}
 }

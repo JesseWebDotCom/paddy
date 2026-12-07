@@ -877,6 +877,7 @@ static bool tip_of_print(paddy_tip_t *t) {
         for (int i = 0; i < pi->nfil && i < PADDY_PINFO_FIL; i++)
             if (pi->fil[i].type[0]) ty[n++] = pi->fil[i].type;
     if (n == 0 && tip_active_type()) ty[n++] = tip_active_type();
+    if (n == 0 && pi->job[0] && !strcmp(pi->job, G.st.job) && pi->tip_type[0]) ty[n++] = pi->tip_type; /* inferred by the server from the job's temperatures */
     return n > 0 && paddy_tip_pick(ty, n, G.st.model, t);
 }
 
