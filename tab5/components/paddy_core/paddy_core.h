@@ -485,7 +485,9 @@ void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, i
 /* ---------- heating up: "Heating the bed 50° of 60°" with a bar, then "Bed ready, 60°" ---------- */
 
 enum { PADDY_HEAT_BED, PADDY_HEAT_NOZZLE, PADDY_HEAT_N };
-typedef enum { PADDY_HEAT_NONE, PADDY_HEAT_WARMING, PADDY_HEAT_READY } paddy_heat_state_t;
+typedef enum { PADDY_HEAT_NONE, PADDY_HEAT_WARMING, PADDY_HEAT_READY, PADDY_HEAT_HOT, PADDY_HEAT_COOLED } paddy_heat_state_t;
+#define PADDY_HEAT_HOT_C 45  /* above this and not heating: hot */
+#define PADDY_HEAT_COOL_C 40 /* back under this after hot: cool ("Bed cool" for PADDY_HEAT_READY_MS) */
 #define PADDY_HEAT_READY_MS 5000 /* how long "ready" stays on screen */
 #define PADDY_HEAT_AT 2          /* within this many degrees of the target counts as there */
 #define PADDY_HEAT_START 3       /* below the target by more than this starts a new "heating" (keeps a wobbling heater from repeating the tone) */
@@ -499,7 +501,7 @@ void paddy_heat_init(paddy_heat_t *h);
  * heating just reached its target: the caller plays the success tone. "Ready" is not shown for a heater that was already hot. */
 bool paddy_heat_feed(paddy_heat_t *h, paddy_mode_t mode, double bed_now, double bed_target, double nozzle_now, double nozzle_target, int64_t now_ms);
 paddy_heat_state_t paddy_heat_state(const paddy_heat_t *h, int which);
-/* "Heating the bed 50° of 60°", "Bed ready, 60°", or "" (which is PADDY_HEAT_BED or PADDY_HEAT_NOZZLE). */
+/* "Heating the bed 50° of 60°", "Bed ready, 60°", "Bed hot, 50°", "Bed cool", or "" (which is PADDY_HEAT_BED or PADDY_HEAT_NOZZLE). */
 void paddy_heat_text(const paddy_heat_t *h, int which, double now, double target, int units, char *out, size_t n);
 /* The bar: current over target, 0..100. */
 int paddy_heat_pct(double now, double target);

@@ -1633,14 +1633,22 @@ bool paddy_heat_feed(paddy_heat_t *h, paddy_mode_t mode, double bed_now, double 
     double cur[PADDY_HEAT_N] = {bed_now, nozzle_now}, tgt[PADDY_HEAT_N] = {bed_target, nozzle_target};
     bool reached = false;
     for (int i = 0; i < PADDY_HEAT_N; i++) {
-        if (mode != PADDY_MODE_IDLE || tgt[i] <= 0) { /* a print, or the heater switched off */
+        if (mode != PADDY_MODE_IDLE) { /* a print has its own screens */
             h->st[i] = PADDY_HEAT_NONE;
             continue;
+        }
+        if (h->st[i] == PADDY_HEAT_COOLED) {
+            if (now_ms >= h->until[i]) h->st[i] = PADDY_HEAT_NONE;
+            else continue;
+        }
+        if (tgt[i] <= 0) { /* switched off: warming stops, a hot heater keeps its hot chip until it is cool */
+            if (h->st[i] == PADDY_HEAT_WARMING || h->st[i] == PADDY_HEAT_READY) h->st[i] = PADDY_HEAT_NONE;
+            goto hotcool;
         }
         bool there = cur[i] >= tgt[i] - PADDY_HEAT_AT;
         if (h->st[i] == PADDY_HEAT_READY) {
             if (now_ms >= h->until[i]) h->st[i] = PADDY_HEAT_NONE;
-            continue;
+            else continue;
         }
         if (h->st[i] == PADDY_HEAT_WARMING) {
             if (there) {
@@ -1651,7 +1659,13 @@ bool paddy_heat_feed(paddy_heat_t *h, paddy_mode_t mode, double bed_now, double 
             }
             continue;
         }
-        if (cur[i] < tgt[i] - PADDY_HEAT_START) h->st[i] = PADDY_HEAT_WARMING;
+        if (cur[i] < tgt[i] - PADDY_HEAT_START) { h->st[i] = PADDY_HEAT_WARMING; continue; }
+    hotcool:
+        if (h->st[i] == PADDY_HEAT_NONE && cur[i] > PADDY_HEAT_HOT_C) h->st[i] = PADDY_HEAT_HOT;
+        else if (h->st[i] == PADDY_HEAT_HOT && cur[i] < PADDY_HEAT_COOL_C) {
+            h->st[i] = PADDY_HEAT_COOLED;
+            h->until[i] = now_ms + PADDY_HEAT_READY_MS;
+        }
     }
     return reached;
 }
@@ -1669,6 +1683,11 @@ void paddy_heat_text(const paddy_heat_t *h, int which, double now, double target
     } else if (h->st[which] == PADDY_HEAT_READY) {
         paddy_temp_text(b, sizeof b, h->shown_target[which], units);
         snprintf(out, n, "%s ready, %s", which == PADDY_HEAT_BED ? "Bed" : "Nozzle", b);
+    } else if (h->st[which] == PADDY_HEAT_HOT) {
+        paddy_temp_text(a, sizeof a, now, units);
+        snprintf(out, n, "%s hot, %s", which == PADDY_HEAT_BED ? "Bed" : "Nozzle", a);
+    } else if (h->st[which] == PADDY_HEAT_COOLED) {
+        snprintf(out, n, "%s cool", which == PADDY_HEAT_BED ? "Bed" : "Nozzle");
     }
 }
 

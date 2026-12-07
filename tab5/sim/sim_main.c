@@ -1408,7 +1408,12 @@ int main(int argc, char **argv) {
         EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 2);
         for (int i = 0; i < 7; i++) { lv_tick_inc(1000); lv_timer_handler(); }
         feed(edit(idle, HOT, "\"nozzle\":{\"now\":220,\"target\":220},\"bed\":{\"now\":60,\"target\":60}"));
-        shot("b-home-idle-hot-quiet");
+        shot("b-home-idle-hot-both");
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":52,\"target\":0}"));
+        shot("b-home-idle-hot-bed");
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":38,\"target\":0}"));
+        shot("b-home-idle-bed-cool");
+        EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 2);
     }
 
     /* 8. the alert prompt */

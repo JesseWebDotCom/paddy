@@ -1342,10 +1342,10 @@ static void test_heat(void) {
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 6000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_READY);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 8000));
-    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT); /* then it is just hot */
     /* a heater that wobbles one degree under the target does not start again or repeat the tone */
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 58, 60, 25, 0, 9000));
-    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT);
     /* both at once: two lines, one tone when the first arrives, one more for the second */
     paddy_heat_init(&h);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 40, 60, 150, 220, 0));
@@ -1360,19 +1360,44 @@ static void test_heat(void) {
     /* already hot when seen: no "ready", no tone */
     paddy_heat_init(&h);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 60, 25, 0, 0));
-    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT);
     /* switched off while heating, or a print starts: gone, no tone */
     paddy_heat_init(&h);
     paddy_heat_feed(&h, PADDY_MODE_IDLE, 30, 60, 25, 0, 0);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 31, 0, 25, 0, 1000));
-    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE); /* 31 is not hot */
     paddy_heat_feed(&h, PADDY_MODE_IDLE, 30, 60, 25, 0, 2000);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_PRINTING, 61, 60, 25, 0, 3000));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
     /* cooling toward a lower target is not heating */
     paddy_heat_init(&h);
     CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 80, 60, 25, 0, 0));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT);
+    /* hot: the chip says so, with the number; between 40 and 45 it stays; under 40 it is cool for 5 s, then nothing */
+    paddy_heat_init(&h);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 45, 0, 25, 0, 0));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE); /* 45 is not above 45 */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 50, 0, 120, 0, 1000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT && paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_HOT);
+    paddy_heat_text(&h, PADDY_HEAT_BED, 50, 0, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Bed hot, 50\xC2\xB0"));
+    paddy_heat_text(&h, PADDY_HEAT_NOZZLE, 120, 0, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Nozzle hot, 120\xC2\xB0"));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 42, 0, 120, 0, 2000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_HOT);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 39, 0, 120, 0, 3000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_COOLED);
+    paddy_heat_text(&h, PADDY_HEAT_BED, 39, 0, PADDY_UNITS_C, t, sizeof t);
+    CHECK(!strcmp(t, "Bed cool"));
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 41, 0, 120, 0, 4000)); /* a wobble back up does not bring the chip back during the 5 s */
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_COOLED);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 38, 0, 120, 0, 8500));
     CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE);
+    /* heating wins over hot; a print hides it */
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_IDLE, 60, 110, 120, 0, 9000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_WARMING);
+    CHECK(!paddy_heat_feed(&h, PADDY_MODE_PRINTING, 60, 60, 210, 215, 10000));
+    CHECK(paddy_heat_state(&h, PADDY_HEAT_BED) == PADDY_HEAT_NONE && paddy_heat_state(&h, PADDY_HEAT_NOZZLE) == PADDY_HEAT_NONE);
 }
 
 static void test_cool(void) {

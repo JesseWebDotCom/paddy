@@ -1320,11 +1320,22 @@ static void build_home(lv_obj_t *r) {
         bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
         int hn = 0, hw[PADDY_HEAT_N];
         for (int i = 0; i < PADDY_HEAT_N; i++) if (paddy_heat_state(&G.heat, i) != PADDY_HEAT_NONE) hw[hn++] = i;
-        if (hn) { /* a heater is heating or just got there: the line and a bar take the place of the plate line */
+        if (hn) { /* a heater is heating, just got there, is hot, or just cooled: the line (and a bar, or a chip) takes the place of the plate line */
             int cw = hn == 2 ? 430 : 880;
             for (int k = 0; k < hn; k++) {
-                bool rdy = paddy_heat_state(&G.heat, hw[k]) == PADDY_HEAT_READY;
+                paddy_heat_state_t hs = paddy_heat_state(&G.heat, hw[k]);
                 int cx = 348 + k * (cw + 20);
+                if (hs == PADDY_HEAT_HOT || hs == PADDY_HEAT_COOLED) { /* a chip with an icon: warning color while hot, calm when cool */
+                    bool hot = hs == PADDY_HEAT_HOT;
+                    lv_color_t tone = hot ? P.warn : P.cool;
+                    lv_obj_t *chip = box(r, cx, wy - 6, cw, 44, lv_color_mix(tone, P.bg, 30), 22);
+                    lv_obj_set_style_border_width(chip, 2, 0);
+                    lv_obj_set_style_border_color(chip, tone, 0);
+                    lab(chip, hot ? LV_SYMBOL_WARNING : LV_SYMBOL_OK, 26, tone, 16, 6, 36, LV_TEXT_ALIGN_LEFT);
+                    bound(lab(chip, "", 26, P.text, 58, 6, cw - 70, LV_TEXT_ALIGN_LEFT), B_HEAT, hw[k]);
+                    continue;
+                }
+                bool rdy = hs == PADDY_HEAT_READY;
                 bound(lab(r, "", 26, rdy ? P.ok : P.text, cx, wy - 4, cw, LV_TEXT_ALIGN_LEFT), B_HEAT, hw[k]);
                 lv_obj_t *tr = box(r, cx, wy + 32, cw, 10, lv_color_mix(hx(0x808080), P.card, 90), 5);
                 bound(box(tr, 0, 0, 0, 10, rdy ? P.ok : P.acc, 5), B_HBAR, hw[k]);
