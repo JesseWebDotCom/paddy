@@ -384,7 +384,7 @@ func Housekeeping(cfg Config, h House) []Row {
 	case !h.AIOn:
 		rows = append(rows, row("ai", "house", "AI provider", Gray, "Print watch is off", "Turn it on in Print watch to use the AI"))
 	case h.AIDown:
-		rows = append(rows, row("ai", "house", "AI provider", Warn, "Can't reach the AI", "Check its address and that it is running"))
+		rows = append(rows, row("ai", "house", "AI provider", Warn, "Can't reach the AI", "Check that MaiPai Home is running"))
 	default:
 		rows = append(rows, row("ai", "house", "AI provider", OK, "AI answers", "The last look worked"))
 	}
