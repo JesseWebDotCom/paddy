@@ -79,7 +79,7 @@ static const lv_font_t *F(int px) {
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
-       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_COUNT };
+       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_HEALTH, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
@@ -904,7 +904,14 @@ static void top_home(lv_obj_t *p) {
         paddy_pcard_t pc;
         paddy_printcard(&G.st, &G.v, now_s(), &pc);
         int fw = fil_strip_count() > 0 ? fil_strip_count() * FS_COL + 24 : 0;
-        ai_icon(p, 1280 - PADX - 80 * 3 - 24 - 14 - fw - 12 - 76, 14, 76, pc.ai);
+        int ax = 1280 - PADX - 80 * 3 - 24 - 14 - fw - 12 - 76;
+        ai_icon(p, ax, 14, 76, pc.ai);
+        if (G.st.health[0] && strcmp(G.st.health, "ok")) { /* a Health check needs a look (amber) or fixing (red): an icon before the AI one; it opens Health */
+            int hx_ = pc.ai == PADDY_AI_HIDDEN ? ax : ax - 12 - 76;
+            lv_obj_t *hb = btn(p, hx_, 14, 76, 76, NULL, 0, K_ICON, A_GO, S_HEALTH, 0);
+            lv_obj_set_style_radius(hb, LV_RADIUS_CIRCLE, 0);
+            lab(hb, LV_SYMBOL_CHARGE, 36, !strcmp(G.st.health, "bad") ? P.err : P.warn, 0, 18, 76, LV_TEXT_ALIGN_CENTER);
+        }
     }
     fil_strip(p, 1280 - PADX - 80 * 3 - 24 - 14, 12, 80);
 }
@@ -2256,7 +2263,7 @@ static void build_alert(void);
 static void build_settings(lv_obj_t *r) {
     top_sub(r, "Menu", false);
     /* three columns; S_COUNT as the screen means an action instead of a page (Clean screen) */
-    static const struct { const char *sym, *name; int s; } rows[22] = {
+    static const struct { const char *sym, *name; int s; } rows[23] = {
         {LV_SYMBOL_DIRECTORY, "Find models", S_FIND}, {LV_SYMBOL_LIST, "Library", S_LIBRARY},
         {LV_SYMBOL_LIST, "Queue", S_QUEUE},
         {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},
@@ -2270,9 +2277,9 @@ static void build_settings(lv_obj_t *r) {
         {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS},   {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
         {LV_SYMBOL_OK, "Signed-in screens", S_DEVICES},
         {LV_SYMBOL_TINT, "Clean screen", S_COUNT},            {"?", "Help", S_COUNT + 1},
-        {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}, {"i", "Print tips", S_TIPS}};
+        {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}, {"i", "Print tips", S_TIPS}, {LV_SYMBOL_CHARGE, "Health", S_HEALTH}};
     int w = (1192 - 2 * 16) / 3;
-    for (int i = 0; i < 22; i++) {
+    for (int i = 0; i < 23; i++) {
         if (!rows[i].name) continue;
         if (rows[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue; /* no usable front camera: the setting is hidden */
         int x = PADX + (i % 3) * (w + 16), y = 120 + (i / 3) * 72; /* eight rows of 66 px, 6 px apart: they end at 690 */
@@ -2678,6 +2685,32 @@ static void build_maint(lv_obj_t *r) {
 
 /* ---------- Printer notices and Activity ---------- */
 
+/* Settings > Health: one card per check, the worst first, a colored dot (green fine, amber needs a look, red needs fixing, gray nothing to check),
+ * a one-line title and the cause and fix under it. The server does the checking (internal/health). */
+static void build_health(lv_obj_t *r) {
+    top_sub(r, "Health", false);
+    const paddy_health_t *h = &FT.health;
+    if (!h->loaded || h->count < 0) { loading_text(r, h->count < 0 ? 3 : 1, "Health"); return; }
+    const char *head = !strcmp(h->status, "bad") ? "Something needs fixing before the next print" : !strcmp(h->status, "warn") ? "Something needs a look" : "All checks look good";
+    lv_color_t hc = !strcmp(h->status, "bad") ? P.err : !strcmp(h->status, "warn") ? P.warn : P.ok;
+    lv_obj_t *hl = lab(r, head, 34, hc, PADX + 8, 118, 1180, LV_TEXT_ALIGN_LEFT);
+    lv_label_set_long_mode(hl, LV_LABEL_LONG_MODE_DOTS);
+    int ord[PADDY_HEALTH_MAX];
+    paddy_health_order(h, ord);
+    for (int k = 0; k < 10 && ord[k] >= 0; k++) {
+        const paddy_hrow_t *row = &h->rows[ord[k]];
+        int x = PADX + (k % 2) * 604, y = 168 + (k / 2) * 104;
+        lv_color_t dc = !strcmp(row->status, "bad") ? P.err : !strcmp(row->status, "warn") ? P.warn : !strcmp(row->status, "ok") ? P.ok : P.dim;
+        lv_obj_t *c = card(r, x, y, 588, 96);
+        dot(c, 22, 30, 22, dc);
+        lv_obj_t *t = lab(c, row->title, 26, P.text, 62, 8, 506, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_t *sb = labw(c, row->sub, 22, P.dim, 62, 38, 506);
+        lv_obj_set_height(sb, 54);
+        lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
+    }
+}
+
 static void build_notices(lv_obj_t *r) {
     top_sub(r, "Printer notices", false);
     if (G.st.alert_count == 0) {
@@ -2766,6 +2799,7 @@ static void build_page(void) {
     case S_PRESENCE: build_presence(r); break;
     case S_PRESTEST: build_prestest(r); break;
     case S_AUTO: build_auto(r); break;
+    case S_HEALTH: build_health(r); break;
     case S_TIPS: feat_build_tips(r); break;
     case S_NETWORK: feat_build_network(r); break;
     case S_MOVE: build_move(r); break;
@@ -3375,6 +3409,7 @@ static uint32_t root_key(void) {
         for (const char *c = pk.s2t; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
         for (const char *c = pk.line1; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
         h = h32(h, (uint32_t)(G.st.light * 3 + G.sheet * 17));
+        for (const char *c = G.st.health; *c; c++) h = h32(h, (uint32_t)(unsigned char)*c);
     }
     {   /* the temperature indicators' labels and colors, and which spools the print uses */
         h = h32(h, (uint32_t)(paddy_temp_label(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_label(G.v.bed_now, G.v.bed_target) * 16));
@@ -4391,7 +4426,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -5433,7 +5468,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {

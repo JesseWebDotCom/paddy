@@ -1529,6 +1529,31 @@ int main(int argc, char **argv) {
         spin(20);
         shot("v21-runout");
         EXPECT(HAS("FILAMENT RUNOUT") && HAS("Filament ran out") && HAS("Load filament and resume") && HAS("Resume when ready") && HAS("Resume") && HAS("Hold to stop"));
+        /* the watchdogs: the server's own words on the card, per problem; the Health icon in the header */
+        feed(edit(PRINTING, "\"firmware\"", "\"health\":\"warn\",\"issues\":[{\"id\":\"nozzle-cooling\",\"level\":\"warning\",\"word\":\"NOZZLE COOLING\",\"title\":\"The nozzle is cooling down\",\"sub\":\"It is 40 degrees under its target\"}],\"firmware\""));
+        spin(20);
+        shot("v21-issue-warning");
+        EXPECT(HAS("NOZZLE COOLING") && HAS("The nozzle is cooling down") && HAS("It is 40 degrees under its target") && HAS("Check the printer soon") && !HAS("AMS 2 Pro Lattice Dry Pods"));
+        feed(edit(PRINTING, "\"firmware\"", "\"health\":\"bad\",\"issues\":[{\"id\":\"heat-over\",\"level\":\"error\",\"word\":\"HEATER OVER\",\"title\":\"The bed is over its target\",\"sub\":\"Look at the printer now\"}],\"firmware\""));
+        spin(20);
+        shot("v21-issue-error");
+        EXPECT(HAS("HEATER OVER") && HAS("The bed is over its target") && HAS("Hold to stop"));
+        snprintf(w, sizeof w, WT, "failing", "smoke", "Smoke", at, (long long)NOW - 30, "failing", 90, "");
+        feed(edit(PRINTING, "\"firmware\"", w));
+        spin(20);
+        shot("v21-ai-smoke");
+        EXPECT(HAS("PRINT FAILING") && HAS("Smoke seen") && !HAS("twice in a row") && HAS("AI saw smoke 2 min ago"));
+        /* the Health page, worst first, and the header icon that opens it */
+        feed(edit(PRINTING, "\"firmware\"", "\"health\":\"warn\",\"firmware\""));
+        on_http(PADDY_API_HEALTH, 200, "{\"status\":\"warn\",\"rows\":[{\"id\":\"camera\",\"group\":\"camera\",\"name\":\"Camera\",\"status\":\"ok\",\"title\":\"Camera sees the plate\",\"sub\":\"A picture a minute ago\"},{\"id\":\"ams\",\"group\":\"filament\",\"name\":\"AMS\",\"status\":\"warn\",\"title\":\"AMS is humid\",\"sub\":\"Humidity is 2 of 5. Dry the spools or swap the desiccant.\"},{\"id\":\"light\",\"group\":\"camera\",\"name\":\"Light\",\"status\":\"gray\",\"title\":\"Light not checked\",\"sub\":\"There is no camera picture to compare\"},{\"id\":\"fil\",\"group\":\"filament\",\"name\":\"Filament\",\"status\":\"bad\",\"title\":\"Not enough PLA for this print\",\"sub\":\"The print needs 40 g and the spool has about 20 g. Load a fuller spool.\"}]}");
+        paddy_ui_goto("health");
+        spin(20);
+        shot("v21-health");
+        EXPECT(HAS("Health") && HAS("Something needs a look") && HAS("Not enough PLA for this print") && HAS("AMS is humid") && HAS("Camera sees the plate") && HAS("Light not checked"));
+        overlap_rule("health page");
+        paddy_ui_goto("home");
+        spin(20);
+        shot("v21-health-icon");
         on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}");
     }
     {   /* Print watch: the calm chip, a warning and a failing verdict, on the print screen and on Print details; the tone only for a new alert */

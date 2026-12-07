@@ -155,6 +155,14 @@ const PS={
     "printerFix": {
      "t": "Fix the problem, then resume",
      "s": "The print is paused safely"
+    },
+    "issueError": {
+     "t": "Look at the printer now",
+     "s": "The card above says what was found"
+    },
+    "issueWarn": {
+     "t": "Check the printer soon",
+     "s": "The card above says what was found"
     }
    },
    "issue": {

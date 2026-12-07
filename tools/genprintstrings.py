@@ -42,6 +42,12 @@ def lines(d):
             out.append((lang, "issue." + k, v, "issue"))
         for k, v in g["ai"].items():
             out.append((lang, "ai." + k, v, "ai"))
+        for k, v in d["problems"].items():  # a problem may have its own error lines (smoke and flame are seen once, not twice in a row)
+            if v.get("errorTitle"):
+                out.append((lang, "problem." + k + ".errorTitle", v["errorTitle"], "issue"))
+                out.append((lang, "problem." + k + ".panelSub", v["errorTitle"], "sub"))
+            if v.get("errorPart"):
+                out.append((lang, "problem." + k + ".errorPart", v["errorPart"], "issue"))
     return out
 
 
@@ -91,10 +97,10 @@ def make_c(d):
     for k, v in en["ai"].items():
         o.append("#define PS_AI_%s %s" % (snake(k), c_str(v)))
     o += ["", "/* the problem words, by the model's problem key */",
-          "typedef struct { const char *key, *name, *sees, *words; } ps_problem_t;",
+          "typedef struct { const char *key, *name, *sees, *words, *errTitle, *errPart; } ps_problem_t;",
           "static const ps_problem_t PS_PROBLEMS[] = {"]
     for k, v in d["problems"].items():
-        o.append("    {%s, %s, %s, %s}," % (c_str(k), c_str(v["name"]), c_str(v["sees"]), c_str(v["words"])))
+        o.append("    {%s, %s, %s, %s, %s, %s}," % (c_str(k), c_str(v["name"]), c_str(v["sees"]), c_str(v["words"]), c_str(v.get("errorTitle", "")), c_str(v.get("errorPart", ""))))
     o += ["};", "",
           "/* every line that must fit on one line: the id, the text with its placeholders filled by the worst case, the font size and the width in pixels */",
           "typedef struct { const char *id, *text; int px, width; } ps_line_t;",

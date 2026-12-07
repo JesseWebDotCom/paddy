@@ -1533,6 +1533,50 @@ static void test_printcard(void) {
     CHECK(!strcmp(c.status, "FINISHED"));
 }
 
+static void test_issues_health(void) {
+    paddy_state_t st;
+    const char *js = "{\"online\":true,\"phase\":\"printing\",\"health\":\"warn\",\"issues\":["
+                     "{\"id\":\"nozzle-cooling\",\"level\":\"warning\",\"word\":\"CHECK PRINT\",\"title\":\"The nozzle is cooling\",\"sub\":\"It is 40 degrees under its target\",\"since\":1},"
+                     "{\"id\":\"heat-over\",\"level\":\"error\",\"word\":\"HEATER OVER\",\"title\":\"The bed is over its target\",\"sub\":\"Look at the printer now\",\"code\":\"0500 0200\"},"
+                     "{\"id\":\"a\",\"level\":\"warning\",\"word\":\"X\",\"title\":\"t\",\"sub\":\"s\"},{\"id\":\"b\",\"level\":\"warning\",\"word\":\"X\",\"title\":\"t\",\"sub\":\"s\"}]}";
+    CHECK(paddy_state_parse(js, strlen(js), &st));
+    CHECK(st.issue_count == 3 && !strcmp(st.health, "warn") && !strcmp(st.issues[1].level, "error") && !strcmp(st.issues[1].code, "0500 0200"));
+    paddy_view_t v;
+    memset(&v, 0, sizeof v);
+    v.mode = PADDY_MODE_PRINTING; v.nozzle_now = 100; v.bed_now = 60;
+    paddy_pcard_t c;
+    paddy_printcard(&st, &v, 100, &c);
+    CHECK(c.level == PADDY_PC_ERROR && c.issue && !strcmp(c.status, "HEATER OVER") && !strcmp(c.line1, "The bed is over its target") && !strcmp(c.line2, "Look at the printer now"));
+    CHECK(!strcmp(c.s1t, "Look at the printer now") && c.s2t[0]);
+    st.issues[1].level[0] = 0;
+    snprintf(st.issues[1].level, sizeof st.issues[1].level, "warning");
+    paddy_printcard(&st, &v, 100, &c);
+    CHECK(c.level == PADDY_PC_WARN && !strcmp(c.status, "CHECK PRINT") && !strcmp(c.line1, "The nozzle is cooling") && !strcmp(c.s1t, "Check the printer soon"));
+    v.mode = PADDY_MODE_IDLE;
+    paddy_printcard(&st, &v, 100, &c);
+    CHECK(!c.issue); /* the idle screen keeps its own words */
+    /* smoke is seen once: the AI's lines carry no "twice in a row" */
+    memset(&st, 0, sizeof st);
+    v.mode = PADDY_MODE_PRINTING;
+    st.has_watch = true; st.watch_on = true; st.watch_at = 90; st.watch_conf = 80;
+    snprintf(st.watch_status, sizeof st.watch_status, "failing");
+    snprintf(st.watch_alert, sizeof st.watch_alert, "failing");
+    snprintf(st.watch_problem, sizeof st.watch_problem, "smoke");
+    paddy_printcard(&st, &v, 100, &c);
+    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.line1, "Smoke seen") && !strcmp(c.s1s, "Smoke seen") && strstr(c.line2, "AI saw smoke"));
+    /* the Health page */
+    const char *hj = "{\"status\":\"warn\",\"rows\":[{\"id\":\"camera\",\"group\":\"camera\",\"name\":\"Camera\",\"status\":\"ok\",\"title\":\"Camera sees the plate\",\"sub\":\"A picture a minute ago\"},"
+                     "{\"id\":\"ams\",\"group\":\"filament\",\"name\":\"AMS\",\"status\":\"warn\",\"title\":\"AMS is humid\",\"sub\":\"Dry the spools\"},"
+                     "{\"id\":\"light\",\"group\":\"camera\",\"name\":\"Light\",\"status\":\"gray\",\"title\":\"Light not checked\",\"sub\":\"No picture\"},"
+                     "{\"id\":\"fil\",\"group\":\"filament\",\"name\":\"Filament\",\"status\":\"bad\",\"title\":\"Not enough PLA\",\"sub\":\"Load more\"}]}";
+    paddy_health_t h;
+    CHECK(paddy_health_parse(hj, strlen(hj), &h));
+    CHECK(h.loaded && h.count == 4 && !strcmp(h.status, "warn") && !strcmp(h.rows[1].title, "AMS is humid"));
+    int ord[PADDY_HEALTH_MAX];
+    paddy_health_order(&h, ord);
+    CHECK(ord[0] == 3 && ord[1] == 1 && ord[2] == 0 && ord[3] == 2 && ord[4] == -1); /* bad, warn, ok, gray */
+}
+
 static void test_heat(void) {
     paddy_heat_t h;
     char t[80];
@@ -2014,6 +2058,7 @@ int main(void) {
     test_temp_label();
     test_fil_used();
     test_printcard();
+    test_issues_health();
     test_alert_flow();
     test_photos();
     printf("%d checks, %d failed\n", checks, failed);

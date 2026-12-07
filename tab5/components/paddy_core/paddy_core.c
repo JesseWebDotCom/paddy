@@ -370,6 +370,28 @@ static bool watch_key(const char *k, js_t *j, void *ctx) {
     return false;
 }
 
+typedef bool (*js_item_fn)(js_t *j, int index, void *ctx);
+static bool js_array(js_t *j, js_item_fn each, void *ctx);
+static bool issue_key(const char *k, js_t *j, void *ctx) {
+    paddy_state_t *s = ctx;
+    int i = s->issue_count;
+    if (!strcmp(k, "level")) return js_string(j, s->issues[i].level, sizeof s->issues[i].level);
+    if (!strcmp(k, "word")) return js_string(j, s->issues[i].word, sizeof s->issues[i].word);
+    if (!strcmp(k, "title")) return js_string(j, s->issues[i].title, sizeof s->issues[i].title);
+    if (!strcmp(k, "sub")) return js_string(j, s->issues[i].sub, sizeof s->issues[i].sub);
+    if (!strcmp(k, "code")) return js_string(j, s->issues[i].code, sizeof s->issues[i].code);
+    return false;
+}
+static bool issue_item(js_t *j, int i, void *ctx) {
+    paddy_state_t *s = ctx;
+    if (i >= 3) return js_skip(j); /* the card has room for the first few */
+    s->issue_count = i;
+    memset(&s->issues[i], 0, sizeof s->issues[i]);
+    if (!js_object(j, issue_key, s)) return false;
+    s->issue_count = i + 1;
+    return true;
+}
+
 static bool state_key(const char *k, js_t *j, void *ctx) {
     paddy_state_t *s = ctx;
     double t[2];
@@ -386,6 +408,13 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "door")) return js_bool(j, &s->door);
     if (!strcmp(k, "caps")) return js_object(j, caps_key, s);
     if (!strcmp(k, "watch")) { s->has_watch = true; return js_object(j, watch_key, s); }
+    if (!strcmp(k, "issues")) {
+        s->issue_count = 0;
+        ws(j);
+        if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }
+        return js_array(j, issue_item, s);
+    }
+    if (!strcmp(k, "health")) return js_string(j, s->health, sizeof s->health);
     if (!strcmp(k, "firmwareNew")) return js_string(j, s->firmware_new, sizeof s->firmware_new);
     if (!strcmp(k, "problem")) return js_string(j, s->problem, sizeof s->problem);
     if (!strcmp(k, "percent")) return js_int(j, &s->percent);
@@ -1317,7 +1346,6 @@ static bool totals_key(const char *k, js_t *j, void *ctx) {
 }
 
 /* Walks an array of objects. each(j, index, ctx) reads one object; items past what it keeps are still read. */
-typedef bool (*js_item_fn)(js_t *j, int index, void *ctx);
 static bool js_array(js_t *j, js_item_fn each, void *ctx) {
     ws(j);
     if (j->p >= j->end || *j->p != '[') return false;
@@ -1756,6 +1784,53 @@ void paddy_ai_lines(const paddy_state_t *s, int64_t now_unix, char out[5][100]) 
     if (s->watch_model[0]) ps_fill_kv(out[4], 100, PS_AI_WHO, k, vl, 5);
 }
 
+/* ---------- GET /api/health ---------- */
+static bool hrow_key(const char *k, js_t *j, void *ctx) {
+    paddy_hrow_t *r = ctx;
+    if (!strcmp(k, "id")) return js_string(j, r->id, sizeof r->id);
+    if (!strcmp(k, "group")) return js_string(j, r->group, sizeof r->group);
+    if (!strcmp(k, "name")) return js_string(j, r->name, sizeof r->name);
+    if (!strcmp(k, "status")) return js_string(j, r->status, sizeof r->status);
+    if (!strcmp(k, "title")) return js_string(j, r->title, sizeof r->title);
+    if (!strcmp(k, "sub")) return js_string(j, r->sub, sizeof r->sub);
+    return false;
+}
+static bool hrow_item(js_t *j, int i, void *ctx) {
+    paddy_health_t *h = ctx;
+    if (i >= PADDY_HEALTH_MAX) return js_skip(j);
+    memset(&h->rows[i], 0, sizeof h->rows[i]);
+    if (!js_object(j, hrow_key, &h->rows[i])) return false;
+    h->count = i + 1;
+    return true;
+}
+static bool health_key(const char *k, js_t *j, void *ctx) {
+    paddy_health_t *h = ctx;
+    if (!strcmp(k, "status")) return js_string(j, h->status, sizeof h->status);
+    if (!strcmp(k, "rows")) {
+        ws(j);
+        if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }
+        return js_array(j, hrow_item, h);
+    }
+    return false;
+}
+bool paddy_health_parse(const char *json, size_t len, paddy_health_t *out) {
+    static paddy_health_t h;
+    memset(&h, 0, sizeof h);
+    js_t j = {json, json + len, 0};
+    if (!js_object(&j, health_key, &h)) return false;
+    h.loaded = true;
+    *out = h;
+    return true;
+}
+static int hrank(const char *s) { return !strcmp(s, "bad") ? 0 : !strcmp(s, "warn") ? 1 : !strcmp(s, "ok") ? 2 : 3; }
+void paddy_health_order(const paddy_health_t *h, int order[PADDY_HEALTH_MAX]) {
+    int n = 0;
+    for (int r = 0; r < 4; r++)
+        for (int i = 0; i < h->count && i < PADDY_HEALTH_MAX; i++)
+            if (hrank(h->rows[i].status) == r) order[n++] = i;
+    for (; n < PADDY_HEALTH_MAX; n++) order[n] = -1;
+}
+
 static bool has_ci(const char *hay, const char *needle) {
     size_t n = strlen(needle);
     for (; *hay; hay++) if (!strncasecmp(hay, needle, n)) return true;
@@ -1789,6 +1864,28 @@ void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_
     else if (out->level == PADDY_PC_ERROR) st = PS_STATUS_FAILING;
     else if (out->level == PADDY_PC_WARN) st = PS_STATUS_CHECK;
     snprintf(out->status, sizeof out->status, "%s", st);
+    /* what the safety and mechanical watchdogs see: the worst issue takes the card (an error beats a warning, and either beats a quiet AI) */
+    int wi = -1;
+    bool busyish = m == PADDY_MODE_PRINTING || m == PADDY_MODE_PAUSED || m == PADDY_MODE_HEATING;
+    for (int i = 0; busyish && i < s->issue_count && i < 3; i++) {
+        bool err = !strcmp(s->issues[i].level, "error");
+        if (wi < 0 || (err && strcmp(s->issues[wi].level, "error"))) wi = i;
+    }
+    if (wi >= 0 && (!strcmp(s->issues[wi].level, "error") || out->level == PADDY_PC_OK)) {
+        bool err = !strcmp(s->issues[wi].level, "error");
+        if (!(out->level == PADDY_PC_ERROR && !err)) out->level = err ? PADDY_PC_ERROR : PADDY_PC_WARN;
+        out->issue = true;
+        snprintf(out->status, sizeof out->status, "%.27s", s->issues[wi].word[0] ? s->issues[wi].word : err ? PS_STATUS_FAILING : PS_STATUS_CHECK);
+        snprintf(out->line1, sizeof out->line1, "%s", s->issues[wi].title);
+        snprintf(out->line2, sizeof out->line2, "%s", s->issues[wi].sub);
+        snprintf(out->s1t, sizeof out->s1t, "%s", err ? PS_PANEL_ISSUE_ERROR_T : PS_PANEL_ISSUE_WARN_T);
+        snprintf(out->s1s, sizeof out->s1s, "%s", err ? PS_PANEL_ISSUE_ERROR_S : PS_PANEL_ISSUE_WARN_S);
+        if (v->nozzle_now > 45 || v->bed_now > 45) {
+            snprintf(out->s2t, sizeof out->s2t, "%s", PS_PANEL_SAFETY_T);
+            snprintf(out->s2s, sizeof out->s2s, "%s", PS_PANEL_SAFETY_S);
+        }
+        return;
+    }
     /* the issue and the instruction slot 1 */
     const ps_problem_t *pr = &PS_PROBLEMS[sizeof PS_PROBLEMS / sizeof PS_PROBLEMS[0] - 1]; /* "other" is last */
     for (size_t i = 0; i < sizeof PS_PROBLEMS / sizeof PS_PROBLEMS[0]; i++) if (!strcmp(PS_PROBLEMS[i].key, s->watch_problem)) pr = &PS_PROBLEMS[i];
@@ -1817,10 +1914,11 @@ void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_
         snprintf(out->s1s, sizeof out->s1s, "%s", PS_PANEL_LOW_FILAMENT_S);
     } else if (out->level == PADDY_PC_ERROR) {
         out->issue = true;
-        ps_fill(out->line1, sizeof out->line1, PS_ISSUE_ERROR_TITLE, NULL, pct, pr, ago);
-        ps_fill(out->line2, sizeof out->line2, PS_ISSUE_ERROR_PART, NULL, pct, pr, ago);
+        /* smoke and flame are seen once, not "twice in a row": a problem may bring its own lines */
+        ps_fill(out->line1, sizeof out->line1, pr->errTitle[0] ? pr->errTitle : PS_ISSUE_ERROR_TITLE, NULL, pct, pr, ago);
+        ps_fill(out->line2, sizeof out->line2, pr->errPart[0] ? pr->errPart : PS_ISSUE_ERROR_PART, NULL, pct, pr, ago);
         ps_fill(out->s1t, sizeof out->s1t, PS_PANEL_ERROR_T, NULL, pct, pr, ago);
-        ps_fill(out->s1s, sizeof out->s1s, PS_PANEL_ERROR_S, NULL, pct, pr, ago);
+        ps_fill(out->s1s, sizeof out->s1s, pr->errTitle[0] ? pr->errTitle : PS_PANEL_ERROR_S, NULL, pct, pr, ago);
     } else if (out->level == PADDY_PC_WARN) {
         out->issue = true;
         ps_fill(out->line1, sizeof out->line1, PS_ISSUE_WARN_TITLE, NULL, pct, pr, ago);
@@ -2204,6 +2302,7 @@ static const struct { int what; const char *method, *path; } API_ROUTES[] = {
     {PADDY_API_PSTART, "POST", "/api/print/start"},
     {PADDY_API_OBJECTS, "GET", "/api/print/objects"},
     {PADDY_API_PRINTINFO, "GET", "/api/print/info"},
+    {PADDY_API_HEALTH, "GET", "/api/health"},
     {PADDY_API_SKIP, "POST", "/api/print/skip"},
     {PADDY_API_TLIST, "GET", "/api/timelapse"},
     {PADDY_API_TDELETE, "POST", "/api/timelapse/delete"},

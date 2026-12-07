@@ -28,6 +28,10 @@
 #define PS_PANEL_LOW_FILAMENT_S "It may not last the whole print"
 #define PS_PANEL_PRINTER_FIX_T "Fix the problem, then resume"
 #define PS_PANEL_PRINTER_FIX_S "The print is paused safely"
+#define PS_PANEL_ISSUE_ERROR_T "Look at the printer now"
+#define PS_PANEL_ISSUE_ERROR_S "The card above says what was found"
+#define PS_PANEL_ISSUE_WARN_T "Check the printer soon"
+#define PS_PANEL_ISSUE_WARN_S "The card above says what was found"
 #define PS_ISSUE_WARN_TITLE "Possible {what}, {pct}% sure"
 #define PS_ISSUE_WARN_PART "AI saw {words} {ago}"
 #define PS_ISSUE_ERROR_TITLE "{What}, twice in a row"
@@ -48,23 +52,23 @@
 #define PS_AI_WHO "Looked at by {model}"
 
 /* the problem words, by the model's problem key */
-typedef struct { const char *key, *name, *sees, *words; } ps_problem_t;
+typedef struct { const char *key, *name, *sees, *words, *errTitle, *errPart; } ps_problem_t;
 static const ps_problem_t PS_PROBLEMS[] = {
-    {"spaghetti", "spaghetti", "spaghetti", "tangled filament"},
-    {"detached", "detached part", "a detached part", "a loose part"},
-    {"blob", "blob", "a blob", "a nozzle blob"},
-    {"layer-shift", "layer shift", "a layer shift", "layers shifted"},
-    {"no-extrusion", "no extrusion", "no extrusion", "no filament out"},
-    {"smoke", "smoke", "smoke", "smoke"},
-    {"flame", "flame", "a flame", "a flame"},
-    {"toolhead-off", "toolhead off", "the toolhead out of place", "a loose toolhead"},
-    {"plate-off", "plate out of place", "a plate out of place", "a loose plate"},
-    {"knocked-loose", "loose print", "a print knocked loose", "a loose print"},
-    {"toolhead-hit", "toolhead hit", "the toolhead hit the print", "a toolhead crash"},
-    {"first-layer", "first layer problem", "a first layer problem", "a weak first layer"},
-    {"plate-not-clear", "object on the plate", "something on the plate", "something on the plate"},
-    {"plate-type", "plate check", "a different plate", "a different plate"},
-    {"other", "problem", "a problem", "something odd"},
+    {"spaghetti", "spaghetti", "spaghetti", "tangled filament", "", ""},
+    {"detached", "detached part", "a detached part", "a loose part", "", ""},
+    {"blob", "blob", "a blob", "a nozzle blob", "", ""},
+    {"layer-shift", "layer shift", "a layer shift", "layers shifted", "", ""},
+    {"no-extrusion", "no extrusion", "no extrusion", "no filament out", "", ""},
+    {"smoke", "smoke", "smoke", "smoke", "{What} seen", "AI saw {words} {ago}"},
+    {"flame", "flame", "a flame", "a flame", "{What} seen", "AI saw {words} {ago}"},
+    {"toolhead-off", "toolhead off", "the toolhead out of place", "a loose toolhead", "", ""},
+    {"plate-off", "plate out of place", "a plate out of place", "a loose plate", "", ""},
+    {"knocked-loose", "loose print", "a print knocked loose", "a loose print", "", ""},
+    {"toolhead-hit", "toolhead hit", "the toolhead hit the print", "a toolhead crash", "", ""},
+    {"first-layer", "first layer problem", "a first layer problem", "a weak first layer", "", ""},
+    {"plate-not-clear", "object on the plate", "something on the plate", "something on the plate", "", ""},
+    {"plate-type", "plate check", "a different plate", "a different plate", "", ""},
+    {"other", "problem", "a problem", "something odd", "", ""},
 };
 
 /* every line that must fit on one line: the id, the text with its placeholders filled by the worst case, the font size and the width in pixels */
@@ -97,6 +101,10 @@ static const ps_line_t PS_LINES[] = {
     {"panel.lowFilament.s", "It may not last the whole print", 14, 640},
     {"panel.printerFix.t", "Fix the problem, then resume", 22, 640},
     {"panel.printerFix.s", "The print is paused safely", 14, 640},
+    {"panel.issueError.t", "Look at the printer now", 22, 640},
+    {"panel.issueError.s", "The card above says what was found", 14, 640},
+    {"panel.issueWarn.t", "Check the printer soon", 22, 640},
+    {"panel.issueWarn.s", "The card above says what was found", 14, 640},
     {"issue.warnTitle", "Possible plate out of place, 100% sure", 26, 880},
     {"issue.warnPart", "AI saw the toolhead out of place 10 min ago", 26, 880},
     {"issue.errorTitle", "Plate out of place, twice in a row", 26, 880},
@@ -115,4 +123,10 @@ static const ps_line_t PS_LINES[] = {
     {"ai.when", "Checked 10 min ago", 22, 700},
     {"ai.every", "Every 15 min", 22, 700},
     {"ai.who", "Looked at by MaiPai Home vision", 22, 700},
+    {"problem.smoke.errorTitle", "Plate out of place seen", 26, 880},
+    {"problem.smoke.panelSub", "Plate out of place seen", 14, 640},
+    {"problem.smoke.errorPart", "AI saw the toolhead out of place 10 min ago", 26, 880},
+    {"problem.flame.errorTitle", "Plate out of place seen", 26, 880},
+    {"problem.flame.panelSub", "Plate out of place seen", 14, 640},
+    {"problem.flame.errorPart", "AI saw the toolhead out of place 10 min ago", 26, 880},
 };

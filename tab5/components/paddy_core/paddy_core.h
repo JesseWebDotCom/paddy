@@ -87,6 +87,9 @@ typedef struct {
     double nozzle_mm;  /* the nozzle diameter the printer reports, 0 when it has not said */
     int64_t sound_test; /* the server asked for the test chime at this time (unix ms); a change means play it */
     int64_t ended_at;  /* unix seconds when the server saw this print finish or fail; 0 = not seen (old news after a restart) */
+    int issue_count;     /* what the safety and mechanical watchdogs see right now (the server's own words for the top card) */
+    struct { char level[10], word[28], title[100], sub[100], code[20]; } issues[3];
+    char health[8];      /* the worst row of the Health page: ok, warn or bad; empty when the server does not say */
     bool has_watch;      /* the server has Print watch (the "watch" part of the state) */
     bool watch_on;       /* Print watch is switched on */
     char watch_status[12]; /* the last verdict: ok, warning or failing; empty before the first */
@@ -168,6 +171,14 @@ typedef struct {
 } paddy_watch_chip_t;
 /* Same wording as the web app (watch.js wChip). Shown while a print is on or just ended, and only when Print watch is on. */
 void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c);
+/* ---------- GET /api/health: the Health page, one row per check ---------- */
+#define PADDY_HEALTH_MAX 14
+typedef struct { char id[20], group[12], name[28], status[8], title[90], sub[130]; } paddy_hrow_t;
+typedef struct { bool loaded; char status[8]; int count; paddy_hrow_t rows[PADDY_HEALTH_MAX]; } paddy_health_t;
+bool paddy_health_parse(const char *json, size_t len, paddy_health_t *out);
+/* The rows worst first (bad, warn, ok, gray), the order the Tab5 shows them in: the order[] indexes into rows. */
+void paddy_health_order(const paddy_health_t *h, int order[PADDY_HEALTH_MAX]);
+
 /* ---------- the print card: what the top card, the instruction panel and the AI icon say, from one place ---------- */
 typedef enum { PADDY_PC_OK, PADDY_PC_WARN, PADDY_PC_ERROR } paddy_pc_level_t;
 typedef enum { PADDY_AI_HIDDEN, PADDY_AI_WATCHING, PADDY_AI_CHECKING, PADDY_AI_POSSIBLE, PADDY_AI_FAILING, PADDY_AI_UNREACHABLE } paddy_ai_t;
@@ -636,7 +647,7 @@ enum {
     PADDY_API_OBJECTS, PADDY_API_SKIP, PADDY_API_TLIST, PADDY_API_TDELETE,
     PADDY_API_PENDING, PADDY_API_APPROVE, PADDY_API_DENY, PADDY_API_DEVICES, PADDY_API_ROLE, PADDY_API_DEVDEL,
     PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_SITES,
-    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_PRINTINFO, PADDY_API_PRINTERS, PADDY_API_LAST
+    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_PRINTINFO, PADDY_API_PRINTERS, PADDY_API_HEALTH, PADDY_API_LAST
 };
 /* The HTTP method ("GET", "POST" or "DELETE") and path for a request. arg is added to the path for the ones that take
  * one (a screen to remove). false for a number that is not one of the above. */

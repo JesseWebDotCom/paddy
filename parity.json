@@ -442,8 +442,8 @@
       "routes": [
         "/api/health"
       ],
-      "tab5": "planned",
-      "note": "Web only for now (Settings > Health, web/health.js). The Tab5 should show the same rows from /api/health and turn a header icon amber or red from the state field health, and should show the watchdog issues from the state field issues on the top card (the server sends them in the card's words)."
+      "tab5": "built",
+      "note": "The Tab5 shows the same rows from /api/health in Settings > Health (build_health in paddy_ui.c, worst first), turns a header icon amber or red from the state field health, and shows the watchdog issues from the state field issues on the print card in the server's own words."
     }
   ],
   "internalRoutes": {
@@ -498,8 +498,8 @@
     "printTips": "built",
     "tipsHidden": "built",
     "watch": "built",
-    "issues": "planned",
-    "health": "planned"
+    "issues": "built",
+    "health": "built"
   },
   "help": {
     "about": "Guided help. The lessons are written once in help/lessons.json; tools/genhelp.py makes web/lessons.js and tab5/components/paddy_ui/paddy_lessons.h from it. Every lesson listed here must exist on the web app and on the Tab5, with the same cards.",
@@ -544,6 +544,7 @@
       "s-camera",
       "s-details",
       "s-notices",
+      "s-health",
       "s-people",
       "s-settings",
       "s-server",

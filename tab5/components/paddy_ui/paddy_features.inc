@@ -39,6 +39,7 @@ static struct {
     char err[160];
     bool plate_dismissed;      /* "Not yet" was said for this question */
     paddy_objects_t obj;
+    paddy_health_t health; /* the Health page: one row per check */
     paddy_pinfo_t pinfo; /* what the running print is: model name, description, designer, filaments, weight */
     bool objsel[PADDY_OBJ_MAX];
     paddy_tl_t tl[PADDY_TL_MAX];
@@ -1080,6 +1081,7 @@ static void f_refresh_lists(int screen) {
     else if (screen == S_NETWORK) f_get(PADDY_API_SERVER);
     else if (screen == S_WIFI) { f_get(PADDY_API_SERVER); f_get(PADDY_API_PRINTERS); }
     else if (screen == S_PRINTERS || screen == S_PRINTER) f_get(PADDY_API_PRINTERS);
+    else if (screen == S_HEALTH) { FT.health.loaded = false; f_get(PADDY_API_HEALTH); }
     else if (screen == S_FIND) { f_get(PADDY_API_SITES); f_get(PADDY_API_SERVER); }
     for (int i = 0; i < 8; i++) FT.pg[i] = 0;
 }
@@ -1492,6 +1494,12 @@ static void feat_http(int what, int status, const char *body, size_t len) {
             f_sheet(F_SHEET_START);
             return;
         }
+        break;
+    case PADDY_API_HEALTH:
+        if (status == 200) paddy_health_parse(body, len, &FT.health);
+        else { memset(&FT.health, 0, sizeof FT.health); FT.health.loaded = true; FT.health.count = -1; }
+        G.rev++;
+        render(false);
         break;
     case PADDY_API_PRINTINFO:
         if (status == 200) paddy_pinfo_parse(body, len, &FT.pinfo);
