@@ -291,8 +291,8 @@ const gearBtn=()=>`<button class="ibtn" data-act="go" data-v="settings" aria-lab
 const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${spoolStrip()}${lampBtn()}${helpBtn()}${gearBtn()}`,true);
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}${t==='Help'?'':helpBtn()}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
-const tileB=(i,l,v,a)=>`<button class="tile" data-act="go" data-v="controls" aria-label="${l} ${deg(v)}">${tIc(i,56,a)}<div>${sr(l)}<b>${deg(v)}</b></div>${tAr(a)}</button>`;
-const tilesRow=()=>`<div class="tiles">${tileB('nozzle','Nozzle',S.nozzle[0],S.nozzle)}${tileB('heat','Bed',S.bed[0],S.bed)}${S.caps.chamber?tileB('chamber','Chamber',S.chamber,chA()):''}</div>`;
+const tileB=(i,l,v,a,hk)=>`<button class="tile" data-act="${hk?'heat':'go'}" data-v="${hk||'controls'}" aria-label="${l} ${deg(v)}${hk?', change the temperature':''}">${tIc(i,56,a)}<div>${sr(l)}<b>${deg(v)}</b></div>${tAr(a)}</button>`;
+const tilesRow=()=>`<div class="tiles">${tileB('nozzle','Nozzle',S.nozzle[0],S.nozzle,'nozzle')}${tileB('heat','Bed',S.bed[0],S.bed,'bed')}${S.caps.chamber?tileB('chamber','Chamber',S.chamber,chA()):''}</div>`;
 const camBox=cls=>S.cam?`<span data-cam="${cls}"></span>`:`<div class="nocam">${cls==='full'?pose('camera',200,'bob'):''}<div>Camera not available</div></div>`;
 
 /* ---------- screens ---------- */
@@ -392,9 +392,9 @@ function failScr(){
  return `<div class="scr" style="align-items:stretch">${helpFab()}<div class="failhd">${ic('alert',84)}<div class="big2">Print failed</div></div><div class="failbody"><div class="jn">${esc(jn())}${S.pct?` <span class="dim">· stopped at ${S.pct}%</span>`:''}</div><p class="${(S.err||'').length>110?'long':''}">${esc(S.err||'The printer stopped this print.')}</p><p class="s">${S.errCode?'Code '+esc(S.errCode)+'. ':''}${esc(cool||'Check the plate and the nozzle before you print again.')}</p>${gHow()}${S.alerts.length?`<button class="btn sm out" data-act="go" data-v="notices">${ic('warn',34)}${S.alerts.length} printer ${S.alerts.length>1?'notices':'notice'}</button>`:''}</div>${gBar()}<div class="acts"><button class="btn pri f1" data-act="done">Dismiss</button><span class="gapx"></span><button class="btn out f1" data-act="go" data-v="details">View details${ic('right',34)}</button></div></div>`}
 function details(){
  const done=S.mode==='done',failed=S.mode==='failed',el=S.pct>0&&S.pct<100?Math.round(rem()*S.pct/(100-S.pct)):0;
- const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;const tcell=(i,l,a)=>`<div class="dc">${tIc(i,40,a)}${sr(l)}<b>${deg(a[0])}</b></div>`;
+ const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;const tcell=(i,l,a,hk)=>`<div class="dc"${hk?` data-act="heat" data-v="${hk}" role="button" tabindex="0" aria-label="${l}, change the temperature"`:''}>${tIc(i,40,a)}${sr(l)}<b>${deg(a[0])}</b></div>`;
  return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div class="dpic" style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none;background:#15171a">${detPic()}</div><div class="grow"><div class="jn" style="font-size:46px">${esc(jn())}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(rem())+' remaining'}</span></div>${mwLink()}${wChip()}</div></div>
- <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?tcell('chamber','Chamber',chA()):cell('spool','Filament',AMS.length?AMS.map(a=>esc(a.t)).join(' '):'-')}${tcell('nozzle','Nozzle',S.nozzle)}${tcell('heat','Bed',S.bed)}</div>
+ <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?tcell('chamber','Chamber',chA()):cell('spool','Filament',AMS.length?AMS.map(a=>esc(a.t)).join(' '):'-')}${tcell('nozzle','Nozzle',S.nozzle,'nozzle')}${tcell('heat','Bed',S.bed,'bed')}</div>
  <div class="row" style="gap:16px;flex-wrap:nowrap;margin-top:auto;flex:none"><button class="btn out f1" style="height:96px" data-act="go" data-v="camera">${ic('camera',40)}View camera</button>${S.mode==='printing'||S.mode==='paused'?`<button class="btn out f1" style="height:96px" data-act="go" data-v="objects">${ic('skip',40)}Skip objects</button>`:''}</div></div>`}
 function camHud(){
  if(S.hudOff)return `<div class="hud off glass" data-act="noop"><b>${S.pct}%</b><button class="ibtn" data-act="hud" aria-label="Show the side panel">${ic('left',30)}</button></div>`;
@@ -624,6 +624,13 @@ function network(){
 const CONF={pause:{t:'Pause the print?',b:'The toolhead parks and the heaters stay on. You can resume any time.',ok:'Pause',a:'dopause'},
  cancel:{t:'Cancel this print?',b:'The print stops for good and cannot be resumed.',ok:'Cancel print',a:'docancel',d:1},
  cool:{t:'Turn the heaters off?',b:'The print will fail if the nozzle or bed cools down.',ok:'Turn off',a:'docool',d:1}};
+/* tap the Nozzle or Bed: steps of 5, the usual materials, Set (the same as the Tab5's temperature sheet) */
+function heatSheet(){
+ const h=S.hs,bed=h.k==='bed',pre=bed?[['Off',0],['PLA',60],['PETG',80],['ABS',100]]:[['Off',0],['PLA',210],['PETG',240],['ABS',260]];
+ return `<div class="ovl"><div class="sheet heats"><h3>${bed?'Bed':'Nozzle'} temperature</h3><p class="dim">0 to ${bed?110:300}°</p>
+ <div class="hrow"><button class="btn" data-act="hstep" data-v="-5" aria-label="Down 5">${ic('minus',48)}</button><b class="hbig">${h.v===0?'Off':deg(h.v)}</b><button class="btn" data-act="hstep" data-v="5" aria-label="Up 5">${ic('plus',48)}</button></div>
+ <div class="row hpre">${pre.map(([n,t])=>`<button class="btn ${h.v===t?'pri':''}" data-act="hpre" data-v="${t}">${n}${t?' '+t:''}</button>`).join('')}</div>
+ <div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="hset">Set</button></div></div></div>`}
 function sheet(){
  const s=S.sheet;if(!s)return '';
  if(s==='fetch')return fetchSheet();
@@ -632,6 +639,7 @@ function sheet(){
  if(s==='photo'&&S.photo)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/snapshots/get?name=${encodeURIComponent(S.photo)}" alt=""></div>`;
  if(s==='alerts'&&S.al)return alertSheet();
  if(s==='stop')return `<div class="ovl"><div class="sheet"><h3>Stop this print?</h3><p>${esc(jn())} will stop at layer ${S.layer}. This cannot be undone. Hold Stop to confirm.</p><div class="row" style="gap:64px"><button class="btn pri" data-act="close">Keep printing</button><button class="btn dng hold" data-hold>Hold to stop<i></i></button></div></div></div>`;
+ if(s==='heat'&&S.hs)return heatSheet();
  if(s==='confirm'){const c=S.confirm;return `<div class="ovl"><div class="sheet"><h3>${c.t}</h3><p>${c.b}</p><div class="row" style="gap:64px"><button class="btn" data-act="close">Not now</button><button class="btn ${c.d?'dng':'pri'}" data-act="okconf">${c.ok}</button></div></div></div>`}
  return ''}
 function startSheets(s){
@@ -745,7 +753,7 @@ let lastPT=null;
 
 /* ---------- actions ---------- */
 function go(s){for(const k in PGS)PGS[k]=0;if(s==='clean'){S.clean=Date.now()+30000;render();return}S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='find'){S.sinfo||loadInfo();loadSites()}if(s==='sites')loadSites();if(s==='watch'){WD.msg=WD.err='';wLoad()}if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}if(s==='activity'){S.audit=null;loadAudit()}if(s==='library'){S.lib=null;S.pf=null;loadLib();loadCfg()}if(s==='display')loadCfg();if(s==='queue'){S.queue=null;loadQueue()}if(s==='timelapse'){S.tls=null;loadTL()}if(s==='costs'||s==='tlset')loadCfg();if(s==='objects'){S.objs=null;loadObjs()}if(s==='photos'){S.snaps=null;loadSnaps()}if(s==='alertppl')loadPeople().then(render)}
-const CTRL=new Set(['wsave','wtest','wtog','wauto','wprov','wmin','wthr','wrot','mwpics','fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','presence','preslv','tlfetch','tldelp','tlkeep','tlcap','tlsync','tlvdel','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok','tiphide','tipsw','tipsreset']);
+const CTRL=new Set(['wsave','wtest','wtog','wauto','wprov','wmin','wthr','wrot','mwpics','fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','presence','preslv','tlfetch','tldelp','tlkeep','tlcap','tlsync','tlvdel','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok','tiphide','tipsw','tipsreset','heat','hstep','hpre','hset']);
 function act(a,v,k){
  if(S.role==='view'&&CTRL.has(a)){toast('This screen is view only. Sign in with the full PIN to control the printer.',true);return}
  switch(a){
@@ -771,6 +779,10 @@ function act(a,v,k){
     if(c.a==='docool'){cmd({action:'heat',kind:'nozzle',value:0});cmd({action:'heat',kind:'bed',value:0});if(S.draft){S.draft.n=0;S.draft.b=0}}
     break}
   case 'close':S.sheet=null;break;
+  case 'heat':S.hs={k:v,v:v==='bed'?S.bed[1]:S.nozzle[1]};S.sheet='heat';break;
+  case 'hstep':S.hs.v=Math.max(0,Math.min(S.hs.k==='bed'?110:300,S.hs.v+(+v)));break;
+  case 'hpre':S.hs.v=+v;break;
+  case 'hset':{const h=S.hs;if(h.v===0&&busy()){toast('The print would fail with the heater off. Stop the print first to turn it off.',true);return}cmd({action:'heat',kind:h.k,value:h.v});S.sheet=null;break}
   case 'stopask':S.sheet='stop';break;
   case 'resume':cmd({action:'resume'});return;
   case 'dismiss':S.dismissed=true;S.mode='printing';break;

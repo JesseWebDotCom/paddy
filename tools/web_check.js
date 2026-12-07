@@ -109,5 +109,27 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   const t2=T.makeToner();t2(mk(undefined));
   if(t2(mk({on:true,status:'failing',alert:'failing',alertAt:50}))!==null)fail('an alert from before this screen loaded played a tone');
 }
+// 9. the temperature sheet: tap the Nozzle or Bed tile, steps of 5 clamped to 0..110 and 0..300, the presets, and Set sends the heat command
+{
+  const m=src.match(/function heatSheet\(\)\{[\s\S]*?\nfunction sheet\(\)/);
+  const am=src.match(/case 'heat':[\s\S]*?cmd\(\{action:'heat',kind:h\.k,value:h\.v\}\);S\.sheet=null;break\}/);
+  if(!m||!am)fail('temperature sheet code not found');
+  else{
+    const sent=[];const S={hs:null,sheet:null,bed:[30,0],nozzle:[26,0],units:'C',mode:'idle'};
+    const body=m[0].replace(/\nfunction sheet\(\)$/,'');
+    const f=new Function('S','ic','deg','cmd','busy','toast','v','k',body+';return function(a,v){switch(a){'+am[0]+'}};');
+    const run=f(S,()=>'',x=>x+'°',o=>sent.push(o),()=>false,()=>{});
+    const heatSheet=new Function('S','ic','deg',body+';return heatSheet')(S,()=>'',x=>x+'°');
+    run('heat','bed');
+    if(S.sheet!=='heat'||S.hs.k!=='bed'||S.hs.v!==0)fail('tapping the bed did not open its sheet at the current target');
+    if(!/Bed temperature/.test(heatSheet())||!/PLA 60/.test(heatSheet())||!/ABS 100/.test(heatSheet()))fail('the bed sheet lacks its title or presets');
+    run('hpre',80);if(S.hs.v!==80)fail('a preset did not set the value');
+    for(let i=0;i<10;i++)run('hstep',5);if(S.hs.v!==110)fail('the bed did not stop at 110');
+    run('hstep',-5);run('hset');
+    if(sent.length!==1||sent[0].kind!=='bed'||sent[0].value!==105||S.sheet!==null)fail('Set did not send the bed temperature and close');
+    run('heat','nozzle');for(let i=0;i<70;i++)run('hstep',5);if(S.hs.v!==300)fail('the nozzle did not stop at 300');
+    if(!/Nozzle temperature/.test(heatSheet())||!/PETG 240/.test(heatSheet()))fail('the nozzle sheet lacks its title or presets');
+  }
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);
