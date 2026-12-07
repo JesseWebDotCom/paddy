@@ -117,18 +117,23 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   else{
     const sent=[];const S={hs:null,sheet:null,bed:[30,0],nozzle:[26,0],units:'C',mode:'idle'};
     const body=m[0].replace(/\nfunction sheet\(\)$/,'');
-    const f=new Function('S','ic','deg','cmd','busy','toast','v','k',body+';return function(a,v){switch(a){'+am[0]+'}};');
-    const run=f(S,()=>'',x=>x+'°',o=>sent.push(o),()=>false,()=>{});
-    const heatSheet=new Function('S','ic','deg',body+';return heatSheet')(S,()=>'',x=>x+'°');
+    const PSx={presets:{job:'Job',bed:[{name:'Off',t:0},{name:'PLA',t:60},{name:'PETG',t:80},{name:'ABS',t:100},{name:'ASA',t:100},{name:'TPU',t:50}],nozzle:[{name:'Off',t:0},{name:'PLA',t:210},{name:'PETG',t:240},{name:'ABS',t:260},{name:'ASA',t:260},{name:'TPU',t:230}]}};let PIx=null;
+    const f=new Function('S','ic','deg','cmd','busy','toast','v','k','PS','PI','esc',body+';return function(a,v){switch(a){'+am[0]+'}};');
+    const run=f(S,()=>'',x=>x+'°',o=>sent.push(o),()=>false,()=>{},undefined,undefined,PSx,null,x=>String(x));
+    const mk=pi=>new Function('S','ic','deg','PS','PI','esc',body+';return heatSheet')(S,()=>'',x=>x+'°',PSx,pi,x=>String(x));const heatSheet=mk(null);
     run('heat','bed');
     if(S.sheet!=='heat'||S.hs.k!=='bed'||S.hs.v!==0)fail('tapping the bed did not open its sheet at the current target');
-    if(!/Bed temperature/.test(heatSheet())||!/PLA 60/.test(heatSheet())||!/ABS 100/.test(heatSheet()))fail('the bed sheet lacks its title or presets');
+    if(!/Bed temperature/.test(heatSheet())||!/<small>PLA<\/small><b>60°/.test(heatSheet())||!/<small>ABS<\/small><b>100°/.test(heatSheet())||!/<small>TPU<\/small><b>50°/.test(heatSheet()))fail('the bed sheet lacks its title or presets');
     run('hpre',80);if(S.hs.v!==80)fail('a preset did not set the value');
+    if(!/chp pri" data-act="hpre" data-v="80"/.test(heatSheet()))fail('the chip whose value equals the pending value must be highlighted');
+    if(heatSheet().indexOf('hpre')>heatSheet().indexOf('hrow'))fail('the preset chips must sit above the stepper');
+    if(/>Job</.test(heatSheet()))fail('there must be no Job chip when no print is loaded');
+    S.job='x';if(!/<small>Job<\/small><b>65°/.test(mk({job:'x',jobBedC:65})()))fail('a loaded print with its own bed temperature must get a Job chip');S.job='';
     for(let i=0;i<10;i++)run('hstep',5);if(S.hs.v!==110)fail('the bed did not stop at 110');
     run('hstep',-5);run('hset');
     if(sent.length!==1||sent[0].kind!=='bed'||sent[0].value!==105||S.sheet!==null)fail('Set did not send the bed temperature and close');
     run('heat','nozzle');for(let i=0;i<70;i++)run('hstep',5);if(S.hs.v!==300)fail('the nozzle did not stop at 300');
-    if(!/Nozzle temperature/.test(heatSheet())||!/PETG 240/.test(heatSheet()))fail('the nozzle sheet lacks its title or presets');
+    if(!/Nozzle temperature/.test(heatSheet())||!/<small>PETG<\/small><b>240°/.test(heatSheet()))fail('the nozzle sheet lacks its title or presets');
   }
 }
 // 10. the v21 print screen: the words come from the shared strings, the AI states and alert cards follow the rules, and every panel line fits on one line

@@ -648,10 +648,15 @@ const CONF={pause:{t:'Pause the print?',b:'The toolhead parks and the heaters st
  cool:{t:'Turn the heaters off?',b:'The print will fail if the nozzle or bed cools down.',ok:'Turn off',a:'docool',d:1}};
 /* tap the Nozzle or Bed: steps of 5, the usual materials, Set (the same as the Tab5's temperature sheet) */
 function heatSheet(){
- const h=S.hs,bed=h.k==='bed',pre=bed?[['Off',0],['PLA',60],['PETG',80],['ABS',100]]:[['Off',0],['PLA',210],['PETG',240],['ABS',260]];
- return `<div class="ovl"><div class="sheet heats"><h3>${bed?'Bed':'Nozzle'} temperature</h3><p class="dim">0 to ${bed?110:300}°</p>
+ const h=S.hs,bed=h.k==='bed';
+ // one row of large chips above the stepper: Off and the materials (help/presets.json, the same on the Tab5), and Job when the loaded print asks for its own
+ const jt=PI&&PI.job===S.job?(bed?PI.jobBedC:PI.jobNozzleC):0;
+ const pre=((typeof PS!=='undefined'&&PS.presets&&PS.presets[bed?'bed':'nozzle'])||[]).map(p=>[p.name,p.t]);
+ if(jt>0)pre.push([PS.presets.job||'Job',jt]);
+ return `<div class="ovl"><div class="sheet heats"><h3>${bed?'Bed':'Nozzle'} temperature</h3>
+ <div class="row hpre">${pre.map(([n,t])=>`<button class="btn chp ${h.v===t?'pri':''}" data-act="hpre" data-v="${t}">${t?`<small>${esc(n)}</small>`:''}<b>${t?deg(t):esc(n)}</b></button>`).join('')}</div>
  <div class="hrow"><button class="btn" data-act="hstep" data-v="-5" aria-label="Down 5">${ic('minus',48)}</button><b class="hbig">${h.v===0?'Off':deg(h.v)}</b><button class="btn" data-act="hstep" data-v="5" aria-label="Up 5">${ic('plus',48)}</button></div>
- <div class="row hpre">${pre.map(([n,t])=>`<button class="btn ${h.v===t?'pri':''}" data-act="hpre" data-v="${t}">${n}${t?' '+t:''}</button>`).join('')}</div>
+ <p class="dim">0 to ${bed?110:300}°</p>
  <div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="hset">Set</button></div></div></div>`}
 function sheet(){
  const s=S.sheet;if(!s)return '';
