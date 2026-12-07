@@ -4,9 +4,9 @@ Nothing here is set automatically. Paste each item into the repository settings 
 
 ## About box (the gear next to "About" on the front page)
 
-- **Description:** Add a touchscreen to your Bambu Lab printer: an M5Stack Tab5, an old phone or tablet, or any browser.
+- **Description:** Add a touchscreen to your Bambu Lab printer, with an AI that watches the camera for failed prints. An M5Stack Tab5, an old phone or tablet, or any browser. Works with MaiPai Home or any OpenAI-compatible server, and with AI agents through MCP.
 - **Website:** https://jessewebdotcom.github.io/paddy/
-- **Topics:** bambu-lab, 3d-printing, p1s, esp32-p4, m5stack-tab5, mqtt, self-hosted, pwa, lvgl, proxmox
+- **Topics:** bambu-lab, 3d-printing, p1s, esp32-p4, m5stack-tab5, mqtt, self-hosted, pwa, lvgl, proxmox, ai, mcp, print-failure-detection, spaghetti-detection
 
 The tagline, used in the README, the docs home page and the web app manifest, is: A touch screen for your Bambu Lab printer.
 

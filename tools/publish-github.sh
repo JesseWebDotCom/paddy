@@ -10,8 +10,8 @@ cd "$(dirname "$0")/.."
 GO=0; [ "${1:-}" = "--go" ] && GO=1
 REPO="JesseWebDotCom/paddy"
 VERSION="${PADDY_VERSION:-0.1.0}"
-DESC="Add a touchscreen to your Bambu Lab printer: an M5Stack Tab5, an old phone or tablet, or any browser."
-TOPICS="bambu-lab 3d-printing p1s esp32-p4 m5stack-tab5 mqtt self-hosted pwa lvgl proxmox"
+DESC="Add a touchscreen to your Bambu Lab printer, with an AI that watches the camera for failed prints. An M5Stack Tab5, an old phone or tablet, or any browser. Works with MaiPai Home or any OpenAI-compatible server, and with AI agents through MCP."
+TOPICS="bambu-lab 3d-printing p1s esp32-p4 m5stack-tab5 mqtt self-hosted pwa lvgl proxmox ai mcp print-failure-detection spaghetti-detection"
 say() { printf '%s\n' "$*"; }
 run() { if [ "$GO" = 1 ]; then say "+ $*"; eval "$*"; else say "  [plan] $*"; fi; }
 

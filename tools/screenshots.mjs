@@ -2,6 +2,7 @@
 // Used by tools/screenshots.sh:  node tools/screenshots.mjs <chrome> <base url> <out dir> <profile dir>
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 
 const [chrome, base, out, profile] = process.argv.slice(2);
 const port = 9400 + Math.floor(Math.random() * 400);
@@ -21,8 +22,26 @@ ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id
 const cdp = (method, params = {}) => new Promise(res => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
 const js = async expr => (await cdp('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
 
-async function shot(file, { scenario, theme, w, h, screen, mobile }) {
+// Print watch: a pretend vision server that always says the print is failing, so the pictures can show a warning. Demo data only.
+let vis;
+async function watchOn() {
+  if (!vis) {
+    vis = createServer((req, res) => {
+      req.resume();
+      const t = JSON.stringify({ status: 'failing', problem: 'spaghetti', confidence: 0.9, reason: 'Loose filament is tangled around the nozzle and the part has come off the plate.' });
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: t } }] }));
+    }).listen(0, '127.0.0.1');
+    await new Promise(r => vis.once('listening', r));
+  }
+  const H = { 'X-Paddy': '1', 'Content-Type': 'application/json' };
+  await fetch(`${base}/api/watch`, { method: 'POST', headers: H, body: JSON.stringify({ on: true, provider: 'openai', url: `http://127.0.0.1:${vis.address().port}`, model: 'demo-vision', minutes: 3, threshold: 'warning' }) });
+  for (let i = 0; i < 2; i++) await fetch(`${base}/api/watch/test`, { method: 'POST', headers: H, body: '{}' });
+}
+
+async function shot(file, { scenario, theme, w, h, screen, mobile, watch }) {
   await fetch(`${base}/demo/scenario?name=${scenario}`, { method: 'POST' });
+  if (watch) await watchOn();
   await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!mobile });
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
   await cdp('Page.navigate', { url: base + '/' });
@@ -51,6 +70,8 @@ const jobs = [
   ['web-library-light.png', { scenario: 'idle', theme: 'light', ...D, screen: 'library' }],
   ['web-timelapse-light.png', { scenario: 'idle', theme: 'light', ...D, screen: 'timelapse' }],
   ['web-settings-light.png', { scenario: 'idle', theme: 'light', ...D, screen: 'settings' }],
+  ['web-print-watch-light.png', { scenario: 'printing', theme: 'light', ...D, watch: true }],
 ];
-for (const [f, o] of jobs) await shot(f, o);
-ws.close(); proc.kill();
+const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
+for (const [f, o] of jobs) if (!only || only.includes(f)) await shot(f, o);
+ws.close(); proc.kill(); if (vis) vis.close();

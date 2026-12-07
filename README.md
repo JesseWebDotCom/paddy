@@ -20,11 +20,22 @@
 
 <p align="center">Unofficial. Not endorsed by Bambu Lab.</p>
 
+## Watches your print for you
+
+<p align="center"><img src="docs/img/web-print-watch-light.png" width="520" alt="Web app: the front page during a print with a red Looks like it is failing chip under the Printing label, and the AI's reason, from demo data"></p>
+
+Every few minutes during a print, Paddy sends one camera picture to an AI you choose: MaiPai Home, or any OpenAI-compatible server such as Ollama, LM Studio or OpenAI. If the print looks like it is failing, you get an alert before a failed print wastes the spool. Any AI agent can join in through MCP.
+
+It only alerts by default. Pausing a print is optional and off until you turn it on. Vision models make mistakes, so treat an alert as a reason to look. Pictures stay on your network unless you pick a remote service.
+
+[How Print watch works](https://jessewebdotcom.github.io/paddy/docs/print-watch.html) · [Connect an AI agent through MCP](https://jessewebdotcom.github.io/paddy/docs/print-watch.html#use-it-from-claude-or-another-ai-program) · [Compare the ways to run it](https://jessewebdotcom.github.io/paddy/docs/which-setup.html)
+
 ## What you can do
 
 - **Watch a print:** progress, time left, temperatures, the camera and the filament in each AMS slot.
 - **Control it:** pause, resume, stop (press and hold), the light, temperatures, fan and speed.
 - **Start prints:** keep your sliced files in a library, check each one against your printer and filament, and print from a queue.
+- **Watch for failures:** an AI looks at the camera and warns you early. See Print watch above.
 - **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
 <!-- pitch:end -->
 
@@ -49,13 +60,9 @@ docker compose up -d
 
 Tested: Debian and one Proxmox host, both from a local build. Docker, macOS and Windows are untested ([Mac and other steps](https://jessewebdotcom.github.io/paddy/docs/server.html)). Open the address the installer prints and type the PIN. No printer yet? Run `go run . --demo` and open http://localhost:8080.
 
-## Supported printers
+## Supported printers and status
 
-The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's table but untested. See [Printers](https://jessewebdotcom.github.io/paddy/docs/printers.html).
-
-## Status
-
-Paddy is pre-1.0. It runs the author's printer every day, so it works, but expect rough edges. Starting prints is the newest part: watch the first layer of your first few prints.
+The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's table but untested. See [Printers](https://jessewebdotcom.github.io/paddy/docs/printers.html). Paddy is pre-1.0. It runs the author's printer every day, so it works, but expect rough edges. Starting prints is the newest part: watch the first layer of your first few prints.
 
 ## Documentation
 

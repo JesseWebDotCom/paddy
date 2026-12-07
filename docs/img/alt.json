@@ -19,5 +19,6 @@
   "tab5-saver.png": "Tab5: the screen saver, a dim screen with a large clock, the printer's state and the words Tap to wake",
   "tab5-wake-near.png": "Tab5: the Wake when near page, with the switch on under the line about the front camera, Low, Medium and High, and a Test it button",
   "tab5-print-tips.png": "Tab5: the print screen with a Door: crack open chip at the right end of the model row, under the Hot inside bar",
-  "tab5-print-tips-sheet.png": "Tab5: the PLA tips sheet, a headline, three short lines, then plate, nozzle, drying and AMS notes and a Close button"
+  "tab5-print-tips-sheet.png": "Tab5: the PLA tips sheet, a headline, three short lines, then plate, nozzle, drying and AMS notes and a Close button",
+  "web-print-watch-light.png": "Web app: the front page during a print with a red Looks like it is failing chip under the Printing label, and the AI's reason, from demo data"
 }

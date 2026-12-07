@@ -66,8 +66,9 @@ def _links(text, readme):
         if target == "site:":
             return "[%s](%s)" % (label, SITE_URL)
         if target.startswith("docs:"):
-            name = target[5:]
-            return "[%s](%s)" % (label, "%sdocs/%s.html" % (SITE_URL, name) if readme else "%s.md" % name)
+            name, _, anchor = target[5:].partition("#")
+            a = "#" + anchor if anchor else ""
+            return "[%s](%s)" % (label, "%sdocs/%s.html%s" % (SITE_URL, name, a) if readme else "%s.md%s" % (name, a))
         return m.group(0)
     return re.sub(r"\[([^\]]+)\]\(([^)]*)\)", sub, text)
 
@@ -101,9 +102,27 @@ def heroes_docs():
             '</picture>\n<figcaption>The web app on a phone.</figcaption>\n</figure>\n</div>')
 
 
+WATCH_HEAD = "Watches your print for you"
+WATCH_ALT = "Web app: the front page during a print with a red Looks like it is failing chip under the Printing label, and the AI's reason, from demo data"
+WATCH_CAP = "Print watch in the web app, with demo data: the chip says what the AI saw in the last camera picture."
+
+
+def watch_md(p, readme):
+    """The Print watch headline: right after the opening, a short pitch and a picture. Optional in pitch.md."""
+    text = p["sections"].get(WATCH_HEAD)
+    if not text:
+        return ""
+    if readme:
+        shot = '<p align="center"><img src="docs/img/web-print-watch-light.png" width="520" alt="%s"></p>' % WATCH_ALT
+    else:
+        shot = ('<figure class="shot">\n<img class="shot" src="../img/web-print-watch-light.png" alt="%s">\n<figcaption>%s</figcaption>\n</figure>'
+                % (WATCH_ALT, WATCH_CAP))
+    return "## %s\n\n%s\n\n%s\n\n" % (WATCH_HEAD, shot, _links(text, readme))
+
+
 def sections_md(p, readme):
     s = p["sections"]
-    return "## What you can do\n\n%s" % _links(s["What you can do"], readme)
+    return "%s## What you can do\n\n%s" % (watch_md(p, readme), _links(s["What you can do"], readme))
 
 
 def readme_pitch():
