@@ -1898,7 +1898,9 @@ void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy
     }
 }
 
-void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out) {
+void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out) { paddy_printcard_u(s, v, now_unix, PADDY_UNITS_C, out); }
+
+void paddy_printcard_u(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, int units, paddy_pcard_t *out) {
     memset(out, 0, sizeof *out);
     paddy_mode_t m = v->mode;
     bool watch = s->has_watch && s->watch_on && (m == PADDY_MODE_PRINTING || m == PADDY_MODE_PAUSED || m == PADDY_MODE_HEATING);
@@ -1990,6 +1992,18 @@ void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_
         ps_fill(out->s1t, sizeof out->s1t, PS_PANEL_WARN_T, NULL, pct, pr, ago);
         ps_fill(out->s1s, sizeof out->s1s, PS_PANEL_WARN_S, NULL, pct, pr, ago);
     } else {
+        if (m == PADDY_MODE_HEATING) { /* warming up: nothing to do, and how far along it is */
+            paddy_prep_t pr;
+            paddy_prep(v, &pr);
+            char a[16], b[16], tt[40];
+            paddy_temp_text(a, sizeof a, pr.now, units);
+            paddy_temp_text(b, sizeof b, pr.target, units);
+            if (pr.target > 0) snprintf(tt, sizeof tt, "%s of %s", a, b); else snprintf(tt, sizeof tt, "%s", a);
+            const char *wk[] = {"name", "temp"};
+            const char *wv[] = {pr.nozzle ? "Nozzle" : "Bed", tt};
+            snprintf(out->s1t, sizeof out->s1t, "%s", PS_PANEL_WARMING_T);
+            ps_fill_kv(out->s1s, sizeof out->s1s, PS_PANEL_WARMING_S, wk, wv, 2);
+        } else {
         /* the door tip comes from the filament the printer reports in use, never from the file; unknown or other: no tip */
         const char *mat = NULL;
         for (int i = 0; i < s->tray_count && i < 4; i++) if (s->trays[i].active && s->trays[i].type[0]) mat = s->trays[i].type;
@@ -2000,6 +2014,7 @@ void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_
         } else if (mat && (!strcasecmp(mat, "ABS") || !strcasecmp(mat, "ASA"))) {
             ps_fill(out->s1t, sizeof out->s1t, PS_PANEL_TIP_WARM_T, mat, pct, pr, ago);
             ps_fill(out->s1s, sizeof out->s1s, PS_PANEL_TIP_WARM_S, mat, pct, pr, ago);
+        }
         }
     }
     /* slot 2: the safety line stays while anything is hot */

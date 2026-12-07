@@ -1477,7 +1477,7 @@ int main(int argc, char **argv) {
         spin(20);
         shot("b-print-multiplate");
         EXPECT(HAS("AMS 2 Pro Lattice Dry Pods") && HAS("Part: Feeder cover and 3 more") && HAS("plate 2 of 5") && !HAS("4 parts") && !HAS("Layer 120"));
-        EXPECT(HAS("Nozzle") && HAS("Bed") && HAS("Light") && HAS("PRINTING") && !HAS("dedge"));
+        EXPECT(HAS("HOT") && HAS("Light") && HAS("PRINTING") && !HAS("dedge"));
         feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"now\":214.6", "\"now\":150"));
         feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":40,\"target\":215},\"bed\":{\"now\":48,\"target\":60}"), "\"firmware\"", "\"firmware\""));
         spin(20);
@@ -1529,7 +1529,7 @@ int main(int argc, char **argv) {
         shot("v21-printing");
         EXPECT(HAS("PRINTING") && HAS("Ready by") && HAS("AMS 2 Pro Lattice Dry Pods") && HAS("Part: Feeder cover and 3 more") && HAS("42%") && HAS("Pause") && HAS("Hold to stop") && HAS("Details"));
         EXPECT(HAS("Keep door open a little") && HAS("Do not touch inside") && HAS("NOZZLE") == false);
-        EXPECT(HAS("Nozzle") && HAS("Bed") && HAS("Light"));
+        EXPECT(HAS("HOT") && HAS("Light"));
         /* cool: nothing hot, so the safety slot goes; the chips say COOL */
         feed(edit(edit(PRINTING, "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":28,\"target\":0}"), "\"phase\":\"printing\"", "\"phase\":\"paused\""));
         spin(20);
@@ -1863,13 +1863,13 @@ int main(int argc, char **argv) {
         shot("home-camera-page");
         tap_down(1100, 470); PX = 900; spin(6); tap_up(); spin(20); /* again: back to the temperature indicators (two pages while a print is on) */
         shot("home-temps-page");
-        EXPECT(HAS("Nozzle") && HAS("Bed") && HAS("HOT") && !HAS("Fan"));
+        EXPECT(HAS("HOT") && HAS("Light") && !HAS("Fan"));
         feed(PRINTING); /* the page stays across events */
         spin(10);
-        EXPECT(HAS("Nozzle") && HAS("Bed"));
+        EXPECT(HAS("HOT") && HAS("Light"));
         tap_down(900, 470); PX = 1100; spin(6); tap_up(); spin(20); /* right: the camera, then the indicators again */
         tap_down(900, 470); PX = 1100; spin(6); tap_up(); spin(20);
-        EXPECT(HAS("Nozzle") && !HAS("Fan"));
+        EXPECT(HAS("HOT") && !HAS("Fan"));
         paddy_ui_goto("home");
         spin(40);
         paddy_ui_prefs_t on = {0, false, true, 0};
@@ -1908,7 +1908,7 @@ int main(int argc, char **argv) {
             feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), hotn, "\"nozzle\":{\"now\":120,\"target\":220},\"bed\":{\"now\":40,\"target\":60}"));
             spin(20);
             shot("moment-heating");
-            EXPECT( HAS("Starts in about") && HAS("Cancel") && HAS("WARMING UP"));
+            EXPECT( HAS("Printing starts soon") && HAS("Cancel") && HAS("WARMING UP"));
             overlap_rule("moment heating");
             feed(PRINTING);
             spin(20);
@@ -1920,8 +1920,8 @@ int main(int argc, char **argv) {
                     lv_obj_update_layout(sw); lv_obj_update_layout(tm); lv_obj_update_layout(rb); lv_obj_update_layout(nm);
                     lv_obj_get_coords(sw, &a); lv_obj_get_coords(tm, &b); lv_obj_get_coords(rb, &c); lv_obj_get_coords(nm, &d);
                     EXPECT(a.x1 >= 44 + 216 && d.x1 >= 44 + 216 && b.x2 <= 1280 - 44);  /* right of the square picture, inside the card */
-                    EXPECT(a.y1 >= 104 && a.y1 < d.y1 && d.y1 < b.y1 && b.y2 <= 104 + 216); /* the word, the title, then the percent and time row, all in the card */
-                    EXPECT(c.x1 > a.x2 && c.y1 < d.y1);                                     /* "Ready by" is on the status line, at the right */
+                    EXPECT(a.y1 >= 100 && a.y1 < d.y1 && d.y1 < b.y1 && b.y2 <= 100 + 236); /* the word, the title, then the percent and time row, all in the card */
+                    EXPECT(c.y1 >= b.y1 && c.x1 <= b.x1 + 8);                                  /* "Ready by" is right under the time left, on the left */
                 }
             }
             EXPECT(!has_status_dot()); /* the Wi-Fi icon does both jobs: no dot beside the printer name */
@@ -1940,7 +1940,7 @@ int main(int argc, char **argv) {
             }
             shot("moment-printing");
             EXPECT(HAS("Pause") && HAS("Hold to stop") && HAS("Details"));
-            EXPECT(HAS("Nozzle") && HAS("Bed") && !HAS("Speed")); /* the indicators are on the front page; speed stays on the Details page */
+            EXPECT(HAS("HOT") && HAS("Light") && !HAS("Speed")); /* the indicators are on the front page; speed stays on the Details page */
             EXPECT(HAS("Ready by") && !HAS("Finished"));
             /* about what is being printed: the model's own words, who made it, the facts; nothing when the server has none */
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"description\":\"Three trays for pens, clips and the small things that gather on a desk, printed in one piece with no supports and a smooth base that will not scratch your table.\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"layers\":300,\"source\":\"library\"}");
@@ -3432,7 +3432,7 @@ int main(int argc, char **argv) {
         EXPECT(HAS("Keep door open a little"));
         feed(edit(PRINT_ON, "\"phase\":\"printing\"", "\"phase\":\"prepare\""));
         spin(20);
-        EXPECT(HAS("Keep door open a little"));
+        EXPECT(HAS("Printing starts soon")); /* warming up: nothing for you to do */
         overlap_rule("door tip while heating");
         feed(PRINT_ON);
         /* an unknown material shows no tip; the safety slot stays */

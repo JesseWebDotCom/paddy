@@ -2,23 +2,23 @@
 const PS={
  "fit": {
   "title": {
-   "px": 22,
-   "width": 640,
-   "note": "an instruction panel title, bold"
+   "px": 41,
+   "width": 617,
+   "note": "an instruction panel title, bold, at the real 1280 px panel"
   },
   "sub": {
-   "px": 14,
-   "width": 640,
+   "px": 26,
+   "width": 617,
    "note": "an instruction panel subtitle"
   },
   "issue": {
-   "px": 26,
-   "width": 880,
+   "px": 32,
+   "width": 868,
    "note": "the title and part lines of the top card, replaced by the issue"
   },
   "status": {
-   "px": 26,
-   "width": 300,
+   "px": 53,
+   "width": 868,
    "note": "the status word, all capitals, bold"
   },
   "ai": {
@@ -74,37 +74,37 @@ const PS={
   },
   "toolhead-off": {
    "name": "toolhead off",
-   "sees": "the toolhead out of place",
+   "sees": "a loose toolhead",
    "words": "a loose toolhead"
   },
   "plate-off": {
    "name": "plate out of place",
-   "sees": "a plate out of place",
+   "sees": "a loose plate",
    "words": "a loose plate"
   },
   "knocked-loose": {
    "name": "loose print",
-   "sees": "a print knocked loose",
+   "sees": "a loose print",
    "words": "a loose print"
   },
   "toolhead-hit": {
    "name": "toolhead hit",
-   "sees": "the toolhead hit the print",
+   "sees": "a toolhead crash",
    "words": "a toolhead crash"
   },
   "first-layer": {
    "name": "first layer problem",
-   "sees": "a first layer problem",
+   "sees": "a weak first layer",
    "words": "a weak first layer"
   },
   "plate-not-clear": {
    "name": "object on the plate",
-   "sees": "something on the plate",
+   "sees": "a stray object",
    "words": "something on the plate"
   },
   "plate-type": {
    "name": "plate check",
-   "sees": "a different plate",
+   "sees": "another plate",
    "words": "a different plate"
   },
   "other": {
@@ -158,7 +158,7 @@ const PS={
      "s": "It may not last the whole print"
     },
     "printerFix": {
-     "t": "Fix the problem, then resume",
+     "t": "Fix it, then resume",
      "s": "The print is paused safely"
     },
     "issueError": {
@@ -168,6 +168,10 @@ const PS={
     "issueWarn": {
      "t": "Check the printer soon",
      "s": "The card above says what was found"
+    },
+    "warming": {
+     "t": "Printing starts soon",
+     "s": "{name} {temp}, nothing for you to do"
     }
    },
    "issue": {

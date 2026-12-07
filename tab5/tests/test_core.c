@@ -1515,13 +1515,16 @@ static void test_printcard(void) {
     snprintf(st.error_code, sizeof st.error_code, "0300 400C");
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.status, "PRINTER ERROR") && !strcmp(c.line1, "The nozzle temperature is abnormal.") && !strcmp(c.line2, "Code 0300 400C. Resume once it is fixed"));
-    CHECK(!strcmp(c.s1t, "Fix the problem, then resume") && !strcmp(c.s1s, "The print is paused safely"));
+    CHECK(!strcmp(c.s1t, "Fix it, then resume") && !strcmp(c.s1s, "The print is paused safely"));
     v.mode = PADDY_MODE_LOWFIL;
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.level == PADDY_PC_WARN && !strcmp(c.status, "LOW FILAMENT") && !strcmp(c.s1t, "Check the spool"));
     v.mode = PADDY_MODE_HEATING;
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(!strcmp(c.status, "WARMING UP"));
+    v.bed_now = 64; v.bed_target = 75; v.nozzle_now = 100; v.nozzle_target = 215; v.stage = 0;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(!strcmp(c.s1t, "Printing starts soon") && !strcmp(c.s1s, "Bed 64\xC2\xB0 of 75\xC2\xB0, nothing for you to do"));
     v.mode = PADDY_MODE_PAUSED;
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(!strcmp(c.status, "PAUSED"));

@@ -211,6 +211,8 @@ void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy
 void paddy_ai_lines(const paddy_state_t *s, int64_t now_unix, char out[5][100]);
 /* now_unix: for "2 min ago". The title and the part come from paddy_pinfo_card. */
 void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out);
+/* The same, with the temperatures in the screen's units. */
+void paddy_printcard_u(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, int units, paddy_pcard_t *out);
 
 /* One state event: which tone to play when Print watch raised a new alert (PADDY_TONE_WARNING or PADDY_TONE_FAILED), else PADDY_TONE_NONE.
  * *last_alert holds the alert time already seen; the first state after a start only records it, so a reconnect is quiet. */

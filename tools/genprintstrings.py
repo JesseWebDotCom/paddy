@@ -24,7 +24,7 @@ PRE = os.path.join(ROOT, "help", "presets.json")
 MAT = os.path.join(ROOT, "help", "materials.json")
 WEB = os.path.join(ROOT, "web", "printstrings.js")
 CH = os.path.join(ROOT, "tab5", "components", "paddy_core", "paddy_printstrings.h")
-EM = 0.64  # characters are at most this wide, in ems
+EM = 0.55  # characters are at most this wide, in ems (the simulator measures the real font and is the authority)
 
 
 def expand(text, worst):
@@ -59,12 +59,18 @@ def problems(d):
     out = []
     worst = d["worst"]
     for lang, ident, text, grp in lines(d):
-        full = expand(text, worst)
-        if "{" in full:
-            out.append(f"{lang} {ident}: unknown placeholder in {text!r}")
         f = d["fit"][grp]
-        if len(full) * f["px"] * EM > f["width"]:
-            out.append(f"{lang} {ident}: {full!r} is about {int(len(full) * f['px'] * EM)} px wide at {f['px']} px, the line has {f['width']} px: shorten it")
+        fulls = [expand(text, worst)]
+        if re.search(r"\{(what|What|sees|words)\}", text):  # each problem on its own, not one made-up worst case
+            fulls = []
+            for pr in d["problems"].values():
+                w = {**worst, "what": pr["name"], "What": pr["name"][:1].upper() + pr["name"][1:], "sees": pr["sees"], "words": pr["words"]}
+                fulls.append(expand(text, w))
+        for full in fulls:
+            if "{" in full:
+                out.append(f"{lang} {ident}: unknown placeholder in {text!r}")
+            if len(full) * f["px"] * EM > f["width"]:
+                out.append(f"{lang} {ident}: {full!r} is about {int(len(full) * f['px'] * EM)} px wide at {f['px']} px, the line has {f['width']} px: shorten it")
         if "..." in text or "…" in text:
             out.append(f"{lang} {ident}: no dots, shorten the line instead")
     for k, v in d["problems"].items():
