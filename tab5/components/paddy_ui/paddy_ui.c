@@ -60,7 +60,7 @@ static int s_nfonts; /* how many font sizes exist: each one costs internal RAM (
 int paddy_ui_font_count(void) { return s_nfonts; }
 /* Every size asked for lands on one of these: each size is a font with its own glyph caches, and each costs internal RAM on the unit. */
 static int ladder_px(int px) {
-    static const int L[] = {18, 22, 26, 30, 34, 38, 42, 46, 52, 60, 72, 86, 100, 112, 130, 170, 240};
+    static const int L[] = {14, 16, 18, 22, 26, 30, 34, 38, 42, 46, 52, 60, 72, 86, 100, 112, 130, 170, 240};
     int best = L[0];
     for (size_t i = 0; i < sizeof L / sizeof L[0]; i++) if (abs(L[i] - px) <= abs(best - px)) best = L[i];
     return best;
