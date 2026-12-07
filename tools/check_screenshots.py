@@ -14,7 +14,8 @@ It fails when:
   * a picture has no alt text, or its alt text does not start "Tab5:" (for a tab5-* file) or "Web app:" (for a web-* file), or it says
     "Tab5" and shows a web-* file, or says "Web app" and shows a tab5-* file;
   * the Tab5 guide (docs/user/tab5-guide.md) shows a web-* picture;
-  * docs/img/alt.json lacks an entry for a screen picture or the entry starts with the wrong word.
+  * docs/img/alt.json lacks an entry for a screen picture or the entry starts with the wrong word, or is 155 characters or longer;
+  * docs/img/captions.json lacks a one-sentence caption for a screen picture.
 
 Standard library only. Exit 0 and one line when everything passes; otherwise one line per problem on stderr and exit 1.
 """
@@ -92,6 +93,11 @@ def check(root):
         alts = json.loads((img / "alt.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         fail("docs/img/alt.json: %s" % e)
+    caps = {}
+    try:
+        caps = json.loads((img / "captions.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        fail("docs/img/captions.json: %s" % e)
     for f in sorted(img.iterdir()):
         want = SIM_ALT if f.name.startswith("tab5-") else WEB_ALT if f.name.startswith("web-") else None
         if want and f.suffix in IMAGE_EXT:
@@ -100,6 +106,13 @@ def check(root):
                 fail("docs/img/alt.json has no entry for %s" % f.name)
             elif not a.startswith(want):
                 fail("docs/img/alt.json: the alt text of %s must start %r" % (f.name, want))
+            elif len(a) >= 155:
+                fail("docs/img/alt.json: the alt text of %s is %d characters (limit 154)" % (f.name, len(a)))
+            c = caps.get(f.name, "")
+            if not c.strip():
+                fail("docs/img/captions.json has no caption for %s" % f.name)
+            elif len(re.findall(r"[.!?](?:\s|$)", c.strip())) != 1 or not c.strip().endswith((".", "!", "?")):
+                fail("docs/img/captions.json: the caption of %s must be one sentence ending in a period" % f.name)
     for page in pages(root):
         shown = str(page.relative_to(root))
         tab5_page = page.name == "tab5-guide.md"

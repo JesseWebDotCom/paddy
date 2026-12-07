@@ -44,7 +44,8 @@ const FREEZE = `(()=>{const D=Date,f=new D(2026,5,15,14,0,0).getTime(),s=D.now()
 await cdp('Page.enable');
 await cdp('Page.addScriptToEvaluateOnNewDocument', { source: FREEZE });
 
-const D = { w: 1280, h: 720 }, T = { w: 1280, h: 1040 }, P = { w: 844, h: 390, mobile: true }; // P: an iPhone held sideways, the shape the home page is drawn for
+const D = { w: 1280, h: 720 }, T = { w: 1280, h: 1040 }, // T: a tall settings page
+   P = { w: 844, h: 390, mobile: true }; // P: an iPhone held sideways, the shape the home page is drawn for
 // file, demo scenario, then options: theme, size, page (0 to 3), extra (more, heat, ai, saver), screen
 const J = (file, scenario, o = {}) => [file, { scenario, theme: 'light', ...D, ...o }];
 const jobs = [
@@ -54,7 +55,7 @@ const jobs = [
   J('web-home-printing-abs-light.png', 'printing-abs'),
   J('web-home-warming-light.png', 'warming'),
   J('web-home-ready-light.png', 'idle'),
-  J('web-home-ready-warm-light.png', 'warm-plate'),
+  J('web-home-ready-warm-light.png', 'warm-plate', { waitBed: [40.5, 43.2] }), // caught while the plate cools through the warm band
   J('web-home-ready-hot-light.png', 'ready-hot'),
   J('web-home-paused-light.png', 'paused'),
   J('web-home-finished-hot-light.png', 'finished-hot'),
@@ -79,7 +80,7 @@ const jobs = [
   J('web-screen-display-light.png', 'idle', { ...T, screen: 'display' }),
   J('web-screen-units-light.png', 'idle', { ...T, screen: 'sounds' }),
   J('web-screen-ai-watch-light.png', 'printing', { ...T, screen: 'watch', watch: true }),
-  J('web-screen-health-light.png', 'printing', { ...T, screen: 'health', watch: true }),
+  J('web-screen-ai-watch-options-light.png', 'printing', { ...T, screen: 'watch', watch: true, scrollText: 'Look every' }),
   J('web-screen-history-light.png', 'idle', { ...T, screen: 'history' }),
   J('web-screen-library-light.png', 'idle', { ...T, screen: 'library' }),
   J('web-screen-menu-light.png', 'idle', { ...T, screen: 'settings' }),
@@ -93,7 +94,7 @@ const jobs = [
   J('web-phone-ready-hot-light.png', 'ready-hot', P),
 ];
 
-async function shot(file, { scenario, theme, w, h, mobile, page, extra, screen, watch }) {
+async function shot(file, { scenario, theme, w, h, mobile, page, extra, screen, watch, waitBed, scrollText }) {
   await fetch(`${base}/demo/scenario?name=${scenario}`, { method: 'POST' });
   if (watch) await watchOn();
   await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!mobile });
@@ -106,10 +107,12 @@ async function shot(file, { scenario, theme, w, h, mobile, page, extra, screen, 
   await sleep(2600);
   await js(`S.queue&&(S.queue.awaitingClear=false);S.qdismiss=true;S.sheet=null;S.hp=${page || 0};S.anim=false;S.more=${extra === 'more'};render()`);
   if (extra === 'heat') await js(`S.hs={k:'nozzle',v:S.nozzle[1]};S.sheet='heat';render()`);
-  if (extra === 'ai') await js(`S.sheet='ai';render();document.querySelectorAll('.wframe').forEach(e=>e.remove())`);
+  if (extra === 'ai') await js(`S.sheet='ai';render();const st=document.createElement('style');st.textContent='.wframe{display:none!important}';document.head.appendChild(st)`); // the demo has no alert picture, so the sheet would show a broken one
   if (extra === 'saver') await js(`S.saverAt=Date.now();setStage('dim');render()`);
   await sleep(500);
-  if (screen) { await js(`go('${screen}')`); await sleep(3500); }
+  if (waitBed) for (let i = 0; i < 100; i++) { const b = await js('S.bed[0]'); if (b >= waitBed[0] && b <= waitBed[1]) break; await sleep(300) }
+  if (waitBed) await sleep(700);
+  if (screen) { await js(`go('${screen}')`); await sleep(3500); if (scrollText) { await js(`(()=>{const w=[...document.querySelectorAll('.card,.lbl,b')].find(e=>e.textContent.trim().startsWith(${JSON.stringify(scrollText)}));if(w)w.scrollIntoView({block:'start'})})()`); await sleep(600); } }
   const r = await cdp('Page.captureScreenshot', { format: 'png' });
   writeFileSync(`${out}/${file}`, Buffer.from(r.result.data, 'base64'));
   console.log('wrote', file);

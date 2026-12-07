@@ -282,6 +282,14 @@ LABEL = [("door_lid", "Door or lid"), ("chamber", "Chamber"), ("ventilation", "F
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 
+def picture(name):
+    """A picture line and its one-sentence caption, with the words kept in docs/img/alt.json and captions.json (written with the pictures)."""
+    img = os.path.join(ROOT, "docs", "img")
+    alt = json.load(open(os.path.join(img, "alt.json"), encoding="utf-8"))[name]
+    cap = json.load(open(os.path.join(img, "captions.json"), encoding="utf-8"))[name]
+    return ["![%s](../img/%s)" % (alt, name), "", "*%s*" % cap, ""]
+
+
 def long_date(iso):
     y, m, d = iso.split("-")
     return "%d %s %s" % (int(d), MONTHS[int(m) - 1], y)
@@ -318,18 +326,17 @@ def make_doc():
          "<span class=\"tag untested\">Untested</span> This page is a short version of Bambu Lab's own guidance, taken from their wiki on %s, "
          "with a link under every material. Paddy is unofficial and is not endorsed by Bambu Lab. If a Bambu Lab page and this page differ, trust the Bambu Lab page. "
          "We have not checked these tips against each printer." % long_date(d["fetched"]), "",
-         "Paddy shows the same advice on the screen as **Print tips**: a card when you start a print, a small chip on the print screen and a button under each spool on the Filaments page. "
+         "Paddy shows the same advice on the screen as **Print tips**: a card when you start a print, a door tip on the front page and a button under each spool on the Filaments page. "
          "You can turn them off. See [Settings](settings.md#print-tips). The words below are the words on the screens.", "",
-         "![Tab5: the print screen with a Door: crack open chip at the right end of the model row, under the Hot inside bar](../img/tab5-print-tips.png)", "",
-         "*The tip chip on the print screen, drawn by the same code that runs on the Tab5. Tap it for the sheet below.*", "",
-         "![Tab5: the PLA tips sheet, a headline, three short lines, then plate, nozzle, drying and AMS notes and a Close button](../img/tab5-print-tips-sheet.png)", "",
-         "*The details sheet for PLA on a P1S.*", "",
+         *picture("tab5-print-tips.png"),
+         *picture("tab5-print-tips-sheet.png"),
          "## How to read this page", "",
-         "- Paddy picks the material from the filament type in the file (for example PLA, PETG-CF or TPU 95A), or from the spool in use. Carbon and glass fiber types (CF, GF) win over the base material, so PETG-CF follows the carbon fiber section.",
+         "- Paddy picks the material from the spool the printer says is in use (the active AMS slot, or the external spool), then from the filament list in the job's file (for example PLA, PETG-CF or TPU 95A), then from the job's own temperatures. When these disagree, the stricter material wins. Carbon and glass fiber types (CF, GF) win over the base material, so PETG-CF follows the carbon fiber section. The tip holds steady for 60 seconds and never disappears while the active slot is briefly unknown. **Details** on the front page says where the tip came from.",
+         "- The front page shows two short lines for the filament in use: **Open door a little** for PLA and PETG, **Keep door closed** for ABS, ASA, PC, PA and the carbon-fiber PET and nylon types, and **Ventilate the room** for ABS, ASA, PC and PA. The longer advice below is on the tips sheet.",
          "- With more than one filament in a print, Paddy shows the tip for the most demanding one: a closed door first, then fresh air.",
          "- A material with no section here shows no tip.",
          "- The advice for your printer comes first. The last part of each section lists what changes by printer model.",
-         "- A line that depends on the bed says so. The door line for PLA changes with the bed temperature, and the chip on the print screen follows it.", ""]
+         "- A line that depends on the bed says so. The door line for PLA changes with the bed temperature, and the door tip on the front page follows it.", ""]
     for key in d["order"][::-1]:  # the order of the file is the test order; the page goes from the most common material down
         pass
     page = ["pla", "petg", "tpu", "abs", "asa", "pc", "pa", "cf-gf", "pva-support"]

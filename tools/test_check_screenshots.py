@@ -13,7 +13,7 @@ cs = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cs)
 
 
-def tree(root, sim=("tab5-idle.png",), web=("web-idle.png",), md="", extra_sources=None, alts=None):
+def tree(root, sim=("tab5-idle.png",), web=("web-idle.png",), md="", extra_sources=None, alts=None, caps=None):
     img = Path(root) / "docs" / "img"
     img.mkdir(parents=True)
     (Path(root) / "docs" / "user").mkdir(parents=True)
@@ -28,6 +28,7 @@ def tree(root, sim=("tab5-idle.png",), web=("web-idle.png",), md="", extra_sourc
     (img / "sources.json").write_text(json.dumps(src))
     a = alts if alts is not None else {n: ("Tab5: x" if n.startswith("tab5") else "Web app: x") for n in list(sim) + list(web)}
     (img / "alt.json").write_text(json.dumps(a))
+    (img / "captions.json").write_text(json.dumps(caps if caps is not None else {n: "A caption." for n in list(sim) + list(web)}))
     (Path(root) / "README.md").write_text(md)
     (Path(root) / "docs" / "user" / "tab5-guide.md").write_text("")
 
@@ -43,6 +44,12 @@ class Check(unittest.TestCase):
 
     def test_good_tree_passes(self):
         self.assertEqual(self.run_tree(md=GOOD), [])
+
+    def test_missing_or_long_caption_fails(self):
+        p = self.run_tree(md=GOOD, caps={"tab5-idle.png": "A caption.", "web-idle.png": ""})
+        self.assertTrue(any("no caption for web-idle.png" in x for x in p), p)
+        p = self.run_tree(md=GOOD, caps={"tab5-idle.png": "One. Two.", "web-idle.png": "A caption."})
+        self.assertTrue(any("one sentence" in x for x in p), p)
 
     def test_tab5_file_not_from_simulator_fails(self):
         def reg(src, img):

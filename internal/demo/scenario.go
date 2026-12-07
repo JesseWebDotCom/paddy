@@ -64,7 +64,16 @@ var scenarios = map[string]scenario{
 		s.state, s.percent, s.job = "IDLE", 0, ""
 		s.nozzle, s.nTarget, s.bed, s.bTarget = 120, 0, 58, 0
 	}},
-	"printing":       {"A print at 37 percent.", func(s *Sim) {}},
+	"printing": {"A print at 37 percent.", func(s *Sim) {}},
+	"printing-abs": {"A print at 37 percent in ABS (nozzle 260 C, bed 100 C): the home screen adds the ventilation tip.", func(s *Sim) {
+		s.state, s.percent, s.job = "RUNNING", 37, "Gear box"
+		s.nozzle, s.nTarget, s.bed, s.bTarget = 260, 260, 100, 100
+		s.trays = []Tray{{0, 0, "ABS", "202020", 70}, {0, 1, "PETG", "E8E8E8", 41}, {0, 2, "PLA", "E24B4B", 55}, {0, 3, "TPU", "2EBF6B", 95}}
+	}},
+	"warm-plate": {"Idle, nothing heating, and the plate is cooling from 70 degrees: it passes the warm band (40 to 45 degrees) about 8 seconds in, where the home screen asks you to wait.", func(s *Sim) {
+		s.state, s.percent, s.job = "IDLE", 0, ""
+		s.nozzle, s.nTarget, s.bed, s.bTarget = 30, 0, 70, 0
+	}},
 	"ai-watching":    {"A print at 37 percent; AI Watch is on and the last look was fine.", func(s *Sim) {}},
 	"ai-warning":     {"A print at 37 percent; AI Watch saw a possible problem (70 percent sure).", func(s *Sim) {}},
 	"ai-error":       {"A print at 37 percent; AI Watch saw the print failing twice in a row.", func(s *Sim) {}},

@@ -1,4 +1,4 @@
-.PHONY: build test demo dist icons plates release parity sim docs preview preview-stop
+.PHONY: build test demo dist icons plates release parity sim docs screenshots preview preview-stop
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o paddy .
 test:
@@ -34,6 +34,11 @@ parity:
 # Builds the documentation site into docs-site/out from docs/user and docs/dev (edit the Markdown, never the output), then checks it.
 docs:
 	python3 scripts/build-pitch.py && bash scripts/build-site.sh && python3 scripts/build-pitch.py --check --site docs-site/out && python3 scripts/docs-check.py
+
+# Regenerates every picture of a screen in docs/img (demo server in headless Chrome, the Tab5 simulator, the device frames) and docs/img/sources.json.
+# Needs Go, Node 22+, Google Chrome, a C compiler and sips. Re-run it whenever a screen changes, then check each picture.
+screenshots:
+	bash tools/screenshots.sh
 
 # Shows README.md, every other Markdown file (as GitHub renders them) and the generated docs site in a browser. Read-only; prints the URLs.
 preview:
