@@ -1404,6 +1404,42 @@ static void test_prep(void) {
     CHECK(pr.pct == 0 && pr.target == 0);
 }
 
+static void test_temp_label(void) {
+    CHECK(paddy_temp_label(25, 0) == PADDY_TL_COOL && !strcmp(paddy_temp_label_text(PADDY_TL_COOL), "Cool"));
+    CHECK(paddy_temp_label(39, 0) == PADDY_TL_COOL);
+    CHECK(paddy_temp_label(42, 0) == PADDY_TL_COOLING);
+    CHECK(paddy_temp_label(90, 0) == PADDY_TL_COOLING);
+    CHECK(paddy_temp_label(50, 215) == PADDY_TL_HEATING && !strcmp(paddy_temp_label_text(PADDY_TL_HEATING), "Heating"));
+    CHECK(paddy_temp_label(270, 270) == PADDY_TL_HOT && !strcmp(paddy_temp_label_text(PADDY_TL_HOT), "Hot"));
+    CHECK(paddy_temp_label(268, 270) == PADDY_TL_HOT);
+    CHECK(paddy_temp_label(90, 90) == PADDY_TL_HOT);
+}
+
+static void test_fil_used(void) {
+    paddy_state_t st;
+    paddy_pinfo_t p;
+    bool used[4], known;
+    memset(&st, 0, sizeof st);
+    memset(&p, 0, sizeof p);
+    st.tray_count = 4;
+    snprintf(st.trays[0].type, sizeof st.trays[0].type, "PLA"); snprintf(st.trays[0].color, sizeof st.trays[0].color, "#ff8800");
+    snprintf(st.trays[1].type, sizeof st.trays[1].type, "PETG"); snprintf(st.trays[1].color, sizeof st.trays[1].color, "#22aa66");
+    snprintf(st.trays[2].type, sizeof st.trays[2].type, "PETG"); snprintf(st.trays[2].color, sizeof st.trays[2].color, "#1e50dc");
+    snprintf(st.trays[3].type, sizeof st.trays[3].type, "PLA"); snprintf(st.trays[3].color, sizeof st.trays[3].color, "#555555");
+    paddy_fil_used(&p, &st, used, &known);
+    CHECK(!known);
+    p.nfil = 1;
+    snprintf(p.fil[0].type, sizeof p.fil[0].type, "PETG"); snprintf(p.fil[0].color, sizeof p.fil[0].color, "#1E50DC");
+    paddy_fil_used(&p, &st, used, &known);
+    CHECK(known && !used[0] && !used[1] && used[2] && !used[3]); /* the same material and color wins over the first PETG */
+    snprintf(p.fil[0].color, sizeof p.fil[0].color, "#abcdef");
+    paddy_fil_used(&p, &st, used, &known);
+    CHECK(known && !used[0] && used[1] && !used[2]);              /* no color match: the first of that material */
+    st.trays[3].active = true;
+    paddy_fil_used(&p, &st, used, &known);
+    CHECK(used[1] && used[3] && !used[0]);                        /* the spool in use counts too */
+}
+
 static void test_heat(void) {
     paddy_heat_t h;
     char t[80];
@@ -1882,6 +1918,8 @@ int main(void) {
     test_watch();
     test_item_card();
     test_prep();
+    test_temp_label();
+    test_fil_used();
     test_alert_flow();
     test_photos();
     printf("%d checks, %d failed\n", checks, failed);

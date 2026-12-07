@@ -93,7 +93,7 @@ typedef struct { int a, v, k; } ab_t;
 
 /* live bindings: values that change every second are updated in place, no rebuild */
 enum { B_PCT, B_REMAIN, B_LAYERLINE, B_JOB_PCT, B_TILE_N, B_TILE_B, B_TILE_C, B_ARC, B_BAR, B_CELL, B_CUR_N, B_CUR_B,
-       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_PARC, B_PTEMP, B_UNUSED };
+       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_PARC, B_PTEMP, B_TI, B_UNUSED };
 typedef struct { lv_obj_t *o; int kind, arg; char cache[128]; int num; } bind_t;
 
 static struct {
@@ -548,6 +548,15 @@ static void live_text(const bind_t *b, char *out, size_t n) {
         paddy_heat_text(&G.heat, w, w ? s->nozzle_now : s->bed_now, w ? s->nozzle_target : s->bed_target, G.pf.units, out, n);
         break;
     }
+    case B_TI: { /* a temperature indicator chip: "270/270°" (arg 0 the nozzle, 1 the bed) */
+        int now = b->arg ? v->bed_now : v->nozzle_now, tg = b->arg ? v->bed_target : v->nozzle_target;
+        char a[16], t2[16];
+        paddy_temp_text(a, sizeof a, now, G.pf.units);
+        paddy_temp_text(t2, sizeof t2, tg, G.pf.units);
+        if (tg > 0) { a[strlen(a) - 2] = 0; snprintf(out, n, "%s/%s", a, t2); } /* the degree sign is in the second number only */
+        else snprintf(out, n, "%s", a);
+        break;
+    }
     case B_PTEMP: { /* Preparing: the heater being waited for */
         paddy_prep_t pr;
         paddy_prep(v, &pr);
@@ -757,10 +766,18 @@ static int fil_strip_count(void) {
     int n = G.st.tray_count < 4 ? G.st.tray_count : 4;
     return n + (ext_shown() ? 1 : 0);
 }
+static const paddy_pinfo_t *pinfo_get(void); /* paddy_features.inc */
 static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
     int n = fil_strip_count();
     if (n <= 0 || !G.have_state) return;
     int w = n * FS_COL + 24, x = right_x - w;
+    bool used[4] = {false, false, false, false}, used_known = false;
+    if (G.v.mode == PADDY_MODE_PRINTING || G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_HEATING) { /* which spools this print uses, from the plate's filament list */
+        static const paddy_pinfo_t none;
+        const paddy_pinfo_t *pq = pinfo_get();
+        if (!pq->job[0] || strcmp(pq->job, G.st.job)) pq = &none;
+        paddy_fil_used(pq, &G.st, used, &used_known);
+    }
     lv_obj_t *b = btn(p, x, y, w, h, NULL, 0, K_ICON, A_GO, S_FILAMENTS, 0);
     for (int i = 0; i < n; i++) {
         const paddy_tray_t *t = i < G.st.tray_count && i < 4 ? &G.st.trays[i] : &G.st.ext;
@@ -772,6 +789,8 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
         lv_obj_set_style_border_width(d, t->active ? 4 : 2, 0);
         lv_obj_set_style_border_color(d, t->active ? P.acc : P.line, 0);
         if (empty || low) lv_obj_set_style_bg_opa(d, LV_OPA_40, 0);
+        if (used_known && i < 4 && !used[i] && !empty) lv_obj_set_style_bg_opa(d, LV_OPA_30, 0); /* a print is on: the spools it does not use are dimmed */
+        if (used_known && i < 4 && used[i]) { lv_obj_set_style_border_width(d, 4, 0); lv_obj_set_style_border_color(d, P.acc, 0); } /* and the ones it uses are ringed */
         if (low) {
             lv_obj_t *m = box(b, cx + 8, 4, 14, 14, P.err, LV_RADIUS_CIRCLE);
             lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
@@ -1239,6 +1258,9 @@ static void clamp_words(char *out, size_t n, const char *text, int px, int width
 /* The picture area of the front page: the print (the slicer's picture in the filament color; with none, the file name big on the color),
  * the camera, or the details. Swipe sideways to change; the dots show where you are; a tap opens the bigger view. */
 static bool s_swiped;
+/* The picture area has three pages on the finished and failed screens (the print, the camera, the details) and two while a print is on (the
+ * temperature indicators, then the camera): the plate picture lives in the item card then. */
+static int home_pages(void) { return G.v.mode == PADDY_MODE_PRINTING || G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_HEATING ? 2 : 3; }
 static void home_pic_cb(lv_event_t *e) {
     static int x0, y0;
     lv_event_code_t c = lv_event_get_code(e);
@@ -1251,14 +1273,14 @@ static void home_pic_cb(lv_event_t *e) {
     } else if (c == LV_EVENT_RELEASED) {
         int dx = p.x - x0, dy = p.y - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
         if (ax >= 90 && ax >= 2 * ay) {
-            int np = (G.home_page + (dx < 0 ? 1 : 2)) % 3; /* left: the next page, right: the one before; it wraps */
+            int np = (G.home_page % home_pages() + (dx < 0 ? 1 : home_pages() - 1)) % home_pages(); /* left: the next page, right: the one before; it wraps */
             s_swiped = true;
             G.home_page = np;
             G.rev++;
             render(true);
         }
     } else if (c == LV_EVENT_CLICKED && !s_swiped) { /* a tap turns the page too: print, camera, details, print... */
-        G.home_page = (G.home_page + 1) % 3;
+        G.home_page = (G.home_page % home_pages() + 1) % home_pages();
         G.rev++;
         render(true);
     }
@@ -1266,12 +1288,28 @@ static void home_pic_cb(lv_event_t *e) {
 
 static void home_picture(lv_obj_t *r, int x, int y, int w, int h) {
     lv_obj_t *c;
-    if (G.home_page == 1) {
+    const bool two = home_pages() == 2;
+    const int page = two && G.home_page > 1 ? 0 : G.home_page;
+    if (page == 1) {
         c = cam_box(r, x, y, w, h, 28, &G.cam_prev);
     } else {
         c = box(r, x, y, w, h, P.card, 28);
         lv_obj_set_style_clip_corner(c, true, 0);
-        if (G.home_page == 0) {
+        if (two) { /* the temperature indicators: the nozzle and the bed, each with Heating, Hot, Cooling or Cool; a tap sets the temperature */
+            for (int k = 0; k < 2; k++) {
+                int now = k ? G.v.bed_now : G.v.nozzle_now, tg = k ? G.v.bed_target : G.v.nozzle_target;
+                paddy_temp_label_t tl = paddy_temp_label(now, tg);
+                lv_color_t tone = tl == PADDY_TL_HEATING ? P.warn : tl == PADDY_TL_HOT ? P.err : tl == PADDY_TL_COOLING ? P.cool : P.ok;
+                lv_obj_t *ch = btn(c, 14, 14 + k * 108, w - 28, 98, NULL, 0, K_ICON, A_HEAT, 0, k);
+                lv_obj_set_style_bg_color(ch, lv_color_mix(tone, P.card, 30), 0);
+                lv_obj_set_style_border_width(ch, 2, 0);
+                lv_obj_set_style_border_color(ch, tone, 0);
+                lv_obj_set_style_radius(ch, 24, 0);
+                lab(ch, k ? "Bed" : "Nozzle", 24, P.dim, 18, 8, 140, LV_TEXT_ALIGN_LEFT);
+                lab(ch, paddy_temp_label_text(tl), 26, tone, w - 28 - 18 - 150, 8, 150, LV_TEXT_ALIGN_RIGHT);
+                bound(lab(ch, "", 46, P.text, 18, 38, w - 28 - 36, LV_TEXT_ALIGN_LEFT), B_TI, k);
+            }
+        } else if (G.home_page == 0) {
             const lv_image_dsc_t *pic = thumb_get(G.st.job, G.st.plate);
             if (pic) {
                 lv_obj_t *hld = holder(c, 16, 16, w - 32, h - 56);
@@ -1300,12 +1338,12 @@ static void home_picture(lv_obj_t *r, int x, int y, int w, int h) {
     lv_obj_add_event_cb(c, home_pic_cb, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(c, home_pic_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(c, home_pic_cb, LV_EVENT_CLICKED, NULL);
-    if (G.home_page == 1) { /* the camera page: a corner button opens it full screen */
+    if (page == 1) { /* the camera page: a corner button opens it full screen */
         lv_obj_t *ex = btn(c, w - 12 - 96, 12, 96, 56, "Full", 26, K_ICON, A_GO, S_CAMERA, 0);
         lv_obj_set_style_bg_opa(ex, LV_OPA_60, 0);
     }
-    for (int i = 0; i < 3; i++) { /* page dots */
-        lv_obj_t *d = dot(c, w / 2 - 30 + i * 30, h - 30, 14, i == G.home_page ? P.acc : lv_color_mix(P.dim, P.card, 110));
+    for (int i = 0; i < home_pages(); i++) { /* page dots */
+        lv_obj_t *d = dot(c, w / 2 - 15 * home_pages() + i * 30 + 8, h - 30, 14, i == page ? P.acc : lv_color_mix(P.dim, P.card, 110));
         lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
     }
 }
@@ -1358,20 +1396,26 @@ static void build_print_top(lv_obj_t *r) {
     g_ring_prep = heat;
     ring_sized(r, ringx, ringy, RG, paused ? P.warn : P.acc);
     g_ring_prep = false;
+    /* the status word is big, the countdown under it, and "Ready by" sits right under the countdown */
+    lab(r, heat ? "Warming up" : paused ? "Paused" : "Printing", 48, paused ? P.warn : P.text, cx, ringy - 2, cw, LV_TEXT_ALIGN_LEFT);
+    const int ty = ringy + 54;
     if (heat) {
+        const int bh = lv_font_get_line_height(F(72));
+        bound(lab(r, "", 72, P.text, cx - 2, ty, cw, LV_TEXT_ALIGN_LEFT), B_PTEMP, 1);
         paddy_prep_t pr;
         paddy_prep(&G.v, &pr);
-        lv_obj_t *w = lab(r, pr.step, 40, P.text, cx, ringy + 2, cw + 60, LV_TEXT_ALIGN_LEFT);
-        lv_label_set_long_mode(w, LV_LABEL_LONG_MODE_DOTS);
-        bound(lab(r, "", 72, P.text, cx - 2, ringy + 56, cw, LV_TEXT_ALIGN_LEFT), B_PTEMP, 1);
-        bound(lab(r, "", 26, P.dim, cx + 2, ringy + 160, cw, LV_TEXT_ALIGN_LEFT), B_PTEMP, 2);
+        char sub[120];
+        if (pr.minutes >= 1) snprintf(sub, sizeof sub, "%s  \xC2\xB7  starts in about %d min", pr.step, pr.minutes);
+        else snprintf(sub, sizeof sub, "%s  \xC2\xB7  starting now", pr.step);
+        lv_obj_t *sl = lab(r, sub, 26, P.dim, cx + 2, ty + bh - 6, cw + 100, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(sl, LV_LABEL_LONG_MODE_DOTS);
     } else {
-        lab(r, paused ? "Paused" : "Printing", 40, paused ? P.warn : P.text, cx, ringy + 2, cw, LV_TEXT_ALIGN_LEFT);
-        bound(lab(r, "0 min", 84, P.text, cx - 2, ringy + 50, cw, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0); /* the time left, the headline */
-        bound(lab(r, "", 26, P.dim, cx + 2, ringy + 158, cw, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* Ready by 11:54 PM */
+        const int bh = lv_font_get_line_height(F(84));
+        bound(lab(r, "0 min", 84, P.text, cx - 2, ty, cw, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0); /* the time left, the headline */
+        bound(lab(r, "", 26, P.dim, cx + 2, ty + bh - 12, cw, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* Ready by 11:54 PM */
     }
-    home_picture(r, picx, ringy - 4, picw, pich);
-    /* the item card */
+    home_picture(r, picx, ringy - 4, picw, pich); /* the temperature indicators, swipe for the camera */
+    /* the item card: the plate picture on the left, then the title, part and plate, and the material */
     const int cy = 372, ch = 216;
     card(r, PADX, cy, 1192, ch);
     static const paddy_pinfo_t none;
@@ -1379,21 +1423,29 @@ static void build_print_top(lv_obj_t *r) {
     if (!pi->job[0] || strcmp(pi->job, G.st.job)) pi = &none; /* what the server said about another print is not this print's */
     char ti[96], part[140], facts[120], mat[60];
     paddy_pinfo_card(pi, G.st.job[0] ? jname() : "Print", ti, sizeof ti, part, sizeof part, facts, sizeof facts, mat, sizeof mat);
-    lv_obj_t *tl = lab(r, ti, 36, P.text, PADX + 28, cy + 8, 1136, LV_TEXT_ALIGN_LEFT);
+    const int pw = ch - 28, tx = PADX + 14 + pw + 28, tw = PADX + 1192 - 28 - tx;
+    lv_obj_t *pbox = box(r, PADX + 14, cy + 14, pw, pw, P.card2, 22);
+    lv_obj_set_style_clip_corner(pbox, true, 0);
+    const lv_image_dsc_t *pic = thumb_get(G.st.job, G.st.plate);
+    if (pic) {
+        lv_obj_t *hld = holder(pbox, 8, 8, pw - 16, pw - 16);
+        lv_obj_t *img = lv_image_create(hld);
+        lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+        place_img(img, pic, pw - 16, pw - 16, false);
+    } else { /* no picture for this file yet: a quiet drawing of a model on a plate */
+        box(pbox, (pw - 120) / 2, pw / 2 + 28, 120, 14, P.line, 7);
+        box(pbox, (pw - 76) / 2, pw / 2 - 34, 76, 56, P.card, 12);
+    }
+    lv_obj_t *tl = lab(r, ti, 38, P.text, tx, cy + 18, tw, LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(tl, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_add_flag(tl, LV_OBJ_FLAG_USER_1);
     if (part[0]) {
-        lv_obj_t *pl = lab(r, part, 26, P.dim, PADX + 28, cy + 54, 1136, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *pl = lab(r, part, 26, P.dim, tx, cy + 70, tw, LV_TEXT_ALIGN_LEFT);
         lv_label_set_long_mode(pl, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_add_flag(pl, LV_OBJ_FLAG_USER_1);
     }
-    if (facts[0]) {
-        lv_obj_t *fl = lab(r, facts, 26, P.dim, PADX + 28, cy + 88, 1136, LV_TEXT_ALIGN_LEFT);
-        lv_label_set_long_mode(fl, LV_LABEL_LONG_MODE_DOTS);
-        lv_obj_add_flag(fl, LV_OBJ_FLAG_USER_1);
-    }
-    {   /* the material with its colors, then the layer the print is on */
-        int mx = PADX + 28, my = cy + 122;
+    {   /* the material, one line, with the colors of the filaments this print uses */
+        int mx = tx, my = cy + 110;
         for (int i = 0; i < pi->nfil && i < PADDY_PINFO_FIL; i++) {
             if (pi->fil[i].color[0] != '#') continue;
             lv_obj_t *d = dot(r, mx, my + 4, 24, parse_color(pi->fil[i].color));
@@ -1408,36 +1460,14 @@ static void build_print_top(lv_obj_t *r) {
             mx += ms.x + 40;
         }
         paddy_tip_t tp;
-        int tipw = 0;
-        if (tip_chip_model(&tp)) tipw = tip_chip_draw(r, &tp, PADX + 16, my - 6, 40, 1160, true); /* the print tip for this material, at the right end */
-        if (!heat) {
-            lv_obj_t *ll = bound(lab(r, "", 26, P.text, mx, my, PADX + 1164 - mx - (tipw ? tipw + 16 : 0), LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
-            lv_label_set_long_mode(ll, LV_LABEL_LONG_MODE_DOTS);
-        }
+        if (tip_chip_model(&tp)) tip_chip_draw(r, &tp, tx, my - 6, 40, tw, true); /* the print tip for this material, at the right end */
     }
-    {   /* the chips at the bottom: Watching, and the safety state (Hot inside) */
-        int chx = PADX + 24, chy = cy + ch - 50;
+    {   /* Print watch, when it is on: its calm chip at the bottom of the card */
         paddy_watch_chip_t wc;
         paddy_watch_chip(&G.st, G.v.mode, now_s(), &wc);
-        if (wc.shown) { watch_chip_draw(r, chx, chy, 560, 38); chx += 560 + 16; }
-        paddy_safety_info_t sf;
-        paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
-        if (sf.level != PADDY_SAFE_NONE) {
-            lv_color_t fg = sf.level == PADDY_SAFE_OK ? P.ok : sf.level == PADDY_SAFE_WARM ? P.warn : P.err;
-            char st[100];
-            snprintf(st, sizeof st, "%s  \xC2\xB7  %s", sf.head, sf.line);
-            int sw = PADX + 1192 - 24 - chx;
-            if (sw > 600) sw = 600;
-            lv_obj_t *chip = box(r, chx, chy, sw, 38, lv_color_mix(fg, P.card, 40), 19);
-            lv_obj_set_style_border_width(chip, 2, 0);
-            lv_obj_set_style_border_color(chip, fg, 0);
-            lab(chip, sf.level == PADDY_SAFE_OK ? LV_SYMBOL_OK : LV_SYMBOL_WARNING, 24, fg, 10, 3, 34, LV_TEXT_ALIGN_LEFT);
-            lv_obj_t *sl = lab(chip, st, 24, P.text, 50, 3, sw - 62, LV_TEXT_ALIGN_LEFT);
-            lv_label_set_long_mode(sl, LV_LABEL_LONG_MODE_DOTS);
-            lv_obj_add_flag(sl, LV_OBJ_FLAG_USER_1);
-        }
+        if (wc.shown) watch_chip_draw(r, tx, cy + ch - 56, tw < 560 ? tw : 560, 38);
     }
-    lv_obj_t *tap = btn(r, PADX, cy, 1192, 112, NULL, 0, K_ICON, A_GO, S_DETAILS, 0); /* a tap on the item's title and facts opens Print details */
+    lv_obj_t *tap = btn(r, tx, cy, tw, 100, NULL, 0, K_ICON, A_GO, S_DETAILS, 0); /* a tap on the title and part opens Print details */
     lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
 }
 
@@ -3155,6 +3185,15 @@ static uint32_t root_key(void) {
         paddy_watch_chip_t wq;
         paddy_watch_chip(&G.st, G.v.mode, now_s(), &wq);
         h = h32(h, (uint32_t)(wq.shown * 3 + wq.level * 5));
+    }
+    {   /* the temperature indicators' labels and colors, and which spools the print uses */
+        h = h32(h, (uint32_t)(paddy_temp_label(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_label(G.v.bed_now, G.v.bed_target) * 16));
+        static const paddy_pinfo_t none;
+        const paddy_pinfo_t *pq = pinfo_get();
+        if (!pq->job[0] || strcmp(pq->job, G.st.job)) pq = &none;
+        bool used[4], uk;
+        paddy_fil_used(pq, &G.st, used, &uk);
+        h = h32(h, (uint32_t)(uk * 32 + used[0] + used[1] * 2 + used[2] * 4 + used[3] * 8));
     }
     h = h32(h, (uint32_t)(G.heat.st[0] * 3 + G.heat.st[1] * 9)); /* which heater line is on the idle screen */
     {   /* print tips: the setting, and on the front page the words of the chip (they follow the bed target) */

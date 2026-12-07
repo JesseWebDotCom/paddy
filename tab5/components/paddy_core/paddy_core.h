@@ -760,6 +760,15 @@ bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out);
  * facts: "4 parts · 0.16 mm layers · 0.4 mm nozzle"; material: "PETG  ·  7 g" (the types in order, then the grams). Each may come back empty. */
 void paddy_pinfo_card(const paddy_pinfo_t *p, const char *job, char *title, size_t tn, char *part, size_t pn, char *facts, size_t fn, char *material, size_t mn);
 
+/* ---------- the nozzle and bed indicators: Heating, Hot, Cooling, Cool ---------- */
+typedef enum { PADDY_TL_COOL, PADDY_TL_HEATING, PADDY_TL_HOT, PADDY_TL_COOLING } paddy_temp_label_t;
+/* Heating: a target above where it is. Hot: at its target, or above 45 degrees. Cooling: no target and still above 40. Cool: under 40 with no target. */
+paddy_temp_label_t paddy_temp_label(int now, int target);
+const char *paddy_temp_label_text(paddy_temp_label_t l);
+/* Which of the (up to four) AMS slots this print uses: the plate's filaments matched by material and color, and the spool in use. known is false
+ * when the server told nothing about the print's filaments. */
+void paddy_fil_used(const paddy_pinfo_t *p, const paddy_state_t *s, bool used[4], bool *known);
+
 /* ---------- Preparing: the step the printer is on, and how far along ---------- */
 typedef struct {
     const char *step; /* "Warming the build plate", "Checking the bed", "Cleaning the nozzle", "Warming the nozzle" */

@@ -285,8 +285,8 @@ const topbar=(right='',wifi=false)=>{const [w,c]=homeState();return `<div class=
 const stale=()=>S.mode==='printing'&&S.conn==='ok'&&S.lastSeen&&Date.now()-S.lastSeen>45000;
 // A small row of round spools in their real colors (the AMS slots, and the external one when something is loaded): the one in use ringed in the accent color,
 // an empty or nearly empty one dim with a red mark, the amount under it when it is known. One tap opens Filaments. Same as the Tab5's top bar.
-const spoolStrip=()=>{const sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:safeColor(EXT.color),r:EXT.remain,low:EXT.remain>=0&&EXT.remain<=12,act:EXT.active}]:[];const a=sl.concat(ex);if(!a.length)return'';
- return `<button class="spools" data-act="go" data-v="filaments" aria-label="Filaments">${a.map(t=>{const e=!t.t||t.t==='Empty';return `<span class="sp1"><i class="sd ${t.act?'act':''} ${e||t.low?'dim':''}" style="background:${e?'var(--card2)':esc(t.c)}">${t.low&&!e?'<u></u>':''}</i><em class="${t.low&&!e?'low':''}">${!e&&t.r>=0?t.r:''}</em></span>`}).join('')}</button>`};
+const spoolStrip=()=>{const used=filUsed(),sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:safeColor(EXT.color),r:EXT.remain,low:EXT.remain>=0&&EXT.remain<=12,act:EXT.active}]:[];const a=sl.concat(ex);if(!a.length)return'';
+ return `<button class="spools" data-act="go" data-v="filaments" aria-label="Filaments">${a.map(t=>{const e=!t.t||t.t==='Empty';return `<span class="sp1"><i class="sd ${t.act?'act':''} ${used&&a.indexOf(t)<4?(used[a.indexOf(t)]?'use':e?'':'unused'):''} ${e||t.low?'dim':''}" style="background:${e?'var(--card2)':esc(t.c)}">${t.low&&!e?'<u></u>':''}</i><em class="${t.low&&!e?'low':''}">${!e&&t.r>=0?t.r:''}</em></span>`}).join('')}</button>`};
 const gearBtn=()=>`<button class="ibtn" data-act="go" data-v="settings" aria-label="Menu">${ic('gear',44)}</button>`;
 const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${spoolStrip()}${lampBtn()}${helpBtn()}${gearBtn()}`,true);
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}${t==='Help'?'':helpBtn()}</div>`;
@@ -362,10 +362,12 @@ function home(){
  const steps=['Warming the build plate','Checking the bed','Cleaning the nozzle','Warming the nozzle'];
  // The picture area: the print (default), the camera, the details. Swipe sideways; a tap opens the bigger view. Same as the Tab5.
  const hp=S.hp||0,act0=AMS.find(t=>t.act),tint=act0&&act0.c&&act0.c[0]==='#'?act0.c:'#2a2d33';
- const dots=`<span class="hdots">${[0,1,2].map(i=>`<i class="${i===hp?'on':''}"></i>`).join('')}</span>`;
+ const two=pgMax()===1,hp2=two?Math.min(hp,1):hp;
+ const dots=`<span class="hdots">${(two?[0,1]:[0,1,2]).map(i=>`<i class="${i===hp2?'on':''}"></i>`).join('')}</span>`;
  const dro=(l,v)=>`<div class="dro"><span>${l}</span><b>${v}</b></div>`;
- const pbody=hp===1?camBox('sq'):hp===0?(done||failed)&&!plateImg()?`<div class="pprev" style="--tint:${esc(tint)}">${pose(done?'finished':'failed',230,'bob')}</div>`:`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(jn())}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
- const cam=`<button class="prev" data-act="go" data-v="${hp===1?'camera':'details'}">${pbody}${dots}</button>`;
+ const tchip=(l,a,k)=>{const [w,c]=tLabel(a);return `<button class="tchip ${c}" data-act="heat" data-v="${k}" aria-label="${l} ${deg(a[0])}, ${w}, change the temperature"><span>${l}</span><em>${w}</em><b>${a[1]>0?deg(a[0]).replace('°','')+'/'+deg(a[1]):deg(a[0])}</b></button>`};
+ const pbody=hp2===1?camBox('sq'):two?`<div class="ptemps">${tchip('Nozzle',S.nozzle,'nozzle')}${tchip('Bed',S.bed,'bed')}</div>`:hp===0?(done||failed)&&!plateImg()?`<div class="pprev" style="--tint:${esc(tint)}">${pose(done?'finished':'failed',230,'bob')}</div>`:`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(jn())}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
+ const cam=two&&hp2===0?`<div class="prev">${pbody}${dots}</div>`:`<button class="prev" data-act="go" data-v="${hp2===1?'camera':'details'}">${pbody}${dots}</button>`;
  const pill=`<span class="spill ${paused?'pa':done?'ok':failed?'er':''}">${heat?'Preparing':paused?'Paused':done?'Done':failed?'Failed':'Printing'}</span>`;
  const sf=safety(); // before mid: the done line reads it
  const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>${heatLine()}`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready by')}</div>`;
@@ -386,6 +388,13 @@ function home(){
   return `<div class="scr">${homeTop()}<div class="mid">${heat?ringPrep(p):ring(true)}${col}${cam}</div>${itemCard(heat,sf)}${acts}</div>`}
  return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${strip?sbar+strip:sbarBig}${acts}</div>`}
 // Preparing: the heater the printer is waiting for, how far along it is, shown in the ring instead of a misleading percent
+// The temperature indicators (top right of the print screen): Heating, Hot, Cooling, Cool; same rules as paddy_temp_label in the Tab5's core.
+const tLabel=a=>{const n=Math.round(a[0]),t=a[1];return t>0&&n<t-3?['Heating','heat']:t>0?['Hot','hot']:n>=40?['Cooling','cooling']:['Cool','cool']};
+const pgMax=()=>['printing','paused','heating'].includes(S.mode)?1:2;
+// Which of the AMS slots this print uses: the plate's filaments matched by material and color, and the spool in use (paddy_fil_used)
+function filUsed(){if(!['printing','paused','heating'].includes(S.mode)||!PI||PI.job!==S.job)return null;const sl=AMS.slice(0,4),u=sl.map(()=>false),tk=sl.map(()=>false);let any=false;
+ for(const f of PI.filaments||[]){if(!f.type)continue;let h=sl.findIndex((t,k)=>!tk[k]&&(t.t||'').toLowerCase()===f.type.toLowerCase()&&(t.c||'').toLowerCase()===(f.color||'').toLowerCase());if(h<0)h=sl.findIndex((t,k)=>!tk[k]&&(t.t||'').toLowerCase()===f.type.toLowerCase());if(h>=0){tk[h]=u[h]=true;any=true}}
+ sl.forEach((t,k)=>{if(t.act){u[k]=true;any=true}});return any?u:null}
 function prep(){const st=S.stage||0,noz=st>=2,now=noz?S.nozzle[0]:S.bed[0],tgt=noz?S.nozzle[1]:S.bed[1];return{now,tgt,noz,pct:tgt>0?Math.max(0,Math.min(100,Math.round(now*100/tgt))):0}}
 function ringPrep(p){const r=118,c=2*Math.PI*r;return `<div class="ring m-heating"><svg viewBox="0 0 280 280"><circle cx="140" cy="140" r="${r}" fill="none" stroke="var(--card2)" stroke-width="26"/><circle class="arc" cx="140" cy="140" r="${r}" fill="none" stroke="currentColor" stroke-width="26" stroke-linecap="round" stroke-dasharray="${c}" style="stroke-dashoffset:${c*(1-p.pct/100)}" transform="rotate(-90 140 140)"/></svg><b style="font-size:72px">${deg(Math.round(p.now))}</b></div>`}
 // The item details card, the same words as the Tab5 (paddy_pinfo_card): title, part and plate, a short summary, material and layer, the Watching and safety chips
@@ -393,12 +402,9 @@ function itemCard(heat,sf){
  const pi=pinfo()||{},fl=pi.filaments||[],parts=pi.parts||[],pc=pi.partCount||parts.length;
  let part=parts[0]?'Part: '+parts[0]+(pc>1?' and '+(pc-1)+' more':''):'';
  if(pi.plate)part+=(part?'  ·  ':'')+(pi.plates?(part?'plate ':'Plate ')+pi.plate+' of '+pi.plates:'Plate '+pi.plate);
- const facts=[pc?pc+' part'+(pc===1?'':'s'):'',pi.layerMM?pi.layerMM+' mm layers':'',pi.nozzleMM?pi.nozzleMM+' mm nozzle':''].filter(Boolean).join('  ·  ');
  const mat=[fl.map(f=>f.type).filter(Boolean).join(' + '),pi.grams?Math.round(pi.grams)+' g':''].filter(Boolean).join('  ·  ');
  const sw=fl.filter(f=>f.color&&f.color[0]==='#').map(f=>`<i class="sw" style="background:${esc(f.color)}"></i>`).join('');
- const layer=!heat&&S.total>0?`Layer ${S.layer} of ${S.total}`:'';
- const sch=sf?`<span class="schip ${sf.k}">${ic(sf.k==='ok'?'check':'alert',26)}${sf.h}  ·  ${sf.t}</span>`:'';
- return `<div class="icard" data-act="go" data-v="details"><div class="it">${esc(pi.title||jn())}</div>${part?`<div class="ip">${esc(part)}</div>`:''}${facts?`<div class="ip">${esc(facts)}</div>`:''}<div class="im">${sw}${mat?`<span>${esc(mat)}</span>`:''}${layer?`<span>${layer}</span>`:''}${tipChipBtn()}</div><div class="ichips">${wChip()}${sch}</div></div>`}
+ return `<div class="icard" data-act="go" data-v="details"><div class="ipic">${plateImg()||'<span class="ipn"></span>'}</div><div class="itx"><div class="it">${esc(pi.title||jn())}</div>${part?`<div class="ip">${esc(part)}</div>`:''}<div class="im">${sw}${mat?`<span>${esc(mat)}</span>`:''}${tipChipBtn()}</div><div class="ichips">${wChip()}</div></div></div>`}
 function alertScr(){
  const low=S.mode==='lowfil',c=low?'warn':'err',a=AMS[S.sel],rem=a&&a.r>=0?`Slot ${S.sel+1} (${esc(a.t)}) has ${a.r}% left.`:'Check the spool.';
  const jr=`<div class="jrow"><div class="th">${org()}</div><div class="grow"><b>${esc(jn())} · ${S.pct}%</b><div class="pbar"><i style="width:${S.pct}%"></i></div></div></div>`;
@@ -908,7 +914,7 @@ setInterval(screenTick,1000);
 document.addEventListener('pointerdown',()=>audio(),{once:true});
 let swp=null;
 document.addEventListener('pointerdown',e=>{const p=e.target.closest&&e.target.closest('.prev');swp=p?{x:e.clientX,y:e.clientY}:null});
-document.addEventListener('pointerup',e=>{if(!swp)return;const dx=e.clientX-swp.x,dy=e.clientY-swp.y;swp=null;if(Math.abs(dx)>=60&&Math.abs(dx)>=2*Math.abs(dy)){S.hp=Math.max(0,Math.min(2,(S.hp||0)+(dx<0?1:-1)));S.swiped=Date.now();render()}});
+document.addEventListener('pointerup',e=>{if(!swp)return;const dx=e.clientX-swp.x,dy=e.clientY-swp.y;swp=null;if(Math.abs(dx)>=60&&Math.abs(dx)>=2*Math.abs(dy)){S.hp=Math.max(0,Math.min(pgMax(),(S.hp||0)+(dx<0?1:-1)));S.swiped=Date.now();render()}});
 // A picture that fails to load. Inline onerror attributes cannot run under the page's Content-Security-Policy, and error events do not
 // bubble, so one listener on the way down (capture) handles every plate picture and library thumbnail.
 document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG')return;

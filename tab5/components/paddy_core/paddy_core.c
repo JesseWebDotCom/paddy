@@ -3223,6 +3223,35 @@ void paddy_pinfo_card(const paddy_pinfo_t *p, const char *job, char *title, size
     if (p->grams > 0 && o + 24 < mn) snprintf(material + o, mn - o, "%s%d g", o ? "  \xC2\xB7  " : "", (int)(p->grams + 0.5));
 }
 
+paddy_temp_label_t paddy_temp_label(int now, int target) {
+    if (target > 0 && now < target - PADDY_HEAT_START) return PADDY_TL_HEATING;
+    if (target > 0) return PADDY_TL_HOT;
+    return now >= PADDY_HEAT_COOL_C ? PADDY_TL_COOLING : PADDY_TL_COOL;
+}
+const char *paddy_temp_label_text(paddy_temp_label_t l) {
+    static const char *t[4] = {"Cool", "Heating", "Hot", "Cooling"};
+    return t[l >= 0 && l < 4 ? l : 0];
+}
+
+void paddy_fil_used(const paddy_pinfo_t *p, const paddy_state_t *s, bool used[4], bool *known) {
+    for (int i = 0; i < 4; i++) used[i] = false;
+    *known = false;
+    int n = s->tray_count < 4 ? s->tray_count : 4;
+    if (n <= 0) return;
+    bool taken[4] = {false, false, false, false};
+    for (int i = 0; i < p->nfil; i++) {
+        if (!p->fil[i].type[0]) continue;
+        int hit = -1;
+        for (int k = 0; k < n && hit < 0; k++)
+            if (!taken[k] && !strcasecmp(s->trays[k].type, p->fil[i].type) && !strcasecmp(s->trays[k].color, p->fil[i].color)) hit = k;
+        for (int k = 0; k < n && hit < 0; k++)
+            if (!taken[k] && !strcasecmp(s->trays[k].type, p->fil[i].type)) hit = k;
+        if (hit >= 0) { taken[hit] = true; used[hit] = true; *known = true; }
+    }
+    for (int k = 0; k < n; k++)
+        if (s->trays[k].active) { used[k] = true; *known = true; }
+}
+
 void paddy_prep(const paddy_view_t *v, paddy_prep_t *out) {
     static const char *steps[4] = {"Warming the build plate", "Checking the bed", "Cleaning the nozzle", "Warming the nozzle"};
     memset(out, 0, sizeof *out);
