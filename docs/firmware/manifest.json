@@ -1,6 +1,6 @@
 {
   "name": "Paddy for M5Stack Tab5",
-  "version": "a8242a4",
+  "version": "91c0ecd",
   "new_install_prompt_erase": true,
   "builds": [
     {
