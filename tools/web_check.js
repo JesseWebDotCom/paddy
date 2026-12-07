@@ -160,6 +160,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(X.psStatus('printing',null,'CHECK PRINTER')!=='CHECK PRINTER')fail('the watchdog status word must show');
   if(X.psPanel({mode:'printing',ai:null,safe:heat,type:'PLA',tipsOn:true,hot:true}).s1.t!=='Go and look at the printer'||X.psPanel({mode:'printing',ai:null,safe:heat,type:'PLA',tipsOn:true,hot:true}).cls!=='er')fail('a heat error must tell the person to look at the printer');
   for(const t of ['Go and look at the printer','Paddy cannot tell what is wrong'])if(/power|unplug|switch off|turn off/i.test(t))fail('never tell the person to cut power');
+  for(const kk of ['toolhead-off','plate-off','knocked-loose','toolhead-hit']){const ai=X.psAi(w({status:'warning',problem:kk,conf:60}),now),is=X.psIssue(ai);if(!X.PS.problems[kk]||/problem/.test(is.t)&&kk!=='other')fail(kk+' has no words of its own: '+JSON.stringify(is))}
   // smoke and flame are seen once, so the words must not say "twice in a row"
   for(const kk of ['smoke','flame']){
    const ai=X.psAi(w({status:'failing',problem:kk,alert:'failing',conf:90}),now),is=X.psIssue(ai);

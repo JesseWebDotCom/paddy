@@ -308,3 +308,15 @@ func TestSmokeAndFlameAreFailingAndAlertAtOnce(t *testing.T) {
 		t.Fatal("the prompt must offer smoke and flame")
 	}
 }
+
+func TestPrinterProblemsAreKnownWords(t *testing.T) {
+	for _, p := range []string{"toolhead-off", "plate-off", "knocked-loose", "toolhead-hit"} {
+		v, err := ParseVerdict(`{"status":"warning","problem":"` + p + `","confidence":0.6,"reason":"Look."}`)
+		if err != nil || v.Problem != p || v.Status != "warning" {
+			t.Fatalf("%s: %+v %v", p, v, err)
+		}
+		if !strings.Contains(Prompt, p) {
+			t.Fatalf("the prompt must offer %s", p)
+		}
+	}
+}

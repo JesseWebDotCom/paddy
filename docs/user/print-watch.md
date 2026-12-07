@@ -24,7 +24,7 @@ If Paddy runs on a different machine than MaiPai Home, change `127.0.0.1` in the
 
 - While a print runs, Paddy takes one camera picture every few minutes (3 by default; you can pick 1 to 15) and asks the model whether the print looks right. It also looks once more when the print ends.
 - With each picture it sends the print's name, the layer, the percent done, the filament and the print file's own picture of the finished plate, so the model knows what the part should look like.
-- The answer is one of **ok**, **warning** or **failing**, with a short reason and the kind of problem: tangled filament, a part that came off, a lump on the nozzle, shifted layers, nothing coming out, smoke, a flame, or something else.
+- The answer is one of **ok**, **warning** or **failing**, with a short reason and the kind of problem: tangled filament, a part that came off, a lump on the nozzle, shifted layers, nothing coming out, smoke, a flame, the toolhead hanging loose or having hit the print, the build plate out of place, a print knocked loose, or something else.
 - A small eye sits at the top right of the print screen. Green is watching and all is well. Orange with a mark is a possible problem. A red triangle is a failing print. Gray with a slash means the AI did not answer. Tap it to see the last look, how sure the AI was, how often it looks and which AI it is.
 - On a possible problem the top card turns orange and says **CHECK PRINT**. When the AI sees the same trouble twice in a row it turns red and says **PRINT FAILING**. The Pause button turns orange, or Hold to stop turns red. Nothing is paused or stopped for you unless you switched that on.
 

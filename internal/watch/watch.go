@@ -97,7 +97,7 @@ type Verdict struct {
 	Alerted    bool    `json:"alerted,omitempty"`
 }
 
-var problems = map[string]bool{"spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "other": true, "none": true}
+var problems = map[string]bool{"spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "toolhead-off": true, "plate-off": true, "knocked-loose": true, "toolhead-hit": true, "other": true, "none": true}
 
 // Emergency says whether a problem is smoke or flame. Such a verdict is failing, whatever the model called it, and raises an alert at once.
 func Emergency(problem string) bool { return problem == "smoke" || problem == "flame" }
@@ -142,9 +142,10 @@ func (v *Verdict) Normalize() error {
 // Prompt is the fixed instruction every model gets.
 const Prompt = `You watch a 3D print on a Bambu Lab printer through its camera, which looks down into the printer at the build plate. Look at the picture and say whether the print looks right.
 A good print is a solid part standing on the plate: smooth walls, layers lined up, the nozzle above it. A failed print looks like loose, tangled strands of filament piled on the plate (spaghetti), a part lying on its side or off the plate (detached), a lump of filament stuck to the nozzle (blob), layers that slid sideways (layer-shift), or a nozzle laying down nothing over a part that stops growing (no-extrusion). A picture that is mostly strands or a heap of thin lines instead of a solid part is spaghetti, even when it is blurry.
+Also look for the printer itself going wrong: the nozzle or toolhead hanging loose, dangling or tilted away from where it should be (toolhead-off); the build plate fallen, tilted or out of place (plate-off); a print that was knocked loose and now sits off its spot or on its side while still printing (knocked-loose); or the toolhead pushing into or having struck the print, with the part knocked or torn (toolhead-hit).
 Smoke or flame is an emergency: wisps or a haze of smoke rising from the printer, the nozzle or the part, or any flame or glowing fire, is problem smoke or flame with status failing. Steam, dust and a bright light are not smoke.
 Reply with one JSON object and nothing else, in this form:
-{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
+{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
 status ok: the part looks like it is printing normally. warning: something looks off and a person should look soon. failing: the print has clearly gone wrong. problem none goes with status ok. confidence is how sure you are, from 0 to 1.
 If the picture is dark or blocked so you cannot see the plate at all, say warning with problem other and say why. Do not call a print failing only because the picture is dark or the nozzle is moving.`
 

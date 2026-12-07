@@ -11,7 +11,7 @@ const W_HINT={
  anthropic:'Claude over the Anthropic Messages API. This sends your camera pictures to Anthropic.'
 };
 const wAgo=t=>{if(!t)return '';const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
-const W_WORD={spaghetti:'tangled filament',detached:'the part came off',blob:'a lump on the nozzle','layer-shift':'layers shifted','no-extrusion':'nothing coming out',smoke:'smoke',flame:'flame',other:'something looks off',none:''};
+const W_WORD={spaghetti:'tangled filament',detached:'the part came off',blob:'a lump on the nozzle','layer-shift':'layers shifted','no-extrusion':'nothing coming out',smoke:'smoke',flame:'flame','toolhead-off':'the toolhead out of place','plate-off':'the plate out of place','knocked-loose':'the print knocked loose','toolhead-hit':'the toolhead hit the print',other:'something looks off',none:''};
 
 /* the chip: nothing when Print watch is off, "Watching" when all is well, a warning color when it says otherwise */
 function wChip(){

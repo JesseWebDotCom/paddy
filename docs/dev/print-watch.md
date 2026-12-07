@@ -25,7 +25,7 @@ A look grabs one frame by holding the camera like a viewer does (`acquireCam`), 
 `watch.Ask` sends one chat request. The fixed prompt is `watch.Prompt`; the model must answer one JSON object:
 
 ```
-{"status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|other|none","confidence":0.0,"reason":"one sentence"}
+{"status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|other|none","confidence":0.0,"reason":"one sentence"}
 ```
 
 (The prompt also asks for a leading `seen` sentence, which helps small models; Paddy ignores it.) The parser accepts a code fence or a reasoning block around the object, clamps confidence to 0..1, forces `problem` to `none` for `ok`, and trims the reason to 240 characters. Anything else is `ErrForm`.

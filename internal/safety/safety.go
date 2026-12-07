@@ -11,12 +11,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/hms"
 )
 
 // Config is every threshold in one place. The defaults are what a normal Bambu Lab printer never reaches.
@@ -29,6 +31,13 @@ type Config struct {
 	NozzleHeatMax  time.Duration // a nozzle target set and not reached after this long
 	BedHeatMax     time.Duration // the same for the bed
 	CoolingDegrees float64       // how far a heater must fall to count as cooling down
+
+	// Mechanical (warnings).
+	StallAfter      time.Duration // a running print whose layer and percent have not moved
+	StallFirstLayer time.Duration // the same during the first layer, which can sit still for a long time
+	StallPaused     time.Duration // the same while the printer itself is paused on an error
+	UnderTarget     float64       // degrees below the nozzle target that count as cooling
+	UnderFor        time.Duration // for how long
 }
 
 // DefaultConfig is the shipped setting.
@@ -38,6 +47,8 @@ func DefaultConfig() Config {
 		HotWhenOff: 60, HotWhenOffFor: 10 * time.Minute,
 		NozzleHeatMax: 10 * time.Minute, BedHeatMax: 30 * time.Minute,
 		CoolingDegrees: 3,
+		StallAfter:     12 * time.Minute, StallFirstLayer: 25 * time.Minute, StallPaused: 60 * time.Minute,
+		UnderTarget: 25, UnderFor: 60 * time.Second,
 	}
 }
 
@@ -60,10 +71,11 @@ type heater struct {
 	samples []sample
 	target  float64
 
-	overSince time.Time
-	offSince  time.Time
-	offBase   float64
-	heatSince time.Time
+	overSince  time.Time
+	offSince   time.Time
+	offBase    float64
+	heatSince  time.Time
+	underSince time.Time
 }
 
 // Monitor holds what the watchdogs remember between observations.
@@ -71,6 +83,7 @@ type Monitor struct {
 	cfg Config
 
 	mu     sync.Mutex
+	stall  stallState
 	nozzle heater
 	bed    heater
 	active map[string]time.Time // issue id -> when it first showed
@@ -85,6 +98,14 @@ func New(cfg Config) *Monitor {
 type Result struct {
 	Issues []bambu.Issue // active now, errors first
 	New    []bambu.Issue // the ones that were not active at the last observation: raise an alert for these
+}
+
+// stallState follows the print's progress.
+type stallState struct {
+	printID string
+	layer   int
+	percent int
+	moved   time.Time // when the layer or percent last changed (or the print started)
 }
 
 func deg(f float64) string { return fmt.Sprintf("%.0f°", f) }
@@ -116,9 +137,12 @@ func (m *Monitor) Observe(st bambu.State, now time.Time) Result {
 	if st.Online {
 		found = append(found, m.heat(&m.nozzle, st.Nozzle, st.Phase, m.cfg.NozzleHeatMax, now)...)
 		found = append(found, m.heat(&m.bed, st.Bed, st.Phase, m.cfg.BedHeatMax, now)...)
+		found = append(found, m.cooling(st, now)...)
+		found = append(found, m.stuck(st, now)...)
 		found = append(found, hmsIssues(st)...)
 	} else {
 		m.nozzle, m.bed = heater{name: "Nozzle"}, heater{name: "Bed"}
+		m.stall = stallState{}
 	}
 	return m.settle(found, now)
 }
@@ -212,6 +236,62 @@ func (m *Monitor) heat(h *heater, t bambu.Temp, phase string, heatMax time.Durat
 	return out
 }
 
+// cooling: while printing, the nozzle sits far below a target it should hold and is not heating back up. A warning: the heater may have
+// failed, but the printer has not said so.
+func (m *Monitor) cooling(st bambu.State, now time.Time) []bambu.Issue {
+	h := &m.nozzle
+	t := st.Nozzle
+	if st.Phase == "printing" && t.Target > 0 && t.Target-t.Now > m.cfg.UnderTarget && !h.rising(now, m.cfg.UnderFor, 2) {
+		if h.underSince.IsZero() {
+			h.underSince = now
+		}
+		if now.Sub(h.underSince) >= m.cfg.UnderFor {
+			return []bambu.Issue{{ID: "cooling-nozzle", Level: Warning, Word: "CHECK PRINT", Title: "Nozzle is cooling", Sub: "Heater may have failed"}}
+		}
+		return nil
+	}
+	h.underSince = time.Time{}
+	return nil
+}
+
+// rising says whether the heater has gained at least by within the last window.
+func (h *heater) rising(now time.Time, window time.Duration, by float64) bool {
+	if len(h.samples) == 0 {
+		return false
+	}
+	for _, s := range h.samples {
+		if now.Sub(s.at) <= window {
+			return h.samples[len(h.samples)-1].temp-s.temp >= by
+		}
+	}
+	return false
+}
+
+// stuck: a running print whose layer and percent have not moved for too long.
+func (m *Monitor) stuck(st bambu.State, now time.Time) []bambu.Issue {
+	s := &m.stall
+	if st.PrintID != s.printID || st.Layer != s.layer || st.Percent != s.percent || s.moved.IsZero() {
+		*s = stallState{printID: st.PrintID, layer: st.Layer, percent: st.Percent, moved: now}
+		return nil
+	}
+	limit := time.Duration(0)
+	switch {
+	case st.Phase == "printing" && st.Layer <= 1:
+		limit = m.cfg.StallFirstLayer
+	case st.Phase == "printing":
+		limit = m.cfg.StallAfter
+	case st.Phase == "paused" && st.Error != "":
+		limit = m.cfg.StallPaused
+	default:
+		s.moved = now // not running: nothing to be stuck on, and the clock starts again when it runs
+		return nil
+	}
+	if d := now.Sub(s.moved); d >= limit {
+		return []bambu.Issue{{ID: "stall", Level: Warning, Word: "CHECK PRINT", Title: "Print looks stuck", Sub: fmt.Sprintf("No progress for %d min", int(d.Minutes()))}}
+	}
+	return nil
+}
+
 // ---- the printer's own fault codes ----
 
 //go:embed hms_issues.json
@@ -219,6 +299,9 @@ var hmsRaw []byte
 
 type hmsRule struct {
 	Prefix string `json:"prefix"`
+	Len    int    `json:"len"`  // 8 or 16 limits a prefix rule to codes of that length
+	Text   string `json:"text"` // a rule with no prefix: matches the printer's own sentence for the code
+	re     *regexp.Regexp
 	Kind   string `json:"kind"`
 	Level  string `json:"level"`
 	Word   string `json:"word"`
@@ -237,6 +320,11 @@ var hmsData = func() hmsFile {
 	var f hmsFile
 	if err := json.Unmarshal(hmsRaw, &f); err != nil {
 		panic("safety: hms_issues.json: " + err.Error())
+	}
+	for i := range f.Rules {
+		if f.Rules[i].Text != "" {
+			f.Rules[i].re = regexp.MustCompile("(?i)" + f.Rules[i].Text)
+		}
 	}
 	return f
 }()
@@ -274,11 +362,21 @@ func spaced(c string) string { return strings.ReplaceAll(underscored(c), "_", " 
 func lookup(c string) (hmsRule, bool) {
 	best, ok := hmsRule{}, false
 	for _, r := range hmsData.Rules {
-		if strings.HasPrefix(c, r.Prefix) && (!ok || len(r.Prefix) > len(best.Prefix)) {
+		if r.Prefix != "" && strings.HasPrefix(c, r.Prefix) && (r.Len == 0 || r.Len == len(c)) && (!ok || len(r.Prefix) > len(best.Prefix)) {
 			best, ok = r, true
 		}
 	}
-	return best, ok
+	if ok {
+		return best, true
+	}
+	if text, found := hms.Lookup(c); found {
+		for _, r := range hmsData.Rules {
+			if r.re != nil && r.re.MatchString(text) {
+				return r, true
+			}
+		}
+	}
+	return hmsRule{}, false
 }
 
 // hmsIssues turns the printer's reported codes into issue lines. A serious code with no rule still shows, as "Printer reported a problem".
@@ -291,13 +389,14 @@ func hmsIssues(st bambu.State) []bambu.Issue {
 		codes = append(codes, clean(st.ErrorCode))
 	}
 	var out []bambu.Issue
+	said := map[string]bool{}
 	for _, c := range codes {
 		if len(c) != 8 && len(c) != 16 {
 			continue
 		}
 		r, ok := lookup(c)
-		if ok && severity(c) > 2 {
-			continue // a note, not a fault
+		if ok && (severity(c) > 2 || r.Level == "ignore") {
+			continue // a note, or something the screens already show, not a fault
 		}
 		if !ok {
 			// an unknown 16 digit code must say it is serious; an unknown 8 digit error shows only while the printer is paused on it
@@ -310,6 +409,10 @@ func hmsIssues(st bambu.State) []bambu.Issue {
 				r.Level = Error
 			}
 		}
+		if said[r.Title+"|"+r.Sub] {
+			continue // the same fault reported as an error number and as an HMS entry
+		}
+		said[r.Title+"|"+r.Sub] = true
 		is := bambu.Issue{ID: "hms-" + c, Level: r.Level, Word: r.Word, Title: r.Title, Sub: strings.ReplaceAll(r.Sub, "{code}", spaced(c)), Code: spaced(c),
 			Link: strings.ReplaceAll(hmsData.Link, "{code}", underscored(c))}
 		out = append(out, is)

@@ -23,6 +23,19 @@ The alert says **Check the printer now** and why, for example "Nozzle 285° is 6
 
 **Smoke and flame (needs Print watch).** When [Print watch](print-watch.md) is on, its AI can answer **smoke** or **flame**. That answer counts as failing at once, with no second look needed. Paddy then looks again every 30 seconds for 5 minutes.
 
+## Mechanical checks
+
+These raise an orange alert. They tell you to look, and they never stop anything.
+
+- **Print looks stuck.** The layer and the percent have not moved for 12 minutes while the printer says it is printing. The first layer gets 25 minutes, because it can sit still for a long time. A pause you chose never counts. A pause the printer made because of an error counts after an hour.
+- **Nozzle is cooling.** While printing, the nozzle has been more than 25 degrees below its target for a minute and is not heating back up. The heater may have failed.
+- **Printer fault codes.** The printer reports its own codes. Paddy turns the common ones into one plain line: a clogged nozzle, tangled or empty filament, a toolhead or motor problem, a build plate it cannot find, and a failed homing or leveling. A code Paddy has no words for shows **Printer reported a problem** and the raw code, so you can look it up. The wiki page for a code is the source of its wording.
+- **What the AI can add.** With Print watch on, the AI can also say the toolhead is hanging loose or hit the print, the build plate is out of place, or the print was knocked loose.
+
+## What Paddy can and cannot tell
+
+Paddy can tell what the printer reports and what one camera picture shows. It cannot tell why. A stuck print might be a clog, a jam, or a printer that is thinking. A cooling nozzle might be a failed heater or a failed sensor. An alert is a reason to look, never a diagnosis, and a quiet Paddy is not proof that all is well.
+
 ## What Paddy cannot do
 
 - **A camera picture every few minutes is far too slow for a fire.** Even the 30 second looks are slow. By the time an alert reaches your phone, a fire can have grown.

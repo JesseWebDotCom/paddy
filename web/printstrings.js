@@ -67,6 +67,26 @@ const PS={
    "errorTitle": "{What} seen",
    "errorPart": "AI saw {words} {ago}"
   },
+  "toolhead-off": {
+   "name": "toolhead off",
+   "sees": "the toolhead out of place",
+   "words": "a loose toolhead"
+  },
+  "plate-off": {
+   "name": "plate out of place",
+   "sees": "a plate out of place",
+   "words": "a loose plate"
+  },
+  "knocked-loose": {
+   "name": "loose print",
+   "sees": "a print knocked loose",
+   "words": "a loose print"
+  },
+  "toolhead-hit": {
+   "name": "toolhead hit",
+   "sees": "the toolhead hit the print",
+   "words": "a toolhead crash"
+  },
   "other": {
    "name": "problem",
    "sees": "a problem",
