@@ -212,7 +212,7 @@ const PS={
     },
     "aiLooking": {
      "t": "AI Watch is looking",
-     "s": "Checking now"
+     "s": "Checking again"
     },
     "aiSaw": {
      "t": "AI Watch saw a problem",

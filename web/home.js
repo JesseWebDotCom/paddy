@@ -50,6 +50,8 @@ const HG={sqin:'\u25A3',door:'\u25AF','hand-stop':'\u2667',pause:'\u2161',square
 const hi=(n,cls='')=>HG[n]?`<span class="hi hg ${cls}" aria-hidden="true">${HG[n]}</span>`:`<svg class="hi ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HI[n]||''}</svg>`;
 
 /* ---------- small pure helpers ---------- */
+// a dynamic string cut at a word boundary to at most n characters (never an ellipsis); the full text lives in the detail sheet
+const hsClamp=(s,n)=>{s=String(s||'');if(s.length<=n)return s;const c=s.slice(0,n+1),i=c.lastIndexOf(' ');return (i>n/2?c.slice(0,i):s.slice(0,n)).replace(/[ ,.;:]+$/,'')};
 const hsF=(t,v)=>String(t).replace(/\{(\w+)\}/g,(m,k)=>v&&v[k]!=null?v[k]:m);
 const hsFmt=m=>{m=Math.max(0,Math.round(m));const h=Math.floor(m/60),mm=m%60;return h?`${h} h ${mm} m`:`${mm} min`};
 const hsAgoMin=m=>m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago';
@@ -196,7 +198,7 @@ function hsPlan(x){
  const pool=[notice,ventCell,stepCell,fil].filter(Boolean);
  if(!A)A=pool.shift()||null;
  let B=pool.shift()||null;
- if(!B)B=layerCell||fil||cell('printer',HS.BLU,{t:x.online===false?'Printer is offline':'Printer is online',s:x.name||'Paddy'});
+ if(!B)B=layerCell||fil||cell('printer',HS.BLU,{t:x.online===false?'Printer is offline':'Printer is online',s:hsClamp(x.name,30)||'Paddy'});
  if(!A)A=B;
  if(!C&&(done||failed))C=fil||(x.stage?cell('printer',HS.BLU,{t:x.stage,s:P.stepCard.s}):cell('clock',HS.BLU,fromP(failed?'finishedFailed':'finishedDone'))); // never a repeat of the status word: the filament that was in use, else the step, else a cooling line
  let D=ai||(fil&&(!B||B.t!==fil.t)&&(!A||A.t!==fil.t)?fil:null)||layerCell||B;
@@ -204,7 +206,7 @@ function hsPlan(x){
  // no two cells say the same thing and none is empty: a repeat is replaced by the next spare (filament, layer, step, cooling line, the printer itself)
  const stepAny=x.stage?cell('printer',HS.BLU,{t:x.stage,s:P.stepCard.s}):null;
  const coolCell=(done||failed)?cell('clock',HS.BLU,fromP(failed?'finishedFailed':'finishedDone')):null;
- const onlineCell=cell('printer',HS.BLU,{t:x.online===false?'Printer is offline':'Printer is online',s:x.name||'Paddy'});
+ const onlineCell=cell('printer',HS.BLU,{t:x.online===false?'Printer is offline':'Printer is online',s:hsClamp(x.name,30)||'Paddy'});
  const spare=[fil,live?layerCell:null,stepAny,coolCell,onlineCell].filter(Boolean);
  const cells=[A,B,C,D];
  for(let i=1;i<4;i++){

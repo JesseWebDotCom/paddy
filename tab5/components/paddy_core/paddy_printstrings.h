@@ -49,7 +49,7 @@
 #define PS_PANEL_AI_FINE_T "AI Watch is on"
 #define PS_PANEL_AI_FINE_S "Last checked {ago}"
 #define PS_PANEL_AI_LOOKING_T "AI Watch is looking"
-#define PS_PANEL_AI_LOOKING_S "Checking now"
+#define PS_PANEL_AI_LOOKING_S "Checking again"
 #define PS_PANEL_AI_SAW_T "AI Watch saw a problem"
 #define PS_PANEL_AI_SAW_S "{why}, {ago}"
 #define PS_PANEL_AI_FAIL_T "AI sees a failure"
@@ -199,7 +199,7 @@ static const ps_line_t PS_LINES[] = {
     {"panel.aiFine.t", "AI Watch is on", 34, 502},
     {"panel.aiFine.s", "Last checked 10 min ago", 26, 502},
     {"panel.aiLooking.t", "AI Watch is looking", 34, 502},
-    {"panel.aiLooking.s", "Checking now", 26, 502},
+    {"panel.aiLooking.s", "Checking again", 26, 502},
     {"panel.aiSaw.t", "AI Watch saw a problem", 34, 502},
     {"panel.aiSaw.s", "a lump on the nozzle, 10 min ago", 26, 502},
     {"panel.aiFail.t", "AI sees a failure", 34, 502},

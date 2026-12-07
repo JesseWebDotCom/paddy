@@ -829,7 +829,7 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     if (G.st.layers > 0 && live_state) { snprintf(ex[nex].t, 64, "Layer %d of %d", G.st.layer, G.st.layers); snprintf(ex[nex].s, 100, "%s", "Printing"); ex[nex].kind = V_SQSQ; ex[nex].col = hx(V->c_blue); nex++; }
     if (G.st.stage_word[0]) { snprintf(ex[nex].t, 64, "%s", G.st.stage_word); snprintf(ex[nex].s, 100, "%s", "The printer's own step"); ex[nex].kind = V_PRINTER; ex[nex].col = hx(V->c_blue); nex++; }
     if (vs == VS_DONE || vs == VS_FAILED) { snprintf(ex[nex].t, 64, "%s", vs == VS_FAILED ? "Check the print" : "Plate is cooling"); snprintf(ex[nex].s, 100, "%s", "Wait before you touch it"); ex[nex].kind = V_CLOCK; ex[nex].col = hx(V->c_blue); nex++; }
-    { snprintf(ex[nex].t, 64, "%s", G.st.online ? "Printer is online" : "Printer is offline"); snprintf(ex[nex].s, 100, "%s", G.st.name[0] ? G.st.name : "Paddy"); ex[nex].kind = V_PRINTER; ex[nex].col = hx(V->c_blue); nex++; }
+    { snprintf(ex[nex].t, 64, "%s", G.st.online ? "Printer is online" : "Printer is offline"); { char nm[40]; snprintf(nm, sizeof nm, "%.30s", G.st.name[0] ? G.st.name : "Paddy"); char *sp = strrchr(nm, ' '); if (strlen(G.st.name) > 30 && sp && sp - nm > 12) *sp = 0; snprintf(ex[nex].s, 100, "%s", nm); } ex[nex].kind = V_PRINTER; ex[nex].col = hx(V->c_blue); nex++; }
     if (!Cc.t[0]) Cc = D; /* nothing to say below: the same line the lower right had, then made unique below */
     vcell_t *cells[4] = {&A, &B, &Cc, &D};
     for (int ci = 1; ci < 4; ci++) { /* no two cells say the same thing, and none is empty */

@@ -38,6 +38,7 @@ BASE_URL = ""   # set by build(); the public address of the site, when known
 NAV = [("index.html", "Home"), ("docs/index.html", "Users"), ("dev/index.html", "Developers"), ("search.html", "Search")]
 SECTIONS = (("Users", "docs/user", "docs"), ("Developers", "docs/dev", "dev"))
 # The old Paddy page addresses (hand-built pages at the site root). Each gets a small page that sends the visitor, and any #section, to the new place.
+RENAMED = {"print-watch": "ai-watch"}  # old page address -> the page that replaced it
 LEGACY = ("alerts api clients connect-printer develop faq library-and-timelapse printers printing quickstart remote-access screens security "
           "server tab5-guide tab5-install troubleshooting using-paddy web-app").split()
 # Files the site carries unchanged, as (folder in the repository, folder in the site).
@@ -665,6 +666,14 @@ def build(out, base_url=""):
             problems.append("no page for the old address %s.html" % slug)
             continue
         write(out, slug + ".html", redirect_page(slug + ".html", target))
+
+    # a page that was renamed: the old address sends the visitor to the new page (AI Watch was called Print watch)
+    for old, new in RENAMED.items():
+        target = next((u for u in links.values() if u.endswith("/%s.html" % new)), None)
+        if not target:
+            problems.append("no page %s.html for the renamed address %s.html" % (new, old))
+            continue
+        write(out, old + ".html", redirect_page(old + ".html", target))
 
     write(out, ".nojekyll", "")
     return problems

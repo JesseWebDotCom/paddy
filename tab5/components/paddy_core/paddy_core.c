@@ -1730,8 +1730,8 @@ void paddy_ai_cell(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, 
     const char *why = "";
     static const struct { const char *k, *w; } words[] = {{"spaghetti", "tangled filament"}, {"detached", "the part came off"}, {"blob", "a lump on the nozzle"},
                                                          {"layer-shift", "layers shifted"}, {"no-extrusion", "nothing coming out"}, {"other", "something looks off"}};
-    if (s->watch_reason[0]) why = s->watch_reason;
-    else for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) if (!strcmp(s->watch_problem, words[i].k)) why = words[i].w;
+    why = "something looks off"; /* the short class phrase, never the AI's full sentence: that stays in the detail sheet */
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) if (!strcmp(s->watch_problem, words[i].k)) why = words[i].w;
     const char *k[] = {"ago", "why"}, *v[] = {ago, why};
     if (s->watch_down) { c->level = 3; snprintf(c->t, sizeof c->t, "%s", PS_PANEL_AI_DOWN_T); snprintf(c->s, sizeof c->s, "%s", PS_PANEL_AI_DOWN_S); }
     else if (w.level == PADDY_WATCH_FAIL) { c->level = 2; ps_fill_kv(c->t, sizeof c->t, PS_PANEL_AI_FAIL_T, k, v, 2); ps_fill_kv(c->s, sizeof c->s, PS_PANEL_AI_FAIL_S, k, v, 2); }

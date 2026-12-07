@@ -91,7 +91,7 @@ class DocsSite(unittest.TestCase):
             self.assertIn('class="pane"', t, "%s has no right pane" % name)
 
     def test_old_addresses_lead_to_pages(self):
-        for slug in build.LEGACY:
+        for slug in list(build.LEGACY) + list(build.RENAMED):
             stub = self.out / (slug + ".html")
             self.assertTrue(stub.is_file(), "the old address %s.html has no page" % slug)
             m = re.search(r'url=([^"]+)"', stub.read_text(encoding="utf-8"))
@@ -150,7 +150,7 @@ class DocsSite(unittest.TestCase):
     def test_every_page_has_the_disclaimer(self):
         missing = []
         for page in self.pages:
-            if page.parent == self.out and page.stem in build.LEGACY:
+            if page.parent == self.out and (page.stem in build.LEGACY or page.stem in build.RENAMED):
                 continue   # the small redirect pages
             text = html.unescape(" ".join(" ".join(self.scans[page].text).split()))
             if build.DISCLAIMER not in text:

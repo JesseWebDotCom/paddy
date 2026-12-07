@@ -351,5 +351,9 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   const j={};H.hsTipMem(j,'b',['PLA','PLA','PLA','ABS'],'PLA',0);if(j.kind!==2||!j.vent)fail('a job with PLA and ABS gets the enclosure rule at once');
   const n={};H.hsTipMem(n,'c',[],'',0);if(n.kind)fail('an unknown filament gives no tip');
 }
+// stale alert wording: nothing may promise an alert from one look (the two-verdict rule)
+for(const f of fs.readdirSync(__dirname+'/../web').filter(f=>/\.(js|html)$/.test(f)&&f!=='sw.js')){
+  fs.readFileSync(__dirname+'/../web/'+f,'utf8').split('\n').forEach((l,i)=>{if(/alerts? (you )?(at once|straight away|immediately)|alert(s|ed)? on (a|one) (single )?(picture|look|frame)/i.test(l))fail(`web/${f}:${i+1}: stale alert wording (an alert needs two agreeing looks): ${l.trim().slice(0,100)}`)});
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

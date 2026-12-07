@@ -87,7 +87,7 @@ function watchScr(){
   <div class="row" style="gap:12px;margin-top:10px"><button class="btn sm pri" data-act="wsave">Save</button><button class="btn sm" data-act="wtest" ${WD.busy?'disabled':''}>${WD.busy?'Looking...':'Look once now'}</button></div>
   ${WD.err?`<div class="alerr">${esc(WD.err)}</div>`:''}${WD.msg?`<div class="okl">${esc(WD.msg)}</div>`:''}</div>
  ${card('Look every',seg('wmin',c.minutes,[[1,'1 min'],[3,'3 min'],[5,'5 min'],[10,'10 min'],[15,'15 min']]))}
- ${card('Alert me on',seg('wthr',c.threshold,[['warning','A warning'],['failing','Only failing']]),'A failing look has to happen twice in a row before it alerts. A warning alerts at once.')}
+ ${card('Alert me on',seg('wthr',c.threshold,[['warning','A warning'],['failing','Only failing']]),'Nothing alerts from one picture. A warning needs two looks that agree, a failing print three (or two that are very sure), and smoke or flame two within 30 seconds. After a doubt AI Watch looks again in about 12 seconds: the sheet says Checking again.')}
  ${auto}${mcp}
  ${hist?`<div class="card"><div style="font-size:34px;margin-bottom:6px">Recent looks</div><div class="list" style="gap:8px">${hist}</div></div>`:''}</div>`;
 }
