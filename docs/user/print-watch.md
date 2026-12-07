@@ -1,0 +1,93 @@
+---
+group: Use Paddy
+order: 135
+---
+# Print watch
+
+Print watch looks at your camera while a print runs and tells you when something looks wrong, such as a tangle of loose filament. It is off until you turn it on, and it only alerts you. It does not stop or pause anything unless you switch that on yourself.
+
+**About 5 minutes to set up.** You need a vision model: a program that can look at a picture and answer in words. MaiPai Home has one. So do Ollama, LM Studio and many others.
+
+**Your pictures stay on your network unless you point Print watch at a remote service such as OpenAI or Anthropic.**
+
+## Turn it on
+
+1. Open the menu and tap **Print watch**.
+2. Pick **MaiPai Home** (its address and model are filled in), or **Any OpenAI-compatible server** and type the server's address and the model's name, or **Anthropic** and paste your key.
+3. If the server wants a key, paste it in the **Key** box and tap **Save**. The key stays on the server. Paddy never shows it again and never writes it in a log.
+4. Tap **Look once now**. You'll know it worked when Paddy shows what the model said about the camera right now.
+5. Switch on **Watch my prints**.
+
+If Paddy runs on a different machine than MaiPai Home, change `127.0.0.1` in the address to the hub's own network address.
+
+## What it does
+
+- While a print runs, Paddy takes one camera picture every few minutes (3 by default; you can pick 1 to 15) and asks the model whether the print looks right. It also looks once more when the print ends.
+- With each picture it sends the print's name, the layer, the percent done, the filament and the print file's own picture of the finished plate, so the model knows what the part should look like.
+- The answer is one of **ok**, **warning** or **failing**, with a short reason and the kind of problem: tangled filament, a part that came off, a lump on the nozzle, shifted layers, nothing coming out, or something else.
+- Home and Details show a small chip: **Watching, looks fine**, **Check the print** or **Looks like it is failing**. Tap it to see the last look and the recent ones.
+
+## When it alerts you
+
+A warning alerts you at once. A failing answer has to happen twice in a row, so one odd picture stays quiet. Each kind of trouble alerts once, then stays quiet until the print looks fine again or gets worse.
+
+An alert reaches the same places as your other alerts: your phone, ntfy or a webhook, and the screens play their warning tone. The alert says why, and the camera picture is on the Print watch page. Under **Alert me on** you can choose **Only failing** to skip warnings. Quiet hours still silence the tone but not the message.
+
+A model can be wrong, especially in a dark or blurry picture. Treat an alert as a reason to look, not as proof.
+
+## Pause by itself (off)
+
+You can let Print watch send one command, **Pause**, when it is sure a print is failing (two failing answers in a row). To turn it on, type `pause my prints` in the box on the Print watch page and switch it on. It cannot stop a print, and you resume from the printer or any Paddy screen. It is off unless you do this.
+
+## Use it from Claude or another AI program
+
+Paddy also speaks MCP, so an AI program such as Claude Desktop or Claude Code can look at your printer and camera, and post its own verdict. Open **Print watch**, tap **Show the token**, and copy the token. It works like a password: anyone who has it can read your status and camera picture, so keep it private. **Make a new token** replaces it.
+
+What the program can do:
+
+| Tool | What it does |
+|---|---|
+| `get_status` | The printer's state, job, temperatures and Print watch's last answer. |
+| `get_camera_frame` | One camera picture. |
+| `get_model_picture` | The picture of what the print should look like. |
+| `get_print_watch_history` | The last answers from Print watch. |
+| `report_verdict` | The program tells Paddy what it thinks. A failing verdict from a program alerts at once. |
+| `pause_print` | Only there if you turned on pausing by itself. |
+
+**Claude Code**, in a terminal (use your Paddy's address and token):
+
+```
+claude mcp add --transport http paddy http://paddy.local:8080/mcp --header "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Claude Desktop**: open Settings, Developer, Edit config, and add this. `paddy` is the path to the Paddy program on a machine that can reach your Paddy server.
+
+```
+{
+  "mcpServers": {
+    "paddy": {
+      "command": "/path/to/paddy",
+      "args": ["mcp", "--url", "http://paddy.local:8080"],
+      "env": { "PADDY_MCP_TOKEN": "YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Restart Claude Desktop. You'll know it worked when Claude lists the Paddy tools. Then ask: "Look at my printer's camera. Does the print look right?"
+
+## If it doesn't work
+
+| What you see | What to do |
+|---|---|
+| The vision server refused the key | Paste the key again in the Key box and tap Save. |
+| Could not reach the vision server | Check the address, and that the server is on and on your network. |
+| The model did not answer in the form Paddy asked for | The model is too small or too chatty. Pick a bigger vision model. |
+| The vision server does not know that address or model (404) | Check the model's name exactly as the server lists it. |
+| It never alerts | Look once now, and read the answer. Print watch alerts on a warning, or on two failing answers in a row. |
+
+Next: [Alerts](alerts.md) shows how to choose who hears about a print, and [Privacy](privacy.md) lists everything Paddy sends out of your house.
+
+## Still need help?
+
+If Print watch still does not work, open an [issue](https://github.com/JesseWebDotCom/paddy/issues). Say which provider you chose and what **Look once now** said. Never paste your key or token.

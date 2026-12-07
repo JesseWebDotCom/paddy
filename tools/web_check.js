@@ -96,5 +96,18 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   S.mode='printing';h.hotTick();if(h.hotLine()!=='')fail('hot chip shown during a print');
   S.mode='idle';S.nozzle=[100,215];h.hotTick();if(h.hotLine()!=='')fail('hot chip shown while heating');
 }
+
+// 9. Print watch alert tone: a new alert plays warn (or failed for a failing one) once; an old one already there at load is silent
+{
+  const T=require(__dirname+'/../web/tones.js');
+  const mk=w=>({online:true,phase:'printing',trays:[],bed:{now:60},watch:w});
+  const t=T.makeToner();
+  t(mk({on:true,alertAt:0}));
+  if(t(mk({on:true,status:'warning',alert:'warning',alertAt:100}))!=='warn')fail('a new warning alert did not play warn');
+  if(t(mk({on:true,status:'warning',alert:'warning',alertAt:100}))!==null)fail('the same alert played twice');
+  if(t(mk({on:true,status:'failing',alert:'failing',alertAt:200}))!=='failed')fail('a failing alert did not play failed');
+  const t2=T.makeToner();t2(mk(undefined));
+  if(t2(mk({on:true,status:'failing',alert:'failing',alertAt:50}))!==null)fail('an alert from before this screen loaded played a tone');
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

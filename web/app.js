@@ -179,7 +179,7 @@ function sync(d){
  if(m==='printing'&&low>=0&&!S.dismissed){m='lowfil';S.sel=low}
  if(m!=='printing'&&m!=='lowfil')S.dismissed=false;
  if(m==='runout'){const i=AMS.findIndex(a=>a.act);if(i>=0)S.sel=i}
- cue(d);
+ S.watch=d.watch||null;cue(d);
  // The plate question belongs to a free printer only. When the printer is busy, preparing, offline or the item left the queue, it goes away by itself.
  const qOk=()=>!!(S.queue&&S.queue.awaitingClear&&S.queue.items.length&&S.free&&(m==='idle'||m==='done'||m==='failed'));
  if(S.sheet==='qprompt'&&!qOk()){S.sheet=null;S.qerr=''}
@@ -369,7 +369,7 @@ function home(){
  const pill=`<span class="spill ${paused?'pa':done?'ok':failed?'er':''}">${heat?'Preparing':paused?'Paused':done?'Done':failed?'Failed':'Printing'}</span>`;
  const sf=safety(); // before mid: the done line reads it
  const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>${heatLine()}`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready at')}</div>`;
- const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(jn())}</button>${mid}${pill}${fChip()}</div>`;
+ const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(jn())}</button>${mid}${pill}${wChip()}${fChip()}</div>`;
  const sbar=sf?`<div class="sbar ${sf.k}">${ic(sf.k==='ok'?'check':'alert',40)}<b>${sf.h}</b><span>${sf.t}</span></div>`:'';
  const pi=pinfo()||{},fl=pi.filaments||[];
  const facts=[fl.map(f=>((f.name?f.name+' ':'')+(f.type||'')).trim()).filter(Boolean).join(', '),pi.grams?Math.round(pi.grams)+' g':'',pi.plate?'Plate '+pi.plate:''].filter(Boolean).join('  ·  ');
@@ -393,7 +393,7 @@ function failScr(){
 function details(){
  const done=S.mode==='done',failed=S.mode==='failed',el=S.pct>0&&S.pct<100?Math.round(rem()*S.pct/(100-S.pct)):0;
  const cell=(i,l,v)=>`<div class="dc"><span class="dim">${ic(i,40)}</span><span class="lbl">${l}</span><b>${v}</b></div>`;const tcell=(i,l,a)=>`<div class="dc">${tIc(i,40,a)}${sr(l)}<b>${deg(a[0])}</b></div>`;
- return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div class="dpic" style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none;background:#15171a">${detPic()}</div><div class="grow"><div class="jn" style="font-size:46px">${esc(jn())}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(rem())+' remaining'}</span></div>${mwLink()}</div></div>
+ return `<div class="scr">${sub('Print details',onl())}<div class="card row" style="padding:14px 22px;gap:26px"><div class="dpic" style="width:130px;height:130px;border-radius:20px;overflow:hidden;flex:none;background:#15171a">${detPic()}</div><div class="grow"><div class="jn" style="font-size:46px">${esc(jn())}</div><div class="row" style="gap:18px;margin-top:6px"><span class="pill ${S.mode==='paused'||failed?'warn':done?'ok':''}" style="margin:0">${done?'Complete':failed?'Failed':S.mode==='paused'?'Paused':busy()?'Printing':'Idle'}</span><span style="font-size:34px" class="dim">${done||failed||!busy()?'':fmt(rem())+' remaining'}</span></div>${mwLink()}${wChip()}</div></div>
  <div class="dg">${cell('clock','Elapsed',el?fmt(el):'-')}${cell('pulse','Progress',S.pct+'%')}${cell('layers','Layers',S.layer+' / '+S.total)}${S.caps.chamber?tcell('chamber','Chamber',chA()):cell('spool','Filament',AMS.length?AMS.map(a=>esc(a.t)).join(' '):'-')}${tcell('nozzle','Nozzle',S.nozzle)}${tcell('heat','Bed',S.bed)}</div>
  <div class="row" style="gap:16px;flex-wrap:nowrap;margin-top:auto;flex:none"><button class="btn out f1" style="height:96px" data-act="go" data-v="camera">${ic('camera',40)}View camera</button>${S.mode==='printing'||S.mode==='paused'?`<button class="btn out f1" style="height:96px" data-act="go" data-v="objects">${ic('skip',40)}Skip objects</button>`:''}</div></div>`}
 function camHud(){
@@ -574,7 +574,7 @@ function tabBar(){
  const on=home?'home':S.screen;
  return `<nav class="tabs">${[['find','dir','Models'],['home','home','Devices'],['settings','gear','Me']].map(t=>`<button class="${t[0]===on?'on':''}" data-act="tab" data-v="${t[0]}">${ic(t[1],34)}${t[2]}</button>`).join('')}</nav>`}
 function settings(){
- const rows=[['help','Help','help'],['download','Find something to print','find'],['net','Model sites','sites'],['printer','Device control','controls'],['move','Move & extrude','move'],['spool','Filaments','filaments'],['list','History','history'],['bell','Alert people','alertppl'],['print','Print','library'],['list','Queue','queue'],['film','Timelapse','timelapse'],['coin','Costs & timelapse','costs'],['info','Print tips','tips'],['pulse','Activity','activity'],['camera2','Photos','photos'],['sparkle','Clean screen','clean'],['wrench','Maintenance','maint'],['sound','Display','display'],['sound','Sounds & units','sounds'],['net','Printer & server'+(S.fwNew?' (update available)':''),'network']].concat(S.open?[]:[['lock','Signed-in screens'+(S.pend.length?' ('+S.pend.length+' waiting)':''),'devices']]);
+ const rows=[['help','Help','help'],['download','Find something to print','find'],['net','Model sites','sites'],['printer','Device control','controls'],['move','Move & extrude','move'],['spool','Filaments','filaments'],['list','History','history'],['bell','Alert people','alertppl'],['print','Print','library'],['list','Queue','queue'],['film','Timelapse','timelapse'],['coin','Costs & timelapse','costs'],['info','Print tips','tips'],['eye','Print watch','watch'],['pulse','Activity','activity'],['camera2','Photos','photos'],['sparkle','Clean screen','clean'],['wrench','Maintenance','maint'],['sound','Display','display'],['sound','Sounds & units','sounds'],['net','Printer & server'+(S.fwNew?' (update available)':''),'network']].concat(S.open?[]:[['lock','Signed-in screens'+(S.pend.length?' ('+S.pend.length+' waiting)':''),'devices']]);
  return `<div class="scr">${sub('Menu')}<div class="list grid">${rows.map(r=>`<button class="li" data-act="go" data-v="${r[2]}">${ic(r[0],44)}<span class="grow">${r[1]}</span>${ic('right',34)}</button>`).join('')}</div></div>`}
 const seg=(act,cur,opts)=>`<div class="seg">${opts.map(o=>`<button class="btn sm ${String(cur)===String(o[0])?'sel':''}" data-act="${act}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
 const card=(label,ctl,note)=>`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">${label}</span>${ctl}</div>${note?`<div class="lbl" style="margin-top:10px">${note}</div>`:''}</div>`;
@@ -711,7 +711,7 @@ function render(){
  {const ae=document.activeElement;if(S.sheet==='alerts'&&ae&&/^(INPUT|TEXTAREA)$/.test(ae.tagName))return}
  if(gTyping())return;
  const T=eff(),st=$('#stage');
- const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,tlset:tlsetScr,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,tips:tipsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
+ const fn=(S.authed===false&&S.screen!=='lesson'?loginScr:{...helpScreens,...findScreens,...watchScreens,tlset:tlsetScr,home,camera,details,filaments,controls,settings,display,sounds,history,maint,move,notices,alertppl,activity,photos,library,filedetail:fileDetail,queue:queueScr,costs:costsScr,tips:tipsScr,timelapse:timelapseScr,objects:objectsScr,network,devices}[S.screen])||home;
  const tint=T==='light'?'#f4f6f9':'#101114',live=S.tint&&S.authed!==false&&S.conn==='ok',glow=live?(GLOW[S.mode]||GLOW.idle):'var(--bg)';
  const html0=S.authed===null?splash():S.clean>Date.now()&&S.authed?cleanScr():S.saver&&S.authed?saverScr():fn()+tabBar()+(S.authed===false?'':sheet()+helpWelcome()+gTip()+(S.conn==='offline'&&(S.hasState||!S.srv||navigator.onLine===false)?offline():''));
  const html=gWrap(html0);
@@ -744,8 +744,8 @@ function fit(){
 let lastPT=null;
 
 /* ---------- actions ---------- */
-function go(s){for(const k in PGS)PGS[k]=0;if(s==='clean'){S.clean=Date.now()+30000;render();return}S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='find'){S.sinfo||loadInfo();loadSites()}if(s==='sites')loadSites();if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}if(s==='activity'){S.audit=null;loadAudit()}if(s==='library'){S.lib=null;S.pf=null;loadLib();loadCfg()}if(s==='display')loadCfg();if(s==='queue'){S.queue=null;loadQueue()}if(s==='timelapse'){S.tls=null;loadTL()}if(s==='costs'||s==='tlset')loadCfg();if(s==='objects'){S.objs=null;loadObjs()}if(s==='photos'){S.snaps=null;loadSnaps()}if(s==='alertppl')loadPeople().then(render)}
-const CTRL=new Set(['mwpics','fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','presence','preslv','tlfetch','tldelp','tlkeep','tlcap','tlsync','tlvdel','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok','tiphide','tipsw','tipsreset']);
+function go(s){for(const k in PGS)PGS[k]=0;if(s==='clean'){S.clean=Date.now()+30000;render();return}S.stack.push(S.screen);S.screen=s;S.draftTouched=false;if(s==='find'){S.sinfo||loadInfo();loadSites()}if(s==='sites')loadSites();if(s==='watch'){WD.msg=WD.err='';wLoad()}if(s==='controls')S.draft={n:S.nozzle[1],b:S.bed[1],f:S.fan,s:S.speed};if(s==='camera')S.overlays=true;if(s==='devices'){S.devs=null;loadDevs()}if(s==='network'){S.sinfo=null;loadInfo()}if(s==='history'||s==='maint'){S.hist=null;loadHist()}if(s==='activity'){S.audit=null;loadAudit()}if(s==='library'){S.lib=null;S.pf=null;loadLib();loadCfg()}if(s==='display')loadCfg();if(s==='queue'){S.queue=null;loadQueue()}if(s==='timelapse'){S.tls=null;loadTL()}if(s==='costs'||s==='tlset')loadCfg();if(s==='objects'){S.objs=null;loadObjs()}if(s==='photos'){S.snaps=null;loadSnaps()}if(s==='alertppl')loadPeople().then(render)}
+const CTRL=new Set(['wsave','wtest','wtog','wauto','wprov','wmin','wthr','wrot','mwpics','fetchgo','siteadd','siterm','sitereset','fsstart','fsqueue','fssched','fsdel','pfstart','qstart','qremove','cfg','tlon','cur','presence','preslv','tlfetch','tldelp','tlkeep','tlcap','tlsync','tlvdel','objskip','schgo','startgo','pickfile','qgo','ask','stopask','resume','light','apply','jog','homeall','ext','mdone','rmdev','approve','deny','okconf','setrole','viewok','tiphide','tipsw','tipsreset']);
 function act(a,v,k){
  if(S.role==='view'&&CTRL.has(a)){toast('This screen is view only. Sign in with the full PIN to control the printer.',true);return}
  switch(a){
@@ -754,6 +754,7 @@ function act(a,v,k){
   case 'pg':PGS[k]=(PGS[k]||0)+ +v;break;
   case 'back':S.screen=S.stack.pop()||'home';S.sheet=null;break;
   case 'findgo':case 'sitesgo':case 'fetchopen':case 'fetchgo':case 'fetchview':case 'siteadd':case 'siterm':case 'sitereset':case 'ckopen':case 'ovr':fAct(a,v);break;
+  case 'wsave':case 'wtest':case 'wtog':case 'wauto':case 'wprov':case 'wmin':case 'wthr':case 'wtok':case 'wrot':wAct(a,v);return;
   case 'ggo':case 'gfix':case 'gfixc':case 'tipx':case 'tipgo':gAct(a,v);break;
   case 'help':case 'lesson':case 'hnext':case 'hprev':case 'hagain':case 'hclose':case 'wgo':case 'wskip':helpAct(a,v);break;
   case 'light':cmd({action:'light',on:!S.light});return;

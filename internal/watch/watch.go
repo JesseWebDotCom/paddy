@@ -128,12 +128,12 @@ func (v *Verdict) Normalize() error {
 // ---- the question ----
 
 // Prompt is the fixed instruction every model gets.
-const Prompt = `You watch a 3D print on a Bambu Lab printer through its camera. Look at the camera picture and say whether the print looks right.
+const Prompt = `You watch a 3D print on a Bambu Lab printer through its camera, which looks down into the printer at the build plate. Look at the picture and say whether the print looks right.
+A good print is a solid part standing on the plate: smooth walls, layers lined up, the nozzle above it. A failed print looks like loose, tangled strands of filament piled on the plate (spaghetti), a part lying on its side or off the plate (detached), a lump of filament stuck to the nozzle (blob), layers that slid sideways (layer-shift), or a nozzle laying down nothing over a part that stops growing (no-extrusion). A picture that is mostly strands or a heap of thin lines instead of a solid part is spaghetti, even when it is blurry.
 Reply with one JSON object and nothing else, in this form:
-{"status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|other|none","confidence":0.0,"reason":"one plain sentence"}
-status ok: the part looks like it is printing normally. warning: something looks off and a person should look soon. failing: the print has clearly gone wrong.
-problem: spaghetti is loose tangled filament; detached is a part that came off the plate; blob is filament built up in a lump on the nozzle; layer-shift is layers that slid sideways; no-extrusion is a nozzle laying down nothing; other is anything else; none goes with status ok.
-confidence is how sure you are, from 0 to 1. reason is one short sentence a person can read. If the picture is dark, blocked or too unclear to judge, say warning with problem other and say why. Never guess that a print is failing from a dark or blurry picture.`
+{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
+status ok: the part looks like it is printing normally. warning: something looks off and a person should look soon. failing: the print has clearly gone wrong. problem none goes with status ok. confidence is how sure you are, from 0 to 1.
+If the picture is dark or blocked so you cannot see the plate at all, say warning with problem other and say why. Do not call a print failing only because the picture is dark or the nozzle is moving.`
 
 // Input is what is sent with the question.
 type Input struct {

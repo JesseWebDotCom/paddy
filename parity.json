@@ -422,6 +422,19 @@
         "/api/tab5/sound"
       ],
       "tab5": "built"
+    },
+    {
+      "id": "print-watch",
+      "title": "Print watch: a vision model looks at the camera during a print",
+      "routes": [
+        "/api/watch",
+        "/api/watch/history",
+        "/api/watch/frame",
+        "/api/watch/test",
+        "/api/watch/token"
+      ],
+      "tab5": "planned",
+      "note": "The web app has the settings page, the Watching chip on Home and Details, and the warning tone. The Tab5 will show the same chip from the state field watch and play warn (or failed for a failing alert) when watch.alertAt changes; the settings stay on the web page and the server keeps them."
     }
   ],
   "internalRoutes": {
@@ -474,7 +487,8 @@
     "darkFrom": "built",
     "darkTo": "built",
     "printTips": "built",
-    "tipsHidden": "built"
+    "tipsHidden": "built",
+    "watch": "planned"
   },
   "help": {
     "about": "Guided help. The lessons are written once in help/lessons.json; tools/genhelp.py makes web/lessons.js and tab5/components/paddy_ui/paddy_lessons.h from it. Every lesson listed here must exist on the web app and on the Tab5, with the same cards.",

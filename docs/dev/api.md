@@ -87,6 +87,10 @@ rest:
 
 To react to events instead of polling, set a webhook in the [Alerts](../user/alerts.md) page and use it as an automation trigger.
 
+## Print watch and MCP
+
+Paddy can ask a vision model whether a print looks right, and speaks MCP at `/mcp` for AI programs. Routes, the verdict format and the tool list are on [Print watch and MCP](print-watch.md).
+
 ## Other changes
 
 All of these are `POST` and need `X-Paddy: 1`: `/api/logout`, `/api/maintenance/done`, `/api/alerts/dismiss`, `/api/devices/role`, `/api/library/delete`, `/api/queue/remove`, `/api/queue/dismiss`, `/api/timelapse/delete`, `/api/timelapse/sync`, `/api/timelapse/video/delete`, `/api/settings`, and the people routes `/api/people/create`, `method`, `subscribe`, `push`, `test` and `remove`. The Tab5 also uses `/api/tab5/want`, `/api/tab5/screen`, `/api/tab5/boot`, `/api/tab5/boots` and `/api/tab5/sound` for its screen mirror, restart report and speaker report.

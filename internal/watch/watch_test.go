@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -259,4 +260,26 @@ func TestStdio(t *testing.T) {
 	if err != nil || gotAuth != "Bearer tok" || strings.Count(out.String(), "\n") != 1 || !strings.Contains(out.String(), `"id":1`) {
 		t.Fatalf("%v %q %q", err, gotAuth, out.String())
 	}
+}
+
+// TestRealFrame asks a real vision model about a real camera picture. It runs only when asked:
+//
+//	PADDY_REAL_URL=http://127.0.0.1:18777 PADDY_REAL_MODEL=vision PADDY_REAL_FRAME=/path/frame.jpg [PADDY_REAL_KEY=...] go test ./internal/watch -run RealFrame -v
+func TestRealFrame(t *testing.T) {
+	url, frame := os.Getenv("PADDY_REAL_URL"), os.Getenv("PADDY_REAL_FRAME")
+	if url == "" || frame == "" {
+		t.Skip("set PADDY_REAL_URL and PADDY_REAL_FRAME to run this")
+	}
+	b, err := os.ReadFile(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Default()
+	c.Provider, c.URL, c.Model = OpenAI, url, os.Getenv("PADDY_REAL_MODEL")
+	start := time.Now()
+	v, err := Ask(context.Background(), nil, c, os.Getenv("PADDY_REAL_KEY"), Input{Frame: b, Job: os.Getenv("PADDY_REAL_JOB"), Percent: 63, Layer: 120, Layers: 190})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%.1fs: %+v", time.Since(start).Seconds(), v)
 }
