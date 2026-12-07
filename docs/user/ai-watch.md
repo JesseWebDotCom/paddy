@@ -60,6 +60,8 @@ The key is stored on the Paddy server only. Paddy never shows it again and never
 4. Pick **Alert me on**: **A warning** (alerts on warnings and errors) or **Only failing** (skips warnings).
 5. Switch on **Watch my prints**.
 
+**About MaiPai Home.** [MaiPai Home](https://github.com/getmaipai/home) is your own AI, running at home: chat, voice, pictures, video and music, private on your own computer. It is free and open source, and it runs on the [MaiPai Stack](https://github.com/getmaipai/stack), which installs and manages the AI on your computer. The **MaiPai Home** preset expects the Stack on the same computer as Paddy. Make the key on the Stack's admin page: **Connections**, then **App keys**, with the **vision** scope. If the Stack is on another computer, [step 5](#use-maipai-home-from-a-server-on-another-computer) sets up the SSH forward: the Stack accepts app keys only on its own computer's loopback address, so a key made for Paddy cannot be used from anywhere else in the house.
+
 ![Web app: the AI Watch page with Watch my prints on, the last look, a choice of MaiPai Home, OpenAI-compatible server or Anthropic, and URL, model and key](../img/web-screen-ai-watch-light.png)
 
 *The AI Watch page, with a pretend server from the demo.*

@@ -44,7 +44,7 @@ This is the list of what Paddy does today, with the page that explains each one.
 
 ## Get warned early
 
-- **AI Watch** sends a camera picture to an AI you choose and warns you after two agreeing looks. It can turn the chamber light on so it can see. See [Set up AI Watch](ai-watch.md).
+- **AI Watch** sends a camera picture to an AI you choose and warns you after two agreeing looks. It can turn the chamber light on so it can see. It works with [MaiPai Home](https://github.com/getmaipai/home), your own AI at home, or any OpenAI-compatible AI. See [Set up AI Watch](ai-watch.md).
 - **Safety watch** needs no AI: a heat watchdog, a stalled print, and the printer's own fault codes. See [Safety](safety.md).
 - **Health** lists what Paddy checked before and during a print. See [Health](health.md).
 - **MCP** lets an AI agent such as Claude look at the printer and camera too.

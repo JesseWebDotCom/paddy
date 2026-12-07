@@ -382,7 +382,9 @@ const PS={
   "line": "Paddy is free and open source. If you find it useful, you can sponsor its development on GitHub.",
   "url": "https://github.com/sponsors/JesseWebDotCom",
   "scan": "Scan to open the Sponsors page on your phone. Nothing is sent from here.",
-  "close": "Close"
+  "close": "Close",
+  "maipai": "AI Watch works with MaiPai Home, your own AI at home.",
+  "maipaiUrl": "https://github.com/getmaipai/home"
  },
  "presets": {
   "job": "Job",

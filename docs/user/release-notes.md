@@ -4,11 +4,11 @@ order: 500
 ---
 # Release notes
 
-Paddy is pre-1.0. It is built and tested on one printer (a Bambu Lab P1S) and one Tab5, so expect rough edges. No version has been tagged yet. When we tag one, it gets its own section here with its date, and the notes below move into it.
+Paddy is pre-1.0. It is built and tested on one printer (a Bambu Lab P1S) and one Tab5, so expect rough edges. The first public version is v0.1.0. Each later version gets its own section here with its date.
 
-## Unreleased (pre-1.0)
+## v0.1.0 (pre-1.0, first public release)
 
-Work so far, from 4 December 2026 to 7 December 2026. See [Updates](updates.md) for how to get a new build, and [Printers](printers.md) and [Screens](screens.md) for what we have run.
+Work from 4 December 2026 to 7 December 2026. See [Updates](updates.md) for how to get a new build, and [Printers](printers.md) and [Screens](screens.md) for what we have run.
 
 ### What you can do now
 

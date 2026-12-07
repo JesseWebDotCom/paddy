@@ -140,6 +140,8 @@
 #define PS_ABOUT_URL "https://github.com/sponsors/JesseWebDotCom"
 #define PS_ABOUT_SCAN "Scan to open the Sponsors page on your phone. Nothing is sent from here."
 #define PS_ABOUT_CLOSE "Close"
+#define PS_ABOUT_MAIPAI "AI Watch works with MaiPai Home, your own AI at home."
+#define PS_ABOUT_MAIPAI_URL "https://github.com/getmaipai/home"
 
 /* the problem words, by the model's problem key */
 typedef struct { const char *key, *name, *sees, *words, *errTitle, *errPart; } ps_problem_t;

@@ -45,7 +45,7 @@ It only alerts by default. Pausing a print is optional and off until you turn it
 - **Know what to do next:** short slots tell you the door tip for the filament in use, when not to touch, and when the plate is cool.
 - **Control it:** pause, resume, hold to stop, the light, temperature presets, fan and speed. Temperature, fan and speed need a printer that accepts commands: see [Troubleshooting](https://jessewebdotcom.github.io/paddy/docs/troubleshooting.html#not-accepted).
 - **Start prints:** keep sliced files in a library with plate pictures, check each one against your printer and filament, and print from a queue.
-- **Get warned early:** AI Watch looks at the camera, and checks that need no AI watch the heaters, a stalled print and printer faults.
+- **Get warned early:** AI Watch looks at the camera, and checks that need no AI watch the heaters, a stalled print and printer faults. It works with [MaiPai Home](https://github.com/getmaipai/home) or any OpenAI-compatible AI.
 - **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
 - **Your units:** temperatures, the clock and dates follow the country your server is in, and you can change each one.
 <!-- pitch:end -->
