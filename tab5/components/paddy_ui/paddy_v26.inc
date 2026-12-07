@@ -625,6 +625,8 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         const lv_font_t *f42 = FB(42), *f100 = FB(100);
         const int base_abs = 282 + f42->line_height - f42->base_line;                       /* the baseline of "Ready by" on the right */
         const int ty_ = base_abs - (f100->line_height - f100->base_line) - VY_CARD - V->bw; /* the time shares it: bottom aligned */
+        if (G.st.stage_word[0] && (vs == VS_PRINT || vs == VS_PAUSED || vs == VS_WARM)) /* the printer's own step in plain words, as the Bambu app shows it: Cleaning the nozzle, Changing filament */
+            lab(card, G.st.stage_word, 34, subc, 27, 108, 700, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *tm_ = labb(card, "0 min", 100, big_c, 24, ty_, 640, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_letter_space(tm_, -3, 0);
         bound(tm_, B_REMAINC, 0); /* "1h24m", tight */

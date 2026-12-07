@@ -1523,20 +1523,20 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         advance(3000); /* the touch rules attach on the first clock tick; the quiet time after a start passes */
         last_cmd[0] = 0;
-        tap_down(1169, 43); tap_up(); /* Light chip: a clean tap */
+        tap_down(1136, 38); tap_up(); /* Light chip: a clean tap */
         EXPECT(strstr(last_cmd, "light"));
         advance(1000);
         last_cmd[0] = 0;
-        tap_down(1169, 43); PX = 1120; spin(2); PX = 1000; spin(2); tap_up(); /* a swipe that starts on the chip */
+        tap_down(1136, 38); PX = 1120; spin(2); PX = 1000; spin(2); tap_up(); /* a swipe that starts on the chip */
         EXPECT(!last_cmd[0]);
         advance(1000);
-        tap_down(1169, 43); spin(20); tap_up(); /* held 600 ms: not a tap */
+        tap_down(1136, 38); spin(20); tap_up(); /* held 600 ms: not a tap */
         EXPECT(!last_cmd[0]);
         advance(1000);
-        tap_down(1169, 43); PY = 400; spin(2); PY = 300; spin(2); tap_up(); /* a vertical drag that starts on the chip */
+        tap_down(1136, 38); PY = 400; spin(2); PY = 300; spin(2); tap_up(); /* a vertical drag that starts on the chip */
         EXPECT(!last_cmd[0]);
         advance(1000);
-        tap_down(1169, 43); PX = 1174; PY = 46; spin(2); tap_up(); /* 5 px of wobble is still a tap */
+        tap_down(1136, 38); PX = 1141; PY = 41; spin(2); tap_up(); /* 5 px of wobble is still a tap */
         EXPECT(strstr(last_cmd, "light"));
         char tr[160];
         paddy_ui_touch_report(tr, sizeof tr);
@@ -1719,7 +1719,7 @@ int main(int argc, char **argv) {
         spin(20);
         shot("v21-ai-unreachable");
         EXPECT(HAS("PRINTING") && !HAS("CHECK PRINT"));
-        tap_down(1025, 43); tap_up(); spin(20); /* the AI icon */
+        tap_down(906, 38); tap_up(); spin(20); /* the AI icon */
         shot("v21-ai-sheet");
         EXPECT(HAS("AI Watch") && HAS("Can't reach the AI") && HAS("Every 3 min"));
         EXPECT(tap_label("Close"));
@@ -2093,13 +2093,13 @@ int main(int argc, char **argv) {
             }
             EXPECT(!has_status_dot()); /* the Wi-Fi icon does both jobs: no dot beside the printer name */
             {
-                lv_obj_t *b3 = find_box(lv_screen_active(), 44 + 4, 8, 12, 100); /* the first bar is always lit */
+                lv_obj_t *b3 = find_box(lv_screen_active(), 44 + 2, 9, 14, 100); /* the first bar is always lit */
                 EXPECT(b3 != NULL);
                 lv_color_t good = b3 ? lv_obj_get_style_bg_color(b3, 0) : lv_color_hex(0);
                 feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"printing\""));
                 paddy_ui_set_link(PADDY_LINK_DOWN); /* a short loss: amber */
                 spin(40);
-                lv_obj_t *b3b = find_box(lv_screen_active(), 44 + 4, 8, 12, 100);
+                lv_obj_t *b3b = find_box(lv_screen_active(), 44 + 2, 9, 14, 100);
                 lv_color_t amber = b3b ? lv_obj_get_style_bg_color(b3b, 0) : lv_color_hex(0);
                 EXPECT(lv_color_to_u32(good) != lv_color_to_u32(amber));
                 paddy_ui_set_link(PADDY_LINK_LIVE);
@@ -2196,6 +2196,21 @@ int main(int argc, char **argv) {
                         layout_rule(ci == 0 ? "ready 80 74" : "done 80 74", 40, 80); /* fails on any cut-off text */
                     }
                     if (ci == 3) EXPECT(HAS("Print took 2 h 31 m") && !HAS("Benchy hull"));
+                }
+                /* the printer's own step shows under the status word while printing and while warming up, and goes away with it */
+                {
+                    const char *st_ph[] = {"\"phase\":\"printing\",\"stageWord\":\"Cleaning the nozzle\"", "\"phase\":\"prepare\",\"stageWord\":\"Leveling the bed\""};
+                    const char *st_tx[] = {"Cleaning the nozzle", "Leveling the bed"};
+                    for (int k = 0; k < 2; k++) {
+                        char *t1 = strdup(edit(PRINTING, "\"phase\":\"printing\"", st_ph[k]));
+                        feed(t1); spin(40); feed(t1); spin(40);
+                        free(t1);
+                        EXPECT(HAS(st_tx[k]));
+                        layout_rule(k ? "prepare stage" : "printing stage", 40, 80);
+                        if (k == 0) shot("printing-stage");
+                    }
+                    feed(PRINTING); spin(40); feed(PRINTING); spin(40);
+                    EXPECT(!HAS("Cleaning the nozzle") && !HAS("Leveling the bed"));
                 }
             }
             }
@@ -2421,14 +2436,14 @@ int main(int argc, char **argv) {
             paddy_ui_goto("home");
             printf("  --- light button, %s, light off\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(1169, 43); /* the Light button */
+            tap_down(1136, 38); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}"));
             shot(i == 0 ? "light-off-printing" : i == 1 ? "light-off-idle" : "light-off-paused");
             feed(edit(states[i], "\"light\":false", "\"light\":true"));
             printf("  --- light button, %s, light on\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(1169, 43); /* the Light button */
+            tap_down(1136, 38); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":false}"));
             shot(i == 0 ? "light-on-printing" : i == 1 ? "light-on-idle" : "light-on-paused");
@@ -2713,11 +2728,11 @@ int main(int argc, char **argv) {
         shot("saver-off");
         /* a touch only wakes: the light button is under the finger and must not fire */
         last_cmd[0] = 0;
-        tap_down(1169, 43); /* the Light button */
+        tap_down(1136, 38); /* the Light button */
         tap_up();
         EXPECT(last_cmd[0] == 0);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100);
-        tap_down(1169, 43); /* the Light button */
+        tap_down(1136, 38); /* the Light button */
         tap_up();
         EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}")); /* the second touch is a normal press */
         /* the gear under a touch while dim: it wakes, it does not open Settings */

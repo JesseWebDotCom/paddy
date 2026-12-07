@@ -117,11 +117,11 @@ function hsPlan(x){
   o.big=top.t;o.bigSize=40;o.sub=top.s;o.pc={kind:'pct',n:x.pct};o.bar={w:x.pct};
  }else if(key==='warming'){
   const w=x.warm||{name:'Bed',now:x.bed[0],tgt:x.bed[1]};
-  o.status=T.warming;o.icon='flame';o.tight=!!lead;o.big=lead||(x.mode==='heating'?H.startingSoon:H.preheating);o.sub=readyBy||(x.mode==='heating'?'':H.preheatSub);
+  o.status=T.warming;o.icon='flame';o.tight=!!lead;o.big=lead||(x.mode==='heating'?H.startingSoon:H.preheating);o.sub=x.stage||readyBy||(x.mode==='heating'?'':H.preheatSub);
   o.pc={kind:'deg',n:deg(w.now),lab:hsF(H.heaterLab,{name:String(w.name).toLowerCase(),temp:deg(w.tgt)})};
   o.bar={w:w.tgt>0?Math.max(0,Math.min(100,Math.round(w.now*100/w.tgt))):0};
  }else if(key==='printing'||key==='paused'){
-  o.status=paused?T.paused:T.printing;o.icon=paused?'pause':'sqin';o.big=lead||H.almostDone;o.tight=!!lead;o.sub=readyBy;
+  o.status=paused?T.paused:T.printing;o.icon=paused?'pause':'sqin';o.big=lead||H.almostDone;o.tight=!!lead;o.sub=x.stage||readyBy; /* the printer's own step (Cleaning the nozzle) takes the line while it names one */
   o.pc={kind:'pct',n:x.pct};o.bar={w:x.pct};
  }else if(key==='ready'){
   o.status=T.ready;o.icon='dot';
