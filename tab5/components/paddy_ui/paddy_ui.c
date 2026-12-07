@@ -93,7 +93,7 @@ typedef struct { int a, v, k; } ab_t;
 
 /* live bindings: values that change every second are updated in place, no rebuild */
 enum { B_PCT, B_REMAIN, B_LAYERLINE, B_JOB_PCT, B_TILE_N, B_TILE_B, B_TILE_C, B_ARC, B_BAR, B_CELL, B_CUR_N, B_CUR_B,
-       B_COOL, B_HEAT, B_HBAR, B_UNUSED };
+       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_UNUSED };
 typedef struct { lv_obj_t *o; int kind, arg; char cache[128]; int num; } bind_t;
 
 static struct {
@@ -164,6 +164,8 @@ static struct {
     char photo_title[96];
     lv_obj_t *photo_l;
     paddy_cool_t cool;
+    int64_t watch_last; /* the Print watch alert time already seen */
+    bool watch_primed;
     paddy_heat_t heat; /* the bed and nozzle heating up on the idle screen */
     paddy_al_t al;
     paddy_idle_t idle;
@@ -539,6 +541,13 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     case B_HEAT: {
         int w = b->arg;
         paddy_heat_text(&G.heat, w, w ? s->nozzle_now : s->bed_now, w ? s->nozzle_target : s->bed_target, G.pf.units, out, n);
+        break;
+    }
+    case B_WATCH: {
+        paddy_watch_chip_t wc;
+        paddy_watch_chip(s, v->mode, now_s(), &wc);
+        if (wc.level == PADDY_WATCH_CALM) snprintf(out, n, "%s  \xC2\xB7  %s", wc.text, wc.sub);
+        else snprintf(out, n, "%s: %s", wc.text, wc.sub);
         break;
     }
     case B_JOB_PCT: snprintf(out, n, "%s  |  %d%%", s->job[0] ? s->job : "Print", s->percent); break;
@@ -1289,6 +1298,23 @@ static void home_pill(lv_obj_t *p, int x, int y) { /* the state in one word: blu
     lab(pl, t, 30, paused ? hx(0x241800) : hx(0xffffff), 0, 11, w, LV_TEXT_ALIGN_CENTER);
 }
 
+/* The Print watch chip: calm "Watching, looks fine" with the time of the last look, amber for "Check the print", red for "Looks like it is
+ * failing", each with its one-line reason. Nothing when Print watch is off or the printer is not printing. */
+static void watch_chip_draw(lv_obj_t *p, int x, int y, int w, int h) {
+    paddy_watch_chip_t wc;
+    paddy_watch_chip(&G.st, G.v.mode, now_s(), &wc);
+    if (!wc.shown) return;
+    lv_color_t tone = wc.level == PADDY_WATCH_FAIL ? P.err : wc.level == PADDY_WATCH_WARN ? P.warn : P.ok;
+    lv_obj_t *chip = box(p, x, y, w, h, lv_color_mix(tone, P.bg, wc.level == PADDY_WATCH_CALM ? 14 : 34), h / 2);
+    lv_obj_set_style_border_width(chip, 2, 0);
+    lv_obj_set_style_border_color(chip, wc.level == PADDY_WATCH_CALM ? P.line : tone, 0);
+    if (wc.level == PADDY_WATCH_CALM) dot(chip, 14, (h - 14) / 2 - 2, 14, tone);
+    else lab(chip, LV_SYMBOL_WARNING, 24, tone, 10, (h - 30) / 2 - 2, 34, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *l = bound(lab(chip, "", 24, P.text, 50, (h - 30) / 2 - 2, w - 62, LV_TEXT_ALIGN_LEFT), B_WATCH, 0);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_add_flag(l, LV_OBJ_FLAG_USER_1); /* a long reason may end in dots on purpose */
+}
+
 static void build_home(lv_obj_t *r) {
     top_home(r);
     int midy = 24 + 88 + 20;
@@ -1403,6 +1429,7 @@ static void build_home(lv_obj_t *r) {
         lab(pl, t, 30, paused ? hx(0x241800) : hx(0xffffff), 0, 5, pw, LV_TEXT_ALIGN_CENTER);
     }
     home_picture(r, picx, ringy - 4, picw, pich);
+    watch_chip_draw(r, cx, 332, cw, 36);
     if (fil_alarm() && !done && !failed) fil_chip(r, cx, ty + 88, 52, cw); /* only when the filament is low or short */
     /* the safety bar: can you touch it, can you open the door? Always there while the printer is not idle and cold. */
     bool about_on;
@@ -1570,7 +1597,8 @@ static void build_details(lv_obj_t *r) {
     lv_color_t pc = done ? P.ok : failed ? P.err : G.v.mode == PADDY_MODE_PAUSED ? P.warn : P.acc;
     lv_obj_t *pill = box(c, 178, 92, 170, 48, pc, LV_RADIUS_CIRCLE);
     lab(pill, ptxt, 28, done ? hx(0x04230f) : G.v.mode == PADDY_MODE_PAUSED ? hx(0x241800) : hx(0xffffff), 0, 6, 170, LV_TEXT_ALIGN_CENTER);
-    if (busy() && !done) bound(lab(c, "", 34, P.dim, 372, 98, 700, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
+    if (busy() && !done) bound(lab(c, "", 34, P.dim, 372, 98, 250, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
+    watch_chip_draw(c, 560, 100, 604, 36);
     static const char *names[6] = {"Elapsed", "Progress", "Layers", "Chamber", "Nozzle", "Bed"};
     lv_obj_t *g = card(r, PADX, 318, 1192, 88 * 3 + 12);
     for (int i = 0; i < 6; i++) {
@@ -2961,6 +2989,11 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)(paddy_temp_state(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_state(G.v.bed_now, G.v.bed_target) * 16 +
                           paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
     h = h32(h, (uint32_t)(skip_offered() ? 1 : 0));
+    {   /* the Print watch chip redraws when its color or presence changes (its words follow live) */
+        paddy_watch_chip_t wq;
+        paddy_watch_chip(&G.st, G.v.mode, now_s(), &wq);
+        h = h32(h, (uint32_t)(wq.shown * 3 + wq.level * 5));
+    }
     h = h32(h, (uint32_t)(G.heat.st[0] * 3 + G.heat.st[1] * 9)); /* which heater line is on the idle screen */
     {   /* print tips: the setting, and on the front page the words of the chip (they follow the bed target) */
         paddy_tip_t tq;
@@ -4697,6 +4730,10 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     derive_view();
     paddy_mode_t m = G.v.mode;
     paddy_cool_feed(&G.cool, m, G.st.bed_now, mono_ms());
+    {   /* Print watch raised an alert: the usual warning (or failed) tone once, and the screen wakes so it is seen */
+        int wt = paddy_watch_tone(&G.st, &G.watch_last, &G.watch_primed);
+        if (wt != PADDY_TONE_NONE) { play((paddy_tone_t)wt); saver_wake_for_event(); }
+    }
     if (paddy_heat_feed(&G.heat, m, G.st.bed_now, G.st.bed_target, G.st.nozzle_now, G.st.nozzle_target, mono_ms())) play(PADDY_TONE_SUCCESS);
     if (G.cb.fetch && G.st.job[0] && strcmp(G.pinfo_job, G.st.job) && m != PADDY_MODE_IDLE) { /* the front page tells about the model: ask once per print */
         snprintf(G.pinfo_job, sizeof G.pinfo_job, "%s", G.st.job);

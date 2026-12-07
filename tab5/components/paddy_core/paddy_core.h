@@ -87,6 +87,14 @@ typedef struct {
     double nozzle_mm;  /* the nozzle diameter the printer reports, 0 when it has not said */
     int64_t sound_test; /* the server asked for the test chime at this time (unix ms); a change means play it */
     int64_t ended_at;  /* unix seconds when the server saw this print finish or fail; 0 = not seen (old news after a restart) */
+    bool has_watch;      /* the server has Print watch (the "watch" part of the state) */
+    bool watch_on;       /* Print watch is switched on */
+    char watch_status[12]; /* the last verdict: ok, warning or failing; empty before the first */
+    char watch_problem[20]; /* spaghetti, detached, blob, layer-shift, no-extrusion, other, none */
+    char watch_reason[120]; /* the model's one line */
+    int64_t watch_at;      /* when that verdict was made (unix seconds) */
+    int64_t watch_alert_at; /* when the last alert was raised (unix seconds); a change means play the tone */
+    char watch_alert[12];  /* that alert's status: warning or failing */
     bool has_presence; /* the server sent its "Wake when someone is near" setting: it is the source and the Tab5 follows it. An older server sends nothing */
     bool presence;     /* the setting is on */
     int presence_level; /* its sensitivity: 1 Low, 2 Medium, 3 High; 0 when not sent */
@@ -143,6 +151,21 @@ paddy_show_t paddy_select_show(paddy_link_t link, const paddy_state_t *st);
 /* Headline and second line for an offline screen. Returns false for NORMAL. */
 bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now_unix,
                         char *head, size_t head_n, char *sub, size_t sub_n);
+
+/* ---------- Print watch: the calm "Watching" chip and its last verdict ---------- */
+
+typedef enum { PADDY_WATCH_CALM, PADDY_WATCH_WARN, PADDY_WATCH_FAIL } paddy_watch_level_t;
+typedef struct {
+    bool shown;
+    paddy_watch_level_t level;
+    char text[64]; /* "Watching, looks fine", "Check the print", "Looks like it is failing" */
+    char sub[140]; /* the reason (or the problem in words), then how long ago; "first look soon" before the first verdict */
+} paddy_watch_chip_t;
+/* Same wording as the web app (watch.js wChip). Shown while a print is on or just ended, and only when Print watch is on. */
+void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c);
+/* One state event: which tone to play when Print watch raised a new alert (PADDY_TONE_WARNING or PADDY_TONE_FAILED), else PADDY_TONE_NONE.
+ * *last_alert holds the alert time already seen; the first state after a start only records it, so a reconnect is quiet. */
+int paddy_watch_tone(const paddy_state_t *s, int64_t *last_alert, bool *primed);
 
 /* "just now", "5 min ago", "3 h ago", "2 days ago". */
 void paddy_ago(char *out, size_t n, int64_t then_unix, int64_t now_unix);

@@ -1415,6 +1415,38 @@ int main(int argc, char **argv) {
         shot("b-home-idle-bed-cool");
         EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 2);
     }
+    {   /* Print watch: the calm chip, a warning and a failing verdict, on the print screen and on Print details; the tone only for a new alert */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        long long at = (long long)NOW - 180;
+        char w[400];
+        int f0 = n_tone[PADDY_TONE_FAILED], w0 = n_tone[PADDY_TONE_WARNING];
+        snprintf(w, sizeof w, "\"firmware\"", 0);
+        const char *tpl = "\"watch\":{\"on\":true,\"status\":\"%s\",\"problem\":\"%s\",\"reason\":\"%s\",\"at\":%lld,\"alertAt\":%lld,\"alert\":\"%s\"},\"firmware\"";
+        snprintf(w, sizeof w, tpl, "ok", "none", "", at, 0LL, "");
+        feed(edit(PRINTING, "\"firmware\"", w));
+        paddy_ui_goto("home");
+        shot("b-home-watch-ok");
+        paddy_ui_goto("details");
+        shot("b-details-watch-ok");
+        EXPECT(n_tone[PADDY_TONE_WARNING] == w0 && n_tone[PADDY_TONE_FAILED] == f0);
+        snprintf(w, sizeof w, tpl, "warning", "spaghetti", "Loose strands are building up near the nozzle", at, (long long)NOW - 170, "warning");
+        feed(edit(PRINTING, "\"firmware\"", w));
+        paddy_ui_goto("home");
+        shot("b-home-watch-warning");
+        paddy_ui_goto("details");
+        shot("b-details-watch-warning");
+        EXPECT(n_tone[PADDY_TONE_WARNING] == w0 + 1);
+        feed(edit(PRINTING, "\"firmware\"", w));
+        EXPECT(n_tone[PADDY_TONE_WARNING] == w0 + 1); /* the same alert again is quiet */
+        snprintf(w, sizeof w, tpl, "failing", "detached", "The part has come off the plate", at, (long long)NOW - 100, "failing");
+        feed(edit(PRINTING, "\"firmware\"", w));
+        paddy_ui_goto("home");
+        shot("b-home-watch-failing");
+        paddy_ui_goto("details");
+        shot("b-details-watch-failing");
+        EXPECT(n_tone[PADDY_TONE_FAILED] == f0 + 1);
+    }
 
     /* 8. the alert prompt */
     paddy_ui_init(&cb, &lb);

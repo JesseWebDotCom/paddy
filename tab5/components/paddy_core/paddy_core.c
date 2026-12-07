@@ -346,6 +346,23 @@ static bool tips_hidden_array(js_t *j, paddy_state_t *s) {
     }
 }
 
+static bool watch_key(const char *k, js_t *j, void *ctx) {
+    paddy_state_t *s = ctx;
+    double d;
+    if (!strcmp(k, "on")) return js_bool(j, &s->watch_on);
+    if (!strcmp(k, "status")) return js_string(j, s->watch_status, sizeof s->watch_status);
+    if (!strcmp(k, "problem")) return js_string(j, s->watch_problem, sizeof s->watch_problem);
+    if (!strcmp(k, "reason")) return js_string(j, s->watch_reason, sizeof s->watch_reason);
+    if (!strcmp(k, "alert")) return js_string(j, s->watch_alert, sizeof s->watch_alert);
+    if (!strcmp(k, "at") || !strcmp(k, "alertAt")) {
+        ws(j);
+        if (!js_number(j, &d)) return false;
+        if (!strcmp(k, "at")) s->watch_at = (int64_t)d; else s->watch_alert_at = (int64_t)d;
+        return true;
+    }
+    return false;
+}
+
 static bool state_key(const char *k, js_t *j, void *ctx) {
     paddy_state_t *s = ctx;
     double t[2];
@@ -361,6 +378,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "wifi")) return js_string(j, s->wifi, sizeof s->wifi);
     if (!strcmp(k, "door")) return js_bool(j, &s->door);
     if (!strcmp(k, "caps")) return js_object(j, caps_key, s);
+    if (!strcmp(k, "watch")) { s->has_watch = true; return js_object(j, watch_key, s); }
     if (!strcmp(k, "firmwareNew")) return js_string(j, s->firmware_new, sizeof s->firmware_new);
     if (!strcmp(k, "problem")) return js_string(j, s->problem, sizeof s->problem);
     if (!strcmp(k, "percent")) return js_int(j, &s->percent);
@@ -1623,6 +1641,39 @@ void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, i
     int mins = rnd(log((bed - 25) / 10.0) / k);
     if (mins < 1) mins = 1;
     snprintf(out, n, "Plate cooling: about %d min until it is safe to take off", mins);
+}
+
+/* ---------- Print watch ---------- */
+
+void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c) {
+    memset(c, 0, sizeof *c);
+    if (!s->has_watch || !s->watch_on) return;
+    if (mode != PADDY_MODE_PRINTING && mode != PADDY_MODE_PAUSED && mode != PADDY_MODE_HEATING && mode != PADDY_MODE_DONE &&
+        mode != PADDY_MODE_FAILED && mode != PADDY_MODE_LOWFIL && mode != PADDY_MODE_RUNOUT)
+        return;
+    c->shown = true;
+    bool fail = !strcmp(s->watch_status, "failing"), warn = !strcmp(s->watch_status, "warning"), ok = !strcmp(s->watch_status, "ok");
+    c->level = fail ? PADDY_WATCH_FAIL : warn ? PADDY_WATCH_WARN : PADDY_WATCH_CALM;
+    snprintf(c->text, sizeof c->text, "%s", fail ? "Looks like it is failing" : warn ? "Check the print" : ok ? "Watching, looks fine" : "Watching");
+    static const struct { const char *k, *w; } words[] = {{"spaghetti", "tangled filament"}, {"detached", "the part came off"}, {"blob", "a lump on the nozzle"},
+                                                         {"layer-shift", "layers shifted"}, {"no-extrusion", "nothing coming out"}, {"other", "something looks off"}};
+    const char *why = "";
+    if (fail || warn) {
+        if (s->watch_reason[0]) why = s->watch_reason;
+        else for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) if (!strcmp(s->watch_problem, words[i].k)) why = words[i].w;
+    }
+    char ago[24];
+    if (s->watch_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->watch_at, now_unix); else snprintf(ago, sizeof ago, "first look soon");
+    if (why[0]) snprintf(c->sub, sizeof c->sub, "%s, %s", why, ago); else snprintf(c->sub, sizeof c->sub, "%s", ago);
+}
+
+int paddy_watch_tone(const paddy_state_t *s, int64_t *last_alert, bool *primed) {
+    int tone = PADDY_TONE_NONE;
+    if (*primed && s->has_watch && s->watch_alert_at > 0 && s->watch_alert_at != *last_alert)
+        tone = !strcmp(s->watch_alert, "failing") ? PADDY_TONE_FAILED : PADDY_TONE_WARNING;
+    if (s->has_watch) *last_alert = s->watch_alert_at;
+    *primed = true;
+    return tone;
 }
 
 /* ---------- heating up ---------- */

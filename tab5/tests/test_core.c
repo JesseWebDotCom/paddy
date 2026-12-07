@@ -1312,6 +1312,56 @@ static void test_move(void) {
     CHECK(paddy_extrude_mm(1) == 1 && paddy_extrude_mm(50) == 50 && paddy_extrude_mm(80) == 50);
 }
 
+static void test_watch(void) {
+    paddy_state_t st;
+    paddy_watch_chip_t c;
+    char js[512];
+    /* the state part parses */
+    snprintf(js, sizeof js, "{\"online\":true,\"phase\":\"printing\",\"watch\":{\"on\":true,\"status\":\"warning\",\"problem\":\"spaghetti\",\"reason\":\"Loose strands near the nozzle\",\"at\":1000,\"alertAt\":990,\"alert\":\"warning\"}}");
+    CHECK(paddy_state_parse(js, strlen(js), &st));
+    CHECK(st.has_watch && st.watch_on && !strcmp(st.watch_status, "warning") && st.watch_at == 1000 && st.watch_alert_at == 990);
+    paddy_watch_chip(&st, PADDY_MODE_PRINTING, 1180, &c);
+    CHECK(c.shown && c.level == PADDY_WATCH_WARN && !strcmp(c.text, "Check the print"));
+    CHECK(!strcmp(c.sub, "Loose strands near the nozzle, 3 min ago"));
+    /* no reason: the problem in words, as on the web */
+    st.watch_reason[0] = 0;
+    paddy_watch_chip(&st, PADDY_MODE_PRINTING, 1000, &c);
+    CHECK(!strcmp(c.sub, "tangled filament, just now"));
+    /* calm, failing, first look, off, idle */
+    snprintf(st.watch_status, sizeof st.watch_status, "ok");
+    paddy_watch_chip(&st, PADDY_MODE_PAUSED, 1000, &c);
+    CHECK(c.level == PADDY_WATCH_CALM && !strcmp(c.text, "Watching, looks fine") && !strcmp(c.sub, "just now"));
+    snprintf(st.watch_status, sizeof st.watch_status, "failing");
+    paddy_watch_chip(&st, PADDY_MODE_FAILED, 1000, &c);
+    CHECK(c.level == PADDY_WATCH_FAIL && !strcmp(c.text, "Looks like it is failing"));
+    st.watch_status[0] = 0; st.watch_at = 0;
+    paddy_watch_chip(&st, PADDY_MODE_PRINTING, 1000, &c);
+    CHECK(c.shown && c.level == PADDY_WATCH_CALM && !strcmp(c.text, "Watching") && !strcmp(c.sub, "first look soon"));
+    paddy_watch_chip(&st, PADDY_MODE_IDLE, 1000, &c);
+    CHECK(!c.shown);
+    st.watch_on = false;
+    paddy_watch_chip(&st, PADDY_MODE_PRINTING, 1000, &c);
+    CHECK(!c.shown);
+    memset(&st, 0, sizeof st); /* an older server sends nothing */
+    paddy_watch_chip(&st, PADDY_MODE_PRINTING, 1000, &c);
+    CHECK(!c.shown);
+    /* the tone: quiet on the first state (a reconnect), once for each new alert, failed for a failing one */
+    int64_t last = 0;
+    bool primed = false;
+    paddy_state_t a;
+    memset(&a, 0, sizeof a);
+    a.has_watch = true; a.watch_alert_at = 500; snprintf(a.watch_alert, sizeof a.watch_alert, "warning");
+    CHECK(paddy_watch_tone(&a, &last, &primed) == PADDY_TONE_NONE);
+    CHECK(paddy_watch_tone(&a, &last, &primed) == PADDY_TONE_NONE);
+    a.watch_alert_at = 600;
+    CHECK(paddy_watch_tone(&a, &last, &primed) == PADDY_TONE_WARNING);
+    CHECK(paddy_watch_tone(&a, &last, &primed) == PADDY_TONE_NONE);
+    a.watch_alert_at = 700; snprintf(a.watch_alert, sizeof a.watch_alert, "failing");
+    CHECK(paddy_watch_tone(&a, &last, &primed) == PADDY_TONE_FAILED);
+    a.has_watch = false;
+    CHECK(paddy_watch_tone(&a, &last, &primed) == PADDY_TONE_NONE);
+}
+
 static void test_heat(void) {
     paddy_heat_t h;
     char t[80];
@@ -1787,6 +1837,7 @@ int main(void) {
     test_move();
     test_cool();
     test_heat();
+    test_watch();
     test_alert_flow();
     test_photos();
     printf("%d checks, %d failed\n", checks, failed);
