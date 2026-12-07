@@ -3,6 +3,7 @@ package server
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -224,5 +225,31 @@ func TestActivePrintPictureIsTheCurrentPlate(t *testing.T) {
 	w = get(e, "/api/library/thumb?name=TwoPlates.gcode.3mf&plate=1&fmt=jpg&w=256")
 	if w.Header().Get("X-Paddy-Picture") == "file" {
 		t.Fatalf("an idle printer must not force plate 2: rung %q", w.Header().Get("X-Paddy-Picture"))
+	}
+}
+
+// The item details the screens show: how many plates, the parts on this plate, the layer height and the nozzle.
+func TestPrintInfoItemDetails(t *testing.T) {
+	e := newEnv(t)
+	cfg := `<config><plate><metadata key="index" value="1"/><filament id="1" type="PLA" color="#dc1e1e" used_g="5" used_m="1"/></plate>` +
+		`<plate><metadata key="index" value="2"/><object identify_id="11" name="Feeder cover"/><object identify_id="12" name="Clip"/><object identify_id="13" name="Plug"/><object identify_id="14" name="Spare"/>` +
+		`<filament id="1" type="PETG" color="#1e1edc" used_g="7.4" used_m="2"/></plate></config>`
+	proj := `{"layer_height":"0.16","nozzle_diameter":["0.4"],"printer_model":"Bambu Lab P1S"}`
+	f := threeMF(map[string][]byte{"Metadata/slice_info.config": []byte(cfg), "Metadata/project_settings.config": []byte(proj), "Metadata/plate_2.png": benchyLikePicture(), "3D/3dmodel.model": cubeModel("")})
+	if code, out := e.upload(t, "Details.gcode.3mf", f); code != 200 {
+		t.Fatalf("upload: %d %s", code, out)
+	}
+	e.s.Store.SetOnline(true)
+	e.s.Store.Apply([]byte(`{"print":{"gcode_state":"RUNNING","subtask_name":"Details","gcode_file":"/data/Metadata/plate_2.gcode"}}`))
+	w := get(e, "/api/print/info")
+	var got printInfoOut
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Plate != 2 || got.Plates != 2 || got.PartCount != 4 || len(got.Parts) != 3 || got.Parts[0] != "Feeder cover" {
+		t.Fatalf("plate/parts: %+v", got)
+	}
+	if got.LayerMM != 0.16 || got.NozzleMM != 0.4 || got.Grams != 7.4 || len(got.Filaments) != 1 || got.Filaments[0].Type != "PETG" {
+		t.Fatalf("layer/nozzle/filament: %+v", got)
 	}
 }

@@ -33,6 +33,11 @@ type printInfoOut struct {
 	Grams      float64    `json:"grams,omitempty"`
 	Plate      int        `json:"plate,omitempty"`
 	Layers     int        `json:"layers,omitempty"`
+	Plates     int        `json:"plates,omitempty"`    // how many plates the file has
+	PartCount  int        `json:"partCount,omitempty"` // the parts on the printing plate
+	Parts      []string   `json:"parts,omitempty"`     // the names of up to three of them
+	LayerMM    float64    `json:"layerMM,omitempty"`
+	NozzleMM   float64    `json:"nozzleMM,omitempty"`
 	Source     string     `json:"source"` // library, printer or none
 }
 
@@ -220,6 +225,8 @@ func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 	if info != nil {
 		out.Source = "library"
 		out.Title, out.Designer, out.License, out.MakerWorld = info.Model.Title, info.Model.Designer, info.Model.License, info.Model.MakerWorld
+		out.Plates = len(info.Plates)
+		out.LayerMM, out.NozzleMM = info.Project.LayerMM, info.Project.NozzleMM
 		pl := sn.Plate
 		if pl < 1 {
 			pl = 1
@@ -227,6 +234,12 @@ func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 		if p, ok := info.Plate(pl); ok {
 			out.Grams = math.Round(p.Grams*10) / 10
 			out.Plate = p.Index
+			out.PartCount = len(p.Objects)
+			for _, o := range p.Objects {
+				if len(out.Parts) < 3 && strings.TrimSpace(o.Name) != "" {
+					out.Parts = append(out.Parts, strings.TrimSpace(o.Name))
+				}
+			}
 			for _, f := range p.Filaments {
 				out.Filaments = append(out.Filaments, printFil{Type: f.Type, Color: f.Color, Name: colorName(f.Color)})
 			}

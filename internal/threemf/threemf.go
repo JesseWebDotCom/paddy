@@ -57,7 +57,8 @@ type Plate struct {
 type Project struct {
 	PrinterModel string  `json:"printerModel,omitempty"` // as written: "C12" or "Bambu Lab P1S"
 	NozzleMM     float64 `json:"nozzleMM,omitempty"`
-	BedMM        float64 `json:"bedMM,omitempty"` // the plate it was sliced for, the long side
+	LayerMM      float64 `json:"layerMM,omitempty"` // the layer height, 0.2 for example
+	BedMM        float64 `json:"bedMM,omitempty"`   // the plate it was sliced for, the long side
 	BedType      string  `json:"bedType,omitempty"`
 	Support      bool    `json:"support,omitempty"`
 	Brim         bool    `json:"brim,omitempty"`
@@ -257,6 +258,9 @@ func readProject(p *Project, raw []byte) {
 		if n, err := strconv.ParseFloat(strings.TrimSpace(str("nozzle_diameter")), 64); err == nil {
 			p.NozzleMM = n
 		}
+	}
+	if n, err := strconv.ParseFloat(strings.TrimSpace(str("layer_height")), 64); err == nil && n > 0 {
+		p.LayerMM = n
 	}
 	p.BedType = str("curr_bed_type")
 	if v := str("enable_support"); v == "1" || v == "true" {
