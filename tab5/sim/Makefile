@@ -68,10 +68,12 @@ $(BUILD)/main.o: sim_main.c $(UI)/paddy_ui.h $(CORE)/paddy_core.h $(CORE)/paddy_
 $(BUILD)/font.o: $(BUILD)/font_data.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/font_data.c: $(UI)/fonts/Montserrat-Medium.ttf
+$(BUILD)/font_data.c: $(UI)/fonts/Montserrat-Medium.ttf $(UI)/fonts/Montserrat-Bold.ttf
 	@mkdir -p $(BUILD)
-	{ echo '#include <stddef.h>'; echo 'static const unsigned char d[] = {'; xxd -i < $<; echo '};'; \
-	  echo 'const unsigned char *paddy_font_data(size_t *n) { *n = sizeof d; return d; }'; } > $@
+	{ echo '#include <stddef.h>'; echo 'static const unsigned char d[] = {'; xxd -i < $(UI)/fonts/Montserrat-Medium.ttf; echo '};'; \
+	  echo 'static const unsigned char db[] = {'; xxd -i < $(UI)/fonts/Montserrat-Bold.ttf; echo '};'; \
+	  echo 'const unsigned char *paddy_font_data(size_t *n) { *n = sizeof d; return d; }'; \
+	  echo 'const unsigned char *paddy_font_bold_data(size_t *n) { *n = sizeof db; return db; }'; } > $@
 
 # The pose pictures exactly as the server sends them (GET /api/mascot/<state>), for `sim <dir> poses`.
 .PHONY: poses

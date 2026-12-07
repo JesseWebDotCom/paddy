@@ -144,6 +144,8 @@ void paddy_ui_set_pin_mode(bool pin);        /* choose the PIN pad (true) or the
 
 /* Provided by font_idf.c (firmware) or the simulator: the embedded TTF. */
 const unsigned char *paddy_font_data(size_t *len);
+/* The bold weight of the same family (Montserrat Bold), for the home screen headings and numbers. */
+const unsigned char *paddy_font_bold_data(size_t *len);
 /* What the touch rules decided since start ("taps=3 swipes=2 ..."), for the boot and debug report. */
 void paddy_ui_touch_report(char *out, int n);
 /* The home screen page: 0 main, 1 printer, 2 print, 3 camera (the simulator uses it). */

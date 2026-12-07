@@ -65,6 +65,23 @@ static int ladder_px(int px) {
     for (size_t i = 0; i < sizeof L / sizeof L[0]; i++) if (abs(L[i] - px) <= abs(best - px)) best = L[i];
     return best;
 }
+static const lv_font_t *F(int px);
+/* The bold weight: the same sizes, from Montserrat Bold. Each size is one more font (its own glyph caches), so only the home screen's headings and numbers use it. */
+static const lv_font_t *FB(int px) {
+    px = ladder_px(px);
+    static lv_font_t *cache[24];
+    static int cpx[24];
+    static int n;
+    for (int i = 0; i < n; i++)
+        if (cpx[i] == px) return cache[i];
+    size_t len = 0;
+    const unsigned char *d = paddy_font_bold_data(&len);
+    lv_font_t *f = lv_tiny_ttf_create_data(d, len, px);
+    if (!f) return F(px);
+    f->fallback = symfont(px);
+    if (n < 24) { cache[n] = f; cpx[n] = px; n++; s_nfonts++; }
+    return f;
+}
 static const lv_font_t *F(int px) {
     px = ladder_px(px);
     static lv_font_t *cache[40];
@@ -803,7 +820,7 @@ static void wifi_icon(lv_obj_t *p, int x, int y) {
 
 static lv_color_t parse_color(const char *s);
 static bool ext_shown(void); /* paddy_features.inc */
-#define FS_COL 50 /* one spool: its dot, and its amount under it */
+#define FS_COL 17 /* one spool: its dot (12 px) and the gap */
 
 /* A small row of round spools in their real colors (the AMS slots, and the external one when it holds something), the one in use
  * ringed in the accent color, an empty or nearly empty one dim with a red mark, the amount under it when it is known.
@@ -816,7 +833,7 @@ static const paddy_pinfo_t *pinfo_get(void); /* paddy_features.inc */
 static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
     int n = fil_strip_count();
     if (n <= 0 || !G.have_state) return;
-    int w = n * FS_COL + 24, x = right_x - w;
+    int w = n * FS_COL + 17, x = right_x - w;
     bool used[4] = {false, false, false, false}, used_known = false;
     if (G.v.mode == PADDY_MODE_PRINTING || G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_HEATING) { /* which spools this print uses, from the plate's filament list */
         static const paddy_pinfo_t none;
@@ -829,15 +846,15 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
         const paddy_tray_t *t = i < G.st.tray_count && i < 4 ? &G.st.trays[i] : &G.st.ext;
         bool empty = !t->type[0] || !strcmp(t->type, "Empty");
         bool low = !empty && t->remain >= 0 && t->remain <= 12;
-        int cx = 12 + i * FS_COL + FS_COL / 2;
-        lv_obj_t *d = box(b, cx - 18, (h - 36) / 2, 36, 36, empty ? P.card2 : parse_color(t->color), LV_RADIUS_CIRCLE);
+        int cx = 10 + i * FS_COL + FS_COL / 2;
+        lv_obj_t *d = box(b, cx - 6, (h - 12) / 2, 12, 12, empty ? P.card2 : parse_color(t->color), LV_RADIUS_CIRCLE);
         lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_border_width(d, t->active ? 4 : 2, 0);
+        lv_obj_set_style_border_width(d, t->active ? 2 : 1, 0);
         lv_obj_set_style_border_color(d, t->active ? P.acc : P.line, 0);
         if (empty || low) lv_obj_set_style_bg_opa(d, LV_OPA_40, 0);
         (void)used_known; (void)used; /* the polished header shows every spool the same: no ring, no dimming */
         if (low) {
-            lv_obj_t *m = box(b, cx + 8, 4, 14, 14, P.err, LV_RADIUS_CIRCLE);
+            lv_obj_t *m = box(b, cx + 4, 6, 8, 8, P.err, LV_RADIUS_CIRCLE);
             lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
         }
     }
@@ -892,7 +909,7 @@ static void ai_icon(lv_obj_t *p, int x, int y, int d, paddy_ai_t st) {
         return;
     }
     const char *sym = st == PADDY_AI_FAILING ? LV_SYMBOL_WARNING : st == PADDY_AI_UNREACHABLE ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN;
-    lv_obj_t *g = lab(b, sym, 36, tone, 0, (d - 40) / 2, d, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *g = lab(b, sym, 22, tone, 0, (d - 26) / 2 - 2, d, LV_TEXT_ALIGN_CENTER);
     if (st == PADDY_AI_POSSIBLE) { /* the eye with an exclamation mark */
         lv_obj_t *m = box(b, d - 26, 8, 20, 20, P.warn, LV_RADIUS_CIRCLE);
         lab(m, "!", 18, hx(0x241800), 0, -1, 20, LV_TEXT_ALIGN_CENTER);
@@ -918,45 +935,67 @@ static int hdr_dots_cx(void) {
     return ax - 24 - 60 < 640 ? ax - 24 - 60 : 640;
 }
 
+static void sun_btn(lv_obj_t *p, int x, int y, int d) {
+    /* the light button: a sun (a ring and eight rays); amber with an amber outline while the light is on */
+    bool on = G.st.light;
+    lv_obj_t *o = btn(p, x, y, d, d, NULL, 0, K_ICON, A_LIGHT, 0, 0);
+    lv_obj_set_style_radius(o, 13, 0);
+    lv_obj_set_style_bg_color(o, on ? hx(0x2c2514) : hx(0x1b2430), 0);
+    lv_obj_set_style_border_width(o, 2, 0);
+    lv_obj_set_style_border_color(o, on ? hx(0x80601d) : hx(0x394353), 0);
+    const lv_color_t c = on ? hx(0xffd061) : hx(0xcfd8e5);
+    lv_obj_t *rg = box(o, d / 2 - 8 - 2, d / 2 - 8 - 2, 16, 16, c, LV_RADIUS_CIRCLE);
+    lv_obj_set_style_bg_opa(rg, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(rg, 2, 0);
+    lv_obj_set_style_border_color(rg, c, 0);
+    lv_obj_remove_flag(rg, LV_OBJ_FLAG_CLICKABLE);
+    for (int k = 0; k < 8; k++) {
+        lv_obj_t *h = holder(o, d / 2 - 14 - 2, d / 2 - 14 - 2, 28, 28);
+        lv_obj_remove_flag(h, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_transform_pivot_x(h, 14, 0);
+        lv_obj_set_style_transform_pivot_y(h, 14, 0);
+        lv_obj_set_style_transform_rotation(h, k * 450, 0);
+        lv_obj_t *r_ = box(h, 13, 0, 2, 5, c, 1);
+        lv_obj_remove_flag(r_, LV_OBJ_FLAG_CLICKABLE);
+    }
+    if (G.view) disable(o);
+}
+
 static void top_home(lv_obj_t *p) {
-    /* A fixed row. Left: the Wi-Fi icon, a hairline and the printer's name. Right, in fixed slots: the AI eye (Print watch and Health in one icon),
-     * the spools, the light, ? and the gear. Nothing else lives here: notices and errors are in the top card and the first instruction line. */
+    /* A fixed row, the pills 42 px with a 13 px radius (target-clickable-mockup.html). Left: the Wi-Fi icon and the printer's name. Right, in fixed slots:
+     * the AI square (Print watch and Health in one), the spools, the light and the gear. Help is in the More sheet and Settings. */
     paddy_pcard_t pc;
     paddy_printcard(&G.st, &G.v, now_s(), &pc);
-    const int fw = fil_strip_count() > 0 ? fil_strip_count() * FS_COL + 24 : 0;
-    const int ax = 1280 - PADX - 80 * 3 - 24 - 14 - fw - 12 - 76; /* the AI slot */
-    int name_w = ax - 12 - (PADX + 88);                              /* the name gets what the slots leave */
-    if (name_w > 380) name_w = 380;
-    lv_obj_t *wt = btn(p, PADX - 12, 8, 130, 60, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* the Wi-Fi icon: the connection screen */
+    const int ax = 1004;                           /* the AI slot */
+    int name_w = 330;
+    lv_obj_t *wt = btn(p, PADX - 12, 8, 80, 60, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* the Wi-Fi icon: the connection screen */
     lv_obj_set_style_bg_opa(wt, LV_OPA_TRANSP, 0);
     if (G.st.name[0]) {
-        lv_obj_t *nt = btn(p, PADX + 126, 8, name_w - 38 > 0 ? name_w - 38 : 10, 60, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
+        lv_obj_t *nt = btn(p, PADX + 70, 8, name_w, 60, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
         lv_obj_set_style_bg_opa(nt, LV_OPA_TRANSP, 0);
     }
     wifi_icon(p, PADX + 4, 26); /* bars: the signal; color: Wi-Fi, server and printer link together */
-    box(p, PADX + 64, 20, 2, 32, P.line, 0);
     if (G.st.name[0]) {
-        lv_obj_t *nl = lab(p, G.st.name, 30, P.dim, PADX + 88, 22, name_w, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *nl = lab(p, G.st.name, 18, P.text, PADX + 70, 33, name_w, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(nl, FB(18), 0);
         lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS);
     }
     if (G.view) { /* a signed-in view-only screen says so, after the name when there is room */
         lv_point_t nz = {0, 0};
-        if (G.st.name[0]) lv_text_get_size(&nz, G.st.name, F(32), 0, 0, 460, LV_TEXT_FLAG_NONE);
-        if (PADX + 88 + nz.x + 16 + 140 <= ax - 8) view_tag(p, PADX + 88 + nz.x + 16, 14, 140);
+        if (G.st.name[0]) lv_text_get_size(&nz, G.st.name, FB(18), 0, 0, 460, LV_TEXT_FLAG_NONE);
+        if (PADX + 70 + nz.x + 16 + 140 <= ax - 8) view_tag(p, PADX + 70 + nz.x + 16, 14, 140);
     }
-    /* small and quiet at the right edge: the spool dots, the light, ? and the gear (the menu) */
-    lv_obj_t *gear = btn(p, 1280 - PADX - 80, 8, 80, 60, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), P.dim, 0);
-    lv_obj_t *hp = btn(p, 1280 - PADX - 80 * 2 - 12, 8, 80, 60, "?", 36, K_ICON, A_HELP, 0, 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(hp, 0), P.dim, 0);
-    light_btn(p, 1280 - PADX - 80 * 3 - 24, 8, 80, 60);
-    {   /* the one round eye: Print watch and Health together; amber when a Health row needs a look, red when one needs fixing */
+    lv_obj_t *gear = btn(p, 1198, 22, 42, 42, LV_SYMBOL_SETTINGS, 18, K_ICON, A_GO, S_SETTINGS, 0);
+    lv_obj_set_style_radius(gear, 13, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), hx(0xcfd8e5), 0);
+    sun_btn(p, 1148, 22, 42);
+    {   /* the one square: Print watch and Health together; amber when a Health row needs a look, red when one needs fixing */
         bool hbad = G.st.health[0] && strcmp(G.st.health, "ok");
         paddy_ai_t st = pc.ai;
         if (hbad && (st == PADDY_AI_HIDDEN || st == PADDY_AI_WATCHING || st == PADDY_AI_CHECKING)) st = !strcmp(G.st.health, "bad") ? PADDY_AI_FAILING : PADDY_AI_POSSIBLE;
-        ai_icon(p, ax, 10, 56, st);
+        ai_icon(p, ax, 22, 42, st);
     }
-    fil_strip(p, 1280 - PADX - 80 * 3 - 24 - 14, 8, 60);
+    fil_strip(p, 1140, 22, 42);
 }
 
 static int s_tag_x; /* a screen with its own button at the right moves the View only tag over (0: the usual place) */
@@ -2998,7 +3037,7 @@ static void build_sheet(void) {
         lab(mc, "More", 54, P.text, 48, 36, 600, LV_TEXT_ALIGN_LEFT);
         btn(mc, 960 - 88 - 28, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
         const struct { const char *t; int a, v; bool on; } it[6] = {
-            {LV_SYMBOL_LOOP "  Speed", A_GO, S_CONTROLS, true}, {LV_SYMBOL_REFRESH "  Fans", A_GO, S_CONTROLS, true},
+            {LV_SYMBOL_LOOP "  Speed", A_GO, S_CONTROLS, true}, {"?  Help", A_HELP, 0, true},
             {LV_SYMBOL_NEXT "  Skip part", A_GO, S_OBJECTS, skip_offered()}, {LV_SYMBOL_LIST "  Details", A_GO, S_DETAILS, true},
             {G.st.light ? LV_SYMBOL_POWER "  Light off" : LV_SYMBOL_POWER "  Light on", A_LIGHT, 0, true}, {LV_SYMBOL_LIST "  Filaments", A_GO, S_FILAMENTS, true}};
         for (int i = 0; i < 6; i++) {

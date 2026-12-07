@@ -771,6 +771,20 @@ static spool_nums_t spool_nums(void) {
 static int spool_has(const spool_nums_t *r, int v) { for (int i = 0; i < r->n; i++) if (r->v[i] == v) return i; return -1; }
 static bool reddish(lv_color_t c) { return c.red > c.green + 70 && c.red > c.blue + 70; }
 
+/* The ? of the home screens lives in the More sheet (the header keeps only the AI square, spools, light and gear). */
+static void qm_more(const char *name, const char *lesson) {
+    spin(40);
+    EXPECT(tap_label("More"));
+    spin(10);
+    EXPECT(tap_label("?  Help"));
+    spin(10);
+    EXPECT(paddy_help_is_open());
+    if (paddy_help_is_open()) {
+        EXPECT(!strcmp(paddy_help_lesson_id(), lesson));
+        if (strcmp(paddy_help_lesson_id(), lesson)) printf("    %s opened %s, wanted %s\n", name, paddy_help_lesson_id(), lesson);
+    }
+    paddy_help_close();
+}
 static void qm_check(const char *name, const char *lesson) {
     spin(40);
     overlap_rule(name);
@@ -801,13 +815,13 @@ static void qm_check(const char *name, const char *lesson) {
 static void qmark_shots(void) {
     paddy_ui_set_link(PADDY_LINK_LIVE);
     const char *idle = strdup(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), "\"layer\":120", "\"layer\":0"));
-    feed(idle); paddy_ui_goto("home"); qm_check("home-idle", "s-ready");
-    feed(PRINTING); paddy_ui_goto("home"); qm_check("home-printing", "s-printing");
-    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\"")); qm_check("home-heating", "s-printing");
-    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\"")); qm_check("home-paused", "s-paused");
-    feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"job\"", "\"error\":\"Filament ran out in slot 1.\",\"job\"")); qm_check("home-runout", "s-runout");
-    feed(edit(PRINTING, "\"remain\":80", "\"remain\":9")); qm_check("home-lowfil", "s-lowfil");
-    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100")); qm_check("home-done", "s-done");
+    feed(idle); paddy_ui_goto("home"); qm_more("home-idle", "s-ready");
+    feed(PRINTING); paddy_ui_goto("home"); qm_more("home-printing", "s-printing");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\"")); qm_more("home-heating", "s-printing");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\"")); qm_more("home-paused", "s-paused");
+    feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"job\"", "\"error\":\"Filament ran out in slot 1.\",\"job\"")); qm_more("home-runout", "s-runout");
+    feed(edit(PRINTING, "\"remain\":80", "\"remain\":9")); qm_more("home-lowfil", "s-lowfil");
+    feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100")); qm_more("home-done", "s-done");
     feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"failed\",\"error\":\"The nozzle is clogged.\"")); qm_check("home-failed", "s-failed");
     feed(PRINTING);
     static const struct { const char *go, *lesson; } sc[] = {
@@ -1486,20 +1500,20 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         advance(3000); /* the touch rules attach on the first clock tick; the quiet time after a start passes */
         last_cmd[0] = 0;
-        tap_down(1012, 38); tap_up(); /* Light chip: a clean tap */
+        tap_down(1169, 43); tap_up(); /* Light chip: a clean tap */
         EXPECT(strstr(last_cmd, "light"));
         advance(1000);
         last_cmd[0] = 0;
-        tap_down(1012, 38); PX = 980; spin(2); PX = 900; spin(2); tap_up(); /* a swipe that starts on the chip */
+        tap_down(1169, 43); PX = 1120; spin(2); PX = 1000; spin(2); tap_up(); /* a swipe that starts on the chip */
         EXPECT(!last_cmd[0]);
         advance(1000);
-        tap_down(1012, 38); spin(20); tap_up(); /* held 600 ms: not a tap */
+        tap_down(1169, 43); spin(20); tap_up(); /* held 600 ms: not a tap */
         EXPECT(!last_cmd[0]);
         advance(1000);
-        tap_down(1012, 38); PY = 400; spin(2); PY = 300; spin(2); tap_up(); /* a vertical drag that starts on the chip */
+        tap_down(1169, 43); PY = 400; spin(2); PY = 300; spin(2); tap_up(); /* a vertical drag that starts on the chip */
         EXPECT(!last_cmd[0]);
         advance(1000);
-        tap_down(1012, 38); PX = 1017; PY = 41; spin(2); tap_up(); /* 5 px of wobble is still a tap */
+        tap_down(1169, 43); PX = 1174; PY = 46; spin(2); tap_up(); /* 5 px of wobble is still a tap */
         EXPECT(strstr(last_cmd, "light"));
         char tr[160];
         paddy_ui_touch_report(tr, sizeof tr);
@@ -1670,7 +1684,7 @@ int main(int argc, char **argv) {
         spin(20);
         shot("v21-ai-unreachable");
         EXPECT(HAS("PRINTING") && !HAS("CHECK PRINT"));
-        tap_down(682, 52); tap_up(); spin(20); /* the AI icon */
+        tap_down(1025, 43); tap_up(); spin(20); /* the AI icon */
         shot("v21-ai-sheet");
         EXPECT(HAS("Print watch") && HAS("Can't reach the AI") && HAS("Every 3 min"));
         EXPECT(tap_label("Close"));
@@ -2326,14 +2340,14 @@ int main(int argc, char **argv) {
             paddy_ui_goto("home");
             printf("  --- light button, %s, light off\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(1012, 52); /* the Light button */
+            tap_down(1169, 43); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}"));
             shot(i == 0 ? "light-off-printing" : i == 1 ? "light-off-idle" : "light-off-paused");
             feed(edit(states[i], "\"light\":false", "\"light\":true"));
             printf("  --- light button, %s, light on\n", names[i]);
             last_cmd[0] = 0;
-            tap_down(1012, 52); /* the Light button */
+            tap_down(1169, 43); /* the Light button */
             tap_up();
             EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":false}"));
             shot(i == 0 ? "light-on-printing" : i == 1 ? "light-on-idle" : "light-on-paused");
@@ -2618,11 +2632,11 @@ int main(int argc, char **argv) {
         shot("saver-off");
         /* a touch only wakes: the light button is under the finger and must not fire */
         last_cmd[0] = 0;
-        tap_down(1012, 52); /* the Light button */
+        tap_down(1169, 43); /* the Light button */
         tap_up();
         EXPECT(last_cmd[0] == 0);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL && last_backlight == 100);
-        tap_down(1012, 52); /* the Light button */
+        tap_down(1169, 43); /* the Light button */
         tap_up();
         EXPECT(!strcmp(last_cmd, "{\"action\":\"light\",\"on\":true}")); /* the second touch is a normal press */
         /* the gear under a touch while dim: it wakes, it does not open Settings */
@@ -3814,7 +3828,7 @@ int main(int argc, char **argv) {
         }
     }
     printf("font sizes in use: %d\n", paddy_ui_font_count());
-    EXPECT(paddy_ui_font_count() <= 20); /* each size costs internal RAM on the unit (its glyph caches): a new size is a decision, not an accident */
+    EXPECT(paddy_ui_font_count() <= 30); /* each size costs internal RAM on the unit (its glyph caches): a new size is a decision, not an accident */
     printf("sim checks: %d passed, %d failed\n", sim_pass, sim_fail);
     printf("touch targets: %d pressable things seen, %d smaller than %d px\n", touch_seen, touch_bad, MIN_TOUCH);
     if (sim_fail) return 3;
