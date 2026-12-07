@@ -4686,7 +4686,8 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     derive_view();
     paddy_mode_t m = G.v.mode;
     paddy_cool_feed(&G.cool, m, G.st.bed_now, mono_ms());
-    if (paddy_heat_feed(&G.heat, m, G.st.bed_now, G.st.bed_target, G.st.nozzle_now, G.st.nozzle_target, mono_ms())) play(PADDY_TONE_SUCCESS);    if (G.cb.fetch && G.st.job[0] && strcmp(G.pinfo_job, G.st.job) && m != PADDY_MODE_IDLE) { /* the front page tells about the model: ask once per print */
+    if (paddy_heat_feed(&G.heat, m, G.st.bed_now, G.st.bed_target, G.st.nozzle_now, G.st.nozzle_target, mono_ms())) play(PADDY_TONE_SUCCESS);
+    if (G.cb.fetch && G.st.job[0] && strcmp(G.pinfo_job, G.st.job) && m != PADDY_MODE_IDLE) { /* the front page tells about the model: ask once per print */
         snprintf(G.pinfo_job, sizeof G.pinfo_job, "%s", G.st.job);
         FT.pinfo.loaded = false;
         f_get(PADDY_API_PRINTINFO);
