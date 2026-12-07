@@ -1565,7 +1565,9 @@ int main(int argc, char **argv) {
             if (wpx > PS_LINES[i].width) printf("  too wide: %s (%d px, the line has %d): \"%s\"\n", PS_LINES[i].id, wpx, PS_LINES[i].width, PS_LINES[i].text);
             EXPECT(wpx <= PS_LINES[i].width);
         }
-        paddy_ui_init(&cb, &lb);
+        paddy_ui_prefs_t lbl = lb;
+        lbl.theme = 1; /* light, as the mock is drawn */
+        paddy_ui_init(&cb, &lbl);
         paddy_ui_set_link(PADDY_LINK_LIVE);
         long long at = (long long)NOW - 120;
         char w[400];
@@ -1613,6 +1615,27 @@ int main(int argc, char **argv) {
         spin(20);
         shot("v21-ai-error");
         EXPECT(HAS("PRINT FAILING") && HAS("Spaghetti detected") && HAS("Stop the print") && HAS("Spaghetti seen twice") && HAS("Hold to stop"));
+        {   /* the other states in the same light theme, for the side-by-side with design/mockups/home-v26.html (tools/compare-v26.sh) */
+            const char *hot2 = "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}";
+            const char *done2 = edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100");
+            feed(edit(done2, hot2, "\"nozzle\":{\"now\":40,\"target\":0},\"bed\":{\"now\":62,\"target\":0}"));
+            spin(20);
+            shot("cmp-4-done-hot");
+            feed(edit(done2, hot2, "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":31,\"target\":0}"));
+            spin(20);
+            shot("cmp-5-done-cool");
+            feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), "\"percent\":42", "\"percent\":0"), hot2, "\"nozzle\":{\"now\":40,\"target\":0},\"bed\":{\"now\":62,\"target\":0}"));
+            spin(20);
+            shot("cmp-3-ready");
+            snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, "");
+            feed(edit(PRINTING, "\"firmware\"", w));
+            spin(20);
+            PAGE(1);
+            shot("cmp-8-printer");
+            PAGE(2);
+            shot("cmp-9-print");
+            PAGE(0);
+        }
         /* the AI cannot be reached: gray crossed eye, the card stays calm; the sheet says so */
         snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, ",\"down\":true");
         feed(edit(PRINTING, "\"firmware\"", w));

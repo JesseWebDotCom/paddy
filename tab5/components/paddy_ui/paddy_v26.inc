@@ -82,7 +82,7 @@ static lv_obj_t *v_icon(lv_obj_t *p, int kind, int x, int y, int s, lv_color_t c
         v_ring(h, 0, 0, s, s, c, 5, LV_RADIUS_CIRCLE);
         lab(h, LV_SYMBOL_OK, s * 5 / 10, c, 0, s * 24 / 100, s, LV_TEXT_ALIGN_CENTER);
         break;
-    case V_TRI: lab(h, LV_SYMBOL_WARNING, s, c, 0, 0, s, LV_TEXT_ALIGN_CENTER); break;
+    case V_TRI: lab(h, LV_SYMBOL_WARNING, s, c, 0, -s / 6, s, LV_TEXT_ALIGN_CENTER); break;
     case V_OCT:
         v_ring(h, 0, 0, s, s, c, 5, s * 30 / 100);
         box(h, s / 2 - 3, s * 24 / 100, 6, s * 30 / 100, c, 3);
@@ -197,7 +197,7 @@ static lv_obj_t *v_bs(lv_obj_t *o, lv_color_t bg, lv_color_t fg) {
 /* Bottom buttons, at the mock's x and widths. */
 static void v_buttons(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *pal) {
     const int by = 613, bh = 76;
-    const lv_color_t nbg = lv_color_mix(hx(0x000000), hx(pal->bg), 26), nfg = hx(pal->white ? 0xffffff : 0x10131a), blue = hx(0x0a6cff), wht = hx(0xffffff);
+    const lv_color_t nbg = v_dark && !pal->white ? P.card2 : lv_color_mix(hx(0x000000), hx(pal->bg), 26), nfg = pal->white ? hx(0x10131a) : v_txt, /* the mock draws these in dark text, also on the orange and red screens */ blue = hx(0x0a6cff), wht = hx(0xffffff);
     const bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
     const int gap = SC(8);
     const int X0 = SC(14);
