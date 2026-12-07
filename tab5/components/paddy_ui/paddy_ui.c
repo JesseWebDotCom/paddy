@@ -546,8 +546,8 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     case B_WATCH: {
         paddy_watch_chip_t wc;
         paddy_watch_chip(s, v->mode, now_s(), &wc);
-        if (wc.level == PADDY_WATCH_CALM) snprintf(out, n, "%s  \xC2\xB7  %s", wc.text, wc.sub);
-        else snprintf(out, n, "%s: %s", wc.text, wc.sub);
+        if (wc.level == PADDY_WATCH_CALM) snprintf(out, n, "%.40s  \xC2\xB7  %.60s", wc.text, wc.sub);
+        else snprintf(out, n, "%.40s: %.70s", wc.text, wc.sub);
         break;
     }
     case B_JOB_PCT: snprintf(out, n, "%s  |  %d%%", s->job[0] ? s->job : "Print", s->percent); break;
