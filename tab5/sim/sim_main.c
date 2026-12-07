@@ -1670,6 +1670,18 @@ int main(int argc, char **argv) {
                 feed(edit(PRINTING, "\"firmware\"", w));
                 spin(20);
                 shot("cmp27-5-error-dark");
+                {   /* the big time and "Ready by" with the longest strings, at 1 digit, 2 digits and 100 percent: nothing overlaps, nothing is cut */
+                    snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, "");
+                    const char *pcts[3] = {"\"percent\":7", "\"percent\":88", "\"percent\":99"};
+                    for (int q = 0; q < 3; q++) {
+                        feed(edit(edit(edit(PRINTING, "\"firmware\"", w), "\"minutes\":95", "\"minutes\":659"), "\"percent\":42", pcts[q]));
+                        spin(20);
+                        EXPECT(HAS("10h59m"));
+                        layout_rule("long clock strings", 14, 40);
+                        overlap_rule("long clock strings");
+                        if (q == 0) shot("cmp27-6-long-clock");
+                    }
+                }
                 paddy_ui_init(&cb, &lbl);
                 paddy_ui_set_link(PADDY_LINK_LIVE);
                 snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, "");
