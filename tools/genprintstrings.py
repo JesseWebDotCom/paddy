@@ -42,6 +42,8 @@ def lines(d):
             out.append((lang, "issue." + k, v, "issue"))
         for k, v in g["ai"].items():
             out.append((lang, "ai." + k, v, "ai"))
+        for k, v in g.get("saver", {}).items():
+            out.append((lang, "saver." + k, v, "saver"))
         for k, v in d["problems"].items():  # a problem may have its own error lines (smoke and flame are seen once, not twice in a row)
             if v.get("errorTitle"):
                 out.append((lang, "problem." + k + ".errorTitle", v["errorTitle"], "issue"))
@@ -96,6 +98,8 @@ def make_c(d):
         o.append("#define PS_ISSUE_%s %s" % (snake(k), c_str(v)))
     for k, v in en["ai"].items():
         o.append("#define PS_AI_%s %s" % (snake(k), c_str(v)))
+    for k, v in en.get("saver", {}).items():
+        o.append("#define PS_SAVER_%s %s" % (snake(k), c_str(v)))
     o += ["", "/* the problem words, by the model's problem key */",
           "typedef struct { const char *key, *name, *sees, *words, *errTitle, *errPart; } ps_problem_t;",
           "static const ps_problem_t PS_PROBLEMS[] = {"]

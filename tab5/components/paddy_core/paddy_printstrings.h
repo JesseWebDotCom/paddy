@@ -50,6 +50,19 @@
 #define PS_AI_WHEN "Checked {ago}"
 #define PS_AI_EVERY "Every {min} min"
 #define PS_AI_WHO "Looked at by {model}"
+#define PS_SAVER_READY "READY"
+#define PS_SAVER_DONE "DONE"
+#define PS_SAVER_FINISHED "Finished {ago}"
+#define PS_SAVER_FAILED_AGO "Failed {ago}"
+#define PS_SAVER_REMOVE "Part ready to remove"
+#define PS_SAVER_COOLING "Plate cooling {temp}"
+#define PS_SAVER_LOOK "Look at the printer · tap to look"
+#define PS_SAVER_LOOK_WARN "Possible {what} · tap to look"
+#define PS_SAVER_OFFLINE "Printer offline"
+#define PS_SAVER_READY_BY "Ready by {at}"
+#define PS_SAVER_READY_BY_PCT "Ready by {at} · {pct}%"
+#define PS_SAVER_READY_BY_BED "Ready by {at} · Bed {temp}"
+#define PS_SAVER_WAKE "Tap to wake"
 
 /* the problem words, by the model's problem key */
 typedef struct { const char *key, *name, *sees, *words, *errTitle, *errPart; } ps_problem_t;
@@ -123,6 +136,19 @@ static const ps_line_t PS_LINES[] = {
     {"ai.when", "Checked 10 min ago", 22, 700},
     {"ai.every", "Every 15 min", 22, 700},
     {"ai.who", "Looked at by MaiPai Home vision", 22, 700},
+    {"saver.ready", "READY", 26, 760},
+    {"saver.done", "DONE", 26, 760},
+    {"saver.finished", "Finished 10 min ago", 26, 760},
+    {"saver.failedAgo", "Failed 10 min ago", 26, 760},
+    {"saver.remove", "Part ready to remove", 26, 760},
+    {"saver.cooling", "Plate cooling 100° of 110°", 26, 760},
+    {"saver.look", "Look at the printer · tap to look", 26, 760},
+    {"saver.lookWarn", "Possible plate out of place · tap to look", 26, 760},
+    {"saver.offline", "Printer offline", 26, 760},
+    {"saver.readyBy", "Ready by 11:06 PM", 26, 760},
+    {"saver.readyByPct", "Ready by 11:06 PM · 100%", 26, 760},
+    {"saver.readyByBed", "Ready by 11:06 PM · Bed 100° of 110°", 26, 760},
+    {"saver.wake", "Tap to wake", 26, 760},
     {"problem.smoke.errorTitle", "Plate out of place seen", 26, 880},
     {"problem.smoke.panelSub", "Plate out of place seen", 14, 640},
     {"problem.smoke.errorPart", "AI saw the toolhead out of place 10 min ago", 26, 880},

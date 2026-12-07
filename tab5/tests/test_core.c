@@ -1577,6 +1577,52 @@ static void test_issues_health(void) {
     CHECK(ord[0] == 3 && ord[1] == 1 && ord[2] == 0 && ord[3] == 2 && ord[4] == -1); /* bad, warn, ok, gray */
 }
 
+static void test_saver_card(void) {
+    paddy_state_t st;
+    paddy_view_t v;
+    paddy_pcard_t pc;
+    paddy_saver_t sv;
+    memset(&st, 0, sizeof st);
+    memset(&v, 0, sizeof v);
+    /* printing: the status word, the time shown large, "Ready by" with the percent, a bar */
+    v.mode = PADDY_MODE_PRINTING; v.nozzle_now = 200; v.bed_now = 60;
+    st.percent = 25;
+    paddy_printcard(&st, &v, 1700000000, &pc);
+    paddy_saver_card(&st, &v, &pc, 1700000000, 95, 0, false, PADDY_UNITS_C, &sv);
+    CHECK(sv.kind == PADDY_SV_PRINTING && !strcmp(sv.status, "PRINTING") && sv.time && sv.bar && sv.pct == 25 && sv.level == PADDY_PC_OK && !sv.alert[0]);
+    CHECK(!strncmp(sv.line2, "Ready by ", 9) && strstr(sv.line2, " \xC2\xB7 25%"));
+    /* warming: the bar is the bed's progress */
+    v.mode = PADDY_MODE_HEATING; v.bed_now = 48; v.bed_target = 60; v.nozzle_now = 40; v.nozzle_target = 215;
+    paddy_printcard(&st, &v, 1700000000, &pc);
+    paddy_saver_card(&st, &v, &pc, 1700000000, 95, 0, false, PADDY_UNITS_C, &sv);
+    CHECK(sv.kind == PADDY_SV_WARMING && !strcmp(sv.status, "WARMING UP") && sv.bar && sv.pct == 80 && strstr(sv.line2, "Bed 48 of 60"));
+    /* done: green, how long ago, part ready; still hot: cooling down with the plate temperature */
+    memset(&v, 0, sizeof v);
+    v.mode = PADDY_MODE_DONE; v.bed_now = 30; v.nozzle_now = 30;
+    st.ended_at = 1700000000 - 720;
+    paddy_printcard(&st, &v, 1700000000, &pc);
+    paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
+    CHECK(sv.kind == PADDY_SV_DONE && !strcmp(sv.status, "DONE") && !strcmp(sv.line1, "Finished 12 min ago") && !strcmp(sv.line2, "Part ready to remove") && !sv.time && !sv.bar);
+    v.bed_now = 62;
+    paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
+    CHECK(sv.kind == PADDY_SV_COOLING && !strcmp(sv.status, "COOLING DOWN") && !strcmp(sv.line2, "Plate cooling 62\xC2\xB0"));
+    /* failed, and idle: ready alone, ready with the plate cooling */
+    v.mode = PADDY_MODE_FAILED;
+    paddy_printcard(&st, &v, 1700000000, &pc);
+    paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
+    CHECK(sv.kind == PADDY_SV_FAILED && !strcmp(sv.status, "FAILED") && !strcmp(sv.line1, "Failed 12 min ago"));
+    memset(&st, 0, sizeof st);
+    memset(&v, 0, sizeof v);
+    v.mode = PADDY_MODE_IDLE; v.bed_now = 25;
+    paddy_printcard(&st, &v, 1700000000, &pc);
+    paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
+    CHECK(sv.kind == PADDY_SV_READY && !strcmp(sv.status, "READY") && !sv.line2[0] && !sv.time);
+    v.bed_now = 41;
+    paddy_printcard(&st, &v, 1700000000, &pc);
+    paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
+    CHECK(!strcmp(sv.line2, "Plate cooling 41\xC2\xB0")); /* above 40: the plate is still cooling */
+}
+
 static void test_heat(void) {
     paddy_heat_t h;
     char t[80];
@@ -2059,6 +2105,7 @@ int main(void) {
     test_fil_used();
     test_printcard();
     test_issues_health();
+    test_saver_card();
     test_alert_flow();
     test_photos();
     printf("%d checks, %d failed\n", checks, failed);

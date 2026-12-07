@@ -25,6 +25,11 @@ const PS={
    "px": 22,
    "width": 700,
    "note": "a line of the AI detail sheet"
+  },
+  "saver": {
+   "px": 26,
+   "width": 760,
+   "note": "a line of the clock screen saver"
   }
  },
  "problems": {
@@ -186,6 +191,21 @@ const PS={
     "when": "Checked {ago}",
     "every": "Every {min} min",
     "who": "Looked at by {model}"
+   },
+   "saver": {
+    "ready": "READY",
+    "done": "DONE",
+    "finished": "Finished {ago}",
+    "failedAgo": "Failed {ago}",
+    "remove": "Part ready to remove",
+    "cooling": "Plate cooling {temp}",
+    "look": "Look at the printer · tap to look",
+    "lookWarn": "Possible {what} · tap to look",
+    "offline": "Printer offline",
+    "readyBy": "Ready by {at}",
+    "readyByPct": "Ready by {at} · {pct}%",
+    "readyByBed": "Ready by {at} · Bed {temp}",
+    "wake": "Tap to wake"
    }
   }
  }

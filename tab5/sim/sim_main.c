@@ -1556,6 +1556,54 @@ int main(int argc, char **argv) {
         shot("v21-health-icon");
         on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}");
     }
+    {   /* the clock screen saver: the status word, the time left, "Ready by" with the percent, the alert states */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        long long at = (long long)NOW - 120;
+        char w[400];
+        const char *WT = "\"watch\":{\"on\":true,\"status\":\"%s\",\"problem\":\"%s\",\"reason\":\"x\",\"at\":%lld,\"alertAt\":%lld,\"alert\":\"%s\",\"conf\":%d,\"every\":3,\"model\":\"vision\"},\"firmware\"";
+        feed(PRINTING);
+        paddy_ui_goto("saver");
+        spin(20);
+        shot("v21-saver-printing");
+        EXPECT(HAS("PRINTING") && HAS("1 h 35 m") && HAS("Ready by") && HAS("\xC2\xB7 42%") && HAS("Tap to wake"));
+        feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}", "\"nozzle\":{\"now\":40,\"target\":215},\"bed\":{\"now\":48,\"target\":60}"));
+        paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
+        shot("v21-saver-warming");
+        EXPECT(HAS("WARMING UP") && HAS("Bed 48 of 60"));
+        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""));
+        paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
+        EXPECT(HAS("PAUSED"));
+        snprintf(w, sizeof w, WT, "warning", "spaghetti", at, (long long)NOW - 100, "warning", 70);
+        feed(edit(PRINTING, "\"firmware\"", w));
+        paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
+        shot("v21-saver-warning");
+        EXPECT(HAS("CHECK PRINT") && HAS("Possible spaghetti \xC2\xB7 tap to look"));
+        snprintf(w, sizeof w, WT, "failing", "spaghetti", at, (long long)NOW - 60, "failing", 90);
+        feed(edit(PRINTING, "\"firmware\"", w));
+        paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
+        shot("v21-saver-error");
+        EXPECT(HAS("PRINT FAILING") && HAS("Look at the printer \xC2\xB7 tap to look"));
+        /* idle: ready, and with the plate still warm, the plate cooling */
+        const char *IDLE_COLD = "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":25,\"target\":0}";
+        const char *HOT = "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}";
+        char *idle = strdup(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        feed(edit(idle, HOT, IDLE_COLD));
+        paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
+        shot("v21-saver-idle");
+        EXPECT(HAS("READY") && !HAS("Plate cooling"));
+        feed(edit(idle, HOT, "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":41,\"target\":0}"));
+        paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
+        shot("v21-saver-cooling");
+        EXPECT(HAS("COOLING DOWN") && HAS("Plate cooling 41\xC2\xB0"));
+        /* finished 12 minutes ago, cool: DONE, how long ago, the part is ready */
+        feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"), HOT, IDLE_COLD), "\"firmware\"", "\"endedAt\":1699999280,\"firmware\""));
+        paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
+        shot("v21-saver-done");
+        EXPECT(HAS("DONE") && HAS("Finished 12 min ago") && HAS("Part ready to remove"));
+        paddy_ui_goto("awake");
+        feed(PRINTING);
+    }
     {   /* Print watch: the calm chip, a warning and a failing verdict, on the print screen and on Print details; the tone only for a new alert */
         paddy_ui_init(&cb, &lb);
         paddy_ui_set_link(PADDY_LINK_LIVE);

@@ -1837,6 +1837,67 @@ static bool has_ci(const char *hay, const char *needle) {
     return false;
 }
 
+void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy_pcard_t *pc, int64_t now_unix, int rem_min, int tz_min, bool clock24, int units, paddy_saver_t *out) {
+    memset(out, 0, sizeof *out);
+    paddy_mode_t m = v->mode;
+    out->level = pc->level;
+    bool busy = m == PADDY_MODE_PRINTING || m == PADDY_MODE_PAUSED || m == PADDY_MODE_HEATING || m == PADDY_MODE_RUNOUT || m == PADDY_MODE_LOWFIL;
+    char at[40] = "", ago[24] = "", temp[24] = "", pct[8];
+    if (busy) {
+        char fa[40];
+        paddy_done_at(fa, sizeof fa, now_unix, rem_min, tz_min, clock24);
+        if (!strncmp(fa, "Done at ", 8)) snprintf(at, sizeof at, "%s", fa + 8);
+    }
+    if (s->ended_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->ended_at, now_unix);
+    snprintf(pct, sizeof pct, "%d", s->percent < 0 ? 0 : s->percent > 100 ? 100 : s->percent);
+    const char *ak[] = {"at", "pct", "temp", "ago"};
+    if (m == PADDY_MODE_HEATING) {
+        paddy_prep_t pr;
+        paddy_prep(v, &pr);
+        char a[16], b[16];
+        paddy_temp_text(a, sizeof a, pr.now, units);
+        paddy_temp_text(b, sizeof b, pr.target, units);
+        if (pr.target > 0) { a[strlen(a) - 2] = 0; snprintf(temp, sizeof temp, "%s of %s", a, b); } else snprintf(temp, sizeof temp, "%s", a);
+        out->kind = PADDY_SV_WARMING;
+        out->bar = true;
+        out->pct = pr.pct;
+    } else if (busy) {
+        out->kind = m == PADDY_MODE_PRINTING ? PADDY_SV_PRINTING : PADDY_SV_PAUSED;
+        out->bar = true;
+        out->pct = s->percent < 0 ? 0 : s->percent > 100 ? 100 : s->percent;
+    } else if (m == PADDY_MODE_DONE) {
+        out->kind = (v->bed_now > PADDY_HEAT_COOL_C || v->nozzle_now > PADDY_HEAT_COOL_C) ? PADDY_SV_COOLING : PADDY_SV_DONE;
+    } else if (m == PADDY_MODE_FAILED) out->kind = PADDY_SV_FAILED;
+    else out->kind = (v->bed_now > PADDY_HEAT_COOL_C && m == PADDY_MODE_IDLE) ? PADDY_SV_COOLING : PADDY_SV_READY;
+    if (out->kind == PADDY_SV_COOLING) { char a[16]; paddy_temp_text(a, sizeof a, v->bed_now, units); snprintf(temp, sizeof temp, "%s", a); }
+    /* the status word */
+    const char *st = out->kind == PADDY_SV_READY ? PS_SAVER_READY : out->kind == PADDY_SV_DONE ? PS_SAVER_DONE : out->kind == PADDY_SV_COOLING ? PS_STATUS_COOLING :
+                     out->kind == PADDY_SV_FAILED ? PS_STATUS_FAILED : pc->status;
+    snprintf(out->status, sizeof out->status, "%s", st);
+    const char *vl[] = {at, pct, temp, ago};
+    if (busy) {
+        out->time = true;
+        const char *t = out->kind == PADDY_SV_WARMING ? PS_SAVER_READY_BY_BED : out->kind == PADDY_SV_PAUSED || out->kind == PADDY_SV_PRINTING ? PS_SAVER_READY_BY_PCT : PS_SAVER_READY_BY;
+        if (at[0]) ps_fill_kv(out->line2, sizeof out->line2, t, ak, vl, 4);
+        else if (out->kind != PADDY_SV_WARMING) snprintf(out->line2, sizeof out->line2, "%s%%", pct);
+    } else if (out->kind == PADDY_SV_DONE || out->kind == PADDY_SV_COOLING) {
+        if (ago[0]) ps_fill_kv(out->line1, sizeof out->line1, PS_SAVER_FINISHED, ak, vl, 4);
+        if (out->kind == PADDY_SV_COOLING) ps_fill_kv(out->line2, sizeof out->line2, PS_SAVER_COOLING, ak, vl, 4);
+        else snprintf(out->line2, sizeof out->line2, "%s", PS_SAVER_REMOVE);
+    } else if (out->kind == PADDY_SV_FAILED) {
+        if (ago[0]) ps_fill_kv(out->line1, sizeof out->line1, PS_SAVER_FAILED_AGO, ak, vl, 4);
+    } else if (out->kind == PADDY_SV_COOLING) {
+        ps_fill_kv(out->line2, sizeof out->line2, PS_SAVER_COOLING, ak, vl, 4);
+    }
+    if (pc->level != PADDY_PC_OK) {
+        if (pc->ai_what[0] && pc->level == PADDY_PC_WARN) {
+            const char *wk[] = {"what"};
+            const char *wv[] = {pc->ai_what};
+            ps_fill_kv(out->alert, sizeof out->alert, PS_SAVER_LOOK_WARN, wk, wv, 1);
+        } else snprintf(out->alert, sizeof out->alert, "%s", PS_SAVER_LOOK);
+    }
+}
+
 void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out) {
     memset(out, 0, sizeof *out);
     paddy_mode_t m = v->mode;
@@ -1915,12 +1976,14 @@ void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_
     } else if (out->level == PADDY_PC_ERROR) {
         out->issue = true;
         /* smoke and flame are seen once, not "twice in a row": a problem may bring its own lines */
+        snprintf(out->ai_what, sizeof out->ai_what, "%s", pr->name);
         ps_fill(out->line1, sizeof out->line1, pr->errTitle[0] ? pr->errTitle : PS_ISSUE_ERROR_TITLE, NULL, pct, pr, ago);
         ps_fill(out->line2, sizeof out->line2, pr->errPart[0] ? pr->errPart : PS_ISSUE_ERROR_PART, NULL, pct, pr, ago);
         ps_fill(out->s1t, sizeof out->s1t, PS_PANEL_ERROR_T, NULL, pct, pr, ago);
         ps_fill(out->s1s, sizeof out->s1s, pr->errTitle[0] ? pr->errTitle : PS_PANEL_ERROR_S, NULL, pct, pr, ago);
     } else if (out->level == PADDY_PC_WARN) {
         out->issue = true;
+        snprintf(out->ai_what, sizeof out->ai_what, "%s", pr->name);
         ps_fill(out->line1, sizeof out->line1, PS_ISSUE_WARN_TITLE, NULL, pct, pr, ago);
         if (pct <= 0) { char *c = strstr(out->line1, ", 0% sure"); if (c) *c = 0; }
         ps_fill(out->line2, sizeof out->line2, PS_ISSUE_WARN_PART, NULL, pct, pr, ago);

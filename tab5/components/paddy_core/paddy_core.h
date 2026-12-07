@@ -190,7 +190,23 @@ typedef struct {
     char line1[100], line2[100]; /* the issue; empty when the title and the part show */
     char s1t[64], s1s[100];     /* instruction slot 1 (title, subtitle); empty when there is none */
     char s2t[48], s2s[64];      /* slot 2, the safety line, shown while the nozzle or the bed is above 45 */
+    char ai_what[40];           /* what the AI saw ("spaghetti"), when the card is the AI's; empty for any other issue */
 } paddy_pcard_t;
+
+/* ---------- the clock screen saver ---------- */
+typedef enum { PADDY_SV_READY, PADDY_SV_PRINTING, PADDY_SV_WARMING, PADDY_SV_COOLING, PADDY_SV_PAUSED, PADDY_SV_DONE, PADDY_SV_FAILED } paddy_sv_kind_t;
+typedef struct {
+    paddy_sv_kind_t kind;
+    paddy_pc_level_t level;     /* an alert tints the screen and pulses an icon */
+    char status[28];            /* READY, PRINTING, WARMING UP, COOLING DOWN, PAUSED, DONE, FAILED, CHECK PRINT, ... */
+    bool time;                  /* the time left is shown, large */
+    char line1[80], line2[80];  /* "Finished 12 min ago" / "Ready by 11:06 PM · 25%" / "Part ready to remove" / "Plate cooling 41°" */
+    char alert[80];             /* "Possible spaghetti · tap to look" on a warning or an error; empty otherwise */
+    bool bar;                   /* a thin progress bar: the print, or while warming the heater being waited for */
+    int pct;
+} paddy_saver_t;
+/* rem_min: the minutes left (0 unknown). The caller shows the time left in its own large font when time is true. */
+void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy_pcard_t *pc, int64_t now_unix, int rem_min, int tz_min, bool clock24, int units, paddy_saver_t *out);
 /* The lines of the AI detail sheet (what it said last, how sure, when, how often, which AI); a line is empty when it is not known. */
 void paddy_ai_lines(const paddy_state_t *s, int64_t now_unix, char out[5][100]);
 /* now_unix: for "2 min ago". The title and the part come from paddy_pinfo_card. */
