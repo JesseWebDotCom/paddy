@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPartialReportsMerge(t *testing.T) {
@@ -229,5 +230,32 @@ func TestTrayColorMustBeHexAndTypeIsShort(t *testing.T) {
 	}
 	if s.Ext == nil || s.Ext.Color != "" {
 		t.Fatalf("external color %+v", s.Ext)
+	}
+}
+
+// A print that is being sent and sliced shows as prepare before the printer's own state changes, so a finished print's screens do not
+// offer to move or heat the printer while the new job takes over (and the printer refuses temperature changes).
+func TestSlicingReplyShowsPrepare(t *testing.T) {
+	st := NewStore("P1S")
+	st.SetOnline(true)
+	st.Apply([]byte(`{"print":{"command":"push_status","gcode_state":"FINISH","bed_temper":60,"bed_target_temper":0}}`))
+	if st.Snapshot().Phase != "done" {
+		t.Fatalf("phase %q, want done", st.Snapshot().Phase)
+	}
+	st.Apply([]byte(`{"print":{"command":"project_slicing","percent":40,"result":"success","reason":"success","sequence_id":"0"}}`))
+	st.Apply([]byte(`{"print":{"command":"push_status","gcode_state":"FINISH","bed_temper":61}}`))
+	if st.Snapshot().Phase != "prepare" {
+		t.Fatalf("phase %q during slicing, want prepare", st.Snapshot().Phase)
+	}
+	st.mu.Lock()
+	st.prepUntil = time.Now().Add(-time.Second)
+	st.mu.Unlock()
+	st.Apply([]byte(`{"print":{"command":"push_status","gcode_state":"FINISH","bed_temper":62}}`))
+	if st.Snapshot().Phase != "done" {
+		t.Fatalf("phase %q after the window, want done", st.Snapshot().Phase)
+	}
+	st.Apply([]byte(`{"print":{"command":"push_status","gcode_state":"RUNNING"}}`))
+	if st.Snapshot().Phase != "printing" {
+		t.Fatalf("phase %q, want printing", st.Snapshot().Phase)
 	}
 }

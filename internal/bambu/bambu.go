@@ -6,6 +6,7 @@ package bambu
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
 	"regexp"
 	"strconv"
@@ -197,6 +198,9 @@ type Store struct {
 	trays   map[int]Tray
 	state   string
 	errCode int
+	// prepUntil: a print is being sent and sliced (the printer answers project_file and project_slicing) before its state says so;
+	// until then a finished print's phase would read done and the screens would offer to move or heat it.
+	prepUntil time.Time
 }
 
 func NewStore(model string) *Store {
@@ -249,7 +253,7 @@ func (st *Store) SetOnline(on bool) {
 	if !on {
 		st.setPhase("offline")
 	} else {
-		st.setPhase(phase(st.state, st.errCode))
+		st.setPhase(st.phaseNow())
 	}
 }
 
@@ -286,6 +290,15 @@ func unpack(v float64) (now, target float64) {
 		return float64(n & 0xffff), float64(n >> 16)
 	}
 	return v, -1
+}
+
+// phaseNow is the phase from the printer's state, except that a print being sent shows as prepare.
+func (st *Store) phaseNow() string {
+	p := phase(st.state, st.errCode)
+	if (p == "idle" || p == "done" || p == "failed") && time.Now().Before(st.prepUntil) {
+		return "prepare"
+	}
+	return p
 }
 
 func phase(gcode string, errCode int) string {
@@ -361,6 +374,16 @@ func (st *Store) Apply(raw []byte) bool {
 	}
 	s := &st.s
 	s.LastSeen = time.Now().Unix()
+	if cmd, ok := str("command"); ok && cmd != "push_status" && cmd != "pushall" {
+		// the printer's own answer to a command Paddy sent: what it was called and whether it took it (nothing secret in it)
+		res, _ := str("result")
+		why, _ := str("reason")
+		par, _ := str("param")
+		if cmd == "project_file" || cmd == "project_slicing" {
+			st.prepUntil = time.Now().Add(45 * time.Second)
+		}
+		log.Printf("printer replied to %s %q: result=%q reason=%q (%s)", cmd, strings.TrimSpace(par), res, why, truncate(string(raw), 300))
+	}
 	if v, ok := str("gcode_state"); ok {
 		st.state = v
 	}
@@ -502,7 +525,7 @@ func (st *Store) Apply(raw []byte) bool {
 	if !s.Online {
 		st.setPhase("offline")
 	} else {
-		st.setPhase(phase(st.state, st.errCode))
+		st.setPhase(st.phaseNow())
 	}
 	return true
 }
@@ -694,4 +717,11 @@ func Extrude(mm int) ([]byte, error) {
 		return nil, fmt.Errorf("extrude 1 to 100 mm")
 	}
 	return GCode(fmt.Sprintf("M83\nG1 E%d F300", mm)), nil
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n] + "..."
+	}
+	return s
 }
