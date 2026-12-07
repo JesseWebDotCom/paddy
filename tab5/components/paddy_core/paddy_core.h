@@ -159,7 +159,7 @@ typedef struct {
     bool shown;
     paddy_watch_level_t level;
     char text[64]; /* "Watching, looks fine", "Check the print", "Looks like it is failing" */
-    char sub[140]; /* the reason (or the problem in words), then how long ago; "first look soon" before the first verdict */
+    char sub[160]; /* the reason (or the problem in words), then how long ago; "first look soon" before the first verdict */
 } paddy_watch_chip_t;
 /* Same wording as the web app (watch.js wChip). Shown while a print is on or just ended, and only when Print watch is on. */
 void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c);
