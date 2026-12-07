@@ -48,6 +48,12 @@ type printWatch struct {
 	prevAt    time.Time
 	lastBad   watch.Verdict // the newest suspicious verdict (what a confirmed state reports)
 	lastClass string        // the class of the last look
+	// AI Watch also manages the chamber light: when a look is too dark and the light is off, it turns the light on and remembers that it did; it turns it
+	// off again at the end of the print only if it was the one that turned it on. If a person turns it off during the print, it stops for that print.
+	lightOwned  bool
+	lightKey    string
+	lightAt     time.Time
+	lightNoAuto string // the print where a person turned the light off after Paddy turned it on
 }
 
 // EnableWatch turns Print watch on for this server (it still does nothing until the owner switches it on) and starts its timer.
@@ -89,12 +95,14 @@ func (s *Server) watchInfo() *bambu.WatchInfo {
 	}
 	w.Checking = s.pw.pending || s.pw.busy.Load()
 	w.Votes, w.Need, w.Class = s.pw.votes, s.pw.need, s.pw.lastClass
+	w.LightAuto = s.pw.lightOwned
 	s.pw.mu.Unlock()
 	return w
 }
 
 // watchTick looks once if Print watch is on and a look is due: every N minutes while a print runs, and once more when it has ended.
 func (s *Server) watchTick(now time.Time) {
+	s.watchLight(now)
 	pw := s.pw
 	cfg := pw.store.Config()
 	if !cfg.On || s.Camera == nil {
@@ -304,6 +312,54 @@ func (s *Server) watchOnceStage(ctx context.Context, final bool, stage string) (
 	v.Stage = stage
 	s.watchRecord(v, frame)
 	return v, nil
+}
+
+// watchLight keeps the chamber light for AI Watch (see printWatch). It sends the light command through the usual route and writes it in the activity
+// log; it never sends anything else.
+func (s *Server) watchLight(now time.Time) {
+	pw := s.pw
+	if pw == nil {
+		return
+	}
+	cfg := pw.store.Config()
+	st := s.Store.Snapshot()
+	printing := st.Online && cfg.On && (st.Phase == "printing" || st.Phase == "prepare" || st.Phase == "paused")
+	key := st.PrintID + "|" + st.Job
+	act := ""
+	pw.mu.Lock()
+	switch {
+	case !printing:
+		if pw.lightOwned {
+			if st.Online && st.Light {
+				act = "off"
+			}
+			pw.lightOwned = false
+		}
+	default:
+		if pw.lightOwned && pw.lightKey == key && !st.Light && now.Sub(pw.lightAt) > 20*time.Second {
+			pw.lightNoAuto, pw.lightOwned = key, false // a person turned it off: AI Watch leaves it for this print
+		}
+		if pw.lastClass == watch.ClassLight && !st.Light && pw.lightNoAuto != key && !pw.lightOwned {
+			act = "on"
+			pw.lightOwned, pw.lightKey, pw.lightAt = true, key, now
+		}
+	}
+	pw.mu.Unlock()
+	if act == "" || s.Printer == nil {
+		return
+	}
+	b, err := s.build(cmdReq{Action: "light", On: act == "on"})
+	if err != nil || s.Printer.Send(b) != nil {
+		return
+	}
+	if s.Audit != nil {
+		if act == "on" {
+			s.Audit.Add("AI Watch", "AI Watch turned the light on")
+		} else {
+			s.Audit.Add("AI Watch", "AI Watch turned the light off")
+		}
+	}
+	s.Notify()
 }
 
 // watchRetakeWait is how long to wait before taking a smeared or dark picture again (a variable so tests need not wait).

@@ -483,3 +483,87 @@ func TestABlurredToolheadOverASharpPartIsJudgedNormally(t *testing.T) {
 		t.Fatalf("the icon stays on the last real state: %+v", w)
 	}
 }
+
+func (e *env) lightCmds() (on, off int) {
+	e.p.mu.Lock()
+	defer e.p.mu.Unlock()
+	for _, b := range e.p.got {
+		if strings.Contains(string(b), `"led_mode":"on"`) {
+			on++
+		}
+		if strings.Contains(string(b), `"led_mode":"off"`) {
+			off++
+		}
+	}
+	return
+}
+
+func TestAIWatchManagesTheLightAndRestoresItOnlyIfItTurnedItOn(t *testing.T) {
+	watchRetakeWait = time.Millisecond
+	e, _, _ := watchEnv(t) // a recording printer: nothing here reaches a real one
+	dark := testJPEG(t, func(x, y int) uint8 { return 3 })
+	e.s.Camera = func(stop <-chan struct{}, on func([]byte)) error { on(dark); <-stop; return nil }
+	e.s.mu.Lock()
+	e.s.frame = dark
+	e.s.mu.Unlock()
+	now := time.Now()
+	// too dark and the light is off: AI Watch turns it on, once
+	if _, err := e.s.watchOnce(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	e.s.watchLight(now)
+	e.s.watchLight(now.Add(time.Second))
+	if on, _ := e.lightCmds(); on != 1 {
+		t.Fatalf("the light must be turned on once: %d", on)
+	}
+	if w := e.s.watchInfo(); !w.LightAuto {
+		t.Fatal("the light chip needs its auto mark while AI Watch owns the light")
+	}
+	// the print ends: the light goes off again because AI Watch turned it on
+	e.st.Apply([]byte(`{"print":{"gcode_state":"FINISH","lights_report":[{"node":"chamber_light","mode":"on"}]}}`))
+	e.s.watchLight(now.Add(time.Minute))
+	if _, off := e.lightCmds(); off != 1 {
+		t.Fatalf("the light must be turned off at the end: %d", off)
+	}
+}
+
+func TestAIWatchNeverTouchesALightThatWasAlreadyOnOrIsTurnedOffByAPerson(t *testing.T) {
+	watchRetakeWait = time.Millisecond
+	e, _, _ := watchEnv(t)
+	dark := testJPEG(t, func(x, y int) uint8 { return 3 })
+	e.s.Camera = func(stop <-chan struct{}, on func([]byte)) error { on(dark); <-stop; return nil }
+	e.s.mu.Lock()
+	e.s.frame = dark
+	e.s.mu.Unlock()
+	now := time.Now()
+	// the light is already on: nothing is sent, and nothing is turned off afterward
+	e.st.Apply([]byte(`{"print":{"gcode_state":"RUNNING","lights_report":[{"node":"chamber_light","mode":"on"}]}}`))
+	e.s.watchOnce(context.Background(), false)
+	e.s.watchLight(now)
+	e.st.Apply([]byte(`{"print":{"gcode_state":"FINISH"}}`))
+	e.s.watchLight(now.Add(time.Minute))
+	if on, off := e.lightCmds(); on != 0 || off != 0 {
+		t.Fatalf("a light that was already on is left alone: on %d off %d", on, off)
+	}
+	// a person turns it off after AI Watch turned it on: AI Watch stops for this print and Health says so
+	e.st.Apply([]byte(`{"print":{"gcode_state":"RUNNING","lights_report":[{"node":"chamber_light","mode":"off"}]}}`))
+	e.s.watchOnce(context.Background(), false)
+	e.s.watchLight(now.Add(2 * time.Minute))
+	if on, _ := e.lightCmds(); on != 1 {
+		t.Fatalf("turned on once: %d", on)
+	}
+	e.s.watchLight(now.Add(3 * time.Minute)) // still off after 20 s: a person did it
+	e.s.watchLight(now.Add(4 * time.Minute))
+	if on, _ := e.lightCmds(); on != 1 {
+		t.Fatalf("after a person turned it off AI Watch must not turn it on again: %d", on)
+	}
+	found := false
+	for _, r := range e.s.healthRows(now) {
+		if r.Title == "Light is off" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("Health needs the amber row Light is off, AI Watch cannot see")
+	}
+}

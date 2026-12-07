@@ -249,6 +249,9 @@ func (s *Server) healthRows(now time.Time) []health.Row {
 		h.AIDown = s.pw.down
 		s.pw.mu.Unlock()
 		h.AICamera, h.AILight = s.pw.tr.Findings()
+		s.pw.mu.Lock()
+		h.AILightOff = s.pw.lightNoAuto != "" && s.pw.lightNoAuto == st.PrintID+"|"+st.Job && !st.Light
+		s.pw.mu.Unlock()
 	}
 	return append(rows, health.Housekeeping(cfg, h)...)
 }

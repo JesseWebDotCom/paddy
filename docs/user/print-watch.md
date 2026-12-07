@@ -44,6 +44,12 @@ Each look gets one of five classes, and each class has its own rule:
 
 The toolhead, the gantry and the nozzle are normally blurred while they move. That is normal and never a finding, and Paddy checks sharpness only on the lower two thirds of the picture, where the plate and the part are. A picture that is dark or smeared all over is taken again up to three times, a few seconds apart, before it counts. If the AI says "warning" while its own words say the part looks fine ("mostly intact", "no sign of"), Paddy ignores that look.
 
+## The chamber light
+
+Print watch also manages the chamber light. When the picture is too dark to judge during a print, Paddy turns the light on, and it turns it off again at the end of the print, but only if Paddy was the one that turned it on. A light that was already on stays on. The activity log says "AI Watch turned the light on". While Paddy owns the light, the light button shows a small **auto** mark.
+
+If you turn the light off during the print, Paddy leaves it off for the rest of that print and Health shows an amber row, **Light is off**, with the line "AI Watch cannot see; turn it on". There is no separate switch: switching Print watch off ends all of this.
+
 ## What it does
 
 - While a print runs, Paddy takes one camera picture every few minutes (3 by default; you can pick 1 to 15) and asks the model whether the print looks right. It also looks once more when the print ends.
