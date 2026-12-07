@@ -2179,7 +2179,7 @@ int main(void) {
         paddy_tipmem_slots(&m, t, u);
         CHECK(!strcmp(t[0], "Keep door open a little"));
         paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 70); /* after 60 s the enclosure rule takes over for the rest of the print */
-        CHECK(paddy_tipmem_slots(&m, t, u) == 2 && !strcmp(t[0], "Keep door closed") && !strcmp(t[1], "Ventilate the room") && !strcmp(u[1], "ABS fumes smell strong"));
+        CHECK(paddy_tipmem_slots(&m, t, u) == 2 && !strcmp(t[0], "Keep door closed") && !strcmp(t[1], "Ventilate the room") && !strcmp(u[1], "ABS gives off fumes"));
         paddy_tipmem_update(&m, "job1", NULL, 0, "PLA", 400);
         CHECK(paddy_tipmem_slots(&m, t, u) == 2 && !strcmp(t[0], "Keep door closed")); /* and stays */
         /* from the job's own list: PLA red, white, blue and ABS black: the enclosure tip at once, whatever the tray does */

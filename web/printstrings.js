@@ -159,7 +159,7 @@ const PS={
     },
     "tipVent": {
      "t": "Ventilate the room",
-     "s": "{material} fumes smell strong"
+     "s": "{material} gives off fumes"
     },
     "warn": {
      "t": "Pause and check",

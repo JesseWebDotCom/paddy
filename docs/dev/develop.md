@@ -137,3 +137,7 @@ Open an issue first and say what you want to change. Code changes need a short a
 ## Still need help?
 
 Open an [issue](https://github.com/JesseWebDotCom/paddy/issues) and say what you tried to change.
+
+## Copy rule for tips, instructions and alerts
+
+A line on the print screen may say one of three things: what is needed ("Keep door closed", "Ventilate the room", "Do not touch inside"), a general fact about the material or the job ("PLA likes cool air", "ABS gives off fumes", "Job uses ABS"), or a live value the printer reports (temperatures, fan percent, layer). It must never claim something the printer cannot observe: smell, fumes being present, the room's air, a door open or closed on a printer with no door sensor, a chamber temperature without a sensor, or "looks fine" about what Paddy cannot see. The words live in `help/printscreen.json`; `help/printscreen_copy_test.go` scans it for banned claims and fails the build.
