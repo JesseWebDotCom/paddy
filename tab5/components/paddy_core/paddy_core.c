@@ -1754,7 +1754,7 @@ void paddy_ai_notice(const paddy_state_t *s, paddy_cell_t *c) {
 
 void paddy_fil_cell(const paddy_state_t *s, const char *job_material, paddy_cell_t *c) {
     memset(c, 0, sizeof *c);
-    char slot[8];
+    char slot[16];
     const char *k[] = {"material", "slot"};
     for (int i = 0; i < s->tray_count && i < 4; i++) {
         const paddy_tray_t *t = &s->trays[i];
