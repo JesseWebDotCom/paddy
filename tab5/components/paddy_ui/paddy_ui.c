@@ -80,12 +80,12 @@ enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPL
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
        S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_COUNT };
-enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE };
+enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -164,6 +164,7 @@ static struct {
     char photo_title[96];
     lv_obj_t *photo_l;
     paddy_cool_t cool;
+    int hk, hv; /* the temperature sheet: which heater (0 nozzle, 1 bed) and the value being chosen */
     int64_t watch_last; /* the Print watch alert time already seen */
     bool watch_primed;
     paddy_heat_t heat; /* the bed and nozzle heating up on the idle screen */
@@ -1342,6 +1343,10 @@ static void build_home(lv_obj_t *r) {
         lab(r, "Bed", 22, P.dim, PADX + 122, midy + 184, 106, LV_TEXT_ALIGN_CENTER);
         art_pill(r, PADX + 6, midy + 210, B_TILE_N, G.v.nozzle_now, G.v.nozzle_target);
         art_pill(r, PADX + 122, midy + 210, B_TILE_B, G.v.bed_now, G.v.bed_target);
+        for (int hk = 0; hk < 2; hk++) { /* a tap on the Nozzle or Bed pill opens its temperature sheet */
+            lv_obj_t *ht = btn(r, PADX + 6 + hk * 116, midy + 180, 112, 80, NULL, 0, K_ICON, A_HEAT, 0, hk);
+            lv_obj_set_style_bg_opa(ht, LV_OPA_TRANSP, 0);
+        }
         int wy = paddy_guide_ui_idle(r, &gf, midy, fil);
         bool notready = !gf.online || (gf.doorcap && gf.door) || gf.filament == 0;
         int hn = 0, hw[PADDY_HEAT_N];
@@ -1613,6 +1618,10 @@ static void build_details(lv_obj_t *r) {
         } else lab(g, names[i], 30, P.dim, x, y + 26, 300, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *v = lab(g, "", 40, P.text, x + 240, y + 20, 300, LV_TEXT_ALIGN_RIGHT);
         bound(v, B_CELL, i);
+        if (i == 4 || i == 5) { /* a tap on the nozzle or bed row opens its temperature sheet */
+            lv_obj_t *ht = btn(g, x, y + 4, 540, 80, NULL, 0, K_ICON, A_HEAT, 0, i - 4);
+            lv_obj_set_style_bg_opa(ht, LV_OPA_TRANSP, 0);
+        }
         if (row < 2) box(g, x, y + 87, 540, 1, P.line, 0);
     }
     btn(r, PADX, 720 - 32 - 96, 1192, 96, LV_SYMBOL_VIDEO "  View camera", 34, K_OUT, A_GO, S_CAMERA, 0);
@@ -2526,6 +2535,32 @@ static void build_sheet(void) {
         }
         return;
     }
+    if (G.sheet == SH_HEAT) { /* tap the nozzle or bed: steps of 5, the usual materials, Set */
+        bool bed = G.hk == 1;
+        lv_obj_t *hc = box(l, 160, 100, 960, 520, P.card, 32);
+        lab(hc, bed ? "Bed temperature" : "Nozzle temperature", 54, P.text, 48, 30, 780, LV_TEXT_ALIGN_LEFT);
+        btn(hc, 960 - 88 - 28, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
+        btn(hc, 48, 120, 200, 130, LV_SYMBOL_MINUS, 48, K_NORM, A_HSTEP, -5, 0);
+        btn(hc, 960 - 48 - 200, 120, 200, 130, LV_SYMBOL_PLUS, 48, K_NORM, A_HSTEP, 5, 0);
+        char hvb[24];
+        paddy_temp_text(hvb, sizeof hvb, G.hv, G.pf.units);
+        if (G.hv == 0) snprintf(hvb, sizeof hvb, "Off");
+        lab(hc, hvb, 96, P.text, 260, 138, 440, LV_TEXT_ALIGN_CENTER);
+        char lim[48];
+        snprintf(lim, sizeof lim, "0 to %d\xC2\xB0", bed ? 110 : 300);
+        lab(hc, lim, 26, P.dim, 260, 100, 440, LV_TEXT_ALIGN_CENTER);
+        static const char *pn[4] = {"Off", "PLA", "PETG", "ABS"};
+        static const int pb[4] = {0, 60, 80, 100}, pz[4] = {0, 210, 240, 260};
+        for (int i = 0; i < 4; i++) {
+            char pl[40];
+            if (i == 0) snprintf(pl, sizeof pl, "Off");
+            else snprintf(pl, sizeof pl, "%s %d", pn[i], bed ? pb[i] : pz[i]);
+            btn(hc, 48 + i * (204 + 16), 272, 204, 84, pl, 30, G.hv == (bed ? pb[i] : pz[i]) ? K_SEL : K_NORM, A_HPRE, bed ? pb[i] : pz[i], 0);
+        }
+        btn(hc, 48, 392, 300, 100, "Cancel", 34, K_NORM, A_CLOSE, 0, 0);
+        btn(hc, 48 + 300 + 20, 392, 960 - 96 - 320, 100, "Set", 36, K_PRI, A_HSET, 0, 0);
+        return;
+    }
     lv_obj_t *card_ = box(l, 160, 150, 960, 420, P.card, 32);
     const char *t, *b;
     char buf[240];
@@ -3118,7 +3153,7 @@ static void render(bool force) {
     uint32_t fk = full_key();
     bool full_changed = force || !G.built_full || fk != G.key_full;
     uint32_t rk = root_key();
-    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + (G.sheet == SH_MORE ? G.st.light + 2 * skip_offered() : 0) + FT.sheet_rev * 131);
+    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + (G.sheet == SH_HEAT ? G.hv * 7 + G.hk * 3 : 0) + (G.sheet == SH_MORE ? G.st.light + 2 * skip_offered() : 0) + FT.sheet_rev * 131);
     if (force || !G.built_root || rk != G.key_root) {
         G.key_root = rk;
         rebuild_root();
@@ -3968,7 +4003,7 @@ static void go(int s) {
 static bool is_control(int a, int v) {
     switch (a) {
     case A_LIGHT: case A_RESUME: case A_STOPASK: case A_STEP: case A_PRE: case A_SPD: case A_APPLY: case A_JOG: case A_EXT:
-    case A_MDONE: case A_PLEVEL:
+    case A_MDONE: case A_PLEVEL: case A_HEAT: case A_HSTEP: case A_HPRE: case A_HSET:
         return true;
     case A_ASK: return v != C_SIGNOUT;
     case A_OKCONF: return G.conf != C_SIGNOUT;
@@ -4184,6 +4219,32 @@ static void act(int a, int v, int k) {
             if (G.cb.sign_out) G.cb.sign_out(G.cb.user);
         }
         break;
+    case A_HEAT: { /* the sheet starts at what the heater is set to now */
+        G.hk = k ? 1 : 0;
+        G.hv = k ? G.v.bed_target : G.v.nozzle_target;
+        G.sheet = SH_HEAT;
+        break;
+    }
+    case A_HSTEP: {
+        int mx = G.hk == 1 ? 110 : 300;
+        G.hv += v;
+        if (G.hv < 0) G.hv = 0;
+        if (G.hv > mx) G.hv = mx;
+        break;
+    }
+    case A_HPRE: G.hv = v; break;
+    case A_HSET: {
+        int mx = G.hk == 1 ? 110 : 300;
+        if (G.hv < 0) G.hv = 0;
+        if (G.hv > mx) G.hv = mx;
+        if (G.hv == 0 && busy()) { /* a heater switched off mid-print fails the print */
+            paddy_ui_notice("The print would fail with the heater off. Stop the print first to turn it off.", true);
+            return;
+        }
+        post("heat", G.hk == 1 ? "bed" : "nozzle", G.hv, 0);
+        G.sheet = SH_NONE;
+        break;
+    }
     case A_CLOSE: G.sheet = SH_NONE; break;
     case A_STOPASK: G.sheet = SH_STOP; break;
     case A_MORE: G.sheet = SH_MORE; break;

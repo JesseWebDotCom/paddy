@@ -1415,6 +1415,40 @@ int main(int argc, char **argv) {
         shot("b-home-idle-bed-cool");
         EXPECT(n_tone[PADDY_TONE_SUCCESS] == t0 + 2);
     }
+    {   /* tap the Nozzle or Bed on the front page: the temperature sheet, steps of 5, presets, Set */
+        const char *HOT = "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}";
+        char *cold = strdup(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""), HOT, "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":25,\"target\":0}"));
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(cold);
+        paddy_ui_goto("home");
+        last_cmd[0] = 0;
+        tap_down(219, 441); tap_up(); /* the Bed pill */
+        shot("b-heat-sheet-bed");
+        EXPECT(tap_label("PLA 60"));
+        EXPECT(tap_label(LV_SYMBOL_PLUS));
+        shot("b-heat-sheet-bed-65");
+        EXPECT(tap_label("Set"));
+        EXPECT(strstr(last_cmd, "\"bed\"") && strstr(last_cmd, "65"));
+        last_cmd[0] = 0;
+        tap_down(103, 441); tap_up(); /* the Nozzle pill */
+        EXPECT(tap_label("PETG 240"));
+        shot("b-heat-sheet-nozzle");
+        for (int i = 0; i < 20; i++) tap_label(LV_SYMBOL_PLUS); /* clamps at 300 */
+        EXPECT(tap_label("Set"));
+        EXPECT(strstr(last_cmd, "\"nozzle\"") && strstr(last_cmd, "300"));
+        paddy_ui_init(&cb, &lb); /* the same from Print details */
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        feed(cold);
+        paddy_ui_goto("details");
+        spin(10);
+        tap_down(900, 540); tap_up(); /* the Bed row */
+        shot("b-heat-sheet-details");
+        last_cmd[0] = 0;
+        tap_down(308, 285); tap_up(); /* the minus button */
+        EXPECT(tap_label("Cancel"));
+        EXPECT(last_cmd[0] == 0); /* Cancel sends nothing */
+    }
     {   /* Print watch: the calm chip, a warning and a failing verdict, on the print screen and on Print details; the tone only for a new alert */
         paddy_ui_init(&cb, &lb);
         paddy_ui_set_link(PADDY_LINK_LIVE);
@@ -1586,7 +1620,7 @@ int main(int argc, char **argv) {
         EXPECT(HAS("Update ready"));
         shot("update-banner");
         overlap_rule("update banner");
-        layout_rule("front page with update banner", 13, 30);
+        layout_rule("front page with update banner", 15, 30);
         EXPECT(tap_label("Update ready"));
         spin(10);
         EXPECT(n_ota_install == 1);
@@ -1624,7 +1658,7 @@ int main(int argc, char **argv) {
         paddy_ui_goto("home");
         spin(40);
         EXPECT(n_cam_on == 1); /* the stream is warmed up while a print runs, so the camera card is ready when swiped to */
-        layout_rule("front page with the plate picture", 10, 30);
+        layout_rule("front page with the plate picture", 12, 30);
         overlap_rule("front page plate picture");
         shot("home-picture-page");
         tap_down(1100, 250); PX = 900; spin(6); tap_up(); spin(20); /* swipe left: the camera */
@@ -1671,7 +1705,7 @@ int main(int argc, char **argv) {
         feed(edit(PRINTING, "Benchy hull", "Desk organizer with a very long name that must wrap onto two lines"));
         spin(20);
         shot("ref-light-longname");
-        layout_rule("light long name", 10, 30);
+        layout_rule("light long name", 12, 30);
         {   /* the four moments: heating, printing, done and hot, done and cool; each with its strip, its safety bar and its buttons */
             const char *hotn = "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}";
             feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"prepare\""), hotn, "\"nozzle\":{\"now\":120,\"target\":220},\"bed\":{\"now\":40,\"target\":60}"));
@@ -1725,7 +1759,7 @@ int main(int argc, char **argv) {
             EXPECT(HAS("M5Stack Tab5 & Wall Mount") && HAS("by A & B") && !HAS("&lt;") && !HAS("&amp;"));
             on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"title\":\"Desk organizer\",\"designer\":\"Sam Maker\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff0000\",\"name\":\"Red\"}],\"grams\":42.4,\"plate\":1,\"source\":\"library\"}");
             spin(10);
-            layout_rule("front page with the about row", 12, 30);
+            layout_rule("front page with the about row", 14, 30);
             feed(edit(PRINTING, "Benchy hull", "auto_cali_for_user_param"));
             spin(20);
             shot("moment-printing-calibration");
@@ -1781,7 +1815,7 @@ int main(int argc, char **argv) {
         spin(20);
         EXPECT(HAS("Find something to print") && HAS("Library"));
         EXPECT(!HAS("Scan to pick a model on your phone") && !HAS("Pick something to print"));
-        layout_rule("idle", 12, 30);
+        layout_rule("idle", 14, 30);
         overlap_rule("idle");
         {   /* the two temperature chips sit under the printer picture, not on it */
             lv_obj_t *art = find_box(lv_screen_active(), 44 + 40 + 19, 152, 152, 700); /* the printer body: 8 units of 19 px */
@@ -1870,7 +1904,7 @@ int main(int argc, char **argv) {
             tap_up();
             spin(20);
             EXPECT(paddy_ui_screen() == 26 && HAS("Printer details") && HAS("...6789") && HAS("01.08"));
-            layout_rule("printer details", 10, 30);
+            layout_rule("printer details", 12, 30);
             shot("printer-details");
             paddy_ui_goto("home");
             spin(20);
@@ -2054,7 +2088,7 @@ int main(int argc, char **argv) {
             for (int j = i + 1; j < r.n; j++) EXPECT(r.a[i].x2 < r.a[j].x1 || r.a[j].x2 < r.a[i].x1); /* not over each other */
         }
         overlap_rule("spool numbers");
-        layout_rule("front page with spool numbers", 10, 30);
+        layout_rule("front page with spool numbers", 12, 30);
         shot("spool-numbers");
         /* a spool whose amount is unknown shows none, the others keep theirs */
         feed(edit(PRINTING, "\"remain\":80", "\"remain\":-1"));
