@@ -1795,7 +1795,7 @@ int main(int argc, char **argv) {
         feed(edit(idle, HOT, "\"nozzle\":{\"now\":25,\"target\":0},\"bed\":{\"now\":41,\"target\":0}"));
         paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);
         shot("v21-saver-cooling");
-        EXPECT(HAS("COOLING DOWN") && HAS("Plate cooling 41\xC2\xB0"));
+        EXPECT(HAS("COOLING DOWN") && HAS("Plate 41\xC2\xB0"));
         /* finished 12 minutes ago, cool: DONE, how long ago, the part is ready */
         feed(edit(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\",\"percent\":100"), HOT, IDLE_COLD), "\"firmware\"", "\"endedAt\":1699999280,\"firmware\""));
         paddy_ui_goto("saver"); lv_tick_inc(1000); lv_timer_handler(); lv_tick_inc(1000); lv_timer_handler(); spin(6);

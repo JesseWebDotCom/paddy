@@ -1629,7 +1629,7 @@ static void test_saver_card(void) {
     CHECK(sv.kind == PADDY_SV_DONE && !strcmp(sv.status, "DONE") && !strcmp(sv.line1, "Finished 12 min ago") && !strcmp(sv.line2, "Part ready to remove") && !sv.time && !sv.bar);
     v.bed_now = 62;
     paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
-    CHECK(sv.kind == PADDY_SV_COOLING && !strcmp(sv.status, "COOLING DOWN") && !strcmp(sv.line2, "Plate cooling 62\xC2\xB0"));
+    CHECK(sv.kind == PADDY_SV_COOLING && !strcmp(sv.status, "COOLING DOWN") && !strcmp(sv.line2, "Plate 62\xC2\xB0"));
     /* failed, and idle: ready alone, ready with the plate cooling */
     v.mode = PADDY_MODE_FAILED;
     paddy_printcard(&st, &v, 1700000000, &pc);
@@ -1644,7 +1644,7 @@ static void test_saver_card(void) {
     v.bed_now = 41;
     paddy_printcard(&st, &v, 1700000000, &pc);
     paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
-    CHECK(!strcmp(sv.line2, "Plate cooling 41\xC2\xB0")); /* above 40: the plate is still cooling */
+    CHECK(!strcmp(sv.line2, "Plate 41\xC2\xB0")); /* above 40: the plate is still cooling */
 }
 
 static void test_saver_delay(void) {

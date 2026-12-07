@@ -1859,7 +1859,9 @@ void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy
     }
     if (s->ended_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->ended_at, now_unix);
     snprintf(pct, sizeof pct, "%d", s->percent < 0 ? 0 : s->percent > 100 ? 100 : s->percent);
-    const char *ak[] = {"at", "pct", "temp", "ago"};
+    const char *ak[] = {"at", "pct", "temp", "ago", "name"};
+    const double hot_now = v->bed_now > v->nozzle_now ? v->bed_now : v->nozzle_now; /* the worse of the two decides, and the line names it */
+    const char *hot_name = v->nozzle_now > v->bed_now ? "Nozzle" : "Plate";
     if (m == PADDY_MODE_HEATING) {
         paddy_prep_t pr;
         paddy_prep(v, &pr);
@@ -1875,28 +1877,28 @@ void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy
         out->bar = true;
         out->pct = s->percent < 0 ? 0 : s->percent > 100 ? 100 : s->percent;
     } else if (m == PADDY_MODE_DONE) {
-        out->kind = (v->bed_now > PADDY_HEAT_COOL_C || v->nozzle_now > PADDY_HEAT_COOL_C) ? PADDY_SV_COOLING : PADDY_SV_DONE;
+        out->kind = hot_now >= 40 ? PADDY_SV_COOLING : PADDY_SV_DONE;
     } else if (m == PADDY_MODE_FAILED) out->kind = PADDY_SV_FAILED;
-    else out->kind = (v->bed_now > PADDY_HEAT_COOL_C && m == PADDY_MODE_IDLE) ? PADDY_SV_COOLING : PADDY_SV_READY;
-    if (out->kind == PADDY_SV_COOLING) { char a[16]; paddy_temp_text(a, sizeof a, v->bed_now, units); snprintf(temp, sizeof temp, "%s", a); }
+    else out->kind = (hot_now >= 40 && m == PADDY_MODE_IDLE) ? PADDY_SV_COOLING : PADDY_SV_READY;
+    if (out->kind == PADDY_SV_COOLING) { char a[16]; paddy_temp_text(a, sizeof a, hot_now, units); snprintf(temp, sizeof temp, "%s", a); }
     /* the status word */
     const char *st = out->kind == PADDY_SV_READY ? PS_SAVER_READY : out->kind == PADDY_SV_DONE ? PS_SAVER_DONE : out->kind == PADDY_SV_COOLING ? PS_STATUS_COOLING :
                      out->kind == PADDY_SV_FAILED ? PS_STATUS_FAILED : pc->status;
     snprintf(out->status, sizeof out->status, "%s", st);
-    const char *vl[] = {at, pct, temp, ago};
+    const char *vl[] = {at, pct, temp, ago, hot_name};
     if (busy) {
         out->time = true;
         const char *t = out->kind == PADDY_SV_WARMING ? PS_SAVER_READY_BY_BED : out->kind == PADDY_SV_PAUSED || out->kind == PADDY_SV_PRINTING ? PS_SAVER_READY_BY_PCT : PS_SAVER_READY_BY;
-        if (at[0]) ps_fill_kv(out->line2, sizeof out->line2, t, ak, vl, 4);
+        if (at[0]) ps_fill_kv(out->line2, sizeof out->line2, t, ak, vl, 5);
         else if (out->kind != PADDY_SV_WARMING) snprintf(out->line2, sizeof out->line2, "%s%%", pct);
     } else if (out->kind == PADDY_SV_DONE || out->kind == PADDY_SV_COOLING) {
-        if (ago[0]) ps_fill_kv(out->line1, sizeof out->line1, PS_SAVER_FINISHED, ak, vl, 4);
-        if (out->kind == PADDY_SV_COOLING) ps_fill_kv(out->line2, sizeof out->line2, PS_SAVER_COOLING, ak, vl, 4);
+        if (ago[0]) ps_fill_kv(out->line1, sizeof out->line1, PS_SAVER_FINISHED, ak, vl, 5);
+        if (out->kind == PADDY_SV_COOLING) ps_fill_kv(out->line2, sizeof out->line2, PS_SAVER_COOLING, ak, vl, 5);
         else snprintf(out->line2, sizeof out->line2, "%s", PS_SAVER_REMOVE);
     } else if (out->kind == PADDY_SV_FAILED) {
-        if (ago[0]) ps_fill_kv(out->line1, sizeof out->line1, PS_SAVER_FAILED_AGO, ak, vl, 4);
+        if (ago[0]) ps_fill_kv(out->line1, sizeof out->line1, PS_SAVER_FAILED_AGO, ak, vl, 5);
     } else if (out->kind == PADDY_SV_COOLING) {
-        ps_fill_kv(out->line2, sizeof out->line2, PS_SAVER_COOLING, ak, vl, 4);
+        ps_fill_kv(out->line2, sizeof out->line2, PS_SAVER_COOLING, ak, vl, 5);
     }
     if (pc->level != PADDY_PC_OK) {
         if (pc->ai_what[0] && pc->level == PADDY_PC_WARN) {
