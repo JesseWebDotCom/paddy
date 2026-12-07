@@ -108,8 +108,10 @@ function psSaver(x){
  if(x.conn!=='ok'){o.kind='offline';o.status=L.offline;return o}
  const at=x.remMin>0?x.readyBy||'':'';
  const ago=x.endedAt&&x.now>x.endedAt?psAgo(x.endedAt,x.now):'';
- if(x.mode==='heating'){
-  const noz=(x.stage||0)>=2,now=noz?x.nozzle[0]:x.bed[0],tgt=noz?x.nozzle[1]:x.bed[1];
+ // a heater aimed above where it is means warming up, never cooling, whatever the mode word says yet
+ const warmUp=(x.mode==='idle'||x.mode==='done')&&(x.bed[1]>x.bed[0]+3||x.nozzle[1]>x.nozzle[0]+3);
+ if(x.mode==='heating'||warmUp){
+  const noz=(x.stage||0)>=2||(warmUp&&x.nozzle[1]>x.nozzle[0]+3&&!(x.bed[1]>x.bed[0]+3)),now=noz?x.nozzle[0]:x.bed[0],tgt=noz?x.nozzle[1]:x.bed[1];
   o.kind='warming';o.status=T.warming;o.bar=tgt>0?Math.max(0,Math.min(100,Math.round(now*100/tgt))):0;o.time=x.remMin>0?x.remMin:-1;
   o.line2=at?psf(L.readyByBed,{at,temp:deg(now)+' of '+deg(tgt)}):psf(L.readyByBed.replace(/^Ready by \{at\} · /,''),{temp:deg(now)+' of '+deg(tgt)});
   o.at=at?psf(L.readyBy,{at}):'';

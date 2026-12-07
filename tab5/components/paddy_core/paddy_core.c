@@ -1951,7 +1951,9 @@ void paddy_saver_card(const paddy_state_t *s, const paddy_view_t *v, const paddy
     const char *ak[] = {"at", "pct", "temp", "ago", "name"};
     const double hot_now = v->bed_now > v->nozzle_now ? v->bed_now : v->nozzle_now; /* the worse of the two decides, and the line names it */
     const char *hot_name = v->nozzle_now > v->bed_now ? "Nozzle" : "Plate";
-    if (m == PADDY_MODE_HEATING) {
+    /* A heater aimed above where it is means the printer is warming up, never cooling, whatever the mode word says yet. */
+    const bool warming_up = (v->bed_target > v->bed_now + 3 || v->nozzle_target > v->nozzle_now + 3) && (m == PADDY_MODE_IDLE || m == PADDY_MODE_DONE);
+    if (m == PADDY_MODE_HEATING || warming_up) {
         paddy_prep_t pr;
         paddy_prep(v, &pr);
         char a[16], b[16];

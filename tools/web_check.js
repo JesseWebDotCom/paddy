@@ -282,6 +282,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   o=sv({mode:'done',remMin:0,endedAt:2000000-25*60,bed:[30,0],nozzle:[30,0]});if(o.status!=='DONE'||o.line1!=='Finished 25 min ago'||o.line2!=='Part ready to remove')fail('saver done is wrong: '+JSON.stringify(o));
   o=sv({mode:'done',remMin:0,endedAt:2000000-60,bed:[50,0],nozzle:[30,0]});if(o.status!=='COOLING DOWN'||!/^Plate 50/.test(o.line2))fail('saver cooling after a print is wrong: '+JSON.stringify(o));
   o=sv({mode:'failed',remMin:0,endedAt:2000000-120});if(o.status!=='FAILED'||o.line1!=='Failed 2 min ago')fail('saver failed is wrong: '+JSON.stringify(o));
+  o=sv({mode:'idle',remMin:0,bed:[41,60]});if(o.status==='COOLING DOWN')fail('saver with the plate heating toward a target must not say cooling down: '+JSON.stringify(o));
   o=sv({mode:'idle',remMin:0,bed:[41,0]});if(o.status!=='COOLING DOWN')fail('saver idle with a warm plate must say cooling down');
   o=sv({mode:'idle',remMin:0,bed:[30,0],nozzle:[30,0]});if(o.status!=='READY'||o.line2!=='')fail('saver idle must say READY');
   o=sv({conn:'off'});if(o.status!=='Printer offline')fail('saver offline is wrong');

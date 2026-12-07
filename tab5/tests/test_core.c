@@ -1708,6 +1708,12 @@ static void test_saver_card(void) {
     v.bed_now = 62;
     paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
     CHECK(sv.kind == PADDY_SV_COOLING && !strcmp(sv.status, "COOLING DOWN") && !strcmp(sv.line2, "Plate 62\xC2\xB0" "C"));
+    /* a plate heating toward a target after a finished print is warming up, never cooling */
+    v.bed_target = 60; v.bed_now = 41;
+    paddy_printcard(&st, &v, 1700000000, &pc);
+    paddy_saver_card(&st, &v, &pc, 1700000000, 0, 0, false, PADDY_UNITS_C, &sv);
+    CHECK(sv.kind == PADDY_SV_WARMING && strcmp(sv.status, "COOLING DOWN"));
+    v.bed_target = 0; v.bed_now = 62;
     /* failed, and idle: ready alone, ready with the plate cooling */
     v.mode = PADDY_MODE_FAILED;
     paddy_printcard(&st, &v, 1700000000, &pc);
