@@ -41,7 +41,7 @@ def lines(d):
             out.append((lang, "panel." + k + ".t", v["t"], "title"))
             out.append((lang, "panel." + k + ".s", v["s"], "sub"))
         for k, v in g["issue"].items():
-            out.append((lang, "issue." + k, v, "issue"))
+            out.append((lang, "issue." + k, v, "issuePart" if k.endswith(("Part", "CodeLine")) else "issue"))
         for k, v in g["ai"].items():
             out.append((lang, "ai." + k, v, "ai"))
         for k, v in g.get("saver", {}).items():
@@ -51,7 +51,7 @@ def lines(d):
                 out.append((lang, "problem." + k + ".errorTitle", v["errorTitle"], "issue"))
                 out.append((lang, "problem." + k + ".panelSub", v["errorTitle"], "sub"))
             if v.get("errorPart"):
-                out.append((lang, "problem." + k + ".errorPart", v["errorPart"], "issue"))
+                out.append((lang, "problem." + k + ".errorPart", v["errorPart"], "issuePart"))
     return out
 
 

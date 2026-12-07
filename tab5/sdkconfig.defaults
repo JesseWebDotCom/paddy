@@ -33,6 +33,11 @@ CONFIG_LV_FONT_MONTSERRAT_40=y
 CONFIG_LV_FONT_MONTSERRAT_48=y
 CONFIG_LV_DEF_REFR_PERIOD=16
 
+# Every font size is a font with its own glyph and kerning caches, taken from internal RAM while the heap is small. The default 256 entries each
+# cost thousands of bytes per size; 64 glyphs and 32 kerning pairs are plenty for these screens (free internal RAM after boot must stay above 20 KB: tools/check_memory.py).
+CONFIG_LV_TINY_TTF_CACHE_GLYPH_CNT=64
+CONFIG_LV_TINY_TTF_CACHE_KERNING_CNT=32
+
 # LVGL takes its memory from the C heap (PSRAM through SPIRAM_USE_MALLOC), as Espressif's esp_lvgl_port examples do.
 # The default is a fixed 64 KB pool, far too small for these screens and the TrueType glyph caches.
 CONFIG_LV_USE_CLIB_MALLOC=y

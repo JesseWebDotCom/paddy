@@ -25,7 +25,7 @@ $(BUILD)/lvgl/%.o: $(LVGL)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h $(UI)/paddy_features.inc $(UI)/paddy_mascot.h $(UI)/paddy_help.h $(UI)/paddy_guide_ui.h $(CORE)/paddy_core.h $(CORE)/paddy_motion.h $(CORE)/paddy_ambient.h
+$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h $(UI)/paddy_features.inc $(UI)/paddy_mascot.h $(UI)/paddy_help.h $(UI)/paddy_guide_ui.h $(CORE)/paddy_core.h $(CORE)/paddy_motion.h $(CORE)/paddy_ambient.h $(CORE)/paddy_printstrings.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Wall -Wextra -Wno-unused-parameter -c $< -o $@
 
@@ -49,7 +49,7 @@ $(BUILD)/mascot.o: $(UI)/paddy_mascot.c $(UI)/paddy_mascot.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/core.o: $(CORE)/paddy_core.c $(CORE)/paddy_core.h
+$(BUILD)/core.o: $(CORE)/paddy_core.c $(CORE)/paddy_core.h $(CORE)/paddy_printstrings.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -61,7 +61,7 @@ $(BUILD)/ambient.o: $(CORE)/paddy_ambient.c $(CORE)/paddy_ambient.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/main.o: sim_main.c $(UI)/paddy_ui.h $(CORE)/paddy_core.h
+$(BUILD)/main.o: sim_main.c $(UI)/paddy_ui.h $(CORE)/paddy_core.h $(CORE)/paddy_printstrings.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 

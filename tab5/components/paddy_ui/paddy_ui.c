@@ -55,7 +55,17 @@ static const lv_font_t *symfont(int px) {
     return &lv_font_montserrat_48;
 }
 
+static int s_nfonts; /* how many font sizes exist: each one costs internal RAM (its glyph cache), see paddy_ui_font_count */
+int paddy_ui_font_count(void) { return s_nfonts; }
+/* Every size asked for lands on one of these: each size is a font with its own glyph caches, and each costs internal RAM on the unit. */
+static int ladder_px(int px) {
+    static const int L[] = {18, 22, 26, 30, 34, 38, 42, 46, 52, 60, 72, 86, 100, 112, 130, 170, 240};
+    int best = L[0];
+    for (size_t i = 0; i < sizeof L / sizeof L[0]; i++) if (abs(L[i] - px) <= abs(best - px)) best = L[i];
+    return best;
+}
 static const lv_font_t *F(int px) {
+    px = ladder_px(px);
     static lv_font_t *cache[40];
     static int cpx[40];
     static int n;
@@ -70,6 +80,10 @@ static const lv_font_t *F(int px) {
         cache[n] = f;
         cpx[n] = px;
         n++;
+        s_nfonts = n;
+#ifdef PADDY_FONT_LOG
+        fprintf(stderr, "FONT %d\n", px);
+#endif
     }
     return f;
 }
@@ -821,7 +835,7 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
         if (!empty && t->remain >= 0) {
             char a[16];
             snprintf(a, sizeof a, "%d", t->remain);
-            lab(b, a, 24, low ? P.err : P.dim, cx - FS_COL / 2, 50, FS_COL, LV_TEXT_ALIGN_CENTER);
+            lab(b, a, 26, low ? P.err : P.dim, cx - FS_COL / 2, 44, FS_COL, LV_TEXT_ALIGN_CENTER);
         }
     }
 }
@@ -3663,38 +3677,61 @@ static void clean_init(void) {
  * every 30 to 60 seconds (paddy_saver_spot, with a short fade), a line saying "Tap to wake", and, while a print runs, its
  * one-line status. Stage 3 turns the backlight off. A touch wakes it and is used up by waking. */
 
-#define SAVER_W 760 /* the block that roams: clock, status word, time left, lines, progress bar, hint */
-#define SAVER_H 560
+#define SAVER_W 1280 /* the block fills the screen and drifts a few pixels every minute against image retention */
+#define SAVER_H 720
 
 static void sync_camera(void);
 
+/* The clock screen's sizes, for the real 1280x720 panel, readable from across a room: the time 170 px, the status word 100 px (80 only when a long
+ * word needs it), the time left 130 px, the lines 48 px. Set each time (the fonts exist only after the saver first shows). */
+static void saver_fonts(void) {
+    lv_obj_set_style_text_font(G.saver_clock, F(170), 0);
+    lv_obj_set_style_text_font(G.saver_ap, F(48), 0);
+    lv_obj_set_style_text_font(G.saver_status, F(100), 0);
+    lv_obj_set_style_text_font(G.saver_icon, F(100), 0);
+    lv_obj_set_style_text_font(G.saver_time, F(130), 0);
+    lv_obj_set_style_text_font(G.saver_l1, F(48), 0);
+    lv_obj_set_style_text_font(G.saver_l2, F(48), 0);
+    lv_obj_set_style_text_font(G.saver_alert, F(48), 0);
+    lv_obj_set_style_text_font(G.saver_hint, F(28), 0);
+    lv_obj_t *ls[] = {G.saver_status, G.saver_icon, G.saver_time, G.saver_l1, G.saver_l2, G.saver_alert, G.saver_hint};
+    for (size_t i = 0; i < sizeof ls / sizeof ls[0]; i++) lv_obj_set_height(ls[i], LV_SIZE_CONTENT); /* made for 26 px: they grow to the new sizes */
+}
+
 static void saver_refresh(void) {
     char t[24], ap[3];
+    saver_fonts();
     paddy_clock_big(t, sizeof t, ap, now_s(), G.pf.tz_min, G.pf.clock24);
     lv_label_set_text(G.saver_clock, t);
     lv_label_set_text(G.saver_ap, ap);
     lv_obj_update_layout(G.saver_clock);
-    int cw = lv_obj_get_width(G.saver_clock), aw = ap[0] ? 40 : 0;
+    int cw = lv_obj_get_width(G.saver_clock), aw = ap[0] ? 80 : 0;
     int x = (SAVER_W - cw - aw) / 2;
-    lv_obj_set_x(G.saver_clock, x);
-    lv_obj_set_x(G.saver_ap, x + cw + 8);
+    lv_obj_set_pos(G.saver_clock, x, 2);
+    lv_obj_set_pos(G.saver_ap, x + cw + 14, 108);
     /* the status word, the time left, the lines, the bar: from the one place (paddy_saver_card) */
     paddy_pcard_t pc;
     paddy_saver_t sv;
-    paddy_printcard(&G.st, &G.v, now_s(), &pc);
+    paddy_printcard_u(&G.st, &G.v, now_s(), G.pf.units, &pc);
     paddy_saver_card(&G.st, &G.v, &pc, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24, G.pf.units, &sv);
     bool offline = G.show != PADDY_SHOW_NORMAL;
     if (offline) { memset(&sv, 0, sizeof sv); snprintf(sv.line1, sizeof sv.line1, "%s", PS_SAVER_OFFLINE); }
-    static const uint32_t col[] = {0x8a909a, 0x3d78d8, 0xd9962b, 0x5aa0c8, 0xd9962b, 0x3fa86b, 0xd45050};
-    lv_color_t sc = sv.level == PADDY_PC_OK ? hx(col[sv.kind]) : hx(0xf2e8dc);
+    static const uint32_t col[] = {0xb4bac4, 0x6aa6ff, 0xffb347, 0x7fc4ee, 0xffb347, 0x5fdc94, 0xff6b6b}; /* brighter than the old greys: legible from 3 meters */
+    lv_color_t sc = sv.level == PADDY_PC_OK ? hx(col[sv.kind]) : hx(0xfff1e0);
     lv_label_set_text(G.saver_status, offline ? "" : sv.status);
     lv_obj_set_style_text_color(G.saver_status, sc, 0);
+    lv_obj_set_style_text_font(G.saver_status, F(100), 0);
     lv_obj_update_layout(G.saver_status);
+    if (lv_obj_get_width(G.saver_status) > 1160) { /* a long word from the server: shrink only as far as it needs, never under 80 px */
+        lv_obj_set_style_text_font(G.saver_status, F(80), 0);
+        lv_obj_update_layout(G.saver_status);
+    }
     int sw = lv_obj_get_width(G.saver_status);
-    lv_obj_set_x(G.saver_status, (SAVER_W - sw) / 2);
-    if (sv.level != PADDY_PC_OK && !offline) { /* an alert: a pulsing icon beside the word, and the screen tinted */
+    int iw = (sv.level != PADDY_PC_OK && !offline) ? 100 : 0;
+    lv_obj_set_pos(G.saver_status, (SAVER_W - sw + iw) / 2, 172);
+    if (iw) { /* an alert: a pulsing icon beside the word, and the screen tinted */
         lv_obj_remove_flag(G.saver_icon, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_x(G.saver_icon, (SAVER_W - sw) / 2 - 56);
+        lv_obj_set_pos(G.saver_icon, (SAVER_W - sw - iw) / 2, 172);
         lv_obj_set_style_text_color(G.saver_icon, sv.level == PADDY_PC_ERROR ? hx(0xff8a8a) : hx(0xffb35c), 0);
         if (G.saver_lvl != (int)sv.level) {
             lv_anim_delete(G.saver_icon, pc_opa_exec);
@@ -3707,21 +3744,29 @@ static void saver_refresh(void) {
     }
     G.saver_lvl = offline ? 0 : (int)sv.level;
     lv_obj_set_style_bg_color(G.saver_l, sv.level == PADDY_PC_ERROR && !offline ? hx(0x2b0b0b) : sv.level == PADDY_PC_WARN && !offline ? hx(0x2a1800) : hx(0x000000), 0);
-    if (sv.time && !offline) {
+    const bool busy_ = sv.time && !offline;
+    if (busy_) {
         char d[24];
         fmt_min(d, sizeof d, rem_min());
         lv_label_set_text(G.saver_time, d);
         lv_obj_remove_flag(G.saver_time, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_pos(G.saver_time, 0, 262);
     } else lv_obj_add_flag(G.saver_time, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(G.saver_l1, sv.line1);
     lv_label_set_text(G.saver_l2, sv.line2);
+    /* a busy screen: the time left, then "Ready by" with the percent, the bar and the alert; otherwise the two lines under the status word */
+    lv_obj_set_pos(G.saver_l1, 0, busy_ ? 560 : 330);
+    lv_obj_set_pos(G.saver_l2, 0, busy_ ? 408 : 400);
+    lv_obj_set_pos(G.saver_bar, (SAVER_W - 900) / 2, 482);
     lv_label_set_text(G.saver_alert, offline ? "" : sv.alert);
+    lv_obj_set_pos(G.saver_alert, 0, 510);
     lv_obj_set_style_text_color(G.saver_alert, sv.level == PADDY_PC_ERROR ? hx(0xff9a9a) : hx(0xffb35c), 0);
+    lv_obj_set_pos(G.saver_hint, 0, 664);
     bool bar = sv.bar && !offline;
     if (bar) lv_obj_remove_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_bg_color(G.saver_fill, sv.kind == PADDY_SV_WARMING ? hx(0x9a6a17) : sv.level == PADDY_PC_OK ? hx(0x17479c) : hx(0x8a4a1a), 0);
-    lv_obj_set_width(G.saver_fill, 600 * (sv.pct < 0 ? 0 : sv.pct > 100 ? 100 : sv.pct) / 100);
+    lv_obj_set_style_bg_color(G.saver_fill, sv.kind == PADDY_SV_WARMING ? hx(0xd9962b) : sv.level == PADDY_PC_OK ? hx(0x2f6fd6) : hx(0xd9792b), 0);
+    lv_obj_set_width(G.saver_fill, 900 * (sv.pct < 0 ? 0 : sv.pct > 100 ? 100 : sv.pct) / 100);
     /* the sleeping mascot only keeps company when there is nothing else to say */
     bool quiet = sv.kind == PADDY_SV_READY && sv.level == PADDY_PC_OK && !sv.line2[0] && !sv.line1[0];
     if (G.saver_pose) { if (quiet) lv_obj_remove_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); }
@@ -3729,9 +3774,10 @@ static void saver_refresh(void) {
 }
 
 static void saver_place(void) {
-    int x, y;
-    paddy_saver_spot(G.saver_hop, SAVER_W, SAVER_H, PADDY_W, PADDY_H, &x, &y);
-    lv_obj_set_pos(G.saver_blk, x, y);
+    /* a few pixels every minute, never one picture lit in one spot for hours */
+    static const int dx[7] = {-16, 8, 24, -8, 16, 0, -24}, dy[7] = {-16, 8, -8, 24, 0, -24, 16};
+    int hop = (int)(G.saver_hop % 7);
+    lv_obj_set_pos(G.saver_blk, dx[hop], dy[hop]);
 }
 
 static void fade_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
@@ -3750,18 +3796,10 @@ static void fade_out_done(lv_anim_t *a) {
 }
 
 /* Hop to the next spot: fade out, move, fade in. */
-static void saver_hop(void) {
+static void saver_hop(void) { /* a few pixels, at once: a fade would flash the whole screen */
     G.saver_hop++;
     G.saver_hop_at = lv_tick_get() + paddy_saver_hop_ms(G.saver_hop);
-    lv_anim_delete(G.saver_blk, fade_exec);
-    lv_anim_t out;
-    lv_anim_init(&out);
-    lv_anim_set_var(&out, G.saver_blk);
-    lv_anim_set_exec_cb(&out, fade_exec);
-    lv_anim_set_values(&out, lv_obj_get_style_opa(G.saver_blk, 0), 0);
-    lv_anim_set_duration(&out, 400);
-    lv_anim_set_completed_cb(&out, fade_out_done);
-    lv_anim_start(&out);
+    saver_place();
 }
 
 /* The saver's backlight: the Saver brightness setting, or 15 percent when small motion lifted a screen that was off. */
@@ -3836,17 +3874,19 @@ static void saver_init(void) {
     lv_obj_add_event_cb(G.saver_l, saver_touch, LV_EVENT_ALL, NULL);
     G.saver_blk = holder(G.saver_l, 0, 0, SAVER_W, SAVER_H);
     /* soft greys: nothing bright, so a ghost cannot build up */
-    G.saver_clock = lab(G.saver_blk, "", 62, hx(0xb9bdc4), 0, 0, 0, LV_TEXT_ALIGN_LEFT); /* the time, light and quiet */
-    G.saver_ap = lab(G.saver_blk, "", 24, hx(0x767c86), 0, 30, 0, LV_TEXT_ALIGN_LEFT);
-    G.saver_status = lab(G.saver_blk, "", 44, hx(0x8a909a), 0, 96, 0, LV_TEXT_ALIGN_LEFT);
-    G.saver_icon = lab(G.saver_blk, LV_SYMBOL_WARNING, 44, hx(0xffb35c), 0, 100, 50, LV_TEXT_ALIGN_LEFT);
-    G.saver_time = lab(G.saver_blk, "", 96, hx(0xc9ccd2), 0, 156, SAVER_W, LV_TEXT_ALIGN_CENTER);
-    G.saver_l1 = lab(G.saver_blk, "", 26, hx(0x8a909a), 0, 282, SAVER_W, LV_TEXT_ALIGN_CENTER);
-    G.saver_l2 = lab(G.saver_blk, "", 26, hx(0x8a909a), 0, 322, SAVER_W, LV_TEXT_ALIGN_CENTER);
-    G.saver_bar = box(G.saver_blk, (SAVER_W - 600) / 2, 376, 600, 8, hx(0x1b1d22), 4); /* thin, and dim: nothing bright stays lit */
-    G.saver_fill = box(G.saver_bar, 0, 0, 0, 8, hx(0x17479c), 4);
-    G.saver_alert = lab(G.saver_blk, "", 26, hx(0xffb35c), 0, 408, SAVER_W, LV_TEXT_ALIGN_CENTER);
-    G.saver_hint = lab(G.saver_blk, PS_SAVER_WAKE, 24, hx(0x555b64), 0, 462, SAVER_W, LV_TEXT_ALIGN_CENTER);
+    /* the labels are made in one small size that already exists; saver_fonts() gives them their big ones the first time the saver shows, so the
+     * boot does not pay (in internal RAM) for fonts nobody has seen yet */
+    G.saver_clock = lab(G.saver_blk, "", 26, hx(0xf2f4f7), 0, 0, 0, LV_TEXT_ALIGN_LEFT);
+    G.saver_ap = lab(G.saver_blk, "", 26, hx(0xb4bac4), 0, 0, 0, LV_TEXT_ALIGN_LEFT);
+    G.saver_status = lab(G.saver_blk, "", 26, hx(0xb4bac4), 0, 0, 0, LV_TEXT_ALIGN_LEFT);
+    G.saver_icon = lab(G.saver_blk, LV_SYMBOL_WARNING, 26, hx(0xffb35c), 0, 0, 120, LV_TEXT_ALIGN_LEFT);
+    G.saver_time = lab(G.saver_blk, "", 26, hx(0xf2f4f7), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
+    G.saver_l1 = lab(G.saver_blk, "", 26, hx(0xd0d4db), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
+    G.saver_l2 = lab(G.saver_blk, "", 26, hx(0xd0d4db), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
+    G.saver_bar = box(G.saver_blk, (SAVER_W - 900) / 2, 0, 900, 14, hx(0x23262c), 7); /* thin, and dim: nothing bright stays lit */
+    G.saver_fill = box(G.saver_bar, 0, 0, 0, 14, hx(0x2f6fd6), 7);
+    G.saver_alert = lab(G.saver_blk, "", 26, hx(0xffb35c), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
+    G.saver_hint = lab(G.saver_blk, PS_SAVER_WAKE, 26, hx(0x7c828c), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
     G.saver_lvl = -1;
     /* the small mascot roams with the clock, dimmed like everything else on this screen (nothing bright stays lit) */
     G.saver_mi = mascot_img(G.saver_blk, &paddy_mascot_small, SAVER_W / 2, 504, false);

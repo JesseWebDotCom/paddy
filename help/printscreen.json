@@ -2,7 +2,7 @@
  "about": "The one definition of the words on the print screen: the status word, the two slots of the instruction panel, the issue lines of the alert card, and the AI status. The web app (web/printstrings.js) and the Tab5 (tab5/components/paddy_ui/paddy_printstrings.h) are generated from this file by tools/genprintstrings.py, which also fails when any line would not fit its width on one line. Shorten the copy, never cut it with dots.",
  "fit": {
   "title": {
-   "px": 41,
+   "px": 42,
    "width": 617,
    "note": "an instruction panel title, bold, at the real 1280 px panel"
   },
@@ -12,12 +12,12 @@
    "note": "an instruction panel subtitle"
   },
   "issue": {
-   "px": 32,
+   "px": 30,
    "width": 868,
    "note": "the title and part lines of the top card, replaced by the issue"
   },
   "status": {
-   "px": 53,
+   "px": 52,
    "width": 868,
    "note": "the status word, all capitals, bold"
   },
@@ -27,9 +27,14 @@
    "note": "a line of the AI detail sheet"
   },
   "saver": {
-   "px": 26,
-   "width": 760,
-   "note": "a line of the clock screen saver"
+   "px": 46,
+   "width": 1180,
+   "note": "a line of the clock screen saver, at the real 1280 px size"
+  },
+  "issuePart": {
+   "px": 22,
+   "width": 868,
+   "note": "the part line of the top card, replaced by the issue's second line"
   }
  },
  "worst": {

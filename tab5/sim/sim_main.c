@@ -2476,7 +2476,7 @@ int main(int argc, char **argv) {
         advance(3000);
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_DIM && last_backlight == 12);
         shot("saver-dim-first-spot");
-        /* the clock hops every 30 to 60 seconds, always inside the screen, always somewhere new */
+        /* the clock block drifts a few pixels every 30 to 60 seconds, always within 24 px of the middle, never to the same spot twice in a row */
         int px, py, moved = 0, inside = 1;
         paddy_ui_saver_pos(&px, &py);
         int first_x = px, first_y = py;
@@ -2484,8 +2484,8 @@ int main(int argc, char **argv) {
             advance(61000);
             int x, y;
             paddy_ui_saver_pos(&x, &y);
-            if (abs(x - px) + abs(y - py) >= 100) moved++;
-            if (x < 0 || y < 0 || x + 680 > PADDY_W || y + 400 > PADDY_H) inside = 0;
+            if (abs(x - px) + abs(y - py) >= 8) moved++;
+            if (abs(x) > 24 || abs(y) > 24) inside = 0;
             px = x;
             py = y;
             if (w == 0) shot("saver-dim-second-spot");
@@ -2521,7 +2521,7 @@ int main(int argc, char **argv) {
         paddy_ui_saver_pos(&a1x, &a1y);
         advance(61000);
         paddy_ui_saver_pos(&a2x, &a2y);
-        EXPECT(abs(a1x - a2x) + abs(a1y - a2y) >= 100);
+        EXPECT(abs(a1x - a2x) + abs(a1y - a2y) >= 8);
         /* things that need a person wake it without a touch: runout, failure, an open door */
         feed(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"paused\""), "\"job\"", "\"error\":\"Filament ran out in slot 1.\",\"job\""));
         EXPECT(paddy_ui_stage() == PADDY_SCREEN_FULL);
@@ -3688,6 +3688,8 @@ int main(int argc, char **argv) {
             EXPECT(tap_label("Close"));
         }
     }
+    printf("font sizes in use: %d\n", paddy_ui_font_count());
+    EXPECT(paddy_ui_font_count() <= 20); /* each size costs internal RAM on the unit (its glyph caches): a new size is a decision, not an accident */
     printf("sim checks: %d passed, %d failed\n", sim_pass, sim_fail);
     printf("touch targets: %d pressable things seen, %d smaller than %d px\n", touch_seen, touch_bad, MIN_TOUCH);
     if (sim_fail) return 3;

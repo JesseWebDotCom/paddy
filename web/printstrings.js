@@ -2,7 +2,7 @@
 const PS={
  "fit": {
   "title": {
-   "px": 41,
+   "px": 42,
    "width": 617,
    "note": "an instruction panel title, bold, at the real 1280 px panel"
   },
@@ -12,12 +12,12 @@ const PS={
    "note": "an instruction panel subtitle"
   },
   "issue": {
-   "px": 32,
+   "px": 30,
    "width": 868,
    "note": "the title and part lines of the top card, replaced by the issue"
   },
   "status": {
-   "px": 53,
+   "px": 52,
    "width": 868,
    "note": "the status word, all capitals, bold"
   },
@@ -27,9 +27,14 @@ const PS={
    "note": "a line of the AI detail sheet"
   },
   "saver": {
-   "px": 26,
-   "width": 760,
-   "note": "a line of the clock screen saver"
+   "px": 46,
+   "width": 1180,
+   "note": "a line of the clock screen saver, at the real 1280 px size"
+  },
+  "issuePart": {
+   "px": 22,
+   "width": 868,
+   "note": "the part line of the top card, replaced by the issue's second line"
   }
  },
  "problems": {
