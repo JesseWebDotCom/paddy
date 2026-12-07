@@ -28,6 +28,22 @@ var scenarios = map[string]scenario{
 		s.state, s.percent, s.job = "PREPARE", 0, "Benchy"
 		s.nozzle, s.nTarget, s.bed, s.bTarget = 90, 215, 45, 60
 	}},
+	"warming": {"A print is starting: the plate is at 64 of 75 degrees and the nozzle is heating after it (the home screen's warming state).", func(s *Sim) {
+		s.state, s.percent, s.job = "PREPARE", 0, "Benchy"
+		s.nozzle, s.nTarget, s.bed, s.bTarget = 120, 215, 64, 75
+	}},
+	"ready-hot": {"Idle, nothing heating, and the plate is still hot (62 degrees) after a print (the home screen's ready state with a warning).", func(s *Sim) {
+		s.state, s.percent, s.job = "IDLE", 0, ""
+		s.nozzle, s.nTarget, s.bed, s.bTarget = 30, 0, 62, 0
+	}},
+	"finished-cool": {"A print just finished and the plate is cool (31 degrees): the home screen asks to remove the part.", func(s *Sim) {
+		s.state, s.percent, s.job = "FINISH", 100, "Phone stand"
+		s.nozzle, s.nTarget, s.bed, s.bTarget = 30, 0, 31, 0
+	}},
+	"finished-hot": {"A print just finished and the plate is hot (62 degrees): the home screen warns and does not ask to remove the part.", func(s *Sim) {
+		s.state, s.percent, s.job = "FINISH", 100, "Phone stand"
+		s.nozzle, s.nTarget, s.bed, s.bTarget = 95, 0, 62, 0
+	}},
 	"heating-bed": {"Idle, and the plate is heating toward 60 degrees. It reaches the target in about half a minute.", func(s *Sim) {
 		s.state, s.percent, s.job = "IDLE", 0, ""
 		s.nozzle, s.nTarget, s.bed, s.bTarget = 26, 0, 30, 60
