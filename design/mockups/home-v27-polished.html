@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Paddy polished style directions (v27)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<!-- Polished style directions on the v26 layout: bordered cards, tinted icon badges, gradient bar, depth. Canvas 680 x 382, real panel 1280 x 720 (x1.88). -->
+<style>
+body{margin:0;background:#8b93a1;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.grid{max-width:1300px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(620px,1fr));gap:18px;padding:14px 10px 30px}
+.cap{font:600 14px sans-serif;color:#fff;margin:0 0 5px}
+.vp{width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;position:relative}
+.s{width:680px;height:382.5px;transform-origin:0 0;position:absolute;left:0;top:0}
+.abs{position:absolute}
+.d{background:radial-gradient(120% 90% at 20% 0%,#1a2230 0%,#0d1117 60%);color:#f2f5fa}
+.d .card{background:linear-gradient(180deg,#1b212b,#161b23);border:1px solid #2a313d;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 16px rgba(0,0,0,.35)}
+.d .muted{color:#9aa4b5}
+.d .btn{background:linear-gradient(180deg,#1f2631,#181e27);border:1px solid #2c3441;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);color:#e8edf5}
+.l{background:linear-gradient(180deg,#eef3fb,#e3eaf6);color:#121722}
+.l .card{background:#fff;border:1px solid #dbe2ee;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(30,50,90,.10)}
+.l .muted{color:#5b667a}
+.l .btn{background:#fff;border:1px solid #d5dce9;box-shadow:0 4px 10px rgba(30,50,90,.08);color:#16202e}
+.card{position:absolute;border-radius:16px}
+.hd{position:absolute;left:14px;right:14px;top:8px;height:28px;display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.ib{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;border:1px solid rgba(128,140,160,.35);background:rgba(128,140,160,.12)}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.pg{display:flex;gap:6px}.pg i{width:7px;height:7px;border-radius:50%;background:rgba(128,140,160,.45)}.pg i.on{width:20px;border-radius:4px}
+.badge{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
+.row{position:absolute;left:14px;right:14px;height:46px;border-radius:16px;display:flex;align-items:center;gap:12px;padding:0 10px}
+.row b{display:block;font-size:22px;font-weight:700;line-height:1.1;white-space:nowrap}.row span{display:block;font-size:14px;line-height:1.1;white-space:nowrap;margin-top:2px}
+.bar{height:12px;border-radius:6px;position:absolute;left:14px;right:14px;top:200px}.bar i{display:block;height:100%;border-radius:6px}
+.btn{position:absolute;top:326px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:700;gap:10px}
+.btn .ci{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px}
+.lab{font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase}
+@keyframes gl{50%{box-shadow:0 0 18px 3px var(--g)}}.glow{animation:gl 2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.glow{animation:none}}
+</style></head><body>
+<div class="grid" id="g"></div>
+<script>
+function hdr(th){var c=th==='d'?'#4d9bff':'#0a6cff';return '<div class="hd"><div style="display:flex;align-items:center;gap:8px"><i class="ti ti-wifi" style="font-size:20px;color:#2fbf71"></i>Bambu P1S</div><div class="pg"><i class="on" style="background:'+c+'"></i><i></i><i></i><i></i></div><div style="display:flex;gap:7px;align-items:center"><span class="ib" style="width:32px;border-radius:99px;color:#2fbf71;border-color:rgba(47,191,113,.5);background:rgba(47,191,113,.14)"><i class="ti ti-eye"></i></span><span style="display:flex;gap:6px;padding:7px 10px;border-radius:99px;border:1px solid rgba(128,140,160,.35);background:rgba(128,140,160,.12)"><i class="dot" style="background:#ff4d4d;opacity:.35"></i><i class="dot" style="background:#fff;opacity:.4"></i><i class="dot" style="background:#4d6bff;opacity:.35"></i><i class="dot" style="background:#111;box-shadow:0 0 0 2px #9ab,0 0 0 3px '+c+'"></i></span><span class="ib" style="color:#ffd84d;border-color:rgba(255,216,77,.5);background:rgba(255,216,77,.14)"><i class="ti ti-bulb"></i></span><span class="ib"><i class="ti ti-settings"></i></span></div></div>';}
+function bd(icon,color){return '<div class="badge" style="background:'+color+'26;color:'+color+';border:1px solid '+color+'55"><i class="ti '+icon+'"></i></div>';}
+function row(top,icon,color,b,s){return '<div class="row card" style="top:'+top+'px">'+bd(icon,color)+'<div><b>'+b+'</b><span class="muted">'+s+'</span></div></div>';}
+function topCard(o){return '<div class="card" style="left:14px;right:14px;top:42px;height:150px"></div>'+
+ '<div class="abs" style="left:28px;top:52px;line-height:1"><div class="lab" style="color:'+o.acc+'">'+o.lab+'</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="badge glow" style="--g:'+o.acc+'66;background:'+o.acc+'26;color:'+o.acc+';border:1px solid '+o.acc+'66;width:44px;height:44px"><i class="ti '+o.ic+'" style="font-size:28px"></i></span><span style="font-size:40px;font-weight:800;letter-spacing:.5px;color:'+o.acc+'">'+o.st+'</span></div><div style="font-size:46px;font-weight:700;margin-top:6px">'+o.t+'</div><div class="muted" style="font-size:20px;font-weight:600;margin-top:4px">'+o.r+'</div></div>'+
+ '<div class="abs" style="right:34px;top:48px;width:240px;text-align:center;line-height:1;font-weight:800;color:'+o.acc+'"><span style="font-size:118px">'+o.p+'</span><span style="font-size:42px;font-weight:700">%</span></div>';}
+function bar(th,w,acc){return '<div class="bar" style="background:'+(th==='d'?'#262d39':'#dfe5f0')+'"><i style="width:'+w+'%;background:linear-gradient(90deg,'+acc+'aa,'+acc+');box-shadow:0 0 10px '+acc+'88"></i></div>';}
+function b3(th){var pr=th==='d'?'#4d9bff':'#0a6cff';return '<div class="btn" style="left:14px;width:262px;background:linear-gradient(180deg,'+pr+','+(th==='d'?'#2f7fe6':'#0757d0')+');border:1px solid '+pr+';color:#fff;box-shadow:0 6px 14px '+pr+'55"><span class="ci" style="background:rgba(255,255,255,.22)"><i class="ti ti-player-pause"></i></span>Pause</div><div class="btn" style="left:284px;width:230px;color:#ff6b61;border-color:#ff6b6155"><span class="ci" style="background:#ff6b6126"><i class="ti ti-square"></i></span>Hold to stop</div><div class="btn" style="left:522px;width:144px"><span class="ci" style="background:rgba(128,140,160,.2)"><i class="ti ti-dots"></i></span>More</div>';}
+function page(th,o,r1,r2,btn){return hdr(th)+topCard(o)+bar(th,o.bw,o.acc)+r1+r2+btn;}
+var HOT=function(){return row(278,'ti-hand-stop','#ff5a4f','Do not touch inside','Nozzle and bed can burn you');};
+var S=[];
+S.push(['1. Dark pro: printing','d',page('d',{lab:'Print status',acc:'#4d9bff',ic:'ti-printer',st:'PRINTING',t:'1 h 24 m',r:'Ready by 11:06 PM',p:'25',bw:25},row(222,'ti-door','#ffb020','Keep door open a little','PLA likes cool air'),HOT(),b3('d'))]);
+S.push(['2. Dark pro: warning (top card fills orange)','d','<div class="abs" style="inset:0;background:radial-gradient(120% 90% at 20% 0%,#2a1c08 0%,#0d1117 62%)"></div>'+hdr('d')+'<div class="card" style="left:14px;right:14px;top:42px;height:150px;background:linear-gradient(180deg,#f29a1c,#d97706);border:1px solid #ffc15a;box-shadow:0 0 24px rgba(242,154,28,.45),inset 0 1px 0 rgba(255,255,255,.3)"></div><div class="abs" style="left:28px;top:52px;line-height:1;color:#fff"><div class="lab">Check needed</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px"><span class="badge glow" style="--g:#fff8;background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.6);width:44px;height:44px"><i class="ti ti-alert-triangle" style="font-size:28px"></i></span><span style="font-size:40px;font-weight:800">CHECK PRINT</span></div><div style="font-size:36px;font-weight:700;margin-top:12px">Possible spaghetti</div><div style="font-size:19px;font-weight:600;margin-top:6px;opacity:.95">Tangled filament, 2 min ago</div></div><div class="abs" style="right:34px;top:48px;width:240px;text-align:center;line-height:1;font-weight:800;color:#fff"><span style="font-size:118px">25</span><span style="font-size:42px">%</span></div>'+bar('d',25,'#ffffff')+row(222,'ti-player-pause','#ffb020','Pause and check','Possible spaghetti')+HOT()+'<div class="btn" style="left:14px;width:262px;background:#fff;color:#a85a00;border:1px solid #fff"><span class="ci" style="background:#f2991c33"><i class="ti ti-player-pause"></i></span>Pause</div><div class="btn" style="left:284px;width:230px;color:#ff6b61;border-color:#ff6b6155"><span class="ci" style="background:#ff6b6126"><i class="ti ti-square"></i></span>Hold to stop</div><div class="btn" style="left:522px;width:144px"><span class="ci" style="background:rgba(128,140,160,.2)"><i class="ti ti-dots"></i></span>More</div>']);
+S.push(['3. Dark pro: done','d',page('d',{lab:'Print status',acc:'#2fbf71',ic:'ti-circle-check',st:'DONE',t:'22 min ago',r:'Print took 2 h 31 m',p:'100',bw:100},row(222,'ti-hand-grab','#2fbf71','Remove the part','Plate is 31°'),row(278,'ti-eraser','#4d9bff','Clear the plate','Before the next print'),'<div class="btn" style="left:14px;width:322px;background:linear-gradient(180deg,#4d9bff,#2f7fe6);border:1px solid #4d9bff;color:#fff;box-shadow:0 6px 14px #4d9bff55"><span class="ci" style="background:rgba(255,255,255,.22)"><i class="ti ti-refresh"></i></span>Print again</div><div class="btn" style="left:344px;width:322px"><span class="ci" style="background:rgba(128,140,160,.2)"><i class="ti ti-books"></i></span>Library</div>')]);
+S.push(['4. Light polished: printing','l',page('l',{lab:'Print status',acc:'#0a6cff',ic:'ti-printer',st:'PRINTING',t:'1 h 24 m',r:'Ready by 11:06 PM',p:'25',bw:25},row(222,'ti-door','#c77a00','Keep door open a little','PLA likes cool air'),row(278,'ti-hand-stop','#d3322a','Do not touch inside','Nozzle and bed can burn you'),b3('l'))]);
+var g=document.getElementById('g');
+S.forEach(function(x){var d=document.createElement('div');d.innerHTML='<p class="cap">'+x[0]+'</p><div class="vp"><div class="s '+x[1]+'">'+x[2]+'</div></div>';g.appendChild(d);});
+function fit(){document.querySelectorAll('.vp').forEach(function(v){v.firstChild.style.transform='scale('+(v.clientWidth/680)+')';});}
+fit();window.addEventListener('resize',fit);
+</script></body></html>
