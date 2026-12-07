@@ -30,8 +30,8 @@ var W=321;
 var temps=chip('NOZZLE','220°','ti-flame','#ff8a80','#2b2024')+chip('BED','60°','ti-temperature','#ff8a80','#2b2024')+chip('FAN','40%','ti-propeller','#6db3ff','#16263a');
 var tempcard='<div class="cell" style="left:'+(14+W+8)+'px;top:254px;width:'+W+'px;gap:6px;justify-content:space-between;padding:0 6px">'+temps+'</div>';
 var S=[
-['ABS: 2 by 2 (door, ventilation, safety, live temperatures)',head()+cell(14,186,W,'ti-door','#ffb020','Keep door closed','ABS likes warm air')+cell(14+W+8,186,W,'ti-wind','#ffb020','Ventilate the room','ABS fumes smell strong')+cell(14,254,W,'ti-hand-stop','#ff5a4f','Do not touch inside','Nozzle and bed can burn you')+tempcard+btns],
-['PLA: 2 by 2 (door, second tip only when it matters, safety, live temperatures)',head()+cell(14,186,W,'ti-door','#ffb020','Door open a little','PLA likes cool air')+cell(14+W+8,186,W,'ti-circle-check','#2fbf71','Smell is mild','No fume warning for PLA')+cell(14,254,W,'ti-hand-stop','#ff5a4f','Do not touch inside','Nozzle and bed can burn you')+tempcard+btns]
+['ABS: 2 by 2 (door, ventilation, safety, live temperatures)',head()+cell(14,186,W,'ti-door','#ffb020','Keep door closed','ABS likes warm air')+cell(14+W+8,186,W,'ti-wind','#ffb020','Ventilate the room','ABS gives off fumes')+cell(14,254,W,'ti-hand-stop','#ff5a4f','Do not touch inside','Nozzle and bed can burn you')+tempcard+btns],
+['PLA: 2 by 2 (door tip, a fact from the printer, safety, live temperatures)',head()+cell(14,186,W,'ti-door','#ffb020','Door open a little','PLA likes cool air')+cell(14+W+8,186,W,'ti-fan','#6db3ff','Fan cools the print','Part fan 80%')+cell(14,254,W,'ti-hand-stop','#ff5a4f','Do not touch inside','Nozzle and bed can burn you')+tempcard+btns]
 ];
 var g=document.getElementById('g');S.forEach(function(x){var d=document.createElement('div');d.innerHTML='<p class="cap">'+x[0]+'</p><div class="vp"><div class="s">'+x[1]+'</div></div>';g.appendChild(d);});
 </script></body></html>
