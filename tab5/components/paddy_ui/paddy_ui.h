@@ -9,7 +9,6 @@
 
 #ifdef __cplusplus
 extern "C" {
-void paddy_ui_touch_report(char *out, int n); /* "taps=.. swipes=.." for the boot and debug report */
 #endif
 
 #define PADDY_W 1280
@@ -147,6 +146,8 @@ void paddy_ui_set_pin_mode(bool pin);        /* choose the PIN pad (true) or the
 const unsigned char *paddy_font_data(size_t *len);
 /* What the touch rules decided since start ("taps=3 swipes=2 ..."), for the boot and debug report. */
 void paddy_ui_touch_report(char *out, int n);
+/* The home screen page: 0 main, 1 printer, 2 print, 3 camera (the simulator uses it). */
+void paddy_ui_set_home_page(int page);
 
 #ifdef __cplusplus
 }

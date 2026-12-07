@@ -25,7 +25,7 @@ $(BUILD)/lvgl/%.o: $(LVGL)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h $(UI)/paddy_features.inc $(UI)/paddy_mascot.h $(UI)/paddy_help.h $(UI)/paddy_guide_ui.h $(CORE)/paddy_core.h $(CORE)/paddy_motion.h $(CORE)/paddy_gesture.h $(CORE)/paddy_ambient.h $(CORE)/paddy_printstrings.h
+$(BUILD)/ui.o: $(UI)/paddy_ui.c $(UI)/paddy_ui.h $(UI)/paddy_features.inc $(UI)/paddy_v26.inc $(UI)/paddy_mascot.h $(UI)/paddy_help.h $(UI)/paddy_guide_ui.h $(CORE)/paddy_core.h $(CORE)/paddy_motion.h $(CORE)/paddy_gesture.h $(CORE)/paddy_ambient.h $(CORE)/paddy_printstrings.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) -Wall -Wextra -Wno-unused-parameter -c $< -o $@
 

@@ -109,7 +109,7 @@ typedef struct { int a, v, k; } ab_t;
 
 /* live bindings: values that change every second are updated in place, no rebuild */
 enum { B_PCT, B_REMAIN, B_LAYERLINE, B_JOB_PCT, B_TILE_N, B_TILE_B, B_TILE_C, B_ARC, B_BAR, B_CELL, B_CUR_N, B_CUR_B,
-       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_PARC, B_PTEMP, B_TI, B_PBAR, B_UNUSED };
+       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_PARC, B_PTEMP, B_TI, B_PBAR, B_PCTD, B_AGO, B_UNUSED };
 typedef struct { lv_obj_t *o; int kind, arg; char cache[128]; int num; } bind_t;
 
 static struct {
@@ -201,7 +201,7 @@ static struct {
     uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
     lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
     lv_obj_t *saver_clock, *saver_ap, *saver_line, *saver_bar, *saver_fill, *clean_count, *saver_blk, *saver_hint, *saver_pose, *saver_mi; /* saver_pose: the sleeping pose, once it has arrived */
-    lv_obj_t *saver_status, *saver_time, *saver_l1, *saver_l2, *saver_alert, *saver_icon; /* the clock screen saver's lines */
+    lv_obj_t *saver_status, *saver_time, *saver_l1, *saver_l2, *saver_alert, *saver_icon, *saver_pct; /* the clock screen saver's lines */
     int saver_lvl;           /* the alert level the icon is pulsing for (paddy_pc_level_t), -1 for none yet */
     int saver_stage;          /* paddy_screen_t: FULL, DIM or OFF */
     uint32_t saver_hop;       /* which hop of the roaming clock, counted from the start of this saver */
@@ -345,6 +345,8 @@ static bool busy(void) {
 }
 
 static void render(bool force);
+static void v_pct_place(lv_obj_t *dg, int digits);
+static void hold_cb(lv_event_t *e);
 static void help_maybe_welcome(void);
 static void guide_facts(paddy_guide_facts_t *f);
 static void guide_filament(char *out, size_t n);
@@ -541,6 +543,8 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     const paddy_view_t *v = &G.v;
     switch (b->kind) {
     case B_PCT: snprintf(out, n, "%d%%", s->percent); break;
+    case B_PCTD: snprintf(out, n, "%d", v->mode == PADDY_MODE_DONE ? 100 : s->percent < 0 ? 0 : s->percent > 100 ? 100 : s->percent); break;
+    case B_AGO: if (s->ended_at > 0) paddy_ago(out, n, s->ended_at, now_s()); else snprintf(out, n, "just now"); break;
     case B_REMAIN: fmt_min(out, n, rem_min()); break;
     case B_LAYERLINE: {
         if (b->arg == 4) { /* "Ready at 2:40 PM" */
@@ -725,6 +729,7 @@ static void refresh_live(void) {
         }
         char t[128];
         live_text(b, t, sizeof t);
+        if (b->kind == B_PCTD && strcmp(t, b->cache) != 0) { snprintf(b->cache, sizeof b->cache, "%s", t); lv_label_set_text(b->o, t); v_pct_place(b->o, (int)strlen(t)); continue; }
         if (strcmp(t, b->cache) != 0) {
             snprintf(b->cache, sizeof b->cache, "%s", t);
             lv_label_set_text(b->o, t);
@@ -824,7 +829,7 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
         bool empty = !t->type[0] || !strcmp(t->type, "Empty");
         bool low = !empty && t->remain >= 0 && t->remain <= 12;
         int cx = 12 + i * FS_COL + FS_COL / 2;
-        lv_obj_t *d = box(b, cx - 18, 8, 36, 36, empty ? P.card2 : parse_color(t->color), LV_RADIUS_CIRCLE);
+        lv_obj_t *d = box(b, cx - 18, (h - 36) / 2, 36, 36, empty ? P.card2 : parse_color(t->color), LV_RADIUS_CIRCLE);
         lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_border_width(d, t->active ? 4 : 2, 0);
         lv_obj_set_style_border_color(d, t->active ? P.acc : P.line, 0);
@@ -834,11 +839,6 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
         if (low) {
             lv_obj_t *m = box(b, cx + 8, 4, 14, 14, P.err, LV_RADIUS_CIRCLE);
             lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
-        }
-        if (!empty && t->remain >= 0) {
-            char a[16];
-            snprintf(a, sizeof a, "%d", t->remain);
-            lab(b, a, 26, low ? P.err : P.dim, cx - FS_COL / 2, 44, FS_COL, LV_TEXT_ALIGN_CENTER);
         }
     }
 }
@@ -897,6 +897,13 @@ static int top_left_chip_x(void) {
     return x < 330 ? 330 : x > 470 ? 470 : x;
 }
 
+/* where the page dots go: the middle of the header, or just left of the AI eye when the spools push it past the middle */
+static int hdr_dots_cx(void) {
+    const int fw = fil_strip_count() > 0 ? fil_strip_count() * FS_COL + 24 : 0;
+    const int ax = 1280 - PADX - 80 * 3 - 24 - 14 - fw - 12 - 76;
+    return ax - 24 - 60 < 640 ? ax - 24 - 60 : 640;
+}
+
 static void top_home(lv_obj_t *p) {
     /* A fixed row. Left: the Wi-Fi icon, a hairline and the printer's name. Right, in fixed slots: the AI eye (Print watch and Health in one icon),
      * the spools, the light, ? and the gear. Nothing else lives here: notices and errors are in the top card and the first instruction line. */
@@ -905,37 +912,37 @@ static void top_home(lv_obj_t *p) {
     const int fw = fil_strip_count() > 0 ? fil_strip_count() * FS_COL + 24 : 0;
     const int ax = 1280 - PADX - 80 * 3 - 24 - 14 - fw - 12 - 76; /* the AI slot */
     int name_w = ax - 12 - (PADX + 88);                              /* the name gets what the slots leave */
-    if (name_w > 460) name_w = 460;
-    lv_obj_t *wt = btn(p, PADX - 12, 12, 130, 80, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* the Wi-Fi icon: the connection screen */
+    if (name_w > 380) name_w = 380;
+    lv_obj_t *wt = btn(p, PADX - 12, 8, 130, 60, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* the Wi-Fi icon: the connection screen */
     lv_obj_set_style_bg_opa(wt, LV_OPA_TRANSP, 0);
     if (G.st.name[0]) {
-        lv_obj_t *nt = btn(p, PADX + 126, 12, name_w - 38 > 0 ? name_w - 38 : 10, 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
+        lv_obj_t *nt = btn(p, PADX + 126, 8, name_w - 38 > 0 ? name_w - 38 : 10, 60, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
         lv_obj_set_style_bg_opa(nt, LV_OPA_TRANSP, 0);
     }
-    wifi_icon(p, PADX + 4, 36); /* bars: the signal; color: Wi-Fi, server and printer link together */
-    box(p, PADX + 64, 38, 2, 32, P.line, 0);
+    wifi_icon(p, PADX + 4, 26); /* bars: the signal; color: Wi-Fi, server and printer link together */
+    box(p, PADX + 64, 20, 2, 32, P.line, 0);
     if (G.st.name[0]) {
-        lv_obj_t *nl = lab(p, G.st.name, 32, P.dim, PADX + 88, 36, name_w, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *nl = lab(p, G.st.name, 30, P.dim, PADX + 88, 22, name_w, LV_TEXT_ALIGN_LEFT);
         lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS);
     }
     if (G.view) { /* a signed-in view-only screen says so, after the name when there is room */
         lv_point_t nz = {0, 0};
         if (G.st.name[0]) lv_text_get_size(&nz, G.st.name, F(32), 0, 0, 460, LV_TEXT_FLAG_NONE);
-        if (PADX + 88 + nz.x + 16 + 140 <= ax - 8) view_tag(p, PADX + 88 + nz.x + 16, 24 + 11, 140);
+        if (PADX + 88 + nz.x + 16 + 140 <= ax - 8) view_tag(p, PADX + 88 + nz.x + 16, 14, 140);
     }
     /* small and quiet at the right edge: the spool dots, the light, ? and the gear (the menu) */
-    lv_obj_t *gear = btn(p, 1280 - PADX - 80, 12, 80, 80, LV_SYMBOL_SETTINGS, 36, K_ICON, A_GO, S_SETTINGS, 0);
+    lv_obj_t *gear = btn(p, 1280 - PADX - 80, 8, 80, 60, LV_SYMBOL_SETTINGS, 34, K_ICON, A_GO, S_SETTINGS, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), P.dim, 0);
-    lv_obj_t *hp = btn(p, 1280 - PADX - 80 * 2 - 12, 12, 80, 80, "?", 40, K_ICON, A_HELP, 0, 0);
+    lv_obj_t *hp = btn(p, 1280 - PADX - 80 * 2 - 12, 8, 80, 60, "?", 36, K_ICON, A_HELP, 0, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(hp, 0), P.dim, 0);
-    light_btn(p, 1280 - PADX - 80 * 3 - 24, 12, 80, 80);
+    light_btn(p, 1280 - PADX - 80 * 3 - 24, 8, 80, 60);
     {   /* the one round eye: Print watch and Health together; amber when a Health row needs a look, red when one needs fixing */
         bool hbad = G.st.health[0] && strcmp(G.st.health, "ok");
         paddy_ai_t st = pc.ai;
         if (hbad && (st == PADDY_AI_HIDDEN || st == PADDY_AI_WATCHING || st == PADDY_AI_CHECKING)) st = !strcmp(G.st.health, "bad") ? PADDY_AI_FAILING : PADDY_AI_POSSIBLE;
-        ai_icon(p, ax, 14, 76, st);
+        ai_icon(p, ax, 10, 56, st);
     }
-    fil_strip(p, 1280 - PADX - 80 * 3 - 24 - 14, 12, 80);
+    fil_strip(p, 1280 - PADX - 80 * 3 - 24 - 14, 8, 60);
 }
 
 static int s_tag_x; /* a screen with its own button at the right moves the View only tag over (0: the usual place) */
@@ -1357,6 +1364,7 @@ static void clamp_words(char *out, size_t n, const char *text, int px, int width
 
 /* ---------- touch rules: one module (paddy_gesture.c) decides tap, swipe, scroll and hold ---------- */
 static int home_pages(void);
+static void v_pct_place(lv_obj_t *dg, int digits);
 static int home_pages(void);
 static void render_async_cb(void *u) { (void)u; G.rev++; render(true); }
 /* Every control asks this before it acts: a swipe, a scroll, a slow press or a second click inside 250 ms never fires one. */
@@ -1415,6 +1423,7 @@ static void gest_attach(void) {
     }
     G.gest_att = true;
 }
+void paddy_ui_set_home_page(int page) { G.home_page = page; G.rev++; render(true); }
 /* The log line for the boot and debug report: what the touch rules decided since start. */
 void paddy_ui_touch_report(char *out, int n) { if (G.gest_att) paddy_gest_report(&G.gest, out, n); else snprintf(out, (size_t)n, "touch rules not attached"); }
 
@@ -1422,7 +1431,7 @@ void paddy_ui_touch_report(char *out, int n) { if (G.gest_att) paddy_gest_report
  * the camera, or the details. Swipe sideways to change; the dots show where you are; a tap opens the bigger view. */
 /* The picture area has three pages on the finished and failed screens (the print, the camera, the details) and two while a print is on (the
  * temperature indicators, then the camera): the plate picture lives in the item card then. */
-static int home_pages(void) { return G.v.mode == PADDY_MODE_PRINTING || G.v.mode == PADDY_MODE_PAUSED || G.v.mode == PADDY_MODE_HEATING || G.v.mode == PADDY_MODE_RUNOUT || G.v.mode == PADDY_MODE_LOWFIL ? 2 : 3; }
+static int home_pages(void);
 static void home_pic_cb(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_CLICKED && tap_ok(7777)) { /* a tap turns the page too: print, camera, details, print... */
         G.home_page = (G.home_page % home_pages() + 1) % home_pages();
@@ -1699,8 +1708,18 @@ static void shimmer_exec(void *o, int32_t v) {
     lv_obj_set_x(sh, (v * (pw + 70)) / 1000 - 70);
 }
 
+#include "paddy_v26.inc"
+
 static void hold_cb(lv_event_t *e);
+static bool idle_has_problem(void) {
+    paddy_guide_facts_t g0;
+    guide_facts(&g0);
+    for (int i = 0; i < paddy_guide_check_count() && i < 8; i++) if (paddy_guide_check(i, &g0).state == PADDY_CHECK_BAD) return true;
+    return false;
+}
+
 static void build_home(lv_obj_t *r) {
+    if (G.v.mode != PADDY_MODE_IDLE || !idle_has_problem()) { build_v26(r); return; } /* home-v26: every state, and the idle one when nothing needs fixing */
     top_home(r);
     int midy = 24 + 88 + 20;
     if (G.v.mode == PADDY_MODE_IDLE) {
@@ -3741,24 +3760,25 @@ static void clean_init(void) {
  * every 30 to 60 seconds (paddy_saver_spot, with a short fade), a line saying "Tap to wake", and, while a print runs, its
  * one-line status. Stage 3 turns the backlight off. A touch wakes it and is used up by waking. */
 
-#define SAVER_W 1280 /* the block fills the screen and drifts a few pixels every minute against image retention */
-#define SAVER_H 720
+#define SAVER_W 800 /* the block (clock, status, time left, percent, bar, safety line) moves as one piece along a slow loop, once a minute */
+#define SAVER_H 420
 
 static void sync_camera(void);
 
 /* The clock screen's sizes, for the real 1280x720 panel, readable from across a room: the time 170 px, the status word 100 px (80 only when a long
  * word needs it), the time left 130 px, the lines 48 px. Set each time (the fonts exist only after the saver first shows). */
 static void saver_fonts(void) {
-    lv_obj_set_style_text_font(G.saver_clock, F(170), 0);
-    lv_obj_set_style_text_font(G.saver_ap, F(48), 0);
-    lv_obj_set_style_text_font(G.saver_status, F(100), 0);
-    lv_obj_set_style_text_font(G.saver_icon, F(100), 0);
-    lv_obj_set_style_text_font(G.saver_time, F(130), 0);
-    lv_obj_set_style_text_font(G.saver_l1, F(48), 0);
-    lv_obj_set_style_text_font(G.saver_l2, F(48), 0);
-    lv_obj_set_style_text_font(G.saver_alert, F(48), 0);
-    lv_obj_set_style_text_font(G.saver_hint, F(28), 0);
-    lv_obj_t *ls[] = {G.saver_status, G.saver_icon, G.saver_time, G.saver_l1, G.saver_l2, G.saver_alert, G.saver_hint};
+    lv_obj_set_style_text_font(G.saver_clock, F(46), 0);
+    lv_obj_set_style_text_font(G.saver_ap, F(30), 0);
+    lv_obj_set_style_text_font(G.saver_status, F(72), 0);
+    lv_obj_set_style_text_font(G.saver_icon, F(72), 0);
+    lv_obj_set_style_text_font(G.saver_time, F(100), 0);
+    lv_obj_set_style_text_font(G.saver_pct, F(170), 0);
+    lv_obj_set_style_text_font(G.saver_l1, F(42), 0);
+    lv_obj_set_style_text_font(G.saver_l2, F(34), 0);
+    lv_obj_set_style_text_font(G.saver_alert, F(30), 0);
+    lv_obj_set_style_text_font(G.saver_hint, F(26), 0);
+    lv_obj_t *ls[] = {G.saver_status, G.saver_icon, G.saver_time, G.saver_pct, G.saver_l1, G.saver_l2, G.saver_alert, G.saver_hint};
     for (size_t i = 0; i < sizeof ls / sizeof ls[0]; i++) lv_obj_set_height(ls[i], LV_SIZE_CONTENT); /* made for 26 px: they grow to the new sizes */
 }
 
@@ -3769,10 +3789,9 @@ static void saver_refresh(void) {
     lv_label_set_text(G.saver_clock, t);
     lv_label_set_text(G.saver_ap, ap);
     lv_obj_update_layout(G.saver_clock);
-    int cw = lv_obj_get_width(G.saver_clock), aw = ap[0] ? 80 : 0;
-    int x = (SAVER_W - cw - aw) / 2;
-    lv_obj_set_pos(G.saver_clock, x, 2);
-    lv_obj_set_pos(G.saver_ap, x + cw + 14, 108);
+    int cw = lv_obj_get_width(G.saver_clock);
+    lv_obj_set_pos(G.saver_clock, 0, 0);
+    lv_obj_set_pos(G.saver_ap, cw + 10, 14);
     /* the status word, the time left, the lines, the bar: from the one place (paddy_saver_card) */
     paddy_pcard_t pc;
     paddy_saver_t sv;
@@ -3780,22 +3799,26 @@ static void saver_refresh(void) {
     paddy_saver_card(&G.st, &G.v, &pc, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24, G.pf.units, &sv);
     bool offline = G.show != PADDY_SHOW_NORMAL;
     if (offline) { memset(&sv, 0, sizeof sv); snprintf(sv.line1, sizeof sv.line1, "%s", PS_SAVER_OFFLINE); }
-    static const uint32_t col[] = {0xb4bac4, 0x6aa6ff, 0xffb347, 0x7fc4ee, 0xffb347, 0x5fdc94, 0xff6b6b}; /* brighter than the old greys: legible from 3 meters */
+    static const uint32_t col[] = {0xb4bac4, 0x5aa0ff, 0xffb347, 0x7fc4ee, 0xffb347, 0x5fdc94, 0xff6b6b}; /* brighter than the old greys: legible from 3 meters */
     lv_color_t sc = sv.level == PADDY_PC_OK ? hx(col[sv.kind]) : hx(0xfff1e0);
     lv_label_set_text(G.saver_status, offline ? "" : sv.status);
     lv_obj_set_style_text_color(G.saver_status, sc, 0);
-    lv_obj_set_style_text_font(G.saver_status, F(100), 0);
+    lv_obj_set_style_text_font(G.saver_status, F(72), 0);
     lv_obj_update_layout(G.saver_status);
-    if (lv_obj_get_width(G.saver_status) > 1160) { /* a long word from the server: shrink only as far as it needs, never under 80 px */
-        lv_obj_set_style_text_font(G.saver_status, F(80), 0);
+    if (lv_obj_get_width(G.saver_status) > SAVER_W - 100) { /* a long word from the server: shrink only as far as it needs */
+        lv_obj_set_style_text_font(G.saver_status, F(52), 0);
         lv_obj_update_layout(G.saver_status);
     }
-    int sw = lv_obj_get_width(G.saver_status);
-    int iw = (sv.level != PADDY_PC_OK && !offline) ? 100 : 0;
-    lv_obj_set_pos(G.saver_status, (SAVER_W - sw + iw) / 2, 172);
+    if (sv.time && !offline && lv_obj_get_width(G.saver_status) > SAVER_W - 400 - 24) { /* the percentage sits at the right: a long word steps down so they never meet */
+        lv_obj_set_style_text_font(G.saver_status, F(52), 0);
+        lv_obj_update_layout(G.saver_status);
+    }
+    const int sy = 58;
+    int iw = (sv.level != PADDY_PC_OK && !offline) ? 84 : 0;
+    lv_obj_set_pos(G.saver_status, iw, sy);
     if (iw) { /* an alert: a pulsing icon beside the word, and the screen tinted */
         lv_obj_remove_flag(G.saver_icon, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_pos(G.saver_icon, (SAVER_W - sw - iw) / 2, 172);
+        lv_obj_set_pos(G.saver_icon, 0, sy);
         lv_obj_set_style_text_color(G.saver_icon, sv.level == PADDY_PC_ERROR ? hx(0xff8a8a) : hx(0xffb35c), 0);
         if (G.saver_lvl != (int)sv.level) {
             lv_anim_delete(G.saver_icon, pc_opa_exec);
@@ -3807,30 +3830,50 @@ static void saver_refresh(void) {
         lv_anim_delete(G.saver_icon, pc_opa_exec);
     }
     G.saver_lvl = offline ? 0 : (int)sv.level;
-    lv_obj_set_style_bg_color(G.saver_l, sv.level == PADDY_PC_ERROR && !offline ? hx(0x2b0b0b) : sv.level == PADDY_PC_WARN && !offline ? hx(0x2a1800) : hx(0x000000), 0);
+    lv_obj_set_style_bg_color(G.saver_l, sv.level == PADDY_PC_ERROR && !offline ? hx(0x2b0b0b) : sv.level == PADDY_PC_WARN && !offline ? hx(0x2a1800) : hx(0x0b0c0f), 0);
     const bool busy_ = sv.time && !offline;
     if (busy_) {
         char d[24];
         fmt_min(d, sizeof d, rem_min());
         lv_label_set_text(G.saver_time, d);
         lv_obj_remove_flag(G.saver_time, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_pos(G.saver_time, 0, 262);
-    } else lv_obj_add_flag(G.saver_time, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(G.saver_l1, sv.line1);
-    lv_label_set_text(G.saver_l2, sv.line2);
-    /* a busy screen: the time left, then "Ready by" with the percent, the bar and the alert; otherwise the two lines under the status word */
-    lv_obj_set_pos(G.saver_l1, 0, busy_ ? 560 : 330);
-    lv_obj_set_pos(G.saver_l2, 0, busy_ ? 408 : 400);
-    lv_obj_set_pos(G.saver_bar, (SAVER_W - 900) / 2, 482);
-    lv_label_set_text(G.saver_alert, offline ? "" : sv.alert);
-    lv_obj_set_pos(G.saver_alert, 0, 510);
-    lv_obj_set_style_text_color(G.saver_alert, sv.level == PADDY_PC_ERROR ? hx(0xff9a9a) : hx(0xffb35c), 0);
-    lv_obj_set_pos(G.saver_hint, 0, 664);
+        lv_obj_set_pos(G.saver_time, 0, 150);
+        char pt[8];
+        snprintf(pt, sizeof pt, "%d%%", sv.pct < 0 ? 0 : sv.pct > 100 ? 100 : sv.pct);
+        lv_label_set_text(G.saver_pct, pt);
+        lv_obj_set_style_text_color(G.saver_pct, sc, 0);
+        lv_obj_update_layout(G.saver_pct);
+        lv_obj_set_pos(G.saver_pct, SAVER_W - lv_obj_get_width(G.saver_pct), 56);
+        lv_obj_remove_flag(G.saver_pct, LV_OBJ_FLAG_HIDDEN);
+    } else { lv_obj_add_flag(G.saver_time, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(G.saver_pct, LV_OBJ_FLAG_HIDDEN); }
+    if (busy_ && sv.kind == PADDY_SV_WARMING) { /* warming: the bed's numbers share the "Ready by" row, at the right */
+        lv_label_set_text(G.saver_l1, sv.line1);
+        lv_obj_set_style_text_font(G.saver_l1, F(34), 0);
+        lv_obj_set_style_text_align(G.saver_l1, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_style_text_color(G.saver_l1, hx(0xaeb3c0), 0);
+    } else {
+        lv_label_set_text(G.saver_l1, busy_ ? "" : sv.line1);
+        lv_obj_set_style_text_font(G.saver_l1, F(42), 0);
+        lv_obj_set_style_text_align(G.saver_l1, LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_text_color(G.saver_l1, hx(0xd0d4db), 0);
+    }
+    char l2[100];
+    snprintf(l2, sizeof l2, "%s", sv.line2);
+    if (busy_ && sv.kind != PADDY_SV_WARMING && !strncmp(l2, "Ready by", 8)) { char *dot_ = strstr(l2, " \xC2\xB7"); if (dot_) *dot_ = 0; } /* the percent is big on its own: "Ready by 11:06 PM" only */
+    lv_label_set_text(G.saver_l2, l2);
+    lv_obj_set_pos(G.saver_l1, 0, busy_ ? 262 : 150);
+    lv_obj_set_pos(G.saver_l2, 0, busy_ ? 262 : 214);
+    lv_obj_set_pos(G.saver_bar, 0, 312);
+    const bool hot_ = G.v.nozzle_now > PADDY_HEAT_HOT_C || G.v.bed_now > PADDY_HEAT_HOT_C;
+    lv_label_set_text(G.saver_alert, offline ? "" : sv.alert[0] ? sv.alert : (hot_ && G.v.mode != PADDY_MODE_IDLE) ? LV_SYMBOL_WARNING "  Do not touch inside" : ""); /* the safety line stays while it is hot */
+    lv_obj_set_pos(G.saver_alert, 0, 352);
+    lv_obj_set_style_text_color(G.saver_alert, sv.level == PADDY_PC_OK ? hx(0xff9a90) : sv.level == PADDY_PC_ERROR ? hx(0xff9a9a) : hx(0xffb35c), 0);
+    lv_obj_set_pos(G.saver_hint, 0, SAVER_H - 34);
     bool bar = sv.bar && !offline;
     if (bar) lv_obj_remove_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_bg_color(G.saver_fill, sv.kind == PADDY_SV_WARMING ? hx(0xd9962b) : sv.level == PADDY_PC_OK ? hx(0x2f6fd6) : hx(0xd9792b), 0);
-    lv_obj_set_width(G.saver_fill, 900 * (sv.pct < 0 ? 0 : sv.pct > 100 ? 100 : sv.pct) / 100);
+    lv_obj_set_style_bg_color(G.saver_fill, sv.kind == PADDY_SV_WARMING ? hx(0xd9962b) : sv.level == PADDY_PC_OK ? hx(0x5aa0ff) : hx(0xd9792b), 0);
+    lv_obj_set_width(G.saver_fill, SAVER_W * (sv.pct < 0 ? 0 : sv.pct > 100 ? 100 : sv.pct) / 100);
     /* the sleeping mascot only keeps company when there is nothing else to say */
     bool quiet = sv.kind == PADDY_SV_READY && sv.level == PADDY_PC_OK && !sv.line2[0] && !sv.line1[0];
     if (G.saver_pose) { if (quiet) lv_obj_remove_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); }
@@ -3838,10 +3881,10 @@ static void saver_refresh(void) {
 }
 
 static void saver_place(void) {
-    /* a few pixels every minute, never one picture lit in one spot for hours */
-    static const int dx[7] = {-16, 8, 24, -8, 16, 0, -24}, dy[7] = {-16, 8, -8, 24, 0, -24, 16};
-    int hop = (int)(G.saver_hop % 7);
-    lv_obj_set_pos(G.saver_blk, dx[hop], dy[hop]);
+    /* the whole block moves, once a minute, along a slow loop (the mock's three spots, then three more); nothing on this screen stays put */
+    static const int px[6] = {26, 226, 451, 380, 120, 300}, py[6] = {26, 282, 75, 290, 180, 40};
+    int hop = (int)(G.saver_hop % 6);
+    lv_obj_set_pos(G.saver_blk, px[hop], py[hop]);
 }
 
 static void fade_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
@@ -3938,6 +3981,7 @@ static void saver_init(void) {
     lv_obj_set_style_bg_opa(G.saver_l, LV_OPA_COVER, 0);
     lv_obj_add_event_cb(G.saver_l, saver_touch, LV_EVENT_ALL, NULL);
     G.saver_blk = holder(G.saver_l, 0, 0, SAVER_W, SAVER_H);
+    lv_obj_set_pos(G.saver_blk, 26, 26);
     /* soft greys: nothing bright, so a ghost cannot build up */
     /* the labels are made in one small size that already exists; saver_fonts() gives them their big ones the first time the saver shows, so the
      * boot does not pay (in internal RAM) for fonts nobody has seen yet */
@@ -3945,16 +3989,17 @@ static void saver_init(void) {
     G.saver_ap = lab(G.saver_blk, "", 26, hx(0xb4bac4), 0, 0, 0, LV_TEXT_ALIGN_LEFT);
     G.saver_status = lab(G.saver_blk, "", 26, hx(0xb4bac4), 0, 0, 0, LV_TEXT_ALIGN_LEFT);
     G.saver_icon = lab(G.saver_blk, LV_SYMBOL_WARNING, 26, hx(0xffb35c), 0, 0, 120, LV_TEXT_ALIGN_LEFT);
-    G.saver_time = lab(G.saver_blk, "", 26, hx(0xf2f4f7), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
-    G.saver_l1 = lab(G.saver_blk, "", 26, hx(0xd0d4db), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
-    G.saver_l2 = lab(G.saver_blk, "", 26, hx(0xd0d4db), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
-    G.saver_bar = box(G.saver_blk, (SAVER_W - 900) / 2, 0, 900, 14, hx(0x23262c), 7); /* thin, and dim: nothing bright stays lit */
-    G.saver_fill = box(G.saver_bar, 0, 0, 0, 14, hx(0x2f6fd6), 7);
-    G.saver_alert = lab(G.saver_blk, "", 26, hx(0xffb35c), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
-    G.saver_hint = lab(G.saver_blk, PS_SAVER_WAKE, 26, hx(0x7c828c), 0, 0, SAVER_W, LV_TEXT_ALIGN_CENTER);
+    G.saver_time = lab(G.saver_blk, "", 26, hx(0xe8eaf0), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
+    G.saver_pct = lab(G.saver_blk, "", 26, hx(0x5aa0ff), 0, 0, 0, LV_TEXT_ALIGN_RIGHT);
+    G.saver_l1 = lab(G.saver_blk, "", 26, hx(0xd0d4db), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
+    G.saver_l2 = lab(G.saver_blk, "", 26, hx(0xaeb3c0), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
+    G.saver_bar = box(G.saver_blk, 0, 0, SAVER_W, 19, hx(0x252932), 9); /* thin, and dim: nothing bright stays lit */
+    G.saver_fill = box(G.saver_bar, 0, 0, 0, 19, hx(0x5aa0ff), 9);
+    G.saver_alert = lab(G.saver_blk, "", 26, hx(0xffb35c), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
+    G.saver_hint = lab(G.saver_blk, PS_SAVER_WAKE, 26, hx(0x7c828c), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
     G.saver_lvl = -1;
     /* the small mascot roams with the clock, dimmed like everything else on this screen (nothing bright stays lit) */
-    G.saver_mi = mascot_img(G.saver_blk, &paddy_mascot_small, SAVER_W / 2, 504, false);
+    G.saver_mi = mascot_img(G.saver_blk, &paddy_mascot_small, SAVER_W / 2, 150, false);
     lv_obj_set_style_image_opa(G.saver_mi, LV_OPA_40, 0);
     pose_apply_extra(POSE_SLEEPING);
     lv_obj_add_flag(G.saver_l, LV_OBJ_FLAG_HIDDEN);
