@@ -1362,6 +1362,48 @@ static void test_watch(void) {
     CHECK(paddy_watch_tone(&a, &last, &primed) == PADDY_TONE_NONE);
 }
 
+static void test_item_card(void) {
+    paddy_pinfo_t p;
+    const char *js = "{\"job\":\"Details\",\"title\":\"AMS 2 Pro Lattice Dry Pods\",\"designer\":\"dedge\",\"filaments\":[{\"type\":\"PETG\",\"color\":\"#1e1edc\",\"name\":\"Blue\"}],"
+                     "\"grams\":7.4,\"plate\":2,\"plates\":5,\"partCount\":4,\"parts\":[\"Feeder cover\",\"Clip\",\"Plug\"],\"layerMM\":0.16,\"nozzleMM\":0.4,\"layers\":168,\"source\":\"library\"}";
+    CHECK(paddy_pinfo_parse(js, strlen(js), &p));
+    CHECK(p.plates == 5 && p.part_count == 4 && !strcmp(p.parts[2], "Plug") && p.layer_mm == 0.16 && p.nozzle_mm == 0.4);
+    char t[80], part[120], facts[120], mat[60];
+    paddy_pinfo_card(&p, "Job", t, sizeof t, part, sizeof part, facts, sizeof facts, mat, sizeof mat);
+    CHECK(!strcmp(t, "AMS 2 Pro Lattice Dry Pods"));
+    CHECK(!strcmp(part, "Part: Feeder cover and 3 more  \xC2\xB7  plate 2 of 5"));
+    CHECK(!strcmp(facts, "4 parts  \xC2\xB7  0.16 mm layers  \xC2\xB7  0.4 mm nozzle"));
+    CHECK(!strcmp(mat, "PETG  \xC2\xB7  7 g"));
+    /* one part, no title, no plate count: only what is known */
+    memset(&p, 0, sizeof p);
+    snprintf(p.parts[0], sizeof p.parts[0], "Cube");
+    p.part_count = 1; p.plate = 1;
+    paddy_pinfo_card(&p, "Cube job", t, sizeof t, part, sizeof part, facts, sizeof facts, mat, sizeof mat);
+    CHECK(!strcmp(t, "Cube job") && !strcmp(part, "Part: Cube  \xC2\xB7  Plate 1") && !strcmp(facts, "1 part") && mat[0] == 0);
+    memset(&p, 0, sizeof p);
+    paddy_pinfo_card(&p, "x", t, sizeof t, part, sizeof part, facts, sizeof facts, mat, sizeof mat);
+    CHECK(part[0] == 0 && facts[0] == 0 && mat[0] == 0);
+}
+
+static void test_prep(void) {
+    paddy_view_t v;
+    paddy_prep_t pr;
+    memset(&v, 0, sizeof v);
+    v.bed_now = 30; v.bed_target = 60; v.nozzle_now = 25; v.nozzle_target = 220; v.stage = 0;
+    paddy_prep(&v, &pr);
+    CHECK(!strcmp(pr.step, "Warming the build plate") && !pr.nozzle && pr.now == 30 && pr.target == 60 && pr.pct == 50);
+    CHECK(pr.minutes >= 1);
+    v.stage = 2; v.bed_now = 60; v.nozzle_now = 110;
+    paddy_prep(&v, &pr);
+    CHECK(!strcmp(pr.step, "Cleaning the nozzle") && pr.nozzle && pr.now == 110 && pr.target == 220 && pr.pct == 50);
+    v.stage = 3; v.nozzle_now = 220;
+    paddy_prep(&v, &pr);
+    CHECK(!strcmp(pr.step, "Warming the nozzle") && pr.pct == 100 && pr.minutes == 0);
+    v.stage = 0; v.bed_target = 0;
+    paddy_prep(&v, &pr);
+    CHECK(pr.pct == 0 && pr.target == 0);
+}
+
 static void test_heat(void) {
     paddy_heat_t h;
     char t[80];
@@ -1838,6 +1880,8 @@ int main(void) {
     test_cool();
     test_heat();
     test_watch();
+    test_item_card();
+    test_prep();
     test_alert_flow();
     test_photos();
     printf("%d checks, %d failed\n", checks, failed);

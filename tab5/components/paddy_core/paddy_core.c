@@ -2978,6 +2978,13 @@ static bool pfil_item(js_t *j, int i, void *ctx) {
     if (i < PADDY_PINFO_FIL) { p->fil[i] = f; p->nfil = i + 1; }
     return true;
 }
+static bool pparts_item(js_t *j, int i, void *ctx) {
+    paddy_pinfo_t *p = ctx;
+    char s[28] = "";
+    if (!js_string(j, s, sizeof s)) return false;
+    if (i >= 0 && i < 3) snprintf(p->parts[i], sizeof p->parts[i], "%s", s);
+    return true;
+}
 static bool pinfo_key(const char *k, js_t *j, void *ctx) {
     paddy_pinfo_t *p = ctx;
     if (!strcmp(k, "job")) return js_string(j, p->job, sizeof p->job);
@@ -2986,6 +2993,15 @@ static bool pinfo_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "grams")) return js_number(j, &p->grams);
     if (!strcmp(k, "plate")) return js_int(j, &p->plate);
     if (!strcmp(k, "layers")) return js_int(j, &p->layers);
+    if (!strcmp(k, "plates")) return js_int(j, &p->plates);
+    if (!strcmp(k, "partCount")) return js_int(j, &p->part_count);
+    if (!strcmp(k, "layerMM")) return js_number(j, &p->layer_mm);
+    if (!strcmp(k, "nozzleMM")) return js_number(j, &p->nozzle_mm);
+    if (!strcmp(k, "parts")) {
+        ws(j);
+        if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }
+        return js_array(j, pparts_item, p);
+    }
     if (!strcmp(k, "filaments")) {
         ws(j);
         if (j->p + 4 <= j->end && !strncmp(j->p, "null", 4)) { j->p += 4; return true; }
@@ -3185,6 +3201,42 @@ bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out) {
     paddy_html_text(p.designer, p.designer, sizeof p.designer);
     *out = p;
     return true;
+}
+
+void paddy_pinfo_card(const paddy_pinfo_t *p, const char *job, char *title, size_t tn, char *part, size_t pn, char *facts, size_t fn, char *material, size_t mn) {
+    snprintf(title, tn, "%s", p->title[0] ? p->title : job ? job : "");
+    part[0] = facts[0] = material[0] = 0;
+    size_t o = 0;
+    if (p->parts[0][0]) {
+        if (p->part_count > 1) o += (size_t)snprintf(part + o, pn - o, "Part: %s and %d more", p->parts[0], p->part_count - 1);
+        else o += (size_t)snprintf(part + o, pn - o, "Part: %s", p->parts[0]);
+    }
+    if (p->plate > 0 && p->plates > 0 && o + 24 < pn) snprintf(part + o, pn - o, "%splate %d of %d", o ? "  \xC2\xB7  " : "", p->plate, p->plates);
+    else if (p->plate > 0 && o + 24 < pn) snprintf(part + o, pn - o, "%sPlate %d", o ? "  \xC2\xB7  " : "", p->plate);
+    o = 0;
+    if (p->part_count > 0) o += (size_t)snprintf(facts + o, fn - o, "%d part%s", p->part_count, p->part_count == 1 ? "" : "s");
+    if (p->layer_mm > 0 && o + 32 < fn) o += (size_t)snprintf(facts + o, fn - o, "%s%g mm layers", o ? "  \xC2\xB7  " : "", p->layer_mm);
+    if (p->nozzle_mm > 0 && o + 32 < fn) o += (size_t)snprintf(facts + o, fn - o, "%s%g mm nozzle", o ? "  \xC2\xB7  " : "", p->nozzle_mm);
+    o = 0;
+    for (int i = 0; i < p->nfil && o + 20 < mn; i++)
+        if (p->fil[i].type[0]) o += (size_t)snprintf(material + o, mn - o, "%s%s", o ? " + " : "", p->fil[i].type);
+    if (p->grams > 0 && o + 24 < mn) snprintf(material + o, mn - o, "%s%d g", o ? "  \xC2\xB7  " : "", (int)(p->grams + 0.5));
+}
+
+void paddy_prep(const paddy_view_t *v, paddy_prep_t *out) {
+    static const char *steps[4] = {"Warming the build plate", "Checking the bed", "Cleaning the nozzle", "Warming the nozzle"};
+    memset(out, 0, sizeof *out);
+    int st = v->stage >= 0 && v->stage < 4 ? v->stage : 0;
+    out->step = steps[st];
+    out->nozzle = st >= 2;
+    out->now = out->nozzle ? v->nozzle_now : v->bed_now;
+    out->target = out->nozzle ? v->nozzle_target : v->bed_target;
+    out->pct = out->target > 0 ? out->now * 100 / out->target : 0;
+    if (out->pct < 0) out->pct = 0;
+    if (out->pct > 100) out->pct = 100;
+    double gn = v->nozzle_target - v->nozzle_now, gb = v->bed_target - v->bed_now; /* about 3 degrees a second for the nozzle, a third for the bed */
+    double sn = gn > 0 ? gn / 3.0 : 0, sb = gb > 0 ? gb / 0.35 : 0;
+    out->minutes = (int)((sn > sb ? sn : sb) / 60.0 + 0.99);
 }
 
 void paddy_pinfo_facts(const paddy_pinfo_t *p, char *out, size_t n) {

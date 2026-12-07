@@ -751,8 +751,25 @@ typedef struct {
     paddy_pfil_t fil[PADDY_PINFO_FIL];
     int nfil, plate, layers;
     double grams;
+    int plates, part_count;  /* plates in the file; parts on this plate */
+    char parts[3][28];       /* names of up to three of them */
+    double layer_mm, nozzle_mm;
 } paddy_pinfo_t;
 bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out);
+/* The item details card of the print screen. title: the model's title (else the job name); part: "Part: Feeder cover · plate 2 of 5" (only what is known);
+ * facts: "4 parts · 0.16 mm layers · 0.4 mm nozzle"; material: "PETG  ·  7 g" (the types in order, then the grams). Each may come back empty. */
+void paddy_pinfo_card(const paddy_pinfo_t *p, const char *job, char *title, size_t tn, char *part, size_t pn, char *facts, size_t fn, char *material, size_t mn);
+
+/* ---------- Preparing: the step the printer is on, and how far along ---------- */
+typedef struct {
+    const char *step; /* "Warming the build plate", "Checking the bed", "Cleaning the nozzle", "Warming the nozzle" */
+    bool nozzle;      /* the nozzle is the heater being waited for */
+    int now, target;  /* that heater, in degrees C (0 when there is no target) */
+    int pct;          /* its progress, 0..100 */
+    int minutes;      /* about how long until the print starts; 0 means now */
+} paddy_prep_t;
+void paddy_prep(const paddy_view_t *v, paddy_prep_t *out);
+
 /* The one line of facts under the description: "Red PLA  ·  42 g  ·  Plate 1"; only what is known. */
 void paddy_pinfo_facts(const paddy_pinfo_t *p, char *out, size_t n);
 

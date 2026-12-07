@@ -93,7 +93,7 @@ typedef struct { int a, v, k; } ab_t;
 
 /* live bindings: values that change every second are updated in place, no rebuild */
 enum { B_PCT, B_REMAIN, B_LAYERLINE, B_JOB_PCT, B_TILE_N, B_TILE_B, B_TILE_C, B_ARC, B_BAR, B_CELL, B_CUR_N, B_CUR_B,
-       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_UNUSED };
+       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_PARC, B_PTEMP, B_UNUSED };
 typedef struct { lv_obj_t *o; int kind, arg; char cache[128]; int num; } bind_t;
 
 static struct {
@@ -519,7 +519,11 @@ static void live_text(const bind_t *b, char *out, size_t n) {
         if (b->arg == 4) { /* "Ready at 2:40 PM" */
             char fa[40];
             paddy_done_at(fa, sizeof fa, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24);
-            if (!strncmp(fa, "Done at ", 8)) snprintf(out, n, "Ready at %s", fa + 8); else out[0] = 0;
+            if (!strncmp(fa, "Done at ", 8)) snprintf(out, n, "Ready by %s", fa + 8); else out[0] = 0;
+            break;
+        }
+        if (b->arg == 5) { /* the current layer, for the item card */
+            if (s->layers > 0) snprintf(out, n, "Layer %d of %d", s->layer, s->layers); else out[0] = 0;
             break;
         }
         if (b->arg >= 2) { /* "Ready at 2:40 PM  ·  42%", or "Paused  ·  42%" */
@@ -542,6 +546,18 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     case B_HEAT: {
         int w = b->arg;
         paddy_heat_text(&G.heat, w, w ? s->nozzle_now : s->bed_now, w ? s->nozzle_target : s->bed_target, G.pf.units, out, n);
+        break;
+    }
+    case B_PTEMP: { /* Preparing: the heater being waited for */
+        paddy_prep_t pr;
+        paddy_prep(v, &pr);
+        char a[16], t2[16];
+        paddy_temp_text(a, sizeof a, pr.now, G.pf.units);
+        paddy_temp_text(t2, sizeof t2, pr.target, G.pf.units);
+        if (b->arg == 0) snprintf(out, n, "%s", a);
+        else if (b->arg == 1) { if (pr.target > 0) snprintf(out, n, "%s of %s", a, t2); else snprintf(out, n, "%s", a); }
+        else if (pr.minutes >= 1) snprintf(out, n, "Starts in about %d min", pr.minutes);
+        else snprintf(out, n, "Starting now");
         break;
     }
     case B_WATCH: {
@@ -620,6 +636,14 @@ static void arc_exec(void *o, int32_t v) { lv_arc_set_value((lv_obj_t *)o, v); }
 static void refresh_live(void) {
     for (int i = 0; i < G.nbind; i++) {
         bind_t *b = &G.bind[i];
+        if (b->kind == B_PARC) {
+            paddy_prep_t pr;
+            paddy_prep(&G.v, &pr);
+            if (b->num == pr.pct) continue;
+            lv_arc_set_value(b->o, pr.pct);
+            b->num = pr.pct;
+            continue;
+        }
         if (b->kind == B_HBAR) {
             int w = b->arg;
             int pct = paddy_heat_state(&G.heat, w) == PADDY_HEAT_READY ? 100
@@ -1110,6 +1134,7 @@ static void pulse_exec(void *o, int32_t v) {
 
 #define F_AGAIN 200 /* sub-actions of A_F used by the front page; paddy_features.inc handles them */
 #define F_CLEAR 201
+static bool g_ring_prep; /* the ring shows the preparation step's progress and temperature, not the percent printed */
 static void ring_sized(lv_obj_t *p, int x, int y, int d, lv_color_t c) { /* a thick arc on a light track, the percent huge inside */
     lv_obj_t *arc = lv_arc_create(p);
     lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
@@ -1126,6 +1151,15 @@ static void ring_sized(lv_obj_t *p, int x, int y, int d, lv_color_t c) { /* a th
     lv_obj_set_style_arc_rounded(arc, true, LV_PART_INDICATOR);
     lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(arc, 0, 0);
+    if (g_ring_prep) {
+        paddy_prep_t pr;
+        paddy_prep(&G.v, &pr);
+        lv_arc_set_value(arc, pr.pct);
+        bound(arc, B_PARC, 0);
+        G.bind[G.nbind - 1].num = pr.pct;
+        bound(lab(p, "0", 64, P.text, x, y + (d - 76) / 2, d, LV_TEXT_ALIGN_CENTER), B_PTEMP, 0);
+        return;
+    }
     lv_arc_set_value(arc, G.st.percent);
     bound(arc, B_ARC, 0);
     G.bind[G.nbind - 1].num = G.st.percent;
@@ -1316,6 +1350,97 @@ static void watch_chip_draw(lv_obj_t *p, int x, int y, int w, int h) {
     lv_obj_add_flag(l, LV_OBJ_FLAG_USER_1); /* a long reason may end in dots on purpose */
 }
 
+/* The print screen while it prepares, prints or is paused: the ring and a status word with the time and when it is ready, the picture of the
+ * plate on the bed, and one wide item card (title, part and plate, a short summary, the current layer, and the Watching and safety chips). */
+static void build_print_top(lv_obj_t *r) {
+    bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
+    const int RG = 200, ringx = 60, ringy = 112, cx = 300, cw = 526, picx = 850, picw = 1280 - PADX - 850, pich = 256;
+    g_ring_prep = heat;
+    ring_sized(r, ringx, ringy, RG, paused ? P.warn : P.acc);
+    g_ring_prep = false;
+    if (heat) {
+        paddy_prep_t pr;
+        paddy_prep(&G.v, &pr);
+        lv_obj_t *w = lab(r, pr.step, 40, P.text, cx, ringy + 2, cw + 60, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(w, LV_LABEL_LONG_MODE_DOTS);
+        bound(lab(r, "", 72, P.text, cx - 2, ringy + 56, cw, LV_TEXT_ALIGN_LEFT), B_PTEMP, 1);
+        bound(lab(r, "", 26, P.dim, cx + 2, ringy + 160, cw, LV_TEXT_ALIGN_LEFT), B_PTEMP, 2);
+    } else {
+        lab(r, paused ? "Paused" : "Printing", 40, paused ? P.warn : P.text, cx, ringy + 2, cw, LV_TEXT_ALIGN_LEFT);
+        bound(lab(r, "0 min", 84, P.text, cx - 2, ringy + 50, cw, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0); /* the time left, the headline */
+        bound(lab(r, "", 26, P.dim, cx + 2, ringy + 158, cw, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* Ready by 11:54 PM */
+    }
+    home_picture(r, picx, ringy - 4, picw, pich);
+    /* the item card */
+    const int cy = 372, ch = 216;
+    card(r, PADX, cy, 1192, ch);
+    static const paddy_pinfo_t none;
+    const paddy_pinfo_t *pi = pinfo_get();
+    if (!pi->job[0] || strcmp(pi->job, G.st.job)) pi = &none; /* what the server said about another print is not this print's */
+    char ti[96], part[140], facts[120], mat[60];
+    paddy_pinfo_card(pi, G.st.job[0] ? jname() : "Print", ti, sizeof ti, part, sizeof part, facts, sizeof facts, mat, sizeof mat);
+    lv_obj_t *tl = lab(r, ti, 36, P.text, PADX + 28, cy + 8, 1136, LV_TEXT_ALIGN_LEFT);
+    lv_label_set_long_mode(tl, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_add_flag(tl, LV_OBJ_FLAG_USER_1);
+    if (part[0]) {
+        lv_obj_t *pl = lab(r, part, 26, P.dim, PADX + 28, cy + 54, 1136, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(pl, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(pl, LV_OBJ_FLAG_USER_1);
+    }
+    if (facts[0]) {
+        lv_obj_t *fl = lab(r, facts, 26, P.dim, PADX + 28, cy + 88, 1136, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(fl, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(fl, LV_OBJ_FLAG_USER_1);
+    }
+    {   /* the material with its colors, then the layer the print is on */
+        int mx = PADX + 28, my = cy + 122;
+        for (int i = 0; i < pi->nfil && i < PADDY_PINFO_FIL; i++) {
+            if (pi->fil[i].color[0] != '#') continue;
+            lv_obj_t *d = dot(r, mx, my + 4, 24, parse_color(pi->fil[i].color));
+            lv_obj_set_style_border_width(d, 2, 0);
+            lv_obj_set_style_border_color(d, P.line, 0);
+            mx += 32;
+        }
+        if (mat[0]) {
+            lv_point_t ms;
+            lv_text_get_size(&ms, mat, F(26), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            lab(r, mat, 26, P.text, mx, my, ms.x + 8, LV_TEXT_ALIGN_LEFT);
+            mx += ms.x + 40;
+        }
+        paddy_tip_t tp;
+        int tipw = 0;
+        if (tip_chip_model(&tp)) tipw = tip_chip_draw(r, &tp, PADX + 16, my - 6, 40, 1160, true); /* the print tip for this material, at the right end */
+        if (!heat) {
+            lv_obj_t *ll = bound(lab(r, "", 26, P.text, mx, my, PADX + 1164 - mx - (tipw ? tipw + 16 : 0), LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
+            lv_label_set_long_mode(ll, LV_LABEL_LONG_MODE_DOTS);
+        }
+    }
+    {   /* the chips at the bottom: Watching, and the safety state (Hot inside) */
+        int chx = PADX + 24, chy = cy + ch - 50;
+        paddy_watch_chip_t wc;
+        paddy_watch_chip(&G.st, G.v.mode, now_s(), &wc);
+        if (wc.shown) { watch_chip_draw(r, chx, chy, 560, 38); chx += 560 + 16; }
+        paddy_safety_info_t sf;
+        paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
+        if (sf.level != PADDY_SAFE_NONE) {
+            lv_color_t fg = sf.level == PADDY_SAFE_OK ? P.ok : sf.level == PADDY_SAFE_WARM ? P.warn : P.err;
+            char st[100];
+            snprintf(st, sizeof st, "%s  \xC2\xB7  %s", sf.head, sf.line);
+            int sw = PADX + 1192 - 24 - chx;
+            if (sw > 600) sw = 600;
+            lv_obj_t *chip = box(r, chx, chy, sw, 38, lv_color_mix(fg, P.card, 40), 19);
+            lv_obj_set_style_border_width(chip, 2, 0);
+            lv_obj_set_style_border_color(chip, fg, 0);
+            lab(chip, sf.level == PADDY_SAFE_OK ? LV_SYMBOL_OK : LV_SYMBOL_WARNING, 24, fg, 10, 3, 34, LV_TEXT_ALIGN_LEFT);
+            lv_obj_t *sl = lab(chip, st, 24, P.text, 50, 3, sw - 62, LV_TEXT_ALIGN_LEFT);
+            lv_label_set_long_mode(sl, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_add_flag(sl, LV_OBJ_FLAG_USER_1);
+        }
+    }
+    lv_obj_t *tap = btn(r, PADX, cy, 1192, 112, NULL, 0, K_ICON, A_GO, S_DETAILS, 0); /* a tap on the item's title and facts opens Print details */
+    lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
+}
+
 static void build_home(lv_obj_t *r) {
     top_home(r);
     int midy = 24 + 88 + 20;
@@ -1385,6 +1510,7 @@ static void build_home(lv_obj_t *r) {
     /* One skeleton for every state, as in the reference: the ring and the name, time and state in the middle, the print on the right;
      * a safety bar; a strip that says what matters in this moment; the buttons. Light and calm, one accent. */
     bool done = G.v.mode == PADDY_MODE_DONE, failed = G.v.mode == PADDY_MODE_FAILED;
+    if (heat || G.v.mode == PADDY_MODE_PRINTING || paused) { build_print_top(r); goto buttons; }
     const int RG = 200, ringx = 60, ringy = 112, cx = 300, cw = 526, picx = 850, picw = 1280 - PADX - 850, pich = 256;
     ring_sized(r, ringx, ringy, RG, done ? P.ok : failed ? P.err : paused ? P.warn : P.acc);
     paddy_safety_info_t sf;
@@ -1513,6 +1639,7 @@ static void build_home(lv_obj_t *r) {
         }
         }
     }
+buttons:
     {   /* buttons: Pause, Stop, Details; Cancel while it heats; Print again, Clear plate, Details when it has ended */
         const int by = 604, bh = 76, gap = 24; /* ends at 680; the timeout strip owns 692 and below */
         int bx = PADX;
