@@ -971,7 +971,7 @@ static void test_features(void) {
     /* costs */
     paddy_costs_t c;
     const char *cj = "{\"pricePerKg\":22,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"\xE2\x82\xAC\",\"timelapse\":true}";
-    CHECK(paddy_costs_parse(cj, strlen(cj), &c) && c.price_kg == 22 && c.kwh == 0.15 && c.watts == 110 && c.timelapse && !strcmp(c.currency, "\xE2\x82\xAC"));
+    CHECK(paddy_costs_parse(cj, strlen(cj), &c) && c.price_kg == 22 && c.kwh > 0.1499999 && c.kwh < 0.1500001 && c.watts == 110 && c.timelapse && !strcmp(c.currency, "\xE2\x82\xAC"));
     paddy_costs_step(&c, 0, -1); CHECK(c.price_kg == 21);
     paddy_costs_step(&c, 1, 1); CHECK(c.kwh > 0.159 && c.kwh < 0.161);
     paddy_costs_step(&c, 2, -1); CHECK(c.watts == 100);
