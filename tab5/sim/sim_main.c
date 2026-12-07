@@ -1593,7 +1593,7 @@ int main(int argc, char **argv) {
         spin(20);
         shot("v21-printing");
         EXPECT(HAS("PRINTING") && HAS("Ready by") && HAS("42") && HAS("Pause") && HAS("Hold to stop") && HAS("More"));
-        EXPECT(HAS("Keep door open a little") && HAS("Do not touch inside") && HAS("NOZZLE") && HAS("AIRFLOW")); /* the data chips of the two rows */
+        EXPECT(HAS("Keep door open a little") && HAS("Do not touch inside") && HAS("NOZZLE") && HAS("AUX FAN")); /* the data chips of the two rows */
         PAGE(2);
         shot("v26-dbg-page2");
         EXPECT(HAS("AMS 2 Pro Lattice Dry Pods") && HAS("Part: Feeder cover and 3 more"));

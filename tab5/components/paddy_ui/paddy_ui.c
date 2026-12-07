@@ -892,7 +892,7 @@ static void anim_loop(lv_obj_t *o, lv_anim_exec_xcb_t cb, int from, int to, int 
 static void ai_icon(lv_obj_t *p, int x, int y, int d, paddy_ai_t st) {
     if (st == PADDY_AI_HIDDEN) return;
     lv_obj_t *b = btn(p, x, y, d, d, NULL, 0, K_ICON, A_AI, 0, 0);
-    lv_obj_set_style_radius(b, 20, 0);
+    lv_obj_set_style_radius(b, 8, 0);
     lv_color_t tone = st == PADDY_AI_POSSIBLE ? P.warn : st == PADDY_AI_FAILING ? P.err : st == PADDY_AI_UNREACHABLE ? P.dim : P.ok;
     if (st == PADDY_AI_WATCHING || st == PADDY_AI_CHECKING) { /* calm: a green ring dot in a dark green square */
         lv_obj_set_style_bg_color(b, lv_color_mix(tone, P.card, 40), 0);
@@ -939,7 +939,7 @@ static void sun_btn(lv_obj_t *p, int x, int y, int d) {
     /* the light button: a sun (a ring and eight rays); amber with an amber outline while the light is on */
     bool on = G.st.light;
     lv_obj_t *o = btn(p, x, y, d, d, NULL, 0, K_ICON, A_LIGHT, 0, 0);
-    lv_obj_set_style_radius(o, 13, 0);
+    lv_obj_set_style_radius(o, 8, 0);
     lv_obj_set_style_bg_color(o, on ? hx(0x2c2514) : hx(0x1b2430), 0);
     lv_obj_set_style_border_width(o, 2, 0);
     lv_obj_set_style_border_color(o, on ? hx(0x80601d) : hx(0x394353), 0);
@@ -986,7 +986,7 @@ static void top_home(lv_obj_t *p) {
         if (PADX + 70 + nz.x + 16 + 140 <= ax - 8) view_tag(p, PADX + 70 + nz.x + 16, 14, 140);
     }
     lv_obj_t *gear = btn(p, 1198, 22, 42, 42, LV_SYMBOL_SETTINGS, 18, K_ICON, A_GO, S_SETTINGS, 0);
-    lv_obj_set_style_radius(gear, 13, 0);
+    lv_obj_set_style_radius(gear, 8, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), hx(0xcfd8e5), 0);
     sun_btn(p, 1148, 22, 42);
     {   /* the one square: Print watch and Health together; amber when a Health row needs a look, red when one needs fixing */
