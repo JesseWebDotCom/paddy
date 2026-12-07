@@ -718,7 +718,7 @@ static void f_plate_sheet(lv_obj_t *c) {
     if (FT.err[0]) lab(c, FT.err, 26, P.err, 48, 266, 864, LV_TEXT_ALIGN_LEFT);
     btn(c, 48, 300, 420, 100, "Not yet", 34, K_NORM, A_F, F_PLATE_NO, 0);
     lv_obj_t *yes = btn(c, 492, 300, 420, 100, "Plate is clear, start it", 30, K_PRI, A_F, F_PLATE_YES, 0);
-    if (!paddy_plate_question_holds(&FT.queue, G.view, G.v.mode, online_ok() && G.have_state && G.st.online)) {
+    if (!paddy_plate_question_holds(&FT.queue, G.view, G.v.mode, online_ok() && G.have_state && G.st.online && paddy_safe_touch(true, G.st.bed_now, G.st.nozzle_now))) {
         disable(yes); /* the printer stopped being free while this was open: say why, it closes by itself */
         if (!FT.err[0]) lab(c, online_ok() && G.have_state && G.st.online ? "A print is already running. This will wait in the queue." : "The printer is offline. This will wait in the queue.",
                             26, P.dim, 48, 266, 864, LV_TEXT_ALIGN_LEFT);
@@ -1583,12 +1583,12 @@ static void feat_http(int what, int status, const char *body, size_t len) {
 static void feat_check_plate(void) {
     /* An open question goes away by itself when the printer is no longer free, or the item left the queue. */
     if (G.sheet == SH_FEAT && FT.sheet == F_SHEET_PLATE &&
-        !paddy_plate_question_holds(&FT.queue, G.view, G.v.mode, online_ok() && G.have_state && G.st.online)) {
+        !paddy_plate_question_holds(&FT.queue, G.view, G.v.mode, online_ok() && G.have_state && G.st.online && paddy_safe_touch(true, G.st.bed_now, G.st.nozzle_now))) {
         f_close();
         return;
     }
     if (G.sheet != SH_NONE || G.screen == S_CAMERA) return;
-    if (!paddy_plate_question(&FT.queue, FT.plate_dismissed, G.view, G.v.mode, online_ok() && G.have_state && G.st.online)) return;
+    if (!paddy_plate_question(&FT.queue, FT.plate_dismissed, G.view, G.v.mode, online_ok() && G.have_state && G.st.online && paddy_safe_touch(true, G.st.bed_now, G.st.nozzle_now))) return;
     FT.err[0] = 0;
     play(PADDY_TONE_ASK);
     saver_wake_for_event();

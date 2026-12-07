@@ -431,6 +431,16 @@ static char *edit(const char *base, const char *from, const char *to) {
     return o;
 }
 
+/* The same state with the heaters cold (30 and 28 degrees): the plate-clear question and the "remove the part" rows only show when it is safe to touch. */
+static char *cool(const char *s) {
+    static char buf[4096];
+    const char *hot = "\"nozzle\":{\"now\":214.6,\"target\":215},\"bed\":{\"now\":60,\"target\":60}";
+    const char *p = strstr(s, hot);
+    if (!p) { snprintf(buf, sizeof buf, "%s", s); return buf; }
+    snprintf(buf, sizeof buf, "%.*s%s%s", (int)(p - s), s, "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":28,\"target\":0}", p + strlen(hot));
+    return buf;
+}
+
 /* make -C tab5/sim HELP=1: every lesson card, the list, the welcome offer, the ? buttons and the swipe */
 static void help_shots(void) {
     paddy_ui_set_link(PADDY_LINK_LIVE);
@@ -2143,6 +2153,29 @@ int main(int argc, char **argv) {
             EXPECT(HAS("DONE") && HAS("Remove the part") && HAS("Clear the plate") && HAS("Print again") && !HAS("Do not touch inside"));
             overlap_rule("moment done cool");
             strip_rule("done");
+            { /* the reach-in rule: with the bed or the nozzle at 45 or more, or a reading missing (0), no screen tells anyone to clear the plate or remove the part,
+               * and the hot warning never shares the panel with one. Every finished or idle state, at each combination. */
+                static const char *ph[] = {"\"phase\":\"done\",\"percent\":100", "\"phase\":\"failed\"", "\"phase\":\"idle\""};
+                static const int tv[] = {0, 44, 45, 80};
+                for (int pi = 0; pi < 3; pi++)
+                    for (int bi = 0; bi < 4; bi++)
+                        for (int ni = 0; ni < 4; ni++) {
+                            char tt[160], ss[4096];
+                            snprintf(tt, sizeof tt, "\"nozzle\":{\"now\":%d,\"target\":0},\"bed\":{\"now\":%d,\"target\":0}", tv[ni], tv[bi]);
+                            char *t1 = strdup(edit(PRINTING, "\"phase\":\"printing\"", ph[pi]));
+                            snprintf(ss, sizeof ss, "%s", edit(t1, hotn, tt));
+                            free(t1);
+                            feed(ss);
+                            spin(40);
+                            feed(ss); /* a second report: the heat tracker needs two */
+                            spin(40);
+                            const bool safe = paddy_safe_touch(true, tv[bi], tv[ni]);
+                            const bool reach = HAS("Clear the plate") || HAS("Remove the part");
+                            sim_pass++;
+                            if (reach && !safe) { shot(bi == 0 ? "reach-fail-a" : "reach-fail-b"); sim_fail++; printf("  FAIL reach-in line while not safe (phase %d, bed %d, nozzle %d, clear=%d remove=%d)\n", pi, tv[bi], tv[ni], HAS("Clear the plate"), HAS("Remove the part")); }
+                            if (reach && HAS("Do not touch inside")) { sim_fail++; printf("  FAIL warning and reach-in together (phase %d, bed %d, nozzle %d)\n", pi, tv[bi], tv[ni]); }
+                        }
+            }
             feed(edit(edit(done0, hotn, "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":28,\"target\":0}"), "Benchy hull", "A_really_long_file_name_with_many_underscores_and_words_that_goes_on_and_on_and_on_and_on_for_a_long_time_v12_final_final2"));
             spin(20);
             shot("moment-done-longname");
@@ -2585,7 +2618,7 @@ int main(int argc, char **argv) {
             free(unseen);
         }
         printf("  --- the plate question never closes by itself, and while it is up the clock screen does not start\n");
-        feed(edit(idle, "\"askAlerts\":true", "\"askAlerts\":false"));
+        feed(cool(edit(idle, "\"askAlerts\":true", "\"askAlerts\":false")));
         on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"}],\"awaitingClear\":true}");
         lv_display_trigger_activity(NULL);
         advance(100000);
@@ -3384,7 +3417,7 @@ int main(int argc, char **argv) {
         n_post = 0;
         EXPECT(tap_label("Start") && last_post_what == PADDY_API_QSTART && strstr(last_post_body, "ab12"));
         paddy_ui_goto("home");
-        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+        feed(cool(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\"")));
         snprintf(qbuf, sizeof qbuf, QUEUE, "true");
         on_http(PADDY_API_QUEUE, 200, qbuf);
         advance(2000);
@@ -3400,7 +3433,7 @@ int main(int argc, char **argv) {
         feed(PRINTING);
         snprintf(qbuf, sizeof qbuf, QUEUE, "false");
         on_http(PADDY_API_QUEUE, 200, qbuf);
-        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+        feed(cool(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\"")));
         snprintf(qbuf, sizeof qbuf, QUEUE, "true");
         on_http(PADDY_API_QUEUE, 200, qbuf);
         advance(2000);
@@ -3418,14 +3451,14 @@ int main(int argc, char **argv) {
                 feed(PRINTING);
                 snprintf(qbuf, sizeof qbuf, QUEUE, "false");
                 on_http(PADDY_API_QUEUE, 200, qbuf);
-                feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+                feed(cool(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\"")));
                 snprintf(qbuf, sizeof qbuf, QUEUE, "true");
                 on_http(PADDY_API_QUEUE, 200, qbuf);
                 advance(2000);
                 EXPECT(find_label(lv_layer_top(), "Plate is clear"));
                 char rep[64];
                 snprintf(rep, sizeof rep, "\"phase\":\"%s\"", busy_phase[k]);
-                feed(edit(PRINTING, "\"phase\":\"printing\"", rep));
+                feed(cool(edit(PRINTING, "\"phase\":\"printing\"", rep)));
                 advance(2000);
                 printf("    plate question closes when the printer is %s\n", busy_phase[k]);
                 EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
@@ -3433,7 +3466,7 @@ int main(int argc, char **argv) {
                 EXPECT(!find_label(lv_layer_top(), "Plate is clear"));
             }
             /* the server says the printer is not free (a print began another way) */
-            feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""));
+            feed(cool(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\"")));
             on_http(PADDY_API_QUEUE, 200, "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1}}],\"awaitingClear\":true,\"printerFree\":false}");
             advance(2000);
             EXPECT(!find_label(lv_layer_top(), "Plate is clear"));

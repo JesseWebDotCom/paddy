@@ -199,7 +199,8 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(s2(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}))!=='Do not touch inside')fail('a hot warming printer needs the safety line');
   const hot62=pl({mode:'idle',bed:[62,0],nozzle:[30,0]});
   if(s1(hot62)!=='Do not touch inside'||hot62.slots[0].s!=='Bed is 62°'||hot62.slots[0].c!==X.HS.RED)fail('a hot idle printer leads with the red safety line naming the temperature');
-  if(pl({mode:'idle',bed:[45,0],nozzle:[30,0]}).slots[0].t==='Do not touch inside')fail('45 degrees is not above 45');
+  if(pl({mode:'idle',bed:[44,0],nozzle:[30,0]}).slots[0].t==='Do not touch inside')fail('44 degrees is under 45: safe');
+  if(pl({mode:'idle',bed:[45,0],nozzle:[30,0]}).slots[0].t!=='Do not touch inside')fail('45 degrees is not under 45: not safe to touch');
   if(s1(pl({mode:'idle',bed:[26,0],nozzle:[120,0]}))!=='Do not touch inside'||pl({mode:'idle',bed:[26,0],nozzle:[120,0]}).slots[0].s!=='Nozzle is 120°')fail('a hot nozzle is named');
   const dh=pl({mode:'done',bed:[62,0],nozzle:[40,0],coolMin:12});
   if(s1(dh)!=='Do not touch inside'||s2(dh)!=='Wait for plate to cool'||dh.slots[1].s!=='About 12 min left')fail('done and hot: the warning leads and the plate must cool first');

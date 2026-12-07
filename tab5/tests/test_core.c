@@ -112,6 +112,10 @@ static void test_view(void) {
     s.error[0] = 0;
     s.bed_now = 40;
     paddy_view_derive(&s, false, &v);
+    /* the reach-in rule: online, both readings present (0 is missing), both under 45 */
+    CHECK(paddy_safe_touch(true, 30, 30) && paddy_safe_touch(true, 44, 44));
+    CHECK(!paddy_safe_touch(true, 45, 30) && !paddy_safe_touch(true, 30, 45) && !paddy_safe_touch(true, 0, 30) && !paddy_safe_touch(true, 30, 0));
+    CHECK(!paddy_safe_touch(false, 30, 30));
     CHECK(v.mode == PADDY_MODE_HEATING && v.stage == 0);
     {   /* the printer's own step names the warming row; without one the row says what it always said */
         paddy_pcard_t pc;

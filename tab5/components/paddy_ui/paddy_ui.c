@@ -3570,6 +3570,7 @@ static uint32_t root_key(void) {
         chip_model(&cc);
         h = h32(h, (uint32_t)(cc.shown + cc.external * 2 + cc.known * 4 + cc.low * 8 + cc.short_ * 16 + (cc.slot + 1) * 32 + cc.remain * 512 + cc.need_g * 65536));
     }
+    h = h32(h, paddy_safe_touch(G.st.online, G.st.bed_now, G.st.nozzle_now) ? 1u : 0u); /* the reach-in rule changes the instruction rows */
     h = h32(h, (uint32_t)(paddy_temp_state(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_state(G.v.bed_now, G.v.bed_target) * 16 +
                           paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
     h = h32(h, (uint32_t)(skip_offered() ? 1 : 0));
@@ -3919,7 +3920,7 @@ static void saver_refresh(void) {
     lv_obj_set_pos(G.saver_l1, 0, busy_ ? 262 : 150);
     lv_obj_set_pos(G.saver_l2, 0, busy_ ? 262 : 214);
     lv_obj_set_pos(G.saver_bar, 0, 312);
-    const bool hot_ = G.v.nozzle_now > PADDY_HEAT_HOT_C || G.v.bed_now > PADDY_HEAT_HOT_C;
+    const bool hot_ = !paddy_safe_touch(G.st.online, G.st.bed_now, G.st.nozzle_now);
     lv_label_set_text(G.saver_alert, offline ? "" : sv.alert[0] ? sv.alert : (hot_ && G.v.mode != PADDY_MODE_IDLE) ? LV_SYMBOL_WARNING "  Do not touch inside" : ""); /* the safety line stays while it is hot */
     lv_obj_set_pos(G.saver_alert, 0, 352);
     lv_obj_set_style_text_color(G.saver_alert, sv.level == PADDY_PC_OK ? hx(0xff9a90) : sv.level == PADDY_PC_ERROR ? hx(0xff9a9a) : hx(0xffb35c), 0);

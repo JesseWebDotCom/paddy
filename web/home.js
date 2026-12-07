@@ -83,11 +83,14 @@ const HS_BTN={printing:'p',paused:'p',warming:'w',ready:'i',doneHot:'d',doneCool
    ai, safe (psAi, psSafe results), type (the REPORTED filament), tipsOn, door, notices, filamentErr, endedMin (minutes since the print ended, -1 unknown),
    tookMin (-1 unknown), layers, coolMin (-1 unknown), conn}
    out: {key, th, status, icon, big, bigSize, sub, pc:{kind:'pct'|'deg', n, lab}, bar, slots:[s1,s2], btn, top} */
+/* The one rule for anything that tells a person to reach into the printer (clear the plate, remove the part, is the plate clear): safe only when online, both
+   temperatures are reported (0 means missing) and the bed and the nozzle are both under 45. Mirrors paddy_safe_touch in the Tab5 core. */
+function hsSafeTouch(bed,noz,online){return online!==false&&bed>0&&noz>0&&bed<HS.HOT_C&&noz<HS.HOT_C}
 function hsPlan(x){
  const P=psL().panel,T=psL().status,H=psL().home,S_=psL().saver;
  const deg=v=>x.units==='F'?Math.round(v*9/5+32)+'°':Math.round(v)+'°';
  const live=['printing','paused','heating'].includes(x.mode),paused=x.mode==='paused',done=x.mode==='done',failed=x.mode==='failed';
- const hotMax=Math.max(x.bed[0],x.nozzle[0]),hot=hotMax>HS.HOT_C,nozHot=x.nozzle[0]>x.bed[0];
+ const hotMax=Math.max(x.bed[0],x.nozzle[0]),hot=!hsSafeTouch(x.bed[0],x.nozzle[0],x.mode!=='offline'),nozHot=x.nozzle[0]>x.bed[0];
  const top=live?psTop(x.ai,x.safe):null;
  let key;
  if(top)key=top.k==='er'?'error':'warning';
@@ -151,7 +154,7 @@ function hsPlan(x){
   const p=fromP('safetyTemp',{name:hotName,deg:deg(hotMax)});o.slots[0]=slot('hand-stop',HS.RED,p.t,p.s,true,heat);
   if(done){const w=x.coolMin>0?fromP('coolWait',{min:x.coolMin}):fromP('coolWaitNo');o.slots[1]=slot('clock',HS.BLU,w.t,w.s)}
   else if(failed){const w=fromP('failedCheck');o.slots[1]=slot('triangle',HS.AMB,w.t,w.s)}
-  else{const w=x.endedMin>=0?fromP('clearPlateAgo',{ago:ended}):fromP('pickPrint');o.slots[1]=slot(x.endedMin>=0?'eraser':'books',HS.BLU,w.t,w.s)}
+  else{const w=x.endedMin>=0?(x.coolMin>0?fromP('coolWait',{min:x.coolMin}):fromP('coolWaitNo')):fromP('pickPrint');o.slots[1]=slot(x.endedMin>=0?'clock':'books',HS.BLU,w.t,w.s)} /* hot: wait, never clear the plate */
  }else if(done){
   const a=fromP('removePart',{deg:deg(x.bed[0])}),b=fromP('clearPlate');
   o.slots=[slot('hand-grab',HS.GRN,a.t,a.s),slot('eraser',HS.BLU,b.t,b.s)];

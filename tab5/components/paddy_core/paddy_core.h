@@ -570,6 +570,9 @@ void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, i
 
 enum { PADDY_HEAT_BED, PADDY_HEAT_NOZZLE, PADDY_HEAT_N };
 typedef enum { PADDY_HEAT_NONE, PADDY_HEAT_WARMING, PADDY_HEAT_READY, PADDY_HEAT_HOT, PADDY_HEAT_COOLED } paddy_heat_state_t;
+/* The one rule for anything that tells a person to reach into the printer (clear the plate, remove the part, is the plate clear): it is safe to
+ * touch only when the printer is online, both temperatures are reported (0 means missing) and the bed and the nozzle are both under 45. */
+bool paddy_safe_touch(bool online, double bed, double nozzle);
 #define PADDY_HEAT_HOT_C 45  /* above this and not heating: hot */
 #define PADDY_HEAT_COOL_C 40 /* back under this after hot: cool ("Bed cool" for PADDY_HEAT_READY_MS) */
 #define PADDY_HEAT_READY_MS 5000 /* how long "ready" stays on screen */

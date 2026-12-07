@@ -682,7 +682,7 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     char t1[64], s1[100], t2[64], s2[64];
     int k1 = V_DOOR, k2 = V_ERASER;
     lv_color_t c1 = hx(V->c_amber), c2 = hx(V->c_blue);
-    bool hot = G.v.nozzle_now > PADDY_HEAT_HOT_C || G.v.bed_now > PADDY_HEAT_HOT_C;
+    bool hot = !paddy_safe_touch(G.st.online, G.st.bed_now, G.st.nozzle_now); /* missing readings count as hot */
     t1[0] = s1[0] = t2[0] = s2[0] = 0;
     if (vs == VS_DONE || vs == VS_FAILED || vs == VS_READY) {
         char dg[24];
@@ -691,8 +691,9 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
             k1 = V_CLUB; c1 = hx(V->c_red);
             snprintf(t1, sizeof t1, "Do not touch inside");
             snprintf(s1, sizeof s1, "Bed is %s", dg);
-            if (vs == VS_READY) { snprintf(t2, sizeof t2, "Clear the plate"); snprintf(s2, sizeof s2, "Before the next print"); }
-            else { k2 = V_CLOCK; snprintf(t2, sizeof t2, "Wait for the plate to cool"); snprintf(s2, sizeof s2, "Bed is %s", dg); }
+            k2 = V_CLOCK; /* hot: never a reach-in instruction next to the warning */
+            snprintf(t2, sizeof t2, "Wait for the plate to cool");
+            snprintf(s2, sizeof s2, "Bed is %s", dg);
         } else {
             k1 = V_CHECK; c1 = hx(V->c_green);
             if (vs == VS_READY) { snprintf(t1, sizeof t1, "Printer is ready"); snprintf(s1, sizeof s1, "Plate is %s", dg); }
