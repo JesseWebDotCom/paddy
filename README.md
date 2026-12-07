@@ -71,7 +71,7 @@ The P1S is tested. The P1P, A1, A1 mini, X1 Carbon, X1E and H2D are in Paddy's t
 <details>
 <summary>Legal notice</summary>
 
-Paddy is open-source software for personal, self-hosted, non-commercial use by you and your household. It is not affiliated with, endorsed by, or sponsored by Bambu Lab or any platform it can connect to. All product names and trademarks belong to their respective owners. You are responsible for complying with the terms and laws that apply to you and the services you access.
+Paddy is free and open source software under the MIT License: you may use, copy, change and share it under the terms in [LICENSE](LICENSE). It is built for your own printer on your own network. It is not affiliated with, endorsed by, or sponsored by Bambu Lab or any platform it can connect to. All product names and trademarks belong to their respective owners. You are responsible for complying with the terms and laws that apply to you and the services you access.
 
 </details>
 

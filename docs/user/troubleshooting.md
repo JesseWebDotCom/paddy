@@ -122,6 +122,8 @@ Printers sometimes change how they report data. Open an [issue](https://github.c
 
 ## If the printer did not accept a change {#not-accepted}
 
+Temperature, fan and speed changes only work while the printer accepts commands from Paddy. Some Bambu Lab firmware only accepts them in Developer Mode, and we have not verified which of these controls work on a stock P1S with the current firmware. Status, the camera, the light and the AI do not depend on this.
+
 You change a temperature, a fan or the speed, and the printer keeps its old setting. Paddy shows a notice with the printer's code, **0500 0500 0001 0007**. The printer's own wording is "MQTT Command verification failed". It means the printer rejected a command. There are two causes, and Paddy's notice says which one it is.
 
 **The printer is busy starting a print.** While a job is being sent and prepared, the printer holds its temperatures. Paddy shows "busy starting a print". Wait until the print has started and try again.
