@@ -872,7 +872,6 @@ static void pc_fill_exec(void *o, int32_t v) {
     lv_obj_set_style_border_color((lv_obj_t *)o, lv_color_mix(pc_hi, pc_base, (uint8_t)(v > 120 ? 255 : v * 2)), 0);
 }
 static void pc_opa_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
-static void pc_border_exec(void *o, int32_t v) { lv_obj_set_style_border_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
 /* a slow back and forth between two values, for as long as the object lives; nothing when Animations is off */
 static void anim_loop(lv_obj_t *o, lv_anim_exec_xcb_t cb, int from, int to, int ms, int delay) {
     if (!G.pf.anim) return;
@@ -924,19 +923,8 @@ static void ai_icon(lv_obj_t *p, int x, int y, int d, paddy_ai_t st) {
 
 /* Where the small chips left of the icons (View only, Door open, Update ready, notices) start: just after the printer's name, so the AI and Health
  * icons (which sit before the spools) never run into them. */
-static int top_left_chip_x(void) {
-    lv_point_t nz = {0, 0};
-    if (G.st.name[0]) lv_text_get_size(&nz, G.st.name, F(32), 0, 0, 330, LV_TEXT_FLAG_NONE);
-    int x = PADX + 88 + nz.x + 28;
-    return x < 330 ? 330 : x > 470 ? 470 : x;
-}
 
 /* where the page dots go: the middle of the header, or just left of the AI eye when the spools push it past the middle */
-static int hdr_dots_cx(void) {
-    const int fw = fil_strip_count() > 0 ? fil_strip_count() * FS_COL + 24 : 0;
-    const int ax = 1280 - PADX - 80 * 3 - 24 - 14 - fw - 12 - 76;
-    return ax - 24 - 60 < 640 ? ax - 24 - 60 : 640;
-}
 
 static void sun_btn(lv_obj_t *p, int x, int y, int d) {
     /* the light button: a sun (a ring and eight rays); amber with an amber outline while the light is on */
@@ -1297,12 +1285,6 @@ static void temp_icon(lv_obj_t *p, int x, int y, int kind, int now, int target) 
 }
 
 /* one tile: the icon and the number. The name is not drawn; it is only for people who use a screen reader on the web. */
-static void tile(lv_obj_t *p, int x, int y, int w, int kind, int bkind, int now, int target) {
-    btn(p, x, y, w, 120, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0);
-    temp_icon(p, x + 28, y + 36, kind, now, target);
-    bound(lab(p, "0", 56, P.text, x + 28 + 48 + 20, y + 30, w - 56 - 68, LV_TEXT_ALIGN_LEFT), bkind, 0);
-    temp_arrow(p, x + w - 64, y + 40, now, target);
-}
 
 /* a small pill on the printer picture: the live number in its heat color, with the arrow while it heats or cools */
 static void art_pill(lv_obj_t *p, int x, int y, int bkind, int now, int target) {
@@ -1365,30 +1347,6 @@ void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot) {
     render(false);
 }
 
-static void spinner_step(lv_obj_t *p, int x, int y, int state) {
-    /* state: 0 todo, 1 now, 2 done */
-    lv_obj_t *c = holder(p, x, y, 42, 42);
-    lv_obj_set_style_radius(c, LV_RADIUS_CIRCLE, 0);
-    if (state == 2) {
-        lv_obj_set_style_bg_color(c, P.ok, 0);
-        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
-        lab(c, LV_SYMBOL_OK, 28, hx(0x04230f), 7, 6, 0, LV_TEXT_ALIGN_LEFT);
-    } else {
-        lv_obj_set_style_border_width(c, 4, 0);
-        lv_obj_set_style_border_color(c, state == 1 ? P.acc : P.line, 0);
-        if (state == 1 && G.pf.anim) {
-            lv_obj_t *sp = lv_spinner_create(c);
-            lv_obj_remove_flag(sp, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_set_size(sp, 42, 42);
-            lv_obj_set_pos(sp, -4, -4);
-            lv_spinner_set_anim_params(sp, 1000, 90);
-            lv_obj_set_style_arc_width(sp, 4, LV_PART_MAIN);
-            lv_obj_set_style_arc_width(sp, 4, LV_PART_INDICATOR);
-            lv_obj_set_style_arc_color(sp, P.line, LV_PART_MAIN);
-            lv_obj_set_style_arc_color(sp, P.acc, LV_PART_INDICATOR);
-        }
-    }
-}
 
 static void fil_chip(lv_obj_t *p, int x, int y, int h, int maxw); /* paddy_features.inc */
 static bool fil_alarm(void);   /* the filament is low or will not last the print */
@@ -1408,23 +1366,6 @@ static const char *jname(void) {
 }
 
 /* Cuts a text to whole words so it fits max_lines at this size and width, and says "..." after a word, never in the middle of one. */
-static void clamp_words(char *out, size_t n, const char *text, int px, int width, int max_lines) {
-    snprintf(out, n, "%s", text);
-    lv_point_t sz;
-    int lh = px + px / 4;
-    lv_text_get_size(&sz, out, F(px), 0, 0, width, LV_TEXT_FLAG_NONE);
-    if (sz.y <= lh * max_lines + 2) return;
-    size_t len = strlen(out);
-    while (len > 0) {
-        while (len > 0 && out[len - 1] != ' ') len--; /* back to the end of the word before */
-        if (len == 0) break;
-        out[--len] = 0;
-        char tmp[300];
-        snprintf(tmp, sizeof tmp, "%s...", out);
-        lv_text_get_size(&sz, tmp, F(px), 0, 0, width, LV_TEXT_FLAG_NONE);
-        if (sz.y <= lh * max_lines + 2) { snprintf(out, n, "%s", tmp); return; }
-    }
-}
 
 /* ---------- touch rules: one module (paddy_gesture.c) decides tap, swipe, scroll and hold ---------- */
 static int home_pages(void);
@@ -1606,15 +1547,6 @@ static lv_obj_t *btn_icon_text(lv_obj_t *p, int x, int y, int w, int h, bool squ
     return o;
 }
 
-static void home_pill(lv_obj_t *p, int x, int y) { /* the state in one word: blue while it prints, amber when paused */
-    bool paused = G.v.mode == PADDY_MODE_PAUSED;
-    const char *t = G.v.mode == PADDY_MODE_HEATING ? "Preparing" : paused ? "Paused" : "Printing";
-    lv_point_t sz;
-    lv_text_get_size(&sz, t, F(30), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    int w = sz.x + 56;
-    lv_obj_t *pl = box(p, x, y, w, 60, paused ? P.warn : P.acc, LV_RADIUS_CIRCLE);
-    lab(pl, t, 30, paused ? hx(0x241800) : hx(0xffffff), 0, 11, w, LV_TEXT_ALIGN_CENTER);
-}
 
 /* The AI Watch chip: calm "Watching, looks fine" with the time of the last look, amber for "Check the print", red for "Looks like it is
  * failing", each with its one-line reason. Nothing when AI Watch is off or the printer is not printing. */
@@ -1642,7 +1574,7 @@ static int f_tip_open_id(void); /* paddy_features.inc */
 static lv_color_t pc_text_on(paddy_pc_level_t lv) { return lv == PADDY_PC_OK ? P.text : hx(0xffffff); }
 #define MX 38 /* the mock's 3 percent side margin */
 static void build_print_top(lv_obj_t *r) {
-    const bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
+    const bool heat = G.v.mode == PADDY_MODE_HEATING;
     paddy_pcard_t pc;
     paddy_printcard_u(&G.st, &G.v, now_s(), G.pf.units, &pc);
     static const paddy_pinfo_t none;
@@ -2023,56 +1955,6 @@ buttons:
     }
 }
 
-static void build_alertcard(lv_obj_t *r) {
-    bool low = G.v.mode == PADDY_MODE_LOWFIL;
-    lv_color_t c = low ? P.warn : P.err;
-    lv_obj_t *a = box(r, PADX, 24, 1192, 664, low ? P.warnbg : P.errbg, 32);
-    lv_obj_set_style_clip_corner(a, true, 0);
-    box(a, 0, 0, 16, 664, c, 0);
-    lab(a, low ? LV_SYMBOL_WARNING "  Filament is running low" : LV_SYMBOL_WARNING "  Print paused", 64, c, 56, 34, 1000, LV_TEXT_ALIGN_LEFT);
-    help_btn(a, 1192 - 88 - 28, 28);
-    char t[160];
-    if (low) {
-        int rem = G.v.sel_tray >= 0 ? G.st.trays[G.v.sel_tray].remain : -1;
-        if (rem >= 0) snprintf(t, sizeof t, "%d%% left on this spool.", rem);
-        else snprintf(t, sizeof t, "Check the spool.");
-        lab(a, t, 38, P.text, 56, 140, 800, LV_TEXT_ALIGN_LEFT);
-    } else {
-        const char *msg = G.st.error[0] ? G.st.error : "The printer needs attention.";
-        labw(a, msg, strlen(msg) > 110 ? 32 : 38, P.text, 56, 130, 1100);
-        char more[120];
-        if (G.st.error_code[0]) snprintf(more, sizeof more, "Code %s. The print is paused safely. Fix the problem, then resume.", G.st.error_code);
-        else snprintf(more, sizeof more, "The print is paused safely. Fix the problem, then resume.");
-        labw(a, more, 28, P.dim, 56, 262, 790);
-    }
-    {
-        paddy_guide_facts_t gf;
-        guide_facts(&gf);
-        help_sync();
-        paddy_guide_ui_how(a, 900, low ? 126 : 236, 250, 90, &gf); /* what to do about it, as a short card */
-    }
-    if (low || strlen(G.st.error[0] ? G.st.error : "The printer needs attention.") <= 75) fil_chip(a, 56, low ? 204 : 284, 52, 800);
-    lv_obj_t *jr = box(a, 40, 340, 1112, 144, lv_color_mix(hx(0x808080), low ? P.warnbg : P.errbg, 36), 24);
-    lv_obj_t *th = box(jr, 22, 17, 110, 110, hx(0x15171a), 18);
-    printer_art(th, 8, 8, 94);
-    bound(lab(jr, "", 38, P.text, 156, 24, 900, LV_TEXT_ALIGN_LEFT), B_JOB_PCT, 0);
-    lv_obj_t *bar = box(jr, 156, 90, 900, 22, lv_color_mix(hx(0x808080), P.card, 90), 11);
-    lv_obj_t *fill = box(bar, 0, 0, 0, 22, P.acc, 11);
-    bound(fill, B_BAR, 0);
-    int nb = G.st.alert_count > 0 ? 3 : 2, bw = (1112 - 28 * (nb - 1)) / nb, by = 664 - 40 - 100;
-    if (low) {
-        btn(a, 40, by, bw, 100, "Continue", 34, K_PRI, A_DISMISS, 0, 0);
-        btn(a, 40 + bw + 28, by, bw, 100, "Filaments", 34, K_NORM, A_GO, S_FILAMENTS, 0);
-    } else {
-        cbtn(a, 40, by, bw, 100, "Resume print", 34, K_PRI, A_RESUME, 0, 0);
-        cbtn(a, 40 + bw + 28, by, bw, 100, "Cancel print", 34, K_NORM, A_ASK, C_CANCEL, 0);
-    }
-    if (nb == 3) {
-        char t[40];
-        snprintf(t, sizeof t, LV_SYMBOL_WARNING "  Notices (%d)", G.st.alert_count);
-        btn(a, 40 + 2 * (bw + 28), by, bw, 100, t, 34, K_OUT, A_GO, S_NOTICES, 0);
-    }
-}
 
 
 static void build_details(lv_obj_t *r) {
@@ -3997,18 +3879,6 @@ static void saver_place(void) {
 
 static void fade_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
 static void fade_in_done(lv_anim_t *a) { (void)a; }
-static void fade_out_done(lv_anim_t *a) {
-    (void)a;
-    saver_place(); /* it is invisible now: move it, then bring it back */
-    lv_anim_t in;
-    lv_anim_init(&in);
-    lv_anim_set_var(&in, G.saver_blk);
-    lv_anim_set_exec_cb(&in, fade_exec);
-    lv_anim_set_values(&in, 0, 255);
-    lv_anim_set_duration(&in, 600);
-    lv_anim_set_completed_cb(&in, fade_in_done);
-    lv_anim_start(&in);
-}
 
 /* Hop to the next spot: fade out, move, fade in. */
 static void saver_hop(void) { /* a few pixels, at once: a fade would flash the whole screen */

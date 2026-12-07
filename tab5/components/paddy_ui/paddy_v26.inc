@@ -269,18 +269,6 @@ static void v_dots(lv_obj_t *r, int pages, int page, lv_color_t c, int cx) {
 }
 
 /* A data chip: a tiny spaced-caps label over a bold value with its icon, tinted by tone: 0 blue (cool, a fan), 1 red (hot), 2 amber (warm). */
-static void v_chip(lv_obj_t *p, int x, int y, int w, int h, const char *cap, const char *val, int tone, int icon) {
-    const bool red = tone == 1, amber = tone == 2;
-    lv_obj_t *c = box(p, x, y, w, h, red ? hx(v_dark ? 0x2b2024 : 0xfbe4e2) : amber ? hx(v_dark ? 0x2b2417 : 0xfdf0d6) : hx(v_dark ? 0x1b2a40 : 0xe3edfb), 8);
-    lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_border_width(c, V->bw, 0);
-    lv_obj_set_style_border_color(c, red ? hx(v_dark ? 0x5c343a : 0xefb3ad) : amber ? hx(v_dark ? 0x6b5226 : 0xe8c98a) : hx(v_dark ? 0x2f4a73 : 0xb5cdee), 0);
-    const uint32_t tint = red ? (v_dark ? 0xff8a82 : 0xc0261b) : amber ? (v_dark ? 0xffc266 : 0x9a5b00) : (v_dark ? 0x7db4ff : 0x0a54d4);
-    v_icon(c, icon, 10, (h - 26) / 2 - V->bw, 26, hx(tint), false); /* the icon at the left, 26 px, in the chip's tint */
-    lv_obj_t *l = labb(c, cap, 14, hx(v_dark ? (red ? 0xb6a5a8 : amber ? 0xb8a98a : 0x9fb4d4) : 0x5b667a), 0, 8, w - 14, LV_TEXT_ALIGN_RIGHT);
-    lv_obj_set_style_text_letter_space(l, 1, 0);
-    labb(c, val, 26, hx(tint), 0, 28, w - 14, LV_TEXT_ALIGN_RIGHT);
-}
 
 /* A row (.tip-row): a bordered card, its icon in a tinted square, a title (up to 24 characters) and a subtitle (up to 34), centered in the row. */
 static lv_obj_t *v_row(lv_obj_t *r, int x, int y, int w, int h, int kind, lv_color_t ic, bool pulse, const char *t, const char *s, bool tinted) {
