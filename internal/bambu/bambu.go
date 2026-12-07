@@ -207,6 +207,8 @@ type State struct {
 	Minutes int    `json:"minutes"` // remaining
 	// TempUnit ("C" or "F"), Clock24, DateOrder ("mdy" or "dmy") and RegionName are the units the server chose (its Region and units setting); every
 	// screen shows temperatures and times with them. All temperatures in the state stay in degrees C.
+	// RanMin is how many minutes the print that just ended ran (done or failed); the finished card says "Print took 2 h 31 m".
+	RanMin     int    `json:"ranMin,omitempty"`
 	TempUnit   string `json:"tempUnit,omitempty"`
 	Clock24    *bool  `json:"clock24,omitempty"`
 	DateOrder  string `json:"dateOrder,omitempty"`

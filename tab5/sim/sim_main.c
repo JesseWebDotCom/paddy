@@ -733,8 +733,8 @@ static void strip_rule(const char *name) {
     lv_obj_t *t = find_plain_label(lv_layer_top(), "Closes in");
     if (!t) t = find_label(lv_layer_top(), "Closes in");
     int bad = strip_reach(lv_screen_active());
-    printf("  strip %s: %s, %d things reach into it\n", name, t ? "shown" : "NOT SHOWN", bad);
-    EXPECT(t != NULL);
+    printf("  strip %s: %s, %d things reach into it\n", name, t ? "TIMER SHOWN" : "no timer", bad);
+    EXPECT(t == NULL); /* the finished card has no countdown bar */
     EXPECT(bad == 0);
 }
 static void overlap_rule(const char *name) {
@@ -2176,8 +2176,8 @@ int main(int argc, char **argv) {
                             if (reach && HAS("Do not touch inside")) { sim_fail++; printf("  FAIL warning and reach-in together (phase %d, bed %d, nozzle %d)\n", pi, tv[bi], tv[ni]); }
                         }
             { /* three bands: warm (40 to 45) says only "wait", hot says the warning, and the ready screen's big number is the hotter of nozzle and bed with its own label */
-                struct { const char *ph; int bed, noz; } cs[] = {{"\"phase\":\"idle\"", 74, 80}, {"\"phase\":\"idle\"", 42, 38}, {"\"phase\":\"done\",\"percent\":100", 43, 41}};
-                for (int ci = 0; ci < 3; ci++) {
+                struct { const char *ph; int bed, noz; } cs[] = {{"\"phase\":\"idle\"", 74, 80}, {"\"phase\":\"idle\"", 42, 38}, {"\"phase\":\"done\",\"percent\":100", 43, 41}, {"\"phase\":\"done\",\"percent\":100,\"ranMin\":151", 74, 80}};
+                for (int ci = 0; ci < 4; ci++) {
                     char tt[160], ss[4096];
                     snprintf(tt, sizeof tt, "\"nozzle\":{\"now\":%d,\"target\":0},\"bed\":{\"now\":%d,\"target\":0}", cs[ci].noz, cs[ci].bed);
                     char *t1 = strdup(edit(PRINTING, "\"phase\":\"printing\"", cs[ci].ph));
@@ -2187,7 +2187,15 @@ int main(int argc, char **argv) {
                     EXPECT(!HAS("Clear the plate") && !HAS("Remove the part") && !HAS("Plate cooling"));
                     if (ci == 0) shot("ready-hot-nozzle80");
                     if (ci == 0) EXPECT(HAS("nozzle") && HAS("80") && HAS("Cooling down") && HAS("Do not touch inside") && HAS("Wait for the plate to cool"));
-                    if (ci >= 1) EXPECT(HAS("Wait for the plate to cool") && !HAS("Do not touch inside"));
+                    if (ci >= 1 && ci < 3) EXPECT(HAS("Wait for the plate to cool") && !HAS("Do not touch inside"));
+                    if (ci == 0 || ci == 3) { /* READY and DONE at nozzle 80, bed 74: no timer, nothing clipped, the card is only the status, one line and the big number, the rows never repeat a subtitle */
+                        EXPECT(!HAS("Closes in") && !HAS("Bed hot") && !HAS("Nozzle hot"));
+                        EXPECT(HAS("Nozzle and bed can burn you") && HAS("Wait for the plate to cool"));
+                        EXPECT(!HAS("Bed is 74") || !HAS("Nozzle is 80"));
+                        shot(ci == 0 ? "ready-80-74" : "done-80-74");
+                        layout_rule(ci == 0 ? "ready 80 74" : "done 80 74", 40, 80); /* fails on any cut-off text */
+                    }
+                    if (ci == 3) EXPECT(HAS("Print took 2 h 31 m") && !HAS("Benchy hull"));
                 }
             }
             }
@@ -2596,8 +2604,8 @@ int main(int argc, char **argv) {
         shot("timeout-done-card");
         EXPECT(paddy_ui_mode() == PADDY_MODE_DONE);
         advance(33000);
-        EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
-        printf("  --- the finished card counts down once per print: leaving and coming back does not restart it\n");
+        EXPECT(paddy_ui_mode() == PADDY_MODE_DONE); /* no auto-close: it stays until the person acts, or the plate is cool and ten minutes have passed */
+        printf("  --- the finished card has no countdown: leaving and coming back changes nothing: leaving and coming back does not restart it\n");
         const char *fin2 = strdup(edit(fin, "Benchy hull", "Second part"));
         lv_display_trigger_activity(NULL);
         feed(fin2);
@@ -2612,10 +2620,10 @@ int main(int argc, char **argv) {
         lv_display_trigger_activity(NULL); /* a touch does not restart the finished card either */
         feed(fin2); /* a state push changes nothing */
         advance(20000);
-        EXPECT(paddy_ui_mode() == PADDY_MODE_IDLE);
-        printf("  --- an old or unseen result is Ready, with no countdown\n");
+        EXPECT(paddy_ui_mode() == PADDY_MODE_DONE);
+        printf("  --- an old result is Ready once the plate is cool, and stays Finished while it is hot; an unseen one is Ready\n");
         {
-            const char *old1 = strdup(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""), "{\"endedAt\":", "{\"now\":1700000000,\"endedAt\":"));
+            const char *old1 = strdup(cool(edit(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"done\""), "{\"endedAt\":", "{\"now\":1700000000,\"endedAt\":")));
             char *old = strdup(old1);
             char *e = strstr(old, "\"endedAt\":");
             memcpy(e + 10, "1699990000", 10); /* about 2.7 hours ago */

@@ -597,7 +597,12 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         lab(card, pc->line2, 34, subc, 27, 186, 740, LV_TEXT_ALIGN_LEFT);
     } else if (vs == VS_DONE || vs == VS_FAILED) {
         bound(labb(card, "", 72, big_c, 27, 110, 740, LV_TEXT_ALIGN_LEFT), B_AGO, 0);
-        const char *sb = vs == VS_FAILED && G.st.error[0] ? G.st.error : G.st.job[0] ? jname() : "Print";
+        char took[48] = ""; /* the finished card says how long it took; the title lives on the print page */
+        if (vs == VS_DONE && G.st.ran_min > 0) {
+            if (G.st.ran_min >= 60) snprintf(took, sizeof took, "Print took %d h %02d m", G.st.ran_min / 60, G.st.ran_min % 60);
+            else snprintf(took, sizeof took, "Print took %d m", G.st.ran_min);
+        }
+        const char *sb = vs == VS_FAILED ? (G.st.error[0] ? G.st.error : G.st.job[0] ? jname() : "Print") : took;
         lv_obj_t *sl = lab(card, sb, 34, subc, 27, 186, 600, LV_TEXT_ALIGN_LEFT);
         lv_obj_add_flag(sl, LV_OBJ_FLAG_USER_1);
     } else if (vs == VS_READY) {
@@ -698,10 +703,11 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         if (hot) {
             k1 = V_CLUB; c1 = hx(V->c_red);
             snprintf(t1, sizeof t1, "Do not touch inside");
-            snprintf(s1, sizeof s1, "%s is %s", hn_, dg);
-            k2 = V_CLOCK; /* hot: never a reach-in instruction next to the warning */
+            snprintf(s1, sizeof s1, "Nozzle and bed can burn you");
+            k2 = V_CLOCK; /* hot: never a reach-in instruction next to the warning; the two rows never repeat a subtitle */
             snprintf(t2, sizeof t2, "Wait for the plate to cool");
-            snprintf(s2, sizeof s2, "%s is %s", hn_, dg);
+            if (sf.wait_min > 0) snprintf(s2, sizeof s2, "About %d min left", sf.wait_min);
+            else snprintf(s2, sizeof s2, "%s is %s", hn_, dg);
         } else if (warm_t) { /* warm (40 to 45): only the wait line, amber, no warning and no reach-in line */
             k1 = V_CLOCK; c1 = hx(V->c_amber);
             snprintf(t1, sizeof t1, "Wait for the plate to cool");

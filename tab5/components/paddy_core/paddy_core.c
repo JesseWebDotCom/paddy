@@ -420,6 +420,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "percent")) return js_int(j, &s->percent);
     if (!strcmp(k, "layer")) return js_int(j, &s->layer);
     if (!strcmp(k, "lightOffIn")) return js_int(j, &s->light_off_in);
+    if (!strcmp(k, "ranMin")) return js_int(j, &s->ran_min);
     if (!strcmp(k, "tempUnit")) return js_string(j, s->temp_unit, sizeof s->temp_unit);
     if (!strcmp(k, "clock24")) { s->has_clock24 = true; return js_bool(j, &s->clock24); }
     if (!strcmp(k, "dateOrder")) return js_string(j, s->date_order, sizeof s->date_order);
@@ -519,7 +520,7 @@ void paddy_view_derive(const paddy_state_t *s, bool dismissed, paddy_view_t *v) 
     else if (!strcmp(s->phase, "done")) m = PADDY_MODE_DONE;
     else if (!strcmp(s->phase, "failed")) m = PADDY_MODE_FAILED;
     /* a result is news for ten minutes after the server saw it happen; after that (or when it was already there when the server started) it is Ready */
-    if ((m == PADDY_MODE_DONE || m == PADDY_MODE_FAILED) && (s->ended_at <= 0 || (s->server_now > 0 && s->server_now - s->ended_at > PADDY_RESULT_FRESH_S))) m = PADDY_MODE_IDLE;
+    if ((m == PADDY_MODE_DONE || m == PADDY_MODE_FAILED) && (s->ended_at <= 0 || (s->server_now > 0 && s->server_now - s->ended_at > PADDY_RESULT_FRESH_S && paddy_safe_touch(true, s->bed_now, s->nozzle_now)))) m = PADDY_MODE_IDLE;
     int low = -1, act = -1;
     for (int i = 0; i < s->tray_count; i++) {
         const paddy_tray_t *t = &s->trays[i];
@@ -1252,7 +1253,7 @@ int paddy_dialog_timeout_s(paddy_dlg_t k) {
     switch (k) {
     case PADDY_DLG_TOAST: return 6;
     case PADDY_DLG_ALERT: return 60;
-    case PADDY_DLG_DONE: return 60;
+    case PADDY_DLG_DONE: return 0; /* the finished card stays until the person acts, or the plate is cool and ten minutes have passed */
     case PADDY_DLG_SHEET: return 30;
     default: return 0;
     }

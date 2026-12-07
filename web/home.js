@@ -157,10 +157,10 @@ function hsPlan(x){
   if(hot||x.mode==='printing'||x.mode==='paused'){const p=fromP('safety');o.slots[1]=slot('hand-stop',HS.RED,p.t,p.s,true,heat)}
  }else if(hot){
   // nothing is printing but it is hot: the warning leads and no removal prompt is shown
-  const p=fromP('safetyTemp',{name:hotName,deg:deg(hotMax)});o.slots[0]=slot('hand-stop',HS.RED,p.t,p.s,true,heat);
-  if(done){const w=x.coolMin>0?fromP('coolWait',{min:x.coolMin}):fromP('coolWaitNo');o.slots[1]=slot('clock',HS.BLU,w.t,w.s)}
+  const p=fromP('safety');o.slots[0]=slot('hand-stop',HS.RED,p.t,p.s,true,heat); // the warning's own subtitle; the second row never repeats it
+  if(done){const w=x.coolMin>0?fromP('coolWait',{min:x.coolMin}):fromP('coolWaitTemp',{name:hotName,temp:deg(hotMax)});o.slots[1]=slot('clock',HS.BLU,w.t,w.s)}
   else if(failed){const w=fromP('failedCheck');o.slots[1]=slot('triangle',HS.AMB,w.t,w.s)}
-  else{const w=x.endedMin>=0?(x.coolMin>0?fromP('coolWait',{min:x.coolMin}):fromP('coolWaitNo')):fromP('pickPrint');o.slots[1]=slot(x.endedMin>=0?'clock':'books',HS.BLU,w.t,w.s)} /* hot: wait, never clear the plate */
+  else{const w=x.endedMin>=0?(x.coolMin>0?fromP('coolWait',{min:x.coolMin}):fromP('coolWaitTemp',{name:hotName,temp:deg(hotMax)})):fromP('pickPrint');o.slots[1]=slot(x.endedMin>=0?'clock':'books',HS.BLU,w.t,w.s)} /* hot: wait, never clear the plate */
  }else if(warmT){
   // warm (40 to 45): only the wait line, amber; no warning and no reach-in line
   const w=fromP('coolWaitTemp',{name:hotName,temp:deg(hotMax)});o.slots[0]=slot('clock',HS.AMB,w.t,w.s);

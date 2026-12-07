@@ -222,6 +222,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			c24 := ru.Clock24
 			sn.TempUnit, sn.Clock24, sn.DateOrder, sn.RegionName = ru.Temp, &c24, ru.DateOrder, ru.Region.Name
 		}
+		if s.History != nil && (sn.Phase == "done" || sn.Phase == "failed") {
+			if sec := s.History.LastSeconds(); sec >= 30 {
+				sn.RanMin = (sec + 30) / 60
+			}
+		}
 		sn.Watch = s.watchInfo()
 		sn.LightOffIn = int(s.lightLeft.Load())
 		sn.Issues = s.safetyIssues()

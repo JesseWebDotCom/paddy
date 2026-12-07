@@ -116,6 +116,16 @@ func (s *Store) Handle(e events.Event) {
 	}
 }
 
+// LastSeconds is how long the most recent finished print ran, in seconds; 0 when there is none.
+func (s *Store) LastSeconds() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.list) == 0 {
+		return 0
+	}
+	return s.list[len(s.list)-1].Seconds
+}
+
 func (s *Store) hours() float64 { // caller holds s.mu
 	sec := 0
 	for _, p := range s.list {

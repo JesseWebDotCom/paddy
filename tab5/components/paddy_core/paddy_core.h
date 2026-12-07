@@ -59,6 +59,7 @@ typedef struct {
     int percent, layer, layers, minutes;
     double nozzle_now, nozzle_target, bed_now, bed_target, chamber_now, chamber_target;
     int fan_part, fan_aux, fan_exhaust, speed;
+    int ran_min;           /* minutes the print that just ended ran (done or failed); 0 when unknown */
     char temp_unit[2];     /* "C" or "F": the server's Region and units setting; empty from an older server (then the screen's own choice stands) */
     bool has_clock24, clock24; /* the server's 12 or 24 hour clock */
     char date_order[4];    /* "mdy" or "dmy" */

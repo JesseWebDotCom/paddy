@@ -159,7 +159,10 @@ static void test_view(void) {
     strcpy(s.phase, "done");
     paddy_view_derive(&s, false, &v);
     CHECK(v.mode == PADDY_MODE_DONE);
-    s.server_now = 1000 + PADDY_RESULT_FRESH_S + 1; /* older than ten minutes: Ready */
+    s.server_now = 1000 + PADDY_RESULT_FRESH_S + 1; /* older than ten minutes but the plate is still hot (or unreported): still Finished */
+    paddy_view_derive(&s, false, &v);
+    CHECK(v.mode == PADDY_MODE_DONE);
+    s.bed_now = 30; s.nozzle_now = 30; /* ten minutes and cool (under 40): Ready */
     paddy_view_derive(&s, false, &v);
     CHECK(v.mode == PADDY_MODE_IDLE);
     s.ended_at = 0; s.server_now = 1100; /* never seen ending (the server just started): Ready */
@@ -767,7 +770,7 @@ static void test_saver(void) {
     CHECK(paddy_idle_stage(5, 10, 300000 + 99999999, false, true) == PADDY_SCREEN_DIM);
     /* timed dialogs: toast 6 s, alert prompt 60 s, done card 60 s, sheet 30 s; the rest never */
     CHECK(paddy_dialog_timeout_s(PADDY_DLG_TOAST) == 6 && paddy_dialog_timeout_s(PADDY_DLG_ALERT) == 60);
-    CHECK(paddy_dialog_timeout_s(PADDY_DLG_DONE) == 60 && paddy_dialog_timeout_s(PADDY_DLG_SHEET) == 30);
+    CHECK(paddy_dialog_timeout_s(PADDY_DLG_DONE) == 0 && paddy_dialog_timeout_s(PADDY_DLG_SHEET) == 30);
     CHECK(paddy_dialog_timeout_s(PADDY_DLG_NONE) == 0 && paddy_dialog_left_s(PADDY_DLG_NONE, 5000) == -1);
     CHECK(paddy_dialog_left_s(PADDY_DLG_ALERT, 0) == 60 && paddy_dialog_left_s(PADDY_DLG_ALERT, 1) == 60);
     CHECK(paddy_dialog_left_s(PADDY_DLG_ALERT, 40000) == 20 && paddy_dialog_left_s(PADDY_DLG_ALERT, 59001) == 1);
