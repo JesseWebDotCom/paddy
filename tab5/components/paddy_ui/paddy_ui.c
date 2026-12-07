@@ -871,30 +871,40 @@ static void ai_icon(lv_obj_t *p, int x, int y, int d, paddy_ai_t st) {
     else if (st == PADDY_AI_FAILING) anim_loop(g, pc_opa_exec, 70, 255, 900, 0);
 }
 
+/* Where the small chips left of the icons (View only, Door open, Update ready, notices) start: just after the printer's name, so the AI and Health
+ * icons (which sit before the spools) never run into them. */
+static int top_left_chip_x(void) {
+    lv_point_t nz = {0, 0};
+    if (G.st.name[0]) lv_text_get_size(&nz, G.st.name, F(32), 0, 0, 330, LV_TEXT_FLAG_NONE);
+    int x = PADX + 88 + nz.x + 28;
+    return x < 330 ? 330 : x > 470 ? 470 : x;
+}
+
 static void top_home(lv_obj_t *p) {
     /* Wi-Fi, a hairline, a dot and the connection; then the printer's name small */
     lv_obj_t *wt = btn(p, PADX - 12, 12, 130, 80, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* the Wi-Fi icon: the connection screen */
     lv_obj_set_style_bg_opa(wt, LV_OPA_TRANSP, 0);
     if (G.st.name[0]) {
-        lv_obj_t *nt = btn(p, PADX + 126, 12, 292, 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
+        lv_obj_t *nt = btn(p, PADX + 126, 12, top_left_chip_x() - 4 - (PADX + 126), 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
         lv_obj_set_style_bg_opa(nt, LV_OPA_TRANSP, 0);
     }
     wifi_icon(p, PADX + 4, 36); /* bars: the signal; color: Wi-Fi, server and printer link together */
     box(p, PADX + 64, 38, 2, 32, P.line, 0);
     if (G.st.name[0]) lab(p, G.st.name, 32, P.dim, PADX + 88, 36, 330, LV_TEXT_ALIGN_LEFT);
-    if (G.view) view_tag(p, 470, 24 + 11, 140);
+    const int lx = top_left_chip_x();
+    if (G.view) view_tag(p, lx, 24 + 11, 140);
     if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
-        lv_obj_t *dc = box(p, 470, 24, 140, 56, P.errbg, LV_RADIUS_CIRCLE);
+        lv_obj_t *dc = box(p, lx, 24, 140, 56, P.errbg, LV_RADIUS_CIRCLE);
         lab(dc, "Door open", 26, P.err, 0, 12, 140, LV_TEXT_ALIGN_CENTER);
     }
     if (!G.view && !(G.st.door && G.st.caps_door && G.have_state) && G.st.alert_count <= 0 && G.ota.state == PADDY_OTA_AVAILABLE) {
         /* a newer Tab5 build is ready (the quiet check found it): one tap installs it */
-        btn(p, 466, 12, 200, 80, "Update ready\nTap to install", 24, K_PRI, A_OTA, 1, 0);
+        btn(p, lx - 4, 12, 200, 80, "Update ready\nTap to install", 24, K_PRI, A_OTA, 1, 0);
     }
     if (G.st.alert_count > 0) {
         char t[40];
         snprintf(t, sizeof t, LV_SYMBOL_WARNING "  %d %s", G.st.alert_count, G.st.alert_count > 1 ? "notices" : "notice");
-        lv_obj_t *nb = btn(p, 470, 12, 190, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
+        lv_obj_t *nb = btn(p, lx, 12, 190, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
         lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
     }
     /* small and quiet at the right edge: the spool dots, the light, ? and the gear (the menu) */
