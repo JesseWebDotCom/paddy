@@ -154,7 +154,7 @@ function sync(d){
  if(d.askAlerts&&S.authed&&!S.sheet&&(Date.now()/1000-(+d.printId||0))<600){S.sheet='alerts';S.al={step:'ask',intent:'print'}}
  else if(!d.askAlerts&&S.sheet==='alerts'&&S.al&&S.al.intent==='print'&&(S.al.step==='ask'||S.al.step==='pick'))S.sheet=null;
  const wasFree=S.free;S.free=!!d.online&&['idle','done','failed'].includes(d.phase);
- S.errCode=d.errorCode||'';S.alerts=d.alerts||[];S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.wifi=d.wifi||'';S.err=d.error||'';S.fwNew=d.firmwareNew||'';S.door=!!d.door;tipSync(d);
+ S.errCode=d.errorCode||'';S.alerts=d.alerts||[];S.model=d.model;S.name=d.name||d.model;S.fw=d.firmware||'';S.nozzleMM=d.nozzleMM||0;S.wifi=d.wifi||'';S.err=d.error||'';S.fwNew=d.firmwareNew||'';S.door=!!d.door;tipSync(d);
  let m={printing:'printing',prepare:'heating',paused:'paused',done:'done',failed:'failed'}[d.phase]||'idle';
  // "Done" and "Dismiss" stick until the next print: the printer keeps saying FINISH, so remember which end was answered.
  if((m==='done'||m==='failed')&&S.ack===d.phase+'|'+(d.printId||'')+'|'+(d.job||''))m='idle';
@@ -179,7 +179,12 @@ function sync(d){
  else if(d.bed.now>0&&d.bed.now<=35&&S.cool.length){S.cool=[];S.cooled=true}
  if(S.saver&&(((m==='runout'||m==='failed'||m==='lowfil')&&S.mode!==m)||(d.door&&!wasDoor)))wakeScreen();
  if(!S.lib&&!S.libTried&&S.authed&&['printing','paused','lowfil','runout'].includes(m)){S.libTried=true;loadLib()} // plate grams for the filament chip
- gWatch(m);S.mode=m;S.light=d.light;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
+ gWatch(m);
+ // when this print started (a page opened mid-print estimates it from the progress) and how long it took, for the Done screen and the print page
+ {const rk=(d.printId||'')+'|'+(d.job||'');
+  if(m==='printing'||m==='heating'||m==='paused'){if(S.runFor!==rk){S.runFor=rk;S.runMin=0;const el=d.percent>2&&d.percent<100&&d.minutes>0?Math.round(d.minutes*d.percent/(100-d.percent)):0;S.runStart=Date.now()-el*60000}}
+  else if(m==='done'&&S.runStart&&!S.runMin)S.runMin=Math.max(1,Math.round(((d.endedAt?d.endedAt*1000:Date.now())-S.runStart)/60000))}
+ S.mode=m;S.light=d.light;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
  heatTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  if(S.authed&&(m==='printing'||m==='paused')&&S.objsJob!==S.job){S.objsJob=S.job;S.objs=null;loadObjs()} // ask once per print whether it has objects to skip
@@ -345,43 +350,58 @@ function tipCard(t,crowded){if(!tipsOn()||S.tipGot||!t||(S.tipsHidden||[]).inclu
  return `<div class="tipcard${crowded?' cmp':''}">${ic('info',38)}<div><b>${esc(t.headline)}</b>${t.details[0]&&!crowded?`<span>${esc(t.details[0])}</span>`:''}<div class="row"><button class="btn sm pri" data-act="tipgot">Got it</button>${crowded?'':`<button class="btn sm" data-act="tiphide" data-v="${esc(t.key)}">Don't show again for this material</button>`}</div></div></div>`}
 function tipsScr(){const known=S.printTips!==undefined,hid=(S.tipsHidden||[]).length;
  return `<div class="scr" style="gap:14px">${sub('Print tips')}${card('Show print tips',known?tog('tipsw',tipsOn()):'<span class="lbl">Not available</span>',"Advice for the filament you print: door or lid, plate, nozzle, drying. It comes from Bambu Lab's own guidance. The Tab5 follows this switch.")}${card(hid?`Start cards are hidden for ${hid} material${hid>1?'s':''}`:'No start card is hidden',`<button class="btn sm" data-act="tipsreset" ${hid?'':'disabled'}>Show them again</button>`)}${known?'':'<div class="lbl">This server is too old to keep the setting, so no tips are shown. Update the server.</div>'}</div>`}
+/* The home screens (web/home.js, built to design/mockups/home-v26.html): page 1 the print, page 2 the printer, page 3 the job, page 4 the camera.
+   Swipe sideways to turn the page (web/gesture.js decides tap or swipe); the dots are in the header. */
+const HS_PAGES=4;
+// minutes until the plate is safe, from the cooling trend (0 when there is no estimate yet)
+const coolMins=()=>{const m=/about (\d+) min/.exec(coolText());return m?+m[1]:0};
+// the heater a preheat or the start of a print is waiting for: {name, now, tgt} or null
+function warmNow(){
+ if(S.mode==='heating'){const p=prep();return{name:p.noz?'Nozzle':'Bed',now:p.now,tgt:p.tgt}}
+ if(S.mode!=='idle')return null;
+ const lag=a=>a[1]>0&&a[0]<a[1]-3;
+ if(lag(S.bed))return{name:'Bed',now:S.bed[0],tgt:S.bed[1]};
+ if(lag(S.nozzle))return{name:'Nozzle',now:S.nozzle[0],tgt:S.nozzle[1]};
+ return null;
+}
+const wifiWord=w=>{const n=parseInt(String(w||'').replace(/[^\-\d]/g,''),10);return !w?'-':isNaN(n)?String(w):n>=-60?'Strong':n>=-72?'Good':'Weak'};
+const eyeIc={eye:'eye',eyewarn:'eyewarn',alert:'triangle',eyeoff:'eyeoff'};
+function hsHead(pg){
+ const e=psEyeState(psAi(S.watch,Date.now()/1000),S.health),on=S.conn==='ok';
+ const used=filUsed(),sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:safeColor(EXT.color),act:EXT.active}]:[];
+ const sp=sl.concat(ex).map((t,k)=>{const emp=!t.t||t.t==='Empty';return{c:emp?'#ffffff':esc(t.c),act:!!t.act,dim:emp||(used&&k<4&&!used[k])}});
+ return{name:(on?(S.name||''):'Offline')+(S.role==='view'?' · View only':''),wifi:on?(stale()?'st':'ok'):'bad',pg,spools:sp,light:S.light,
+  ai:e&&on?{k:e.k,ic:eyeIc[e.ic]||'eye',label:e.label,go:S.watch&&S.watch.on?'data-act="aisheet"':'data-act="go" data-v="health"'}:null};
+}
 function home(){
  if(S.mode==='lowfil'||S.mode==='runout')return alertScr();
- if(S.mode==='idle')return gIdle();
- if(['heating','paused','printing','done','failed'].includes(S.mode))return printScreen();
- const heat=S.mode==='heating',paused=S.mode==='paused',done=S.mode==='done',failed=S.mode==='failed';
- const steps=['Warming the build plate','Checking the bed','Cleaning the nozzle','Warming the nozzle'];
- // The picture area: the print (default), the camera, the details. Swipe sideways; a tap opens the bigger view. Same as the Tab5.
- const hp=S.hp||0,act0=AMS.find(t=>t.act),tint=act0&&act0.c&&act0.c[0]==='#'?act0.c:'#2a2d33';
- const two=pgMax()===1,hp2=two?Math.min(hp,1):hp;
- const dots=`<span class="hdots">${(two?[0,1]:[0,1,2]).map(i=>`<i class="${i===hp2?'on':''}"></i>`).join('')}</span>`;
- const dro=(l,v)=>`<div class="dro"><span>${l}</span><b>${v}</b></div>`;
- const tchip=(l,a,k)=>{const [w,c]=tLabel(a);return `<button class="tchip ${c}" data-act="heat" data-v="${k}" aria-label="${l} ${deg(a[0])}, ${w}, change the temperature"><span>${l}</span><em>${w}</em><b>${a[1]>0?deg(a[0]).replace('°','')+'/'+deg(a[1]):deg(a[0])}</b></button>`};
- const pbody=hp2===1?camBox('sq'):two?`<div class="ptemps">${tchip('Nozzle',S.nozzle,'nozzle')}${tchip('Bed',S.bed,'bed')}</div>`:hp===0?(done||failed)&&!plateImg()?`<div class="pprev" style="--tint:${esc(tint)}">${pose(done?'finished':'failed',230,'bob')}</div>`:`<div class="pprev" style="--tint:${esc(tint)}">${plateImg()}<span class="pname">${esc(jn())}</span></div>`:`<div class="pdet">${dro('Nozzle',deg(S.nozzle[0])+'/'+deg(S.nozzle[1]))}${dro('Bed',deg(S.bed[0])+'/'+deg(S.bed[1]))}${dro('Speed',SPEEDS[S.speed-1]||'-')}${dro('Fan',(S.fan||0)+'%')}${dro('Layer',S.total?S.layer+' / '+S.total:'-')}</div>`;
- const cam=two&&hp2===0?`<div class="prev">${pbody}${dots}</div>`:`<button class="prev" data-act="go" data-v="${hp2===1?'camera':'details'}">${pbody}${dots}</button>`;
- const pill=`<span class="spill ${paused?'pa':done?'ok':failed?'er':''}">${heat?'Preparing':paused?'Paused':done?'Done':failed?'Failed':'Printing'}</span>`;
- const sf=safety(); // before mid: the done line reads it
- const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>${heatLine()}`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready by')}</div>`;
- const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(jn())}</button>${mid}${pill}${wChip()}${fChip()}</div>`;
- const sbar=sf?`<div class="sbar ${sf.k}">${ic(sf.k==='ok'?'check':'alert',40)}<b>${sf.h}</b><span>${sf.t}</span></div>`:'';
- const pi=pinfo()||{},fl=pi.filaments||[];
- const facts=[fl.map(f=>((f.name?f.name+' ':'')+(f.type||'')).trim()).filter(Boolean).join(', '),pi.grams?Math.round(pi.grams)+' g':'',pi.plate?'Plate '+pi.plate:''].filter(Boolean).join('  ·  ');
- const own=pi.title&&pi.title.toLowerCase()!==jn().toLowerCase(),rich=own||pi.designer;
- const sw=fl.filter(f=>f.color&&f.color[0]==='#').map(f=>`<i class="sw" style="background:${esc(f.color)}"></i>`).join('');
- const chip=tipChipBtn(); // a print tip sits at the right end of the facts row
- const strip=!rich&&!facts&&!chip?'':`<div class="about ${rich?'':'slim'}" ${rich||facts?'data-act="go" data-v="details"':''}>${rich?`<div class="ab1">${own?`<b>${esc(pi.title)}</b>`:''}${pi.designer?`<span>by ${esc(pi.designer)}</span>`:''}</div>`:''}<div class="abf">${sw}<span class="abt">${esc(facts)}</span>${chip}</div></div>`;
- const acts=`<div class="acts a3">${done||failed?`<button class="btn pri f1" data-act="go" data-v="library">${ic('play',34)}Print again</button><button class="btn f1" data-act="done">Clear plate</button>`:`${heat?'':paused?`<button class="btn pri f1" data-act="resume">${ic('play',38)}Resume</button>`:`<button class="btn pri f1" data-act="ask" data-v="pause">${ic('pause',38)}Pause</button>`}<button class="btn f1 stp" data-act="stopask"><i class="sq"></i>${heat?'Cancel':'Stop'}</button>${!heat&&skipOffered()?`<button class="btn" data-act="go" data-v="objects">${ic('skip',34)}Skip</button>`:''}`}<button class="btn f1" data-act="go" data-v="details">Details${ic('right',34)}</button></div>`;
- const sbarBig=sf?`<div class="sbar big ${sf.k}">${ic(sf.k==='ok'?'check':'alert',84)}<div><b>${sf.h}</b><span>${sf.t}</span></div></div>`:'';
- if(heat||paused||S.mode==='printing'){ // the print screen: ring and status word, the time and "Ready by", the plate picture, one item card
-  const p=prep(),word=heat?(steps[S.stage]||steps[0]):paused?'Paused':'Printing';
-  const col=heat?`<div class="hcol"><div class="stw">${esc(word)}</div><div class="big">${deg(Math.round(p.now))}${p.tgt>0?' of '+deg(p.tgt):''}</div><div class="rdy">${startsIn()}</div></div>`
-   :`<div class="hcol"><div class="stw${paused?' pa':''}">${word}</div><div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready by')}</div></div>`;
-  return `<div class="scr">${homeTop()}<div class="mid">${heat?ringPrep(p):ring(true)}${col}${cam}</div>${itemCard(heat,sf)}${acts}</div>`}
- return `<div class="scr">${homeTop()}<div class="mid">${left}${cam}</div>${strip?sbar+strip:sbarBig}${acts}</div>`}
+ const nowS=Date.now()/1000,live=['printing','paused','heating'].includes(S.mode);
+ const ai=live?psAi(S.watch,nowS):null,safe=psSafe(S.issues),pi=pinfo()||{},pg=Math.max(0,Math.min(HS_PAGES-1,S.hp||0));
+ const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),ai,safe,
+  type:tipActiveType(),tipsOn:tipsOn(),door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
+  endedMin:S.endedAt&&nowS>=S.endedAt&&!live?Math.floor((nowS-S.endedAt)/60):-1,tookMin:S.runMin||-1,layers:S.total,coolMin:coolMins()};
+ const p=hsPlan(x),h=hsHead(pg);
+ let body;
+ if(pg===0)body=hsMain(p,x);
+ else if(pg===1){
+  const nz=tLabel(S.nozzle),bd=tLabel(S.bed);
+  body=hsPrinter({nozzle:{lab:nz[0],cls:nz[1],deg:deg(S.nozzle[0])},bed:{lab:bd[0],cls:bd[1],deg:deg(S.bed[0])},light:S.light,rows:[['Speed',SPEEDS[S.speed-1]||'-'],['Part fan',(S.fan||0)+'%'],['Wi-Fi',wifiWord(S.wifi)]]});
+ }else if(pg===2){
+  const fl=pi.filaments||[],names=fl.map(f=>((f.name?f.name+' ':'')+(f.type||'')).trim()).filter(Boolean).join(', ')||(live||S.mode==='done'?tipActiveType():''),parts=pi.parts||[],pc=pi.partCount||parts.length;
+  let part=parts[0]?'Part: '+parts[0]+(pc>1?' and '+(pc-1)+' more':''):'';
+  if(pi.plate)part+=(part?' · ':'')+(pi.plates?(part?'plate ':'Plate ')+pi.plate+' of '+pi.plates:'Plate '+pi.plate);
+  const rows=[];
+  if(names)rows.push(['Filament',names+(pi.grams?' · '+Math.round(pi.grams)+' g':'')]);
+  if(S.total)rows.push(['Layers',S.layer+' of '+S.total]);
+  if(S.nozzleMM)rows.push(['Nozzle',S.nozzleMM+' mm']);
+  if(S.runStart&&S.mode!=='idle')rows.push(['Started',tstr(new Date(S.runStart))]);
+  body=hsPrint({pic:plateImg()||'<span class="nopic">No picture</span>',title:S.mode==='idle'?'Nothing is printing':(pi.title||jn()),part:S.mode==='idle'?'':part,rows});
+ }else body=hsCamera({cam:camBox('full')});
+ return hsFrame(p,h,body,{btn:p.btn,paused:S.mode==='paused',skip:['printing','paused'].includes(S.mode)&&skipOffered()});
+}
 // Preparing: the heater the printer is waiting for, how far along it is, shown in the ring instead of a misleading percent
 // The temperature indicators (top right of the print screen): Heating, Hot, Cooling, Cool; same rules as paddy_temp_label in the Tab5's core.
 const tLabel=a=>{const n=Math.round(a[0]),t=a[1];return t>0&&n<t-3?['Heating','heat']:t>0?['Hot','hot']:n>=40?['Cooling','cooling']:['Cool','cool']};
-const pgMax=()=>['printing','paused','heating'].includes(S.mode)?1:2;
 // Which of the AMS slots this print uses: the plate's filaments matched by material and color, and the spool in use (paddy_fil_used)
 function filUsed(){if(!['printing','paused','heating'].includes(S.mode)||!PI||PI.job!==S.job)return null;const sl=AMS.slice(0,4),u=sl.map(()=>false),tk=sl.map(()=>false);let any=false;
  for(const f of PI.filaments||[]){if(!f.type)continue;let h=sl.findIndex((t,k)=>!tk[k]&&(t.t||'').toLowerCase()===f.type.toLowerCase()&&(t.c||'').toLowerCase()===(f.color||'').toLowerCase());if(h<0)h=sl.findIndex((t,k)=>!tk[k]&&(t.t||'').toLowerCase()===f.type.toLowerCase());if(h>=0){tk[h]=u[h]=true;any=true}}
@@ -441,26 +461,25 @@ function controls(){
  <button class="card cs" data-act="go" data-v="move" style="text-align:left"><span class="lbl">Motion</span><div class="row" style="flex-wrap:nowrap;justify-content:space-between;font-size:30px"><b>${ic('move',34)} Move &amp; extrude</b>${ic('right',34)}</div></button></div>
  <div class="row" style="gap:20px"><button class="btn sm ${d.n===215&&d.b===60?'sel':''}" data-act="pre" data-v="pla">PLA</button><button class="btn sm ${d.n===250&&d.b===70?'sel':''}" data-act="pre" data-v="petg">PETG</button><button class="btn sm" data-act="pre" data-v="cool">Cooldown</button><span class="sp"></span><button class="btn sm pri" data-act="apply" ${chg?'':'disabled'}>Apply changes</button></div></div>`}
 function joinScr(){return `<div class="scr" style="align-items:center;justify-content:center">${helpFab()}<div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Approve this screen</div><div class="dim" style="font-size:30px;margin-top:8px;line-height:1.35">On a screen that is already signed in, open Settings, then Signed-in screens, and tap Approve.</div><div class="pcode">${esc(S.join.code)}</div><div class="dim" style="font-size:28px">Check that the code matches.</div><div class="retry" style="margin-top:22px">Waiting<span class="dots"><i></i><i></i><i></i></span></div></div><div style="display:flex;flex-direction:column;gap:20px;min-width:300px"><button class="btn" data-act="canceljoin">Cancel</button></div></div></div>`}
-const SB_W=1180,SB_H=640; // the block that roams: clock, status line, progress bar, hint
+// The clock screen (the mock's frames 10 to 12): one block of clock, status, time left, percentage, bar and safety line that moves as a group
+// each minute along a slow loop (nothing stays put). An alert fills the whole screen orange or red and pulses. A touch wakes straight to the app.
 function saverScr(){
  if(S.sstage==='off')return `<div class="scr saver off"></div>`;
- placeSaver();
- const d=new Date(),hm=S.clock24?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s?[AP]M/i,'');
- const ap=S.clock24?'':(d.getHours()<12?'AM':'PM');
+ const d=new Date(),hm=S.clock24?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:true});
  const live=['printing','paused','heating'].includes(S.mode),rm=live?rem():0;
  const o=psSaver({mode:S.mode,conn:S.conn,pct:S.pct,remMin:rm,readyBy:rm?eta().replace('Done at ',''):'',now:Date.now()/1000,endedAt:S.endedAt,bed:S.bed,nozzle:S.nozzle,stage:S.stage,ai:live?psAi(S.watch,Date.now()/1000):null,units:S.units});
- const alertIc=o.level?`<span class="svic">${ic(o.level==='er'?'alert':'eyewarn',84)}</span>`:'';
- return `<div class="scr saver ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="sblk" style="left:${S.sx}px;top:${S.sy}px"><div class="sclock">${hm}<small>${ap}</small></div><div class="sst${o.status.length>13?' long':''}">${alertIc}${esc(o.status)}</div>${o.time>=0?`<div class="stime">${fmt(o.time)}</div>`:''}${o.line1?`<div class="sline">${esc(o.line1)}</div>`:''}${o.line2?`<div class="sline">${esc(o.line2)}</div>`:''}${o.bar>=0?`<div class="saverbar"><i style="width:${o.bar}%"></i></div>`:''}${o.alert?`<div class="sline sal">${esc(o.alert)}</div>`:''}<div class="shint">${esc(psL().saver.wake)}</div></div></div>`}
+ const cw=PT?HS.PW:HS.W,ch=PT?HS.PH:HS.H,pos=hsSaverPos(Math.floor(Date.now()/60000),cw,ch,HS_SV.W,HS_SV.H);
+ const hot=Math.max(S.bed[0],S.nozzle[0])>HS.HOT_C;
+ return `<div class="hs sv ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="hbg ${o.level==='er'?'errc':o.level==='wa'?'warnc':''}"></div><div class="hcv">${hsSaverHtml(o,{clock:hm,safety:(live||hot)&&S.conn==='ok',pos})}</div></div>`}
 // ---------- the saver stages: full, dim (a clock that roams), off ----------
 const aiBad=()=>{const a=psAi(S.watch,Date.now()/1000);return !!(a&&(a.k==='possible'||a.k==='failing'))};
 const anyAlert=()=>S.alerts.length>0||aiBad()||['runout','lowfil','failed'].includes(S.mode)||S.sheet==='qprompt';
 const keepDim=()=>busy()||S.alerts.length>0||!!(psAi(S.watch,Date.now()/1000)&&['possible','failing'].includes(psAi(S.watch,Date.now()/1000).k))||S.mode==='failed'||S.sheet==='qprompt';
-function placeSaver(){const st=$('#stage'),p=driftPos(st.offsetWidth,st.offsetHeight,SB_W,SB_H,(Date.now()-(S.saverAt||Date.now()))/60000);S.sx=p.x;S.sy=p.y}
 function setStage(next){
  const was=S.sstage;if(next===was)return;S.sstage=next;
  if(next==='full'){S.saver=false;S.off=false;wake();paddyGesture.notifyWake()}
  else{
-  if(was==='full')S.saverAt=Date.now();placeSaver();
+  if(was==='full')S.saverAt=Date.now();
   S.saver=true;S.off=next==='off';
   if(S.off){try{if(wl){wl.release();wl=null}}catch(e){}}else if(was==='off')wake();
  }
@@ -485,7 +504,7 @@ function dialogTick(){
  const now=Date.now(),quiet=Math.min(now-dlgAt,now-S.lastTouch),left=dialogLeft(k,quiet);
  if(left<=0){dlgKind='';if(el)el.style.display='none';if(k==='alert')alAct(S.al&&S.al.intent==='print'?'no':'cancel').then(render);else if(k==='sheet')act('close');else act('done');return}
  if(!el){el=document.createElement('div');el.id='dlgto';el.className='dlgto';el.innerHTML='<span></span><i><b></b></i>';document.body.appendChild(el)}
- el.style.display='';el.firstChild.textContent='Closes in '+left+' s';el.querySelector('b').style.width=dialogPct(k,quiet)+'%'}
+ el.style.display='';el.className='dlgto '+k;el.firstChild.textContent='Closes in '+left+' s';el.querySelector('b').style.width=dialogPct(k,quiet)+'%'}
 function screenTick(){
  if(!S.authed||S.clean>Date.now())return;
  dialogTick();
@@ -749,7 +768,7 @@ function render(){
  const html=gWrap(html0);
  const key=T+glow+PT+S.anim+html;if(key===last)return;last=key;
  st.className=(T==='light'?'light':'')+(PT?' pt':'')+(S.anim?'':' calm');st.style.setProperty('--tint',tint);st.style.setProperty('--glow',glow);st.style.setProperty('--gmix',live?(S.mode==='idle'?(T==='light'?'9%':'12%'):(T==='light'?'16%':'24%')):'0%');
- st.innerHTML=html;a11y(st);
+ st.innerHTML=html;a11y(st);if(st.querySelector('.hs'))hsFitText(st);
  const sk=[S.screen,S.mode,S.sheet,S.authed,S.conn,S.srv,S.problem,S.saver].join('|');
  if(sk!==lastSk){lastSk=sk;st.querySelector('.scr,.cam')?.classList.add('enter');st.querySelector('.sheet')?.classList.add('pop');st.querySelector('.offl')?.classList.add('enter')}
 
@@ -771,6 +790,7 @@ function fit(){
  w.style.width=st.style.width=W+'px';w.style.height=st.style.height=H+'px';
  w.style.transform=`translate(-50%,-50%) scale(${Math.min(iw/W,ih/H)})`;
  st.classList.toggle('pt',PT);st.style.setProperty('--extra',Math.max(0,H-1100)+'px');
+ st.style.setProperty('--hk',String(PT?W/HS.PW:Math.min(W/HS.W,H/HS.H)));
  if(PT!==lastPT){lastPT=PT;render()}
 }
 let lastPT=null;
@@ -812,6 +832,7 @@ function act(a,v,k){
   case 'resume':cmd({action:'resume'});return;
   case 'dismiss':S.dismissed=true;S.mode='printing';break;
   case 'done':S.ack=S.endKey||'';S.mode='idle';S.screen='home';break;
+  case 'donelib':S.ack=S.endKey||'';S.mode='idle';go('library');break;
   case 'slot':S.sel=+v;break;
   case 'step':S.draftTouched=true;S.draft[k]=Math.max(0,Math.min(k==='n'?300:110,S.draft[k]+(+v)));break;
   case 'pre':S.draftTouched=true;if(v==='pla'){S.draft.n=215;S.draft.b=60}if(v==='petg'){S.draft.n=250;S.draft.b=70}if(v==='cool'){if(busy()){S.confirm={...CONF.cool};S.sheet='confirm'}else{S.draft.n=0;S.draft.b=0}}break;
@@ -913,7 +934,7 @@ document.addEventListener('pointerdown',()=>{S.lastTouch=Date.now();if(S.saver){
 setInterval(screenTick,1000);
 document.addEventListener('pointerdown',()=>audio(),{once:true});
 // The preview pager: web/gesture.js decides tap or swipe (a swipe never presses a button) and calls back here with the way to turn.
-paddyGesture.Pager.attach(document,dir=>{S.hp=Math.max(0,Math.min(pgMax(),(S.hp||0)+dir));S.swiped=Date.now();render()},{filter:e=>!!(e.target.closest&&e.target.closest('.prev'))});
+paddyGesture.Pager.attach(document,dir=>{S.hp=Math.max(0,Math.min(HS_PAGES-1,(S.hp||0)+dir));S.swiped=Date.now();render()},{filter:e=>!!(e.target.closest&&e.target.closest('.hs:not(.sv)'))});
 // A picture that fails to load. Inline onerror attributes cannot run under the page's Content-Security-Policy, and error events do not
 // bubble, so one listener on the way down (capture) handles every plate picture and library thumbnail.
 document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG')return;

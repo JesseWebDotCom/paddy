@@ -1,9 +1,8 @@
-/* The print screen (v21): the top card (plate picture, status word, title, percent and time, progress bar; orange or red when Print watch or
-   the printer says there is a problem), the instruction panel, the printer box, and the AI icon with its detail sheet.
+/* What the home screens need from the print: Print watch and the watchdogs (psAi, psSafe, psTop), the issue words, the status word, the eye in the
+   header with its detail sheet, and the clock screen saver's words (psSaver). The home screens themselves are in web/home.js.
    The words come from web/printstrings.js (made from help/printscreen.json, the one source the Tab5 uses too). The plan functions here are
    pure (state in, words out) so tools/web_check.js can test them without a page. */
 
-const PS_SIZE={title:42,sub:26,status:53}; // the real sizes at 1280 px (the mock home-v21); PS.fit has the boxes // the web's sizes for the panel lines; tools/web_check.js checks every line fits its box at these
 const psf=(t,v)=>String(t).replace(/\{(\w+)\}/g,(m,k)=>v&&v[k]!=null?v[k]:m);
 const psL=()=>PS.langs.en;
 const psCap=s=>s?s[0].toUpperCase()+s.slice(1):s;
@@ -47,36 +46,13 @@ function psTop(ai,safe){
  return null;
 }
 
-/* The instruction panel: slot 1 (replaceable) and slot 2 (safety, kept while anything is above 45). Each slot is {t, s, i} (title, subtitle, icon).
-   in: {mode, ai, safe, type, tipsOn, hot, filamentErr, warm:{name,temp}, notices, door} */
-function psPanel(x){
- const P=psL().panel,live=['printing','paused','heating'].includes(x.mode),v={material:x.type||''};
- let s1=null,cls='';
- if(x.safe&&x.safe.k==='er'){s1={t:'Go and look at the printer',s:'Paddy cannot tell what is wrong',i:'alert'};cls='er'}
- else if(live&&x.ai&&x.ai.k==='failing'){s1={t:P.error.t,s:psf(x.ai.prob.errorTitle||P.error.s,{What:psCap(x.ai.prob.name)}),i:'alert'};cls='er'}
- else if(x.safe){s1={t:P.issueWarn.t,s:P.issueWarn.s,i:'warn'};cls='wa'}
- else if(live&&x.ai&&x.ai.k==='possible'){s1={t:P.warn.t,s:psf(P.warn.s,{pct:x.ai.pct,sees:x.ai.prob.sees}),i:'eyewarn'};cls='wa'}
- else if(x.mode==='paused'&&x.filamentErr){s1={t:P.printerError.t,s:P.printerError.s,i:'warn'};cls='wa'}
- else if(x.door){s1={t:'The door is open',s:'Close it so the print stays warm',i:'warn'};cls='wa'}
- else if(x.notices>0){s1={t:x.notices+(x.notices>1?' printer notices':' printer notice'),s:'Tap Details to read '+(x.notices>1?'them':'it'),i:'warn'}}
- else if(x.mode==='heating'&&x.warm)s1={t:P.warming.t,s:psf(P.warming.s,x.warm),i:'clock'};
- else if(live&&x.tipsOn&&/^(PLA|PETG)$/i.test(x.type||''))s1={t:P.tipCool.t,s:psf(P.tipCool.s,v),i:'list'};
- else if(live&&x.tipsOn&&/^(ABS|ASA)$/i.test(x.type||''))s1={t:P.tipWarm.t,s:psf(P.tipWarm.s,v),i:'list'};
- else if(x.mode==='done')s1={t:'Take your print off',s:x.hot?'Let it cool a little first':'It is cool enough to touch',i:'check'};
- else if(x.mode==='failed')s1={t:'Check the plate and nozzle',s:'Look before you print again',i:'warn'};
- let s2=null;
- if(x.hot||live)s2={t:P.safety.t,s:P.safety.s,i:'warn'};
- else if(x.mode==='done'||x.mode==='failed')s2={t:'Safe to touch',s:'The door can be opened',i:'check'};
- return{s1,s2,cls};
-}
-
 /* The status word, all capitals. */
 function psStatus(mode,ai,word){
  const T=psL().status;
  if(word)return word;
  if(mode==='heating')return T.warming;
  if(mode==='paused')return ai&&ai.k==='failing'?T.failing:ai&&ai.k==='possible'?T.check:T.paused;
- if(mode==='done')return T.finished;
+ if(mode==='done')return T.done;
  if(mode==='failed')return T.failed;
  return ai&&ai.k==='failing'?T.failing:ai&&ai.k==='possible'?T.check:T.printing;
 }
@@ -113,57 +89,12 @@ function aiSheet(){
  <div class="row" style="gap:18px;margin-top:14px;flex-wrap:nowrap"><button class="btn" data-act="go" data-v="watch">Print watch settings</button><button class="btn pri" data-act="close">Close</button></div></div></div>`;
 }
 
-/* ---------- the print screen (the approved mock design/mockups/home-v21.html, at 1280 x 720) ---------- */
-function psPrinter(){
- const nz=tLabel(S.nozzle),bd=tLabel(S.bed);
- const chip=(a,k,t)=>`<button class="pch ${t[1]}" data-act="heat" data-v="${k}" aria-label="${k==='bed'?'Bed':'Nozzle'} ${deg(a[0])}, ${t[0]}, change the temperature"><span>${deg(a[0])}</span><em>${t[0].toUpperCase()}</em></button>`;
- const lc=`<button class="pch lt ${S.light?'on':''}" data-act="light" aria-pressed="${S.light?'true':'false'}" aria-label="Chamber light, ${S.light?'on':'off'}"><span>Light</span><em>${S.light?'ON':'OFF'}</em></button>`;
- const draw=`<svg class="pdraw" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect x="9" y="4" width="82" height="92" rx="7" fill="#33363d" stroke="#5a5e68" stroke-width="2"/><rect class="chm ${S.light?'on':''}" x="15" y="20" width="70" height="70" rx="4"/><rect class="pb ${bd[1]}" x="22" y="78" width="56" height="6"/><rect class="pn ${nz[1]}" x="44" y="38" width="13" height="11" rx="2"/></svg>`;
- return `<div class="pbox"><div class="pbin">${draw}<div class="pchs">${chip(S.nozzle,'nozzle',nz)}${chip(S.bed,'bed',bd)}${lc}</div></div></div>`;
-}
-function printScreen(){
- const mode=S.mode,heat=mode==='heating',done=mode==='done',failed=mode==='failed',paused=mode==='paused',live=!done&&!failed;
- const ai=live?psAi(S.watch,Date.now()/1000):null,safe=psSafe(S.issues),top0=psTop(ai,safe),issue=top0,pi=pinfo()||{},two=pgMax()===1;
- const hp=Math.min(S.hp||0,two?1:2);
- const hot=S.nozzle[0]>=45||S.bed[0]>=45;
- const p=prep();
- const pl=psPanel({mode,ai,safe,type:tipActiveType(),tipsOn:tipsOn(),hot,filamentErr:paused&&/filament|runout/i.test(S.err||''),
-  warm:heat?{name:p.noz?'Nozzle':'Bed',temp:deg(Math.round(p.now))+(p.tgt>0?' of '+deg(Math.round(p.tgt)):'')}:null,notices:S.alerts.length,door:!!(S.door&&S.caps.door&&live)});
- const state=top0?top0.k:'';
- // the top card
- const parts=pi.parts||[],pc=pi.partCount||parts.length;
- let part=parts[0]?'Part: '+parts[0]+(pc>1?' and '+(pc-1)+' more':''):'';
- if(pi.plate)part+=(part?' · ':'')+(pi.plates?(part?'plate ':'Plate ')+pi.plate+' of '+pi.plates:'Plate '+pi.plate);
- const big=heat?deg(Math.round(p.noz?S.nozzle[0]:S.bed[0])):S.pct+'%',bigSub=heat?`${p.noz?'nozzle':'bed'}, target ${deg(Math.round(p.tgt))}`:'';
- const bar=heat?p.pct:S.pct;
- const left=live&&rem()>0?fmt(rem()):'';
- const ready=live&&rem()>0?eta().replace('Done at','Ready by'):'';
- const icon=state?ic(state==='er'?'alert':'eyewarn',46):'';
- const tt=issue?issue.t:pi.title||jn(),ps=issue?issue.s:part;
- const top=`<div class="pcard ${state}${paused?' pa':''}${done?' dn':''}${failed?' fl':''}${heat?' ht':''}" data-act="${issue&&issue.src==='ai'?'aisheet':'go'}" data-v="details"><div class="pcpic">${plateImg()||'<span class="ipn"></span>'}</div>
-  <div class="pcr"><div class="pc1"><b class="pcs">${icon}${esc(psStatus(mode,ai,top0&&top0.word))}</b></div>
-  <div class="pc2">${esc(tt)}</div><div class="pc3">${esc(ps)}</div>
-  <div class="pc4"><div class="pcl"><b class="pct">${esc(left)}</b><span class="pcrb">${esc(ready)}</span></div><div class="pcg"><b class="pcp">${esc(big)}</b>${bigSub?`<span class="pcq">${esc(bigSub)}</span>`:''}</div></div>
-  <div class="pbar2${heat?' wm':''}${live&&!paused&&!heat?' shim':''}"><i style="width:${bar}%"></i></div></div></div>`;
- // the buttons: the mock's positions (Hold to stop stays well away from Pause)
- const skip=heat?'':skipOffered()?`<button class="btn b-skip" data-act="go" data-v="objects">Skip part</button>`:'<span class="b-skip"></span>'; // the slot stays so Pause never moves
- const mainBtn=heat?'':paused?`<button class="btn pri b-main ${state==='wa'?'wa':''}" data-act="resume">Resume</button>`:`<button class="btn pri b-main ${state==='wa'?'wa':''}" data-act="ask" data-v="pause">Pause</button>`;
- const stop=heat?`<button class="btn b-stop" data-act="stopask">Cancel</button>`:`<button class="btn b-stop stp hold${state==='er'?' ber':''}" data-hold>Hold to stop<i></i></button>`;
- const acts=done||failed?`<div class="acts v21a"><button class="btn pri b-skip" data-act="go" data-v="library">Print again</button><button class="btn b-main" data-act="done">Clear plate</button><button class="btn b-det" data-act="go" data-v="details">Details</button></div>`
-  :`<div class="acts v21a${heat?' warm':''}">${skip}${mainBtn}${stop}<button class="btn b-det" data-act="go" data-v="details">Details</button></div>`;
- const slot=(s,c)=>s?`<div class="islot ${c||''}"><i class="ii">${ic(s.i||'info',52)}</i><div><b>${esc(s.t)}</b><span>${esc(s.s)}</span></div></div>`:'<div class="islot empty"></div>';
- const panel=`<div class="ipanel ${pl.cls}">${slot(pl.s1,'s1')}${slot(pl.s2,'sf')}</div>`;
- const dots=`<span class="hdots">${(two?[0,1]:[0,1,2]).map(i=>`<i class="${i===hp?'on':''}"></i>`).join('')}</span>`;
- const box=hp===1?`<button class="pbox cam" data-act="go" data-v="camera"><div class="pbin">${camBox('sq')}</div>${dots}</button>`:`<div class="pboxw">${psPrinter()}${dots}</div>`;
- return `<div class="scr v21">${homeTop()}${top}<div class="bot">${panel}${box}</div>${acts}</div>`;
-}
-
 /* ---------- the clock screen saver (dim stage): same rules as paddy_saver_card in the Tab5 core ---------- */
 // in: {mode, conn, pct, remMin, now (unix s), endedAt, bed:[now,target], nozzle:[now,target], stage (heating step), ai, issue, units, hm}
 // out: {kind, status, line1, line2, alert, bar (percent or -1), time (minutes left or -1), level: ''|'wa'|'er'}
 function psSaver(x){
  const L=psL().saver,T=psL().status,live=['printing','paused','heating'].includes(x.mode);
- const o={kind:'ready',status:L.ready,line1:'',line2:'',alert:'',bar:-1,time:-1,level:''};
+ const o={kind:'ready',status:L.ready,line1:'',line2:'',alert:'',bar:-1,time:-1,level:'',at:''};
  const deg=v=>x.units==='F'?Math.round(v*9/5+32)+'°':Math.round(v)+'°';
  if(x.conn!=='ok'){o.kind='offline';o.status=L.offline;return o}
  const at=x.remMin>0?x.readyBy||'':'';
@@ -172,9 +103,11 @@ function psSaver(x){
   const noz=(x.stage||0)>=2,now=noz?x.nozzle[0]:x.bed[0],tgt=noz?x.nozzle[1]:x.bed[1];
   o.kind='warming';o.status=T.warming;o.bar=tgt>0?Math.max(0,Math.min(100,Math.round(now*100/tgt))):0;o.time=x.remMin>0?x.remMin:-1;
   o.line2=at?psf(L.readyByBed,{at,temp:Math.round(now)+' of '+deg(tgt)}):psf(L.readyByBed.replace(/^Ready by \{at\} · /,''),{temp:Math.round(now)+' of '+deg(tgt)});
+  o.at=at?psf(L.readyBy,{at}):'';
  }else if(live){
   o.kind=x.mode==='paused'?'paused':'printing';o.status=x.mode==='paused'?T.paused:T.printing;o.bar=x.pct;o.time=x.remMin;
   o.line2=at?psf(L.readyByPct,{at,pct:x.pct}):x.pct+'%';
+  o.at=at?psf(L.readyBy,{at}):'';
  }else if(x.mode==='done'){
   const hot=x.bed[0]>40||x.nozzle[0]>40;
   o.kind=hot?'cooling':'done';o.status=hot?T.cooling:L.done;

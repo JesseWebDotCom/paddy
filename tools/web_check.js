@@ -145,11 +145,11 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
     if(!/Nozzle temperature/.test(heatSheet())||!/<small>PETG<\/small><b>240°/.test(heatSheet()))fail('the nozzle sheet lacks its title or presets');
   }
 }
-// 10. the v21 print screen: the words come from the shared strings, the AI states and alert cards follow the rules, and every panel line fits on one line
+// 10. the home screens (v26): the words come from the shared strings, the AI states and alert cards follow the rules, and every panel line fits on one line
 {
   const vm=require('vm');
-  const ps=fs.readFileSync(__dirname+'/../web/printstrings.js','utf8'),pc=fs.readFileSync(__dirname+'/../web/printscreen.js','utf8');
-  const X=vm.runInNewContext(ps+'\n'+pc+';({PS,PS_SIZE,psAi,psIssue,psPanel,psStatus,psSafe,psTop,psf})',{});
+  const W=n=>fs.readFileSync(__dirname+'/../web/'+n,'utf8');
+  const X=vm.runInNewContext(W('printstrings.js')+'\n'+W('printscreen.js')+'\n'+W('home.js')+';({PS,psAi,psIssue,psStatus,psSafe,psTop,psf,hsPlan,hsSaverPos,hsPctSize,hsDoorTip,HS})',{esc:s=>String(s)});
   const now=1000000,w=(o)=>Object.assign({on:true,status:'ok',problem:'none',at:now-120,every:3,conf:90},o);
   const k=(o)=>{const a=X.psAi(o,now);return a&&a.k};
   if(k(null)!==null||k({on:false})!==null)fail('Print watch off must hide the AI icon');
@@ -162,7 +162,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   const warn=X.psAi(w({status:'warning',problem:'spaghetti',conf:70}),now),err=X.psAi(w({status:'failing',problem:'spaghetti',alert:'failing',conf:90}),now);
   if(X.psIssue(warn).t!=='Possible spaghetti'||X.psIssue(warn).s!=='Tangled filament, 2 min ago')fail('the warning card lines are wrong: '+JSON.stringify(X.psIssue(warn)));
   if(X.psIssue(err).t!=='Spaghetti detected'||X.psIssue(err).s!=='Seen twice, 2 min ago')fail('the error card title is wrong');
-  if(X.psStatus('printing',warn)!=='CHECK PRINT'||X.psStatus('printing',err)!=='PRINT FAILING'||X.psStatus('heating',null)!=='WARMING UP'||X.psStatus('done',null)!=='FINISHED')fail('a status word is wrong');
+  if(X.psStatus('printing',warn)!=='CHECK PRINT'||X.psStatus('printing',err)!=='PRINT FAILING'||X.psStatus('heating',null)!=='WARMING UP'||X.psStatus('done',null)!=='DONE')fail('a status word is wrong');
   // the watchdogs (heat, stall, printer faults): an error owns the card over the AI, a warning only when the AI is not failing
   const heat=X.psSafe([{id:'over-nozzle',level:'error',word:'CHECK PRINTER',title:'Check the printer now',sub:'Nozzle 285° is 65° above target'}]);
   const stuck=X.psSafe([{id:'stall',level:'warning',word:'CHECK PRINT',title:'Print looks stuck',sub:'No progress for 12 min'}]);
@@ -172,25 +172,66 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(X.psTop(err,stuck).src!=='ai'||X.psTop(warn,stuck).src!=='safe'||X.psTop(null,stuck).k!=='wa')fail('a watchdog warning must lose to a failing AI and beat a possible problem');
   if(X.psTop(null,null)!==null)fail('nothing wrong must leave the card alone');
   if(X.psStatus('printing',null,'CHECK PRINTER')!=='CHECK PRINTER')fail('the watchdog status word must show');
-  if(X.psPanel({mode:'printing',ai:null,safe:heat,type:'PLA',tipsOn:true,hot:true}).s1.t!=='Go and look at the printer'||X.psPanel({mode:'printing',ai:null,safe:heat,type:'PLA',tipsOn:true,hot:true}).cls!=='er')fail('a heat error must tell the person to look at the printer');
   for(const t of ['Go and look at the printer','Paddy cannot tell what is wrong'])if(/power|unplug|switch off|turn off/i.test(t))fail('never tell the person to cut power');
   for(const kk of ['toolhead-off','plate-off','knocked-loose','toolhead-hit']){const ai=X.psAi(w({status:'warning',problem:kk,conf:60}),now),is=X.psIssue(ai);if(!X.PS.problems[kk]||/problem/.test(is.t)&&kk!=='other')fail(kk+' has no words of its own: '+JSON.stringify(is))}
   // smoke and flame are seen once, so the words must not say "twice in a row"
   for(const kk of ['smoke','flame']){
    const ai=X.psAi(w({status:'failing',problem:kk,alert:'failing',conf:90}),now),is=X.psIssue(ai);
    if(ai.k!=='failing'||/twice/.test(is.t+is.s)||!/seen$/.test(is.t))fail(kk+' must be a failing card with its own words: '+JSON.stringify(is));
-   if(/twice/.test(X.psPanel({mode:'printing',ai,type:'PLA',tipsOn:true,hot:true}).s1.s))fail(kk+' panel must not say twice in a row');
   }
-  const pan=(o)=>X.psPanel(Object.assign({mode:'printing',ai:null,type:'PLA',tipsOn:true,hot:true},o));
-  if(pan({}).s1.t!=='Keep door open a little'||pan({type:'PETG'}).s1.t!=='Keep door open a little')fail('PLA and PETG must get the open-door tip');
-  if(pan({type:'ABS'}).s1.t!=='Keep door closed'||pan({type:'ASA'}).s1.t!=='Keep door closed')fail('ABS and ASA must get the closed-door tip');
-  if(pan({type:'TPU'}).s1!==null||pan({type:''}).s1!==null)fail('an unknown filament must get no tip');
-  if(pan({tipsOn:false}).s1!==null)fail('tips off must remove the door tip');
-  if(pan({ai:warn}).s1.t!=='Pause and check'||pan({ai:warn}).cls!=='wa')fail('a warning must replace slot 1 and tint the panel orange');
-  if(pan({ai:err}).s1.t!=='Stop the print'||pan({ai:err}).cls!=='er')fail('an error must replace slot 1 and tint the panel red');
-  for(const m of ['printing','paused','heating'])if(pan({mode:m,hot:false,ai:err}).s2.t!=='Do not touch inside')fail('the safety slot must stay while a print runs ('+m+')');
-  if(pan({mode:'idle',hot:true}).s2.t!=='Do not touch inside')fail('the safety slot must stay while anything is above 45');
   if(/open|closed/i.test(X.PS.langs.en.panel.tipCool.s+X.PS.langs.en.panel.tipWarm.s))fail('a door tip must not say the door is open or closed');
+  // ---- the home screens (web/home.js): states, slots, copy rules ----
+  const base={mode:'printing',units:'C',pct:25,remMin:84,readyBy:'11:06 PM',bed:[60,60],nozzle:[220,220],warm:null,ai:null,safe:null,type:'PLA',tipsOn:true,door:false,notices:0,filamentErr:false,endedMin:-1,tookMin:-1,layers:200,coolMin:-1};
+  const pl=o=>X.hsPlan(Object.assign({},base,o));
+  const s1=p=>p.slots[0]&&p.slots[0].t,s2=p=>p.slots[1]&&p.slots[1].t;
+  if(pl({}).key!=='printing'||pl({}).status!=='PRINTING'||pl({}).big!=='1 h 24 m'||pl({}).sub!=='Ready by 11:06 PM')fail('the printing state is wrong: '+JSON.stringify(pl({}).big));
+  if(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}).key!=='warming'||pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}).pc.lab!=='bed, target 75°')fail('the warming state is wrong');
+  if(pl({mode:'idle',bed:[26,0],nozzle:[26,0]}).key!=='ready'||pl({mode:'idle',bed:[62,0],nozzle:[30,0]}).key!=='ready')fail('idle must be the ready state');
+  if(pl({mode:'done',bed:[62,0],nozzle:[40,0]}).key!=='doneHot'||pl({mode:'done',bed:[31,0],nozzle:[30,0]}).key!=='doneCool')fail('done splits into hot and cool');
+  if(pl({ai:warn}).key!=='warning'||pl({ai:err}).key!=='error'||pl({ai:warn}).th.bg!=='#e8890c'||pl({ai:err}).th.bg!=='#d3322a')fail('warning is orange and error is red, full screen');
+  // slot 1 and 2 (the mock): the door tip only from the reported filament; the safety line while anything is above 45
+  if(s1(pl({}))!=='Keep door open a little'||pl({}).slots[0].s!=='PLA likes cool air'||pl({type:'PETG'}).slots[0].s!=='PETG likes cool air')fail('PLA and PETG must get the open-door tip with the material in the subtitle');
+  if(s1(pl({type:'ABS'}))!=='Keep door closed'||pl({type:'ASA'}).slots[0].s!=='ASA likes warm air')fail('ABS and ASA must get the closed-door tip');
+  if(pl({type:'TPU'}).slots[0]!==null||pl({type:''}).slots[0]!==null||pl({tipsOn:false}).slots[0]!==null)fail('an unknown or unreported filament, or tips off, must give no door tip');
+  for(const m of ['printing','paused'])if(s2(pl({mode:m,bed:[20,60],nozzle:[20,200]}))!=='Do not touch inside')fail('the safety line must stay in slot 2 while a print runs ('+m+')');
+  if(pl({}).slots[1].s!=='Nozzle and bed can burn you')fail('the safety subtitle while printing is wrong');
+  if(s2(pl({mode:'heating',bed:[30,60],nozzle:[30,0],warm:{name:'Bed',now:30,tgt:60}}))!==null)fail('a cold warming printer has no safety line');
+  if(s2(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}))!=='Do not touch inside')fail('a hot warming printer needs the safety line');
+  const hot62=pl({mode:'idle',bed:[62,0],nozzle:[30,0]});
+  if(s1(hot62)!=='Do not touch inside'||hot62.slots[0].s!=='Bed is 62°'||hot62.slots[0].c!==X.HS.RED)fail('a hot idle printer leads with the red safety line naming the temperature');
+  if(pl({mode:'idle',bed:[45,0],nozzle:[30,0]}).slots[0].t==='Do not touch inside')fail('45 degrees is not above 45');
+  if(s1(pl({mode:'idle',bed:[26,0],nozzle:[120,0]}))!=='Do not touch inside'||pl({mode:'idle',bed:[26,0],nozzle:[120,0]}).slots[0].s!=='Nozzle is 120°')fail('a hot nozzle is named');
+  const dh=pl({mode:'done',bed:[62,0],nozzle:[40,0],coolMin:12});
+  if(s1(dh)!=='Do not touch inside'||s2(dh)!=='Wait for plate to cool'||dh.slots[1].s!=='About 12 min left')fail('done and hot: the warning leads and the plate must cool first');
+  const dc=pl({mode:'done',bed:[31,0],nozzle:[30,0]});
+  if(s1(dc)!=='Remove the part'||dc.slots[0].s!=='Plate is 31°'||s2(dc)!=='Clear the plate'||dc.slots[0].c!==X.HS.GRN)fail('done and cool: remove the part, then clear the plate');
+  // "Remove the part" never appears while anything is above 45, in any mode
+  for(const m of ['idle','done','failed','printing','paused','heating'])for(const b of [20,44,46,62,90])for(const n of [20,46,120,220]){
+   const p=pl({mode:m,bed:[b,0],nozzle:[n,0]});
+   if((b>45||n>45)&&p.slots.some(s=>s&&/Remove the part/.test(s.t)))fail(`"Remove the part" shown while hot (${m}, bed ${b}, nozzle ${n})`);
+   if(p.slots.some(s=>s&&s.t&&s.t.length>24||s&&s.s&&s.s.length>34))fail('a slot is over its character limit in '+m);
+  }
+  if(pl({ai:warn}).slots[0].t!=='Pause and check'||pl({ai:warn}).slots[0].s!=='Possible spaghetti'||pl({ai:warn}).slots[1].t!=='Do not touch inside')fail('a warning replaces slot 1 and keeps the safety line');
+  if(pl({ai:err}).slots[0].t!=='Stop the print'||pl({ai:err}).slots[0].s!=='Spaghetti seen twice'||pl({ai:err}).slots[0].c!==X.HS.RED)fail('an error replaces slot 1 with the red stop line');
+  if(pl({ai:warn}).big!=='Possible spaghetti'||pl({ai:warn}).sub!=='Tangled filament, 2 min ago'||pl({ai:err}).big!=='Spaghetti detected'||pl({ai:err}).sub!=='Seen twice, 2 min ago')fail('the alert title and subtitle are wrong: '+pl({ai:warn}).big+' / '+pl({ai:warn}).sub);
+  if(s1(pl({safe:heat}))!=='Go look at the printer'||pl({safe:heat}).key!=='error')fail('a heat error must tell the person to look at the printer');
+  if(/power|unplug|switch off|turn off/i.test(JSON.stringify(X.PS.langs.en.panel)))fail('never tell the person to cut power');
+  // the percentage: top aligned, sized by digits
+  if(X.hsPctSize(5)!==128||X.hsPctSize(25)!==116||X.hsPctSize(100)!==100)fail('the percentage size by digits is 128, 116, 100');
+  // no confidence percentage in alert copy
+  for(const [kind,grp] of Object.entries({panel:X.PS.langs.en.panel,issue:X.PS.langs.en.issue}))for(const [k,v] of Object.entries(grp)){const txt=typeof v==='string'?v:v.t+' '+v.s;if(/\{pct\}|% sure|percent sure/i.test(txt))fail(`${kind}.${k} shows a confidence percentage: ${txt}`)}
+  for(const [k,v] of Object.entries(X.PS.problems))for(const f of ['errorTitle','errorPart'])if(v[f]&&/\{pct\}|% sure/.test(v[f]))fail(`problem ${k} ${f} shows a confidence percentage`);
+  // the words fit: titles at most 24 characters and subtitles at most 34 for every panel, issue and home line, with every problem filled in
+  {
+   const lim=X.PS.limits||{title:24,sub:34},wst=X.PS.worst||{};
+   const all=[];
+   for(const v of Object.values(X.PS.langs.en.panel)){all.push([v.t,lim.title]);all.push([v.s,lim.sub])}
+   for(const [k,v] of Object.entries(X.PS.langs.en.issue))all.push([v,/Part$|CodeLine$/.test(k)?lim.sub:lim.title]);
+   for(const v of Object.values(X.PS.langs.en.home||{}))all.push([v,lim.sub]);
+   const worstAll=[...Object.values(X.PS.problems).map(p=>({what:p.name,What:p.name[0].toUpperCase()+p.name.slice(1),sees:p.sees,words:p.words})),{}];
+   for(const [txt,cap] of all)for(const p of worstAll){const f=X.psf(txt,Object.assign({},wst,p));if(f.length>cap)fail(`"${f}" has ${f.length} characters, the limit is ${cap}`)}
+   if(!X.PS.limits)fail('help/printscreen.json must state the character limits');
+  }
   // the fit test: every panel line, with its longest values filled in, must fit its box on one line at the web size (a wide-letter width table; shorten copy, never cut it with dots)
   const wd=(t,px,bold)=>[...t].reduce((a,c)=>a+('il tfjI.,:;\'|!() '.includes(c)?.30:'mwMW'.includes(c)?.86:/[A-Z0-9]/.test(c)?.68:.56),0)*px*(bold?1.07:1);
   const worst=X.PS.worst||{material:'PETG',pct:'100',what:'detached part',sees:'a detached part',What:'Detached part',words:'tangled filament',ago:'10 min ago'};
@@ -199,6 +240,14 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   for(const [key,v] of Object.entries(X.PS.langs.en.panel)){fit(v.t,F.title.px,true,F.title.width,'panel '+key+' title');fit(v.s,F.sub.px,false,F.sub.width,'panel '+key+' subtitle')}
   for(const [key,t] of Object.entries(X.PS.langs.en.status))fit(t,F.status.px,true,F.status.width,'status '+key);
   for(const [key,t] of Object.entries(X.PS.langs.en.issue))key.endsWith('Part')?fit(t,F.issuePart.px,false,F.issuePart.width,'issue '+key):fit(t,F.issue.px,true,F.issue.width,'issue '+key);
+  // the screensaver block moves each minute along a slow loop: always on the canvas, never at the same spot twice in a row, closing the loop
+  {
+   const pos=m=>X.hsSaverPos(m,680,382.5,420,206);let prev=pos(0),moved=0;
+   for(let m=1;m<=60;m++){const p=pos(m);if(p.x<0||p.y<0||p.x+420>680||p.y+206>382.5)fail('the saver block leaves the canvas at minute '+m);if(p.x===prev.x&&p.y===prev.y)fail('the saver block did not move at minute '+m);moved=Math.max(moved,Math.abs(p.x-prev.x)+Math.abs(p.y-prev.y));prev=p}
+   if(pos(0).x!==pos(12).x||pos(0).y!==pos(12).y)fail('the saver loop must close after 12 minutes');
+   if(moved<30)fail('the saver block must really move');
+   const q=X.hsSaverPos(3,520,580,420,206);if(q.x<0||q.x+420>520||q.y+206>580)fail('the saver block must fit the upright canvas too');
+  }
 }
 // 11. Health: the header icon follows the worst status, and every row shows its dot class, title and one-line fix
 {
@@ -238,7 +287,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(wd('10 h 35 m',130)>1100)fail('the saver time left does not fit the block');
   for(const [k,t] of Object.entries(X.PS.langs.en.status)){const sz=t.length>13?80:100;if(wd(t,sz)*1.07>1100)fail(`saver status "${t}" is too wide at ${sz} px`)}
 }
-// 12. the clock screen start: the delay, the print wait, what holds it off, the stages with a fake clock, and the drift
+// 12. the clock screen start: the delay, the print wait, what holds it off, and the stages with a fake clock
 {
   const S=require(__dirname+'/../web/saver.js');
   const ok=(c,m)=>{if(!c)fail('saver: '+m)};
@@ -251,10 +300,6 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   ok(S.stageFor(S.saverDelayMin(0,false),30,99999999,false,false)==='full','Never never starts it');
   ok(!S.saverHeld(false,false,false,false,false),'nothing open must not hold it off');
   ok(S.saverHeld(true,false,false,false,false)&&S.saverHeld(false,true,false,false,false)&&S.saverHeld(false,false,true,false,false)&&S.saverHeld(false,false,false,true,false)&&S.saverHeld(false,false,false,false,true),'the camera, a sheet, help, an alert and the keyboard each hold it off');
-  let max=0,jump=0,prev=S.driftPos(1280,720,1180,640,0);
-  for(let m=0;m<600;m++){const p=S.driftPos(1280,720,1180,640,m);if(p.x<0||p.y<0||p.x+1180>1290||p.y+640>730)fail('saver: the drift leaves the screen at minute '+m);jump=Math.max(jump,Math.abs(p.x-prev.x),Math.abs(p.y-prev.y));prev=p}
-  ok(jump<=17,'the drift moves at most a few pixels a minute (moved '+jump+')');
-  ok(jump>0,'the drift must move');
 }
 // 13. startup: one steady loading screen until the app has been up once, the status line says what is happening, "Reconnecting" only after
 {

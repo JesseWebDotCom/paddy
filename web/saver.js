@@ -47,7 +47,5 @@ const idleClamp=m=>IDLE_MINUTES.includes(m)?m:5;
 const saverDelayMin=(idleMin,printBusy)=>idleMin>0&&printBusy&&idleMin<10?10:idleMin;
 // The clock screen never starts over the live camera, a sheet or dialog or the keyboard, help, or any alert (paddy_saver_held).
 const saverHeld=(camera,overlay,help,alert,keyboard)=>!!(camera||overlay||help||alert||keyboard);
-// The block drifts a few pixels each minute (no fade, no jump): centered, then a slow wander of at most 10 pixels across and 7 down.
-const drift=min=>({x:Math.round(10*Math.sin(min*0.9)),y:Math.round(7*Math.cos(min*0.7))});
-function driftPos(scrW,scrH,boxW,boxH,min){const d=drift(min);return {x:Math.max(0,Math.round((scrW-boxW)/2)+d.x),y:Math.max(0,Math.round((scrH-boxH)/2)+d.y)}}
-if(typeof module!=='undefined')module.exports={idleClamp,saverDelayMin,saverHeld,drift,driftPos,saverBlocked,dialogSecs,dialogLeft,dialogPct,IDLE_MINUTES,OFF_MINUTES,DIM_LEVELS,offClamp,dimClamp,mix32,stageFor,spot,hopMs};
+// Where the block sits each minute (a slow loop, always on the screen) is hsSaverPos in web/home.js.
+if(typeof module!=='undefined')module.exports={idleClamp,saverDelayMin,saverHeld,saverBlocked,dialogSecs,dialogLeft,dialogPct,IDLE_MINUTES,OFF_MINUTES,DIM_LEVELS,offClamp,dimClamp,mix32,stageFor,spot,hopMs};
