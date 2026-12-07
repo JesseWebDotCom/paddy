@@ -82,6 +82,8 @@ type Server struct {
 	TestHooks bool
 	jobs      printJobs
 	pw        *printWatch // Print watch (printwatch.go); nil until EnableWatch
+	pw0       sync.Mutex  // guards demoW
+	demoW     string      // the demo's made-up Print watch answer (SetDemoWatch)
 	tab5      tab5Screen
 	tab5Boot_ tab5Boots
 	soundRep  map[string]any // the last speaker report from a Tab5 (guarded by tab5Boot_.mu)

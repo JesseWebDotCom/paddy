@@ -28,7 +28,7 @@ const P={
 P.wifioff='<path d="M2 9a15 15 0 0 1 20 0M5 12.500a10 10 0 0 1 14 0M8.500 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.500" r="1" fill="currentColor"/><path d="M3 3l18 18"/>';
 P.up='<path d="M5 15l7-7 7 7"/>';P.down='<path d="M5 9l7 7 7-7"/>';P.home='<path d="M4 11l8-7 8 7M6 10v10h12V10"/>';P.wrench='<path d="M14 6a4 4 0 0 0 5 5l-9 9a2 2 0 0 1-3-3l9-9a4 4 0 0 0-2-2z"/>';P.list='<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>';P.move='<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>';
 P.bell='<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>';
-P.camera2='<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>';P.eye='<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';P.sparkle='<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>';
+P.camera2='<rect x="3" y="7" width="18" height="13" rx="3"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l1.5-3h5L16 7"/>';P.eye='<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';P.eyeoff='<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/>';P.eyewarn='<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M12 8.5v4"/><path d="M12 15.5v.1"/>';P.sparkle='<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>';
 P.upload='<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>';P.film='<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>';P.coin='<circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.500-1.500-2.500-1.500-1.500 0-2.500.8-2.500 2s1 1.600 2.500 2 2.500.8 2.500 2-1 2-2.500 2c-1.100 0-2-.5-2.500-1.500M12 6v2M12 16v2"/>';P.skip='<path d="M5 5l14 14M19 5L5 19"/>';P.print='<path d="M7 9V3h10v6M6 17H4V9h16v8h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>';P.clock2='<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
 P.dir='<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';P.home='<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>';
 P.help='<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 1-1 1.700M12 17v.5"/>';P.lock='<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>';
@@ -288,7 +288,7 @@ const stale=()=>S.mode==='printing'&&S.conn==='ok'&&S.lastSeen&&Date.now()-S.las
 const spoolStrip=()=>{const used=filUsed(),sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:safeColor(EXT.color),r:EXT.remain,low:EXT.remain>=0&&EXT.remain<=12,act:EXT.active}]:[];const a=sl.concat(ex);if(!a.length)return'';
  return `<button class="spools" data-act="go" data-v="filaments" aria-label="Filaments">${a.map(t=>{const e=!t.t||t.t==='Empty';return `<span class="sp1"><i class="sd ${t.act?'act':''} ${used&&a.indexOf(t)<4?(used[a.indexOf(t)]?'use':e?'':'unused'):''} ${e||t.low?'dim':''}" style="background:${e?'var(--card2)':esc(t.c)}">${t.low&&!e?'<u></u>':''}</i><em class="${t.low&&!e?'low':''}">${!e&&t.r>=0?t.r:''}</em></span>`}).join('')}</button>`};
 const gearBtn=()=>`<button class="ibtn" data-act="go" data-v="settings" aria-label="Menu">${ic('gear',44)}</button>`;
-const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${spoolStrip()}${lampBtn()}${helpBtn()}${gearBtn()}`,true);
+const homeTop=()=>topbar(`${stale()?`<span class="stalechip">Updated ${Math.round((Date.now()-S.lastSeen)/60000)||1} min ago</span>`:''}${S.door&&S.caps.door?`<span class="doorchip">${ic('alert',30)}Door open</span>`:''}${S.alerts.length?`<button class="chipbtn" data-act="go" data-v="notices">${ic('warn',32)}${S.alerts.length} ${S.alerts.length>1?'notices':'notice'}</button>`:''}${aiBtn()}${spoolStrip()}${lampBtn()}${helpBtn()}${gearBtn()}`,true);
 const sub=(t,right='')=>`<div class="top"><button class="ibtn" data-act="back">${ic('left',44)}</button><div class="ttl">${t}</div><span class="sp"></span>${right}${t==='Help'?'':helpBtn()}</div>`;
 const onl=()=>`<div class="stat" style="font-size:30px"><span class="dot"></span>Online</div>`;
 const tileB=(i,l,v,a,hk)=>`<button class="tile" data-act="${hk?'heat':'go'}" data-v="${hk||'controls'}" aria-label="${l} ${deg(v)}${hk?', change the temperature':''}">${tIc(i,56,a)}<div>${sr(l)}<b>${deg(v)}</b></div>${tAr(a)}</button>`;
@@ -358,6 +358,7 @@ function tipsScr(){const known=S.printTips!==undefined,hid=(S.tipsHidden||[]).le
 function home(){
  if(S.mode==='lowfil'||S.mode==='runout')return alertScr();
  if(S.mode==='idle')return gIdle();
+ if(['heating','paused','printing','done','failed'].includes(S.mode))return printScreen();
  const heat=S.mode==='heating',paused=S.mode==='paused',done=S.mode==='done',failed=S.mode==='failed';
  const steps=['Warming the build plate','Checking the bed','Cleaning the nozzle','Warming the nozzle'];
  // The picture area: the print (default), the camera, the details. Swipe sideways; a tap opens the bigger view. Same as the Tab5.
@@ -660,6 +661,7 @@ function sheet(){
  const s=S.sheet;if(!s)return '';
  if(s==='fetch')return fetchSheet();
  if(s==='tip')return tipSheet();
+ if(s==='ai')return aiSheet();
  {const x=startSheets(s);if(x!==null)return x}
  if(s==='photo'&&S.photo)return `<div class="ovl" data-act="close"><img class="bigphoto" src="/api/snapshots/get?name=${encodeURIComponent(S.photo)}" alt=""></div>`;
  if(s==='alerts'&&S.al)return alertSheet();
@@ -804,6 +806,7 @@ function act(a,v,k){
     if(c.a==='docool'){cmd({action:'heat',kind:'nozzle',value:0});cmd({action:'heat',kind:'bed',value:0});if(S.draft){S.draft.n=0;S.draft.b=0}}
     break}
   case 'close':S.sheet=null;break;
+  case 'aisheet':S.sheet='ai';break;
   case 'heat':S.hs={k:v,v:v==='bed'?S.bed[1]:S.nozzle[1]};S.sheet='heat';break;
   case 'hstep':S.hs.v=Math.max(0,Math.min(S.hs.k==='bed'?110:300,S.hs.v+(+v)));break;
   case 'hpre':S.hs.v=+v;break;

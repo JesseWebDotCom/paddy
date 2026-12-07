@@ -259,6 +259,9 @@ func main() {
 			if name == "plate-clear" || name == "queue-running" {
 				demo.EnsureQueue(qu)
 			}
+			if srv != nil { // the "ai-*" scenarios show a made-up Print watch answer; any other name clears it
+				srv.SetDemoWatch(name)
+			}
 		}
 		starters = append(starters, func() { go sim.Run(ctx.Done()) })
 		printer = sim

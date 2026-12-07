@@ -31,6 +31,7 @@ type printWatch struct {
 	finalKey    string // the ended print that already got its last look
 	alertAt     int64
 	alertStatus string
+	down        bool // the last look failed
 	alertFrame  []byte
 	plateJob    string
 	plate       []byte
@@ -48,16 +49,20 @@ func (s *Server) EnableWatch(st *watch.Store) {
 
 // watchInfo is what each screen is told about Print watch (nil when this server has none).
 func (s *Server) watchInfo() *bambu.WatchInfo {
+	if w := s.demoWatchInfo(); w != nil {
+		return w
+	}
 	if s.pw == nil {
 		return nil
 	}
 	cfg := s.pw.store.Config()
-	w := &bambu.WatchInfo{On: cfg.On}
+	w := &bambu.WatchInfo{On: cfg.On, Every: cfg.Minutes, Model: cfg.Model}
 	if v, ok := s.pw.store.Last(); ok {
 		w.Status, w.Problem, w.Reason, w.At = v.Status, v.Problem, v.Reason, v.At
+		w.Conf = int(v.Confidence*100 + 0.5)
 	}
 	s.pw.mu.Lock()
-	w.AlertAt, w.Alert = s.pw.alertAt, s.pw.alertStatus
+	w.AlertAt, w.Alert, w.Down = s.pw.alertAt, s.pw.alertStatus, s.pw.down
 	s.pw.mu.Unlock()
 	return w
 }
@@ -165,6 +170,7 @@ func (s *Server) watchOnce(ctx context.Context, final bool) (watch.Verdict, erro
 	cfg := pw.store.Config()
 	frame, err := s.grabFrame()
 	if err != nil {
+		s.watchDown(true)
 		return watch.Verdict{}, err
 	}
 	st := s.Store.Snapshot()
@@ -174,10 +180,23 @@ func (s *Server) watchOnce(ctx context.Context, final bool) (watch.Verdict, erro
 	}
 	v, err := watch.Ask(ctx, pw.hc, cfg, pw.store.Key(), in)
 	if err != nil {
+		s.watchDown(true)
 		return watch.Verdict{}, err
 	}
+	s.watchDown(false)
 	s.watchRecord(v, frame)
 	return v, nil
+}
+
+// watchDown notes whether the last look failed, so the screens can show "AI not answering" instead of a stale "Watching".
+func (s *Server) watchDown(down bool) {
+	s.pw.mu.Lock()
+	changed := s.pw.down != down
+	s.pw.down = down
+	s.pw.mu.Unlock()
+	if changed {
+		s.Notify()
+	}
 }
 
 // watchRecord keeps a verdict (from the model or from an outside agent) and raises the alert when the rules say so.
@@ -365,4 +384,33 @@ func (s *Server) watchToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(b)
+}
+
+// SetDemoWatch makes the demo's "ai-*" scenarios show a made-up Print watch answer (watching, warning, failing, down) so every state of the AI
+// icon and the print card can be seen without a camera or a model. An empty name clears it. Demo mode only.
+func (s *Server) SetDemoWatch(name string) {
+	s.pw0.Lock()
+	s.demoW = name
+	s.pw0.Unlock()
+	s.Notify()
+}
+
+func (s *Server) demoWatchInfo() *bambu.WatchInfo {
+	s.pw0.Lock()
+	n := s.demoW
+	s.pw0.Unlock()
+	now := time.Now().Unix()
+	w := &bambu.WatchInfo{On: true, Every: 3, Model: "demo-vision", At: now - 120, Status: "ok", Problem: "none", Reason: "The print looks fine.", Conf: 92}
+	switch n {
+	case "ai-watching":
+	case "ai-warning":
+		w.Status, w.Problem, w.Reason, w.Conf, w.AlertAt, w.Alert = "warning", "spaghetti", "Loose filament is starting to tangle near the nozzle.", 70, now-120, "warning"
+	case "ai-error":
+		w.Status, w.Problem, w.Reason, w.Conf, w.AlertAt, w.Alert = "failing", "spaghetti", "Filament is tangled around the nozzle and the part has come off the plate.", 90, now-120, "failing"
+	case "ai-down":
+		w.Down = true
+	default:
+		return nil
+	}
+	return w
 }

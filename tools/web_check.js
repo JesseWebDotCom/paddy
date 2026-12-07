@@ -131,5 +131,41 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
     if(!/Nozzle temperature/.test(heatSheet())||!/PETG 240/.test(heatSheet()))fail('the nozzle sheet lacks its title or presets');
   }
 }
+// 10. the v21 print screen: the words come from the shared strings, the AI states and alert cards follow the rules, and every panel line fits on one line
+{
+  const vm=require('vm');
+  const ps=fs.readFileSync(__dirname+'/../web/printstrings.js','utf8'),pc=fs.readFileSync(__dirname+'/../web/printscreen.js','utf8');
+  const X=vm.runInNewContext(ps+'\n'+pc+';({PS,PS_SIZE,psAi,psIssue,psPanel,psStatus,psf})',{});
+  const now=1000000,w=(o)=>Object.assign({on:true,status:'ok',problem:'none',at:now-120,every:3,conf:90},o);
+  const k=(o)=>{const a=X.psAi(o,now);return a&&a.k};
+  if(k(null)!==null||k({on:false})!==null)fail('Print watch off must hide the AI icon');
+  if(k(w({}))!=='watching')fail('an ok look must show Watching');
+  if(k(w({status:'warning',problem:'spaghetti'}))!=='possible')fail('a warning must show a possible problem');
+  if(k(w({status:'failing',problem:'spaghetti'}))!=='possible')fail('one failing look that has not alerted is still only a possible problem');
+  if(k(w({status:'failing',problem:'spaghetti',alert:'failing'}))!=='failing')fail('an alerted failing look must show failing');
+  if(k(w({down:true}))!=='down')fail('an unreachable AI must show the gray eye');
+  if(k(w({status:'failing',alert:'failing',at:now-3*3600}))!=='watching')fail('an old verdict must not show as a live problem');
+  const warn=X.psAi(w({status:'warning',problem:'spaghetti',conf:70}),now),err=X.psAi(w({status:'failing',problem:'spaghetti',alert:'failing',conf:90}),now);
+  if(X.psIssue(warn).t!=='Possible spaghetti, 70% sure'||!/^AI saw tangled filament 2 min ago$/.test(X.psIssue(warn).s))fail('the warning card lines are wrong: '+JSON.stringify(X.psIssue(warn)));
+  if(X.psIssue(err).t!=='Spaghetti, twice in a row')fail('the error card title is wrong');
+  if(X.psStatus('printing',warn)!=='CHECK PRINT'||X.psStatus('printing',err)!=='PRINT FAILING'||X.psStatus('heating',null)!=='WARMING UP'||X.psStatus('done',null)!=='FINISHED')fail('a status word is wrong');
+  const pan=(o)=>X.psPanel(Object.assign({mode:'printing',ai:null,type:'PLA',tipsOn:true,hot:true},o));
+  if(pan({}).s1.t!=='Keep door open a little'||pan({type:'PETG'}).s1.t!=='Keep door open a little')fail('PLA and PETG must get the open-door tip');
+  if(pan({type:'ABS'}).s1.t!=='Keep door closed'||pan({type:'ASA'}).s1.t!=='Keep door closed')fail('ABS and ASA must get the closed-door tip');
+  if(pan({type:'TPU'}).s1!==null||pan({type:''}).s1!==null)fail('an unknown filament must get no tip');
+  if(pan({tipsOn:false}).s1!==null)fail('tips off must remove the door tip');
+  if(pan({ai:warn}).s1.t!=='Pause and check the print'||pan({ai:warn}).cls!=='wa')fail('a warning must replace slot 1 and tint the panel orange');
+  if(pan({ai:err}).s1.t!=='Stop the print'||pan({ai:err}).cls!=='er')fail('an error must replace slot 1 and tint the panel red');
+  for(const m of ['printing','paused','heating'])if(pan({mode:m,hot:false,ai:err}).s2.t!=='Do not touch inside')fail('the safety slot must stay while a print runs ('+m+')');
+  if(pan({mode:'idle',hot:true}).s2.t!=='Do not touch inside')fail('the safety slot must stay while anything is above 45');
+  if(/open|closed/i.test(X.PS.langs.en.panel.tipCool.s+X.PS.langs.en.panel.tipWarm.s))fail('a door tip must not say the door is open or closed');
+  // the fit test: every panel line, with its longest values filled in, must fit its box on one line at the web size (a wide-letter width table; shorten copy, never cut it with dots)
+  const wd=(t,px,bold)=>[...t].reduce((a,c)=>a+('il tfjI.,:;\'|!() '.includes(c)?.30:'mwMW'.includes(c)?.86:/[A-Z0-9]/.test(c)?.68:.56),0)*px*(bold?1.07:1);
+  const worst=X.PS.worst||{material:'PETG',pct:'100',what:'detached part',sees:'a detached part',What:'Detached part',words:'tangled filament',ago:'10 min ago'};
+  const fit=(t,px,bold,box,name)=>{const f=X.psf(t,worst);if(wd(f,px,bold)>box)fail(`"${f}" (${name}) is too wide for one line (${Math.round(wd(f,px,bold))} of ${box} px). Shorten it.`)};
+  for(const [key,v] of Object.entries(X.PS.langs.en.panel)){fit(v.t,X.PS_SIZE.title,true,640,'panel '+key+' title');fit(v.s,X.PS_SIZE.sub,false,640,'panel '+key+' subtitle')}
+  for(const [key,t] of Object.entries(X.PS.langs.en.status))fit(t,X.PS_SIZE.status,true,440,'status '+key);
+  for(const [key,t] of Object.entries(X.PS.langs.en.issue))fit(t,34,key.endsWith('Title'),700,'issue '+key);
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

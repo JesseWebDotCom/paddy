@@ -111,13 +111,18 @@ type Tray struct {
 // State is everything the UI needs, and nothing it does not.
 // WatchInfo is what the screens show about Print watch.
 type WatchInfo struct {
-	On      bool   `json:"on"`
-	Status  string `json:"status,omitempty"`  // the last verdict: ok, warning or failing; empty before the first
-	Problem string `json:"problem,omitempty"` // spaghetti, detached, blob, layer-shift, no-extrusion, other or none
-	Reason  string `json:"reason,omitempty"`
-	At      int64  `json:"at,omitempty"`      // when that verdict was made (unix seconds)
-	AlertAt int64  `json:"alertAt,omitempty"` // when the last alert was raised (unix seconds); 0 for none
-	Alert   string `json:"alert,omitempty"`   // the status of that alert: warning or failing
+	On          bool   `json:"on"`
+	Status      string `json:"status,omitempty"`  // the last verdict: ok, warning or failing; empty before the first
+	Problem     string `json:"problem,omitempty"` // spaghetti, detached, blob, layer-shift, no-extrusion, other or none
+	Reason      string `json:"reason,omitempty"`
+	At          int64  `json:"at,omitempty"`          // when that verdict was made (unix seconds)
+	AlertAt     int64  `json:"alertAt,omitempty"`     // when the last alert was raised (unix seconds); 0 for none
+	Alert       string `json:"alert,omitempty"`       // the status of that alert: warning or failing
+	Checking    bool   `json:"checking,omitempty"`    // a look is being taken right now
+	Conf        int    `json:"conf,omitempty"`        // how sure the model said it was in the last verdict, percent (0 when it gave none)
+	Down        bool   `json:"down,omitempty"`        // the last look failed (the model or the camera did not answer); cleared by the next good one
+	Every       int    `json:"every,omitempty"`       // minutes between looks
+	Model       string `json:"model,omitempty"`       // which AI looks: its model name
 }
 
 type State struct {
