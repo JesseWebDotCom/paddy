@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/JesseWebDotCom/paddy/internal/region"
 	"io"
 	"net/http"
 	"path"
@@ -89,6 +90,7 @@ func (s *Server) jobRoutes(mux *http.ServeMux, guard func(http.Handler) http.Han
 	mux.Handle("/api/queue/start", h(s.queueStart))
 	mux.Handle("/api/queue/dismiss", h(func(w http.ResponseWriter, r *http.Request) { s.jobs.setAwaitingClear(false); w.WriteHeader(204) }))
 	mux.Handle("/api/settings", h(s.settingsHandler))
+	mux.Handle("/api/region", h(s.regionHandler))
 	mux.Handle("/api/timelapse", h(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, s.jobs.Timelapse.List()) }))
 	s.tlVideoRoutes(mux, h)
 	mux.Handle("/api/timelapse/play", h(func(w http.ResponseWriter, r *http.Request) {
@@ -662,6 +664,12 @@ func (s *Server) printSkip(w http.ResponseWriter, r *http.Request) {
 
 // ---- settings ----
 
+// regionHandler tells the screens the detected region, the units it gives, the owner's overrides and the list of countries for the Change option.
+func (s *Server) regionHandler(w http.ResponseWriter, r *http.Request) {
+	cfg := s.jobs.Settings.Get()
+	writeJSON(w, map[string]any{"resolved": cfg.Resolve(region.SystemEnv()), "region": cfg.Region, "tempUnit": cfg.TempUnit, "clock": cfg.Clock, "dateOrder": cfg.DateOrder, "currency": cfg.Currency, "weightOz": cfg.WeightOz, "countries": region.Countries()})
+}
+
 func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		writeJSON(w, s.jobs.Settings.Get())
@@ -688,6 +696,11 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 	if nw := s.jobs.Settings.Get(); nw.AutoBright != old.AutoBright || nw.DarkFrom != old.DarkFrom || nw.DarkTo != old.DarkTo {
 		s.logAction(r, fmt.Sprintf("Tab5 Auto appearance: auto brightness %s, dark from %02d:00 to %02d:00 when no camera works", map[bool]string{true: "on", false: "off"}[nw.AutoBright], nw.DarkFrom, nw.DarkTo))
 		s.Notify() // every Tab5 hears the change at once
+	}
+	if nw := s.jobs.Settings.Get(); nw.Region != old.Region || nw.TempUnit != old.TempUnit || nw.Clock != old.Clock || nw.DateOrder != old.DateOrder || nw.WeightOz != old.WeightOz || nw.Currency != old.Currency {
+		ru := nw.Resolve(region.SystemEnv())
+		s.logAction(r, fmt.Sprintf("Region and units: %s (%s), %s, %s hour clock, %s", ru.Region.Name, ru.Region.Source, ru.Temp, map[bool]string{true: "24", false: "12"}[ru.Clock24], ru.DateOrder))
+		s.Notify() // every screen switches at once
 	}
 	if v.MWPics != old.MWPics {
 		s.logAction(r, "Look up pictures on MakerWorld: "+map[bool]string{true: "on", false: "off"}[v.MWPics])

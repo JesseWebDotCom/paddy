@@ -85,3 +85,30 @@ func TestSmokeVerdictAlertsAtOnceAndLooksEvery30Seconds(t *testing.T) {
 	waitFor(t, func() bool { return vs.calls.Load() == calls+1 })
 	_ = watch.EmergencyEvery
 }
+
+func TestRegionAndUnitsReachEveryScreen(t *testing.T) {
+	e := newEnv(t)
+	if code, _ := e.post("/api/settings", `{"zone":"America/New_York","watts":100,"lightOffMin":5,"presenceLevel":2,"darkFrom":19,"darkTo":7}`); code != 204 {
+		t.Fatalf("settings: %d", code)
+	}
+	code, body := e.get("/api/region", "")
+	if code != 200 || !strings.Contains(body, `"temp":"F"`) || !strings.Contains(body, `"clock24":false`) || !strings.Contains(body, "United States") || !strings.Contains(body, "Germany") {
+		t.Fatalf("US zone: %d %s", code, body[:200])
+	}
+	if code, _ := e.post("/api/settings", `{"zone":"Europe/Berlin","watts":100,"lightOffMin":5,"presenceLevel":2,"darkFrom":19,"darkTo":7}`); code != 204 {
+		t.Fatal("settings")
+	}
+	if _, body := e.get("/api/region", ""); !strings.Contains(body, `"temp":"C"`) || !strings.Contains(body, `"clock24":true`) {
+		t.Fatalf("Berlin: %s", body[:160])
+	}
+	// an override wins and is kept
+	if code, _ := e.post("/api/settings", `{"zone":"Europe/Berlin","tempUnit":"F","watts":100,"lightOffMin":5,"presenceLevel":2,"darkFrom":19,"darkTo":7}`); code != 204 {
+		t.Fatal("override")
+	}
+	if _, body := e.get("/api/region", ""); !strings.Contains(body, `"temp":"F"`) {
+		t.Fatalf("override: %s", body[:160])
+	}
+	if code, _ := e.post("/api/settings", `{"tempUnit":"K"}`); code != 400 {
+		t.Fatalf("a bad unit is refused: %d", code)
+	}
+}

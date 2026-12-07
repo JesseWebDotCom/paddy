@@ -155,7 +155,8 @@
       "id": "settings",
       "title": "Costs and timelapse settings",
       "routes": [
-        "/api/settings"
+        "/api/settings",
+        "/api/region"
       ],
       "tab5": "built"
     },
@@ -454,6 +455,10 @@
     "online": "built",
     "lightOffIn": "built",
     "changing": "planned",
+    "tempUnit": "planned",
+    "clock24": "planned",
+    "dateOrder": "planned",
+    "regionName": "planned",
     "spoolChanged": "planned",
     "spoolChangedAt": "planned",
     "cmdEcho": "planned",

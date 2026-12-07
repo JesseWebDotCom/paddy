@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/JesseWebDotCom/paddy/help"
+	"github.com/JesseWebDotCom/paddy/internal/region"
 	"io/fs"
 	"log"
 	"net"
@@ -217,6 +218,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			sn.AutoBright, sn.DarkFrom, sn.DarkTo = &ab, &df, &dt
 			tips := cfg.PrintTips
 			sn.PrintTips, sn.TipsHidden = &tips, cfg.TipsHidden
+			ru := cfg.Resolve(region.SystemEnv())
+			c24 := ru.Clock24
+			sn.TempUnit, sn.Clock24, sn.DateOrder, sn.RegionName = ru.Temp, &c24, ru.DateOrder, ru.Region.Name
 		}
 		sn.Watch = s.watchInfo()
 		sn.LightOffIn = int(s.lightLeft.Load())

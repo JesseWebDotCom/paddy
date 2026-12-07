@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"github.com/JesseWebDotCom/paddy/internal/region"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,7 +11,7 @@ import (
 func TestDefaultsValidateAndPersist(t *testing.T) {
 	dir := t.TempDir()
 	s, _ := Open(dir)
-	if g := s.Get(); g.Watts != 100 || g.Currency != "$" || g.Timelapse {
+	if g := s.Get(); g.Watts != 100 || g.Currency != "" || g.Timelapse {
 		t.Fatalf("defaults: %+v", g)
 	}
 	if err := s.Set(Values{PricePerKg: -1}); err == nil {
@@ -167,5 +168,38 @@ func TestLightOffDelays(t *testing.T) {
 	st.Set(v)
 	if st.Get().LightOffMin != 5 {
 		t.Fatalf("an unknown delay falls back to 5: %d", st.Get().LightOffMin)
+	}
+}
+
+func TestResolveUnits(t *testing.T) {
+	none := region.Env{Getenv: func(string) string { return "" }, LocalZone: func() string { return "" }}
+	us := Values{Zone: "America/New_York"}.Resolve(none)
+	if us.Region.Code != "US" || us.Temp != "F" || us.Clock24 || us.DateOrder != "mdy" || us.Currency != "$" {
+		t.Fatalf("%+v", us)
+	}
+	de := Values{Zone: "Europe/Berlin"}.Resolve(none)
+	if de.Temp != "C" || !de.Clock24 || de.DateOrder != "dmy" || de.Currency != "€" {
+		t.Fatalf("%+v", de)
+	}
+	in := Values{Zone: "Asia/Kolkata"}.Resolve(none)
+	if in.Temp != "C" || in.Clock24 {
+		t.Fatalf("%+v", in)
+	}
+	over := Values{Zone: "America/New_York", TempUnit: "C", Clock: "24", DateOrder: "dmy", Currency: "£", WeightOz: true}.Resolve(none)
+	if over.Temp != "C" || !over.Clock24 || over.DateOrder != "dmy" || over.Currency != "£" || !over.WeightOz || over.Region.Code != "US" {
+		t.Fatalf("%+v", over)
+	}
+	// an override persists and a bad one is refused
+	dir := t.TempDir()
+	s, _ := Open(dir)
+	if err := s.Set(Values{Watts: 100, LightOffMin: 5, PresenceLevel: 2, DarkFrom: 19, DarkTo: 7, TempUnit: "F", Region: "de"}); err != nil {
+		t.Fatal(err)
+	}
+	s2, _ := Open(dir)
+	if g := s2.Get(); g.TempUnit != "F" || g.Region != "DE" {
+		t.Fatalf("not saved: %+v", g)
+	}
+	if s.Set(Values{TempUnit: "K"}) == nil || s.Set(Values{Region: "ZZ"}) == nil || s.Set(Values{Clock: "13"}) == nil {
+		t.Fatal("bad values must be refused")
 	}
 }

@@ -85,7 +85,7 @@ def main():
     # printer state fields: those the server sends, those the web app reads, those the Tab5 parses
     bambu = read("internal/bambu/bambu.go")
     block = re.search(r"type State struct \{(.*?)\n\}", bambu, re.S)
-    server_fields = set(re.findall(r'json:"([A-Za-z]+)', block.group(1))) if block else set()
+    server_fields = set(re.findall(r'json:"([A-Za-z0-9]+)', block.group(1))) if block else set()
     sync_fn = re.search(r"function sync\(d\)\{(.*?)\n\}\n", web_src, re.S)
     web_text = (sync_fn.group(1) if sync_fn else "") + web_src
     web_fields = {k for k in server_fields if re.search(r"\bd\." + k + r"\b", web_text)}

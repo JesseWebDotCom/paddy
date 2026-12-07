@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/help"
+	"github.com/JesseWebDotCom/paddy/internal/region"
 )
 
 type Values struct {
@@ -57,6 +58,14 @@ type Values struct {
 	// LearnedFinish is "Use my learned finish times": off by default, so every screen shows exactly the printer's own estimate (what the
 	// Bambu app shows). On adjusts it by how long this printer's finished prints really took (history.Store.View).
 	LearnedFinish bool `json:"learnedFinish"`
+	// Region is a country code the owner picked ("" means detected from the server's time zone: see internal/region). TempUnit ("C" or "F"),
+	// Clock ("12" or "24") and DateOrder ("mdy" or "dmy") override what the region says; "" means follow the region. Currency "" follows the region
+	// too. WeightOz shows filament weights in ounces (off by default; grams are the printing standard). Every screen and the Tab5 use these.
+	Region    string `json:"region"`
+	TempUnit  string `json:"tempUnit"`
+	Clock     string `json:"clock"`
+	DateOrder string `json:"dateOrder"`
+	WeightOz  bool   `json:"weightOz"`
 	// Sites is the owner's own list of model sites. Empty means the standard list (help.DefaultSites).
 	Sites []help.Site `json:"sites,omitempty"`
 }
@@ -71,7 +80,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, Currency: "$", TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2, AutoBright: true, DarkFrom: 19, DarkTo: 7, PrintTips: true, MWPics: true, TipsHidden: []string{}}}
+	s := &Store{path: filepath.Join(dir, "settings.json"), v: Values{Watts: 100, TLKeepDays: 30, TLMaxMB: 2048, LightOff: true, LightOffMin: 5, PresenceLevel: 2, AutoBright: true, DarkFrom: 19, DarkTo: 7, PrintTips: true, MWPics: true, TipsHidden: []string{}}}
 	if b, err := os.ReadFile(s.path); err == nil {
 		json.Unmarshal(b, &s.v)
 	}
@@ -112,6 +121,19 @@ func (s *Store) Set(v Values) error {
 				return errors.New("That time zone is not known. Pick one from the list, such as America/New_York.")
 			}
 		}
+	}
+	v.Region = strings.ToUpper(strings.TrimSpace(v.Region))
+	if v.Region != "" && region.Name(v.Region) == "" {
+		return errors.New("That country is not known. Pick one from the list.")
+	}
+	if v.TempUnit != "" && v.TempUnit != "C" && v.TempUnit != "F" {
+		return errors.New("The temperature unit is C or F.")
+	}
+	if v.Clock != "" && v.Clock != "12" && v.Clock != "24" {
+		return errors.New("The clock is 12 or 24 hours.")
+	}
+	if v.DateOrder != "" && v.DateOrder != "mdy" && v.DateOrder != "dmy" {
+		return errors.New("The date order is month first or day first.")
 	}
 	v.Currency = strings.TrimSpace(v.Currency)
 	if len(v.Currency) > 4 {
@@ -211,3 +233,34 @@ func (v Values) Location() *time.Location {
 
 // zoneCache keeps parsed zones by name: the event stream asks for the zone on every state it sends.
 var zoneCache sync.Map
+
+// Resolved is the region and the units to show, after the owner's overrides.
+type Resolved struct {
+	Region    region.Info `json:"region"`
+	Temp      string      `json:"temp"`
+	Clock24   bool        `json:"clock24"`
+	DateOrder string      `json:"dateOrder"`
+	Currency  string      `json:"currency"`
+	WeightOz  bool        `json:"weightOz"`
+}
+
+// Resolve works out the region (the owner's pick, else the configured time zone, else the system's, else the language) and the units for it, with
+// each override applied. env is where the system answers come from.
+func (v Values) Resolve(env region.Env) Resolved {
+	info := region.Detect(v.Region, v.Zone, v.ZoneHint, env)
+	u := region.For(info.Code)
+	r := Resolved{Region: info, Temp: u.Temp, Clock24: u.Clock24, DateOrder: u.DateOrder, Currency: u.Currency, WeightOz: v.WeightOz}
+	if v.TempUnit != "" {
+		r.Temp = v.TempUnit
+	}
+	if v.Clock != "" {
+		r.Clock24 = v.Clock == "24"
+	}
+	if v.DateOrder != "" {
+		r.DateOrder = v.DateOrder
+	}
+	if v.Currency != "" {
+		r.Currency = v.Currency
+	}
+	return r
+}

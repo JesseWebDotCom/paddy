@@ -205,6 +205,12 @@ type State struct {
 	Layer      int    `json:"layer"`
 	Layers     int    `json:"layers"`
 	Minutes    int    `json:"minutes"`              // remaining
+	// TempUnit ("C" or "F"), Clock24, DateOrder ("mdy" or "dmy") and RegionName are the units the server chose (its Region and units setting); every
+	// screen shows temperatures and times with them. All temperatures in the state stay in degrees C.
+	TempUnit   string `json:"tempUnit,omitempty"`
+	Clock24    *bool  `json:"clock24,omitempty"`
+	DateOrder  string `json:"dateOrder,omitempty"`
+	RegionName string `json:"regionName,omitempty"`
 	LightOffIn int    `json:"lightOffIn,omitempty"` // seconds until the light goes off by itself while the printer is idle; 0 when it is not counting down
 	Nozzle     Temp   `json:"nozzle"`
 	Bed        Temp   `json:"bed"`
