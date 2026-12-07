@@ -1452,11 +1452,11 @@ static void test_printcard(void) {
     snprintf(st.trays[1].type, sizeof st.trays[1].type, "ABS");
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.level == PADDY_PC_OK && c.ai == PADDY_AI_HIDDEN && !strcmp(c.status, "PRINTING") && !c.issue);
-    CHECK(!strcmp(c.s1t, "Keep door open a little") && !strcmp(c.s1s, "You're printing PLA, which likes cool air"));
-    CHECK(!strcmp(c.s2t, "Do not touch inside") && !strcmp(c.s2s, "The hot nozzle and bed could burn you"));
+    CHECK(!strcmp(c.s1t, "Keep door open a little") && !strcmp(c.s1s, "PLA likes cool air"));
+    CHECK(!strcmp(c.s2t, "Do not touch inside") && !strcmp(c.s2s, "Nozzle and bed can burn you"));
     st.trays[0].active = false; st.trays[1].active = true;
     paddy_printcard(&st, &v, 2000, &c);
-    CHECK(!strcmp(c.s1t, "Keep door closed") && !strcmp(c.s1s, "You're printing ABS, which likes warm air"));
+    CHECK(!strcmp(c.s1t, "Keep door closed") && !strcmp(c.s1s, "ABS likes warm air"));
     snprintf(st.trays[1].type, sizeof st.trays[1].type, "TPU");
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.s1t[0] == 0 && c.s2t[0]); /* an unknown material: no tip, the safety line stays */
@@ -1481,8 +1481,8 @@ static void test_printcard(void) {
     st.watch_conf = 70; st.watch_at = 1880;
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.level == PADDY_PC_WARN && c.ai == PADDY_AI_POSSIBLE && c.issue && !strcmp(c.status, "CHECK PRINT"));
-    CHECK(!strcmp(c.line1, "Possible spaghetti, 70% sure") && !strcmp(c.line2, "AI saw tangled filament 2 min ago"));
-    CHECK(!strcmp(c.s1t, "Pause and check the print") && !strcmp(c.s1s, "AI is 70% sure it sees spaghetti"));
+    CHECK(!strcmp(c.line1, "Possible spaghetti") && !strcmp(c.line2, "Tangled filament, 2 min ago"));
+    CHECK(!strcmp(c.s1t, "Pause and check") && !strcmp(c.s1s, "Possible spaghetti"));
     snprintf(st.watch_status, sizeof st.watch_status, "failing");
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.level == PADDY_PC_WARN); /* one failing look is still only a warning (the server waits for a second) */
@@ -1490,7 +1490,7 @@ static void test_printcard(void) {
     snprintf(st.watch_problem, sizeof st.watch_problem, "detached");
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(c.level == PADDY_PC_ERROR && c.ai == PADDY_AI_FAILING && !strcmp(c.status, "PRINT FAILING"));
-    CHECK(!strcmp(c.line1, "Detached part, twice in a row") && !strcmp(c.s1t, "Stop the print") && !strcmp(c.s1s, "Detached part seen twice in a row"));
+    CHECK(!strcmp(c.line1, "Detached part detected") && !strcmp(c.s1t, "Stop the print") && !strcmp(c.s1s, "Detached part seen twice"));
     /* a runout is an error with its own words; warming up and paused keep their words */
     memset(&st, 0, sizeof st);
     v.mode = PADDY_MODE_RUNOUT;
@@ -1514,7 +1514,7 @@ static void test_printcard(void) {
     snprintf(st.error, sizeof st.error, "The nozzle temperature is abnormal.");
     snprintf(st.error_code, sizeof st.error_code, "0300 400C");
     paddy_printcard(&st, &v, 2000, &c);
-    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.status, "PRINTER ERROR") && !strcmp(c.line1, "The nozzle temperature is abnormal.") && !strcmp(c.line2, "Code 0300 400C. Resume once it is fixed"));
+    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.status, "PRINTER ERROR") && !strcmp(c.line1, "The nozzle temperature is abnormal.") && !strcmp(c.line2, "Code 0300 400C"));
     CHECK(!strcmp(c.s1t, "Fix it, then resume") && !strcmp(c.s1s, "The print is paused safely"));
     v.mode = PADDY_MODE_LOWFIL;
     paddy_printcard(&st, &v, 2000, &c);
@@ -1524,7 +1524,7 @@ static void test_printcard(void) {
     CHECK(!strcmp(c.status, "WARMING UP"));
     v.bed_now = 64; v.bed_target = 75; v.nozzle_now = 100; v.nozzle_target = 215; v.stage = 0;
     paddy_printcard(&st, &v, 2000, &c);
-    CHECK(!strcmp(c.s1t, "Printing starts soon") && !strcmp(c.s1s, "Bed 64\xC2\xB0 of 75\xC2\xB0, nothing for you to do"));
+    CHECK(!strcmp(c.s1t, "Printing starts soon") && !strcmp(c.s1s, "Bed 64\xC2\xB0 of 75\xC2\xB0"));
     v.mode = PADDY_MODE_PAUSED;
     paddy_printcard(&st, &v, 2000, &c);
     CHECK(!strcmp(c.status, "PAUSED"));
@@ -1566,7 +1566,7 @@ static void test_issues_health(void) {
     snprintf(st.watch_alert, sizeof st.watch_alert, "failing");
     snprintf(st.watch_problem, sizeof st.watch_problem, "smoke");
     paddy_printcard(&st, &v, 100, &c);
-    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.line1, "Smoke seen") && !strcmp(c.s1s, "Smoke seen") && strstr(c.line2, "AI saw smoke"));
+    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.line1, "Smoke seen") && !strcmp(c.s1s, "Smoke seen") && strstr(c.line2, "Seen "));
     /* the Health page */
     const char *hj = "{\"status\":\"warn\",\"rows\":[{\"id\":\"camera\",\"group\":\"camera\",\"name\":\"Camera\",\"status\":\"ok\",\"title\":\"Camera sees the plate\",\"sub\":\"A picture a minute ago\"},"
                      "{\"id\":\"ams\",\"group\":\"filament\",\"name\":\"AMS\",\"status\":\"warn\",\"title\":\"AMS is humid\",\"sub\":\"Dry the spools\"},"

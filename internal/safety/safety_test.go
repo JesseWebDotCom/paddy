@@ -169,7 +169,7 @@ func TestPrinterHeaterFaultIsAnErrorAndSeriousUnknownCodesAreAWarning(t *testing
 	}
 	// an unknown serious code shows as a plain warning with the raw code
 	r = m.Observe(hmsState("printing", "1234 5678 0002 0009"), t0.Add(10*time.Second))
-	if len(r.Issues) != 1 || r.Issues[0].Level != Warning || r.Issues[0].Title != "Printer reported a problem" || r.Issues[0].Sub != "Code 1234 5678 0002 0009" {
+	if len(r.Issues) != 1 || r.Issues[0].Level != Warning || r.Issues[0].Title != "Printer found a problem" || r.Issues[0].Sub != "Code 1234 5678 0002 0009" {
 		t.Fatalf("got %+v", r.Issues)
 	}
 	// an unknown 8 digit error left by a cancelled print is not a problem
@@ -289,9 +289,9 @@ func TestPrinterFaultCodesGetPlainWords(t *testing.T) {
 		{"0300 1A00 0002 0002", "Nozzle may be clogged", Warning},
 		{"0700 1000 0002 0002", "Filament may be tangled", Warning},
 		{"0700 2000 0002 0001", "Filament ran out", Warning},
-		{"0300 0600 0001 0001", "Toolhead or motor problem", Warning},
+		{"0300 0600 0001 0001", "Toolhead or motor fault", Warning},
 		{"0300 0D00 0001 0003", "Check the build plate", Warning},
-		{"0300 0D00 0002 0001", "Homing or leveling failed", Warning},
+		{"0300 0D00 0002 0001", "Homing or leveling fault", Warning},
 		{"0300 0200 0001 0001", "Check the printer now", Error},
 	}
 	for _, c := range cases {
@@ -317,7 +317,7 @@ func TestPrinterFaultCodesGetPlainWords(t *testing.T) {
 	}
 	s = st("paused", 220, 220, 60, 60)
 	s.Error, s.ErrorCode = "x", "0F00 1234"
-	if r := New(DefaultConfig()).Observe(s, t0); len(r.Issues) != 1 || r.Issues[0].Title != "Printer reported a problem" || r.Issues[0].Sub != "Code 0F00 1234" {
+	if r := New(DefaultConfig()).Observe(s, t0); len(r.Issues) != 1 || r.Issues[0].Title != "Printer found a problem" || r.Issues[0].Sub != "Code 0F00 1234" {
 		t.Fatalf("unknown code: %+v", r.Issues)
 	}
 }

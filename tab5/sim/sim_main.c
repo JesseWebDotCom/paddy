@@ -1584,14 +1584,14 @@ int main(int argc, char **argv) {
         feed(edit(PRINTING, "\"firmware\"", w));
         spin(20);
         shot("v21-ai-warning");
-        EXPECT(HAS("CHECK PRINT") && HAS("Possible spaghetti, 70% sure") && HAS("AI saw tangled filament 2 min ago") && !HAS("AMS 2 Pro Lattice Dry Pods"));
-        EXPECT(HAS("Pause and check the print") && HAS("AI is 70% sure it sees spaghetti") && HAS("Do not touch inside"));
+        EXPECT(HAS("CHECK PRINT") && HAS("Possible spaghetti") && HAS("Tangled filament, 2 min ago") && !HAS("AMS 2 Pro Lattice Dry Pods"));
+        EXPECT(HAS("Pause and check") && HAS("Possible spaghetti") && HAS("Do not touch inside"));
         /* two failing looks in a row: red, PRINT FAILING, Stop the print */
         snprintf(w, sizeof w, WT, "failing", "spaghetti", "Spaghetti", at, (long long)NOW - 60, "failing", 88, "");
         feed(edit(PRINTING, "\"firmware\"", w));
         spin(20);
         shot("v21-ai-error");
-        EXPECT(HAS("PRINT FAILING") && HAS("Spaghetti, twice in a row") && HAS("Stop the print") && HAS("Spaghetti seen twice in a row") && HAS("Hold to stop"));
+        EXPECT(HAS("PRINT FAILING") && HAS("Spaghetti detected") && HAS("Stop the print") && HAS("Spaghetti seen twice") && HAS("Hold to stop"));
         /* the AI cannot be reached: gray crossed eye, the card stays calm; the sheet says so */
         snprintf(w, sizeof w, WT, "ok", "none", "", at, 0LL, "", 92, ",\"down\":true");
         feed(edit(PRINTING, "\"firmware\"", w));
@@ -1620,7 +1620,7 @@ int main(int argc, char **argv) {
         feed(edit(PRINTING, "\"firmware\"", w));
         spin(20);
         shot("v21-ai-smoke");
-        EXPECT(HAS("PRINT FAILING") && HAS("Smoke seen") && !HAS("twice in a row") && HAS("AI saw smoke 2 min ago"));
+        EXPECT(HAS("PRINT FAILING") && HAS("Smoke seen") && !HAS("twice in a row") && HAS("Seen 2 min ago"));
         /* the Health page, worst first, and the header icon that opens it */
         feed(edit(PRINTING, "\"firmware\"", "\"health\":\"warn\",\"firmware\""));
         on_http(PADDY_API_HEALTH, 200, "{\"status\":\"warn\",\"rows\":[{\"id\":\"camera\",\"group\":\"camera\",\"name\":\"Camera\",\"status\":\"ok\",\"title\":\"Camera sees the plate\",\"sub\":\"A picture a minute ago\"},{\"id\":\"ams\",\"group\":\"filament\",\"name\":\"AMS\",\"status\":\"warn\",\"title\":\"AMS is humid\",\"sub\":\"Humidity is 2 of 5. Dry the spools or swap the desiccant.\"},{\"id\":\"light\",\"group\":\"camera\",\"name\":\"Light\",\"status\":\"gray\",\"title\":\"Light not checked\",\"sub\":\"There is no camera picture to compare\"},{\"id\":\"fil\",\"group\":\"filament\",\"name\":\"Filament\",\"status\":\"bad\",\"title\":\"Not enough PLA for this print\",\"sub\":\"The print needs 40 g and the spool has about 20 g. Load a fuller spool.\"}]}");
@@ -3465,8 +3465,8 @@ int main(int argc, char **argv) {
         on_http(PADDY_API_PRINTINFO, 200, PINFO_PLA);
         spin(20);
         shot("tip-chip-about");
-        EXPECT(HAS("Keep door open a little") && HAS("You're printing PLA, which likes cool air") && HAS("Desk organizer"));
-        EXPECT(HAS("Do not touch inside") && HAS("The hot nozzle and bed could burn you")); /* the safety slot stays while anything is hot */
+        EXPECT(HAS("Keep door open a little") && HAS("PLA likes cool air") && HAS("Desk organizer"));
+        EXPECT(HAS("Do not touch inside") && HAS("Nozzle and bed can burn you")); /* the safety slot stays while anything is hot */
         overlap_rule("door tip with the item card");
         layout_rule("door tip with the item card", 16, 36);
         /* a finished print keeps its own messages; paused and preparing keep the tip */

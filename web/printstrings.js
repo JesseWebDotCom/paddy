@@ -41,81 +41,81 @@ const PS={
   "spaghetti": {
    "name": "spaghetti",
    "sees": "spaghetti",
-   "words": "tangled filament"
+   "words": "Tangled filament"
   },
   "detached": {
    "name": "detached part",
    "sees": "a detached part",
-   "words": "a loose part"
+   "words": "A loose part"
   },
   "blob": {
    "name": "blob",
    "sees": "a blob",
-   "words": "a nozzle blob"
+   "words": "A nozzle blob"
   },
   "layer-shift": {
    "name": "layer shift",
    "sees": "a layer shift",
-   "words": "layers shifted"
+   "words": "Layers shifted"
   },
   "no-extrusion": {
    "name": "no extrusion",
    "sees": "no extrusion",
-   "words": "no filament out"
+   "words": "No filament out"
   },
   "smoke": {
    "name": "smoke",
    "sees": "smoke",
-   "words": "smoke",
+   "words": "Smoke",
    "errorTitle": "{What} seen",
-   "errorPart": "AI saw {words} {ago}"
+   "errorPart": "Seen {ago}"
   },
   "flame": {
    "name": "flame",
    "sees": "a flame",
-   "words": "a flame",
+   "words": "A flame",
    "errorTitle": "{What} seen",
-   "errorPart": "AI saw {words} {ago}"
+   "errorPart": "Seen {ago}"
   },
   "toolhead-off": {
    "name": "toolhead off",
    "sees": "a loose toolhead",
-   "words": "a loose toolhead"
+   "words": "A loose toolhead"
   },
   "plate-off": {
-   "name": "plate out of place",
+   "name": "loose plate",
    "sees": "a loose plate",
-   "words": "a loose plate"
+   "words": "A loose plate"
   },
   "knocked-loose": {
    "name": "loose print",
    "sees": "a loose print",
-   "words": "a loose print"
+   "words": "A loose print"
   },
   "toolhead-hit": {
    "name": "toolhead hit",
    "sees": "a toolhead crash",
-   "words": "a toolhead crash"
+   "words": "A toolhead crash"
   },
   "first-layer": {
-   "name": "first layer problem",
+   "name": "bad first layer",
    "sees": "a weak first layer",
-   "words": "a weak first layer"
+   "words": "A weak first layer"
   },
   "plate-not-clear": {
-   "name": "object on the plate",
+   "name": "stray object",
    "sees": "a stray object",
-   "words": "something on the plate"
+   "words": "Something on the plate"
   },
   "plate-type": {
    "name": "plate check",
    "sees": "another plate",
-   "words": "a different plate"
+   "words": "A different plate"
   },
   "other": {
    "name": "problem",
    "sees": "a problem",
-   "words": "something odd"
+   "words": "Something odd"
   }
  },
  "langs": {
@@ -131,28 +131,34 @@ const PS={
     "failing": "PRINT FAILING",
     "runout": "FILAMENT RUNOUT",
     "lowfil": "LOW FILAMENT",
-    "error": "PRINTER ERROR"
+    "error": "PRINTER ERROR",
+    "ready": "READY",
+    "done": "DONE"
    },
    "panel": {
     "safety": {
      "t": "Do not touch inside",
-     "s": "The hot nozzle and bed could burn you"
+     "s": "Nozzle and bed can burn you"
+    },
+    "safetyTemp": {
+     "t": "Do not touch inside",
+     "s": "{name} is {deg}"
     },
     "tipCool": {
      "t": "Keep door open a little",
-     "s": "You're printing {material}, which likes cool air"
+     "s": "{material} likes cool air"
     },
     "tipWarm": {
      "t": "Keep door closed",
-     "s": "You're printing {material}, which likes warm air"
+     "s": "{material} likes warm air"
     },
     "warn": {
-     "t": "Pause and check the print",
-     "s": "AI is {pct}% sure it sees {sees}"
+     "t": "Pause and check",
+     "s": "Possible {what}"
     },
     "error": {
      "t": "Stop the print",
-     "s": "{What} seen twice in a row"
+     "s": "{What} seen twice"
     },
     "printerError": {
      "t": "Load filament and resume",
@@ -168,27 +174,75 @@ const PS={
     },
     "issueError": {
      "t": "Look at the printer now",
-     "s": "The card above says what was found"
+     "s": "See Details for what was found"
     },
     "issueWarn": {
      "t": "Check the printer soon",
-     "s": "The card above says what was found"
+     "s": "See Details for what was found"
+    },
+    "lookError": {
+     "t": "Go look at the printer",
+     "s": "Paddy cannot tell what is wrong"
     },
     "warming": {
      "t": "Printing starts soon",
-     "s": "{name} {temp}, nothing for you to do"
+     "s": "{name} {temp}"
+    },
+    "coolWait": {
+     "t": "Wait for plate to cool",
+     "s": "About {min} min left"
+    },
+    "coolWaitNo": {
+     "t": "Wait for plate to cool",
+     "s": "It is still too hot"
+    },
+    "removePart": {
+     "t": "Remove the part",
+     "s": "Plate is {deg}"
+    },
+    "clearPlate": {
+     "t": "Clear the plate",
+     "s": "Before the next print"
+    },
+    "clearPlateAgo": {
+     "t": "Clear the plate",
+     "s": "Finished {ago}"
+    },
+    "pickPrint": {
+     "t": "Pick a print",
+     "s": "Open the Library"
+    },
+    "safeTouch": {
+     "t": "Safe to touch",
+     "s": "The door can be opened"
+    },
+    "failedCheck": {
+     "t": "Check plate and nozzle",
+     "s": "Look before you print again"
+    },
+    "doorOpen": {
+     "t": "The door is open",
+     "s": "Close it so the print stays warm"
+    },
+    "notice1": {
+     "t": "1 printer notice",
+     "s": "Tap Details to read it"
+    },
+    "noticeN": {
+     "t": "{n} printer notices",
+     "s": "Tap Details to read them"
     }
    },
    "issue": {
-    "warnTitle": "Possible {what}, {pct}% sure",
-    "warnPart": "AI saw {words} {ago}",
-    "errorTitle": "{What}, twice in a row",
-    "errorPart": "AI saw {words} {ago}",
+    "warnTitle": "Possible {what}",
+    "warnPart": "{words}, {ago}",
+    "errorTitle": "{What} detected",
+    "errorPart": "Seen twice, {ago}",
     "runoutTitle": "Filament ran out",
-    "runoutPart": "Load filament, then resume the print",
+    "runoutPart": "Load filament, then resume",
     "lowTitle": "Filament is running low",
     "lowPart": "Check the spool in use",
-    "errorCodeLine": "Code {code}. Resume once it is fixed"
+    "errorCodeLine": "Code {code}"
    },
    "ai": {
     "watching": "Watching",

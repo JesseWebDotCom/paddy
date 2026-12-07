@@ -12,16 +12,20 @@
 #define PS_STATUS_RUNOUT "FILAMENT RUNOUT"
 #define PS_STATUS_LOWFIL "LOW FILAMENT"
 #define PS_STATUS_ERROR "PRINTER ERROR"
+#define PS_STATUS_READY "READY"
+#define PS_STATUS_DONE "DONE"
 #define PS_PANEL_SAFETY_T "Do not touch inside"
-#define PS_PANEL_SAFETY_S "The hot nozzle and bed could burn you"
+#define PS_PANEL_SAFETY_S "Nozzle and bed can burn you"
+#define PS_PANEL_SAFETY_TEMP_T "Do not touch inside"
+#define PS_PANEL_SAFETY_TEMP_S "{name} is {deg}"
 #define PS_PANEL_TIP_COOL_T "Keep door open a little"
-#define PS_PANEL_TIP_COOL_S "You're printing {material}, which likes cool air"
+#define PS_PANEL_TIP_COOL_S "{material} likes cool air"
 #define PS_PANEL_TIP_WARM_T "Keep door closed"
-#define PS_PANEL_TIP_WARM_S "You're printing {material}, which likes warm air"
-#define PS_PANEL_WARN_T "Pause and check the print"
-#define PS_PANEL_WARN_S "AI is {pct}% sure it sees {sees}"
+#define PS_PANEL_TIP_WARM_S "{material} likes warm air"
+#define PS_PANEL_WARN_T "Pause and check"
+#define PS_PANEL_WARN_S "Possible {what}"
 #define PS_PANEL_ERROR_T "Stop the print"
-#define PS_PANEL_ERROR_S "{What} seen twice in a row"
+#define PS_PANEL_ERROR_S "{What} seen twice"
 #define PS_PANEL_PRINTER_ERROR_T "Load filament and resume"
 #define PS_PANEL_PRINTER_ERROR_S "Resume when ready"
 #define PS_PANEL_LOW_FILAMENT_T "Check the spool"
@@ -29,20 +33,44 @@
 #define PS_PANEL_PRINTER_FIX_T "Fix it, then resume"
 #define PS_PANEL_PRINTER_FIX_S "The print is paused safely"
 #define PS_PANEL_ISSUE_ERROR_T "Look at the printer now"
-#define PS_PANEL_ISSUE_ERROR_S "The card above says what was found"
+#define PS_PANEL_ISSUE_ERROR_S "See Details for what was found"
 #define PS_PANEL_ISSUE_WARN_T "Check the printer soon"
-#define PS_PANEL_ISSUE_WARN_S "The card above says what was found"
+#define PS_PANEL_ISSUE_WARN_S "See Details for what was found"
+#define PS_PANEL_LOOK_ERROR_T "Go look at the printer"
+#define PS_PANEL_LOOK_ERROR_S "Paddy cannot tell what is wrong"
 #define PS_PANEL_WARMING_T "Printing starts soon"
-#define PS_PANEL_WARMING_S "{name} {temp}, nothing for you to do"
-#define PS_ISSUE_WARN_TITLE "Possible {what}, {pct}% sure"
-#define PS_ISSUE_WARN_PART "AI saw {words} {ago}"
-#define PS_ISSUE_ERROR_TITLE "{What}, twice in a row"
-#define PS_ISSUE_ERROR_PART "AI saw {words} {ago}"
+#define PS_PANEL_WARMING_S "{name} {temp}"
+#define PS_PANEL_COOL_WAIT_T "Wait for plate to cool"
+#define PS_PANEL_COOL_WAIT_S "About {min} min left"
+#define PS_PANEL_COOL_WAIT_NO_T "Wait for plate to cool"
+#define PS_PANEL_COOL_WAIT_NO_S "It is still too hot"
+#define PS_PANEL_REMOVE_PART_T "Remove the part"
+#define PS_PANEL_REMOVE_PART_S "Plate is {deg}"
+#define PS_PANEL_CLEAR_PLATE_T "Clear the plate"
+#define PS_PANEL_CLEAR_PLATE_S "Before the next print"
+#define PS_PANEL_CLEAR_PLATE_AGO_T "Clear the plate"
+#define PS_PANEL_CLEAR_PLATE_AGO_S "Finished {ago}"
+#define PS_PANEL_PICK_PRINT_T "Pick a print"
+#define PS_PANEL_PICK_PRINT_S "Open the Library"
+#define PS_PANEL_SAFE_TOUCH_T "Safe to touch"
+#define PS_PANEL_SAFE_TOUCH_S "The door can be opened"
+#define PS_PANEL_FAILED_CHECK_T "Check plate and nozzle"
+#define PS_PANEL_FAILED_CHECK_S "Look before you print again"
+#define PS_PANEL_DOOR_OPEN_T "The door is open"
+#define PS_PANEL_DOOR_OPEN_S "Close it so the print stays warm"
+#define PS_PANEL_NOTICE1_T "1 printer notice"
+#define PS_PANEL_NOTICE1_S "Tap Details to read it"
+#define PS_PANEL_NOTICE_N_T "{n} printer notices"
+#define PS_PANEL_NOTICE_N_S "Tap Details to read them"
+#define PS_ISSUE_WARN_TITLE "Possible {what}"
+#define PS_ISSUE_WARN_PART "{words}, {ago}"
+#define PS_ISSUE_ERROR_TITLE "{What} detected"
+#define PS_ISSUE_ERROR_PART "Seen twice, {ago}"
 #define PS_ISSUE_RUNOUT_TITLE "Filament ran out"
-#define PS_ISSUE_RUNOUT_PART "Load filament, then resume the print"
+#define PS_ISSUE_RUNOUT_PART "Load filament, then resume"
 #define PS_ISSUE_LOW_TITLE "Filament is running low"
 #define PS_ISSUE_LOW_PART "Check the spool in use"
-#define PS_ISSUE_ERROR_CODE_LINE "Code {code}. Resume once it is fixed"
+#define PS_ISSUE_ERROR_CODE_LINE "Code {code}"
 #define PS_AI_WATCHING "Watching"
 #define PS_AI_CHECKING "Checking now"
 #define PS_AI_POSSIBLE "Possible problem"
@@ -69,21 +97,21 @@
 /* the problem words, by the model's problem key */
 typedef struct { const char *key, *name, *sees, *words, *errTitle, *errPart; } ps_problem_t;
 static const ps_problem_t PS_PROBLEMS[] = {
-    {"spaghetti", "spaghetti", "spaghetti", "tangled filament", "", ""},
-    {"detached", "detached part", "a detached part", "a loose part", "", ""},
-    {"blob", "blob", "a blob", "a nozzle blob", "", ""},
-    {"layer-shift", "layer shift", "a layer shift", "layers shifted", "", ""},
-    {"no-extrusion", "no extrusion", "no extrusion", "no filament out", "", ""},
-    {"smoke", "smoke", "smoke", "smoke", "{What} seen", "AI saw {words} {ago}"},
-    {"flame", "flame", "a flame", "a flame", "{What} seen", "AI saw {words} {ago}"},
-    {"toolhead-off", "toolhead off", "a loose toolhead", "a loose toolhead", "", ""},
-    {"plate-off", "plate out of place", "a loose plate", "a loose plate", "", ""},
-    {"knocked-loose", "loose print", "a loose print", "a loose print", "", ""},
-    {"toolhead-hit", "toolhead hit", "a toolhead crash", "a toolhead crash", "", ""},
-    {"first-layer", "first layer problem", "a weak first layer", "a weak first layer", "", ""},
-    {"plate-not-clear", "object on the plate", "a stray object", "something on the plate", "", ""},
-    {"plate-type", "plate check", "another plate", "a different plate", "", ""},
-    {"other", "problem", "a problem", "something odd", "", ""},
+    {"spaghetti", "spaghetti", "spaghetti", "Tangled filament", "", ""},
+    {"detached", "detached part", "a detached part", "A loose part", "", ""},
+    {"blob", "blob", "a blob", "A nozzle blob", "", ""},
+    {"layer-shift", "layer shift", "a layer shift", "Layers shifted", "", ""},
+    {"no-extrusion", "no extrusion", "no extrusion", "No filament out", "", ""},
+    {"smoke", "smoke", "smoke", "Smoke", "{What} seen", "Seen {ago}"},
+    {"flame", "flame", "a flame", "A flame", "{What} seen", "Seen {ago}"},
+    {"toolhead-off", "toolhead off", "a loose toolhead", "A loose toolhead", "", ""},
+    {"plate-off", "loose plate", "a loose plate", "A loose plate", "", ""},
+    {"knocked-loose", "loose print", "a loose print", "A loose print", "", ""},
+    {"toolhead-hit", "toolhead hit", "a toolhead crash", "A toolhead crash", "", ""},
+    {"first-layer", "bad first layer", "a weak first layer", "A weak first layer", "", ""},
+    {"plate-not-clear", "stray object", "a stray object", "Something on the plate", "", ""},
+    {"plate-type", "plate check", "another plate", "A different plate", "", ""},
+    {"other", "problem", "a problem", "Something odd", "", ""},
 };
 
 /* every line that must fit on one line: the id, the text with its placeholders filled by the worst case, the font size and the width in pixels */
@@ -100,16 +128,20 @@ static const ps_line_t PS_LINES[] = {
     {"status.runout", "FILAMENT RUNOUT", 52, 868},
     {"status.lowfil", "LOW FILAMENT", 52, 868},
     {"status.error", "PRINTER ERROR", 52, 868},
+    {"status.ready", "READY", 52, 868},
+    {"status.done", "DONE", 52, 868},
     {"panel.safety.t", "Do not touch inside", 42, 617},
-    {"panel.safety.s", "The hot nozzle and bed could burn you", 26, 617},
+    {"panel.safety.s", "Nozzle and bed can burn you", 26, 617},
+    {"panel.safetyTemp.t", "Do not touch inside", 42, 617},
+    {"panel.safetyTemp.s", "Nozzle is 120°", 26, 617},
     {"panel.tipCool.t", "Keep door open a little", 42, 617},
-    {"panel.tipCool.s", "You're printing PETG, which likes cool air", 26, 617},
+    {"panel.tipCool.s", "PETG likes cool air", 26, 617},
     {"panel.tipWarm.t", "Keep door closed", 42, 617},
-    {"panel.tipWarm.s", "You're printing PETG, which likes warm air", 26, 617},
-    {"panel.warn.t", "Pause and check the print", 42, 617},
-    {"panel.warn.s", "AI is 100% sure it sees a weak first layer", 26, 617},
+    {"panel.tipWarm.s", "PETG likes warm air", 26, 617},
+    {"panel.warn.t", "Pause and check", 42, 617},
+    {"panel.warn.s", "Possible bad first layer", 26, 617},
     {"panel.error.t", "Stop the print", 42, 617},
-    {"panel.error.s", "Plate out of place seen twice in a row", 26, 617},
+    {"panel.error.s", "Bad first layer seen twice", 26, 617},
     {"panel.printerError.t", "Load filament and resume", 42, 617},
     {"panel.printerError.s", "Resume when ready", 26, 617},
     {"panel.lowFilament.t", "Check the spool", 42, 617},
@@ -117,20 +149,44 @@ static const ps_line_t PS_LINES[] = {
     {"panel.printerFix.t", "Fix it, then resume", 42, 617},
     {"panel.printerFix.s", "The print is paused safely", 26, 617},
     {"panel.issueError.t", "Look at the printer now", 42, 617},
-    {"panel.issueError.s", "The card above says what was found", 26, 617},
+    {"panel.issueError.s", "See Details for what was found", 26, 617},
     {"panel.issueWarn.t", "Check the printer soon", 42, 617},
-    {"panel.issueWarn.s", "The card above says what was found", 26, 617},
+    {"panel.issueWarn.s", "See Details for what was found", 26, 617},
+    {"panel.lookError.t", "Go look at the printer", 42, 617},
+    {"panel.lookError.s", "Paddy cannot tell what is wrong", 26, 617},
     {"panel.warming.t", "Printing starts soon", 42, 617},
-    {"panel.warming.s", "Nozzle 100° of 110°, nothing for you to do", 26, 617},
-    {"issue.warnTitle", "Possible plate out of place, 100% sure", 30, 868},
-    {"issue.warnPart", "AI saw the toolhead out of place 10 min ago", 22, 868},
-    {"issue.errorTitle", "Plate out of place, twice in a row", 30, 868},
-    {"issue.errorPart", "AI saw the toolhead out of place 10 min ago", 22, 868},
+    {"panel.warming.s", "Nozzle 100° of 110°", 26, 617},
+    {"panel.coolWait.t", "Wait for plate to cool", 42, 617},
+    {"panel.coolWait.s", "About 15 min left", 26, 617},
+    {"panel.coolWaitNo.t", "Wait for plate to cool", 42, 617},
+    {"panel.coolWaitNo.s", "It is still too hot", 26, 617},
+    {"panel.removePart.t", "Remove the part", 42, 617},
+    {"panel.removePart.s", "Plate is 120°", 26, 617},
+    {"panel.clearPlate.t", "Clear the plate", 42, 617},
+    {"panel.clearPlate.s", "Before the next print", 26, 617},
+    {"panel.clearPlateAgo.t", "Clear the plate", 42, 617},
+    {"panel.clearPlateAgo.s", "Finished 10 min ago", 26, 617},
+    {"panel.pickPrint.t", "Pick a print", 42, 617},
+    {"panel.pickPrint.s", "Open the Library", 26, 617},
+    {"panel.safeTouch.t", "Safe to touch", 42, 617},
+    {"panel.safeTouch.s", "The door can be opened", 26, 617},
+    {"panel.failedCheck.t", "Check plate and nozzle", 42, 617},
+    {"panel.failedCheck.s", "Look before you print again", 26, 617},
+    {"panel.doorOpen.t", "The door is open", 42, 617},
+    {"panel.doorOpen.s", "Close it so the print stays warm", 26, 617},
+    {"panel.notice1.t", "1 printer notice", 42, 617},
+    {"panel.notice1.s", "Tap Details to read it", 26, 617},
+    {"panel.noticeN.t", "3 printer notices", 42, 617},
+    {"panel.noticeN.s", "Tap Details to read them", 26, 617},
+    {"issue.warnTitle", "Possible bad first layer", 30, 868},
+    {"issue.warnPart", "Something on the plate, 10 min ago", 22, 868},
+    {"issue.errorTitle", "Bad first layer detected", 30, 868},
+    {"issue.errorPart", "Seen twice, 10 min ago", 22, 868},
     {"issue.runoutTitle", "Filament ran out", 30, 868},
-    {"issue.runoutPart", "Load filament, then resume the print", 22, 868},
+    {"issue.runoutPart", "Load filament, then resume", 22, 868},
     {"issue.lowTitle", "Filament is running low", 30, 868},
     {"issue.lowPart", "Check the spool in use", 22, 868},
-    {"issue.errorCodeLine", "Code 0300 0100 0001 0007. Resume once it is fixed", 22, 868},
+    {"issue.errorCodeLine", "Code 0300 0100 0001 0007", 22, 868},
     {"ai.watching", "Watching", 22, 700},
     {"ai.checking", "Checking now", 22, 700},
     {"ai.possible", "Possible problem", 22, 700},
@@ -147,18 +203,18 @@ static const ps_line_t PS_LINES[] = {
     {"saver.remove", "Part ready to remove", 46, 1180},
     {"saver.cooling", "Plate cooling 100° of 110°", 46, 1180},
     {"saver.look", "Look at the printer · tap to look", 46, 1180},
-    {"saver.lookWarn", "Possible plate out of place · tap to look", 46, 1180},
+    {"saver.lookWarn", "Possible bad first layer · tap to look", 46, 1180},
     {"saver.offline", "Printer offline", 46, 1180},
     {"saver.readyBy", "Ready by 11:06 PM", 46, 1180},
     {"saver.readyByPct", "Ready by 11:06 PM · 100%", 46, 1180},
     {"saver.readyByBed", "Ready by 11:06 PM · Bed 100° of 110°", 46, 1180},
     {"saver.wake", "Tap to wake", 46, 1180},
-    {"problem.smoke.errorTitle", "Plate out of place seen", 30, 868},
-    {"problem.smoke.panelSub", "Plate out of place seen", 26, 617},
-    {"problem.smoke.errorPart", "AI saw the toolhead out of place 10 min ago", 22, 868},
-    {"problem.flame.errorTitle", "Plate out of place seen", 30, 868},
-    {"problem.flame.panelSub", "Plate out of place seen", 26, 617},
-    {"problem.flame.errorPart", "AI saw the toolhead out of place 10 min ago", 22, 868},
+    {"problem.smoke.errorTitle", "Bad first layer seen", 30, 868},
+    {"problem.smoke.panelSub", "Bad first layer seen", 26, 617},
+    {"problem.smoke.errorPart", "Seen 10 min ago", 22, 868},
+    {"problem.flame.errorTitle", "Bad first layer seen", 30, 868},
+    {"problem.flame.panelSub", "Bad first layer seen", 26, 617},
+    {"problem.flame.errorPart", "Seen 10 min ago", 22, 868},
 };
 
 /* the quick temperature chips: a label and degrees, per heater; the sheet adds a Job chip */

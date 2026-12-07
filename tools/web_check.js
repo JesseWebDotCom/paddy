@@ -160,8 +160,8 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(k(w({down:true}))!=='down')fail('an unreachable AI must show the gray eye');
   if(k(w({status:'failing',alert:'failing',at:now-3*3600}))!=='watching')fail('an old verdict must not show as a live problem');
   const warn=X.psAi(w({status:'warning',problem:'spaghetti',conf:70}),now),err=X.psAi(w({status:'failing',problem:'spaghetti',alert:'failing',conf:90}),now);
-  if(X.psIssue(warn).t!=='Possible spaghetti, 70% sure'||!/^AI saw tangled filament 2 min ago$/.test(X.psIssue(warn).s))fail('the warning card lines are wrong: '+JSON.stringify(X.psIssue(warn)));
-  if(X.psIssue(err).t!=='Spaghetti, twice in a row')fail('the error card title is wrong');
+  if(X.psIssue(warn).t!=='Possible spaghetti'||X.psIssue(warn).s!=='Tangled filament, 2 min ago')fail('the warning card lines are wrong: '+JSON.stringify(X.psIssue(warn)));
+  if(X.psIssue(err).t!=='Spaghetti detected'||X.psIssue(err).s!=='Seen twice, 2 min ago')fail('the error card title is wrong');
   if(X.psStatus('printing',warn)!=='CHECK PRINT'||X.psStatus('printing',err)!=='PRINT FAILING'||X.psStatus('heating',null)!=='WARMING UP'||X.psStatus('done',null)!=='FINISHED')fail('a status word is wrong');
   // the watchdogs (heat, stall, printer faults): an error owns the card over the AI, a warning only when the AI is not failing
   const heat=X.psSafe([{id:'over-nozzle',level:'error',word:'CHECK PRINTER',title:'Check the printer now',sub:'Nozzle 285° is 65° above target'}]);
@@ -186,7 +186,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(pan({type:'ABS'}).s1.t!=='Keep door closed'||pan({type:'ASA'}).s1.t!=='Keep door closed')fail('ABS and ASA must get the closed-door tip');
   if(pan({type:'TPU'}).s1!==null||pan({type:''}).s1!==null)fail('an unknown filament must get no tip');
   if(pan({tipsOn:false}).s1!==null)fail('tips off must remove the door tip');
-  if(pan({ai:warn}).s1.t!=='Pause and check the print'||pan({ai:warn}).cls!=='wa')fail('a warning must replace slot 1 and tint the panel orange');
+  if(pan({ai:warn}).s1.t!=='Pause and check'||pan({ai:warn}).cls!=='wa')fail('a warning must replace slot 1 and tint the panel orange');
   if(pan({ai:err}).s1.t!=='Stop the print'||pan({ai:err}).cls!=='er')fail('an error must replace slot 1 and tint the panel red');
   for(const m of ['printing','paused','heating'])if(pan({mode:m,hot:false,ai:err}).s2.t!=='Do not touch inside')fail('the safety slot must stay while a print runs ('+m+')');
   if(pan({mode:'idle',hot:true}).s2.t!=='Do not touch inside')fail('the safety slot must stay while anything is above 45');
