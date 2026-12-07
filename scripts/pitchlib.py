@@ -130,6 +130,7 @@ def readme_pitch():
     links = " · ".join(_md_to_html_inline(_links("[%s](%s)" % (label, target), True)) for label, target in p["links"])
     screens = " · ".join(_md_to_html_inline(_links("[%s](%s)" % (label, target), True)) for label, target, _ in p["screens"])
     head = "\n\n".join([
+        '<p align="center"><img src="docs/img/mascot.png" width="120" alt="Paddy, the little touchscreen mascot"></p>',
         '<h1 align="center">%s</h1>' % html.escape(p["headline"]),
         '<h3 align="center">%s</h3>' % html.escape(p["tagline"]),
         '<p align="center">%s</p>' % html.escape(p["description"]),
