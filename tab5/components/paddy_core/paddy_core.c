@@ -557,12 +557,12 @@ bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now,
                         char *sub, size_t sn) {
     switch (show) {
     case PADDY_SHOW_NO_WIFI:
-        snprintf(head, hn, "Connecting to Wi-Fi");
-        snprintf(sub, sn, "Just a moment");
+        snprintf(head, hn, "Can't join Wi-Fi"); /* only after the start-up screen has had its time (PADDY_START_NO_WIFI_MS) */
+        snprintf(sub, sn, "Check the Wi-Fi name and password.");
         return true;
     case PADDY_SHOW_SERVER_OFFLINE:
-        snprintf(head, hn, "Reconnecting");
-        snprintf(sub, sn, "Trying the Paddy server again");
+        snprintf(head, hn, "Can't reach Paddy"); /* only after the start-up screen's time, or after the small Reconnecting banner's */
+        snprintf(sub, sn, "Check the server is on and on your Wi-Fi.");
         return true;
     case PADDY_SHOW_WRONG_CODE:
         snprintf(head, hn, "Wrong access code");

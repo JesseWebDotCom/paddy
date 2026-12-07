@@ -1034,9 +1034,19 @@ static void pose_shots(paddy_ui_cbs_t *cb) {
     EXPECT(find_plain_label(lv_screen_active(), "connect") || find_plain_label(lv_layer_top(), "connect"));
     pose_rule("pose-cant-connect", 1);
     paddy_ui_test_no_wifi();
-    advance(30000);
-    EXPECT(HAS("Connecting to Wi-Fi"));
+    advance(500);
+    EXPECT(HAS("Starting")); /* one steady start-up screen, one line that changes */
+    advance(3000);
+    EXPECT(HAS("Joining Wi-Fi") && !HAS("Reconnecting") && !HAS("Can't"));
+    shot("startup-joining-wifi");
     pose_rule("pose-splash", 1);
+    paddy_ui_set_link(PADDY_LINK_DOWN);
+    advance(20000);
+    EXPECT(HAS("Joining Wi-Fi") || HAS("Reaching your printer"));
+    EXPECT(!HAS("Reconnecting") && !HAS("Can't reach Paddy") && !HAS("Can't join Wi-Fi")); /* no second screen inside the time budget */
+    advance(50000);
+    EXPECT(HAS("Can't join Wi-Fi") && HAS("Check the Wi-Fi name and password.")); /* only then a failure message: what went wrong, what to do */
+    shot("startup-cant-join");
     paddy_ui_set_link(PADDY_LINK_LIVE);
     feed(idle);
     paddy_ui_goto("home");
@@ -1706,10 +1716,10 @@ int main(int argc, char **argv) {
         feed(PRINTING);
         paddy_ui_goto("home");
         spin(5);
-        EXPECT(!HAS("Trying the Paddy server again"));
+        EXPECT(!HAS("Check the server is on and on your Wi-Fi."));
         paddy_ui_set_link(PADDY_LINK_DOWN);
         spin(100); /* 3 s */
-        EXPECT(!HAS("Trying the Paddy server again"));
+        EXPECT(!HAS("Check the server is on and on your Wi-Fi."));
         paddy_ui_set_link(PADDY_LINK_LIVE); /* back inside the grace time: nothing ever showed */
         spin(500); /* 15 s later */
         EXPECT(!HAS("Can't connect"));
@@ -1719,17 +1729,17 @@ int main(int argc, char **argv) {
         spin(5);
         paddy_ui_set_link(PADDY_LINK_DOWN);
         spin(200); /* 6 s of the new outage */
-        EXPECT(!HAS("Trying the Paddy server again") && HAS("Pause")); /* the last screen stays, with a small note */
+        EXPECT(!HAS("Check the server is on and on your Wi-Fi.") && HAS("Pause")); /* the last screen stays, with a small note */
         EXPECT(HAS("Reconnecting..."));
         shot("link-lost-short");
         spin(600); /* 24 s: still the last screen */
-        EXPECT(!HAS("Trying the Paddy server again") && HAS("Pause"));
+        EXPECT(!HAS("Check the server is on and on your Wi-Fi.") && HAS("Pause"));
         spin(300); /* past 30 s: the calm Reconnecting screen, centered */
-        EXPECT(HAS("Trying the Paddy server again"));
+        EXPECT(HAS("Check the server is on and on your Wi-Fi."));
         {
-            lv_obj_t *h = find_plain_label(lv_layer_top(), "Reconnecting"), *s = find_plain_label(lv_layer_top(), "Trying the Paddy server again");
-            if (!h) h = find_any("Reconnecting");
-            if (!s) s = find_any("Trying the Paddy server again");
+            lv_obj_t *h = find_plain_label(lv_layer_top(), "Can't reach Paddy"), *s = find_plain_label(lv_layer_top(), "Check the server is on and on your Wi-Fi.");
+            if (!h) h = find_any("Can't reach Paddy");
+            if (!s) s = find_any("Check the server is on and on your Wi-Fi.");
             EXPECT(h && s);
             if (h && s) {
                 lv_area_t a, b;
@@ -1743,7 +1753,7 @@ int main(int argc, char **argv) {
         shot("link-lost-long");
         paddy_ui_set_link(PADDY_LINK_LIVE);
         spin(10);
-        EXPECT(!HAS("Trying the Paddy server again"));
+        EXPECT(!HAS("Check the server is on and on your Wi-Fi."));
         /* the alert question is asked once per print, even when the stream drops and the server has not yet heard the answer */
         const char *ask = edit(PRINTING, "\"job\"", "\"askAlerts\":true,\"printId\":\"1699999901\",\"job\"");
         feed(ask);

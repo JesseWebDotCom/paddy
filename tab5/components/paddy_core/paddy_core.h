@@ -157,6 +157,10 @@ typedef enum {
 paddy_show_t paddy_select_show(paddy_link_t link, const paddy_state_t *st);
 
 /* Headline and second line for an offline screen. Returns false for NORMAL. */
+/* The start-up screen is one screen with one line that changes (Starting, Joining Wi-Fi, Reaching your printer) for this long; only then a failure
+ * message appears (what went wrong, what to do). After the app has been up, losing the link shows a small Reconnecting banner, never a new screen. */
+#define PADDY_START_NO_WIFI_MS 60000
+#define PADDY_START_SERVER_MS 30000
 bool paddy_offline_text(paddy_show_t show, const paddy_state_t *st, int64_t now_unix,
                         char *head, size_t head_n, char *sub, size_t sub_n);
 

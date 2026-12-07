@@ -153,6 +153,7 @@ static struct {
     int pin_dot_n;
     lv_obj_t *pin_err_l, *found_btn, *status_l, *pin_go, *pin_spin;
     paddy_state_t raw; /* the last state the printer reported, without the taps still waiting for an answer */
+    uint32_t boot_ms;                    /* lv_tick_get() when the UI started: the start-up screen's time budget counts from here */
     bool pr_pending; uint32_t pr_at;     /* the printer stopped answering: its screen waits PADDY_DOWN_GRACE_MS too */
     lv_obj_t *lost_l, *lost_txt;         /* dims the last screen and says so while a short loss is being waited out */
     bool down_pending; uint32_t down_at; /* the stream dropped: "Can't connect" waits PADDY_DOWN_GRACE_MS so a server restart is quiet */
@@ -3006,8 +3007,9 @@ static void dots_blink_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t
 
 /* The start-up picture: Wi-Fi is still connecting, or the link is up and the first state has not arrived yet.
  * A server that does not answer at all (link down after Wi-Fi was up) is the "Can't connect" screen instead. */
-static bool splash_now(void) {
-    return G.show == PADDY_SHOW_NO_WIFI || (G.show == PADDY_SHOW_SERVER_OFFLINE && !G.have_state && G.link != PADDY_LINK_DOWN);
+static bool splash_now(void) { /* the one steady start-up screen: for the start-up time budget, whatever the link does in between */
+    uint32_t up = lv_tick_get() - G.boot_ms;
+    return (G.show == PADDY_SHOW_NO_WIFI && up < PADDY_START_NO_WIFI_MS) || (G.show == PADDY_SHOW_SERVER_OFFLINE && !G.have_state && up < PADDY_START_SERVER_MS);
 }
 
 /* The mascot in a tinted ring with a small symbol badge saying what is wrong (or what is happening). The art is
@@ -3084,6 +3086,9 @@ static void build_offline(lv_obj_t *l) {
         if (pd) pose_img(g, pd, 640 - PADDY_POSE_PX / 2, 0, PADDY_POSE_PX, true);
         else mascot_img(g, &paddy_mascot_big, 640, 60, true);
         lab(g, "Paddy", 76, P.text, 0, 258, 1280, LV_TEXT_ALIGN_CENTER);
+        /* one line that changes, on the same screen: Starting, then Joining Wi-Fi, then Reaching your printer */
+        snprintf(head, sizeof head, "%s", G.show == PADDY_SHOW_NO_WIFI ? (lv_tick_get() - G.boot_ms < 1500 && !G.wifi_up ? "Starting" : "Joining Wi-Fi") : "Reaching your printer");
+        snprintf(sub, sizeof sub, "Just a moment");
         lab(g, head, OFFLINE_HEAD_PX, P.dim, 0, 350, 1280, LV_TEXT_ALIGN_CENTER);
         G.off_sub = lab(g, sub, OFFLINE_SUB_PX, P.dim, 0, 462, 1280, LV_TEXT_ALIGN_CENTER);
         blink_dots(g, 580);
@@ -4063,6 +4068,11 @@ static void tick_cb(lv_timer_t *t) {
         render(true);
     }
     if (G.pr_pending && G.show == PADDY_SHOW_NORMAL && (uint32_t)(lv_tick_get() - G.pr_at) >= PADDY_DOWN_GRACE_MS) render(true);
+    {   static bool was_splash;
+        bool sp = splash_now();
+        if (was_splash && !sp) render(true); /* the start-up time ran out: the failure message takes the screen's place */
+        was_splash = sp;
+    }
     lost_update();
     guide_tick(); /* a tip waits until the help, a sheet or the idle screen is out of the way */
     if (G.clean_until) {
@@ -5147,6 +5157,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     if (G.hold_timer) lv_timer_delete(G.hold_timer);
     if (G.bl_timer) lv_timer_delete(G.bl_timer);
     memset(&G, 0, sizeof G);
+    G.boot_ms = lv_tick_get();
     G.cb = *cbs;
     G.pf = *prefs;
     G.auto_shown = -1;
@@ -5419,6 +5430,7 @@ void paddy_ui_set_update(int state, int pct, const char *text) {
 
 void paddy_ui_test_no_wifi(void) {
     G.wifi_up = false;
+    G.boot_ms = lv_tick_get(); /* a fresh start: the start-up screen's time begins now */
     G.rev++;
     render(true);
 }
