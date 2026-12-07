@@ -127,6 +127,22 @@ static void v_pct_place(lv_obj_t *dg, int digits) {
     }
 }
 
+/* The header in the mock's colors: light buttons (a dark tint of the screen) with dark icons; the light button keeps its yellow. */
+static void v_header_style(lv_obj_t *r, uint32_t from, const v_pal_t *pal) {
+    uint32_t n = lv_obj_get_child_count(r);
+    for (uint32_t i = from; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(r, (int32_t)i);
+        if (!lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) || lv_obj_get_y(c) > 12 || lv_obj_get_height(c) > 70) continue;
+        if (G.st.light && lv_obj_get_x(c) == 1280 - 44 - 80 * 3 - 24) continue; /* the light button, yellow while it is on */
+        lv_obj_set_style_bg_color(c, pal->white ? lv_color_mix(hx(0xffffff), hx(pal->bg), 60) : v_dark ? P.card : lv_color_mix(hx(0x000000), hx(pal->bg), 22), 0);
+        uint32_t m = lv_obj_get_child_count(c);
+        for (uint32_t k = 0; k < m; k++) {
+            lv_obj_t *ch = lv_obj_get_child(c, (int32_t)k);
+            if (lv_obj_check_type(ch, &lv_label_class)) lv_obj_set_style_text_color(ch, pal->white ? hx(0xffffff) : v_txt, 0);
+        }
+    }
+}
+
 /* Header page dots, in the middle: the one you are on is a short bar. */
 static void v_dots(lv_obj_t *r, int pages, int page, lv_color_t c, int cx) {
     const int d = 13, gap = 11, on = 38;
@@ -371,7 +387,10 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         lv_obj_t *sl = lab(r, sb, 42, subc, lx, by0 + 108, 780, LV_TEXT_ALIGN_LEFT);
         lv_obj_add_flag(sl, LV_OBJ_FLAG_USER_1);
     } else if (vs == VS_READY) {
-        lab(r, "Nothing printing", 72, v_txt, lx, by0 + 4, 780, LV_TEXT_ALIGN_LEFT);
+        char fin[40];
+        if (G.st.ended_at > 0) { char ag[24]; paddy_ago(ag, sizeof ag, G.st.ended_at, now_s()); snprintf(fin, sizeof fin, "Finished %s", ag); }
+        else snprintf(fin, sizeof fin, "Nothing printing");
+        lab(r, fin, 72, v_txt, lx, by0 + 4, 780, LV_TEXT_ALIGN_LEFT);
         int hn = 0, hw[PADDY_HEAT_N];
         for (int i = 0; i < PADDY_HEAT_N; i++) if (paddy_heat_state(&G.heat, i) != PADDY_HEAT_NONE) hw[hn++] = i;
         if (hn) { /* a heater is heating, just got there, is hot, or just cooled: its line takes the sub line (the colors say hot or ready) */
@@ -507,7 +526,9 @@ static void build_v26(lv_obj_t *r) {
         pc_hi = vs == VS_WARN ? hx(0xffa93d) : hx(0xff5b5b);
         if (G.pf.anim) anim_loop(bg, pc_fill_exec, 0, 255, vs == VS_WARN ? 1600 : 900, 0);
     }
+    uint32_t hfrom = lv_obj_get_child_count(r);
     top_home(r);
+    v_header_style(r, hfrom, &pal);
     v_dots(r, home_pages(), G.home_page % home_pages(), hx(pal.hc), hdr_dots_cx());
     G.pic_x = 0; G.pic_y = 76; G.pic_w = 1280; G.pic_h = 644; /* a swipe anywhere below the header turns the page */
     switch (page) {
