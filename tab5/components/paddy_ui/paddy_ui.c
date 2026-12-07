@@ -3878,7 +3878,6 @@ static void saver_place(void) {
 }
 
 static void fade_exec(void *o, int32_t v) { lv_obj_set_style_opa((lv_obj_t *)o, (lv_opa_t)v, 0); }
-static void fade_in_done(lv_anim_t *a) { (void)a; }
 
 /* Hop to the next spot: fade out, move, fade in. */
 static void saver_hop(void) { /* a few pixels, at once: a fade would flash the whole screen */
