@@ -1485,6 +1485,30 @@ int main(int argc, char **argv) {
         EXPECT(HAS("WARMING UP") && HAS("Bed 48\xC2\xB0 of 60\xC2\xB0") && HAS("Cancel") && !HAS("42%"));
         on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}"); /* forget it: later checks start from a print the server knows nothing about */
     }
+    {   /* the header with every slot lit at once: nothing overlaps, nothing is clipped, at the real 1280 px width */
+        paddy_ui_init(&cb, &lb);
+        paddy_ui_set_link(PADDY_LINK_LIVE);
+        paddy_ui_set_role(true); /* View only */
+        paddy_ui_set_update(PADDY_OTA_AVAILABLE, 0, "New software is ready");
+        long long at = (long long)NOW - 120;
+        char w[600];
+        snprintf(w, sizeof w, "\"alerts\":[{\"code\":\"0300 400C\",\"text\":\"The nozzle temperature is abnormal.\"},{\"code\":\"0500 0100\",\"text\":\"Another notice\"}],\"door\":true,\"caps\":{\"door\":true,\"chamber\":true},\"health\":\"bad\",\"watch\":{\"on\":true,\"status\":\"warning\",\"problem\":\"spaghetti\",\"reason\":\"x\",\"at\":%lld,\"alertAt\":%lld,\"alert\":\"warning\",\"conf\":70,\"every\":3,\"model\":\"vision\"},\"firmware\"", at, (long long)NOW - 100);
+        const char *states[4] = {"printing", "prepare", "paused", "idle"};
+        for (int si = 0; si < 4; si++) {
+            char *js = strdup(edit(edit(PRINTING, "\"phase\":\"printing\"", si == 0 ? "\"phase\":\"printing\"" : si == 1 ? "\"phase\":\"prepare\"" : si == 2 ? "\"phase\":\"paused\"" : "\"phase\":\"idle\""), "\"firmware\"", w));
+            feed(js);
+            free(js);
+            paddy_ui_goto("home");
+            spin(20);
+            printf("  --- header, every slot lit, %s\n", states[si]);
+            overlap_rule("header with every slot lit");
+            layout_rule("header with every slot lit", 40, 80); /* also fails on any cut-off text */
+            EXPECT(!HAS("Update ready") && !HAS("1 notice") && !HAS("2 notices")); /* no chips in the header */
+        }
+        shot("v21-header-all");
+        paddy_ui_set_role(false);
+        paddy_ui_set_update(PADDY_OTA_CURRENT, 0, "");
+    }
     {   /* print screen v21: every state, with its words checked, and a fit test of every line of the shared strings in the real font */
         printf("  --- v21: the words fit on one line in the real font\n");
         for (size_t i = 0; i < sizeof PS_LINES / sizeof PS_LINES[0]; i++) {
@@ -1787,11 +1811,14 @@ int main(int argc, char **argv) {
         EXPECT(!HAS("Update ready"));
         paddy_ui_set_update(PADDY_OTA_AVAILABLE, 0, "New software is ready");
         spin(10);
-        EXPECT(HAS("Update ready"));
+        EXPECT(!HAS("Update ready")); /* nothing else lives in the header: the update waits on Printer & server */
         shot("update-banner");
         overlap_rule("update banner");
         layout_rule("front page with update banner", 15, 30);
-        EXPECT(tap_label("Update ready"));
+        paddy_ui_goto("network");
+        spin(10);
+        EXPECT(HAS("Install"));
+        EXPECT(tap_label("Install"));
         spin(10);
         EXPECT(n_ota_install == 1);
         EXPECT(HAS("Installing update") && HAS("Keep the power on.")); /* one calm screen, at once */

@@ -86,7 +86,7 @@ enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_AI, A_CARD };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_AI, A_CARD, A_HLTH };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -881,31 +881,30 @@ static int top_left_chip_x(void) {
 }
 
 static void top_home(lv_obj_t *p) {
-    /* Wi-Fi, a hairline, a dot and the connection; then the printer's name small */
+    /* A fixed row. Left: the Wi-Fi icon, a hairline and the printer's name. Right, in fixed slots: the AI eye (Print watch and Health in one icon),
+     * the spools, the light, ? and the gear. Nothing else lives here: notices and errors are in the top card and the first instruction line. */
+    paddy_pcard_t pc;
+    paddy_printcard(&G.st, &G.v, now_s(), &pc);
+    const int fw = fil_strip_count() > 0 ? fil_strip_count() * FS_COL + 24 : 0;
+    const int ax = 1280 - PADX - 80 * 3 - 24 - 14 - fw - 12 - 76; /* the AI slot */
+    int name_w = ax - 12 - (PADX + 88);                              /* the name gets what the slots leave */
+    if (name_w > 460) name_w = 460;
     lv_obj_t *wt = btn(p, PADX - 12, 12, 130, 80, NULL, 0, K_ICON, A_GO, S_WIFI, 0); /* the Wi-Fi icon: the connection screen */
     lv_obj_set_style_bg_opa(wt, LV_OPA_TRANSP, 0);
     if (G.st.name[0]) {
-        lv_obj_t *nt = btn(p, PADX + 126, 12, top_left_chip_x() - 4 - (PADX + 126), 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
+        lv_obj_t *nt = btn(p, PADX + 126, 12, name_w - 38 > 0 ? name_w - 38 : 10, 80, NULL, 0, K_ICON, A_GO, S_PRINTERS, 0); /* the printer's name: the printer picker */
         lv_obj_set_style_bg_opa(nt, LV_OPA_TRANSP, 0);
     }
     wifi_icon(p, PADX + 4, 36); /* bars: the signal; color: Wi-Fi, server and printer link together */
     box(p, PADX + 64, 38, 2, 32, P.line, 0);
-    if (G.st.name[0]) lab(p, G.st.name, 32, P.dim, PADX + 88, 36, 330, LV_TEXT_ALIGN_LEFT);
-    const int lx = top_left_chip_x();
-    if (G.view) view_tag(p, lx, 24 + 11, 140);
-    if (G.st.door && G.st.caps_door && G.have_state) { /* the door sensor (X1 and H2 models) says open */
-        lv_obj_t *dc = box(p, lx, 24, 140, 56, P.errbg, LV_RADIUS_CIRCLE);
-        lab(dc, "Door open", 26, P.err, 0, 12, 140, LV_TEXT_ALIGN_CENTER);
+    if (G.st.name[0]) {
+        lv_obj_t *nl = lab(p, G.st.name, 32, P.dim, PADX + 88, 36, name_w, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS);
     }
-    if (!G.view && !(G.st.door && G.st.caps_door && G.have_state) && G.st.alert_count <= 0 && G.ota.state == PADDY_OTA_AVAILABLE) {
-        /* a newer Tab5 build is ready (the quiet check found it): one tap installs it */
-        btn(p, lx - 4, 12, 200, 80, "Update ready\nTap to install", 24, K_PRI, A_OTA, 1, 0);
-    }
-    if (G.st.alert_count > 0) {
-        char t[40];
-        snprintf(t, sizeof t, LV_SYMBOL_WARNING "  %d %s", G.st.alert_count, G.st.alert_count > 1 ? "notices" : "notice");
-        lv_obj_t *nb = btn(p, lx, 12, 190, 80, t, 26, K_NORM, A_GO, S_NOTICES, 0);
-        lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), P.warn, 0);
+    if (G.view) { /* a signed-in view-only screen says so, after the name when there is room */
+        lv_point_t nz = {0, 0};
+        if (G.st.name[0]) lv_text_get_size(&nz, G.st.name, F(32), 0, 0, 460, LV_TEXT_FLAG_NONE);
+        if (PADX + 88 + nz.x + 16 + 140 <= ax - 8) view_tag(p, PADX + 88 + nz.x + 16, 24 + 11, 140);
     }
     /* small and quiet at the right edge: the spool dots, the light, ? and the gear (the menu) */
     lv_obj_t *gear = btn(p, 1280 - PADX - 80, 12, 80, 80, LV_SYMBOL_SETTINGS, 36, K_ICON, A_GO, S_SETTINGS, 0);
@@ -913,18 +912,11 @@ static void top_home(lv_obj_t *p) {
     lv_obj_t *hp = btn(p, 1280 - PADX - 80 * 2 - 12, 12, 80, 80, "?", 40, K_ICON, A_HELP, 0, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(hp, 0), P.dim, 0);
     light_btn(p, 1280 - PADX - 80 * 3 - 24, 12, 80, 80);
-    {   /* the AI status icon sits just before the spools */
-        paddy_pcard_t pc;
-        paddy_printcard(&G.st, &G.v, now_s(), &pc);
-        int fw = fil_strip_count() > 0 ? fil_strip_count() * FS_COL + 24 : 0;
-        int ax = 1280 - PADX - 80 * 3 - 24 - 14 - fw - 12 - 76;
-        ai_icon(p, ax, 14, 76, pc.ai);
-        if (G.st.health[0] && strcmp(G.st.health, "ok")) { /* a Health check needs a look (amber) or fixing (red): an icon before the AI one; it opens Health */
-            int hx_ = pc.ai == PADDY_AI_HIDDEN ? ax : ax - 12 - 76;
-            lv_obj_t *hb = btn(p, hx_, 14, 76, 76, NULL, 0, K_ICON, A_GO, S_HEALTH, 0);
-            lv_obj_set_style_radius(hb, LV_RADIUS_CIRCLE, 0);
-            lab(hb, LV_SYMBOL_CHARGE, 36, !strcmp(G.st.health, "bad") ? P.err : P.warn, 0, 18, 76, LV_TEXT_ALIGN_CENTER);
-        }
+    {   /* the one round eye: Print watch and Health together; amber when a Health row needs a look, red when one needs fixing */
+        bool hbad = G.st.health[0] && strcmp(G.st.health, "ok");
+        paddy_ai_t st = pc.ai;
+        if (hbad && (st == PADDY_AI_HIDDEN || st == PADDY_AI_WATCHING || st == PADDY_AI_CHECKING)) st = !strcmp(G.st.health, "bad") ? PADDY_AI_FAILING : PADDY_AI_POSSIBLE;
+        ai_icon(p, ax, 14, 76, st);
     }
     fil_strip(p, 1280 - PADX - 80 * 3 - 24 - 14, 12, 80);
 }
@@ -2916,7 +2908,8 @@ static void build_sheet(void) {
             lv_obj_set_height(rr, 70);
             lv_label_set_long_mode(rr, LV_LABEL_LONG_MODE_DOTS);
         }
-        btn(ac, 48, 424, 864, 80, "Close", 34, K_PRI, A_CLOSE, 0, 0);
+        if (G.st.health[0]) btn(ac, 48, 424, 420, 80, "Health", 34, K_NORM, A_HLTH, 0, 0);
+        btn(ac, G.st.health[0] ? 492 : 48, 424, G.st.health[0] ? 420 : 864, 80, "Close", 34, K_PRI, A_CLOSE, 0, 0);
         return;
     }
     if (G.sheet == SH_HEAT) { /* tap the nozzle or bed: the quick chips for the usual materials and this print's own temperature, then the stepper, then Set */
@@ -4693,7 +4686,8 @@ static void act(int a, int v, int k) {
         G.sheet = SH_NONE;
         break;
     }
-    case A_AI: G.sheet = SH_AI; break;
+    case A_AI: if (G.st.has_watch && G.st.watch_on) G.sheet = SH_AI; else go(S_HEALTH); break; /* the eye: what the AI saw, or when Print watch is off, the Health page */
+    case A_HLTH: G.sheet = SH_NONE; go(S_HEALTH); break;
     case A_CARD: { /* the card: a warning or an error opens what the AI saw, otherwise Print details */
         paddy_pcard_t cc;
         paddy_printcard(&G.st, &G.v, now_s(), &cc);
