@@ -85,19 +85,25 @@ const HS_BTN={printing:'p',paused:'p',warming:'w',ready:'i',doneHot:'d',doneCool
    out: {key, th, status, icon, big, bigSize, sub, pc:{kind:'pct'|'deg', n, lab}, bar, slots:[s1,s2], btn, top} */
 /* The one rule for anything that tells a person to reach into the printer (clear the plate, remove the part, is the plate clear): safe only when online, both
    temperatures are reported (0 means missing) and the bed and the nozzle are both under 45. Mirrors paddy_safe_touch in the Tab5 core. */
-function hsSafeTouch(bed,noz,online){return online!==false&&bed>0&&noz>0&&bed<HS.HOT_C&&noz<HS.HOT_C}
+function hsBand(prev,bed,noz,online){ // 0 cool (under 40), 1 warm (40 to 45), 2 hot (over 45); the worse of the two decides, a missing reading is hot; 1 degree of hysteresis at each edge. Mirrors paddy_touch_band.
+ if(online===false||!(bed>0)||!(noz>0))return 2;
+ const w=Math.max(bed,noz);
+ if(prev===0)return w>=40?(w>45?2:1):0;
+ if(prev===1)return w>45?2:w<39?0:1;
+ return w<=44?(w<39?0:1):2}
+function hsSafeTouch(bed,noz,online){return hsBand(0,bed,noz,online)===0}
 function hsPlan(x){
  const P=psL().panel,T=psL().status,H=psL().home,S_=psL().saver;
  const deg=v=>x.units==='F'?Math.round(v*9/5+32)+'°':Math.round(v)+'°';
  const live=['printing','paused','heating'].includes(x.mode),paused=x.mode==='paused',done=x.mode==='done',failed=x.mode==='failed';
- const hotMax=Math.max(x.bed[0],x.nozzle[0]),hot=!hsSafeTouch(x.bed[0],x.nozzle[0],x.mode!=='offline'),nozHot=x.nozzle[0]>x.bed[0];
+ const hotMax=Math.max(x.bed[0],x.nozzle[0]),band=x.band!==undefined?x.band:hsBand(0,x.bed[0],x.nozzle[0],x.mode!=='offline'),hot=band===2,warmT=band===1,nozHot=x.nozzle[0]>x.bed[0];
  const top=live?psTop(x.ai,x.safe):null;
  let key;
  if(top)key=top.k==='er'?'error':'warning';
  else if(x.mode==='heating'||(!live&&x.warm))key='warming';
  else if(paused)key='paused';
  else if(x.mode==='printing')key='printing';
- else if(done)key=hot?'doneHot':'doneCool';
+ else if(done)key=hot||warmT?'doneHot':'doneCool';
  else if(failed)key='failed';
  else key='ready';
  const th=HS_TH[key];
@@ -119,7 +125,7 @@ function hsPlan(x){
   o.pc={kind:'pct',n:x.pct};o.bar={w:x.pct};
  }else if(key==='ready'){
   o.status=T.ready;o.icon='dot';
-  if(hot){o.big=ended?hsF(S_.finished,{ago:ended}):H.plateCooling;o.bigSize=38;o.sub=ended?H.plateCooling:H.waitTouch;o.pc={kind:'deg',n:deg(hotMax),lab:nozHot?H.nozzleLab:H.plateLab,hot:true}}
+  if(hot||warmT){o.big=ended?hsF(S_.finished,{ago:ended}):H.plateCooling;o.bigSize=38;o.sub=ended?H.plateCooling:H.waitTouch;o.pc={kind:'deg',n:deg(hotMax),lab:nozHot?H.nozzleLab:H.plateLab,hot:hot,warm:warmT}}
   else{o.big=H.readyToPrint;o.bigSize=40;o.sub=H.readySub;o.pc={kind:'deg',n:deg(x.bed[0]),lab:H.plateLab}}
  }else if(key==='failed'){
   o.status=T.failed;o.icon='octagon';o.big=H.failedBig;o.sub=hsF(H.failedSub,{pct:x.pct});o.pc={kind:'pct',n:x.pct};o.bar={w:x.pct};
@@ -155,6 +161,10 @@ function hsPlan(x){
   if(done){const w=x.coolMin>0?fromP('coolWait',{min:x.coolMin}):fromP('coolWaitNo');o.slots[1]=slot('clock',HS.BLU,w.t,w.s)}
   else if(failed){const w=fromP('failedCheck');o.slots[1]=slot('triangle',HS.AMB,w.t,w.s)}
   else{const w=x.endedMin>=0?(x.coolMin>0?fromP('coolWait',{min:x.coolMin}):fromP('coolWaitNo')):fromP('pickPrint');o.slots[1]=slot(x.endedMin>=0?'clock':'books',HS.BLU,w.t,w.s)} /* hot: wait, never clear the plate */
+ }else if(warmT){
+  // warm (40 to 45): only the wait line, amber; no warning and no reach-in line
+  const w=fromP('coolWaitTemp',{name:hotName,temp:deg(hotMax)});o.slots[0]=slot('clock',HS.AMB,w.t,w.s);
+  if(!done&&!failed){const b=fromP('pickPrint');o.slots[1]=slot('books',HS.BLU,b.t,b.s)}
  }else if(done){
   const a=fromP('removePart',{deg:deg(x.bed[0])}),b=fromP('clearPlate');
   o.slots=[slot('hand-grab',HS.GRN,a.t,a.s),slot('eraser',HS.BLU,b.t,b.s)];

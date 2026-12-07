@@ -112,10 +112,14 @@ static void test_view(void) {
     s.error[0] = 0;
     s.bed_now = 40;
     paddy_view_derive(&s, false, &v);
-    /* the reach-in rule: online, both readings present (0 is missing), both under 45 */
-    CHECK(paddy_safe_touch(true, 30, 30) && paddy_safe_touch(true, 44, 44));
-    CHECK(!paddy_safe_touch(true, 45, 30) && !paddy_safe_touch(true, 30, 45) && !paddy_safe_touch(true, 0, 30) && !paddy_safe_touch(true, 30, 0));
-    CHECK(!paddy_safe_touch(false, 30, 30));
+    /* the reach-in rule: three bands by the worse of bed and nozzle (C), a missing reading is hot, 1 degree of hysteresis at each edge */
+    CHECK(paddy_safe_touch(true, 30, 30) && paddy_safe_touch(true, 39, 20) && !paddy_safe_touch(true, 40, 30) && !paddy_safe_touch(true, 30, 44));
+    CHECK(!paddy_safe_touch(true, 0, 30) && !paddy_safe_touch(true, 30, 0) && !paddy_safe_touch(false, 30, 30));
+    CHECK(paddy_touch_band(PADDY_TOUCH_COOL, true, 39.9, 30) == PADDY_TOUCH_COOL && paddy_touch_band(PADDY_TOUCH_COOL, true, 40, 30) == PADDY_TOUCH_WARM);
+    CHECK(paddy_touch_band(PADDY_TOUCH_COOL, true, 45, 30) == PADDY_TOUCH_WARM && paddy_touch_band(PADDY_TOUCH_COOL, true, 45.1, 30) == PADDY_TOUCH_HOT);
+    CHECK(paddy_touch_band(PADDY_TOUCH_WARM, true, 39.5, 30) == PADDY_TOUCH_WARM && paddy_touch_band(PADDY_TOUCH_WARM, true, 38.9, 30) == PADDY_TOUCH_COOL);
+    CHECK(paddy_touch_band(PADDY_TOUCH_HOT, true, 44.5, 30) == PADDY_TOUCH_HOT && paddy_touch_band(PADDY_TOUCH_HOT, true, 44, 30) == PADDY_TOUCH_WARM);
+    CHECK(paddy_touch_band(PADDY_TOUCH_HOT, true, 30, 30) == PADDY_TOUCH_COOL && paddy_touch_band(PADDY_TOUCH_WARM, false, 30, 30) == PADDY_TOUCH_HOT);
     CHECK(v.mode == PADDY_MODE_HEATING && v.stage == 0);
     {   /* the printer's own step names the warming row; without one the row says what it always said */
         paddy_pcard_t pc;

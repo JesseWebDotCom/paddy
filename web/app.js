@@ -174,7 +174,7 @@ function sync(d){
  if(m==='runout'){const i=AMS.findIndex(a=>a.act);if(i>=0)S.sel=i}
  S.watch=d.watch||null;S.issues=d.issues||[];S.health=d.health||'';cue(d);
  // The plate question belongs to a free printer only. When the printer is busy, preparing, offline or the item left the queue, it goes away by itself.
- const qOk=()=>!!(S.queue&&S.queue.awaitingClear&&S.queue.items.length&&S.free&&hsSafeTouch(S.bed[0],S.nozzle[0],S.conn==='ok')&&(m==='idle'||m==='done'||m==='failed')); // never asks "is the plate clear?" while it is hot or a reading is missing
+ const qOk=()=>!!(S.queue&&S.queue.awaitingClear&&S.queue.items.length&&S.free&&S.band===0&&(m==='idle'||m==='done'||m==='failed')); // never asks "is the plate clear?" while it is hot or a reading is missing
  if(S.sheet==='qprompt'&&!qOk()){S.sheet=null;S.qerr=''}
  if(wasFree!==S.free&&S.authed&&S.role==='control')loadQueue();
  if(qOk()&&!S.sheet&&!S.qdismiss&&S.role==='control'){S.sheet='qprompt';play('ask');wakeScreen()}
@@ -189,7 +189,7 @@ function sync(d){
  {const rk=(d.printId||'')+'|'+(d.job||'');
   if(m==='printing'||m==='heating'||m==='paused'){if(S.runFor!==rk){S.runFor=rk;S.runMin=0;const el=d.percent>2&&d.percent<100&&d.minutes>0?Math.round(d.minutes*d.percent/(100-d.percent)):0;S.runStart=Date.now()-el*60000}}
   else if(m==='done'&&S.runStart&&!S.runMin)S.runMin=Math.max(1,Math.round(((d.endedAt?d.endedAt*1000:Date.now())-S.runStart)/60000))}
- S.mode=m;S.stageWord=d.stageWord||'';S.light=d.light;S.lightIn=d.lightOffIn||0;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
+ S.mode=m;S.band=hsBand(S.band||0,d.bed.now,d.nozzle.now,!!d.online);S.stageWord=d.stageWord||'';S.light=d.light;S.lightIn=d.lightOffIn||0;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
  heatTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.fanAux=d.fanAux;S.fanCh=d.fanExhaust;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  if(S.authed&&(m==='printing'||m==='paused')&&S.objsJob!==S.job){S.objsJob=S.job;S.objs=null;loadObjs()} // ask once per print whether it has objects to skip
@@ -391,7 +391,7 @@ function home(){
  if(S.mode==='lowfil'||S.mode==='runout')return alertScr();
  const nowS=Date.now()/1000,live=['printing','paused','heating'].includes(S.mode);
  const ai=live?psAi(S.watch,nowS):null,safe=psSafe(S.issues),pi=pinfo()||{},pg=Math.max(0,Math.min(HS_PAGES-1,S.hp||0));
- const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),stage:S.stageWord||'',ai,safe,
+ const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),band:S.band,stage:S.stageWord||'',ai,safe,
   type:tipStable(pi,nowS),tipsOn:tipsOn(),fanAux:S.fanAux,fanCh:S.fanCh,door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
   endedMin:S.endedAt&&nowS>=S.endedAt&&!live?Math.floor((nowS-S.endedAt)/60):-1,tookMin:S.runMin||-1,layers:S.total,coolMin:coolMins()};
  const p=hsPlan(x),h=hsHead(pg);
@@ -481,9 +481,9 @@ function saverScr(){
  if(S.sstage==='off')return `<div class="scr saver off"></div>`;
  const d=new Date(),hm=S.clock24?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:true});
  const live=['printing','paused','heating'].includes(S.mode),rm=live?rem():0;
- const o=psSaver({mode:S.mode,conn:S.conn,pct:S.pct,remMin:rm,readyBy:rm?eta().replace('Done at ',''):'',now:Date.now()/1000,endedAt:S.endedAt,bed:S.bed,nozzle:S.nozzle,stage:S.stage,ai:live?psAi(S.watch,Date.now()/1000):null,units:S.units});
+ const o=psSaver({band:S.band,mode:S.mode,conn:S.conn,pct:S.pct,remMin:rm,readyBy:rm?eta().replace('Done at ',''):'',now:Date.now()/1000,endedAt:S.endedAt,bed:S.bed,nozzle:S.nozzle,stage:S.stage,ai:live?psAi(S.watch,Date.now()/1000):null,units:S.units});
  const cw=PT?HS.PW:HS.W,ch=PT?HS.PH:HS.H,pos=hsSaverPos(Math.floor(Date.now()/60000),cw,ch,HS_SV.W,HS_SV.H);
- const hot=!hsSafeTouch(S.bed[0],S.nozzle[0],S.conn==='ok'||S.conn===undefined);
+ const hot=S.band===2;
  return `<div class="hs sv ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="hcv">${hsSaverHtml(o,{clock:hm,safety:(live||hot)&&S.conn==='ok',pos})}</div></div>`}
 // ---------- the saver stages: full, dim (a clock that roams), off ----------
 const aiBad=()=>{const a=psAi(S.watch,Date.now()/1000);return !!(a&&(a.k==='possible'||a.k==='failing'))};
@@ -695,7 +695,7 @@ function sheet(){
  return ''}
 function startSheets(s){
  if(s==='startconfirm'&&S.startc){const c=S.startc,r=c.res||{problems:[],warnings:[]},nm=esc(c.name.replace(/\.gcode\.3mf$|\.3mf$/i,''));
-  return `<div class="ovl"><div class="sheet wide"><h3>${ic('print',44)} Start ${nm}?</h3><p>${hsSafeTouch(S.bed[0],S.nozzle[0],S.conn==='ok')?'Make sure the plate is clear.':'The plate is still hot. Wait for it to cool before you check it.'}</p>${ckSheetBody(c)}${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}${tipCard(tipStart(),r.problems.length+r.warnings.length>1)}<p class="dim" style="font-size:26px;margin-top:12px">New and untested on real printers. Watch the first layer.</p><div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="startgo" ${(r.problems.length&&!(r.canOverride&&c.override))||c.busy?'disabled':''}>${c.busy?'Sending...':(r.warnings.length||r.problems.length)?'Start anyway':'Start print'}</button></div></div></div>`}
+  return `<div class="ovl"><div class="sheet wide"><h3>${ic('print',44)} Start ${nm}?</h3><p>${S.band===0?'Make sure the plate is clear.':'The plate is still hot. Wait for it to cool before you check it.'}</p>${ckSheetBody(c)}${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}${tipCard(tipStart(),r.problems.length+r.warnings.length>1)}<p class="dim" style="font-size:26px;margin-top:12px">New and untested on real printers. Watch the first layer.</p><div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="startgo" ${(r.problems.length&&!(r.canOverride&&c.override))||c.busy?'disabled':''}>${c.busy?'Sending...':(r.warnings.length||r.problems.length)?'Start anyway':'Start print'}</button></div></div></div>`}
  if(s==='sched'&&S.sch){const c=S.sch,pad=n=>String(n).padStart(2,'0'),when=nextAt(c.h,c.m);
   const step=(k,l,v)=>`<div class="seg"><button class="btn sm" data-act="schstep" data-k="${k}" data-v="-1">${ic('minus',32)}</button><b class="hrs" style="min-width:90px">${pad(v)}</b><button class="btn sm" data-act="schstep" data-k="${k}" data-v="1">${ic('plus',32)}</button></div>`;
   return `<div class="ovl"><div class="sheet wide"><h3>${ic('clock2',44)} Schedule</h3><div class="seg" style="gap:12px;margin:6px 0 12px"><button class="btn sm ${c.mode==='finish'?'sel':''}" data-act="schmode" data-v="finish">Finish by</button><button class="btn sm ${c.mode==='start'?'sel':''}" data-act="schmode" data-v="start">Start at</button></div><div class="row" style="gap:16px;flex-wrap:nowrap;align-items:center;justify-content:center">${step('h','h',c.h)}<b style="font-size:44px">:</b>${step('m','m',c.m)}</div><p class="dim" style="font-size:28px;margin-top:10px;text-align:center">${c.mode==='finish'?'Done by':'Starts'} ${new Date(when).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit',hour12:!S.clock24})}${c.mode==='finish'&&c.secs?` · starts about ${new Date(when-c.secs*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:!S.clock24})}`:''}</p><button class="btn sm ${c.clear?'sel':''}" style="margin-top:10px" data-act="schclear">The plate is clear and I want it to start by itself</button>${c.err?`<div class="alerr">${esc(c.err)}</div>`:''}<div class="row" style="gap:18px;margin-top:16px;flex-wrap:nowrap"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="schgo" ${c.clear?'':'disabled'}>Schedule</button></div></div></div>`}

@@ -607,13 +607,15 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         labb(card, fin, 60, big_c, 27, 104, 740, LV_TEXT_ALIGN_LEFT);
         int hn = 0, hw[PADDY_HEAT_N];
         for (int i = 0; i < PADDY_HEAT_N; i++) if (paddy_heat_state(&G.heat, i) != PADDY_HEAT_NONE) hw[hn++] = i;
-        if (hn) { /* a heater is heating, just got there, is hot, or just cooled: its line takes the sub line (the colors say hot or ready) */
+        const bool cooling_ = G.touch != PADDY_TOUCH_COOL && G.v.nozzle_target <= 0 && G.v.bed_target <= 0; /* nothing is heating: it is only cooling down */
+        if (cooling_) lab(card, "Cooling down", 34, subc, 27, 186, 640, LV_TEXT_ALIGN_LEFT);
+        else if (hn) { /* a heater is heating, just got there, is hot, or just cooled: its line takes the sub line (the colors say hot or ready) */
             for (int k = 0; k < hn && k < 2; k++) {
                 paddy_heat_state_t hs = paddy_heat_state(&G.heat, hw[k]);
                 lv_color_t tone = hs == PADDY_HEAT_HOT ? hx(V->c_red) : hs == PADDY_HEAT_READY ? hx(V->c_green) : hs == PADDY_HEAT_COOLED ? hx(V->c_blue) : subc;
                 bound(lab(card, "", 34, tone, 27, 180 + k * 44, 640, LV_TEXT_ALIGN_LEFT), B_HEAT, hw[k]);
             }
-        } else lab(card, G.v.bed_now > PADDY_HEAT_HOT_C ? "Plate cooling" : "Pick something to print", 34, subc, 27, 186, 640, LV_TEXT_ALIGN_LEFT);
+        } else lab(card, G.touch != PADDY_TOUCH_COOL ? "Cooling down" : "Pick something to print", 34, subc, 27, 186, 640, LV_TEXT_ALIGN_LEFT);
     } else {
         const lv_font_t *f42 = FB(42), *f100 = FB(100);
         const int base_abs = 282 + f42->line_height - f42->base_line;                       /* the baseline of "Ready by" on the right */
@@ -638,10 +640,11 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         lab(r, cap, 22, subc, v_pcx, VY_CARD + 202, v_pcw, LV_TEXT_ALIGN_RIGHT);
     } else if (vs == VS_READY) {
         char a[16];
-        paddy_temp_text(a, sizeof a, G.v.bed_now, G.pf.units);
-        const lv_color_t tc = G.v.bed_now > PADDY_HEAT_HOT_C ? hx(V->c_red) : pcc;
+        const bool noz_big = G.v.nozzle_now > G.v.bed_now; /* the big number is the hotter of the two, with its own label */
+        paddy_temp_text(a, sizeof a, noz_big ? G.v.nozzle_now : G.v.bed_now, G.pf.units);
+        const lv_color_t tc = G.touch == PADDY_TOUCH_HOT ? hx(V->c_red) : G.touch == PADDY_TOUCH_WARM ? hx(V->c_amber) : pcc;
         labb(r, a, 170, tc, v_pcx, v_pcy, v_pcw, LV_TEXT_ALIGN_RIGHT);
-        lab(r, "plate", 22, tc, v_pcx, VY_CARD + 202, v_pcw, LV_TEXT_ALIGN_RIGHT);
+        lab(r, noz_big ? "nozzle" : "plate", 22, tc, v_pcx, VY_CARD + 202, v_pcw, LV_TEXT_ALIGN_RIGHT);
     } else {
         v_pcsign = labb(r, "%", 52, pcc, v_pcx, v_pcy, 0, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *dg = labb(r, "0", 170, pcc, v_pcx, v_pcy, 0, LV_TEXT_ALIGN_LEFT);
@@ -682,18 +685,25 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     char t1[64], s1[100], t2[64], s2[64];
     int k1 = V_DOOR, k2 = V_ERASER;
     lv_color_t c1 = hx(V->c_amber), c2 = hx(V->c_blue);
-    bool hot = !paddy_safe_touch(G.st.online, G.st.bed_now, G.st.nozzle_now); /* missing readings count as hot */
+    bool hot = G.touch == PADDY_TOUCH_HOT, warm_t = G.touch == PADDY_TOUCH_WARM; /* missing readings count as hot */
     t1[0] = s1[0] = t2[0] = s2[0] = 0;
     if (vs == VS_DONE || vs == VS_FAILED || vs == VS_READY) {
         char dg[24];
-        paddy_temp_text(dg, sizeof dg, G.v.bed_now, G.pf.units);
+        const bool noz_hotter = G.v.nozzle_now > G.v.bed_now; /* the worse of the two decides, and the line names it */
+        paddy_temp_text(dg, sizeof dg, noz_hotter ? G.v.nozzle_now : G.v.bed_now, G.pf.units);
+        const char *hn_ = noz_hotter ? "Nozzle" : "Bed";
         if (hot) {
             k1 = V_CLUB; c1 = hx(V->c_red);
             snprintf(t1, sizeof t1, "Do not touch inside");
-            snprintf(s1, sizeof s1, "Bed is %s", dg);
+            snprintf(s1, sizeof s1, "%s is %s", hn_, dg);
             k2 = V_CLOCK; /* hot: never a reach-in instruction next to the warning */
             snprintf(t2, sizeof t2, "Wait for the plate to cool");
-            snprintf(s2, sizeof s2, "Bed is %s", dg);
+            snprintf(s2, sizeof s2, "%s is %s", hn_, dg);
+        } else if (warm_t) { /* warm (40 to 45): only the wait line, amber, no warning and no reach-in line */
+            k1 = V_CLOCK; c1 = hx(V->c_amber);
+            snprintf(t1, sizeof t1, "Wait for the plate to cool");
+            snprintf(s1, sizeof s1, "%s is %s", hn_, dg);
+            if (vs == VS_READY) { k2 = V_READY; snprintf(t2, sizeof t2, "Pick a file to print"); snprintf(s2, sizeof s2, "Open the Library"); }
         } else {
             k1 = V_CHECK; c1 = hx(V->c_green);
             if (vs == VS_READY) { snprintf(t1, sizeof t1, "Printer is ready"); snprintf(s1, sizeof s1, "Plate is %s", dg); }
@@ -758,7 +768,7 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
             v_chip(o2, rw - 16 - 170, (VH_ROW2 - 70) / 2 - V->bw, 170, 70, "BED", bd, true, V_BED);
         }
     }
-    if ((vs == VS_DONE || vs == VS_FAILED) && !hot && t2[0]) { /* the plate is cool: this row clears the finished print */
+    if ((vs == VS_DONE || vs == VS_FAILED) && G.touch == PADDY_TOUCH_COOL && t2[0]) { /* the plate is cool: this row clears the finished print */
         lv_obj_t *cl = btn(r, SC(14), VY_ROW2, rw, VH_ROW2, NULL, 0, K_ICON, A_F, F_CLEAR, 0);
         lv_obj_set_style_bg_opa(cl, LV_OPA_TRANSP, 0);
     }

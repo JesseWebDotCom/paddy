@@ -205,6 +205,7 @@ static struct {
     int64_t watch_last; /* the AI Watch alert time already seen */
     bool watch_primed;
     paddy_heat_t heat; /* the bed and nozzle heating up on the idle screen */
+    paddy_touch_t touch; /* cool, warm or hot to touch (the worse of the bed and the nozzle, 1 degree of hysteresis): see paddy_touch_band */
     paddy_al_t al;
     paddy_idle_t idle;
     lv_obj_t *ota_l, *ota_title, *ota_sub, *ota_stat, *ota_bar, *ota_fill, *ota_pct, *ota_pose; /* the one calm screen shown while the update installs */
@@ -3570,7 +3571,7 @@ static uint32_t root_key(void) {
         chip_model(&cc);
         h = h32(h, (uint32_t)(cc.shown + cc.external * 2 + cc.known * 4 + cc.low * 8 + cc.short_ * 16 + (cc.slot + 1) * 32 + cc.remain * 512 + cc.need_g * 65536));
     }
-    h = h32(h, paddy_safe_touch(G.st.online, G.st.bed_now, G.st.nozzle_now) ? 1u : 0u); /* the reach-in rule changes the instruction rows */
+    h = h32(h, (uint32_t)G.touch + 1u + (G.v.nozzle_now > G.v.bed_now ? 8u : 0u)); /* and which of the two is the hotter: the ready card names it */ /* the reach-in rule changes the instruction rows */
     h = h32(h, (uint32_t)(paddy_temp_state(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_state(G.v.bed_now, G.v.bed_target) * 16 +
                           paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
     h = h32(h, (uint32_t)(skip_offered() ? 1 : 0));
@@ -3920,7 +3921,7 @@ static void saver_refresh(void) {
     lv_obj_set_pos(G.saver_l1, 0, busy_ ? 262 : 150);
     lv_obj_set_pos(G.saver_l2, 0, busy_ ? 262 : 214);
     lv_obj_set_pos(G.saver_bar, 0, 312);
-    const bool hot_ = !paddy_safe_touch(G.st.online, G.st.bed_now, G.st.nozzle_now);
+    const bool hot_ = G.touch == PADDY_TOUCH_HOT;
     lv_label_set_text(G.saver_alert, offline ? "" : sv.alert[0] ? sv.alert : (hot_ && G.v.mode != PADDY_MODE_IDLE) ? LV_SYMBOL_WARNING "  Do not touch inside" : ""); /* the safety line stays while it is hot */
     lv_obj_set_pos(G.saver_alert, 0, 352);
     lv_obj_set_style_text_color(G.saver_alert, sv.level == PADDY_PC_OK ? hx(0xff9a90) : sv.level == PADDY_PC_ERROR ? hx(0xff9a9a) : hx(0xffb35c), 0);
@@ -5466,6 +5467,7 @@ void paddy_ui_set_state(const paddy_state_t *s) {
     if (G.v.mode != PADDY_MODE_PRINTING) G.dismissed = G.dismissed && G.v.mode == PADDY_MODE_LOWFIL;
     derive_view();
     paddy_mode_t m = G.v.mode;
+    G.touch = paddy_touch_band(G.touch, G.st.online, G.st.bed_now, G.st.nozzle_now);
     paddy_cool_feed(&G.cool, m, G.st.bed_now, mono_ms());
     {   /* AI Watch raised an alert: the usual warning (or failed) tone once, and the screen wakes so it is seen */
         int wt = paddy_watch_tone(&G.st, &G.watch_last, &G.watch_primed);

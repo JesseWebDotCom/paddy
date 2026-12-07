@@ -109,13 +109,13 @@ function psSaver(x){
   o.line2=at?psf(L.readyByPct,{at,pct:x.pct}):x.pct+'%';
   o.at=at?psf(L.readyBy,{at}):'';
  }else if(x.mode==='done'){
-  const hot=x.bed[0]>40||x.nozzle[0]>40;
+  const hot=x.band!==undefined?x.band>0:Math.max(x.bed[0],x.nozzle[0])>=40;
   o.kind=hot?'cooling':'done';o.status=hot?T.cooling:L.done;
   if(ago)o.line1=psf(L.finished,{ago});
-  o.line2=hot?psf(L.cooling,{temp:deg(x.bed[0])}):L.remove;
+  o.line2=hot?psf(L.cooling,{name:x.nozzle[0]>x.bed[0]?'Nozzle':'Plate',temp:deg(Math.max(x.bed[0],x.nozzle[0]))}):L.remove;
  }else if(x.mode==='failed'){
   o.kind='failed';o.status=T.failed;if(ago)o.line1=psf(L.failedAgo,{ago});
- }else if(x.bed[0]>40){o.kind='cooling';o.status=T.cooling;o.line2=psf(L.cooling,{temp:deg(x.bed[0])})}
+ }else if(x.band!==undefined?x.band>0:Math.max(x.bed[0],x.nozzle[0])>=40){o.kind='cooling';o.status=T.cooling;o.line2=psf(L.cooling,{name:x.nozzle[0]>x.bed[0]?'Nozzle':'Plate',temp:deg(Math.max(x.bed[0],x.nozzle[0]))})}
  if(live&&x.ai&&(x.ai.k==='possible'||x.ai.k==='failing')){
   o.level=x.ai.k==='failing'?'er':'wa';o.status=psStatus(x.mode,x.ai);
   o.alert=x.ai.k==='possible'?psf(L.lookWarn,{what:x.ai.prob.name}):L.look;

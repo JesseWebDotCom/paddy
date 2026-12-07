@@ -3716,6 +3716,16 @@ void paddy_pinfo_facts(const paddy_pinfo_t *p, char *out, size_t n) {
     if (p->plate > 0 && o + 24 < n) o += (size_t)snprintf(out + o, n - o, "%sPlate %d", o ? "  \xC2\xB7  " : "", p->plate);
 }
 
+paddy_touch_t paddy_touch_band(paddy_touch_t prev, bool online, double bed, double nozzle) {
+    if (!online || bed <= 0 || nozzle <= 0) return PADDY_TOUCH_HOT;
+    const double w = bed > nozzle ? bed : nozzle;
+    switch (prev) {
+    case PADDY_TOUCH_COOL: return w >= 40 ? (w > 45 ? PADDY_TOUCH_HOT : PADDY_TOUCH_WARM) : PADDY_TOUCH_COOL;
+    case PADDY_TOUCH_WARM: return w > 45 ? PADDY_TOUCH_HOT : w < 39 ? PADDY_TOUCH_COOL : PADDY_TOUCH_WARM;
+    default: return w <= 44 ? (w < 39 ? PADDY_TOUCH_COOL : PADDY_TOUCH_WARM) : PADDY_TOUCH_HOT;
+    }
+}
+
 bool paddy_safe_touch(bool online, double bed, double nozzle) {
-    return online && bed > 0 && nozzle > 0 && bed < PADDY_HEAT_HOT_C && nozzle < PADDY_HEAT_HOT_C;
+    return paddy_touch_band(PADDY_TOUCH_COOL, online, bed, nozzle) == PADDY_TOUCH_COOL;
 }

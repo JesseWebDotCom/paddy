@@ -216,6 +216,10 @@
      "t": "Wait for plate to cool",
      "s": "About {min} min left"
     },
+    "coolWaitTemp": {
+     "t": "Wait for plate to cool",
+     "s": "{name} is {temp}"
+    },
     "coolWaitNo": {
      "t": "Wait for plate to cool",
      "s": "It is still too hot"
@@ -285,7 +289,7 @@
     "finished": "Finished {ago}",
     "failedAgo": "Failed {ago}",
     "remove": "Part ready to remove",
-    "cooling": "Plate cooling {temp}",
+    "cooling": "{name} {temp}",
     "look": "Look at the printer · tap to look",
     "lookWarn": "Possible {what} · tap to look",
     "offline": "Printer offline",
@@ -300,7 +304,7 @@
     "preheatSub": "Not printing yet",
     "almostDone": "Almost done",
     "heaterLab": "{name}, target {temp}",
-    "plateCooling": "Plate cooling",
+    "plateCooling": "Cooling down",
     "waitTouch": "Wait before you touch it",
     "readyToPrint": "Ready to print",
     "readySub": "Nothing is printing",

@@ -2175,6 +2175,21 @@ int main(int argc, char **argv) {
                             if (reach && !safe) { shot(bi == 0 ? "reach-fail-a" : "reach-fail-b"); sim_fail++; printf("  FAIL reach-in line while not safe (phase %d, bed %d, nozzle %d, clear=%d remove=%d)\n", pi, tv[bi], tv[ni], HAS("Clear the plate"), HAS("Remove the part")); }
                             if (reach && HAS("Do not touch inside")) { sim_fail++; printf("  FAIL warning and reach-in together (phase %d, bed %d, nozzle %d)\n", pi, tv[bi], tv[ni]); }
                         }
+            { /* three bands: warm (40 to 45) says only "wait", hot says the warning, and the ready screen's big number is the hotter of nozzle and bed with its own label */
+                struct { const char *ph; int bed, noz; } cs[] = {{"\"phase\":\"idle\"", 74, 80}, {"\"phase\":\"idle\"", 42, 38}, {"\"phase\":\"done\",\"percent\":100", 43, 41}};
+                for (int ci = 0; ci < 3; ci++) {
+                    char tt[160], ss[4096];
+                    snprintf(tt, sizeof tt, "\"nozzle\":{\"now\":%d,\"target\":0},\"bed\":{\"now\":%d,\"target\":0}", cs[ci].noz, cs[ci].bed);
+                    char *t1 = strdup(edit(PRINTING, "\"phase\":\"printing\"", cs[ci].ph));
+                    snprintf(ss, sizeof ss, "%s", edit(t1, hotn, tt));
+                    free(t1);
+                    feed(ss); spin(40); feed(ss); spin(40);
+                    EXPECT(!HAS("Clear the plate") && !HAS("Remove the part") && !HAS("Plate cooling"));
+                    if (ci == 0) shot("ready-hot-nozzle80");
+                    if (ci == 0) EXPECT(HAS("nozzle") && HAS("80") && HAS("Cooling down") && HAS("Do not touch inside") && HAS("Wait for the plate to cool"));
+                    if (ci >= 1) EXPECT(HAS("Wait for the plate to cool") && !HAS("Do not touch inside"));
+                }
+            }
             }
             feed(edit(edit(done0, hotn, "\"nozzle\":{\"now\":30,\"target\":0},\"bed\":{\"now\":28,\"target\":0}"), "Benchy hull", "A_really_long_file_name_with_many_underscores_and_words_that_goes_on_and_on_and_on_and_on_for_a_long_time_v12_final_final2"));
             spin(20);

@@ -44,6 +44,8 @@
 #define PS_PANEL_WARMING_S "{name} {temp}"
 #define PS_PANEL_COOL_WAIT_T "Wait for plate to cool"
 #define PS_PANEL_COOL_WAIT_S "About {min} min left"
+#define PS_PANEL_COOL_WAIT_TEMP_T "Wait for plate to cool"
+#define PS_PANEL_COOL_WAIT_TEMP_S "{name} is {temp}"
 #define PS_PANEL_COOL_WAIT_NO_T "Wait for plate to cool"
 #define PS_PANEL_COOL_WAIT_NO_S "It is still too hot"
 #define PS_PANEL_REMOVE_PART_T "Remove the part"
@@ -87,7 +89,7 @@
 #define PS_SAVER_FINISHED "Finished {ago}"
 #define PS_SAVER_FAILED_AGO "Failed {ago}"
 #define PS_SAVER_REMOVE "Part ready to remove"
-#define PS_SAVER_COOLING "Plate cooling {temp}"
+#define PS_SAVER_COOLING "{name} {temp}"
 #define PS_SAVER_LOOK "Look at the printer · tap to look"
 #define PS_SAVER_LOOK_WARN "Possible {what} · tap to look"
 #define PS_SAVER_OFFLINE "Printer offline"
@@ -162,6 +164,8 @@ static const ps_line_t PS_LINES[] = {
     {"panel.warming.s", "Nozzle 100° of 110°", 26, 617},
     {"panel.coolWait.t", "Wait for plate to cool", 42, 617},
     {"panel.coolWait.s", "About 15 min left", 26, 617},
+    {"panel.coolWaitTemp.t", "Wait for plate to cool", 42, 617},
+    {"panel.coolWaitTemp.s", "Nozzle is 100° of 110°", 26, 617},
     {"panel.coolWaitNo.t", "Wait for plate to cool", 42, 617},
     {"panel.coolWaitNo.s", "It is still too hot", 26, 617},
     {"panel.removePart.t", "Remove the part", 42, 617},
@@ -205,7 +209,7 @@ static const ps_line_t PS_LINES[] = {
     {"saver.finished", "Finished 10 min ago", 46, 1180},
     {"saver.failedAgo", "Failed 10 min ago", 46, 1180},
     {"saver.remove", "Part ready to remove", 46, 1180},
-    {"saver.cooling", "Plate cooling 100° of 110°", 46, 1180},
+    {"saver.cooling", "Nozzle 100° of 110°", 46, 1180},
     {"saver.look", "Look at the printer · tap to look", 46, 1180},
     {"saver.lookWarn", "Possible bad first layer · tap to look", 46, 1180},
     {"saver.offline", "Printer offline", 46, 1180},
@@ -218,7 +222,7 @@ static const ps_line_t PS_LINES[] = {
     {"home.preheatSub", "Not printing yet", 26, 617},
     {"home.almostDone", "Almost done", 26, 617},
     {"home.heaterLab", "Nozzle, target 100° of 110°", 26, 617},
-    {"home.plateCooling", "Plate cooling", 26, 617},
+    {"home.plateCooling", "Cooling down", 26, 617},
     {"home.waitTouch", "Wait before you touch it", 26, 617},
     {"home.readyToPrint", "Ready to print", 26, 617},
     {"home.readySub", "Nothing is printing", 26, 617},

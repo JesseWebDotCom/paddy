@@ -570,9 +570,13 @@ void paddy_cool_text(const paddy_cool_t *c, paddy_mode_t mode, double bed_now, i
 
 enum { PADDY_HEAT_BED, PADDY_HEAT_NOZZLE, PADDY_HEAT_N };
 typedef enum { PADDY_HEAT_NONE, PADDY_HEAT_WARMING, PADDY_HEAT_READY, PADDY_HEAT_HOT, PADDY_HEAT_COOLED } paddy_heat_state_t;
-/* The one rule for anything that tells a person to reach into the printer (clear the plate, remove the part, is the plate clear): it is safe to
- * touch only when the printer is online, both temperatures are reported (0 means missing) and the bed and the nozzle are both under 45. */
-bool paddy_safe_touch(bool online, double bed, double nozzle);
+/* The one rule for anything that tells a person to reach into the printer (clear the plate, remove the part, is the plate clear). Three bands by the
+ * worse of the bed and the nozzle, in degrees C: Cool under 40 (reach-in instructions allowed), Warm 40 to 45 (only "wait for the plate to cool"),
+ * Hot over 45 (the red "Do not touch inside"). A missing reading (0) or an offline printer counts as Hot. The band keeps 1 degree of hysteresis at
+ * each edge so lines do not flicker: pass the band the screens showed last time as prev. */
+typedef enum { PADDY_TOUCH_COOL, PADDY_TOUCH_WARM, PADDY_TOUCH_HOT } paddy_touch_t;
+paddy_touch_t paddy_touch_band(paddy_touch_t prev, bool online, double bed, double nozzle);
+bool paddy_safe_touch(bool online, double bed, double nozzle); /* the same with no history: Cool only */
 #define PADDY_HEAT_HOT_C 45  /* above this and not heating: hot */
 #define PADDY_HEAT_COOL_C 40 /* back under this after hot: cool ("Bed cool" for PADDY_HEAT_READY_MS) */
 #define PADDY_HEAT_READY_MS 5000 /* how long "ready" stays on screen */
