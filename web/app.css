@@ -590,3 +590,5 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .sheet.wide{max-height:calc(100% - 24px);overflow-y:auto}
 
 .mwl{display:inline-block;margin-top:8px;font-size:30px;font-weight:600;color:var(--acc,#3b82f6);text-decoration:none}.mwl:hover{text-decoration:underline}
+
+.heatl{margin-top:14px;font-size:34px;color:var(--text);min-width:420px}.heatl .pbar{margin-top:10px;height:16px}.heatl.ok{color:var(--ok);font-weight:700}.heatl.ok span{display:inline-flex;align-items:center;gap:12px}

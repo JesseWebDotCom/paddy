@@ -54,6 +54,10 @@ Use **PLA** or **PETG** for quick temperature presets. **Cooldown** turns the he
 
 When the printer reports a problem, Paddy shows Bambu Lab's own message in plain English with the code underneath, so you can search for it. A runout or a stop shows as a full-screen card with Resume and Cancel. Smaller notices, such as an AMS fan being blocked, show as a yellow **notice** button at the top of the Home screen. Tap it to read them all.
 
+## Heating up
+
+When the plate or the nozzle is heating before a print, the Home screen says so, for example "Heating the bed 50° of 60°", with a bar that fills as it warms. Both lines show when both are heating. When a heater reaches its target the line turns to "Bed ready" for 5 seconds and the finished tone plays once (not in quiet hours, and not when Sounds is off). The web app does this now; the Tab5 is being given the same.
+
 ## Plate cooling and finish times
 
 When a print ends, the screen says how long until the plate is cool enough to take it off, and tells you when it is. Paddy learns from your last prints how much longer than the printer's estimate they usually take, and uses that for "Done at" once it has seen 3 prints. If the printer has not reported for more than 45 seconds during a print, the top of the Home screen says how long ago it last did.

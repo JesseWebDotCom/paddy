@@ -54,5 +54,31 @@ else{
     {const got=plain(t,st);if(want instanceof RegExp?!want.test(got):got!==want)fail(`plain(${JSON.stringify(t.slice(0,30))}, ${st}) gave ${JSON.stringify(got)}`)}
 }
 if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upload answer');
+
+// 7. heating on the home view: progress while a heater is below its target, "ready" once for 5 s and one success tone
+{
+  const hm=src.match(/const HEAT_NEAR[\s\S]*?\nfunction coolText/);
+  if(!hm)fail('heat block not found');
+  else{
+    const body=hm[0].replace(/\nfunction coolText$/,'');
+    const tones=[];let now=1000;
+    const S={mode:'idle',bed:[30,60],nozzle:[26,0],heatSeen:{},heatFrom:{},ready:null,units:'C'};
+    const f=new Function('S','play','ic','esc','deg','Date','setTimeout','render',body+';return {heatTick,heatLine,heatParts}');
+    const D={now:()=>now};
+    const h=f(S,n=>tones.push(n),()=>'',x=>x,v=>v+'°',D,()=>{},()=>{});
+    h.heatTick();
+    if(!/Heating the bed 30° of 60°/.test(h.heatLine()))fail('no heating line for a plate below its target');
+    S.bed=[45,60];h.heatTick();if(!/style="width:50%"/.test(h.heatLine()))fail('the heating bar is not half way at 45 of 60 from 30');
+    S.nozzle=[100,215];S.heatFrom.nozzle=100;h.heatTick();if(!/the bed[\s\S]*the nozzle/.test(h.heatLine()))fail('bed and nozzle are not both shown while both heat');
+    S.nozzle=[26,0];delete S.heatFrom.nozzle;S.heatSeen={bed:true};
+    S.bed=[59,60];h.heatTick();
+    if(tones.length!==1||tones[0]!=='success')fail('reaching the target did not play the success tone once');
+    if(!/Bed ready/.test(h.heatLine()))fail('no "Bed ready" at the target');
+    h.heatTick();if(tones.length!==1)fail('the success tone played twice');
+    now+=6000;if(/ready/.test(h.heatLine()))fail('"ready" stays longer than 5 s');
+    S.bed=[60,0];h.heatTick();if(h.heatLine()!==''||tones.length!==1)fail('a heater let go played a tone or showed a line');
+    S.mode='printing';S.bed=[30,60];h.heatTick();if(h.heatLine()!=='')fail('heating line shown during a print');
+  }
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);

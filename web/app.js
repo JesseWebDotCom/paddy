@@ -92,7 +92,7 @@ const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[],EXT=null;
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
 let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','light'),tint:store('tint','0')==='1',anim:store('anim','1')==='1',light:false,
- nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,lib:null,libTab:'library',pf:null,fs:null,queue:null,cfg:{pricePerKg:0,kwhPrice:0,watts:100,currency:'$',timelapse:false},tls:null,objs:null,objSel:[],sch:null,qdismiss:false,role:'control',clean:0,cool:[],cooled:false,audit:null,snaps:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),vol:store('vol','2'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,hasState:false,sstage:'full',off:false,hop:0,hopAt:0,sx:0,sy:0,offMin:offClamp(+store('off','30')),dimLv:dimClamp(+store('dim','2')),fw:'',fwNew:'',door:false,ack:'',wifi:'',err:'',cam:true};
+ nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,heatSeen:{},heatFrom:{},ready:null,sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,lib:null,libTab:'library',pf:null,fs:null,queue:null,cfg:{pricePerKg:0,kwhPrice:0,watts:100,currency:'$',timelapse:false},tls:null,objs:null,objSel:[],sch:null,qdismiss:false,role:'control',clean:0,cool:[],cooled:false,audit:null,snaps:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),vol:store('vol','2'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,hasState:false,sstage:'full',off:false,hop:0,hopAt:0,sx:0,sy:0,offMin:offClamp(+store('off','30')),dimLv:dimClamp(+store('dim','2')),fw:'',fwNew:'',door:false,ack:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 const eff=()=>S.theme!=='auto'?S.theme:(dark.matches?'light':'dark');
 const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode);
@@ -105,6 +105,32 @@ const rem=()=>S.hist&&S.hist.samples>=3?Math.round(S.remain*S.hist.ratio):S.rema
 const eta=()=>rem()?'Done at '+tstr(new Date(Date.now()+rem()*60000)):'';
 const isQuiet=()=>{const q=S.quiet;if(!q.on)return false;const h=new Date().getHours();return q.from>q.to?(h>=q.from||h<q.to):(h>=q.from&&h<q.to)};
 
+// Heating on the home view (idle or preparing): a heater whose target is above its temperature shows "Heating the bed 50° of 60°" with a bar.
+// At the target (within 2°) the line turns to "Bed ready" for 5 s and the success tone plays once. Cooling text is untouched.
+const HEAT_NEAR=2,READY_MS=5000;
+function heatParts(){
+ if(S.mode!=='idle'&&S.mode!=='heating')return [];
+ const o=[];
+ if(S.bed[1]>S.bed[0]+HEAT_NEAR)o.push({n:'bed',now:S.bed[0],tgt:S.bed[1],from:S.heatFrom.bed});
+ if(S.nozzle[1]>S.nozzle[0]+HEAT_NEAR)o.push({n:'nozzle',now:S.nozzle[0],tgt:S.nozzle[1],from:S.heatFrom.nozzle});
+ return o;
+}
+function heatTick(){
+ const was=S.heatSeen,cur={},act=S.mode==='idle'||S.mode==='heating',T={bed:S.bed,nozzle:S.nozzle};
+ for(const k of ['bed','nozzle']){
+  const v=T[k];
+  if(act&&v[1]>v[0]+HEAT_NEAR){cur[k]=true;if(!(k in S.heatFrom))S.heatFrom[k]=v[0]}
+  else if(!(act&&v[1]>0))delete S.heatFrom[k]
+ }
+ const done=Object.keys(was).filter(k=>!cur[k]&&act&&T[k][1]>0&&T[k][0]>=T[k][1]-HEAT_NEAR);
+ if(done.length){S.ready={t:Date.now(),what:done.length>1?'Bed and nozzle':done[0]==='bed'?'Bed':'Nozzle'};done.forEach(k=>delete S.heatFrom[k]);play('success');setTimeout(render,READY_MS+50)}
+ S.heatSeen=cur;
+}
+function heatLine(){
+ if(S.ready&&Date.now()-S.ready.t<READY_MS)return `<div class="heatl ok"><span>${ic('check',34)}${esc(S.ready.what)} ready</span></div>`;
+ return heatParts().map(x=>{const f=x.from===undefined?x.now:Math.min(x.from,x.now),pct=Math.max(2,Math.min(100,Math.round((x.now-f)/Math.max(1,x.tgt-f)*100)));
+  return `<div class="heatl"><span>Heating the ${x.n} ${deg(x.now)} of ${deg(x.tgt)}</span><div class="pbar"><i style="width:${pct}%"></i></div></div>`}).join('');
+}
 function coolText(){
  if(S.mode!=='done'&&S.mode!=='idle'&&S.mode!=='failed')return '';
  if(S.cooled||(ended()&&S.bed[0]<=35))return ended()?'The plate is cool. Ready to take off.':'';
@@ -150,7 +176,7 @@ function sync(d){
  if(S.saver&&(((m==='runout'||m==='failed'||m==='lowfil')&&S.mode!==m)||(d.door&&!wasDoor)))wakeScreen();
  if(!S.lib&&!S.libTried&&S.authed&&['printing','paused','lowfil','runout'].includes(m)){S.libTried=true;loadLib()} // plate grams for the filament chip
  gWatch(m);S.mode=m;S.light=d.light;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
- S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
+ heatTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  if(S.authed&&(m==='printing'||m==='paused')&&S.objsJob!==S.job){S.objsJob=S.job;S.objs=null;loadObjs()} // ask once per print whether it has objects to skip
  const bedOk=S.bed[1]>0&&S.bed[0]>=S.bed[1]-3,nzOk=S.nozzle[1]>0&&S.nozzle[0]>=S.nozzle[1]-3;
@@ -326,7 +352,7 @@ function home(){
  const cam=`<button class="prev" data-act="go" data-v="${hp===1?'camera':'details'}">${pbody}${dots}</button>`;
  const pill=`<span class="spill ${paused?'pa':done?'ok':failed?'er':''}">${heat?'Preparing':paused?'Paused':done?'Done':failed?'Failed':'Printing'}</span>`;
  const sf=safety(); // before mid: the done line reads it
- const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready at')}</div>`;
+ const mid=heat?`<div class="hstep">${steps[S.stage]||steps[0]}</div><div class="rdy">${startsIn()}</div>${heatLine()}`:done||failed?`<div class="big" style="color:var(--${done?'ok':'err'})">${done?'Finished':'Failed'}</div>${failed&&S.err?`<div class="rdy">${esc(S.err)}</div>`:done&&sf&&sf.k==='ok'?`<div class="rdy">Take your print off</div>`:''}`:`<div class="big">${fmt(rem())}</div><div class="rdy">${eta().replace('Done at','Ready at')}</div>`;
  const left=`${ring(true)}<div class="hcol"><button class="jn jlink" data-act="go" data-v="details">${esc(jn())}</button>${mid}${pill}${fChip()}</div>`;
  const sbar=sf?`<div class="sbar ${sf.k}">${ic(sf.k==='ok'?'check':'alert',40)}<b>${sf.h}</b><span>${sf.t}</span></div>`:'';
  const pi=pinfo()||{},fl=pi.filaments||[];
