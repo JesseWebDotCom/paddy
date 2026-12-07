@@ -109,7 +109,7 @@ typedef struct { int a, v, k; } ab_t;
 
 /* live bindings: values that change every second are updated in place, no rebuild */
 enum { B_PCT, B_REMAIN, B_LAYERLINE, B_JOB_PCT, B_TILE_N, B_TILE_B, B_TILE_C, B_ARC, B_BAR, B_CELL, B_CUR_N, B_CUR_B,
-       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_PARC, B_PTEMP, B_TI, B_PBAR, B_PCTD, B_AGO, B_UNUSED };
+       B_COOL, B_HEAT, B_HBAR, B_WATCH, B_PARC, B_PTEMP, B_TI, B_PBAR, B_PCTD, B_AGO, B_REMAINC, B_UNUSED };
 typedef struct { lv_obj_t *o; int kind, arg; char cache[128]; int num; } bind_t;
 
 static struct {
@@ -546,6 +546,7 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     case B_PCTD: snprintf(out, n, "%d", v->mode == PADDY_MODE_DONE ? 100 : s->percent < 0 ? 0 : s->percent > 100 ? 100 : s->percent); break;
     case B_AGO: if (s->ended_at > 0) paddy_ago(out, n, s->ended_at, now_s()); else snprintf(out, n, "just now"); break;
     case B_REMAIN: fmt_min(out, n, rem_min()); break;
+    case B_REMAINC: { fmt_min(out, n, rem_min()); size_t k2 = 0; for (size_t i = 0; out[i]; i++) if (out[i] != ' ') out[k2++] = out[i]; out[k2] = 0; break; } /* "1h24m": tight */
     case B_LAYERLINE: {
         if (b->arg == 4) { /* "Ready at 2:40 PM" */
             char fa[40];
@@ -834,8 +835,7 @@ static void fil_strip(lv_obj_t *p, int right_x, int y, int h) {
         lv_obj_set_style_border_width(d, t->active ? 4 : 2, 0);
         lv_obj_set_style_border_color(d, t->active ? P.acc : P.line, 0);
         if (empty || low) lv_obj_set_style_bg_opa(d, LV_OPA_40, 0);
-        if (used_known && i < 4 && !used[i] && !empty) lv_obj_set_style_bg_opa(d, LV_OPA_30, 0); /* a print is on: the spools it does not use are dimmed */
-        if (used_known && i < 4 && used[i]) { lv_obj_set_style_border_width(d, 4, 0); lv_obj_set_style_border_color(d, P.acc, 0); } /* and the ones it uses are ringed */
+        (void)used_known; (void)used; /* the polished header shows every spool the same: no ring, no dimming */
         if (low) {
             lv_obj_t *m = box(b, cx + 8, 4, 14, 14, P.err, LV_RADIUS_CIRCLE);
             lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
@@ -875,8 +875,22 @@ static void anim_loop(lv_obj_t *o, lv_anim_exec_xcb_t cb, int from, int to, int 
 static void ai_icon(lv_obj_t *p, int x, int y, int d, paddy_ai_t st) {
     if (st == PADDY_AI_HIDDEN) return;
     lv_obj_t *b = btn(p, x, y, d, d, NULL, 0, K_ICON, A_AI, 0, 0);
-    lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(b, 20, 0);
     lv_color_t tone = st == PADDY_AI_POSSIBLE ? P.warn : st == PADDY_AI_FAILING ? P.err : st == PADDY_AI_UNREACHABLE ? P.dim : P.ok;
+    if (st == PADDY_AI_WATCHING || st == PADDY_AI_CHECKING) { /* calm: a green ring dot in a dark green square */
+        lv_obj_set_style_bg_color(b, lv_color_mix(tone, P.card, 40), 0);
+        lv_obj_set_style_border_width(b, 2, 0);
+        lv_obj_set_style_border_color(b, lv_color_mix(tone, P.card, 120), 0);
+        lv_obj_t *rg = box(b, (d - 26) / 2 - 2, (d - 26) / 2 - 2, 26, 26, tone, LV_RADIUS_CIRCLE);
+        lv_obj_set_style_bg_opa(rg, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(rg, 3, 0);
+        lv_obj_set_style_border_color(rg, tone, 0);
+        lv_obj_remove_flag(rg, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_t *dt = dot(b, (d - 12) / 2 - 2, (d - 12) / 2 - 2, 12, tone);
+        lv_obj_remove_flag(dt, LV_OBJ_FLAG_CLICKABLE);
+        if (st == PADDY_AI_CHECKING) anim_loop(dt, pc_opa_exec, 90, 255, 1200, 0);
+        return;
+    }
     const char *sym = st == PADDY_AI_FAILING ? LV_SYMBOL_WARNING : st == PADDY_AI_UNREACHABLE ? LV_SYMBOL_EYE_CLOSE : LV_SYMBOL_EYE_OPEN;
     lv_obj_t *g = lab(b, sym, 36, tone, 0, (d - 40) / 2, d, LV_TEXT_ALIGN_CENTER);
     if (st == PADDY_AI_POSSIBLE) { /* the eye with an exclamation mark */
