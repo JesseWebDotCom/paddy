@@ -46,10 +46,26 @@
 #define PS_PANEL_COOL_WAIT_S "About {min} min left"
 #define PS_PANEL_COOL_WAIT_TEMP_T "Wait for plate to cool"
 #define PS_PANEL_COOL_WAIT_TEMP_S "{name} is {temp}"
-#define PS_PANEL_FAN_AUX_T "Aux fan"
-#define PS_PANEL_FAN_AUX_S "Running at {speed}%"
-#define PS_PANEL_FAN_CHAMBER_T "Chamber fan"
-#define PS_PANEL_FAN_CHAMBER_S "Running at {speed}%"
+#define PS_PANEL_AI_FINE_T "AI Watch is on"
+#define PS_PANEL_AI_FINE_S "Last checked {ago}"
+#define PS_PANEL_AI_LOOKING_T "AI Watch is looking"
+#define PS_PANEL_AI_LOOKING_S "Checking now"
+#define PS_PANEL_AI_SAW_T "AI Watch saw a problem"
+#define PS_PANEL_AI_SAW_S "{why}, {ago}"
+#define PS_PANEL_AI_FAIL_T "AI sees a failure"
+#define PS_PANEL_AI_FAIL_S "{why}, {ago}"
+#define PS_PANEL_AI_DOWN_T "Can't reach the AI"
+#define PS_PANEL_AI_DOWN_S "AI Watch is not looking"
+#define PS_PANEL_AI_CAMERA_T "AI can't see well"
+#define PS_PANEL_AI_CAMERA_S "The camera view is poor"
+#define PS_PANEL_AI_LIGHT_T "AI Watch needs light"
+#define PS_PANEL_AI_LIGHT_S "The chamber light is off"
+#define PS_PANEL_FIL_SLOT_T "{material} in slot {slot}"
+#define PS_PANEL_FIL_SLOT_S "From the active spool"
+#define PS_PANEL_FIL_EXT_T "{material}, external spool"
+#define PS_PANEL_FIL_EXT_S "From the external spool"
+#define PS_PANEL_FIL_JOB_T "Printing with {material}"
+#define PS_PANEL_FIL_JOB_S "From the job's file"
 #define PS_PANEL_STEP_CARD_T "Printer step"
 #define PS_PANEL_STEP_CARD_S "The printer's own step"
 #define PS_PANEL_LAYER_CARD_T "Layer {n} of {total}"
@@ -180,10 +196,26 @@ static const ps_line_t PS_LINES[] = {
     {"panel.coolWait.s", "About 15 min left", 26, 502},
     {"panel.coolWaitTemp.t", "Wait for plate to cool", 34, 502},
     {"panel.coolWaitTemp.s", "Nozzle is 100°C of 110°C", 26, 502},
-    {"panel.fanAux.t", "Aux fan", 34, 502},
-    {"panel.fanAux.s", "Running at 100%", 26, 502},
-    {"panel.fanChamber.t", "Chamber fan", 34, 502},
-    {"panel.fanChamber.s", "Running at 100%", 26, 502},
+    {"panel.aiFine.t", "AI Watch is on", 34, 502},
+    {"panel.aiFine.s", "Last checked 10 min ago", 26, 502},
+    {"panel.aiLooking.t", "AI Watch is looking", 34, 502},
+    {"panel.aiLooking.s", "Checking now", 26, 502},
+    {"panel.aiSaw.t", "AI Watch saw a problem", 34, 502},
+    {"panel.aiSaw.s", "a lump on the nozzle, 10 min ago", 26, 502},
+    {"panel.aiFail.t", "AI sees a failure", 34, 502},
+    {"panel.aiFail.s", "a lump on the nozzle, 10 min ago", 26, 502},
+    {"panel.aiDown.t", "Can't reach the AI", 34, 502},
+    {"panel.aiDown.s", "AI Watch is not looking", 26, 502},
+    {"panel.aiCamera.t", "AI can't see well", 34, 502},
+    {"panel.aiCamera.s", "The camera view is poor", 26, 502},
+    {"panel.aiLight.t", "AI Watch needs light", 34, 502},
+    {"panel.aiLight.s", "The chamber light is off", 26, 502},
+    {"panel.filSlot.t", "PETG in slot 4", 34, 502},
+    {"panel.filSlot.s", "From the active spool", 26, 502},
+    {"panel.filExt.t", "PETG, external spool", 34, 502},
+    {"panel.filExt.s", "From the external spool", 26, 502},
+    {"panel.filJob.t", "Printing with PETG", 34, 502},
+    {"panel.filJob.s", "From the job's file", 26, 502},
     {"panel.stepCard.t", "Printer step", 34, 502},
     {"panel.stepCard.s", "The printer's own step", 26, 502},
     {"panel.layerCard.t", "Layer 3 of 300", 34, 502},

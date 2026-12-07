@@ -57,6 +57,10 @@ The web app has no signal bars. Its connection dot is green with the word "Onlin
 
 A filament spool in the Tab5 spool row gets a small red mark and a dim color when it has 12 percent or less left.
 
+### The status icon on the home screen
+
+The big status word on the home screen has a small icon beside it. While a print runs, it is a printer with a nozzle that slides left and right. A flame means warming up, a check mark means done, a pause symbol means paused, and a dot means ready. The nozzle stops sliding if you turn **Animations** off in Settings, Display, or if your device asks for less motion.
+
 ### The safety bar <span class="tag untested">Untested</span>
 
 The safety bar sits across the home screen under the picture. It tells you if you can touch the print and open the door. It uses the hotter of the nozzle and the bed that the printer reports, in degrees C, and the chamber (only on printers with a chamber sensor). Under 40°C (104°F) is cool, 40 to 45°C is warm, and over 45°C (113°F) is hot. A missing reading counts as hot. See [Region and units](region-and-units.md).

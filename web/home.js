@@ -39,6 +39,8 @@ const HI={
  bed:'<path d="M3 19h18"/><path d="M6 15c1.5-2-1.5-3 0-5"/><path d="M12 15c1.5-2-1.5-3 0-5"/><path d="M18 15c1.5-2-1.5-3 0-5"/>',
  fan:'<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4s-3 3-6 3z"/><path d="M14 12c4 0 7 1 7 4 0 2-2 3-4 2s-3-3-3-6z"/><path d="M12 14c0 4-1 7-4 7-2 0-3-2-2-4s3-3 6-3z"/><path d="M10 12c-4 0-7-1-7-4 0-2 2-3 4-2s3 3 3 6z"/>',
  wave:'<path d="M3 8c3-3 6 3 9 0s6 3 9 0"/><path d="M3 15c3-3 6 3 9 0s6 3 9 0"/>',
+ printer:'<rect x="2.5" y="2.5" width="19" height="19" rx="4.5"/><path d="M6.5 8h11" stroke-width="1.6"/><g class="nzs"><rect x="9.5" y="8" width="5" height="3.6" rx="1" fill="currentColor"/><path d="M11.2 11.6v2.6h1.6v-2.6" stroke-width="1.6"/></g><path d="M7 18.2h10" stroke-width="1.8"/>',
+ wind:'<path d="M3 8h10a2.5 2.5 0 1 0-2.5-2.5"/><path d="M3 12h15a2.5 2.5 0 1 1-2.5 2.5"/><path d="M3 16h7a2 2 0 1 1-2 2"/>',
  sqin:'<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="currentColor"/>',
  'chev-l':'<path d="M15 6l-6 6l6 6"/>',
  'chev-r':'<path d="M9 6l6 6l-6 6"/>'
@@ -121,7 +123,7 @@ function hsPlan(x){
   o.pc={kind:'deg',n:deg(w.now),lab:hsF(H.heaterLab,{name:String(w.name).toLowerCase(),temp:deg(w.tgt)})};
   o.bar={w:w.tgt>0?Math.max(0,Math.min(100,Math.round(w.now*100/w.tgt))):0};
  }else if(key==='printing'||key==='paused'){
-  o.status=paused?T.paused:T.printing;o.icon=paused?'pause':'sqin';o.big=lead||H.almostDone;o.tight=!!lead;o.sub=x.stage||readyBy; /* the printer's own step (Cleaning the nozzle) takes the line while it names one */
+  o.status=paused?T.paused:T.printing;o.icon=paused?'pause':'printer'; /* printing: the printer with its sliding nozzle (still when Animations is off) */o.big=lead||H.almostDone;o.tight=!!lead;o.sub=x.stage||readyBy; /* the printer's own step (Cleaning the nozzle) takes the line while it names one */
   o.pc={kind:'pct',n:x.pct};o.bar={w:x.pct};
  }else if(key==='ready'){
   o.status=T.ready;o.icon='dot';
@@ -173,24 +175,31 @@ function hsPlan(x){
  }else{
   const a=fromP('pickPrint'),b=fromP('safeTouch');o.slots=[slot('books',HS.BLU,a.t,a.s),slot('check',HS.GRN,b.t,b.s)];
  }
- // ---- the 2 by 2 grid (design/mockups/instructions-2x2.html): fixed, never reflows, never empty ----
- // top left: the main action; top right: the second tip (ventilation) or a live fan card; bottom left: the safety line (hot) or the next useful line;
- // bottom right: the live temperatures (nozzle, bed, fan). The alert replaces the top-left cell only.
+ // ---- the 2 by 2 grid (design/mockups/instructions-2x2.html): four text cells, fixed, never reflowing, never empty, never a chip ----
+ // top left: the main action (an alert replaces it); top right: an AI Watch notice, else the second tip, else the printer's own step, else the filament in use;
+ // bottom left: the safety line (hot, with the live temperature) or the next useful line; bottom right: the AI Watch line, else the filament, else the layer.
  let A=o.slots[0],C=o.slots[1];
  if(hot&&!live){A=o.slots[1];C=o.slots[0]} // hot: the wait line is the action, the warning sits below it
  const hasAlert=live&&(key==='warning'||key==='error');
- const fanCh=hsDoorTip(x.type)==='tipWarm',fanV=fanCh?x.fanCh:x.fanAux;
- const fanCell=typeof fanV==='number'?(()=>{const p=fromP(fanCh?'fanChamber':'fanAux',{speed:Math.round(fanV)});return{i:'fan',c:HS.BLU,t:p.t,s:p.s,go:'controls'}})():null;
- const ventCell=live&&!hasAlert&&x.tipsOn&&x.vent?(()=>{const p=fromP('tipVent',{material:x.ventMat||x.type});return{i:'wind',c:HS.AMB,t:p.t,s:p.s}})():null;
- const stepCell=live&&x.stage&&(!A||A.t!==x.stage)?{i:'printer',c:HS.BLU,t:x.stage,s:P.stepCard.s}:null;
- const layerCell=x.layers>0&&x.layer>0?(()=>{const p=fromP('layerCard',{n:x.layer,total:x.layers});return{i:'square',c:HS.BLU,t:p.t,s:p.s}})():null;
- const rest=[ventCell,stepCell,fanCell,layerCell].filter(Boolean);
- if(!A)A=rest.shift()||null;
- let B=rest.shift()||null;
- if(!C&&live)C=rest.shift()||(()=>{const w=x.warm||{name:'Bed',now:x.bed[0],tgt:x.bed[1]},p=fromP('warming',{name:w.name,temp:deg(w.now)+(w.tgt>0?' of '+deg(w.tgt):'')});return{i:'clock',c:HS.BLU,t:p.t,s:p.s}})(); // cool and heating: no safety line yet, so the next useful line
+ if(C&&C.t===P.safety.t)C=Object.assign({},C,{s:psf(P.safetyTemp.s,{name:hotName,deg:deg(hotMax)})}); // the warning names the live temperature: "Nozzle is 270°C"
+ if(A&&A.t===P.safety.t)A=Object.assign({},A,{s:psf(P.safetyTemp.s,{name:hotName,deg:deg(hotMax)})});
+ const cell=(i,c,p)=>({i,c,t:p.t,s:p.s});
+ const fil=x.fil&&x.fil.type?(x.fil.slot?cell('square',HS.BLU,fromP('filSlot',{material:x.fil.type,slot:x.fil.slot})):x.fil.ext?cell('square',HS.BLU,fromP('filExt',{material:x.fil.type})):cell('square',HS.BLU,fromP('filJob',{material:x.fil.type}))):null;
+ const aiAgo=x.aiAgo||'';
+ const aiW={ago:aiAgo,why:x.aiWhy||''};
+ const ai=x.aiOn?(x.ai&&x.ai.k==='down'?cell('octagon','gray',fromP('aiDown')):x.ai&&x.ai.k==='failing'?cell('octagon',HS.RED,fromP('aiFail',aiW)):x.ai&&x.ai.k==='possible'?cell('triangle',HS.AMB,fromP('aiSaw',aiW)):x.aiChecking?cell('eye',HS.GRN,fromP('aiLooking')):cell('check',HS.GRN,fromP('aiFine',aiW))):null;
+ const notice=live&&x.aiOn?(x.ai&&x.ai.k==='down'?cell('octagon','gray',fromP('aiDown')):x.aiClass==='camera'?cell('triangle',HS.AMB,fromP('aiCamera')):x.aiClass==='light'?cell('triangle',HS.AMB,fromP('aiLight')):null):null;
+ const ventCell=live&&!hasAlert&&x.tipsOn&&x.vent?cell('wind',HS.AMB,fromP('tipVent',{material:x.ventMat||x.type})):null;
+ const stepCell=live&&x.stage&&(!A||A.t!==x.stage)?cell('printer',HS.BLU,{t:x.stage,s:P.stepCard.s}):null;
+ const layerCell=x.layers>0&&x.layer>0?cell('square',HS.BLU,fromP('layerCard',{n:x.layer,total:x.layers})):null;
+ const pool=[notice,ventCell,stepCell,fil].filter(Boolean);
+ if(!A)A=pool.shift()||null;
+ let B=pool.shift()||null;
+ if(!B)B=layerCell||fil||cell('printer',HS.BLU,{t:x.online===false?'Printer is offline':'Printer is online',s:x.name||'Paddy'});
+ if(!A)A=B;
  if(!C&&(done||failed)){const p=fromP(failed?'finishedFailed':'finishedDone');C={i:failed?'octagon':'check',c:failed?HS.RED:HS.GRN,t:p.t,s:x.endedMin>=0?hsAgoMin(x.endedMin):P.finishedNow.s}}
- const tone=v=>v>45?'heat':v>=40?'warm':'cool';
- const D={temps:true,chips:[{k:tone(x.nozzle[0]),ic:'flame',lab:H.chipNozzle,v:deg(x.nozzle[0])},{k:tone(x.bed[0]),ic:'bed',lab:H.chipBed,v:deg(x.bed[0])}].concat(typeof fanV==='number'?[{k:'fan',ic:'fan',lab:fanCh?H.chipChamberFan:H.chipAuxFan,v:Math.round(fanV)+'%'}]:[])};
+ let D=ai||(fil&&(!B||B.t!==fil.t)&&(!A||A.t!==fil.t)?fil:null)||layerCell||B;
+ if(!C)C=D;
  o.grid=[A,B,C,D];
  return o;
 }

@@ -359,6 +359,7 @@ static bool watch_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "model")) return js_string(j, s->watch_model, sizeof s->watch_model);
     if (!strcmp(k, "checking")) return js_bool(j, &s->watch_checking);
     if (!strcmp(k, "down")) return js_bool(j, &s->watch_down);
+    if (!strcmp(k, "class")) return js_string(j, s->watch_class, sizeof s->watch_class);
     if (!strcmp(k, "conf")) return js_int(j, &s->watch_conf);
     if (!strcmp(k, "every")) return js_int(j, &s->watch_every);
     if (!strcmp(k, "at") || !strcmp(k, "alertAt")) {
@@ -1714,6 +1715,67 @@ void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_uni
     char ago[24];
     if (s->watch_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->watch_at, now_unix); else snprintf(ago, sizeof ago, "first look soon");
     if (why[0]) snprintf(c->sub, sizeof c->sub, "%s, %s", why, ago); else snprintf(c->sub, sizeof c->sub, "%s", ago);
+}
+
+static void ps_fill_kv(char *out, size_t n, const char *tmpl, const char *const *keys, const char *const *vals, int cnt);
+
+void paddy_ai_cell(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_cell_t *c) {
+    memset(c, 0, sizeof *c);
+    paddy_watch_chip_t w;
+    paddy_watch_chip(s, mode, now_unix, &w);
+    if (!w.shown) return;
+    c->shown = true;
+    char ago[24] = "";
+    if (s->watch_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->watch_at, now_unix); else snprintf(ago, sizeof ago, "%s", "first look soon");
+    const char *why = "";
+    static const struct { const char *k, *w; } words[] = {{"spaghetti", "tangled filament"}, {"detached", "the part came off"}, {"blob", "a lump on the nozzle"},
+                                                         {"layer-shift", "layers shifted"}, {"no-extrusion", "nothing coming out"}, {"other", "something looks off"}};
+    if (s->watch_reason[0]) why = s->watch_reason;
+    else for (size_t i = 0; i < sizeof words / sizeof words[0]; i++) if (!strcmp(s->watch_problem, words[i].k)) why = words[i].w;
+    const char *k[] = {"ago", "why"}, *v[] = {ago, why};
+    if (s->watch_down) { c->level = 3; snprintf(c->t, sizeof c->t, "%s", PS_PANEL_AI_DOWN_T); snprintf(c->s, sizeof c->s, "%s", PS_PANEL_AI_DOWN_S); }
+    else if (w.level == PADDY_WATCH_FAIL) { c->level = 2; ps_fill_kv(c->t, sizeof c->t, PS_PANEL_AI_FAIL_T, k, v, 2); ps_fill_kv(c->s, sizeof c->s, PS_PANEL_AI_FAIL_S, k, v, 2); }
+    else if (w.level == PADDY_WATCH_WARN) { c->level = 1; ps_fill_kv(c->t, sizeof c->t, PS_PANEL_AI_SAW_T, k, v, 2); ps_fill_kv(c->s, sizeof c->s, PS_PANEL_AI_SAW_S, k, v, 2); }
+    else if (s->watch_checking) { snprintf(c->t, sizeof c->t, "%s", PS_PANEL_AI_LOOKING_T); snprintf(c->s, sizeof c->s, "%s", PS_PANEL_AI_LOOKING_S); }
+    else { ps_fill_kv(c->t, sizeof c->t, PS_PANEL_AI_FINE_T, k, v, 2); ps_fill_kv(c->s, sizeof c->s, PS_PANEL_AI_FINE_S, k, v, 2); }
+}
+
+void paddy_ai_notice(const paddy_state_t *s, paddy_cell_t *c) {
+    memset(c, 0, sizeof *c);
+    if (!s->has_watch || !s->watch_on) return;
+    if (s->watch_down) { c->shown = true; c->level = 3; snprintf(c->t, sizeof c->t, "%s", PS_PANEL_AI_DOWN_T); snprintf(c->s, sizeof c->s, "%s", PS_PANEL_AI_DOWN_S); }
+    else if (!strcmp(s->watch_class, "camera")) { c->shown = true; c->level = 1; snprintf(c->t, sizeof c->t, "%s", PS_PANEL_AI_CAMERA_T); snprintf(c->s, sizeof c->s, "%s", PS_PANEL_AI_CAMERA_S); }
+    else if (!strcmp(s->watch_class, "light")) { c->shown = true; c->level = 1; snprintf(c->t, sizeof c->t, "%s", PS_PANEL_AI_LIGHT_T); snprintf(c->s, sizeof c->s, "%s", PS_PANEL_AI_LIGHT_S); }
+}
+
+void paddy_fil_cell(const paddy_state_t *s, const char *job_material, paddy_cell_t *c) {
+    memset(c, 0, sizeof *c);
+    char slot[8];
+    const char *k[] = {"material", "slot"};
+    for (int i = 0; i < s->tray_count && i < 4; i++) {
+        const paddy_tray_t *t = &s->trays[i];
+        if (t->active && t->type[0] && strcmp(t->type, "Empty")) {
+            snprintf(slot, sizeof slot, "%d", i + 1);
+            const char *v[] = {t->type, slot};
+            c->shown = true;
+            ps_fill_kv(c->t, sizeof c->t, PS_PANEL_FIL_SLOT_T, k, v, 2);
+            snprintf(c->s, sizeof c->s, "%s", PS_PANEL_FIL_SLOT_S);
+            return;
+        }
+    }
+    if (s->has_ext && s->ext.active && s->ext.type[0]) {
+        const char *v[] = {s->ext.type, ""};
+        c->shown = true;
+        ps_fill_kv(c->t, sizeof c->t, PS_PANEL_FIL_EXT_T, k, v, 2);
+        snprintf(c->s, sizeof c->s, "%s", PS_PANEL_FIL_EXT_S);
+        return;
+    }
+    if (job_material && job_material[0]) {
+        const char *v[] = {job_material, ""};
+        c->shown = true;
+        ps_fill_kv(c->t, sizeof c->t, PS_PANEL_FIL_JOB_T, k, v, 2);
+        snprintf(c->s, sizeof c->s, "%s", PS_PANEL_FIL_JOB_S);
+    }
 }
 
 /* "Possible {what}, {pct}% sure": the placeholders of the shared strings filled in. Unknown ones stay as they are. */

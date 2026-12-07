@@ -206,13 +206,45 @@ const PS={
      "t": "Wait for plate to cool",
      "s": "{name} is {temp}"
     },
-    "fanAux": {
-     "t": "Aux fan",
-     "s": "Running at {speed}%"
+    "aiFine": {
+     "t": "AI Watch is on",
+     "s": "Last checked {ago}"
     },
-    "fanChamber": {
-     "t": "Chamber fan",
-     "s": "Running at {speed}%"
+    "aiLooking": {
+     "t": "AI Watch is looking",
+     "s": "Checking now"
+    },
+    "aiSaw": {
+     "t": "AI Watch saw a problem",
+     "s": "{why}, {ago}"
+    },
+    "aiFail": {
+     "t": "AI sees a failure",
+     "s": "{why}, {ago}"
+    },
+    "aiDown": {
+     "t": "Can't reach the AI",
+     "s": "AI Watch is not looking"
+    },
+    "aiCamera": {
+     "t": "AI can't see well",
+     "s": "The camera view is poor"
+    },
+    "aiLight": {
+     "t": "AI Watch needs light",
+     "s": "The chamber light is off"
+    },
+    "filSlot": {
+     "t": "{material} in slot {slot}",
+     "s": "From the active spool"
+    },
+    "filExt": {
+     "t": "{material}, external spool",
+     "s": "From the external spool"
+    },
+    "filJob": {
+     "t": "Printing with {material}",
+     "s": "From the job's file"
     },
     "stepCard": {
      "t": "Printer step",

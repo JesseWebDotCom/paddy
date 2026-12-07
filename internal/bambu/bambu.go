@@ -268,8 +268,9 @@ type Store struct {
 	echoSeen  bool
 	OnSpool   func(id string, slot int, now int64) bool // set once at start: records a spool and says whether it is new
 	slotSpool map[int]string
-	echo      []echoLine      // the last 20 printer log lines about gcode it ran; memory only, never written to disk or logged
-	rawAMS    json.RawMessage // the last ams and vt_tray objects as the printer sent them, for /api/debug/ams (see RawAMS)
+	echo      []echoLine                 // the last 20 printer log lines about gcode it ran; memory only, never written to disk or logged
+	rawFan    map[string]json.RawMessage // the last raw fan fields the printer sent, for /api/debug/ams (see RawAMS)
+	rawAMS    json.RawMessage            // the last ams and vt_tray objects as the printer sent them, for /api/debug/ams (see RawAMS)
 	rawExt    json.RawMessage
 	state     string
 	errCode   int
@@ -553,6 +554,14 @@ func (st *Store) Apply(raw []byte) bool {
 	if v, ok := num("chamber_temper"); ok {
 		s.Chamber.Now = v
 	}
+	for _, k := range []string{"cooling_fan_speed", "big_fan1_speed", "big_fan2_speed", "heatbreak_fan_speed", "fan_gear", "aux_part_fan"} {
+		if b, ok := p[k]; ok { // keep what the printer said, as it said it: a partial push that leaves a fan out keeps the last value, here and in the state
+			if st.rawFan == nil {
+				st.rawFan = map[string]json.RawMessage{}
+			}
+			st.rawFan[k] = append(json.RawMessage(nil), b...)
+		}
+	}
 	if v, ok := num("cooling_fan_speed"); ok {
 		s.Part = pct15(v)
 	}
@@ -789,6 +798,16 @@ func (st *Store) RawAMS() map[string]any {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	out := map[string]any{}
+	fans := map[string]any{}
+	for k, b := range st.rawFan {
+		var v any
+		if json.Unmarshal(b, &v) == nil {
+			fans[k] = v
+		}
+	}
+	if len(fans) > 0 {
+		out["fans"] = fans
+	}
 	for k, b := range map[string]json.RawMessage{"ams": st.rawAMS, "vt_tray": st.rawExt} {
 		var v any
 		if len(b) > 0 && json.Unmarshal(b, &v) == nil {

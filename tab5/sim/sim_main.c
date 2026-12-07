@@ -1616,7 +1616,7 @@ int main(int argc, char **argv) {
         spin(20);
         shot("v21-printing");
         EXPECT(HAS("PRINTING") && HAS("Ready by") && HAS("42") && HAS("Pause") && HAS("Hold to stop") && HAS("More"));
-        EXPECT(HAS("Open door a little") && HAS("Do not touch inside") && HAS("NOZZLE") && HAS("AUX FAN")); /* the data chips of the two rows */
+        EXPECT(HAS("Open door a little") && HAS("Do not touch inside") && !HAS("NOZZLE") && !HAS("AUX FAN") /* the chips live on the printer page, not in the grid */); /* the data chips of the two rows */
         PAGE(2);
         shot("v26-dbg-page2");
         EXPECT(HAS("AMS 2 Pro Lattice Dry Pods") && HAS("Part: Feeder cover and 3 more"));
@@ -2192,7 +2192,7 @@ int main(int argc, char **argv) {
                     if (ci >= 1 && ci < 3) EXPECT(HAS("Wait for the plate to cool") && !HAS("Do not touch inside"));
                     if (ci == 0 || ci == 3) { /* READY and DONE at nozzle 80, bed 74: no timer, nothing clipped, the card is only the status, one line and the big number, the rows never repeat a subtitle */
                         EXPECT(!HAS("Closes in") && !HAS("Bed hot") && !HAS("Nozzle hot"));
-                        EXPECT(HAS("Nozzle and bed can burn you") && HAS("Wait for the plate to cool"));
+                        EXPECT(HAS("Do not touch inside") && HAS("Wait for the plate to cool") && (HAS("Nozzle is 80") || HAS("Nozzle is 176")) && (HAS("It is still too hot") || HAS("About")));
                         EXPECT(!HAS("Bed is 74") || !HAS("Nozzle is 80"));
                         shot(ci == 0 ? "ready-80-74" : "done-80-74");
                         layout_rule(ci == 0 ? "ready 80 74" : "done 80 74", 40, 80); /* fails on any cut-off text */
@@ -3673,7 +3673,7 @@ int main(int argc, char **argv) {
         spin(20);
         shot("tip-chip-about");
         EXPECT(HAS("Open door a little") && HAS("PLA likes cool air")); /* the tip is the first row of the main page */
-        EXPECT(HAS("Do not touch inside") && HAS("Nozzle and bed can burn you")); /* the safety slot stays while anything is hot */
+        EXPECT(HAS("Do not touch inside") && HAS("Nozzle is ")); /* the safety slot stays while anything is hot */
         overlap_rule("door tip with the item card");
         layout_rule("door tip with the item card", 16, 36);
         /* a finished print keeps its own messages; paused and preparing keep the tip */

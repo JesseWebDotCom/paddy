@@ -348,6 +348,8 @@ addEventListener('touchstart',e=>{const s=e.target.closest&&e.target.closest('.a
 addEventListener('touchend',e=>{if(aiTouchY!==null&&S.sheet==='ai'&&e.changedTouches[0].clientY-aiTouchY>90){S.sheet=null;render()}aiTouchY=null},{passive:true});
 // the steady door tip: from the job's own filament list, else the filament in use; kept for the whole print (hsTipMem in home.js)
 function tipStable(pi,nowS){if(!['printing','paused','heating'].includes(S.mode))return tipActiveType();const types=(pi&&pi.filaments||[]).map(f=>f.type).filter(Boolean);if(!types.length&&!tipActiveType()&&pi&&pi.tipType)types.push(pi.tipType); /* the server inferred it */ const m=hsTipMem(TIPM,S.job||'',types,tipActiveType(),nowS);return m.kind?m.mat:''}
+// the filament in use for the grid: the active AMS spool (with its slot), else the external spool, else the job file's own first filament
+function filInUse(pi){const i=AMS.findIndex(t=>t.act&&t.t&&t.t!=='Empty');if(i>=0)return{type:AMS[i].t,slot:i+1};if(EXT&&EXT.active&&EXT.type&&EXT.type!=='Empty')return{type:EXT.type,ext:true};const f=pi&&pi.job===S.job&&(pi.filaments||[]).find(f=>f.type);return f?{type:f.type}:null}
 function tipActiveType(){const a=AMS.find(t=>t.act&&t.t&&t.t!=='Empty');return a?a.t:EXT&&EXT.active&&EXT.type&&EXT.type!=='Empty'?EXT.type:''}
 // the material of the running print: the sliced file's filament types, else the spool in use; with several, the most demanding one
 function tipPrint(){const pi=pinfo(),ty=((pi&&pi.job===S.job&&pi.filaments)||[]).map(f=>f.type).filter(Boolean);if(!ty.length&&tipActiveType())ty.push(tipActiveType());return tipPick(ty,S.model)}
@@ -394,6 +396,7 @@ function home(){
  const nowS=Date.now()/1000,live=['printing','paused','heating'].includes(S.mode);
  const ai=live?psAi(S.watch,nowS):null,safe=psSafe(S.issues),pi=pinfo()||{},pg=Math.max(0,Math.min(HS_PAGES-1,S.hp||0));
  const x={mode:S.mode,units:S.units,pct:S.pct,remMin:live?rem():0,readyBy:live&&rem()?eta().replace('Done at ',''):'',bed:S.bed,nozzle:S.nozzle,warm:warmNow(),band:S.band,stage:S.stageWord||'',ai,safe,
+  aiOn:!!(S.watch&&S.watch.on),aiAgo:ai&&ai.ago||'',aiWhy:(S.watch&&S.watch.reason)||(ai&&ai.prob&&ai.prob.name)||'',aiChecking:!!(S.watch&&S.watch.checking),aiClass:(S.watch&&S.watch.class)||'',fil:filInUse(pi),online:S.conn==='ok',name:S.name||'',
   type:tipStable(pi,nowS),vent:!!(TIPM&&TIPM.vent&&['printing','paused','heating'].includes(S.mode)),ventMat:(TIPM&&TIPM.vmat)||'',layer:S.layer,tipsOn:tipsOn(),fanAux:S.fanAux,fanCh:S.fanCh,door:!!(S.door&&S.caps.door&&live),notices:S.alerts.length,filamentErr:S.mode==='paused'&&/filament|runout/i.test(S.err||''),
   endedMin:S.endedAt&&nowS>=S.endedAt&&!live?Math.floor((nowS-S.endedAt)/60):-1,tookMin:S.ranMin||S.runMin||-1,layers:S.total,coolMin:coolMins()};
  const p=hsPlan(x),h=hsHead(pg);

@@ -107,6 +107,7 @@ typedef struct {
     char watch_alert[12];  /* that alert's status: warning or failing */
     bool watch_checking;   /* a look is being taken right now */
     bool watch_down;       /* the last look failed: the AI could not be reached */
+    char watch_class[12];  /* what kind of finding the last look was: print, safety, camera, light or unclear */
     int watch_conf;        /* how sure the last verdict was, percent (0 when it gave none) */
     int watch_every;       /* minutes between looks */
     char watch_model[40];  /* which AI looks */
@@ -180,6 +181,15 @@ typedef struct {
     char text[64]; /* "Watching, looks fine", "Check the print", "Looks like it is failing" */
     char sub[160]; /* the reason (or the problem in words), then how long ago; "first look soon" before the first verdict */
 } paddy_watch_chip_t;
+
+/* Two text cells of the 2 by 2 instruction grid, in the shared words (help/printscreen.json): the AI Watch line and the filament in use. */
+typedef struct { char t[64], s[100]; int level; /* 0 calm, 1 amber, 2 red, 3 gray */ bool shown; } paddy_cell_t;
+/* The AI Watch status line: "AI Watch looks fine / Checked 2 min ago", or the confirmed finding in amber or red words. */
+void paddy_ai_cell(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_cell_t *c);
+/* An AI Watch notice for the top right cell: the AI cannot be reached, or it cannot see well (camera) or needs light. shown is false when there is none. */
+void paddy_ai_notice(const paddy_state_t *s, paddy_cell_t *c);
+/* The filament in use: from the active spool ("ABS in slot 4"), the external spool, else the job's own list; material is the job's (may be empty). */
+void paddy_fil_cell(const paddy_state_t *s, const char *job_material, paddy_cell_t *c);
 /* Same wording as the web app (watch.js wChip). Shown while a print is on or just ended, and only when AI Watch is on. */
 void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c);
 /* ---------- GET /api/health: the Health page, one row per check ---------- */

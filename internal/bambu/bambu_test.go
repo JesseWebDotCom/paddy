@@ -461,3 +461,33 @@ func TestRealP1SAMSReport(t *testing.T) {
 		t.Fatal("the AMS serial must not leave in the debug capture")
 	}
 }
+
+func TestFansParseGearsStringsAndPartialPushes(t *testing.T) {
+	st := NewStore("P1S")
+	// the printer sends the gear 0 to 15 as text or a number; 15 is 100 percent
+	st.Apply([]byte(`{"print":{"cooling_fan_speed":"15","big_fan1_speed":"0","big_fan2_speed":7.5,"heatbreak_fan_speed":"13","aux_part_fan":true}}`))
+	s := st.Snapshot()
+	if s.Part != 100 || s.Aux != 0 || s.Exhaust != 50 {
+		t.Fatalf("part %d aux %d exhaust %d", s.Part, s.Aux, s.Exhaust)
+	}
+	if pct15(0) != 0 || pct15(15) != 100 || pct15(1) != 7 || pct15(13) != 87 {
+		t.Fatal("pct15 gears")
+	}
+	// a partial push that leaves the fans out keeps them (the same bug class as tray_now), here and in the debug capture
+	st.Apply([]byte(`{"print":{"nozzle_temper":210}}`))
+	s = st.Snapshot()
+	if s.Part != 100 || s.Exhaust != 50 {
+		t.Fatalf("a push without fans must keep the last values: %d %d", s.Part, s.Exhaust)
+	}
+	raw := st.RawAMS()
+	fans, _ := raw["fans"].(map[string]any)
+	if fans == nil || fans["cooling_fan_speed"] != "15" || fans["aux_part_fan"] != true || fans["heatbreak_fan_speed"] != "13" {
+		t.Fatalf("raw fans: %+v", fans)
+	}
+	// only the part fan changes: the others stay
+	st.Apply([]byte(`{"print":{"cooling_fan_speed":"3"}}`))
+	s = st.Snapshot()
+	if s.Part != 20 || s.Exhaust != 50 {
+		t.Fatalf("%d %d", s.Part, s.Exhaust)
+	}
+}

@@ -21,7 +21,8 @@ for(const mode of ['idle','heating','printing','paused','done','failed','offline
   const live=['printing','paused','heating'].includes(mode);
   const lines=o.grid.filter(c=>c&&!c.temps).map(s=>s.t+' '+s.s); // the four cells of the 2 by 2 grid
   if(!o.grid[0]||!o.grid[2]||!o.grid[3])fail(`${mode} bed ${bed} nozzle ${noz}: an empty cell in the grid`);
-  if(live&&!o.grid[1]&&x.fanAux!==undefined)fail(`${mode}: the top right cell is empty`);
+  if(o.grid.some(c=>c&&c.temps))fail(`${mode}: a chip in the grid`);
+  if(!o.grid[1])fail(`${mode} bed ${bed} nozzle ${noz}: the top right cell is empty`);
   const reach=lines.some(l=>REACH.test(l)),warn=lines.some(l=>WARN.test(l));
   if(reach)reachN++;
   if(reach&&band!==0)fail(`${mode} bed ${bed} nozzle ${noz}: reach-in line while not cool: ${lines.join(' | ')}`);

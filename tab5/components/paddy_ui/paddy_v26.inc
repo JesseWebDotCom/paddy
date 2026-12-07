@@ -570,7 +570,7 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     }
     lv_obj_set_style_radius(card, 12, 0);
     const char *stw = vs == VS_DONE ? "DONE" : vs == VS_FAILED ? "FAILED" : vs == VS_READY ? "READY" : pc->status;
-    int ik = vs == VS_WARM ? V_FLAME : vs == VS_DONE ? V_CHECK : vs == VS_READY ? V_READY : vs == VS_WARN ? V_TRI : vs == VS_ERR || vs == VS_FAILED ? V_OCT : V_SQSQ;
+    int ik = vs == VS_WARM ? V_FLAME : vs == VS_DONE ? V_CHECK : vs == VS_READY ? V_READY : vs == VS_WARN ? V_TRI : vs == VS_ERR || vs == VS_FAILED ? V_OCT : vs == VS_PAUSED ? V_PAUSE : V_PRINTER; /* printing: the printer with its sliding nozzle (still when Animations is off) */
     {   /* the status badge, then the status word */
         const int bs = 80;
         lv_obj_t *bd = v_badge(card, ik, 24, 14, bs, pal->acc, issue);
@@ -693,7 +693,7 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     /* two rows: what to do (a data chip at the right), and the safety line (the nozzle and bed temperatures at the right) */
     paddy_safety_info_t sf;
     paddy_safety(&G.st, G.v.mode, &G.cool, &sf);
-    char t1[64], s1[100], t2[64], s2[64], tip2t[64] = "", tip2s[100] = "";
+    char t1[64], s1[100], t2[64], s2[100], tip2t[64] = "", tip2s[100] = "";
     int k1 = V_DOOR, k2 = V_ERASER;
     lv_color_t c1 = hx(V->c_amber), c2 = hx(V->c_blue);
     bool hot = G.touch == PADDY_TOUCH_HOT, warm_t = G.touch == PADDY_TOUCH_WARM; /* missing readings count as hot */
@@ -756,10 +756,20 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         k1 = V_DOOR;
         c1 = hx(V->c_amber);
     }
-    /* The 2 by 2 grid (design/mockups/instructions-2x2.html): a fixed layout that never reflows. Top left is the main action, top right the second tip or a live
-     * fan card, bottom left the safety line (hot) or the next useful line, bottom right the live temperatures. Cells are never empty. */
+    /* The 2 by 2 grid (design/mockups/instructions-2x2.html): four text cells (icon, title, subtitle) in a fixed layout that never reflows, never empty and never a chip
+     * (the chips live on the printer page and the temperature sheet). Top left: the main action. Top right: an AI Watch notice, else the second tip, else the
+     * printer's own step, else the filament in use. Bottom left: the safety line (hot) or the next useful line. Bottom right: the AI Watch line, else the filament. */
     const int CW = (1280 - 2 * SC(14) - 16) / 2, CX0 = SC(14), CX1 = SC(14) + CW + 16;
     const bool live_state = vs == VS_PRINT || vs == VS_PAUSED || vs == VS_WARM || vs == VS_WARN || vs == VS_ERR;
+    {   /* the safety line names the live temperature of the hotter one; the wait line below it has minutes or "still too hot", never the same words */
+        const bool nh = G.v.nozzle_now > G.v.bed_now;
+        char dgs[24];
+        paddy_temp_text(dgs, sizeof dgs, nh ? G.v.nozzle_now : G.v.bed_now, G.pf.units);
+        if (!strcmp(t1, "Do not touch inside")) snprintf(s1, sizeof s1, "%s is %s", nh ? "Nozzle" : "Bed", dgs);
+        if (!strcmp(t2, "Do not touch inside")) snprintf(s2, sizeof s2, "%s is %s", nh ? "Nozzle" : "Bed", dgs);
+        if (!strcmp(t2, "Wait for the plate to cool") && hot && sf.wait_min <= 0) snprintf(s2, sizeof s2, "It is still too hot");
+        if (!strcmp(t1, "Wait for the plate to cool") && hot && sf.wait_min <= 0) snprintf(s1, sizeof s1, "It is still too hot");
+    }
     if (hot && (vs == VS_DONE || vs == VS_FAILED || vs == VS_READY)) { /* hot: the wait line is the action, the warning sits below it */
         char tt_[64], ss_[100];
         int kk = k1; lv_color_t cc = c1;
@@ -767,25 +777,45 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         snprintf(t1, sizeof t1, "%s", t2); snprintf(s1, sizeof s1, "%s", s2); k1 = k2; c1 = c2;
         snprintf(t2, sizeof t2, "%s", tt_); snprintf(s2, sizeof s2, "%s", ss_); k2 = kk; c2 = cc;
     }
-    /* top left and top right come from this list: the main action, the second tip, the printer's own step, the live fan, the layer count */
-    struct { char t[64], s[100]; int kind; lv_color_t col; int special; } cand[5];
-    int nc = 0;
-    memset(cand, 0, sizeof cand);
-    if (t1[0]) { snprintf(cand[nc].t, 64, "%s", t1); snprintf(cand[nc].s, 100, "%s", s1); cand[nc].kind = k1; cand[nc].col = c1; nc++; }
-    if (tip2t[0]) { snprintf(cand[nc].t, 64, "%s", tip2t); snprintf(cand[nc].s, 100, "%s", tip2s); cand[nc].kind = V_FAN; cand[nc].col = hx(V->c_amber); nc++; }
-    if (live_state && G.st.stage_word[0] && strcmp(G.st.stage_word, t1)) { snprintf(cand[nc].t, 64, "%s", G.st.stage_word); snprintf(cand[nc].s, 100, "%s", "The printer's own step"); cand[nc].kind = V_PRINTER; cand[nc].col = hx(V->c_blue); nc++; }
-    {   /* the live fan: the aux fan for PLA, PETG and when no material is known, the chamber fan for ABS and ASA */
-        const bool chamber = G.tipmem.kind == 2;
-        const int fv = chamber ? G.st.fan_exhaust : G.st.fan_aux;
-        snprintf(cand[nc].t, 64, "%s", chamber ? "Chamber fan" : "Aux fan");
-        snprintf(cand[nc].s, 100, "Running at %d%%", fv);
-        cand[nc].kind = V_FAN; cand[nc].col = hx(V->c_blue); cand[nc].special = 1; nc++;
+    const lv_color_t lvl_col[4] = {hx(V->c_green), hx(V->c_amber), hx(V->c_red), hx(V->c_blue)};
+    typedef struct { char t[64], s[100]; int kind; lv_color_t col; } vcell_t;
+    vcell_t pool[6];
+    int np = 0;
+    memset(pool, 0, sizeof pool);
+    paddy_cell_t nt_, ai_, fl_;
+    paddy_ai_notice(&G.st, &nt_);
+    paddy_ai_cell(&G.st, G.v.mode, now_s(), &ai_);
+    {
+        const char *jm = NULL;
+        const paddy_pinfo_t *pq2 = pinfo_get();
+        if (pq2->loaded && pq2->job[0] && !strcmp(pq2->job, G.st.job)) for (int i = 0; i < pq2->nfil && i < PADDY_PINFO_FIL; i++) if (pq2->fil[i].type[0]) { jm = pq2->fil[i].type; break; }
+        if (!jm && G.tipmem.kind && G.tipmem.mat[0]) jm = G.tipmem.mat;
+        paddy_fil_cell(&G.st, jm, &fl_);
     }
-    if (G.st.layers > 0) { snprintf(cand[nc].t, 64, "Layer %d of %d", G.st.layer, G.st.layers); snprintf(cand[nc].s, 100, "%s", "Printing"); cand[nc].kind = V_SQSQ; cand[nc].col = hx(V->c_blue); nc++; }
-    #define CELL(ci, x, y) do { lv_obj_t *o_ = v_row(r, x, y, CW, VH_ROW1, cand[ci].kind, cand[ci].col, false, cand[ci].t, cand[ci].s, false); \
-        if (cand[ci].special == 1) { lv_obj_t *fb_ = btn(o_, 0, 0, CW, VH_ROW1, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0); lv_obj_set_style_bg_opa(fb_, LV_OPA_TRANSP, 0); } } while (0)
-    if (nc > 0) CELL(0, CX0, VY_ROW1);
-    if (nc > 1) CELL(1, CX1, VY_ROW1);
+    #define PUSH(tt, ss, kd, cl) do { snprintf(pool[np].t, 64, "%s", tt); snprintf(pool[np].s, 100, "%s", ss); pool[np].kind = kd; pool[np].col = cl; np++; } while (0)
+    if (live_state && nt_.shown) PUSH(nt_.t, nt_.s, nt_.level == 3 ? V_OCT : V_TRI, lvl_col[nt_.level]);
+    if (tip2t[0]) PUSH(tip2t, tip2s, V_FAN, hx(V->c_amber));
+    if (live_state && G.st.stage_word[0] && strcmp(G.st.stage_word, t1)) PUSH(G.st.stage_word, "The printer's own step", V_PRINTER, hx(V->c_blue));
+    if (fl_.shown) PUSH(fl_.t, fl_.s, V_SQSQ, hx(V->c_blue));
+    /* A: the main action; B: the first of the pool that is not already shown; D: the AI line, else the filament, else the layer */
+    vcell_t A, B, D;
+    memset(&A, 0, sizeof A); memset(&B, 0, sizeof B); memset(&D, 0, sizeof D);
+    int used = 0;
+    if (t1[0]) { snprintf(A.t, 64, "%s", t1); snprintf(A.s, 100, "%s", s1); A.kind = k1; A.col = c1; }
+    else if (np > 0) { A = pool[0]; used = 1; }
+    if (np > used) { B = pool[used]; used++; }
+    if (ai_.shown) { snprintf(D.t, 64, "%s", ai_.t); snprintf(D.s, 100, "%s", ai_.s); D.kind = ai_.level == 2 ? V_OCT : ai_.level >= 1 ? V_TRI : V_CHECK; D.col = lvl_col[ai_.level]; }
+    else if (fl_.shown && strcmp(fl_.t, B.t) && strcmp(fl_.t, A.t)) { snprintf(D.t, 64, "%s", fl_.t); snprintf(D.s, 100, "%s", fl_.s); D.kind = V_SQSQ; D.col = hx(V->c_blue); }
+    else if (G.st.layers > 0) { snprintf(D.t, 64, "Layer %d of %d", G.st.layer, G.st.layers); snprintf(D.s, 100, "%s", "Printing"); D.kind = V_SQSQ; D.col = hx(V->c_blue); }
+    if (!B.t[0]) { /* nothing else to say: the layer count, else the finish time */
+        if (G.st.layers > 0) { snprintf(B.t, 64, "Layer %d of %d", G.st.layer, G.st.layers); snprintf(B.s, 100, "%s", "Printing"); B.kind = V_SQSQ; B.col = hx(V->c_blue); }
+        else if (fl_.shown) { snprintf(B.t, 64, "%s", fl_.t); snprintf(B.s, 100, "%s", fl_.s); B.kind = V_SQSQ; B.col = hx(V->c_blue); }
+        else { snprintf(B.t, 64, "%s", G.st.online ? "Printer is online" : "Printer is offline"); snprintf(B.s, 100, "%s", G.st.name[0] ? G.st.name : "Paddy"); B.kind = V_PRINTER; B.col = hx(V->c_blue); }
+    }
+    if (!D.t[0]) { snprintf(D.t, 64, "%s", B.t); snprintf(D.s, 100, "%s", B.s); D.kind = B.kind; D.col = B.col; }
+    if (!A.t[0]) { A = B; }
+    v_row(r, CX0, VY_ROW1, CW, VH_ROW1, A.kind, A.col, false, A.t, A.s, false);
+    v_row(r, CX1, VY_ROW1, CW, VH_ROW1, B.kind, B.col, false, B.t, B.s, false);
     /* bottom left: the safety line or the next useful line */
     char bt[64], bs_[100];
     int bk = k2;
@@ -798,26 +828,9 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
         snprintf(bt, sizeof bt, "%s", vs == VS_FAILED ? "Print failed" : "Print finished");
         snprintf(bs_, sizeof bs_, "%s", ag[0] ? ag : "A moment ago");
         bk = vs == VS_FAILED ? V_OCT : V_CHECK; bc = hx(vs == VS_FAILED ? V->c_red : V->c_green);
-    }
-    lv_obj_t *oc = NULL;
-    if (bt[0]) oc = v_row(r, CX0, VY_ROW2, CW, VH_ROW2, bk, bc, false, bt, bs_, false);
-    /* bottom right: the live temperatures, chips that scale to the cell: nozzle, bed and the fan */
-    {
-        lv_obj_t *od = v_card(r, CX1, VY_ROW2, CW, VH_ROW2, V->row0, V->row1, V->row_border, false);
-        lv_obj_set_style_radius(od, 12, 0);
-        char nz[16], bd[16], fb[16];
-        paddy_temp_text(nz, sizeof nz, G.v.nozzle_now, G.pf.units);
-        paddy_temp_text(bd, sizeof bd, G.v.bed_now, G.pf.units);
-        const bool chamber = G.tipmem.kind == 2;
-        snprintf(fb, sizeof fb, "%d%%", chamber ? G.st.fan_exhaust : G.st.fan_aux);
-        const int tn = G.v.nozzle_now > 45 ? 1 : G.v.nozzle_now >= 40 ? 2 : 0, tb = G.v.bed_now > 45 ? 1 : G.v.bed_now >= 40 ? 2 : 0; /* heat colors: red hot, amber warm, blue cool */
-        const int pad = 12, gap = 8, cw3 = (CW - 2 * pad - 2 * gap - 2 * V->bw) / 3, chh = 76, cy = (VH_ROW2 - chh) / 2 - V->bw;
-        v_chip(od, pad, cy, cw3, chh, "NOZZLE", nz, tn, V_NOZZLE);
-        v_chip(od, pad + cw3 + gap, cy, cw3, chh, "BED", bd, tb, V_BED);
-        v_chip(od, pad + 2 * (cw3 + gap), cy, cw3, chh, chamber ? "CHAMBER FAN" : "AUX FAN", fb, 0, V_FAN);
-        lv_obj_t *tp = btn(od, 0, 0, CW, VH_ROW2, NULL, 0, K_ICON, A_GO, S_CONTROLS, 0); /* tap: the speed, fans and temperatures */
-        lv_obj_set_style_bg_opa(tp, LV_OPA_TRANSP, 0);
-    }
+    } else { snprintf(bt, sizeof bt, "%s", D.t); snprintf(bs_, sizeof bs_, "%s", D.s); bk = D.kind; bc = D.col; }
+    lv_obj_t *oc = v_row(r, CX0, VY_ROW2, CW, VH_ROW2, bk, bc, false, bt, bs_, false);
+    v_row(r, CX1, VY_ROW2, CW, VH_ROW2, D.kind, D.col, false, D.t, D.s, false);
     (void)oc;
     if ((vs == VS_DONE || vs == VS_FAILED) && G.touch == PADDY_TOUCH_COOL && t2[0]) { /* the plate is cool: this cell clears the finished print */
         lv_obj_t *cl = btn(r, CX0, VY_ROW2, CW, VH_ROW2, NULL, 0, K_ICON, A_F, F_CLEAR, 0);

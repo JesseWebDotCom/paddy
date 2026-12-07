@@ -838,3 +838,9 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 /* the AI Watch sheet: a close button (X, 48 px) at the top right, scrollable so its last line is never cut off */
 .aish{position:relative;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .aish .x{position:absolute;top:8px;right:8px;width:48px;height:48px;border:1px solid var(--line,#394353);border-radius:8px;background:transparent;color:inherit;font-size:30px;line-height:1;cursor:pointer}
+
+/* the printer glyph: the nozzle slides left to right (1.4 s, eased); still when Animations is off or the system asks for less motion */
+@keyframes hsnz{from{transform:translateX(-3.8px)}to{transform:translateX(3.8px)}}
+.hs .nzs{animation:hsnz 1.4s ease-in-out infinite alternate}
+#stage.calm .hs .nzs{animation:none}
+@media (prefers-reduced-motion:reduce){.hs .nzs{animation:none}}

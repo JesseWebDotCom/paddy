@@ -128,6 +128,51 @@ static void test_view(void) {
         const char *js3 = "{\"phase\":\"idle\"}";
         CHECK(paddy_state_parse(js3, strlen(js3), &su) && su.temp_unit[0] == 0 && !su.has_clock24); /* an older server sends nothing: the screen's own choice stands */
     }
+    {   /* the text cells of the 2 by 2 grid: the AI Watch line and the filament in use, in the shared words */
+        paddy_state_t sw;
+        paddy_cell_t c;
+        memset(&sw, 0, sizeof sw);
+        sw.has_watch = true; sw.watch_on = true; sw.watch_at = 880;
+        strcpy(sw.watch_status, "ok");
+        paddy_ai_cell(&sw, PADDY_MODE_PRINTING, 1000, &c);
+        CHECK(c.shown && c.level == 0 && !strcmp(c.t, "AI Watch is on") && !strcmp(c.s, "Last checked 2 min ago"));
+        strcpy(sw.watch_status, "warning"); strcpy(sw.watch_problem, "spaghetti");
+        paddy_ai_cell(&sw, PADDY_MODE_PRINTING, 1000, &c);
+        CHECK(c.level == 1 && !strcmp(c.t, "AI Watch saw a problem") && strstr(c.s, "tangled filament, 2 min ago"));
+        strcpy(sw.watch_status, "failing");
+        paddy_ai_cell(&sw, PADDY_MODE_PRINTING, 1000, &c);
+        CHECK(c.level == 2 && !strcmp(c.t, "AI sees a failure"));
+        sw.watch_down = true;
+        paddy_ai_cell(&sw, PADDY_MODE_PRINTING, 1000, &c);
+        CHECK(c.level == 3 && !strcmp(c.t, "Can't reach the AI"));
+        paddy_ai_notice(&sw, &c);
+        CHECK(c.shown && !strcmp(c.s, "AI Watch is not looking"));
+        sw.watch_down = false; strcpy(sw.watch_class, "camera");
+        paddy_ai_notice(&sw, &c);
+        CHECK(c.shown && !strcmp(c.t, "AI can't see well"));
+        strcpy(sw.watch_class, "light");
+        paddy_ai_notice(&sw, &c);
+        CHECK(c.shown && !strcmp(c.t, "AI Watch needs light"));
+        strcpy(sw.watch_class, "print");
+        paddy_ai_notice(&sw, &c);
+        CHECK(!c.shown);
+        sw.watch_on = false;
+        paddy_ai_cell(&sw, PADDY_MODE_PRINTING, 1000, &c);
+        CHECK(!c.shown); /* AI Watch off: no line */
+        memset(&sw, 0, sizeof sw);
+        sw.tray_count = 4;
+        strcpy(sw.trays[3].type, "ABS"); sw.trays[3].active = true;
+        paddy_fil_cell(&sw, NULL, &c);
+        CHECK(c.shown && !strcmp(c.t, "ABS in slot 4") && !strcmp(c.s, "From the active spool"));
+        sw.trays[3].active = false;
+        paddy_fil_cell(&sw, "PLA", &c);
+        CHECK(c.shown && !strcmp(c.t, "Printing with PLA") && !strcmp(c.s, "From the job's file"));
+        paddy_fil_cell(&sw, NULL, &c);
+        CHECK(!c.shown);
+        sw.has_ext = true; sw.ext.active = true; strcpy(sw.ext.type, "PETG");
+        paddy_fil_cell(&sw, NULL, &c);
+        CHECK(c.shown && !strcmp(c.t, "PETG, external spool"));
+    }
     /* the reach-in rule: three bands by the worse of bed and nozzle (C), a missing reading is hot, 1 degree of hysteresis at each edge */
     CHECK(paddy_safe_touch(true, 30, 30) && paddy_safe_touch(true, 39, 20) && !paddy_safe_touch(true, 40, 30) && !paddy_safe_touch(true, 30, 44));
     CHECK(!paddy_safe_touch(true, 0, 30) && !paddy_safe_touch(true, 30, 0) && !paddy_safe_touch(false, 30, 30));

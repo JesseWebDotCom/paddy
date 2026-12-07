@@ -199,6 +199,8 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(s2(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}))!=='Do not touch inside')fail('a hot warming printer needs the safety line');
   const hot62=pl({mode:'idle',bed:[62,0],nozzle:[30,0]});
   if(s1(hot62)!=='Do not touch inside'||hot62.slots[0].s!=='Nozzle and bed can burn you'||hot62.slots[1].s===hot62.slots[0].s||hot62.slots[0].c!==X.HS.RED)fail('a hot idle printer leads with the red safety line naming the temperature');
+  if(pl({mode:'printing'}).icon!=='printer'||pl({mode:'paused'}).icon!=='pause'||pl({mode:'heating'}).icon!=='flame')fail('the PRINTING badge is the printer glyph, PAUSED the pause bars, WARMING UP the flame');
+  if(!/@keyframes hsnz\{from\{transform:translateX\(-/.test(fs.readFileSync(__dirname+'/../web/app.css','utf8'))||!/\.nzs\{animation:hsnz 1\.4s/.test(fs.readFileSync(__dirname+'/../web/app.css','utf8'))||!/calm \.hs \.nzs\{animation:none/.test(fs.readFileSync(__dirname+'/../web/app.css','utf8')))fail('the sliding nozzle keyframes, or the calm and reduced-motion stops, are missing');
   if(pl({mode:'idle',bed:[44,0],nozzle:[30,0]}).slots[0].t==='Do not touch inside')fail('44 degrees is warm, not hot: no red warning');
   if(pl({mode:'idle',bed:[45,0],nozzle:[30,0]}).slots[0].t==='Do not touch inside')fail('45 degrees is warm, not hot: no red warning');
   if(pl({mode:'idle',bed:[46,0],nozzle:[30,0]}).slots[0].t!=='Do not touch inside')fail('46 degrees is hot: the red warning');
@@ -225,7 +227,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   for(const [k,v] of Object.entries(X.PS.problems))for(const f of ['errorTitle','errorPart'])if(v[f]&&/\{pct\}|% sure/.test(v[f]))fail(`problem ${k} ${f} shows a confidence percentage`);
   // the words fit: titles at most 24 characters and subtitles at most 34 for every panel, issue and home line, with every problem filled in
   {
-   const lim=X.PS.limits||{title:24,sub:34},wst=X.PS.worst||{};
+   const lim=X.PS.limits||{title:24,sub:34},wst=X.PS.worst||JSON.parse(require('fs').readFileSync(__dirname+'/../help/printscreen.json','utf8')).worst||{};
    const all=[];
    for(const v of Object.values(X.PS.langs.en.panel)){all.push([v.t,lim.title]);all.push([v.s,lim.sub])}
    for(const [k,v] of Object.entries(X.PS.langs.en.issue))all.push([v,/Part$|CodeLine$/.test(k)?lim.sub:(lim.issueTitle||lim.title)]);
