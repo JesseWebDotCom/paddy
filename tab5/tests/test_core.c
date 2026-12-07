@@ -1440,6 +1440,76 @@ static void test_fil_used(void) {
     CHECK(used[1] && used[3] && !used[0]);                        /* the spool in use counts too */
 }
 
+static void test_printcard(void) {
+    paddy_state_t st;
+    paddy_view_t v;
+    paddy_pcard_t c;
+    memset(&st, 0, sizeof st);
+    memset(&v, 0, sizeof v);
+    v.mode = PADDY_MODE_PRINTING; v.nozzle_now = 220; v.bed_now = 60;
+    st.tray_count = 4;
+    snprintf(st.trays[0].type, sizeof st.trays[0].type, "PLA"); st.trays[0].active = true;
+    snprintf(st.trays[1].type, sizeof st.trays[1].type, "ABS");
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.level == PADDY_PC_OK && c.ai == PADDY_AI_HIDDEN && !strcmp(c.status, "PRINTING") && !c.issue);
+    CHECK(!strcmp(c.s1t, "Keep door open a little") && !strcmp(c.s1s, "You're printing PLA, which likes cool air"));
+    CHECK(!strcmp(c.s2t, "Do not touch inside") && !strcmp(c.s2s, "The hot nozzle and bed could burn you"));
+    st.trays[0].active = false; st.trays[1].active = true;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(!strcmp(c.s1t, "Keep door closed") && !strcmp(c.s1s, "You're printing ABS, which likes warm air"));
+    snprintf(st.trays[1].type, sizeof st.trays[1].type, "TPU");
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.s1t[0] == 0 && c.s2t[0]); /* an unknown material: no tip, the safety line stays */
+    v.nozzle_now = 30; v.bed_now = 30;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.s2t[0] == 0); /* nothing hot: no safety line */
+    v.nozzle_now = 220;
+    /* the AI: watching, checking, unreachable, a warning, two failing looks */
+    st.has_watch = true; st.watch_on = true;
+    snprintf(st.watch_status, sizeof st.watch_status, "ok");
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.ai == PADDY_AI_WATCHING && c.level == PADDY_PC_OK);
+    st.watch_checking = true;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.ai == PADDY_AI_CHECKING);
+    st.watch_checking = false; st.watch_down = true;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.ai == PADDY_AI_UNREACHABLE && c.level == PADDY_PC_OK);
+    st.watch_down = false;
+    snprintf(st.watch_status, sizeof st.watch_status, "warning");
+    snprintf(st.watch_problem, sizeof st.watch_problem, "spaghetti");
+    st.watch_conf = 70; st.watch_at = 1880;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.level == PADDY_PC_WARN && c.ai == PADDY_AI_POSSIBLE && c.issue && !strcmp(c.status, "CHECK PRINT"));
+    CHECK(!strcmp(c.line1, "Possible spaghetti, 70% sure") && !strcmp(c.line2, "AI saw tangled filament 2 min ago"));
+    CHECK(!strcmp(c.s1t, "Pause and check the print") && !strcmp(c.s1s, "AI is 70% sure it sees spaghetti"));
+    snprintf(st.watch_status, sizeof st.watch_status, "failing");
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.level == PADDY_PC_WARN); /* one failing look is still only a warning (the server waits for a second) */
+    snprintf(st.watch_alert, sizeof st.watch_alert, "failing");
+    snprintf(st.watch_problem, sizeof st.watch_problem, "detached");
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.level == PADDY_PC_ERROR && c.ai == PADDY_AI_FAILING && !strcmp(c.status, "PRINT FAILING"));
+    CHECK(!strcmp(c.line1, "Detached part, twice in a row") && !strcmp(c.s1t, "Stop the print") && !strcmp(c.s1s, "Detached part seen twice in a row"));
+    /* a runout is an error with its own words; warming up and paused keep their words */
+    memset(&st, 0, sizeof st);
+    v.mode = PADDY_MODE_RUNOUT;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(c.level == PADDY_PC_ERROR && !strcmp(c.status, "FILAMENT RUNOUT") && !strcmp(c.s1t, "Load filament and resume") && !strcmp(c.s1s, "Resume when ready"));
+    v.mode = PADDY_MODE_HEATING;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(!strcmp(c.status, "WARMING UP"));
+    v.mode = PADDY_MODE_PAUSED;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(!strcmp(c.status, "PAUSED"));
+    v.mode = PADDY_MODE_DONE;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(!strcmp(c.status, "COOLING DOWN")); /* still hot */
+    v.nozzle_now = 30; v.bed_now = 30;
+    paddy_printcard(&st, &v, 2000, &c);
+    CHECK(!strcmp(c.status, "FINISHED"));
+}
+
 static void test_heat(void) {
     paddy_heat_t h;
     char t[80];
@@ -1920,6 +1990,7 @@ int main(void) {
     test_prep();
     test_temp_label();
     test_fil_used();
+    test_printcard();
     test_alert_flow();
     test_photos();
     printf("%d checks, %d failed\n", checks, failed);

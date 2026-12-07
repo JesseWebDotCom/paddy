@@ -95,6 +95,11 @@ typedef struct {
     int64_t watch_at;      /* when that verdict was made (unix seconds) */
     int64_t watch_alert_at; /* when the last alert was raised (unix seconds); a change means play the tone */
     char watch_alert[12];  /* that alert's status: warning or failing */
+    bool watch_checking;   /* a look is being taken right now */
+    bool watch_down;       /* the last look failed: the AI could not be reached */
+    int watch_conf;        /* how sure the last verdict was, percent (0 when it gave none) */
+    int watch_every;       /* minutes between looks */
+    char watch_model[40];  /* which AI looks */
     bool has_presence; /* the server sent its "Wake when someone is near" setting: it is the source and the Tab5 follows it. An older server sends nothing */
     bool presence;     /* the setting is on */
     int presence_level; /* its sensitivity: 1 Low, 2 Medium, 3 High; 0 when not sent */
@@ -163,6 +168,21 @@ typedef struct {
 } paddy_watch_chip_t;
 /* Same wording as the web app (watch.js wChip). Shown while a print is on or just ended, and only when Print watch is on. */
 void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_unix, paddy_watch_chip_t *c);
+/* ---------- the print card: what the top card, the instruction panel and the AI icon say, from one place ---------- */
+typedef enum { PADDY_PC_OK, PADDY_PC_WARN, PADDY_PC_ERROR } paddy_pc_level_t;
+typedef enum { PADDY_AI_HIDDEN, PADDY_AI_WATCHING, PADDY_AI_CHECKING, PADDY_AI_POSSIBLE, PADDY_AI_FAILING, PADDY_AI_UNREACHABLE } paddy_ai_t;
+typedef struct {
+    paddy_pc_level_t level;
+    paddy_ai_t ai;
+    char status[28];            /* PRINTING, WARMING UP, COOLING DOWN, PAUSED, FINISHED, FAILED, CHECK PRINT, PRINT FAILING, FILAMENT RUNOUT */
+    bool issue;                 /* line1 and line2 are the issue (WARN and ERROR), not the title and the part */
+    char line1[100], line2[100]; /* the issue; empty when the title and the part show */
+    char s1t[64], s1s[100];     /* instruction slot 1 (title, subtitle); empty when there is none */
+    char s2t[48], s2s[64];      /* slot 2, the safety line, shown while the nozzle or the bed is above 45 */
+} paddy_pcard_t;
+/* now_unix: for "2 min ago". The title and the part come from paddy_pinfo_card. */
+void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out);
+
 /* One state event: which tone to play when Print watch raised a new alert (PADDY_TONE_WARNING or PADDY_TONE_FAILED), else PADDY_TONE_NONE.
  * *last_alert holds the alert time already seen; the first state after a start only records it, so a reconnect is quiet. */
 int paddy_watch_tone(const paddy_state_t *s, int64_t *last_alert, bool *primed);

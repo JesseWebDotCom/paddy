@@ -6,6 +6,8 @@
 #include <string.h>
 #include <strings.h>
 
+#include "paddy_printstrings.h"
+
 /* ---------- server-sent events ---------- */
 
 void paddy_sse_init(paddy_sse_t *p) { memset(p, 0, sizeof *p); }
@@ -354,6 +356,11 @@ static bool watch_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "problem")) return js_string(j, s->watch_problem, sizeof s->watch_problem);
     if (!strcmp(k, "reason")) return js_string(j, s->watch_reason, sizeof s->watch_reason);
     if (!strcmp(k, "alert")) return js_string(j, s->watch_alert, sizeof s->watch_alert);
+    if (!strcmp(k, "model")) return js_string(j, s->watch_model, sizeof s->watch_model);
+    if (!strcmp(k, "checking")) return js_bool(j, &s->watch_checking);
+    if (!strcmp(k, "down")) return js_bool(j, &s->watch_down);
+    if (!strcmp(k, "conf")) return js_int(j, &s->watch_conf);
+    if (!strcmp(k, "every")) return js_int(j, &s->watch_every);
     if (!strcmp(k, "at") || !strcmp(k, "alertAt")) {
         ws(j);
         if (!js_number(j, &d)) return false;
@@ -1665,6 +1672,120 @@ void paddy_watch_chip(const paddy_state_t *s, paddy_mode_t mode, int64_t now_uni
     char ago[24];
     if (s->watch_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->watch_at, now_unix); else snprintf(ago, sizeof ago, "first look soon");
     if (why[0]) snprintf(c->sub, sizeof c->sub, "%s, %s", why, ago); else snprintf(c->sub, sizeof c->sub, "%s", ago);
+}
+
+/* "Possible {what}, {pct}% sure": the placeholders of the shared strings filled in. Unknown ones stay as they are. */
+static void ps_fill(char *out, size_t n, const char *tmpl, const char *material, int pct, const ps_problem_t *pr, const char *ago) {
+    char what[40] = "", What[40] = "", sees[40] = "", words[40] = "", pc[8] = "", ag[24] = "";
+    if (pr) {
+        snprintf(what, sizeof what, "%s", pr->name);
+        snprintf(What, sizeof What, "%s", pr->name);
+        if (What[0] >= 'a' && What[0] <= 'z') What[0] = (char)(What[0] - 32);
+        snprintf(sees, sizeof sees, "%s", pr->sees);
+        snprintf(words, sizeof words, "%s", pr->words);
+    }
+    snprintf(pc, sizeof pc, "%d", pct);
+    snprintf(ag, sizeof ag, "%s", ago ? ago : "");
+    size_t o = 0;
+    for (const char *p = tmpl; *p && o + 1 < n;) {
+        if (*p == '{') {
+            const char *e = strchr(p, '}');
+            if (e) {
+                char key[16];
+                size_t kl = (size_t)(e - p - 1);
+                if (kl < sizeof key) {
+                    memcpy(key, p + 1, kl);
+                    key[kl] = 0;
+                    const char *val = !strcmp(key, "what") ? what : !strcmp(key, "What") ? What : !strcmp(key, "sees") ? sees : !strcmp(key, "words") ? words :
+                                      !strcmp(key, "pct") ? pc : !strcmp(key, "ago") ? ag : !strcmp(key, "material") ? (material ? material : "") : NULL;
+                    if (val) {
+                        o += (size_t)snprintf(out + o, n - o, "%s", val);
+                        p = e + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        out[o++] = *p++;
+    }
+    out[o < n ? o : n - 1] = 0;
+}
+
+void paddy_printcard(const paddy_state_t *s, const paddy_view_t *v, int64_t now_unix, paddy_pcard_t *out) {
+    memset(out, 0, sizeof *out);
+    paddy_mode_t m = v->mode;
+    bool watch = s->has_watch && s->watch_on && (m == PADDY_MODE_PRINTING || m == PADDY_MODE_PAUSED || m == PADDY_MODE_HEATING);
+    bool failing = !strcmp(s->watch_status, "failing"), warning = !strcmp(s->watch_status, "warning");
+    bool twice = failing && !strcmp(s->watch_alert, "failing"); /* two failing looks in a row: the server raised the failing alert */
+    out->level = PADDY_PC_OK;
+    if (watch && twice) out->level = PADDY_PC_ERROR;
+    else if (watch && (warning || failing)) out->level = PADDY_PC_WARN;
+    if (m == PADDY_MODE_RUNOUT) out->level = PADDY_PC_ERROR;
+    else if (m == PADDY_MODE_LOWFIL) out->level = PADDY_PC_WARN;
+    /* the AI icon */
+    if (!s->has_watch || !s->watch_on) out->ai = PADDY_AI_HIDDEN;
+    else if (s->watch_down) out->ai = PADDY_AI_UNREACHABLE;
+    else if (watch && twice) out->ai = PADDY_AI_FAILING;
+    else if (watch && (warning || failing)) out->ai = PADDY_AI_POSSIBLE;
+    else if (s->watch_checking) out->ai = PADDY_AI_CHECKING;
+    else out->ai = PADDY_AI_WATCHING;
+    /* the status word */
+    const char *st = m == PADDY_MODE_HEATING ? PS_STATUS_WARMING : m == PADDY_MODE_PAUSED ? PS_STATUS_PAUSED : m == PADDY_MODE_FAILED ? PS_STATUS_FAILED :
+                     m == PADDY_MODE_DONE ? ((v->bed_now > 45 || v->nozzle_now > 45) ? PS_STATUS_COOLING : PS_STATUS_FINISHED) : PS_STATUS_PRINTING;
+    if (m == PADDY_MODE_RUNOUT) st = PS_STATUS_RUNOUT;
+    else if (m == PADDY_MODE_LOWFIL) st = PS_STATUS_LOWFIL;
+    else if (out->level == PADDY_PC_ERROR) st = PS_STATUS_FAILING;
+    else if (out->level == PADDY_PC_WARN) st = PS_STATUS_CHECK;
+    snprintf(out->status, sizeof out->status, "%s", st);
+    /* the issue and the instruction slot 1 */
+    const ps_problem_t *pr = &PS_PROBLEMS[sizeof PS_PROBLEMS / sizeof PS_PROBLEMS[0] - 1]; /* "other" is last */
+    for (size_t i = 0; i < sizeof PS_PROBLEMS / sizeof PS_PROBLEMS[0]; i++) if (!strcmp(PS_PROBLEMS[i].key, s->watch_problem)) pr = &PS_PROBLEMS[i];
+    char ago[24];
+    if (s->watch_at > 0 && now_unix > 0) paddy_ago(ago, sizeof ago, s->watch_at, now_unix); else snprintf(ago, sizeof ago, "just now");
+    int pct = s->watch_conf;
+    if (m == PADDY_MODE_RUNOUT) {
+        out->issue = true;
+        snprintf(out->line1, sizeof out->line1, "%s", PS_ISSUE_RUNOUT_TITLE);
+        snprintf(out->line2, sizeof out->line2, "%s", PS_ISSUE_RUNOUT_PART);
+        snprintf(out->s1t, sizeof out->s1t, "%s", PS_PANEL_PRINTER_ERROR_T);
+        snprintf(out->s1s, sizeof out->s1s, "%s", PS_PANEL_PRINTER_ERROR_S);
+    } else if (m == PADDY_MODE_LOWFIL) {
+        out->issue = true;
+        snprintf(out->line1, sizeof out->line1, "%s", PS_ISSUE_LOW_TITLE);
+        snprintf(out->line2, sizeof out->line2, "%s", PS_ISSUE_LOW_PART);
+        snprintf(out->s1t, sizeof out->s1t, "%s", PS_PANEL_LOW_FILAMENT_T);
+        snprintf(out->s1s, sizeof out->s1s, "%s", PS_PANEL_LOW_FILAMENT_S);
+    } else if (out->level == PADDY_PC_ERROR) {
+        out->issue = true;
+        ps_fill(out->line1, sizeof out->line1, PS_ISSUE_ERROR_TITLE, NULL, pct, pr, ago);
+        ps_fill(out->line2, sizeof out->line2, PS_ISSUE_ERROR_PART, NULL, pct, pr, ago);
+        ps_fill(out->s1t, sizeof out->s1t, PS_PANEL_ERROR_T, NULL, pct, pr, ago);
+        ps_fill(out->s1s, sizeof out->s1s, PS_PANEL_ERROR_S, NULL, pct, pr, ago);
+    } else if (out->level == PADDY_PC_WARN) {
+        out->issue = true;
+        ps_fill(out->line1, sizeof out->line1, PS_ISSUE_WARN_TITLE, NULL, pct, pr, ago);
+        if (pct <= 0) { char *c = strstr(out->line1, ", 0% sure"); if (c) *c = 0; }
+        ps_fill(out->line2, sizeof out->line2, PS_ISSUE_WARN_PART, NULL, pct, pr, ago);
+        ps_fill(out->s1t, sizeof out->s1t, PS_PANEL_WARN_T, NULL, pct, pr, ago);
+        ps_fill(out->s1s, sizeof out->s1s, PS_PANEL_WARN_S, NULL, pct, pr, ago);
+    } else {
+        /* the door tip comes from the filament the printer reports in use, never from the file; unknown or other: no tip */
+        const char *mat = NULL;
+        for (int i = 0; i < s->tray_count && i < 4; i++) if (s->trays[i].active && s->trays[i].type[0]) mat = s->trays[i].type;
+        if (!mat && s->ext.active && s->ext.type[0]) mat = s->ext.type;
+        if (mat && (!strcasecmp(mat, "PLA") || !strcasecmp(mat, "PETG"))) {
+            ps_fill(out->s1t, sizeof out->s1t, PS_PANEL_TIP_COOL_T, mat, pct, pr, ago);
+            ps_fill(out->s1s, sizeof out->s1s, PS_PANEL_TIP_COOL_S, mat, pct, pr, ago);
+        } else if (mat && (!strcasecmp(mat, "ABS") || !strcasecmp(mat, "ASA"))) {
+            ps_fill(out->s1t, sizeof out->s1t, PS_PANEL_TIP_WARM_T, mat, pct, pr, ago);
+            ps_fill(out->s1s, sizeof out->s1s, PS_PANEL_TIP_WARM_S, mat, pct, pr, ago);
+        }
+    }
+    /* slot 2: the safety line stays while anything is hot */
+    if (v->nozzle_now > 45 || v->bed_now > 45) {
+        snprintf(out->s2t, sizeof out->s2t, "%s", PS_PANEL_SAFETY_T);
+        snprintf(out->s2s, sizeof out->s2s, "%s", PS_PANEL_SAFETY_S);
+    }
 }
 
 int paddy_watch_tone(const paddy_state_t *s, int64_t *last_alert, bool *primed) {
