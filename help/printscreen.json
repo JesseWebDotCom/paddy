@@ -54,7 +54,8 @@
   "at": "11:06 PM",
   "title": "Possible bad first layer",
   "deg": "120°",
-  "n": "3"
+  "n": "3",
+  "dur": "10 h 35 m"
  },
  "problems": {
   "spaghetti": {
@@ -288,6 +289,24 @@
     "readyByPct": "Ready by {at} · {pct}%",
     "readyByBed": "Ready by {at} · Bed {temp}",
     "wake": "Tap to wake"
+   },
+   "home": {
+    "startingSoon": "Starting soon",
+    "preheating": "Preheating",
+    "preheatSub": "Not printing yet",
+    "almostDone": "Almost done",
+    "heaterLab": "{name}, target {temp}",
+    "plateCooling": "Plate cooling",
+    "waitTouch": "Wait before you touch it",
+    "readyToPrint": "Ready to print",
+    "readySub": "Nothing is printing",
+    "plateLab": "plate",
+    "nozzleLab": "nozzle",
+    "failedBig": "Print failed",
+    "failedSub": "Stopped at {pct}%",
+    "tookFor": "Print took {dur}",
+    "layersDone": "{n} layers printed",
+    "printDone": "Print finished"
    }
   }
  },

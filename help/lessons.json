@@ -294,7 +294,7 @@
      "screen=home",
      "online=1"
     ],
-    "text": "Green is ready. Orange is busy or heating. Blue is cooling. Red needs you.",
+    "text": "The screen color is the state: blue printing, amber warming, green done, red needs you.",
     "lesson": "signals",
     "card": 0,
     "retire": "finished"

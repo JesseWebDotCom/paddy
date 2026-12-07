@@ -37,6 +37,11 @@ const PS={
    "note": "the part line of the top card, replaced by the issue's second line"
   }
  },
+ "limits": {
+  "title": 24,
+  "sub": 34,
+  "note": "Characters, not pixels: a panel or issue title is at most 24, a subtitle or part line at most 34, always on one line."
+ },
  "problems": {
   "spaghetti": {
    "name": "spaghetti",
@@ -269,6 +274,24 @@ const PS={
     "readyByPct": "Ready by {at} · {pct}%",
     "readyByBed": "Ready by {at} · Bed {temp}",
     "wake": "Tap to wake"
+   },
+   "home": {
+    "startingSoon": "Starting soon",
+    "preheating": "Preheating",
+    "preheatSub": "Not printing yet",
+    "almostDone": "Almost done",
+    "heaterLab": "{name}, target {temp}",
+    "plateCooling": "Plate cooling",
+    "waitTouch": "Wait before you touch it",
+    "readyToPrint": "Ready to print",
+    "readySub": "Nothing is printing",
+    "plateLab": "plate",
+    "nozzleLab": "nozzle",
+    "failedBig": "Print failed",
+    "failedSub": "Stopped at {pct}%",
+    "tookFor": "Print took {dur}",
+    "layersDone": "{n} layers printed",
+    "printDone": "Print finished"
    }
   }
  },
