@@ -118,6 +118,7 @@ func TestHealthCameraRowsAndPrintWatchRows(t *testing.T) {
 		t.Fatalf("no frames: %+v", r)
 	}
 	// the plate check before the start says the plate is not the expected one: a low-confidence amber, never an alert
+	e.st.Apply([]byte(`{"print":{"gcode_state":"PREPARE"}}`)) // the plate checks belong to the moment before the print starts
 	vs.reply.Store(`{"status":"warning","problem":"plate-type","confidence":0.9,"reason":"I do not see the textured plate."}`)
 	v, err := e.s.watchOnceStage(context.Background(), false, "start")
 	if err != nil || v.Confidence > 0.5 || v.Alerted || v.Stage != "start" {
@@ -134,8 +135,13 @@ func TestHealthCameraRowsAndPrintWatchRows(t *testing.T) {
 	}
 	vs.reply.Store(`{"status":"warning","problem":"first-layer","confidence":0.8,"reason":"Gaps between lines."}`)
 	e.s.watchOnceStage(context.Background(), false, "firstlayer")
+	e.st.Apply([]byte(`{"print":{"gcode_state":"RUNNING"}}`))
+	if r := rowOf(t, e.s.healthRows(now), "firstlayer"); r.Status == health.Warn {
+		t.Fatalf("one look must not raise the first layer: %+v", r)
+	}
+	e.s.watchOnceStage(context.Background(), false, "firstlayer")
 	if r := rowOf(t, e.s.healthRows(now), "firstlayer"); r.Status != health.Warn {
-		t.Fatalf("first layer: %+v", r)
+		t.Fatalf("two looks raise the first layer: %+v", r)
 	}
 }
 

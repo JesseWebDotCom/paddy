@@ -85,7 +85,7 @@ function aiSheet(){
  const pic=w.alertAt?`<img class="wframe" src="/api/watch/frame?t=${w.alertAt}" alt="The camera picture from the last alert">`:'';
  return `<div class="ovl"><div class="sheet wide aish"><button class="x" data-act="close" aria-label="Close">&times;</button><h3>${ic(psEye[ai.k],44)} ${esc(head)}</h3>${pic}
  <div class="aiL">${w.reason&&ai.k!=='down'?`<p>${esc(w.reason)}</p>`:''}${verdict&&ai.k!=='down'?`<div>${esc(verdict)}</div>`:''}${w.at?`<div>${esc(psf(L.when,{ago:psAgo(w.at,now)}))}</div>`:''}<div>${esc(psf(L.every,{min:w.every||3}))}</div>${w.model?`<div>${esc(psf(L.who,{model:w.model}))}</div>`:''}</div>
- ${S.health?`<div class="aiH ${S.health}">${S.health==='ok'?'Health: all good':S.health==='warn'?'Health: something needs a look':'Health: something needs fixing'}<button class="btn sm" data-act="go" data-v="health">Open Health</button></div>`:''}
+ ${S.health?`<div class="aiH ${S.health}">${esc(healthLine())}<button class="btn sm" data-act="go" data-v="health">Open Health</button></div>`:''}
  <div class="row" style="gap:18px;margin-top:14px;flex-wrap:nowrap"><button class="btn" data-act="go" data-v="watch">AI Watch settings</button><button class="btn pri" data-act="close">Close</button></div></div></div>`;
 }
 

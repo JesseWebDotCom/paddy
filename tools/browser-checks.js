@@ -6,6 +6,7 @@
 //     await Checks.saver()    the screen saver stages, the roaming clock, and that a touch only wakes
 //     await Checks.light()    the light button on the front page
 //     await Checks.wording()  the offline wording
+//     await Checks.sheetLinks()  a link inside the AI sheet closes it and shows the page
 //   Each returns a list of lines that start with PASS, FAIL or the problem found. An empty layout list is a pass.
 //   Run layout at 1280x720, a tablet (768x1024) and a phone (375x812); the app reshapes itself.
 (() => {
@@ -131,5 +132,19 @@
     Object.assign(S, { srv: save.srv, hasState: true, conn: save.conn, problem: save.pr }); render();
     return R;
   }
-  window.Checks = { layout, saver, light, wording, audit };
+  // A link inside a sheet closes the sheet and opens the page in front: "Open Health" and "AI Watch settings" in the AI sheet.
+  async function sheetLinks() {
+    const R = [], ok = (n, c) => R.push((c ? 'PASS ' : 'FAIL ') + n);
+    for (const [label, page, sel] of [['Open Health', 'health', '.hhead'], ['AI Watch settings', 'watch', '.scr']]) {
+      go('home'); S.stack = []; S.screen = 'home'; S.sheet = 'aisheet'; render(); await sleep(150);
+      const b = [...document.querySelectorAll('.sheet button')].find(x => x.textContent.trim() === label);
+      if (!b) { R.push('FAIL no "' + label + '" button in the AI sheet (is AI Watch on and a verdict in?)'); continue; }
+      b.click(); await sleep(400);
+      ok(label + ': the sheet is gone', !document.querySelector('.ovl') && !S.sheet);
+      ok(label + ': the page is showing (' + page + ')', S.screen === page && !!document.querySelector(sel));
+    }
+    S.screen = 'home'; S.stack = []; S.sheet = null; render();
+    return R;
+  }
+  window.Checks = { layout, saver, light, wording, audit, sheetLinks };
 })();

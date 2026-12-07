@@ -5,15 +5,23 @@ const healthScreens={health:healthScr};
 const HD={rows:null,status:'ok',err:''};
 const H_GROUPS=[['print','Your print'],['camera','Camera and light'],['filament','Filament and printer'],['house','Housekeeping']];
 
+// the Health banner names the row that raised it ("Health: First layer needs a look"), never a mystery; the rows are loaded once for it
+function healthLine(){
+ if(S.health==='ok')return 'Health: all good';
+ if(HD.forStatus!==S.health&&HD.pending!==S.health){HD.pending=S.health;hLoad()} // the rows that raised it, fetched again whenever the status changed
+ const rows=(HD.rows)||[],row=rows.find(r=>r.status===S.health)||rows.find(r=>r.status==='bad'||r.status==='warn');
+ return row?'Health: '+row.title:S.health==='warn'?'Health: something needs a look':'Health: something needs fixing';
+}
+
 /* the header icon: shown once the server has said how things are; amber for a warning, red for a problem to fix before printing */
 function healthBtn(){
  if(!S.health)return '';
- const w=S.health==='bad'?'Health: something needs fixing':S.health==='warn'?'Health: something needs a look':'Health: all good';
+ const w=healthLine();
  return `<button class="ibtn hlt ${S.health}" data-act="go" data-v="health" aria-label="${w}">${ic('pulse',44)}</button>`;
 }
 
 async function hLoad(){
- try{const r=await jget('/api/health');HD.rows=r.rows;HD.status=r.status;HD.err=''}catch(e){HD.err=e.message||'Could not load Health.'}
+ try{const r=await jget('/api/health');HD.rows=r.rows;HD.status=r.status;HD.forStatus=r.status;HD.err=''}catch(e){HD.err=e.message||'Could not load Health.'}
  render();
 }
 

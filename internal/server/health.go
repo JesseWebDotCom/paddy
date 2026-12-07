@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -153,46 +154,101 @@ func (s *Server) healthAI() []health.Row {
 	if s.pw == nil || !s.pw.store.Config().On {
 		return []health.Row{off("firstlayer", "First layer"), off("plateclear", "Plate clear"), off("platetype", "Build plate"), off("partready", "Part ready")}
 	}
-	job := s.Store.Snapshot().Job
-	latest := map[string]watch.Verdict{}
-	for _, v := range s.pw.store.History() {
-		if v.Stage != "" && v.Job == job && time.Since(time.Unix(v.At, 0)) < 12*time.Hour {
-			latest[v.Stage] = v
-		}
-	}
+	st := s.Store.Snapshot()
+	var start int64
+	fmt.Sscanf(st.PrintID, "%d", &start)
+	cool := st.Online && st.Bed.Now > 0 && st.Nozzle.Now > 0 && st.Bed.Now < 40 && st.Nozzle.Now < 40
+	return healthAIRows(s.pw.store.History(), st.Job, start, st.Phase, cool, time.Now())
+}
+
+// healthAIRows turns the AI Watch looks into the four print rows. A row only says something while it belongs to the print it was seen in: the first layer
+// belongs to the running print, the plate checks to the moment before it starts, the part check to after it ends once the plate is cool; at any other time
+// the row is gray and says when it is checked. A first-layer finding needs two agreeing looks (never one frame) and goes away when two later looks are fine.
+func healthAIRows(hist []watch.Verdict, job string, printStart int64, phase string, cool bool, now time.Time) []health.Row {
+	group := "print"
 	waits := func(id, name, when string) health.Row {
 		return health.Row{ID: id, Group: group, Name: name, Status: health.Gray, Title: name, Sub: when}
 	}
-	var rows []health.Row
-	if v, ok := latest[watch.StageFirstLayer]; !ok {
-		rows = append(rows, waits("firstlayer", "First layer", "Checked in layers 1 to 3"))
-	} else if v.Status == "ok" {
-		rows = append(rows, health.Row{ID: "firstlayer", Group: group, Name: "First layer", Status: health.OK, Title: "First layer looks good", Sub: "The AI saw good sticking and no gaps"})
-	} else {
-		rows = append(rows, health.Row{ID: "firstlayer", Group: group, Name: "First layer", Status: health.Warn, Title: "First layer needs a look", Sub: "The AI saw weak sticking, gaps or blobs"})
+	var cur []watch.Verdict // this print's looks, oldest first
+	for _, v := range hist {
+		if v.Job == job && now.Sub(time.Unix(v.At, 0)) < 12*time.Hour && (printStart <= 0 || v.At >= printStart-60) {
+			cur = append(cur, v)
+		}
 	}
-	v, ok := latest[watch.StageStart]
+	sort.Slice(cur, func(i, j int) bool { return cur[i].At < cur[j].At })
+	running := phase == "prepare" || phase == "printing" || phase == "paused"
+	var rows []health.Row
+	// the first layer
+	var fl []watch.Verdict
+	for _, v := range cur {
+		if v.Stage == watch.StageFirstLayer {
+			fl = append(fl, v)
+		}
+	}
 	switch {
-	case !ok:
-		rows = append(rows, waits("plateclear", "Plate clear", "Checked before a print starts"), waits("platetype", "Build plate", "Checked before a print starts"))
+	case !running || len(fl) == 0:
+		rows = append(rows, waits("firstlayer", "First layer", "Checked in layers 1 to 3"))
 	default:
-		if v.Problem == "plate-not-clear" {
+		last := fl[len(fl)-1]
+		bad := last.Status != "ok" && len(fl) >= 2 && fl[len(fl)-2].Status != "ok"
+		laterOK := 0
+		for _, v := range cur {
+			if v.At > last.At && v.Status == "ok" {
+				laterOK++
+			}
+		}
+		switch {
+		case last.Status == "ok" || laterOK >= 2:
+			sub := "The AI saw good sticking and no gaps"
+			if last.Status != "ok" {
+				sub = "Later looks were fine"
+			}
+			rows = append(rows, health.Row{ID: "firstlayer", Group: group, Name: "First layer", Status: health.OK, Title: "First layer looks good", Sub: sub})
+		case bad:
+			rows = append(rows, health.Row{ID: "firstlayer", Group: group, Name: "First layer", Status: health.Warn, Title: "First layer needs a look", Sub: "The AI saw weak sticking, gaps or blobs twice"})
+		default: // one look is not enough: a second one is coming
+			rows = append(rows, waits("firstlayer", "First layer", "One look was unsure; checking again"))
+		}
+	}
+	// the plate, before the print starts
+	var sv *watch.Verdict
+	for i := len(cur) - 1; i >= 0; i-- {
+		if cur[i].Stage == watch.StageStart {
+			sv = &cur[i]
+			break
+		}
+	}
+	if phase == "prepare" && sv != nil {
+		if sv.Problem == "plate-not-clear" {
 			rows = append(rows, health.Row{ID: "plateclear", Group: group, Name: "Plate clear", Status: health.Warn, Title: "Something is on the plate", Sub: "Clear the plate before it prints"})
 		} else {
 			rows = append(rows, health.Row{ID: "plateclear", Group: group, Name: "Plate clear", Status: health.OK, Title: "Plate looked clear", Sub: "The AI saw nothing on it"})
 		}
-		if v.Problem == "plate-type" {
-			rows = append(rows, health.Row{ID: "platetype", Group: group, Name: "Build plate", Status: health.Warn, Title: "Check the build plate", Sub: "The camera does not see the expected plate"})
-		} else {
-			rows = append(rows, health.Row{ID: "platetype", Group: group, Name: "Build plate", Status: health.OK, Title: "Build plate looked fine", Sub: "The camera cannot be sure which kind it is"})
+	} else {
+		rows = append(rows, waits("plateclear", "Plate clear", "Checked before a print"))
+	}
+	// the kind of plate: the camera can say a plate is wrong, but it cannot say which kind it is, so there is never a green row for it
+	if phase == "prepare" && sv != nil && sv.Problem == "plate-type" {
+		rows = append(rows, health.Row{ID: "platetype", Group: group, Name: "Build plate", Status: health.Warn, Title: "Check the build plate", Sub: "The camera does not see the expected plate"})
+	} else {
+		rows = append(rows, waits("platetype", "Build plate type", "The camera cannot tell which kind it is"))
+	}
+	// the part, after the print and once the plate is cool
+	var ev *watch.Verdict
+	for i := len(cur) - 1; i >= 0; i-- {
+		if cur[i].Stage == watch.StageEnd {
+			ev = &cur[i]
+			break
 		}
 	}
-	if v, ok := latest[watch.StageEnd]; !ok {
-		rows = append(rows, waits("partready", "Part ready", "Checked when a print ends"))
-	} else if v.Status == "ok" {
-		rows = append(rows, health.Row{ID: "partready", Group: group, Name: "Part ready", Status: health.OK, Title: "Part looks ready to take off", Sub: "Let the plate cool first"})
+	if (phase == "done" || phase == "failed" || phase == "idle") && cool && ev != nil {
+		if ev.Status == "ok" {
+			rows = append(rows, health.Row{ID: "partready", Group: group, Name: "Part ready", Status: health.OK, Title: "Part looks ready to take off", Sub: "The plate is cool"})
+		} else {
+			rows = append(rows, health.Row{ID: "partready", Group: group, Name: "Part ready", Status: health.Warn, Title: "Check the part", Sub: "The AI saw a problem: look before you take it off"})
+		}
 	} else {
-		rows = append(rows, health.Row{ID: "partready", Group: group, Name: "Part ready", Status: health.Warn, Title: "Check the part", Sub: "The AI saw a problem: look before you take it off"})
+		rows = append(rows, waits("partready", "Part ready", "Checked after a print"))
 	}
 	return rows
 }

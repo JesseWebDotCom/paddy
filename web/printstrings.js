@@ -327,7 +327,7 @@ const PS={
     "verdict": "Last look: {verdict}, {pct}% sure",
     "when": "Checked {ago}",
     "every": "Every {min} min",
-    "who": "Looked at by {model}"
+    "who": "Checked by the vision model ({model})"
    },
    "saver": {
     "ready": "READY",

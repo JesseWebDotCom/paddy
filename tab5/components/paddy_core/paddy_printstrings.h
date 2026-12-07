@@ -113,7 +113,7 @@
 #define PS_AI_VERDICT "Last look: {verdict}, {pct}% sure"
 #define PS_AI_WHEN "Checked {ago}"
 #define PS_AI_EVERY "Every {min} min"
-#define PS_AI_WHO "Looked at by {model}"
+#define PS_AI_WHO "Checked by the vision model ({model})"
 #define PS_SAVER_READY "READY"
 #define PS_SAVER_DONE "DONE"
 #define PS_SAVER_FINISHED "Finished {ago}"
@@ -263,7 +263,7 @@ static const ps_line_t PS_LINES[] = {
     {"ai.verdict", "Last look: possible problem, 100% sure", 22, 700},
     {"ai.when", "Checked 10 min ago", 22, 700},
     {"ai.every", "Every 15 min", 22, 700},
-    {"ai.who", "Looked at by MaiPai Home vision", 22, 700},
+    {"ai.who", "Checked by the vision model (MaiPai Home vision)", 22, 700},
     {"saver.ready", "READY", 46, 1180},
     {"saver.done", "DONE", 46, 1180},
     {"saver.finished", "Finished 10 min ago", 46, 1180},
