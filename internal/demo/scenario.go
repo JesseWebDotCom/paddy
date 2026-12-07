@@ -40,6 +40,14 @@ var scenarios = map[string]scenario{
 		s.state, s.percent, s.job = "IDLE", 0, ""
 		s.nozzle, s.nTarget, s.bed, s.bTarget = 26, 0, 50, 60
 	}},
+	"hot-bed": {"Idle, nothing heating, and the plate is still hot (58 degrees, cooling).", func(s *Sim) {
+		s.state, s.percent, s.job = "IDLE", 0, ""
+		s.nozzle, s.nTarget, s.bed, s.bTarget = 26, 0, 58, 0
+	}},
+	"hot-both": {"Idle, nothing heating, and both the plate and the nozzle are hot.", func(s *Sim) {
+		s.state, s.percent, s.job = "IDLE", 0, ""
+		s.nozzle, s.nTarget, s.bed, s.bTarget = 120, 0, 58, 0
+	}},
 	"printing": {"A print at 37 percent.", func(s *Sim) {}},
 	"paused": {"Paused by a person, no error.", func(s *Sim) {
 		s.state, s.percent = "PAUSE", 52

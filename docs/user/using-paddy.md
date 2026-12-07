@@ -60,6 +60,8 @@ When the plate or the nozzle is heating before a print, the Home screen says so,
 
 ## Plate cooling and finish times
 
+While the plate or nozzle is above 45° and nothing is heating or printing, the Home screen shows a warning chip such as "Bed hot, 50°" (and "Nozzle hot, 120°"). It stays until the part is under 40°, then reads "Bed cool" for 8 seconds. The web app does this now; the Tab5 is being given the same.
+
 When a print ends, the screen says how long until the plate is cool enough to take it off, and tells you when it is. Paddy learns from your last prints how much longer than the printer's estimate they usually take, and uses that for "Done at" once it has seen 3 prints. If the printer has not reported for more than 45 seconds during a print, the top of the Home screen says how long ago it last did.
 
 ## Activity and photos

@@ -80,5 +80,21 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
     S.mode='printing';S.bed=[30,60];h.heatTick();if(h.heatLine()!=='')fail('heating line shown during a print');
   }
 }
+
+// 8. hot chip: from 45 up with nothing heating, kept until under 40, then "cool" for 8 s
+{
+  const hm=src.match(/const HEAT_NEAR[\s\S]*?\nfunction coolText/);
+  const f=new Function('S','play','ic','esc','deg','Date','setTimeout','render',hm[0].replace(/\nfunction coolText$/,'')+';return {hotTick,hotLine}');
+  let now=1000;const S={mode:'idle',bed:[50,0],nozzle:[26,0],hot:{},coolAt:0,units:'C'};
+  const h=f(S,()=>{},()=>'',x=>x,v=>v+'°',{now:()=>now},()=>{},()=>{});
+  h.hotTick();if(!/Bed hot, 50°/.test(h.hotLine()))fail('no "Bed hot, 50°" at 50');
+  S.bed=[42,0];h.hotTick();if(!/Bed hot, 42°/.test(h.hotLine()))fail('the hot chip dropped at 42, before 40');
+  S.bed=[39,0];h.hotTick();if(!/Bed cool/.test(h.hotLine()))fail('no "Bed cool" under 40');
+  now+=9000;if(h.hotLine()!=='')fail('"cool" stays longer than 8 s');
+  S.bed=[44,0];h.hotTick();if(h.hotLine()!=='')fail('hot chip shown at 44 without having been hot');
+  S.nozzle=[120,0];S.bed=[30,0];h.hotTick();if(!/Nozzle hot, 120°/.test(h.hotLine()))fail('no nozzle chip');
+  S.mode='printing';h.hotTick();if(h.hotLine()!=='')fail('hot chip shown during a print');
+  S.mode='idle';S.nozzle=[100,215];h.hotTick();if(h.hotLine()!=='')fail('hot chip shown while heating');
+}
 console.log(`web checks: ${bad} problem(s)`);
 process.exit(bad?1:0);
