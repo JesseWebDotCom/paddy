@@ -1,0 +1,129 @@
+// Generated from help/printscreen.json by tools/genprintstrings.py. Do not edit.
+const PS={
+ "fit": {
+  "title": {
+   "px": 22,
+   "width": 640,
+   "note": "an instruction panel title, bold"
+  },
+  "sub": {
+   "px": 14,
+   "width": 640,
+   "note": "an instruction panel subtitle"
+  },
+  "issue": {
+   "px": 26,
+   "width": 880,
+   "note": "the title and part lines of the top card, replaced by the issue"
+  },
+  "status": {
+   "px": 26,
+   "width": 300,
+   "note": "the status word, all capitals, bold"
+  },
+  "ai": {
+   "px": 22,
+   "width": 700,
+   "note": "a line of the AI detail sheet"
+  }
+ },
+ "problems": {
+  "spaghetti": {
+   "name": "spaghetti",
+   "sees": "spaghetti",
+   "words": "tangled filament"
+  },
+  "detached": {
+   "name": "detached part",
+   "sees": "a detached part",
+   "words": "a loose part"
+  },
+  "blob": {
+   "name": "blob",
+   "sees": "a blob",
+   "words": "a nozzle blob"
+  },
+  "layer-shift": {
+   "name": "layer shift",
+   "sees": "a layer shift",
+   "words": "layers shifted"
+  },
+  "no-extrusion": {
+   "name": "no extrusion",
+   "sees": "no extrusion",
+   "words": "no filament out"
+  },
+  "other": {
+   "name": "problem",
+   "sees": "a problem",
+   "words": "something odd"
+  }
+ },
+ "langs": {
+  "en": {
+   "status": {
+    "printing": "PRINTING",
+    "warming": "WARMING UP",
+    "cooling": "COOLING DOWN",
+    "paused": "PAUSED",
+    "finished": "FINISHED",
+    "failed": "FAILED",
+    "check": "CHECK PRINT",
+    "failing": "PRINT FAILING",
+    "runout": "FILAMENT RUNOUT",
+    "lowfil": "LOW FILAMENT"
+   },
+   "panel": {
+    "safety": {
+     "t": "Do not touch inside",
+     "s": "The hot nozzle and bed could burn you"
+    },
+    "tipCool": {
+     "t": "Keep door open a little",
+     "s": "You're printing {material}, which likes cool air"
+    },
+    "tipWarm": {
+     "t": "Keep door closed",
+     "s": "You're printing {material}, which likes warm air"
+    },
+    "warn": {
+     "t": "Pause and check the print",
+     "s": "AI is {pct}% sure it sees {sees}"
+    },
+    "error": {
+     "t": "Stop the print",
+     "s": "{What} seen twice in a row"
+    },
+    "printerError": {
+     "t": "Load filament and resume",
+     "s": "Resume when ready"
+    },
+    "lowFilament": {
+     "t": "Check the spool",
+     "s": "It may not last the whole print"
+    }
+   },
+   "issue": {
+    "warnTitle": "Possible {what}, {pct}% sure",
+    "warnPart": "AI saw {words} {ago}",
+    "errorTitle": "{What}, twice in a row",
+    "errorPart": "AI saw {words} {ago}",
+    "runoutTitle": "Filament ran out",
+    "runoutPart": "Load filament, then resume the print",
+    "lowTitle": "Filament is running low",
+    "lowPart": "Check the spool in use"
+   },
+   "ai": {
+    "watching": "Watching",
+    "checking": "Checking now",
+    "possible": "Possible problem",
+    "failing": "Print failing",
+    "unreachable": "Can't reach the AI",
+    "verdict": "Last look: {verdict}, {pct}% sure",
+    "when": "Checked {ago}",
+    "every": "Every {min} min",
+    "who": "Looked at by {model}"
+   }
+  }
+ }
+};

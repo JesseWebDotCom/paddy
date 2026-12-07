@@ -1,0 +1,101 @@
+/* Generated from help/printscreen.json by tools/genprintstrings.py. Do not edit. English; the other languages are in the JSON. */
+#pragma once
+
+#define PS_STATUS_PRINTING "PRINTING"
+#define PS_STATUS_WARMING "WARMING UP"
+#define PS_STATUS_COOLING "COOLING DOWN"
+#define PS_STATUS_PAUSED "PAUSED"
+#define PS_STATUS_FINISHED "FINISHED"
+#define PS_STATUS_FAILED "FAILED"
+#define PS_STATUS_CHECK "CHECK PRINT"
+#define PS_STATUS_FAILING "PRINT FAILING"
+#define PS_STATUS_RUNOUT "FILAMENT RUNOUT"
+#define PS_STATUS_LOWFIL "LOW FILAMENT"
+#define PS_PANEL_SAFETY_T "Do not touch inside"
+#define PS_PANEL_SAFETY_S "The hot nozzle and bed could burn you"
+#define PS_PANEL_TIP_COOL_T "Keep door open a little"
+#define PS_PANEL_TIP_COOL_S "You're printing {material}, which likes cool air"
+#define PS_PANEL_TIP_WARM_T "Keep door closed"
+#define PS_PANEL_TIP_WARM_S "You're printing {material}, which likes warm air"
+#define PS_PANEL_WARN_T "Pause and check the print"
+#define PS_PANEL_WARN_S "AI is {pct}% sure it sees {sees}"
+#define PS_PANEL_ERROR_T "Stop the print"
+#define PS_PANEL_ERROR_S "{What} seen twice in a row"
+#define PS_PANEL_PRINTER_ERROR_T "Load filament and resume"
+#define PS_PANEL_PRINTER_ERROR_S "Resume when ready"
+#define PS_PANEL_LOW_FILAMENT_T "Check the spool"
+#define PS_PANEL_LOW_FILAMENT_S "It may not last the whole print"
+#define PS_ISSUE_WARN_TITLE "Possible {what}, {pct}% sure"
+#define PS_ISSUE_WARN_PART "AI saw {words} {ago}"
+#define PS_ISSUE_ERROR_TITLE "{What}, twice in a row"
+#define PS_ISSUE_ERROR_PART "AI saw {words} {ago}"
+#define PS_ISSUE_RUNOUT_TITLE "Filament ran out"
+#define PS_ISSUE_RUNOUT_PART "Load filament, then resume the print"
+#define PS_ISSUE_LOW_TITLE "Filament is running low"
+#define PS_ISSUE_LOW_PART "Check the spool in use"
+#define PS_AI_WATCHING "Watching"
+#define PS_AI_CHECKING "Checking now"
+#define PS_AI_POSSIBLE "Possible problem"
+#define PS_AI_FAILING "Print failing"
+#define PS_AI_UNREACHABLE "Can't reach the AI"
+#define PS_AI_VERDICT "Last look: {verdict}, {pct}% sure"
+#define PS_AI_WHEN "Checked {ago}"
+#define PS_AI_EVERY "Every {min} min"
+#define PS_AI_WHO "Looked at by {model}"
+
+/* the problem words, by the model's problem key */
+typedef struct { const char *key, *name, *sees, *words; } ps_problem_t;
+static const ps_problem_t PS_PROBLEMS[] = {
+    {"spaghetti", "spaghetti", "spaghetti", "tangled filament"},
+    {"detached", "detached part", "a detached part", "a loose part"},
+    {"blob", "blob", "a blob", "a nozzle blob"},
+    {"layer-shift", "layer shift", "a layer shift", "layers shifted"},
+    {"no-extrusion", "no extrusion", "no extrusion", "no filament out"},
+    {"other", "problem", "a problem", "something odd"},
+};
+
+/* every line that must fit on one line: the id, the text with its placeholders filled by the worst case, the font size and the width in pixels */
+typedef struct { const char *id, *text; int px, width; } ps_line_t;
+static const ps_line_t PS_LINES[] = {
+    {"status.printing", "PRINTING", 26, 300},
+    {"status.warming", "WARMING UP", 26, 300},
+    {"status.cooling", "COOLING DOWN", 26, 300},
+    {"status.paused", "PAUSED", 26, 300},
+    {"status.finished", "FINISHED", 26, 300},
+    {"status.failed", "FAILED", 26, 300},
+    {"status.check", "CHECK PRINT", 26, 300},
+    {"status.failing", "PRINT FAILING", 26, 300},
+    {"status.runout", "FILAMENT RUNOUT", 26, 300},
+    {"status.lowfil", "LOW FILAMENT", 26, 300},
+    {"panel.safety.t", "Do not touch inside", 22, 640},
+    {"panel.safety.s", "The hot nozzle and bed could burn you", 14, 640},
+    {"panel.tipCool.t", "Keep door open a little", 22, 640},
+    {"panel.tipCool.s", "You're printing PETG, which likes cool air", 14, 640},
+    {"panel.tipWarm.t", "Keep door closed", 22, 640},
+    {"panel.tipWarm.s", "You're printing PETG, which likes warm air", 14, 640},
+    {"panel.warn.t", "Pause and check the print", 22, 640},
+    {"panel.warn.s", "AI is 100% sure it sees a detached part", 14, 640},
+    {"panel.error.t", "Stop the print", 22, 640},
+    {"panel.error.s", "Detached part seen twice in a row", 14, 640},
+    {"panel.printerError.t", "Load filament and resume", 22, 640},
+    {"panel.printerError.s", "Resume when ready", 14, 640},
+    {"panel.lowFilament.t", "Check the spool", 22, 640},
+    {"panel.lowFilament.s", "It may not last the whole print", 14, 640},
+    {"issue.warnTitle", "Possible detached part, 100% sure", 26, 880},
+    {"issue.warnPart", "AI saw tangled filament 10 min ago", 26, 880},
+    {"issue.errorTitle", "Detached part, twice in a row", 26, 880},
+    {"issue.errorPart", "AI saw tangled filament 10 min ago", 26, 880},
+    {"issue.runoutTitle", "Filament ran out", 26, 880},
+    {"issue.runoutPart", "Load filament, then resume the print", 26, 880},
+    {"issue.lowTitle", "Filament is running low", 26, 880},
+    {"issue.lowPart", "Check the spool in use", 26, 880},
+    {"ai.watching", "Watching", 22, 700},
+    {"ai.checking", "Checking now", 22, 700},
+    {"ai.possible", "Possible problem", 22, 700},
+    {"ai.failing", "Print failing", 22, 700},
+    {"ai.unreachable", "Can't reach the AI", 22, 700},
+    {"ai.verdict", "Last look: possible problem, 100% sure", 22, 700},
+    {"ai.when", "Checked 10 min ago", 22, 700},
+    {"ai.every", "Every 15 min", 22, 700},
+    {"ai.who", "Looked at by MaiPai Home vision", 22, 700},
+};
