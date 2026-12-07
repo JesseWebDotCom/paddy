@@ -88,23 +88,23 @@ HERO_IMG = "docs/img/"
 
 def heroes_readme():
     return ('<p align="center">\n'
-            '<img src="docs/img/hero-tab5.svg" width="520" alt="Paddy on an M5Stack Tab5: the front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">\n'
-            '<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-iphone-dark.svg"><img src="docs/img/hero-iphone-light.svg" width="230" alt="Paddy\'s web app on an iPhone: the front page during a print, with the progress ring, time left and a picture of the plate"></picture>\n'
+            '<img src="docs/img/hero-tab5.svg" width="520" alt="Paddy on an M5Stack Tab5 during a print: PRINTING, percent done, time left, four instruction cells, and Pause, Hold to stop and More buttons">\n'
+            '<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-iphone-dark.svg"><img src="docs/img/hero-iphone-light.svg" width="230" alt="Paddy\'s web app on an iPhone held sideways during a print, light theme: PRINTING, percent done, time left and the Pause button"></picture>\n'
             '</p>')
 
 
 def heroes_docs():
     return ('<div class="shots">\n<figure class="shot">\n'
-            '<img class="shot" src="../img/hero-tab5.svg" alt="Paddy on an M5Stack Tab5: the front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">\n'
+            '<img class="shot" src="../img/hero-tab5.svg" alt="Paddy on an M5Stack Tab5 during a print: PRINTING, percent done, time left, four instruction cells, and Pause, Hold to stop and More buttons">\n'
             '<figcaption>The Tab5 app, drawn by the Tab5 simulator.</figcaption>\n</figure>\n<figure class="shot">\n<picture>\n'
             '<source media="(prefers-color-scheme: dark)" srcset="../img/hero-iphone-dark.svg">\n'
-            '<img class="shot phone" src="../img/hero-iphone-light.svg" alt="Paddy\'s web app on an iPhone: the front page during a print, with the progress ring, time left and a picture of the plate">\n'
+            '<img class="shot phone" src="../img/hero-iphone-light.svg" alt="Paddy\'s web app on an iPhone held sideways during a print, light theme: PRINTING, percent done, time left and the Pause button">\n'
             '</picture>\n<figcaption>The web app on a phone.</figcaption>\n</figure>\n</div>')
 
 
 WATCH_HEAD = "Watches your print for you"
-WATCH_ALT = "Web app: the front page during a print with a red Looks like it is failing chip under the Printing label, and the AI's reason, from demo data"
-WATCH_CAP = "AI Watch in the web app, with demo data: the chip says what the AI saw in the last camera picture."
+WATCH_ALT = "Web app: CHECK PRINT in amber with Possible spaghetti, a Pause and check row, and an amber AI Watch icon at the top right"
+WATCH_CAP = "AI Watch in the web app, with demo data: the card says what the AI saw in the last camera pictures."
 
 
 def watch_md(p, readme):
@@ -113,9 +113,9 @@ def watch_md(p, readme):
     if not text:
         return ""
     if readme:
-        shot = '<p align="center"><img src="docs/img/web-print-watch-light.png" width="520" alt="%s"></p>' % WATCH_ALT
+        return "## %s\n\n%s\n\n" % (WATCH_HEAD, _links(text, readme))   # the README keeps to the two hero pictures
     else:
-        shot = ('<figure class="shot">\n<img class="shot" src="../img/web-print-watch-light.png" alt="%s">\n<figcaption>%s</figcaption>\n</figure>'
+        shot = ('<figure class="shot">\n<img class="shot" src="../img/web-home-ai-warning-light.png" alt="%s">\n<figcaption>%s</figcaption>\n</figure>'
                 % (WATCH_ALT, WATCH_CAP))
     return "## %s\n\n%s\n\n%s\n\n" % (WATCH_HEAD, shot, _links(text, readme))
 

@@ -4,22 +4,15 @@ order: 120
 ---
 # Using Paddy
 
-Every screen has big buttons, and the dangerous ones ask before they act.
+Every screen has big buttons, and the dangerous ones ask before they act. This page covers the everyday things; [The front page](home-screen.md) explains the main screen in full.
 
-<figure class="shot">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="../img/web-printing-dark.png">
-<img class="shot" src="../img/web-printing-light.png" alt="Web app: front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">
-</picture>
-<figcaption>The front page during a print. Swipe the picture for the camera.</figcaption>
-</figure>
+![Web app: dark theme, PRINTING at 41 percent with time left and Ready by, a grid of four instruction cells, and Pause, Hold to stop and More](../img/web-home-printing-dark.png)
+
+*The web front page during a print, in the dark theme.*
 
 ## Home
 
-- The ring shows how far along the print is. Next to it are the job name and the time left.
-- The picture shows the model on its plate. Swipe it sideways for the live camera and the details. The dots under it show which page you are on.
-- The bulb turns the printer's light on or off. It is lit when the light is on. The gear opens the Menu.
-- **Pause** and **Stop** are on the left. **Details** is on the right, far from Stop.
+The front page has four pages you swipe between: status, printer, print and camera. The card at the top names the state and the time left, a grid of four instruction cells under it says what to do, and **Pause**, **Hold to stop** and **More** sit at the bottom. The bulb turns the printer's light on or off, and the gear opens the Menu. See [The front page](home-screen.md) for every state, the slots and the touch rules.
 
 ## Help for beginners
 
@@ -31,11 +24,11 @@ While you print, a step bar shows where you are (Pick, Check, Start, Watch, Done
 
 ## Stopping a print
 
-Tap **Stop**, then press and hold **Hold to stop** until it fills. A quick tap does nothing. Pause asks you to confirm first.
+Press and hold **Hold to stop** for about a second, until the ring fills. A quick tap does nothing. Pause acts at once, and **Resume** takes its place.
 
 ## Screen colors
 
-A soft glow behind the screen changes with the printer's state: blue while printing, amber when paused or low on filament, red for a runout, green when done. The progress ring slides to each new value and pulses gently while printing. You can turn the glow, or all animation, off in **Menu, Display**. Animation also turns off by itself on devices set to reduce motion. Use that on an old tablet that feels slow.
+The card at the top changes color with the state: blue while printing, amber when warming up, paused or when AI Watch has a warning, red for a failure or an error, and green when done. You can turn animation off in **Menu, Display**. Animation also turns off by itself on devices set to reduce motion. Use that on an old tablet that feels slow.
 
 ## Controls
 
@@ -43,12 +36,13 @@ Use **PLA** or **PETG** for quick temperature presets. **Cooldown** turns the he
 
 ## Filaments
 
-<figure class="shot">
-<picture>
-<img class="shot" src="../img/web-filaments-light.png" alt="Web app: the Filaments screen with each AMS slot as a spool in its real color, with the type and percent left; slot 3 is low">
-</picture>
-<figcaption>Each slot shows its color, type and how much is left. Low spools get a badge.</figcaption>
-</figure>
+![Web app: the Filaments page with four AMS slots drawn as spools in their real colors, with type and percent left, and a Print tips button](../img/web-screen-filaments-light.png)
+
+*Filaments shows each spool.*
+
+Each slot shows its color, type and how much is left. Low spools get a badge. The spool in use is marked **In use**.
+
+Paddy remembers each spool that has an AMS tag. It turns the tag's number into a short private id and keeps a small record on the server: when it first and last saw the spool, which slot it sat in, how many grams are left and how many prints finished on it. A spool seen for the first time in the last week, with no print yet, gets a **New** badge, and a notice says **Spool changed in slot N** when the id in a slot changes. A spool with no tag has no id, so Paddy cannot tell it from another one.
 
 ## Printer messages in plain words
 
@@ -56,13 +50,13 @@ When the printer reports a problem, Paddy shows Bambu Lab's own message in plain
 
 ## Heating up
 
-When the plate or the nozzle is heating before a print, the Home screen says so, for example "Heating the bed 50° of 60°", with a bar that fills as it warms. Both lines show when both are heating. When a heater reaches its target the line turns to "Bed ready" for 5 seconds and the finished tone plays once (not in quiet hours, and not when Sounds is off). The web app does this now; the Tab5 is being given the same.
+When the plate or the nozzle is heating before a print, the front page says **WARMING UP**, shows the heater that is still climbing with its target, and says when printing starts. When the printer names its own step, such as leveling the bed or cleaning the nozzle, the row says that step. When a heater reaches its target and holds it for two reports, the finished tone plays once (not in quiet hours, and not when Sounds is off).
 
 ## Plate cooling and finish times
 
-While the plate or nozzle is above 45° and nothing is heating or printing, the Home screen shows a warning chip such as "Bed hot, 50°" (and "Nozzle hot, 120°"). It stays until the part is under 40°, then reads "Bed cool" for 8 seconds. The web app does this now; the Tab5 is being given the same.
+Paddy takes the hotter of the bed and the nozzle. Under 40°C (104°F) is cool. From 40 to 45°C (104 to 113°F) is warm, and the page shows only **Wait for plate to cool**. Over 45°C (113°F) is hot, and the page shows **Do not touch inside** in red. Lines that tell you to reach in, such as **Remove the part** and **Clear the plate**, show only when it is cool and the printer reports both temperatures. See [Region and units](region-and-units.md).
 
-When a print ends, the screen says how long until the plate is cool enough to take it off, and tells you when it is. Paddy learns from your last prints how much longer than the printer's estimate they usually take, and uses that for "Done at" once it has seen 3 prints. If the printer has not reported for more than 45 seconds during a print, the top of the Home screen says how long ago it last did.
+**Ready by** is the printer's own estimate. A correction learned from your own prints is off until you turn on **Use my learned finish times** in **Menu, Display**. If the printer has not reported for more than 45 seconds during a print, the top of the front page says how long ago it last did.
 
 ## Activity and photos
 
@@ -78,13 +72,17 @@ Open **Menu, Move & extrude** (or tap **Move** on the Home screen when idle). Pi
 
 ## History and maintenance
 
-**Menu, History** lists your last prints with how long they took and whether they finished, plus your total print hours and success rate. **Maintenance** counts print hours since you last did each job (cleaning the rods, lubricating the lead screws and so on) and marks what is due. Tap **Done** after you do one. The intervals are suggestions: check Bambu's maintenance guide.
+**Menu, History** lists your last prints with how long they took and whether they finished, plus your total print hours, your success rate, and the prints and hours in the last 7 and 30 days. **Maintenance** counts print hours since you last did each job (cleaning the rods, lubricating the lead screws and so on) and marks what is due. Tap **Done** after you do one. The intervals are suggestions: check Bambu's maintenance guide.
 
-## The screen saver
+![Web app: the History page with prints, print time and success rate, and a list of prints marked Done or Stopped](../img/web-screen-history-light.png)
 
-After the screen sits untouched (5 minutes by default) Paddy dims the screen and shows a big clock that moves to a new spot every 30 to 60 seconds, with "Tap to wake" under it. While a print runs, the print's progress shows too. After the **Screen off after** delay (30 minutes by default, or Never) the screen goes black. A touch only wakes the screen. It does not press a button.
+*History keeps your prints and your success rate.*
 
-The saver starts after the delay in every state: with a notice or a question up, on the done or failed screen, and when the printer is offline. Only the live camera during a print holds it off, because someone is watching. A touch wakes it.
+## The clock screen
+
+After the screen sits untouched, Paddy dims it and shows a big clock, the state and, during a print, the percent done and time left. The block of text moves to a new spot every minute or so. **Start the clock screen after** takes 1, 2, 5, 10, 15 or 30 minutes, or Never (5 by default), and a running print waits at least 10 minutes. After the **Screen off after** delay (30 minutes by default, or Never) the screen goes black. A touch wakes the screen and does not press a button.
+
+It never starts over the live camera, a sheet, a message or an alert. A warning or an error tints it and says what to look at.
 
 ## Notices close themselves
 
@@ -109,7 +107,7 @@ A failed print gets its own screen with the printer's message and code. Tap **Di
 
 ## Themes
 
-In **Menu, Display**, choose Light (the default), Dark, or Auto, which follows your device on the web app. On the Tab5, Auto is light from 07:00 to 19:00 on the server's clock.
+In **Menu, Display**, choose **Dark** (the default), **Light** or **Auto**. Auto follows the room: on the web app it follows your device, and on the Tab5 it uses the room's brightness seen through the front camera.
 
 ## What is not here yet
 

@@ -6,9 +6,9 @@ order: 110
 
 Paddy keeps your sliced files, checks each one before it prints, lines up what comes next, lets you skip a failed object, and records timelapses. Here is what each part does.
 
-![Web app: the Print screen on the Library tab, a grid of sliced files with plate pictures, print time and weight, and Upload and Paste a link buttons](../img/web-library-light.png)
+![Web app: the Print page on the Library tab, a grid of sliced files with plate pictures, print time and weight](../img/web-screen-library-light.png)
 
-*The library in the demo. Each tile shows the plate picture, time and weight.*
+*The Library shows a picture, time and weight for each file.*
 
 ## The library
 
@@ -16,7 +16,13 @@ The library holds the `.gcode.3mf` files you uploaded or fetched. They live in t
 
 ## Plate pictures
 
-Every file shows the slicer's own picture of the plate, with the model in its filament colors. The server converts each picture to a small JPEG once and keeps it, so lists load fast. While a print runs, the front page shows that picture. A file with no picture shows a quiet drawing of a model on a plate. The Tab5 shows the same pictures.
+Each file gets the first picture it can have, in this order:
+
+1. **The file's own picture.** The slicer saves a picture of the plate, with the model in its filament colors, inside the file. Paddy uses it unless it is blank.
+2. **The MakerWorld cover.** If the file came from MakerWorld and has no usable picture, and **Look up pictures on MakerWorld** is on in **Menu, Display**, Paddy asks Bambu's public design service for the model's cover once and keeps it. It is on by default. Turn it off and Paddy never contacts the service.
+3. **A drawing Paddy makes.** For a sliced file, Paddy draws the model or the printer's toolpath in the filament's color. A file with none of these has no picture.
+
+The server converts each picture to a small JPEG once and keeps it, so lists load fast. While a print runs, the front page shows the plate picture the printer reports, never the MakerWorld cover, because the cover is the model's showcase and not the plate on the bed. The Tab5 shows the same pictures. See [Settings](settings.md#pictures).
 
 ## The start check {#check}
 
@@ -39,15 +45,16 @@ You can set a queued print to start at a time you pick, or to finish by a time y
 
 ## Skip objects
 
-If one object on a plate fails, open **Details** during the print and tap **Skip objects**. Tap the failed object on the plate drawing or in the list, then **Skip**. This needs the file in the library, because that is where the object positions come from. You can't skip every object: use Stop for that.
+If one object on a plate fails, open **More** during the print and tap **Skip part**. Tap the failed object on the plate drawing or in the list, then **Skip**. This needs the file in the library, because that is where the object positions come from. You can't skip every object: use Stop for that.
 
 ## Timelapse
 
 Paddy has two kinds. They live on one screen, **Menu, Timelapse**, under two tabs.
 
-![Web app: the Timelapse screen with Pictures and Printer videos tabs, showing two recordings with 14 pictures each](../img/web-timelapse-light.png)
+![Web app: the Timelapse page with Pictures and Printer videos tabs and two recordings of 14 pictures each](../img/web-screen-timelapse-light.png)
 
-*The Timelapse screen, with demo recordings.*
+*Timelapse lists your recordings.*
+
 
 ### Pictures Paddy takes
 

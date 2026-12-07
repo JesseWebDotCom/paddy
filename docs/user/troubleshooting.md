@@ -132,6 +132,22 @@ Bambu Lab's documented way around the check is **Developer Mode**. It lives in t
 
 You'll know it worked when a temperature you set shows as the target a few seconds later and the notice is gone.
 
+## If AI Watch does not work {#ai-watch}
+
+The icon at the top right is gray with a slash, or Health says **Can't reach the AI**. Paddy could not get an answer from the address you typed. Open **Menu, AI Watch**, check the address, model and key, and tap **Look once now**. If Paddy and MaiPai Home run on different computers, check the tunnel. Every symptom, such as a refused key, an answer that is always **Unclear**, no light, or false alarms, has its own row in [Set up AI Watch](ai-watch.md#fix-a-problem).
+
+## If the numbers are in the wrong unit or the clock is wrong {#units}
+
+Paddy picks the unit and the clock from the country of the server's time zone. If the server sits in another country, or has no time zone set, the guess is wrong. Open **Menu, Display**, pick your country under **Region** and change **Temperature unit** or **Clock** by hand. You'll know it worked when the numbers change at once on every screen. See [Region and units](region-and-units.md).
+
+## If the front page keeps saying wait or do not touch {#wait-cool}
+
+The front page takes the hotter of the bed and the nozzle. Over 45°C (113°F) it says **Do not touch inside**. From 40 to 45°C (104 to 113°F) it says **Wait for plate to cool**. If the printer does not report a temperature, or is offline, Paddy acts as if it were hot, because it cannot tell. Check that the printer is online. The lines that tell you to reach in, such as **Remove the part**, appear when both readings are under 40°C (104°F).
+
+## If there is no door tip {#door-tip}
+
+Paddy picks the door tip from the filament the printer says is in use. A spool with no AMS tag, or a printer that does not say which slot is active, can leave Paddy without a material. It then falls back to the print file's filament list and the job's temperatures. If all of these are missing, no tip shows. Turn on **Print tips** in **Menu, Print tips** if they are off, and see [Materials](materials.md).
+
 ## Still need help?
 
 Open an [issue on GitHub](https://github.com/JesseWebDotCom/paddy/issues). Say your printer model, firmware version and what you saw. Leave out your access code.

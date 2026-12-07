@@ -34,9 +34,23 @@ curl -X POST 'http://localhost:8080/demo/scenario?name=runout'
 
 The names are in [Develop](../dev/develop.md#demo). The demo also fills the library, queue, photos and history so every screen has something to show.
 
+## Look at the front page
+
+The demo shows the real front page. Swipe sideways, or tap a dot at the top, to see the printer, print and camera pages. Pick a state to see how the page changes:
+
+```
+curl -X POST 'http://localhost:8080/demo/scenario?name=warming'
+curl -X POST 'http://localhost:8080/demo/scenario?name=finished-hot'
+curl -X POST 'http://localhost:8080/demo/scenario?name=ai-warning'
+```
+
+![Web app: WARMING UP in amber with the bed at 156 F of 167 F, a Printing starts soon row, and Cancel and Details buttons](../img/web-home-warming-light.png)
+
+*Warming up on the web.*
+
 ## Watch your prints with AI
 
-Once your own printer is connected, [AI Watch](print-watch.md) can send a camera picture every few minutes to an AI you choose (MaiPai Home or any OpenAI-compatible server) and alert you if a print looks like it is failing. It alerts only; pausing is optional and off. It takes about 5 minutes. AI agents can join in through [MCP](print-watch.md#use-it-from-claude-or-another-ai-program).
+Once your own printer is connected, [AI Watch](ai-watch.md) can send a camera picture every few minutes to an AI you choose (MaiPai Home or any OpenAI-compatible server) and alert you if two looks in a row agree that a print is failing. It alerts only; pausing is optional and off. [The setup guide](ai-watch.md) takes about 10 minutes. AI agents can join in through [MCP](ai-watch.md#let-an-ai-agent-watch-too-through-mcp). To see what the warning looks like first, run the `ai-warning` scenario above.
 
 ## Next
 

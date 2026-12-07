@@ -87,6 +87,10 @@ rest:
 
 To react to events instead of polling, set a webhook in the [Alerts](../user/alerts.md) page and use it as an automation trigger.
 
+## Region and units
+
+`GET /api/region` answers the region the server detected from its time zone and the units that go with it. The state stream carries `tempUnit`, `clock24` and `dateOrder` so every screen formats the same way. All limits are kept in degrees Celsius and converted only to show them. See [Region and units](../user/region-and-units.md).
+
 ## AI Watch and MCP
 
 Paddy can ask a vision model whether a print looks right, and speaks MCP at `/mcp` for AI programs. Routes, the verdict format and the tool list are on [AI Watch and MCP](print-watch.md).

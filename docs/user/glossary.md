@@ -10,6 +10,10 @@ These are the words Paddy uses, in plain terms, in alphabetical order. Each one 
 
 The 8-character code on your printer's own screen. Paddy needs it, with the printer's address and serial number, to talk to the printer. See [Connect your printer](connect-printer.md). It is not the same as the PIN or a pairing code.
 
+## AI Watch
+
+A feature that sends a camera picture to a vision model you choose, every few minutes during a print, and alerts you when two looks in a row agree that something is wrong. It only alerts unless you turn on pausing. See [Set up AI Watch](ai-watch.md).
+
 ## AMS
 
 Bambu Lab's automatic filament system. It holds several spools and feeds the printer. The Filaments screen draws each slot as a spool, with its type and how much is left. See [Using Paddy](using-paddy.md).
@@ -46,6 +50,10 @@ The printer's own error and notice system. When the printer reports one, Paddy s
 
 A printer setting that cuts the printer off from Bambu's cloud. Paddy works with it off, and we don't ask you to change it. See [Connect your printer](connect-printer.md).
 
+## MCP
+
+A standard way for an AI program, such as Claude Desktop or Claude Code, to use a tool. Paddy speaks it, so a program can read the printer's status and camera picture. See [Set up AI Watch](ai-watch.md#let-an-ai-agent-watch-too-through-mcp).
+
 ## mDNS
 
 Multicast DNS, a way for devices on one network to find each other by name. The server announces itself as `Paddy` so a Tab5 can offer **Use found server**. Turn it off with `--no-mdns`. See [Set up the server](server.md#settings-reference).
@@ -76,7 +84,7 @@ The 8-digit number every screen types once to sign in. The server makes it the f
 
 ## Plate picture
 
-The slicer's own picture of the plate, with the model in its filament colors. The server keeps a small copy of each, and the front page shows it during a print. See [Library, queue and timelapse](library-and-timelapse.md#plate-pictures).
+The picture of the plate, with the model in its filament colors. It comes from the file, then the model's MakerWorld cover if you allow it, then a drawing Paddy makes. The server keeps a small copy of each, and the front page shows the printer's own plate picture during a print. See [Library, queue and timelapse](library-and-timelapse.md#plate-pictures).
 
 ## Print tips {#print-tips}
 
@@ -100,7 +108,7 @@ A start time, or a finish time, set on a queued print. It starts only if the pri
 
 ## Screen saver
 
-A dim screen with a clock that hops to a new spot every so often, so a picture doesn't sit on the screen for hours. It starts after a delay you set and wakes for anything that needs you. See [Using Paddy](using-paddy.md).
+Also called the clock screen. A dim screen with a clock and the state, in a block of text that moves to a new spot every so often, so a picture doesn't sit on the screen for hours. It starts after a delay you set and wakes for anything that needs you. See [Using Paddy](using-paddy.md).
 
 ## Server
 

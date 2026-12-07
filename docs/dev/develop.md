@@ -71,7 +71,7 @@ The docs are Markdown. People who use Paddy read `docs/user/*.md`; people who ch
 
 `scripts/docs-check.py` reads the Markdown, `README.md`, `SECURITY.md` and `CONTRIBUTING.md`, and the built site. It fails on an em dash, a banned word, a British spelling, a broken local link or heading, an image with no alt text, a LAN address that isn't a documentation address, any line that asks people to change the printer's LAN Only setting, and a user page that doesn't end with "Still need help?". `scripts/docs-site/test_docs_check.py` proves it by injecting each fault into a copy and expecting a failure.
 
-Screenshots come from the demo: `tools/screenshots.sh` rewrites every image in `docs/img` that shows a screen.
+Screenshots come from the demo and the Tab5 simulator: `make screenshots` (which runs `tools/screenshots.sh`) deletes and redraws every `web-*` and `tab5-*` picture and the device frames in `docs/img`, and writes `docs/img/sources.json`. The web pictures are `tools/docs_shots.mjs` driving headless Chrome against `paddy --demo` with the clock frozen at 2:00 PM on 15 June; the Tab5 pictures are the simulator's own shots, picked by name in `tools/screenshots.sh`; the frames are `tools/mkframes.py`. Re-run it whenever a screen changes, then open every picture and update the alt text in `docs/img/alt.json` and the captions in `docs/img/captions.json`. The picture check (`tools/check_screenshots.py`) fails when a picture has no alt text, caption or source entry.
 
 The site is published by `.github/workflows/pages.yml`, which builds it on a push to `main` and deploys it with GitHub Pages (the repository's Pages source must be set to GitHub Actions). The old page addresses such as `server.html` are small redirect pages the builder writes.
 
@@ -104,6 +104,14 @@ curl -X POST 'http://localhost:8080/demo/scenario?name=runout'
 | `idle` | Nothing printing, everything cool. |
 | `preparing` | Heating the plate and the nozzle before the first layer. |
 | `printing` | A print at 37 percent. |
+| `warming` | A print is starting: the plate is at 64 of 75 degrees and the nozzle is heating after it. |
+| `ready-hot` | Idle, nothing heating, and the plate is hot (62 degrees) after a print. |
+| `warm-plate` | Idle, and the plate is cooling from 70 degrees, so it passes the warm band (40 to 45 degrees) about 8 seconds in. |
+| `finished-cool`, `finished-hot` | A print finished a moment ago, with the plate cool (31 degrees) or hot (62 degrees). |
+| `heating-bed`, `heating-both`, `heated`, `hot-bed`, `hot-both` | Idle with a heater climbing, a little under its target, or cooling. |
+| `printing-abs` | A print in ABS (nozzle 260 C, bed 100 C): the home screen adds the closed-door and ventilation tips. |
+| `ai-watching`, `ai-warning`, `ai-error`, `ai-down` | A print with AI Watch fine, with a warning, with an error, and with an AI that does not answer. |
+| `safety-heat`, `safety-warning` | A print where the heat or the stall watchdog fires, on made-up readings. |
 | `paused` | Paused by a person, no error. |
 | `finished` | A print finished a moment ago and the plate is still warm. |
 | `failed` | A print failed with a clogged nozzle. |

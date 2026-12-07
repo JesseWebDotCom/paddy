@@ -17,7 +17,7 @@ Each row has a dot. **Green** is fine. **Amber** needs a look. **Red** needs fix
 
 ## Your print
 
-These rows come from [AI Watch](print-watch.md), so they stay gray while it is off. Each is the AI's opinion from one picture.
+These rows come from [AI Watch](ai-watch.md), so they stay gray while it is off. Each is the AI's opinion from one picture.
 
 - **First layer.** Looked at in layers 1 to 3: how well the filament sticks, gaps between lines, and blobs.
 - **Plate clear.** Looked at before the print starts: is an object or debris already on the plate?

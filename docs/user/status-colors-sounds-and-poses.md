@@ -34,45 +34,34 @@ The Tab5 shows four small bars at the top left of the home screen. The number of
 
 Bars lit: 4 at a signal of -55 or stronger, 3 down to -67, 2 down to -78, 1 below that. Before the Tab5 has measured the signal, it shows 3. Tap the icon to open the Wi-Fi and server screen.
 
-The web app has no signal bars. Its connection dot is green with the word "Online", or red with "Offline".
+The web app shows a Wi-Fi icon at the top left in the same colors.
 
-### The state dot and the status pills
+### The state word and the card color
 
-| Color | Where | What it means | What to do |
+The big word at the top left of the front page names the state, and the card takes its color. The words are the same on the web app and the Tab5. See [The front page](home-screen.md#the-states).
+
+| Word | Color | What it means | What to do |
 |---|---|---|---|
-| Green dot, "Ready" | Web app home, top left | The printer is on and idle. | Start a print. |
-| Green dot, "Done" | Web app home, top left | The print finished. | Take it off the plate once it is safe to touch. |
-| Orange dot, "Busy" | Web app home, top left | The printer is heating or printing. | Nothing. |
-| Amber dot, "Paused" | Web app home, top left | The print is paused, or a low filament or runout alert is showing. | Open the alert and follow it. |
-| Red dot, "Failed" | Web app home, top left | The print failed. | Check the plate and nozzle, then print again. |
-| Red dot, "Offline" or "Connecting" | Web app home, top left | The web app can't reach the printer through the server. | See [Troubleshooting](troubleshooting.md). |
-| Green dot, "Online" | Tab5 screens with the connection line | The Tab5 reaches the server and the printer. | Nothing. |
-| Red dot, "Offline" | Tab5 screens with the connection line | The Tab5 can't reach the server or the printer. | See [Troubleshooting](troubleshooting.md). |
-| Accent pill, "Preparing" | Web app and Tab5 home | The printer is warming up and getting ready to print. | Nothing. |
-| Accent pill, "Printing" | Web app and Tab5 home | A print is running. | Nothing. |
-| Amber pill, "Paused" | Web app and Tab5 home | The print is paused. | Tap **Resume**, or fix the problem the screen names. |
-| Green pill, "Done" (web) or "Complete" (Tab5 details) | Web app home, Tab5 print details | The print finished. | Tap **Clear plate** after you take the print off. |
-| Red pill, "Failed" | Web app home, Tab5 print details | The print stopped with a failure. | Read the message on screen. |
-| Accent pill, "Idle" | Tab5 print details | No print is running. | Nothing. |
+| PRINTING | Blue | A print is running. | Nothing. |
+| WARMING UP | Amber | The printer is heating before the first layer. | Nothing, or Cancel. |
+| READY | Gray | Nothing is printing. If a part is warm or hot, the card says Cooling down and the temperature. | Pick a print, or wait for the plate to cool. |
+| PAUSED | Amber | The print is paused. | Tap **Resume**, or fix the problem the screen names. |
+| DONE | Green | The print finished. | Take it off when the page says the plate is cool. |
+| FAILED | Red | The print stopped with an error. The card shows the printer's own message. | Check the plate and nozzle, then print again. |
+| CHECK PRINT | Amber | AI Watch has a warning: two agreeing looks. | Look at the print. |
+| PRINT FAILING | Red | AI Watch has an error, or smoke or flame. | Go and look at the printer. |
+| CHECK PRINTER | Red | A safety check found a heat problem or a printer fault. | Go and look at the printer. |
+| FILAMENT RUNOUT, LOW FILAMENT | Red, amber | A spool ran out or is running low. | Load filament, then resume. |
 
-A filament spool in the Tab5 spool row gets a small red mark and a dim color when it has 12 percent or less left.
+The small icon at the top right is AI Watch. Green is watching and all is well, orange with a mark is a possible problem, a red triangle is a failing print, and gray with a slash means the AI did not answer. See [Set up AI Watch](ai-watch.md#what-each-icon-color-means).
 
 ### The status icon on the home screen
 
 The big status word on the home screen has a small icon beside it. While a print runs, it is a printer with a nozzle that slides left and right. A flame means warming up, a check mark means done, a pause symbol means paused, and a dot means ready. The nozzle stops sliding if you turn **Animations** off in Settings, Display, or if your device asks for less motion.
 
-### The safety bar <span class="tag untested">Untested</span>
+### The instruction slots
 
-The safety bar sits across the home screen under the picture. It tells you if you can touch the print and open the door. It uses the hotter of the nozzle and the bed that the printer reports, in degrees C, and the chamber (only on printers with a chamber sensor). Under 40°C (104°F) is cool, 40 to 45°C is warm, and over 45°C (113°F) is hot. A missing reading counts as hot. See [Region and units](region-and-units.md).
-
-| Color | Words on the bar | What picks it | What to do |
-|---|---|---|---|
-| Red | Hot inside, Keep door closed | The printer is heating, printing or paused. | Keep the door closed. |
-| Red | Too hot to touch, Wait, it is still cooling | The nozzle or the bed is over 45°C (113°F), or the printer does not report one. The Tab5 may say "Wait about N min" when it can estimate the cooling time. | Wait. |
-| Amber | Warm, Wait for the plate to cool | The nozzle or the bed is 40 to 45°C, or the chamber is at 40°C or more. | Wait before you reach in. |
-| Green | Safe to touch, Door can be opened | The print is done or failed, and everything has cooled. | Take the print off. |
-
-There is no bar when the printer is idle and cold, or offline.
+The old safety bar is gone. The front page now has instruction slots under the card that say **Do not touch inside**, **Wait for plate to cool** and the reach-in lines, using three bands: cool under 40°C (104°F), warm 40 to 45°C (104 to 113°F), and hot over 45°C (113°F). Paddy takes the hotter of the nozzle and the bed, and treats a missing reading as hot. See [The front page](home-screen.md#warm-hot-and-cool).
 
 ## Sounds
 

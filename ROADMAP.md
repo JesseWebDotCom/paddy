@@ -69,6 +69,22 @@ Checked against the mock printer (18 scenarios), browser runs at desktop, tablet
 - **Recent use:** prints and hours in the last 7 and 30 days, on History.
 - **Tests that look for trouble:** damaged input for every parser (plus fuzzers), a proof that Paddy never starts a print on its own, and a touch-size check (80 pixels) in the Tab5 simulator.
 
+## Built in batch 6 (2026-12-06 and 2026-12-07)
+
+Run against the demo printer, the Tab5 simulator and the author's printer and Tab5. Not run on other printers or other Tab5 units.
+
+- **A new front page** on the Tab5 and the web app: four swipe pages (status, printer, print, camera) with page dots, one state word (PRINTING, WARMING UP, READY, DONE, FAILED, PAUSED, CHECK PRINT, PRINT FAILING), the time left with the printer's own Ready by, Pause, Hold to stop and More, a temperature sheet with material presets, and dark, light and auto themes. One shared style table and one shared touch-rules table (tap, swipe, hold) keep the two in step.
+- **Instruction slots:** the door tip by filament, a ventilation tip for ABS, ASA, PC and PA, Do not touch inside, Wait for plate to cool, and the reach-in lines, with three bands (cool under 40 C, warm 40 to 45 C, hot over 45 C; a missing reading is hot).
+- **Filament and stage from the printer:** the tip follows the active tray (then the job's file, then the job's temperatures), the printer's own print stage shows while it prepares, and a heat command is confirmed by the printer's echo.
+- **Spool identity:** a short private id and a local record for each tagged spool, a New badge, and a "Spool changed" notice.
+- **Region and units:** detected from the server's time zone, with Fahrenheit or Celsius, a 12 or 24 hour clock, date order and currency, and each can be overridden.
+- **The clock screen** moves its block of text, starts after 1 to 30 minutes or never, and waits during a print.
+- **AI Watch** (was Print watch): needs two agreeing looks for a warning and three for an error, sorts looks into print, safety, camera, light and unclear, ignores the toolhead's blur, and manages the chamber light. Any MaiPai Home or OpenAI-compatible server works, a server on another computer reaches MaiPai Home through a restricted tunnel, and an MCP server lets an AI agent look too.
+- **Safety watch and Health:** a heat watchdog, a stalled-print check, printer fault codes in plain words, and a Health page of everyday checks.
+- **Finish times** show the printer's own estimate; the learned correction is opt-in.
+- **The plate picture ladder:** the file's picture, then the MakerWorld cover (a setting), then a drawing Paddy makes; a running print shows the printer's own plate picture.
+- **Docs pictures from one command:** `make screenshots`.
+
 ## Not built, and why
 
 - **Live 3D progress view.** Needs a G-code toolpath renderer.
@@ -76,7 +92,6 @@ Checked against the mock printer (18 scenarios), browser runs at desktop, tablet
 - **Multiple printers.** The server, state and screens assume one printer. A real change, best done on its own.
 - **Downloading a timelapse as a video file.** Playback works; making an mp4 needs an encoder.
 - **Reading files that are only on the printer.** Needs downloading and parsing them first.
-- **AI failure detection.** Heavy, and a privacy decision to make first.
 - **Voice assistant, NFC badges.** Out of scope.
 
 ## Still to port to the Tab5
@@ -96,7 +111,6 @@ Web push is built (batch 4). What is left in this list needs a real phone and ht
 - **Cost, filament grams and electricity estimates.** Needs file parsing and a smart plug.
 - **Timelapse** and video recording. Needs an encoder.
 - **Server-side slicing, MakerWorld.**
-- **AI failure detection** from the camera. Heavy, and an ethical and privacy choice to make first.
 - **Self-learning finish times, finish-by scheduling.**
 
 ## Probably not
@@ -110,7 +124,7 @@ Web push is built (batch 4). What is left in this list needs a real phone and ht
 
 - Some printer firmware versions may limit third-party control. Which ones is not verified here; if Paddy can't connect, see the troubleshooting page.
 - The factory P1S camera has a low frame rate.
-- No native AI failure detection, no chamber sensor, no door sensor.
+- No chamber sensor and no door sensor. AI Watch is the only failure detection, and it uses the camera.
 - The standard AMS does not dry filament.
 
 ## Ideas from the printer-screen lists, and what was left out
@@ -124,12 +138,12 @@ Left out, with the reason:
 - **Calibration and bed-level shortcuts.** The commands are not documented well enough to send without a printer to try them on.
 - **Power-loss and recovery information.** The printer reports it in fields that were not captured.
 - **Remote start from outside the home.** Possible through Tailscale (see Away from home); building anything more would put a print job on the open internet.
-- **Failure detection from the camera, 3D progress view, server-side slicing.** Heavy, and not testable without a real printer and files.
+- **3D progress view, server-side slicing.** Heavy, and not testable without a real printer and files.
 
 ## Design backlog (2026-12-07), in order
 
 1. **A friendly line on the idle page.** The mascot says one short line under READY, such as the printer's hours or a small milestone ("100 hours together"). Never longer than one line, never in the way of a warning.
-2. **A printer picture with the temperatures on it.** Page 2 shows the printer drawn large, with nozzle, bed and light chips beside it and the filament colors in use.
+2. **A printer picture with the temperatures on it.** Built (batch 6): page 2 shows the printer drawn with nozzle and bed chips marked cool, warm or hot, the light, and the speed.
 3. **Print history and statistics on the Tab5.** The server already keeps history, totals and success rate (batch 1). The Tab5 gets a page with prints, success rate and print time for the last 7 and 30 days and for all time.
 4. **Install from the browser.** A page on the project site that flashes the Tab5 from Chrome or Edge, using the same installer image as the release.
 5. **A mount for the Tab5, last.** Paddy is tested with the community Tab5 wall mount on MakerWorld (<https://makerworld.com/en/models/2401222-m5stack-tab5-wall-mount>). The docs link to it with credit. A Paddy-specific printable mount comes after everything above.

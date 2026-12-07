@@ -8,7 +8,7 @@ Paddy is pre-1.0. It is built and tested on one printer (a Bambu Lab P1S) and on
 
 ## Unreleased (pre-1.0)
 
-Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) for how to get a new build, and [Printers](printers.md) and [Screens](screens.md) for what we have run.
+Work so far, from 4 December 2026 to 7 December 2026. See [Updates](updates.md) for how to get a new build, and [Printers](printers.md) and [Screens](screens.md) for what we have run.
 
 ### What you can do now
 
@@ -22,6 +22,20 @@ Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) 
 - Get print tips for the material you print, such as the door cracked open for PLA or kept closed for ABS. A card shows when you start a print, a chip shows on the print screen, and a button sits under each spool. Turn them off in Settings. <span class="tag untested">Untested</span> Built and run in tests and the Tab5 simulator, not seen on a real Tab5. See [the Materials guide](materials.md) and [Settings](settings.md#print-tips).
 - Pick a time zone in Settings. If you don't, Paddy uses the first browser's zone, then the machine's.
 - Try everything with a pretend printer (`--demo`) and its scenarios before you connect a real one.
+
+### Front page and AI Watch (6 and 7 December)
+
+- **A new front page** on the Tab5 and the web app, with four pages you swipe between (status, printer, print, camera), one big state word with the time left, and **Pause**, **Hold to stop** and **More** at the bottom. Dark is now the default theme, with Light and Auto. See [The front page](home-screen.md). <span class="tag untested">Untested</span> Tab5: run in the simulator and on the author's unit, not on other units.
+- **Instruction slots** under the card: the door tip for the filament in use, a ventilation tip for ABS, ASA, PC and PA, **Do not touch inside**, and **Wait for plate to cool**.
+- **Three touch bands.** Cool is under 40°C (104°F), warm is 40 to 45°C (104 to 113°F), hot is over 45°C (113°F). A missing reading counts as hot. Lines that tell you to reach in show only when it is cool.
+- **The filament comes from the printer.** The door tip follows the spool in use, then the job's file, then the job's temperatures, and holds steady for 60 seconds. The printer's own print stage (such as Leveling the bed) shows while it prepares.
+- **Spool identity.** Paddy keeps a small private record for each tagged spool, shows a **New** badge on a spool it has not printed with, and says when a slot's spool changed.
+- **Region and units.** Temperature unit, 12 or 24 hour clock, date order and currency follow the server's country, and each can be changed. Every temperature shows its unit. See [Region and units](region-and-units.md).
+- **Taps and swipes.** One shared set of touch rules, so a swipe never presses the button under it, and Hold to stop needs a real hold.
+- **AI Watch** (renamed from Print watch). One picture never alerts: a warning needs two agreeing looks, an error three, and smoke or flame two within 30 seconds. Looks are sorted into print, safety, camera, light and unclear, the toolhead's blur is ignored, and AI Watch turns the chamber light on during a print when a picture is too dark. See [Set up AI Watch](ai-watch.md).
+- **Finish times** show the printer's own estimate. The learned correction is off until you turn on **Use my learned finish times**.
+- **Use MaiPai Home from a server on another computer** with a restricted SSH tunnel. See [Set up AI Watch](ai-watch.md#use-maipai-home-from-a-server-on-another-computer).
+- **Docs pictures** come from one command, `make screenshots`, which redraws every screenshot and device frame from the demo and the Tab5 simulator.
 
 ### Sign-in and privacy
 
@@ -39,7 +53,7 @@ Work so far, from 4 December 2026 to 6 December 2026. See [Updates](updates.md) 
 - The Tab5 app runs on the author's own Tab5 (V2): Wi-Fi, finding the server, signing in, the front page, filaments, camera, the Menu, sounds and the screen saver.
 - Updates over your home network from your server, with two app slots and an automatic return to the old build if a new one crashes. See [Updates](updates.md).
 - A command-line flasher that checks the download and writes only to an ESP32-P4.
-- Screens were redrawn many times: a calmer front page with a progress ring, a big time left and the plate picture, a Wi-Fi icon that shows signal and health, and a Reconnecting screen that waits 30 seconds before it replaces the last picture.
+- Screens were redrawn many times: the front page (see above), a Wi-Fi icon that shows signal and health, and a Reconnecting screen that waits 30 seconds before it replaces the last picture.
 - Fixes for a camera that restarted itself, and for two crashes found on the device. A boot report tells us why a Tab5 restarted.
 - The Tab5 screen is mirrored to a page on the server, and its real screens can be viewed in a browser.
 - Auto appearance: with Theme on Auto, the Tab5 goes dark in a dark room and light in a bright one, and Auto brightness turns the backlight down in a dim room. It uses the front camera as a light sensor, fades between light and dark, and goes by the clock (dark 19:00 to 07:00 by default) when no camera works. The camera never saves or sends a picture. Auto brightness and the dark hours are saved on the server and shown on the web app's Display screen. <span class="tag untested">Untested</span> The rules and the screens ran in tests and the simulator on made-up brightness numbers. It has not run on a real Tab5, and the levels where the screen turns dark are guesses. See [the Tab5 guide](tab5-guide.md#auto-appearance).

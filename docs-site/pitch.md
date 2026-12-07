@@ -25,17 +25,18 @@ A small server on your network does the work. [Set it up in about 5 minutes](doc
 
 ## Watches your print for you
 
-Every few minutes during a print, Paddy sends one camera picture to an AI you choose: MaiPai Home, or any OpenAI-compatible server such as Ollama, LM Studio or OpenAI. If the print looks like it is failing, you get an alert before a failed print wastes the spool. Any AI agent can join in through MCP.
+While a print runs, Paddy sends a camera picture every few minutes to an AI you choose: MaiPai Home, or any OpenAI-compatible server such as Ollama, LM Studio, llama.cpp, vLLM or a hosted service. It warns you only when two looks in a row agree, so one odd picture never raises an alarm. Any AI agent can join in through MCP.
 
-It only alerts by default. Pausing a print is optional and off until you turn it on. Vision models make mistakes, so treat an alert as a reason to look. Pictures stay on your network unless you pick a remote service.
+It only alerts by default. Pausing a print is optional and off until you turn it on and type a phrase. Vision models make mistakes, so treat an alert as a reason to look.
 
-[How Print watch works](docs:print-watch) · [Connect an AI agent through MCP](docs:print-watch#use-it-from-claude-or-another-ai-program) · [Compare the ways to run it](docs:which-setup)
+[Set up AI Watch](docs:ai-watch) · [Connect an AI agent through MCP](docs:ai-watch#let-an-ai-agent-watch-too-through-mcp) · [Compare the ways to run it](docs:which-setup)
 
 ## What you can do
 
-- **Watch a print:** progress, time left, temperatures, the camera and the filament in each AMS slot.
-- **Control it:** pause, resume, stop (press and hold), the light, temperatures, fan and speed.
-- **Start prints:** keep your sliced files in a library, check each one against your printer and filament, and print from a queue.
-- **Watch for failures:** an AI looks at the camera and warns you early. See Print watch above.
+- **See the print:** four swipe pages: status, printer, print and camera. The state is one big word, with the time left.
+- **Know what to do next:** short slots tell you the door tip for the filament in use, when not to touch, and when the plate is cool.
+- **Control it:** pause, resume, hold to stop, the light, temperature presets, fan and speed.
+- **Start prints:** keep sliced files in a library with plate pictures, check each one against your printer and filament, and print from a queue.
+- **Get warned early:** AI Watch looks at the camera, and checks that need no AI watch the heaters, a stalled print and printer faults.
 - **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
 - **Your units:** temperatures, the clock and dates follow the country your server is in, and you can change each one.

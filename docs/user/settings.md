@@ -19,12 +19,13 @@ Menu, **Display**.
 
 | Setting | Where | Choices and default | What it does |
 |---|---|---|---|
-| Theme | Web and Tab5 | Dark, Light, Auto. Default: Light. | Picks the colors. Auto follows the device's own light or dark setting on the web. On the Tab5 it follows the room's brightness, seen through the front camera, and goes by the clock when no camera works. See [Auto appearance](#auto-appearance). |
+| Theme | Web and Tab5 | Dark, Light, Auto. Default: Dark. | Picks the colors. Auto follows the device's own light or dark setting on the web. On the Tab5 it follows the room's brightness, seen through the front camera, and goes by the clock when no camera works. See [Auto appearance](#auto-appearance). |
 | Start the clock screen after | Web and Tab5 | 1, 2, 5, 10, 15 or 30 minutes, or Never. Default: 5 minutes. | Starts a dim clock after this long without a touch. While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing. |
 | Screen off after | Web and Tab5 | Never, 10, 30 or 60 minutes. Default: 30 minutes. | Turns the screen dark this long after the saver starts. During a print the saver stays dim and the screen does not go dark. |
 | Saver brightness | Web and Tab5 | Low, Medium, High. Default: Medium. | How bright the saver clock is. On the Tab5 these are 5, 12 and 25 percent of full brightness. |
 | Glow by status | Web and Tab5 | On or off. Default: off. | Tints the screen with the status color. See [Status colors, sounds and poses](status-colors-sounds-and-poses.md). |
 | Animations | Web and Tab5 | On or off. Default: on. | Turns the motion on screen on or off. |
+| Use my learned finish times | Web and Tab5 | On or off. Default: off. | Corrects **Ready by** using how long your last 10 finished prints (20 minutes or more) took compared with the printer's estimate. It needs 5 prints and never changes the last 20 minutes. Off shows the printer's own estimate. |
 | Show camera on home | Tab5 only | On or off. Default: off. | Opens the Tab5 front page on the camera instead of the plate picture. The camera is one tap away either way. |
 
 ## Wake when someone is near {#wake-near}
@@ -73,18 +74,36 @@ Web: Menu, **Costs & timelapse**. Tab5: Menu, **Costs**. These are saved on the 
 | Printer watts | Web and Tab5 | 0 to 5000, in steps of 10. Default: 100 W. | The average power the printer uses while it prints. |
 | Currency | Web and Tab5 | $, € or £. Default: $. | The symbol next to the costs. |
 | Timelapse | Web and Tab5 | On or off. Default: off. | Keeps the camera on during prints and records a timelapse. See [Library and timelapse](library-and-timelapse.md). |
-| Turn light off when not printing | Web and Tab5 | Never, 1, 5 or 15 minutes. Default: 5 minutes. | The server turns the chamber light off once the printer has been idle this long. |
+| Turn the light off after | Web and Tab5 | 1, 5, 10, 15 or 30 minutes, or Never. Default: 5 minutes. | The server turns the chamber light off once the printer has stopped printing, heating and moving the toolhead for this long. It waits while someone has the camera open. |
 | Time zone | Web (Costs & timelapse) and Tab5 (Sounds & units) | A zone name such as `America/New_York`. Default: automatic. | Sets the clock, "Ready by" and quiet hours on every screen. Automatic uses the zone the first signed-in browser reported, then the server's own zone. On the Tab5 you step through the zones and it shows "Set on the server". |
 
 If a number is out of range, the screen says "Those numbers are out of range." Enter a value inside the range above and save again. If a time zone is not known, it says "That time zone is not known." Pick one from the list.
 
+## AI Watch {#ai-watch}
+
+Menu, **AI Watch**. These are saved on the server. The full guide is [Set up AI Watch](ai-watch.md).
+
+| Setting | Choices and default | What it does |
+|---|---|---|
+| Watch my prints | On or off. Default: off. | Turns AI Watch on. |
+| Vision model | MaiPai Home, Any OpenAI-compatible server, or Anthropic. | Where Paddy sends the camera picture. |
+| URL, Model, Key | Text. | The address, the model's name and the key. The key stays on the server and is never shown again. |
+| Look every | 1, 3, 5, 10 or 15 minutes. Default: 3. | How often it looks during a print. |
+| Alert me on | A warning, or Only failing. Default: A warning. | Whether warnings alert you, or only errors. |
+| Pause my prints | On or off. Default: off. | Lets AI Watch send one Pause when an error is confirmed. You must type `pause my prints` to turn it on. |
+| Token for AI programs | Show, or make a new one. | The password for [MCP](ai-watch.md#let-an-ai-agent-watch-too-through-mcp). |
+
 ## Pictures of prints {#pictures}
 
-The picture of a print comes from the first of three places. First, the picture the slicer saved inside the file, unless it is blank. Second, for a file from MakerWorld that has no usable picture, the model's cover on MakerWorld. Third, a picture Paddy draws itself from the file: its model, or for a sliced file the printer's toolpath, in the filament's color. The web app and the Tab5 use the same picture. If the file has none of these, there is no picture and the screens show none.
+The picture of a print comes from the first of three places, in this order. First, the picture the slicer saved inside the file, unless it is blank. Second, for a file from MakerWorld that has no usable picture, the model's cover on MakerWorld, if **Look up pictures on MakerWorld** is on. Third, a picture Paddy draws itself from the file: its model, or for a sliced file the printer's toolpath, in the filament's color. While a print runs, the front page shows the plate picture the printer reports, never the MakerWorld cover, because that cover is not the plate on the bed. The web app and the Tab5 use the same picture. If the file has none of these, there is no picture and the screens show none.
 
 Web: Menu, **Display**, **Look up pictures on MakerWorld**. It is on by default and saved on the server. When it is on, Paddy asks Bambu's public design service for the cover once per model, with no account and no cookie, and keeps the answer in the data folder. Turn it off and Paddy never contacts it. The Tab5 follows the server's choice and has no switch of its own. <span class="tag untested">Untested</span> The cover lookup was tried against the real service once, by hand. The Tab5 has not shown a drawn picture or a cover yet.
 
 ## Print tips {#print-tips}
+
+![Web app: the Print tips page with a switch to show print tips and a row to show hidden start cards again](../img/web-screen-tips-light.png)
+
+*Print tips can be turned off.*
 
 Web: Menu, **Print tips**. Tab5: Menu, **Print tips**. Both are saved on the server, so every screen follows. <span class="tag untested">Untested</span> The screens ran in tests and the simulator, and we have not seen them on a real Tab5.
 

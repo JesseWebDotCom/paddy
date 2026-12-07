@@ -12,13 +12,13 @@ Use an M5Stack Tab5, an old phone or tablet, or a browser on any screen.
 
 <div class="shots">
 <figure class="shot">
-<img class="shot" src="../img/hero-tab5.svg" alt="Paddy on an M5Stack Tab5: the front page during a print, with the progress ring, time left, a picture of the plate and the Pause, Stop and Details buttons">
+<img class="shot" src="../img/hero-tab5.svg" alt="Paddy on an M5Stack Tab5 during a print: PRINTING, percent done, time left, four instruction cells, and Pause, Hold to stop and More buttons">
 <figcaption>The Tab5 app, drawn by the Tab5 simulator.</figcaption>
 </figure>
 <figure class="shot">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="../img/hero-iphone-dark.svg">
-<img class="shot phone" src="../img/hero-iphone-light.svg" alt="Paddy's web app on an iPhone: the front page during a print, with the progress ring, time left and a picture of the plate">
+<img class="shot phone" src="../img/hero-iphone-light.svg" alt="Paddy's web app on an iPhone held sideways during a print, light theme: PRINTING, percent done, time left and the Pause button">
 </picture>
 <figcaption>The web app on a phone.</figcaption>
 </figure>
@@ -29,22 +29,23 @@ A small server on your network does the work. [Set it up in about 5 minutes](ser
 ## Watches your print for you
 
 <figure class="shot">
-<img class="shot" src="../img/web-print-watch-light.png" alt="Web app: the front page during a print with a red Looks like it is failing chip under the Printing label, and the AI's reason, from demo data">
-<figcaption>AI Watch in the web app, with demo data: the chip says what the AI saw in the last camera picture.</figcaption>
+<img class="shot" src="../img/web-home-ai-warning-light.png" alt="Web app: CHECK PRINT in amber with Possible spaghetti, a Pause and check row, and an amber AI Watch icon at the top right">
+<figcaption>AI Watch in the web app, with demo data: the card says what the AI saw in the last camera pictures.</figcaption>
 </figure>
 
-Every few minutes during a print, Paddy sends one camera picture to an AI you choose: MaiPai Home, or any OpenAI-compatible server such as Ollama, LM Studio or OpenAI. If the print looks like it is failing, you get an alert before a failed print wastes the spool. Any AI agent can join in through MCP.
+While a print runs, Paddy sends a camera picture every few minutes to an AI you choose: MaiPai Home, or any OpenAI-compatible server such as Ollama, LM Studio, llama.cpp, vLLM or a hosted service. It warns you only when two looks in a row agree, so one odd picture never raises an alarm. Any AI agent can join in through MCP.
 
-It only alerts by default. Pausing a print is optional and off until you turn it on. Vision models make mistakes, so treat an alert as a reason to look. Pictures stay on your network unless you pick a remote service.
+It only alerts by default. Pausing a print is optional and off until you turn it on and type a phrase. Vision models make mistakes, so treat an alert as a reason to look.
 
-[How Print watch works](print-watch.md) · [Connect an AI agent through MCP](print-watch.md#use-it-from-claude-or-another-ai-program) · [Compare the ways to run it](which-setup.md)
+[Set up AI Watch](ai-watch.md) · [Connect an AI agent through MCP](ai-watch.md#let-an-ai-agent-watch-too-through-mcp) · [Compare the ways to run it](which-setup.md)
 
 ## What you can do
 
-- **Watch a print:** progress, time left, temperatures, the camera and the filament in each AMS slot.
-- **Control it:** pause, resume, stop (press and hold), the light, temperatures, fan and speed.
-- **Start prints:** keep your sliced files in a library, check each one against your printer and filament, and print from a queue.
-- **Watch for failures:** an AI looks at the camera and warns you early. See Print watch above.
+- **See the print:** four swipe pages: status, printer, print and camera. The state is one big word, with the time left.
+- **Know what to do next:** short slots tell you the door tip for the filament in use, when not to touch, and when the plate is cool.
+- **Control it:** pause, resume, hold to stop, the light, temperature presets, fan and speed.
+- **Start prints:** keep sliced files in a library with plate pictures, check each one against your printer and filament, and print from a queue.
+- **Get warned early:** AI Watch looks at the camera, and checks that need no AI watch the heaters, a stalled print and printer faults.
 - **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
 - **Your units:** temperatures, the clock and dates follow the country your server is in, and you can change each one.
 <!-- pitch:end -->
@@ -117,6 +118,9 @@ Paddy has no cloud relay for use away from home, on purpose. [Away from home](re
 | Use Paddy on a phone or tablet | [Web app](web-app.md) |
 | Put Paddy on an M5Stack Tab5 | [Tab5 guide](tab5-guide.md) |
 | Start a print or use the library | [Print](printing.md) and [Library and timelapse](library-and-timelapse.md) |
+| Read the front page | [The front page](home-screen.md) |
+| Let an AI watch your prints | [Set up AI Watch](ai-watch.md) |
+| See everything Paddy does | [What Paddy can do](features.md) |
 | Fix something that is not working | [Troubleshooting](troubleshooting.md) |
 | Change the code | [Develop](../dev/develop.md) |
 
