@@ -156,3 +156,23 @@ static const ps_line_t PS_LINES[] = {
     {"problem.flame.panelSub", "Plate out of place seen", 14, 640},
     {"problem.flame.errorPart", "AI saw the toolhead out of place 10 min ago", 26, 880},
 };
+
+/* the quick temperature chips: a label and degrees, per heater; the sheet adds a Job chip */
+typedef struct { const char *name; int t; } ps_preset_t;
+static const ps_preset_t PS_PRESETS_BED[] = {
+    {"Off", 0},
+    {"PLA", 60},
+    {"PETG", 80},
+    {"ABS", 100},
+    {"ASA", 100},
+    {"TPU", 50},
+};
+static const ps_preset_t PS_PRESETS_NOZZLE[] = {
+    {"Off", 0},
+    {"PLA", 210},
+    {"PETG", 240},
+    {"ABS", 260},
+    {"ASA", 260},
+    {"TPU", 230},
+};
+#define PS_PRESET_JOB "Job"

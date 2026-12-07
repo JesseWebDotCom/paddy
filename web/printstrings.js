@@ -1,4 +1,4 @@
-// Generated from help/printscreen.json by tools/genprintstrings.py. Do not edit.
+// Generated from help/printscreen.json and help/presets.json by tools/genprintstrings.py. Do not edit.
 const PS={
  "fit": {
   "title": {
@@ -208,5 +208,60 @@ const PS={
     "wake": "Tap to wake"
    }
   }
+ },
+ "presets": {
+  "job": "Job",
+  "bed": [
+   {
+    "name": "Off",
+    "t": 0
+   },
+   {
+    "name": "PLA",
+    "t": 60
+   },
+   {
+    "name": "PETG",
+    "t": 80
+   },
+   {
+    "name": "ABS",
+    "t": 100
+   },
+   {
+    "name": "ASA",
+    "t": 100
+   },
+   {
+    "name": "TPU",
+    "t": 50
+   }
+  ],
+  "nozzle": [
+   {
+    "name": "Off",
+    "t": 0
+   },
+   {
+    "name": "PLA",
+    "t": 210
+   },
+   {
+    "name": "PETG",
+    "t": 240
+   },
+   {
+    "name": "ABS",
+    "t": 260
+   },
+   {
+    "name": "ASA",
+    "t": 260
+   },
+   {
+    "name": "TPU",
+    "t": 230
+   }
+  ]
  }
 };

@@ -57,6 +57,8 @@ type Plate struct {
 type Project struct {
 	PrinterModel string  `json:"printerModel,omitempty"` // as written: "C12" or "Bambu Lab P1S"
 	NozzleMM     float64 `json:"nozzleMM,omitempty"`
+	NozzleC      int     `json:"nozzleC,omitempty"` // the nozzle temperature the first filament asks for
+	BedC         int     `json:"bedC,omitempty"`    // the bed temperature for the plate type the file was sliced for
 	LayerMM      float64 `json:"layerMM,omitempty"` // the layer height, 0.2 for example
 	BedMM        float64 `json:"bedMM,omitempty"`   // the plate it was sliced for, the long side
 	BedType      string  `json:"bedType,omitempty"`
@@ -263,6 +265,22 @@ func readProject(p *Project, raw []byte) {
 		p.LayerMM = n
 	}
 	p.BedType = str("curr_bed_type")
+	if n, err := strconv.Atoi(strings.TrimSpace(str("nozzle_temperature"))); err == nil && n > 0 {
+		p.NozzleC = n
+	}
+	bt := strings.ToLower(p.BedType)
+	key := "hot_plate_temp"
+	switch {
+	case strings.Contains(bt, "cool"):
+		key = "cool_plate_temp"
+	case strings.Contains(bt, "engineering"):
+		key = "eng_plate_temp"
+	case strings.Contains(bt, "textured"):
+		key = "textured_plate_temp"
+	}
+	if n, err := strconv.Atoi(strings.TrimSpace(str(key))); err == nil && n > 0 {
+		p.BedC = n
+	}
 	if v := str("enable_support"); v == "1" || v == "true" {
 		p.Support = true
 	}

@@ -803,6 +803,7 @@ typedef struct {
     int plates, part_count;  /* plates in the file; parts on this plate */
     char parts[3][28];       /* names of up to three of them */
     double layer_mm, nozzle_mm;
+    int job_nozzle_c, job_bed_c; /* the temperatures the print's own settings ask for, 0 when not known */
 } paddy_pinfo_t;
 bool paddy_pinfo_parse(const char *json, size_t len, paddy_pinfo_t *out);
 /* The item details card of the print screen. title: the model's title (else the job name); part: "Part: Feeder cover · plate 2 of 5" (only what is known);

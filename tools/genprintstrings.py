@@ -20,6 +20,8 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SRC = os.path.join(ROOT, "help", "printscreen.json")
+PRE = os.path.join(ROOT, "help", "presets.json")
+MAT = os.path.join(ROOT, "help", "materials.json")
 WEB = os.path.join(ROOT, "web", "printstrings.js")
 CH = os.path.join(ROOT, "tab5", "components", "paddy_core", "paddy_printstrings.h")
 EM = 0.64  # characters are at most this wide, in ems
@@ -76,9 +78,31 @@ def c_str(s):
     return json.dumps(s, ensure_ascii=False)
 
 
+def presets():
+    """The quick temperature chips, with the material names taken from the materials data. Returns (data, problems)."""
+    p, m = json.load(open(PRE)), json.load(open(MAT))
+    bad, out = [], {"job": p["jobLabel"], "bed": [], "nozzle": []}
+    for heater in ("bed", "nozzle"):
+        for c in p[heater]:
+            if c["id"] == "off":
+                name = "Off"
+            elif c["id"] in m["materials"]:
+                name = m["materials"][c["id"]]["name"]
+            else:
+                bad.append(f"preset {heater} {c['id']}: not a material in help/materials.json")
+                continue
+            if not 0 <= c["t"] <= p["limits"][heater]:
+                bad.append(f"preset {heater} {c['id']}: {c['t']} is outside 0 to {p['limits'][heater]}")
+            if len(name) > 6:
+                bad.append(f"preset {heater} {c['id']}: the label {name!r} is too long for a chip")
+            out[heater].append({"name": name, "t": c["t"]})
+    return out, bad
+
+
 def make_web(d):
-    return ("// Generated from help/printscreen.json by tools/genprintstrings.py. Do not edit.\n"
-            "const PS=" + json.dumps({"fit": d["fit"], "problems": d["problems"], "langs": d["langs"]}, ensure_ascii=False, indent=1) + ";\n")
+    pre, _ = presets()
+    return ("// Generated from help/printscreen.json and help/presets.json by tools/genprintstrings.py. Do not edit.\n"
+            "const PS=" + json.dumps({"fit": d["fit"], "problems": d["problems"], "langs": d["langs"], "presets": pre}, ensure_ascii=False, indent=1) + ";\n")
 
 
 def snake(k):
@@ -114,12 +138,21 @@ def make_c(d):
             f = d["fit"][grp]
             o.append("    {%s, %s, %d, %d}," % (c_str(ident), c_str(expand(text, d["worst"])), f["px"], f["width"]))
     o.append("};")
+    pre, _ = presets()
+    o += ["", "/* the quick temperature chips: a label and degrees, per heater; the sheet adds a Job chip */",
+          "typedef struct { const char *name; int t; } ps_preset_t;"]
+    for h in ("bed", "nozzle"):
+        o.append("static const ps_preset_t PS_PRESETS_%s[] = {" % h.upper())
+        for c in pre[h]:
+            o.append("    {%s, %d}," % (c_str(c["name"]), c["t"]))
+        o.append("};")
+    o.append("#define PS_PRESET_JOB %s" % c_str(pre["job"]))
     return "\n".join(o) + "\n"
 
 
 def main():
     d = json.load(open(SRC))
-    bad = problems(d)
+    bad = problems(d) + presets()[1]
     if bad:
         print("print screen words are wrong:")
         for b in bad:

@@ -1426,18 +1426,33 @@ int main(int argc, char **argv) {
         last_cmd[0] = 0;
         tap_down(219, 441); tap_up(); /* the Bed pill */
         shot("b-heat-sheet-bed");
-        EXPECT(tap_label("PLA 60"));
+        EXPECT(tap_label("PLA"));
         EXPECT(tap_label(LV_SYMBOL_PLUS));
         shot("b-heat-sheet-bed-65");
         EXPECT(tap_label("Set"));
         EXPECT(strstr(last_cmd, "\"bed\"") && strstr(last_cmd, "65"));
         last_cmd[0] = 0;
         tap_down(103, 441); tap_up(); /* the Nozzle pill */
-        EXPECT(tap_label("PETG 240"));
+        EXPECT(tap_label("PETG"));
         shot("b-heat-sheet-nozzle");
         for (int i = 0; i < 20; i++) tap_label(LV_SYMBOL_PLUS); /* clamps at 300 */
         EXPECT(tap_label("Set"));
         EXPECT(strstr(last_cmd, "\"nozzle\"") && strstr(last_cmd, "300"));
+        /* the Job chip: this print's own temperature, when a print is loaded; every material has its chip in one row */
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy hull\",\"filaments\":[],\"jobNozzleC\":235,\"jobBedC\":72,\"source\":\"library\"}");
+        feed(edit(PRINTING, "\"phase\":\"printing\"", "\"phase\":\"idle\""));
+        paddy_ui_goto("home");
+        spin(10);
+        tap_down(219, 441); tap_up();
+        shot("b-heat-sheet-chips");
+        EXPECT(tap_label("Job"));
+        EXPECT(tap_label("Set"));
+        EXPECT(strstr(last_cmd, "\"bed\"") && strstr(last_cmd, "72"));
+        tap_down(103, 441); tap_up();
+        EXPECT(tap_label("ASA") && tap_label("TPU") && tap_label("Off"));
+        EXPECT(tap_label("Job") && tap_label("Set"));
+        EXPECT(strstr(last_cmd, "\"nozzle\"") && strstr(last_cmd, "235"));
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}");
         paddy_ui_init(&cb, &lb); /* the same from Print details */
         paddy_ui_set_link(PADDY_LINK_LIVE);
         feed(cold);

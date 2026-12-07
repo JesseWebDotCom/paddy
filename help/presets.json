@@ -1,0 +1,11 @@
+{
+ "about": "The quick temperature chips of the temperature sheet (tap Nozzle or Bed). The web app (web/printstrings.js, PS.presets) and the Tab5 (tab5/components/paddy_core/paddy_printstrings.h) are generated from this file by tools/genprintstrings.py. A material id must exist in help/materials.json: its name is the label. 'off' is Off. The sheet adds a Job chip with the temperature the print's own settings ask for, when a print is loaded.",
+ "limits": {"bed": 110, "nozzle": 300},
+ "jobLabel": "Job",
+ "bed": [
+  {"id": "off", "t": 0}, {"id": "pla", "t": 60}, {"id": "petg", "t": 80}, {"id": "abs", "t": 100}, {"id": "asa", "t": 100}, {"id": "tpu", "t": 50}
+ ],
+ "nozzle": [
+  {"id": "off", "t": 0}, {"id": "pla", "t": 210}, {"id": "petg", "t": 240}, {"id": "abs", "t": 260}, {"id": "asa", "t": 260}, {"id": "tpu", "t": 230}
+ ]
+}

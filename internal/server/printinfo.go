@@ -38,6 +38,8 @@ type printInfoOut struct {
 	Parts      []string   `json:"parts,omitempty"`     // the names of up to three of them
 	LayerMM    float64    `json:"layerMM,omitempty"`
 	NozzleMM   float64    `json:"nozzleMM,omitempty"`
+	JobNozzleC int        `json:"jobNozzleC,omitempty"` // the temperatures the print's own settings ask for (the temperature sheet's Job chip)
+	JobBedC    int        `json:"jobBedC,omitempty"`
 	Source     string     `json:"source"` // library, printer or none
 }
 
@@ -168,6 +170,7 @@ func (s *Server) printInfo(w http.ResponseWriter, r *http.Request) {
 		out.Title, out.Designer, out.License, out.MakerWorld = info.Model.Title, info.Model.Designer, info.Model.License, info.Model.MakerWorld
 		out.Plates = len(info.Plates)
 		out.LayerMM, out.NozzleMM = info.Project.LayerMM, info.Project.NozzleMM
+		out.JobNozzleC, out.JobBedC = info.Project.NozzleC, info.Project.BedC
 		pl := sn.Plate
 		if pl < 1 {
 			pl = 1

@@ -234,7 +234,7 @@ func TestPrintInfoItemDetails(t *testing.T) {
 	cfg := `<config><plate><metadata key="index" value="1"/><filament id="1" type="PLA" color="#dc1e1e" used_g="5" used_m="1"/></plate>` +
 		`<plate><metadata key="index" value="2"/><object identify_id="11" name="Feeder cover"/><object identify_id="12" name="Clip"/><object identify_id="13" name="Plug"/><object identify_id="14" name="Spare"/>` +
 		`<filament id="1" type="PETG" color="#1e1edc" used_g="7.4" used_m="2"/></plate></config>`
-	proj := `{"layer_height":"0.16","nozzle_diameter":["0.4"],"printer_model":"Bambu Lab P1S"}`
+	proj := `{"layer_height":"0.16","nozzle_diameter":["0.4"],"printer_model":"Bambu Lab P1S","nozzle_temperature":["240"],"curr_bed_type":"Textured PEI Plate","textured_plate_temp":["80"],"hot_plate_temp":["70"]}`
 	f := threeMF(map[string][]byte{"Metadata/slice_info.config": []byte(cfg), "Metadata/project_settings.config": []byte(proj), "Metadata/plate_2.png": benchyLikePicture(), "3D/3dmodel.model": cubeModel("")})
 	if code, out := e.upload(t, "Details.gcode.3mf", f); code != 200 {
 		t.Fatalf("upload: %d %s", code, out)
@@ -248,6 +248,9 @@ func TestPrintInfoItemDetails(t *testing.T) {
 	}
 	if got.Plate != 2 || got.Plates != 2 || got.PartCount != 4 || len(got.Parts) != 3 || got.Parts[0] != "Feeder cover" {
 		t.Fatalf("plate/parts: %+v", got)
+	}
+	if got.JobNozzleC != 240 || got.JobBedC != 80 {
+		t.Fatalf("the print's own temperatures: nozzle %d bed %d", got.JobNozzleC, got.JobBedC)
 	}
 	if got.LayerMM != 0.16 || got.NozzleMM != 0.4 || got.Grams != 7.4 || len(got.Filaments) != 1 || got.Filaments[0].Type != "PETG" {
 		t.Fatalf("layer/nozzle/filament: %+v", got)

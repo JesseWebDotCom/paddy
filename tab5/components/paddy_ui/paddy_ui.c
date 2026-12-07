@@ -2909,28 +2909,40 @@ static void build_sheet(void) {
         btn(ac, 48, 424, 864, 80, "Close", 34, K_PRI, A_CLOSE, 0, 0);
         return;
     }
-    if (G.sheet == SH_HEAT) { /* tap the nozzle or bed: steps of 5, the usual materials, Set */
+    if (G.sheet == SH_HEAT) { /* tap the nozzle or bed: the quick chips for the usual materials and this print's own temperature, then the stepper, then Set */
         bool bed = G.hk == 1;
         lv_obj_t *hc = box(l, 160, 100, 960, 520, P.card, 32);
         lab(hc, bed ? "Bed temperature" : "Nozzle temperature", 54, P.text, 48, 30, 780, LV_TEXT_ALIGN_LEFT);
         btn(hc, 960 - 88 - 28, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
-        btn(hc, 48, 120, 200, 130, LV_SYMBOL_MINUS, 48, K_NORM, A_HSTEP, -5, 0);
-        btn(hc, 960 - 48 - 200, 120, 200, 130, LV_SYMBOL_PLUS, 48, K_NORM, A_HSTEP, 5, 0);
+        {   /* one row of large chips: Off, the materials, and Job when a print is loaded; the chip that matches the value is highlighted */
+            const ps_preset_t *pr = bed ? PS_PRESETS_BED : PS_PRESETS_NOZZLE;
+            int np = bed ? (int)(sizeof PS_PRESETS_BED / sizeof PS_PRESETS_BED[0]) : (int)(sizeof PS_PRESETS_NOZZLE / sizeof PS_PRESETS_NOZZLE[0]);
+            static const paddy_pinfo_t none;
+            const paddy_pinfo_t *pi = pinfo_get();
+            if (!pi->job[0] || strcmp(pi->job, G.st.job)) pi = &none;
+            int jt = bed ? pi->job_bed_c : pi->job_nozzle_c;
+            int n = np + (jt > 0 ? 1 : 0), gap = 10, cw = (864 - (n - 1) * gap) / n;
+            for (int i = 0; i < n; i++) {
+                bool job = i == np;
+                int t = job ? jt : pr[i].t;
+                int x = 48 + i * (cw + gap);
+                lv_obj_t *cb = btn(hc, x, 124, cw, 100, NULL, 0, G.hv == t ? K_SEL : K_NORM, A_HPRE, t, 0);
+                lv_color_t fg = G.hv == t ? hx(0xffffff) : P.text;
+                lab(cb, job ? PS_PRESET_JOB : pr[i].name, 24, G.hv == t ? hx(0xffffff) : P.dim, 0, 12, cw, LV_TEXT_ALIGN_CENTER);
+                char tv[16];
+                if (t == 0) snprintf(tv, sizeof tv, "Off"); else snprintf(tv, sizeof tv, "%d", t);
+                lab(cb, tv, 34, fg, 0, 46, cw, LV_TEXT_ALIGN_CENTER);
+            }
+        }
+        btn(hc, 48, 246, 200, 120, LV_SYMBOL_MINUS, 48, K_NORM, A_HSTEP, -5, 0);
+        btn(hc, 960 - 48 - 200, 246, 200, 120, LV_SYMBOL_PLUS, 48, K_NORM, A_HSTEP, 5, 0);
         char hvb[24];
         paddy_temp_text(hvb, sizeof hvb, G.hv, G.pf.units);
         if (G.hv == 0) snprintf(hvb, sizeof hvb, "Off");
-        lab(hc, hvb, 96, P.text, 260, 138, 440, LV_TEXT_ALIGN_CENTER);
+        lab(hc, hvb, 88, P.text, 260, 262, 440, LV_TEXT_ALIGN_CENTER);
         char lim[48];
         snprintf(lim, sizeof lim, "0 to %d\xC2\xB0", bed ? 110 : 300);
-        lab(hc, lim, 26, P.dim, 260, 100, 440, LV_TEXT_ALIGN_CENTER);
-        static const char *pn[4] = {"Off", "PLA", "PETG", "ABS"};
-        static const int pb[4] = {0, 60, 80, 100}, pz[4] = {0, 210, 240, 260};
-        for (int i = 0; i < 4; i++) {
-            char pl[40];
-            if (i == 0) snprintf(pl, sizeof pl, "Off");
-            else snprintf(pl, sizeof pl, "%s %d", pn[i], bed ? pb[i] : pz[i]);
-            btn(hc, 48 + i * (204 + 16), 272, 204, 84, pl, 30, G.hv == (bed ? pb[i] : pz[i]) ? K_SEL : K_NORM, A_HPRE, bed ? pb[i] : pz[i], 0);
-        }
+        lab(hc, lim, 24, P.dim, 260, 236, 440, LV_TEXT_ALIGN_CENTER);
         btn(hc, 48, 392, 300, 100, "Cancel", 34, K_NORM, A_CLOSE, 0, 0);
         btn(hc, 48 + 300 + 20, 392, 960 - 96 - 320, 100, "Set", 36, K_PRI, A_HSET, 0, 0);
         return;
