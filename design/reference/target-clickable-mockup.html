@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Printer Touch UI — Clickable Mockup</title>
+<style>
+:root{color-scheme:dark;--bg:#090b0f;--surface:#171a20;--surface2:#20242c;--line:#303640;--text:#f5f7fa;--muted:#a0a8b4;--blue:#1684ff;--green:#35d486;--amber:#ffb33b;--red:#ff5f5f;--scale:1}
+*{box-sizing:border-box}body{margin:0;background:#0d1015;color:var(--text);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+.app{max-width:1540px;margin:0 auto;padding:24px}
+.top{display:flex;align-items:center;justify-content:space-between;margin:0 auto 14px;max-width:1280px;color:#c5cbd4;font-size:14px}
+.brand{font-weight:650;letter-spacing:.02em}.hint{color:#8b94a2}
+.nav{max-width:1280px;margin:0 auto 18px;display:flex;gap:8px;flex-wrap:wrap}
+.nav button{background:#191d24;border:1px solid #2b3039;color:#cbd2dc;border-radius:9px;padding:8px 12px;font-size:13px;cursor:pointer}
+.nav button.active{background:#202d40;color:#fff;border-color:#2b82ea}
+.stage{width:min(100%,1280px);aspect-ratio:16/9;margin:auto;padding:clamp(12px,1.5vw,22px);border:1px solid #383e47;border-radius:22px;background:linear-gradient(145deg,#252a33,#111318 30%,#20242b);box-shadow:0 24px 70px #0009,inset 0 1px 1px #ffffff30;position:relative}
+.display{height:100%;width:100%;overflow:hidden;border-radius:13px;background:var(--bg);position:relative}
+.page{height:100%;width:100%;padding:3.2% 4%;display:none;position:absolute;inset:0;overflow:hidden}
+.page.active{display:flex;flex-direction:column}
+.header{height:9%;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.title{font-size:clamp(22px,2.4vw,34px);font-weight:650;letter-spacing:-.035em}
+.small-title{font-size:clamp(18px,1.8vw,25px);font-weight:620}
+.icon-btn{width:42px;height:42px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:#fff;font-size:20px;cursor:pointer}
+.connection{display:flex;align-items:center;gap:9px;color:#c9d0da;font-size:clamp(12px,1.1vw,15px)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--green);display:inline-block;box-shadow:0 0 12px #35d48660}
+.sound{border:0;background:transparent;color:#dce2ea;font-size:18px;margin-left:12px;cursor:pointer}
+.sound.muted{color:var(--amber)}
+.dashboard{display:grid;grid-template-columns:42% 58%;gap:2.5%;min-height:0;flex:1;padding-top:1.5%}
+.leftcol{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.job{font-size:clamp(24px,2.6vw,37px);font-weight:650;letter-spacing:-.04em}
+.progressrow{display:flex;align-items:center;gap:5%;flex:1;min-height:0}
+.ring{width:min(40%,180px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--blue) 0 68%,#303640 68%);position:relative}
+.ring:before{content:"";position:absolute;inset:10%;border-radius:50%;background:#11141a}
+.ring span{position:relative;font-size:clamp(25px,3vw,42px);font-weight:650}
+.remain strong{display:block;font-size:clamp(23px,2.8vw,38px);letter-spacing:-.04em}.remain span{color:var(--muted);font-size:clamp(13px,1.4vw,18px)}
+.preview{border:1px solid #3b424d;border-radius:15px;background:radial-gradient(ellipse at 50% 65%,#262b32,#0a0c10 70%);overflow:hidden;display:grid;place-items:center;position:relative}
+.preview svg{width:100%;height:100%}
+.camera{height:100%;width:100%;background:#101318;position:relative;display:grid;place-items:center;overflow:hidden}
+.camera svg{height:100%;width:100%;position:absolute;inset:0}
+.camerabadge{position:absolute;top:18px;left:20px;padding:8px 12px;background:#0b0e13c9;border:1px solid #ffffff1e;border-radius:10px;color:#fff}
+.camerafoot{position:absolute;left:18px;right:18px;bottom:16px;padding:12px 16px;background:#0a0c10d9;border:1px solid #ffffff22;border-radius:12px;display:flex;align-items:center;gap:14px}
+.bar{height:8px;background:#3a404a;border-radius:10px;overflow:hidden;flex:1}.bar i{display:block;height:100%;width:68%;background:var(--blue);border-radius:10px}
+.temps{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:13px;background:var(--surface);padding:12px 15px;margin:12px 0}
+.temp{flex:1;display:flex;align-items:center;gap:10px;min-width:0}.temp+.temp{border-left:1px solid var(--line);padding-left:16px}
+.temp .sym{font-size:19px;color:#b2bdca}.temp small{display:block;color:var(--muted);font-size:12px}.temp b{font-size:clamp(15px,1.6vw,21px)}
+.actions{display:flex;gap:10px}.btn{padding:12px 18px;border:1px solid #3a414b;border-radius:12px;background:var(--surface2);color:#f5f7fa;font-size:clamp(14px,1.3vw,17px);font-weight:600;cursor:pointer;min-height:46px}
+.btn.primary{background:var(--blue);border-color:#1684ff;color:white}.btn.flex{flex:1}.btn.danger{color:#ff8989;border-color:#603338}.btn:hover,.nav button:hover{filter:brightness(1.14)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;flex:1;min-height:0;padding-top:16px}
+.card{border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#1c2027,#14171d);padding:16px;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.spool{width:70px;height:70px;border-radius:50%;border:12px solid #89909b;background:#242932;box-shadow:inset 0 0 0 8px #11141a;margin:4px auto 10px}
+.spool.black{border-color:#454b55}.spool.white{border-color:#d2d6dc}
+.card h3{font-size:18px;margin:4px 0}.muted{color:var(--muted)}.low{color:var(--amber);font-size:12px;font-weight:700}
+.detailtop{display:grid;grid-template-columns:28% 1fr;gap:20px;min-height:38%;margin-top:12px}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0;flex:1}
+.metric{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px}.metric small{display:block;color:var(--muted)}.metric b{font-size:20px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;margin:12px 0}
+.control{border:1px solid var(--line);background:var(--surface);border-radius:15px;padding:14px;display:flex;flex-direction:column;justify-content:space-between}
+.current-target{display:flex;justify-content:space-around;text-align:center;margin:8px 0}.current-target strong{font-size:28px}.stepper{display:flex;gap:9px}.stepper button{height:44px;flex:1;border-radius:11px;background:#2a3039;border:1px solid #414854;color:#fff;font-size:24px;cursor:pointer}
+.preset-row{display:flex;align-items:center;gap:8px}.chip{border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:8px 13px;color:#dce1e8;cursor:pointer}.chip.selected{background:#17365a;border-color:#287fde}
+.settings-list{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1;padding:12px 0}
+.setting{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:16px 18px;display:flex;align-items:center;gap:13px;font-size:clamp(16px,1.5vw,20px);cursor:pointer}
+.setting span:first-child{font-size:23px;color:#c4cfdd}.chev{margin-left:auto;color:#8893a1}
+.alert{flex:1;margin:10px 0 14px;border:1px solid var(--line);border-radius:16px;background:#171a20;overflow:hidden;display:flex}
+.alert .stripe{width:9px;background:var(--amber);flex-shrink:0}.alert.error .stripe{background:var(--red)}
+.alertbody{padding:20px 24px;display:flex;flex-direction:column;justify-content:space-between;flex:1}
+.alert h2{margin:0;font-size:clamp(24px,2.7vw,36px)}.alert.warn h2,.alert.warn .alert-icon{color:var(--amber)}.alert.error h2,.alert.error .alert-icon{color:var(--red)}
+.alert p{margin:8px 0;color:#c7cdd6;font-size:clamp(14px,1.4vw,18px)}
+.complete-layout{display:grid;grid-template-columns:42% 58%;align-items:center;gap:24px;flex:1;padding:10px 3%}
+.complete-mark{font-size:clamp(44px,6vw,78px);color:var(--green);line-height:1}.complete-title{font-size:clamp(27px,3.3vw,45px);color:var(--green);font-weight:700;margin:8px 0}
+.complete-desc{color:#c8d0da;font-size:18px}.complete-layout .preview{height:90%}
+.fileline{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);background:var(--surface);border-radius:13px;padding:15px 18px;margin:10px 0}
+.inline{display:flex;align-items:center;gap:12px}
+.network-card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);padding:13px 16px;border-radius:12px}
+.foot{max-width:1280px;margin:13px auto 0;display:flex;justify-content:space-between;color:#737d8b;font-size:12px}
+/* Refined printer home screen */
+#home{padding:1.8% 2.1% 1.6%;gap:1.4%;background:radial-gradient(ellipse at 52% -24%,#253249 0,transparent 48%),linear-gradient(145deg,#111720,#0c1017 72%)}
+#home .header{height:8%;min-height:34px;border-bottom:1px solid #ffffff0b;padding:0 1.1% 1%;}
+.home-brand{display:flex;align-items:center;gap:10px;font-size:clamp(13px,1.2vw,16px);font-weight:600;color:#f1f5fa}
+.home-brand .wifi{color:#32d583;font-size:18px}
+.home-tools{display:flex;align-items:center;gap:8px}
+.page-dots{display:flex;gap:6px;margin-right:clamp(22px,5vw,72px)}
+.page-dots i{width:7px;height:7px;background:#414b5a;border-radius:50%}.page-dots i:first-child{width:20px;border-radius:6px;background:#4c9aff}
+.tool-pill{height:32px;min-width:34px;padding:0 9px;border:1px solid #394353;border-radius:10px;background:#1b2430;color:#cfd8e5;display:grid;place-items:center;font-size:15px}
+.tool-pill.gear-tool{width:42px;height:42px;font-size:22px;border-radius:13px}
+.tool-pill.amber{width:42px;height:42px;border-radius:13px;font-size:20px}
+.tool-pill.spools{display:flex;align-items:center;justify-content:center;gap:5px;min-width:72px;padding:0 10px}
+.spool-dot{display:block;width:11px;height:11px;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff30}
+.spool-dot.blue{background:#58a6ff}.spool-dot.red{background:#f16a73}.spool-dot.white{background:#d8dde7}.spool-dot.green{background:#58d69a}
+.tool-pill.green{border-color:#17683f;color:#40da8d;background:#11281f}.tool-pill.amber{border-color:#80601d;color:#ffd061;background:#2c2514}
+.home-main{display:flex;flex-direction:column;gap:clamp(6px,1vw,10px);flex:1;min-height:0}
+.status-card{position:relative;overflow:hidden;min-height:41%;border:1px solid #303b4b;border-radius:17px;padding:1.5% 2%;background:linear-gradient(120deg,#1b2533,#171d27 72%);box-shadow:inset 0 1px #ffffff0b,0 6px 22px #0003;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;column-gap:2%;align-items:center}
+.status-card:after{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:#3689f6;opacity:.8}
+.status-kicker{grid-column:1/-1;color:#62a6ff;text-transform:uppercase;letter-spacing:.13em;font-size:clamp(10px,.95vw,13px);font-weight:750}
+.status-title{grid-column:1;grid-row:1;display:flex;align-items:center;gap:12px;font-size:clamp(34px,3.8vw,56px);line-height:1;font-weight:760;letter-spacing:-.045em;color:#4b9aff}
+.status-symbol{width:clamp(40px,4vw,54px);height:clamp(40px,4vw,54px);border-radius:13px;border:1px solid #3177c9;background:#172b42;display:grid;place-items:center;font-size:clamp(19px,2vw,26px);color:#62a6ff}
+.status-metric{grid-column:2;grid-row:1/3;display:flex;align-items:baseline;color:#4b9aff;font-size:clamp(100px,13vw,184px);font-weight:800;letter-spacing:-.085em;line-height:.82;padding-right:.04em;white-space:nowrap}
+.status-metric small{font-size:.3em;letter-spacing:-.04em;margin-left:2px}
+.status-time{grid-column:1;grid-row:2/4;align-self:center;font-size:clamp(48px,5.5vw,76px);font-weight:790;letter-spacing:-.055em;line-height:.98;margin-top:8px;white-space:nowrap}
+.status-sub{grid-column:2;grid-row:3;align-self:start;justify-self:start;font-size:clamp(16px,1.8vw,23px);color:#a8b5c6;font-weight:650;margin-top:0}
+.home-progress{height:10px;border-radius:99px;background:#283241;overflow:hidden;box-shadow:inset 0 1px 3px #0007}
+.home-progress i{display:block;width:25%;height:100%;border-radius:99px;background:linear-gradient(90deg,#3589f6,#55a5ff);box-shadow:0 0 12px #388af566}
+.home-tips{display:grid;gap:7px;min-height:0;flex:1}
+.tip-row{min-height:0;border:1px solid #2a3441;border-radius:15px;background:linear-gradient(110deg,#1a222d,#171d26);display:flex;align-items:center;gap:12px;padding:6px 12px;box-shadow:inset 0 1px #ffffff08}
+.tip-icon{width:38px;height:38px;flex:0 0 38px;border-radius:12px;display:grid;place-items:center;background:#312716;border:1px solid #74551a;color:#ffb83f;font-size:19px}
+.tip-icon.red{background:#321e22;border-color:#773238;color:#ff625e}
+.tip-copy{min-width:0}.tip-copy strong{display:block;font-size:clamp(15px,1.65vw,21px);letter-spacing:-.025em;line-height:1.1}.tip-copy span{display:block;color:#a4afbe;font-size:clamp(11px,1.05vw,14px);margin-top:2px}
+.tip-extra{margin-left:auto;display:flex;align-items:center;gap:8px;flex-shrink:0;padding-left:12px}
+.airflow-tag,.temp-tag{display:flex;align-items:center;gap:7px;border:1px solid #344252;border-radius:11px;background:#202a37;padding:7px 10px;color:#c7d2e0;font-size:clamp(10px,.95vw,13px);font-weight:700;white-space:nowrap}
+.airflow-mark{color:#5da8ff;font-size:20px;line-height:1}
+.temp-tag{display:block;text-align:right;min-width:96px;background:#2b2024;border-color:#5c343a}
+.temp-tag small{display:block;color:#b6a5a8;font-size:9px;letter-spacing:.08em;text-transform:uppercase}
+.temp-tag b{color:#ff8a82;font-size:clamp(13px,1.2vw,16px)}
+.home-actions{display:flex;gap:7px;min-height:clamp(43px,6.7vw,58px)}
+.home-actions .btn{border-radius:14px;min-height:0;padding:8px 14px;font-size:clamp(14px,1.45vw,18px);box-shadow:0 4px 12px #0003}
+.home-actions .primary{flex:1.05;background:linear-gradient(180deg,#4c9bff,#247ae5);border-color:#3b8cf5}
+.home-actions .danger{flex:1;border-color:#663b3f;background:#1d2028;color:#ff6e69}
+.home-actions .more{min-width:20%;background:#202833}
+@media(max-width:850px){#home{padding:1.6%}.status-card{padding:1.5% 2%;}.status-metric{font-size:clamp(90px,13vw,140px)}.status-time{font-size:clamp(48px,5.5vw,70px)}.tip-icon{width:32px;height:32px;flex-basis:32px}.home-actions .btn{padding:5px 8px}}
+@media(max-width:850px){.app{padding:12px}.stage{padding:9px;border-radius:16px}.page{padding:3%}.dashboard{grid-template-columns:40% 60%;gap:1.5%}.ring{width:38%}.nav{gap:5px}.nav button{padding:6px 8px;font-size:11px}.btn{min-height:38px;padding:8px 12px}.temps{padding:8px}.temp+.temp{padding-left:8px}.temp{gap:5px}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="top"><div class="brand">PRINTER UI <span class="hint">· clickable concept</span></div><div class="hint">Landscape 16:9 · 5-inch display</div></div>
+<nav class="nav" aria-label="Prototype screens">
+<button class="active" data-go="home">Print</button><button data-go="camera">Camera</button><button data-go="details">Details</button><button data-go="files">Files</button><button data-go="filaments">Filaments</button><button data-go="controls">Controls</button><button data-go="settings">Settings</button><button data-go="alerts">Alerts</button><button data-go="complete">Complete</button>
+</nav>
+<div class="stage"><div class="display">
+<section class="page active" id="home">
+<div class="header"><div class="home-brand"><span class="wifi">⌁</span><span>Bambu P1S</span></div><div class="page-dots" aria-label="Home screen 1 of 4"><i></i><i></i><i></i><i></i></div><div class="home-tools"><button class="tool-pill green" data-go="camera" title="View camera">◉</button><button class="tool-pill spools" data-go="filaments" title="Filament"><i class="spool-dot blue"></i><i class="spool-dot red"></i><i class="spool-dot white"></i><i class="spool-dot green"></i></button><button class="tool-pill amber" data-go="controls" title="Lights">☼</button><button class="tool-pill gear-tool" data-go="settings" title="Settings">⚙</button></div></div>
+<div class="home-main">
+<div class="status-card"><div class="status-title"><span class="status-symbol">▣</span><span>PRINTING</span></div><div class="status-metric">25<small>%</small></div><div class="status-time">1 h 24 m</div><div class="status-sub">Ready by 11:06 PM</div></div>
+<div class="home-progress" role="progressbar" aria-label="Print progress" aria-valuenow="25" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+<div class="home-tips"><div class="tip-row"><span class="tip-icon">▯</span><div class="tip-copy"><strong>Keep door open a little</strong><span>PLA likes cool air</span></div><div class="tip-extra"><span class="airflow-tag"><span class="airflow-mark">≋</span> AIRFLOW</span></div></div><div class="tip-row"><span class="tip-icon red">♧</span><div class="tip-copy"><strong>Do not touch inside</strong><span>Nozzle and bed can burn you</span></div><div class="tip-extra"><span class="temp-tag"><small>Nozzle</small><b>215°</b></span><span class="temp-tag"><small>Bed</small><b>60°</b></span></div></div></div>
+<div class="home-actions"><button class="btn primary" id="pauseBtn">Ⅱ &nbsp; Pause</button><button class="btn danger" id="stopBtn">◻ &nbsp; Hold to stop</button><button class="btn more" data-go="details">••• &nbsp; More</button></div>
+</div>
+</section>
+<section class="page" id="camera">
+<div class="camera"><svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice"><rect width="1280" height="720" fill="#10141b"/><path d="M90 70h1100M130 73v230M1150 73v230" stroke="#7e8794" stroke-width="24"/><rect x="545" y="75" width="190" height="150" rx="25" fill="#303741"/><path d="M640 220v95" stroke="#d2d7df" stroke-width="15"/><path d="M620 315h40l-20 42z" fill="#e6a746"/><path d="M0 475 640 305l640 170-640 225z" fill="#303640" stroke="#747e8b" stroke-width="8"/><path d="M340 442 640 365l300 77v170l-300 70-300-70z" fill="#aeb5be" stroke="#e2e5e9" stroke-width="5"/><path d="M340 442l300 78 300-78M640 520v159M340 442v170M940 442v170" fill="none" stroke="#727b87" stroke-width="9"/><path d="M420 462v134M520 488v132M760 488v132M860 462v134" stroke="#6f7782" stroke-width="5"/></svg><div class="camerabadge">‹ &nbsp; Live camera</div><div class="camerafoot"><span>Desk organizer · 68%</span><div class="bar"><i></i></div><button class="btn" id="camPause">Ⅱ</button><button class="btn" id="fullBtn">⛶</button></div></div>
+</section>
+<section class="page" id="details">
+<div class="header"><button class="icon-btn" data-go="home">‹</button><div class="small-title">Print details</div><div class="connection"><i class="dot"></i>Printing</div></div>
+<div class="detailtop"><div class="preview"><svg viewBox="0 0 300 180"><rect width="300" height="180" fill="#171b22"/><path d="m45 75 105-32 105 32v68l-105 30L45 143z" fill="#aab1ba"/><path d="m45 75 105 37 105-37m-105 37v61" fill="none" stroke="#747c87" stroke-width="3"/><path d="M85 87v50m42-36v49m42-49v49m42-63v50" stroke="#747c87" stroke-width="2"/></svg></div><div><h2 style="margin:4px 0">Desk organizer</h2><div class="muted">Printing · 42 min remaining</div><div class="bar" style="margin-top:18px"><i></i></div><button class="btn" style="margin-top:14px" data-go="camera">View camera</button></div></div>
+<div class="metrics"><div class="metric"><small>Elapsed</small><b>1h 18m</b></div><div class="metric"><small>Progress</small><b>68%</b></div><div class="metric"><small>Layers</small><b>312 / 460</b></div><div class="metric"><small>Filament used</small><b>18.4 m</b></div><div class="metric"><small>Nozzle</small><b>215°</b></div><div class="metric"><small>Bed</small><b>60°</b></div></div>
+</section>
+<section class="page" id="files">
+<div class="header"><div class="small-title">Files</div><div class="muted">Recent prints</div><button class="btn" data-go="home">Back to print</button></div>
+<div class="fileline"><div class="inline"><span style="font-size:25px">▱</span><div><b>Desk organizer</b><div class="muted">PLA Gray · 2h 00m</div></div></div><button class="btn primary" data-go="details">Preview</button></div>
+<div class="fileline"><div class="inline"><span style="font-size:25px">▱</span><div><b>Cable clip set</b><div class="muted">PETG Black · 48m</div></div></div><button class="btn" data-go="details">Preview</button></div>
+<div class="fileline"><div class="inline"><span style="font-size:25px">▱</span><div><b>Plant label</b><div class="muted">PLA White · 26m</div></div></div><button class="btn" data-go="details">Preview</button></div>
+<div style="margin-top:auto"><button class="btn primary" data-go="files">Browse files on server</button></div>
+</section>
+<section class="page" id="filaments">
+<div class="header"><button class="icon-btn" data-go="settings">‹</button><div class="small-title">Filaments</div><div class="muted">3 spools</div></div>
+<div class="cards">
+<div class="card"><div><div class="spool"></div><small class="muted">Slot 1 · Loaded</small><h3>PLA Gray</h3><div class="bar"><i style="width:72%"></i></div></div><div><b>72%</b><div class="muted">≈ 8h 24m left</div></div></div>
+<div class="card"><div><div class="spool black"></div><small class="muted">Slot 2</small><h3>PETG Black</h3><div class="bar"><i style="width:34%"></i></div></div><div><b>34%</b><div class="muted">≈ 3h 58m left</div></div></div>
+<div class="card"><div><div class="spool white"></div><small class="muted">Slot 3</small><h3>PLA White <span class="low">LOW</span></h3><div class="bar"><i style="width:8%;background:var(--amber)"></i></div></div><div><b>8%</b><div class="muted">≈ 12m left</div></div></div>
+</div><div class="actions"><button class="btn flex" id="loadBtn">Load / unload</button><button class="btn primary flex" data-go="filaments">Manage spool</button></div>
+</section>
+<section class="page" id="controls">
+<div class="header"><button class="icon-btn" data-go="settings">‹</button><div class="small-title">Printer controls</div><div class="muted">Changes apply to printer</div></div>
+<div class="controls">
+<div class="control"><div><b>♨ &nbsp; Nozzle</b><div class="current-target"><div><small class="muted">Current</small><br><strong id="nozzleCurrent">215°</strong></div><div><small class="muted">Target</small><br><strong id="nozzleTarget">215°</strong></div></div></div><div class="stepper"><button data-temp="nozzle" data-delta="-5">−</button><button data-temp="nozzle" data-delta="5">+</button></div></div>
+<div class="control"><div><b>▱ &nbsp; Bed</b><div class="current-target"><div><small class="muted">Current</small><br><strong id="bedCurrent">60°</strong></div><div><small class="muted">Target</small><br><strong id="bedTarget">60°</strong></div></div></div><div class="stepper"><button data-temp="bed" data-delta="-5">−</button><button data-temp="bed" data-delta="5">+</button></div></div>
+</div><div class="preset-row"><span class="muted">Presets</span><button class="chip selected" data-preset="PLA">PLA</button><button class="chip" data-preset="PETG">PETG</button><button class="chip" data-preset="Cooldown">Cooldown</button><span class="muted" style="margin-left:auto">Fan 50%</span><input type="range" min="0" max="100" value="50"></div>
+<div class="actions" style="margin-top:auto"><button class="btn flex" data-go="settings">Cancel</button><button class="btn primary flex" id="applyBtn">Apply temperature targets</button></div>
+</section>
+<section class="page" id="settings">
+<div class="header"><button class="icon-btn" data-go="home">‹</button><div class="small-title">Settings</div><div class="inline"><button class="sound" id="muteSettings" title="Mute/unmute alerts">🔊</button><span class="muted">Sound on</span></div></div>
+<div class="settings-list">
+<button class="setting" data-go="controls"><span>♨</span>Printer controls <span class="chev">›</span></button>
+<button class="setting" data-go="filaments"><span>◉</span>Filament management <span class="chev">›</span></button>
+<button class="setting" id="displaySound"><span>◐</span>Display & sound <span class="chev">›</span></button>
+<button class="setting" id="networkSettings"><span>⌁</span>Network <span class="chev">›</span></button>
+<button class="setting" data-go="alerts"><span>⌁</span>Diagnostics & alerts <span class="chev">›</span></button>
+<button class="setting" id="aboutSetting"><span>ⓘ</span>About printer <span class="chev">›</span></button>
+</div><div class="network-card"><i class="dot"></i><span>Printer connected</span><span class="muted" style="margin-left:auto">One status · details in Network</span></div>
+</section>
+<section class="page" id="alerts">
+<div class="header"><button class="icon-btn" data-go="settings">‹</button><div class="small-title">Alerts & troubleshooting</div><span class="muted">Examples</span></div>
+<div class="alert warn"><div class="stripe"></div><div class="alertbody"><div><div class="alert-icon">⚠ &nbsp; ATTENTION</div><h2>Filament is running low</h2><p>About 12 minutes left on this spool.</p><div class="fileline"><b>Desk organizer · 68%</b><span class="muted">Printing</span></div></div><div class="actions"><button class="btn primary flex">Continue</button><button class="btn flex" data-go="filaments">Change filament</button><button class="btn">Dismiss</button></div></div></div>
+<div class="actions"><button class="btn" id="showError">Preview error state</button><button class="btn" id="showDisconnect">Preview connection issue</button></div>
+</section>
+<section class="page" id="complete">
+<div class="header"><button class="icon-btn" data-go="home">‹</button><div class="connection"><i class="dot"></i>Printer connected</div><button class="sound" id="muteComplete" title="Mute/unmute alerts">🔊</button></div>
+<div class="complete-layout"><div><div class="complete-mark">✓</div><div class="complete-title">Print complete</div><div class="complete-desc">Desk organizer · 2h 06m</div></div><div class="preview"><svg viewBox="0 0 500 300"><rect width="500" height="300" fill="#171b22"/><path d="m85 120 165-55 165 55v105l-165 48-165-48z" fill="#b5bcc5"/><path d="m85 120 165 58 165-58m-165 58v95" fill="none" stroke="#7b838e" stroke-width="4"/><path d="M140 140v75m70-50v85m90-85v85m70-110v75" stroke="#7b838e" stroke-width="3"/></svg></div></div><div class="actions"><button class="btn primary flex" data-go="home">Done</button><button class="btn flex" data-go="details">View details</button></div>
+</section>
+</div></div>
+<div class="foot"><span>Tap the tabs or on-screen controls to explore.</span><span>Prototype only · printer actions are simulated</span></div>
+</div>
+<script>
+const pages=[...document.querySelectorAll(".page")], tabs=[...document.querySelectorAll(".nav button")];
+function go(id){pages.forEach(p=>p.classList.toggle("active",p.id===id));tabs.forEach(b=>b.classList.toggle("active",b.dataset.go===id));}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){go(b.dataset.go);}});
+function setMute(){const ids=["muteHome","muteSettings","muteComplete"];const muted=document.body.classList.toggle("muted");ids.forEach(id=>{const b=document.getElementById(id);if(b){b.textContent=muted?"🔇":"🔊";b.classList.toggle("muted",muted);}});const label=document.querySelector("#settings .header .muted");if(label)label.textContent=muted?"Muted":"Sound on";}
+["muteHome","muteSettings","muteComplete"].forEach(id=>document.getElementById(id)?.addEventListener("click",setMute));
+document.getElementById("pauseBtn").addEventListener("click",e=>{e.currentTarget.textContent=e.currentTarget.textContent.includes("Pause")?"▶  Resume":"Ⅱ  Pause";});
+document.getElementById("camPause").addEventListener("click",e=>{e.currentTarget.textContent=e.currentTarget.textContent.includes("Ⅱ")?"▶":"Ⅱ";});
+document.getElementById("stopBtn").addEventListener("click",e=>{e.currentTarget.textContent="Confirm stop?";setTimeout(()=>e.currentTarget.textContent="■ Stop",1800);});
+document.querySelectorAll("[data-temp]").forEach(b=>b.addEventListener("click",()=>{const type=b.dataset.temp;const target=document.getElementById(type+"Target");let val=parseInt(target.textContent);val=Math.max(0,Math.min(type==="bed"?120:300,val+Number(b.dataset.delta)));target.textContent=val+"°";}));
+document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-preset]").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");const vals=b.dataset.preset==="PLA"?[215,60]:b.dataset.preset==="PETG"?[240,80]:[0,0];document.getElementById("nozzleTarget").textContent=vals[0]+"°";document.getElementById("bedTarget").textContent=vals[1]+"°";}));
+document.getElementById("applyBtn").addEventListener("click",e=>{e.currentTarget.textContent="Targets applied ✓";setTimeout(()=>e.currentTarget.textContent="Apply temperature targets",1500);});
+document.getElementById("loadBtn").addEventListener("click",e=>{e.currentTarget.textContent=e.currentTarget.textContent.includes("Load /")?"Loading filament…":"Load / unload";setTimeout(()=>e.currentTarget.textContent="Load / unload",1600);});
+document.getElementById("showError").addEventListener("click",()=>{const box=document.querySelector("#alerts .alert");box.classList.remove("warn");box.classList.add("error");box.querySelector(".alert-icon").textContent="⛔  PRINT PAUSED";box.querySelector("h2").textContent="Filament runout detected";box.querySelector("p").textContent="The print is paused safely. Load filament to resume.";box.querySelector(".btn.primary").textContent="Resume print";});
+document.getElementById("showDisconnect").addEventListener("click",()=>{const box=document.querySelector("#alerts .alert");box.classList.remove("error");box.classList.add("warn");box.querySelector(".alert-icon").textContent="⌁  CONNECTION ISSUE";box.querySelector("h2").textContent="Printer connection lost";box.querySelector("p").textContent="Last update 2 minutes ago. Retry to refresh status.";box.querySelector(".btn.primary").textContent="Retry connection";});
+document.getElementById("displaySound").addEventListener("click",()=>{alert("Display & sound settings: brightness, alert volume, completion chime, warning tone, error tone, mute.");});
+document.getElementById("networkSettings").addEventListener("click",()=>{alert("Network details: Wi-Fi name, signal, server connection, last update, reconnect.");});
+document.getElementById("aboutSetting").addEventListener("click",()=>{alert("Printer information and firmware details.");});
+document.getElementById("fullBtn").addEventListener("click",()=>document.querySelector(".stage").requestFullscreen?.());
+</script>
+</body></html>
