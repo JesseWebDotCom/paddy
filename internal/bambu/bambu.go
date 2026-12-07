@@ -199,12 +199,12 @@ type State struct {
 	// SoundTest is when (unix milliseconds) someone asked the Tab5 to play its test chime; a screen plays it when the number changes.
 	SoundTest int64 `json:"soundTest,omitempty"`
 	// EndedAt is when the server saw the print finish or fail (unix seconds); 0 when it did not see it happen, so the result is old news.
-	EndedAt    int64  `json:"endedAt,omitempty"`
-	Job        string `json:"job"`
-	Percent    int    `json:"percent"`
-	Layer      int    `json:"layer"`
-	Layers     int    `json:"layers"`
-	Minutes    int    `json:"minutes"`              // remaining
+	EndedAt int64  `json:"endedAt,omitempty"`
+	Job     string `json:"job"`
+	Percent int    `json:"percent"`
+	Layer   int    `json:"layer"`
+	Layers  int    `json:"layers"`
+	Minutes int    `json:"minutes"` // remaining
 	// TempUnit ("C" or "F"), Clock24, DateOrder ("mdy" or "dmy") and RegionName are the units the server chose (its Region and units setting); every
 	// screen shows temperatures and times with them. All temperatures in the state stay in degrees C.
 	TempUnit   string `json:"tempUnit,omitempty"`

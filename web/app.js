@@ -92,7 +92,7 @@ const keep=(k,v)=>{try{localStorage.setItem('paddy.'+k,v)}catch(e){}};
 let AMS=[],EXT=null;
 const SPEEDS=['Silent','Standard','Sport','Ludicrous'];
 let S={screen:'home',stack:[],mode:'idle',conn:'offline',theme:store('theme','dark'),tint:store('tint','0')==='1',anim:store('anim','1')==='1',light:false,
- nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,heat:Object.assign(heatNew(),{from:[undefined,undefined]}),sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,lib:null,libTab:'library',pf:null,fs:null,queue:null,cfg:{pricePerKg:0,kwhPrice:0,watts:100,currency:'$',timelapse:false},tls:null,objs:null,objSel:[],sch:null,qdismiss:false,role:'control',clean:0,cool:[],cooled:false,audit:null,snaps:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),vol:store('vol','2'),units:store('units','C'),clock24:store('clock24','0')==='1',quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,hasState:false,sstage:'full',off:false,hop:0,hopAt:0,sx:0,sy:0,offMin:offClamp(+store('off','30')),dimLv:dimClamp(+store('dim','2')),fw:'',fwNew:'',door:false,ack:'',wifi:'',err:'',cam:true};
+ nozzle:[0,0],bed:[0,0],chamber:0,fan:0,speed:2,pct:0,remain:0,layer:0,total:0,job:'',stage:0,sel:0,heat:Object.assign(heatNew(),{from:[undefined,undefined]}),sheet:null,confirm:null,draft:null,overlays:true,dismissed:false,authed:null,lib:null,libTab:'library',pf:null,fs:null,queue:null,cfg:{pricePerKg:0,kwhPrice:0,watts:100,currency:'$',timelapse:false},tls:null,objs:null,objSel:[],sch:null,qdismiss:false,role:'control',clean:0,cool:[],cooled:false,audit:null,snaps:null,al:null,people:[],askOn:false,errCode:'',alerts:[],sinfo:null,join:null,pend:[],srv:true,problem:'',lastSeen:0,open:false,pin:'',pinErr:'',devs:null,model:'',name:'',caps:{chamber:true},sound:store('sound','alerts'),vol:store('vol','2'),units:'C',uOv:store('units',''),cOv:store('clock24',''),srvUnits:'',srvClock24:undefined,region:null,clock24:false,quiet:(()=>{try{return JSON.parse(store('quiet','')||'null')||{on:false,from:22,to:7}}catch(e){return{on:false,from:22,to:7}}})(),idleMin:+store('idle','5'),saver:false,lastTouch:Date.now(),hist:null,jog:10,prev:null,hasState:false,sstage:'full',off:false,hop:0,hopAt:0,sx:0,sy:0,offMin:offClamp(+store('off','30')),dimLv:dimClamp(+store('dim','2')),fw:'',fwNew:'',door:false,ack:'',wifi:'',err:'',cam:true};
 const dark=matchMedia('(prefers-color-scheme: light)');
 // Auto: with the room-brightness setting on, dark during the dark hours and light otherwise; with it off, this device's own light or dark setting
 const roomNight=()=>{const c=S.cfg;if(!c||!c.autoBright)return null;const h=new Date().getHours(),f=c.darkFrom??19,t=c.darkTo??7;return f>t?(h>=f||h<t):(h>=f&&h<t)};
@@ -102,7 +102,9 @@ const busy=()=>['printing','heating','paused','lowfil','runout'].includes(S.mode
 const ended=()=>S.mode==='done'||S.mode==='failed';
 const R=n=>Math.round(n);
 const fmt=m=>{const h=Math.floor(m/60),mm=m%60;return h?`${h} h ${mm} m`:`${mm} min`};
-const deg=v=>S.units==='F'?Math.round(v*9/5+32)+'°':v+'°';
+const deg=v=>S.units==='F'?Math.round(v*9/5+32)+'°F':Math.round(v)+'°C'; // always with its unit; all temperatures stay in C until they are shown
+// The units: this device's own choice if it made one, else the server's Region and units (detected from the server's time zone), else C and 12 hours.
+const applyUnits=()=>{S.units=S.uOv||S.srvUnits||'C';S.clock24=S.cOv!==''?S.cOv==='1':S.srvClock24===true};
 const tstr=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit',hour12:!S.clock24});
 /* the printer's own estimate unless "Use my learned finish times" is on: then the server's ratio, from at least 5 long finished prints, never in the last 20 minutes (the server sends ratio 1 when it is off) */
 const learnOk=m=>S.hist&&S.hist.samples>=5&&S.hist.ratio>0&&m>=20;
@@ -189,7 +191,7 @@ function sync(d){
  {const rk=(d.printId||'')+'|'+(d.job||'');
   if(m==='printing'||m==='heating'||m==='paused'){if(S.runFor!==rk){S.runFor=rk;S.runMin=0;const el=d.percent>2&&d.percent<100&&d.minutes>0?Math.round(d.minutes*d.percent/(100-d.percent)):0;S.runStart=Date.now()-el*60000}}
   else if(m==='done'&&S.runStart&&!S.runMin)S.runMin=Math.max(1,Math.round(((d.endedAt?d.endedAt*1000:Date.now())-S.runStart)/60000))}
- S.mode=m;S.band=hsBand(S.band||0,d.bed.now,d.nozzle.now,!!d.online);S.stageWord=d.stageWord||'';S.light=d.light;S.lightIn=d.lightOffIn||0;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
+ S.srvUnits=d.tempUnit||'';S.srvClock24=d.clock24;applyUnits();S.mode=m;S.band=hsBand(S.band||0,d.bed.now,d.nozzle.now,!!d.online);S.stageWord=d.stageWord||'';S.light=d.light;S.lightIn=d.lightOffIn||0;S.endedAt=d.endedAt||0;S.nozzle=[R(d.nozzle.now),R(d.nozzle.target)];S.bed=[R(d.bed.now),R(d.bed.target)];
  heatTick();S.chamber=R(d.chamber.now);S.chT=R(d.chamber.target||0);S.plate=d.plate||0;S.fan=d.fanPart;S.fanAux=d.fanAux;S.fanCh=d.fanExhaust;S.speed=d.speed;S.pct=d.percent;S.remain=d.minutes;S.layer=d.layer;S.total=d.layers;
  S.job=d.job||'Print';
  if(S.authed&&(m==='printing'||m==='paused')&&S.objsJob!==S.job){S.objsJob=S.job;S.objs=null;loadObjs()} // ask once per print whether it has objects to skip
@@ -534,7 +536,7 @@ function loginScr(){
  const keys=[1,2,3,4,5,6,7,8,9].map(n=>`<button class="btn" data-act="pin" data-v="${n}">${n}</button>`).join('')+`<button class="btn" data-act="pinx">${ic('left',40)}</button><button class="btn" data-act="pin" data-v="0">0</button><button class="btn pri" data-act="pingo" ${S.pin.length<6?'disabled':''}>${ic('check',40)}</button>`;
  return `<div class="scr" style="align-items:center;justify-content:center">${helpFab()}<div class="pinwrap"><div class="pintxt">${brand()}<div class="big2">Enter your PIN</div><div class="dim" style="font-size:30px;margin-top:8px">The PIN you were shown when Paddy first started.</div><div class="pdots">${dots}</div><div class="pinerr">${esc(S.pinErr)}</div><button class="btn out" style="margin-top:6px" data-act="askjoin">Ask a signed-in screen</button></div><div class="pad">${keys}</div></div></div>`}
 function notices(){return `<div class="scr">${sub('Printer notices')}<div class="list">${S.alerts.map(a=>`<div class="li" style="height:auto;min-height:92px;padding:14px 26px;gap:18px;align-items:flex-start"><span style="color:var(--warn);margin-top:4px">${ic('warn',40)}</span><div class="grow"><div style="font-size:32px;line-height:1.3">${esc(a.text)}</div><div class="lbl">Code ${esc(a.code)}</div></div></div>`).join('')||empty('No notices.','ready')}</div></div>`}
-const money=x=>(S.cfg.currency||'$')+x.toFixed(2);
+const money=x=>(S.cfg.currency||(S.region&&S.region.currency)||'$')+x.toFixed(2);
 const durStr=sec=>{const m=Math.round(sec/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' m'};
 const adjSecs=sec=>learnOk(sec/60)&&sec>=1200?Math.round(sec*S.hist.ratio):sec;
 function cost(plate){const c=S.cfg,out=[];if(c.pricePerKg>0&&plate.grams>0)out.push('Filament '+money(plate.grams*c.pricePerKg/1000));if(c.kwhPrice>0&&plate.seconds>0)out.push('Power '+money(adjSecs(plate.seconds)/3600*c.watts/1000*c.kwhPrice));return out.join(' · ')}
@@ -641,7 +643,7 @@ function sounds(){const q=S.quiet,pad=h=>String(h).padStart(2,'0')+':00';
  const step=(k,l)=>`<span style="font-size:30px">${l}</span><div class="seg"><button class="btn sm" data-act="qh" data-k="${k}" data-v="-1">${ic('minus',34)}</button><b class="hrs">${pad(q[k])}</b><button class="btn sm" data-act="qh" data-k="${k}" data-v="1">${ic('plus',34)}</button></div>`;
  const quiet=`<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:16px"><span style="font-size:34px">Quiet hours</span>${tog('quiet',q.on)}</div>${q.on?`<div class="row hr" style="justify-content:space-between;flex-wrap:nowrap;gap:16px;margin-top:12px">${step('from','From')}${step('to','To')}</div><div class="lbl" style="margin-top:8px">Only error tones play in this window.</div>`:''}</div>`;
  const half=(label,ctl)=>`<div class="card grow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><span style="font-size:32px">${label}</span>${ctl}</div></div>`;
- return `<div class="scr tight" style="gap:12px">${sub('Sounds & units')}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Sounds',seg('sound',S.sound,[['off','Off'],['alerts','Alerts'],['all','All taps']]))}${half('Volume',seg('vol',S.vol,[['1','Low'],['2','Mid'],['3','High']]))}</div>${quiet}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Temperature',seg('units',S.units,[['C','°C'],['F','°F']]))}${half('Clock',seg('clock',S.clock24?'24':'12',[['12','12 h'],['24','24 h']]))}</div><div class="lbl">Off is mute. Alerts: every printer event. All taps: a tick on every button. Changing the volume plays a sample.</div></div>`}
+ return `<div class="scr tight" style="gap:12px">${sub('Sounds & units')}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Sounds',seg('sound',S.sound,[['off','Off'],['alerts','Alerts'],['all','All taps']]))}${half('Volume',seg('vol',S.vol,[['1','Low'],['2','Mid'],['3','High']]))}</div>${quiet}<div class="row hv" style="gap:14px;flex-wrap:nowrap">${half('Temperature',seg('units',S.uOv||'auto',[['auto','Auto'],['C','°C'],['F','°F']]))}${half('Clock',seg('clock',S.cOv===''?'auto':S.cOv==='1'?'24':'12',[['auto','Auto'],['12','12 h'],['24','24 h']]))}</div><div class="lbl">Off is mute. Alerts: every printer event. All taps: a tick on every button. Changing the volume plays a sample.</div></div>`}
 function history(){
  const h=S.hist;if(!h)return `<div class="scr">${sub('History')}<div class="lbl">Loading...</div></div>`;
  const t=h.totals,fmtH=x=>x<10?x.toFixed(1)+' h':Math.round(x)+' h';
@@ -679,7 +681,7 @@ function heatSheet(){
  return `<div class="ovl"><div class="sheet heats"><h3>${bed?'Bed':'Nozzle'} temperature</h3>
  <div class="row hpre">${pre.map(([n,t])=>`<button class="btn chp ${h.v===t?'pri':''}" data-act="hpre" data-v="${t}">${t?`<small>${esc(n)}</small>`:''}<b>${t?deg(t):esc(n)}</b></button>`).join('')}</div>
  <div class="hrow"><button class="btn" data-act="hstep" data-v="-5" aria-label="Down 5">${ic('minus',48)}</button><b class="hbig">${h.v===0?'Off':deg(h.v)}</b><button class="btn" data-act="hstep" data-v="5" aria-label="Up 5">${ic('plus',48)}</button></div>
- <p class="dim">0 to ${bed?110:300}°</p>
+ <p class="dim">${deg(0)} to ${deg(bed?110:300)}</p>
  <div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn pri" data-act="hset">Set</button></div></div></div>`}
 function sheet(){
  const s=S.sheet;if(!s)return '';
@@ -881,8 +883,8 @@ function act(a,v,k){
   case 'idle':S.idleMin=+v;keep('idle',v);break;
   case 'offmin':S.offMin=offClamp(+v);keep('off',S.offMin);break;
   case 'dimlv':S.dimLv=dimClamp(+v);keep('dim',S.dimLv);break;
-  case 'units':S.units=v;keep('units',v);break;
-  case 'clock':S.clock24=v==='24';keep('clock24',S.clock24?'1':'0');break;
+  case 'units':S.uOv=v==='auto'?'':v;keep('units',S.uOv);applyUnits();break;
+  case 'clock':S.cOv=v==='auto'?'':v==='24'?'1':'0';keep('clock24',S.cOv);applyUnits();break;
   case 'quiet':S.quiet.on=!S.quiet.on;keep('quiet',JSON.stringify(S.quiet));break;
   case 'qh':S.quiet[k]=((S.quiet[k]+ +v)%24+24)%24;keep('quiet',JSON.stringify(S.quiet));break;
   case 'al':alAct(v,k);return;

@@ -10,11 +10,13 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"github.com/JesseWebDotCom/paddy/internal/region"
 	"math"
 	"regexp"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
@@ -108,7 +110,18 @@ type stallState struct {
 	moved   time.Time // when the layer or percent last changed (or the print started)
 }
 
-func deg(f float64) string { return fmt.Sprintf("%.0f°", f) }
+// Fahrenheit makes the messages say °F; the server sets it from its Region and units setting. The monitor works in °C either way.
+var Fahrenheit atomic.Bool
+
+func unit() string {
+	if Fahrenheit.Load() {
+		return "F"
+	}
+	return "C"
+}
+
+func deg(f float64) string      { return region.TempText(unit(), f) }
+func degDelta(f float64) string { return region.DeltaText(unit(), f) }
 
 // falling says whether the heater has dropped at least by within the last window.
 func (h *heater) falling(now time.Time, window time.Duration, by float64) bool {
@@ -204,7 +217,7 @@ func (m *Monitor) heat(h *heater, t bambu.Temp, phase string, heatMax time.Durat
 			h.overSince = now
 		}
 		if now.Sub(h.overSince) >= m.cfg.OverFor {
-			err("over-"+key, fmt.Sprintf("%s %s is %s above target", h.name, deg(t.Now), deg(t.Now-t.Target)))
+			err("over-"+key, fmt.Sprintf("%s %s is %s above target", h.name, deg(t.Now), degDelta(t.Now-t.Target)))
 		}
 	} else {
 		h.overSince = time.Time{}

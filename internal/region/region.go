@@ -4,6 +4,7 @@
 package region
 
 import (
+	"fmt"
 	"os"
 	"sort"
 	"strings"
@@ -90,6 +91,9 @@ type Env struct {
 	LocalZone func() string // the zone the machine is set to ("" if unknown), for example from the /etc/localtime link
 }
 
+// System is what the server asks for the environment; it is the real one unless a test replaces it.
+var System = SystemEnv
+
 // SystemEnv reads the real process environment and /etc/localtime.
 func SystemEnv() Env {
 	return Env{Getenv: os.Getenv, LocalZone: func() string {
@@ -151,4 +155,20 @@ func Countries() []Country {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// TempText writes a temperature given in degrees C with its unit in the unit asked for: "72°C" or "162°F".
+func TempText(unit string, c float64) string {
+	if unit == "F" {
+		return fmt.Sprintf("%.0f°F", c*9/5+32)
+	}
+	return fmt.Sprintf("%.0f°C", c)
+}
+
+// DeltaText writes a difference of degrees C ("65 above target") in the unit asked for, which scales by 9/5 and adds nothing.
+func DeltaText(unit string, c float64) string {
+	if unit == "F" {
+		return fmt.Sprintf("%.0f°F", c*9/5)
+	}
+	return fmt.Sprintf("%.0f°C", c)
 }

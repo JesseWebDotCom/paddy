@@ -667,7 +667,7 @@ func (s *Server) printSkip(w http.ResponseWriter, r *http.Request) {
 // regionHandler tells the screens the detected region, the units it gives, the owner's overrides and the list of countries for the Change option.
 func (s *Server) regionHandler(w http.ResponseWriter, r *http.Request) {
 	cfg := s.jobs.Settings.Get()
-	writeJSON(w, map[string]any{"resolved": cfg.Resolve(region.SystemEnv()), "region": cfg.Region, "tempUnit": cfg.TempUnit, "clock": cfg.Clock, "dateOrder": cfg.DateOrder, "currency": cfg.Currency, "weightOz": cfg.WeightOz, "countries": region.Countries()})
+	writeJSON(w, map[string]any{"resolved": cfg.Resolve(region.System()), "region": cfg.Region, "tempUnit": cfg.TempUnit, "clock": cfg.Clock, "dateOrder": cfg.DateOrder, "currency": cfg.Currency, "weightOz": cfg.WeightOz, "countries": region.Countries()})
 }
 
 func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
@@ -698,7 +698,7 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		s.Notify() // every Tab5 hears the change at once
 	}
 	if nw := s.jobs.Settings.Get(); nw.Region != old.Region || nw.TempUnit != old.TempUnit || nw.Clock != old.Clock || nw.DateOrder != old.DateOrder || nw.WeightOz != old.WeightOz || nw.Currency != old.Currency {
-		ru := nw.Resolve(region.SystemEnv())
+		ru := nw.Resolve(region.System())
 		s.logAction(r, fmt.Sprintf("Region and units: %s (%s), %s, %s hour clock, %s", ru.Region.Name, ru.Region.Source, ru.Temp, map[bool]string{true: "24", false: "12"}[ru.Clock24], ru.DateOrder))
 		s.Notify() // every screen switches at once
 	}
@@ -782,4 +782,12 @@ func (s *Server) thumbJPEG(png []byte, name string, plate, max int) ([]byte, err
 	s.thumbs[key] = j
 	s.thumbMu.Unlock()
 	return j, nil
+}
+
+// tempUnit is "C" or "F" by the Region and units setting.
+func (s *Server) tempUnit() string {
+	if s.jobs.Settings == nil {
+		return "C"
+	}
+	return s.jobs.Settings.Get().Resolve(region.System()).Temp
 }

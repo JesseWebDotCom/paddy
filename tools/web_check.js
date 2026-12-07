@@ -164,10 +164,10 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(X.psIssue(err).t!=='Spaghetti detected'||X.psIssue(err).s!=='Seen twice, 2 min ago')fail('the error card title is wrong');
   if(X.psStatus('printing',warn)!=='CHECK PRINT'||X.psStatus('printing',err)!=='PRINT FAILING'||X.psStatus('heating',null)!=='WARMING UP'||X.psStatus('done',null)!=='DONE')fail('a status word is wrong');
   // the watchdogs (heat, stall, printer faults): an error owns the card over the AI, a warning only when the AI is not failing
-  const heat=X.psSafe([{id:'over-nozzle',level:'error',word:'CHECK PRINTER',title:'Check the printer now',sub:'Nozzle 285° is 65° above target'}]);
+  const heat=X.psSafe([{id:'over-nozzle',level:'error',word:'CHECK PRINTER',title:'Check the printer now',sub:'Nozzle 285°C is 65°C above target'}]);
   const stuck=X.psSafe([{id:'stall',level:'warning',word:'CHECK PRINT',title:'Print looks stuck',sub:'No progress for 12 min'}]);
   if(X.psSafe([])!==null||X.psSafe(undefined)!==null)fail('no issues must give no card');
-  if(X.psTop(null,heat).k!=='er'||X.psTop(null,heat).t!=='Check the printer now'||X.psTop(null,heat).s!=='Nozzle 285° is 65° above target'||X.psTop(null,heat).word!=='CHECK PRINTER')fail('a heat error must own the card');
+  if(X.psTop(null,heat).k!=='er'||X.psTop(null,heat).t!=='Check the printer now'||X.psTop(null,heat).s!=='Nozzle 285°C is 65°C above target'||X.psTop(null,heat).word!=='CHECK PRINTER')fail('a heat error must own the card');
   if(X.psTop(warn,heat).src!=='safe'||X.psTop(err,heat).src!=='safe')fail('a watchdog error must beat the AI');
   if(X.psTop(err,stuck).src!=='ai'||X.psTop(warn,stuck).src!=='safe'||X.psTop(null,stuck).k!=='wa')fail('a watchdog warning must lose to a failing AI and beat a possible problem');
   if(X.psTop(null,null)!==null)fail('nothing wrong must leave the card alone');
@@ -185,7 +185,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   const pl=o=>X.hsPlan(Object.assign({},base,o));
   const s1=p=>p.slots[0]&&p.slots[0].t,s2=p=>p.slots[1]&&p.slots[1].t;
   if(pl({}).key!=='printing'||pl({}).status!=='PRINTING'||pl({}).big!=='1 h 24 m'||pl({}).sub!=='Ready by 11:06 PM')fail('the printing state is wrong: '+JSON.stringify(pl({}).big));
-  if(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}).key!=='warming'||pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}).pc.lab!=='bed, target 75°')fail('the warming state is wrong');
+  if(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}).key!=='warming'||pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}).pc.lab!=='bed, target 75°C')fail('the warming state is wrong');
   if(pl({mode:'idle',bed:[26,0],nozzle:[26,0]}).key!=='ready'||pl({mode:'idle',bed:[62,0],nozzle:[30,0]}).key!=='ready')fail('idle must be the ready state');
   if(pl({mode:'done',bed:[62,0],nozzle:[40,0]}).key!=='doneHot'||pl({mode:'done',bed:[31,0],nozzle:[30,0]}).key!=='doneCool')fail('done splits into hot and cool');
   if(pl({ai:warn}).key!=='warning'||pl({ai:err}).key!=='error'||!pl({ai:warn}).th.card||!pl({ai:err}).th.card||pl({ai:warn}).th.tone!=='amber'||pl({ai:err}).th.tone!=='red')fail('warning is an orange top card and error a red one (amber and red tones, filled card)');
@@ -198,15 +198,15 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(s2(pl({mode:'heating',bed:[30,60],nozzle:[30,0],warm:{name:'Bed',now:30,tgt:60}}))!==null)fail('a cold warming printer has no safety line');
   if(s2(pl({mode:'heating',bed:[64,75],warm:{name:'Bed',now:64,tgt:75}}))!=='Do not touch inside')fail('a hot warming printer needs the safety line');
   const hot62=pl({mode:'idle',bed:[62,0],nozzle:[30,0]});
-  if(s1(hot62)!=='Do not touch inside'||hot62.slots[0].s!=='Bed is 62°'||hot62.slots[0].c!==X.HS.RED)fail('a hot idle printer leads with the red safety line naming the temperature');
+  if(s1(hot62)!=='Do not touch inside'||hot62.slots[0].s!=='Bed is 62°C'||hot62.slots[0].c!==X.HS.RED)fail('a hot idle printer leads with the red safety line naming the temperature');
   if(pl({mode:'idle',bed:[44,0],nozzle:[30,0]}).slots[0].t==='Do not touch inside')fail('44 degrees is warm, not hot: no red warning');
   if(pl({mode:'idle',bed:[45,0],nozzle:[30,0]}).slots[0].t==='Do not touch inside')fail('45 degrees is warm, not hot: no red warning');
   if(pl({mode:'idle',bed:[46,0],nozzle:[30,0]}).slots[0].t!=='Do not touch inside')fail('46 degrees is hot: the red warning');
-  if(s1(pl({mode:'idle',bed:[26,0],nozzle:[120,0]}))!=='Do not touch inside'||pl({mode:'idle',bed:[26,0],nozzle:[120,0]}).slots[0].s!=='Nozzle is 120°')fail('a hot nozzle is named');
+  if(s1(pl({mode:'idle',bed:[26,0],nozzle:[120,0]}))!=='Do not touch inside'||pl({mode:'idle',bed:[26,0],nozzle:[120,0]}).slots[0].s!=='Nozzle is 120°C')fail('a hot nozzle is named');
   const dh=pl({mode:'done',bed:[62,0],nozzle:[40,0],coolMin:12});
   if(s1(dh)!=='Do not touch inside'||s2(dh)!=='Wait for plate to cool'||dh.slots[1].s!=='About 12 min left')fail('done and hot: the warning leads and the plate must cool first');
   const dc=pl({mode:'done',bed:[31,0],nozzle:[30,0]});
-  if(s1(dc)!=='Remove the part'||dc.slots[0].s!=='Plate is 31°'||s2(dc)!=='Clear the plate'||dc.slots[0].c!==X.HS.GRN)fail('done and cool: remove the part, then clear the plate');
+  if(s1(dc)!=='Remove the part'||dc.slots[0].s!=='Plate is 31°C'||s2(dc)!=='Clear the plate'||dc.slots[0].c!==X.HS.GRN)fail('done and cool: remove the part, then clear the plate');
   // "Remove the part" never appears while anything is above 45, in any mode
   for(const m of ['idle','done','failed','printing','paused','heating'])for(const b of [20,44,46,62,90])for(const n of [20,46,120,220]){
    const p=pl({mode:m,bed:[b,0],nozzle:[n,0]});
@@ -272,7 +272,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   const base={mode:'printing',conn:'ok',pct:42,remMin:95,readyBy:'6:48 PM',now:2000000,endedAt:0,bed:[60,60],nozzle:[220,220],stage:0,ai:null,units:'C'};
   const sv=o=>X.psSaver(Object.assign({},base,o));
   let o=sv({});if(o.status!=='PRINTING'||o.line2!=='Ready by 6:48 PM · 42%'||o.bar!==42||o.time!==95||o.level!=='')fail('saver printing is wrong: '+JSON.stringify(o));
-  o=sv({mode:'heating',remMin:5,bed:[48,60],nozzle:[30,220]});if(o.status!=='WARMING UP'||o.line2!=='Ready by 6:48 PM · Bed 48 of 60°'||o.bar!==80)fail('saver warming is wrong: '+JSON.stringify(o));
+  o=sv({mode:'heating',remMin:5,bed:[48,60],nozzle:[30,220]});if(o.status!=='WARMING UP'||o.line2!=='Ready by 6:48 PM · Bed 48°C of 60°C'||o.bar!==80)fail('saver warming is wrong: '+JSON.stringify(o));
   o=sv({mode:'paused'});if(o.status!=='PAUSED')fail('saver paused is wrong');
   o=sv({mode:'done',remMin:0,endedAt:2000000-25*60,bed:[30,0],nozzle:[30,0]});if(o.status!=='DONE'||o.line1!=='Finished 25 min ago'||o.line2!=='Part ready to remove')fail('saver done is wrong: '+JSON.stringify(o));
   o=sv({mode:'done',remMin:0,endedAt:2000000-60,bed:[50,0],nozzle:[30,0]});if(o.status!=='COOLING DOWN'||!/^Plate 50/.test(o.line2))fail('saver cooling after a print is wrong: '+JSON.stringify(o));

@@ -61,7 +61,7 @@ func TestNozzleWayAboveTargetForThirtySecondsIsAnError(t *testing.T) {
 		t.Fatal("raised before 30 seconds")
 	}
 	r, _ = run(m, now.Add(5*time.Second), 5*time.Second, func(int) bambu.State { return st("printing", 285, 220, 60, 60) })
-	if len(r.Issues) != 1 || r.Issues[0].Level != Error || r.Issues[0].Title != "Check the printer now" || r.Issues[0].Sub != "Nozzle 285° is 65° above target" {
+	if len(r.Issues) != 1 || r.Issues[0].Level != Error || r.Issues[0].Title != "Check the printer now" || r.Issues[0].Sub != "Nozzle 285°C is 65°C above target" {
 		t.Fatalf("got %+v", r.Issues)
 	}
 	if len(r.New) != 1 {
@@ -80,7 +80,7 @@ func TestNozzleWayAboveTargetForThirtySecondsIsAnError(t *testing.T) {
 func TestBedAboveTargetAndAFallingNozzleAfterATargetDrop(t *testing.T) {
 	m := New(DefaultConfig())
 	r, _ := run(m, t0, time.Minute, func(int) bambu.State { return st("printing", 220, 220, 120, 100) })
-	if ids(r) != "over-bed" || r.Issues[0].Sub != "Bed 120° is 20° above target" {
+	if ids(r) != "over-bed" || r.Issues[0].Sub != "Bed 120°C is 20°C above target" {
 		t.Fatalf("got %+v", r.Issues)
 	}
 	// the target drops from 250 to 200 for a filament change: the nozzle is 50 above for a while but is falling fast
@@ -104,7 +104,7 @@ func TestHeaterHotWithTargetZeroNeedsTenMinutesWithoutCooling(t *testing.T) {
 		t.Fatal("raised before ten minutes")
 	}
 	r, _ = run(m, now.Add(5*time.Second), 90*time.Second, func(int) bambu.State { return st("idle", 90, 0, 25, 0) })
-	if ids(r) != "hot-off-nozzle" || r.Issues[0].Sub != "Nozzle 90° with the heater off" {
+	if ids(r) != "hot-off-nozzle" || r.Issues[0].Sub != "Nozzle 90°C with the heater off" {
 		t.Fatalf("got %+v", r.Issues)
 	}
 	// 59 degrees is not hot
@@ -319,5 +319,16 @@ func TestPrinterFaultCodesGetPlainWords(t *testing.T) {
 	s.Error, s.ErrorCode = "x", "0F00 1234"
 	if r := New(DefaultConfig()).Observe(s, t0); len(r.Issues) != 1 || r.Issues[0].Title != "Printer found a problem" || r.Issues[0].Sub != "Code 0F00 1234" {
 		t.Fatalf("unknown code: %+v", r.Issues)
+	}
+}
+
+func TestMessagesCarryTheirUnit(t *testing.T) {
+	defer Fahrenheit.Store(false)
+	if deg(72) != "72°C" || degDelta(65) != "65°C" {
+		t.Fatalf("%s %s", deg(72), degDelta(65))
+	}
+	Fahrenheit.Store(true)
+	if deg(72) != "162°F" || degDelta(65) != "117°F" || deg(60) != "140°F" {
+		t.Fatalf("%s %s", deg(72), degDelta(65))
 	}
 }

@@ -94,7 +94,7 @@ function hsBand(prev,bed,noz,online){ // 0 cool (under 40), 1 warm (40 to 45), 2
 function hsSafeTouch(bed,noz,online){return hsBand(0,bed,noz,online)===0}
 function hsPlan(x){
  const P=psL().panel,T=psL().status,H=psL().home,S_=psL().saver;
- const deg=v=>x.units==='F'?Math.round(v*9/5+32)+'°':Math.round(v)+'°';
+ const deg=v=>x.units==='F'?Math.round(v*9/5+32)+'°F':Math.round(v)+'°C';
  const live=['printing','paused','heating'].includes(x.mode),paused=x.mode==='paused',done=x.mode==='done',failed=x.mode==='failed';
  const hotMax=Math.max(x.bed[0],x.nozzle[0]),band=x.band!==undefined?x.band:hsBand(0,x.bed[0],x.nozzle[0],x.mode!=='offline'),hot=band===2,warmT=band===1,nozHot=x.nozzle[0]>x.bed[0];
  const top=live?psTop(x.ai,x.safe):null;

@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/JesseWebDotCom/paddy/internal/safety"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ func TestHeatWatchdogRaisesOneErrorAlertAndShowsInState(t *testing.T) {
 		e.s.safetyTick(t0.Add(time.Duration(i) * 5 * time.Second))
 	}
 	is := e.s.safetyIssues()
-	if len(is) != 1 || is[0].Level != "error" || is[0].Sub != "Nozzle 285° is 65° above target" {
+	if len(is) != 1 || is[0].Level != "error" || is[0].Sub != "Nozzle 285°C is 65°C above target" {
 		t.Fatalf("issues: %+v", is)
 	}
 	waitFor(t, func() bool { return len(heard.all()) == 1 })
@@ -87,6 +88,7 @@ func TestSmokeVerdictAlertsAtOnceAndLooksEvery30Seconds(t *testing.T) {
 }
 
 func TestRegionAndUnitsReachEveryScreen(t *testing.T) {
+	defer safety.Fahrenheit.Store(false) // the unit is process-wide: leave it as other tests expect
 	e := newEnv(t)
 	if code, _ := e.post("/api/settings", `{"zone":"America/New_York","watts":100,"lightOffMin":5,"presenceLevel":2,"darkFrom":19,"darkTo":7}`); code != 204 {
 		t.Fatalf("settings: %d", code)

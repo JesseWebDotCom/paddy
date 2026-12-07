@@ -218,7 +218,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			sn.AutoBright, sn.DarkFrom, sn.DarkTo = &ab, &df, &dt
 			tips := cfg.PrintTips
 			sn.PrintTips, sn.TipsHidden = &tips, cfg.TipsHidden
-			ru := cfg.Resolve(region.SystemEnv())
+			ru := cfg.Resolve(region.System())
 			c24 := ru.Clock24
 			sn.TempUnit, sn.Clock24, sn.DateOrder, sn.RegionName = ru.Temp, &c24, ru.DateOrder, ru.Region.Name
 		}
@@ -320,7 +320,7 @@ func (s *Server) build(q cmdReq) ([]byte, error) {
 			return bambu.Move(q.Kind, q.Value)
 		default:
 			if st.Nozzle.Now < 170 {
-				return nil, fmt.Errorf("Heat the nozzle to at least 170 degrees first.")
+				return nil, fmt.Errorf("Heat the nozzle to at least %s first.", region.TempText(s.tempUnit(), 170))
 			}
 			return bambu.Extrude(q.Value)
 		}

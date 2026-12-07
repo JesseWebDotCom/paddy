@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"github.com/JesseWebDotCom/paddy/internal/region"
 	"net/http"
 	"time"
 )
@@ -82,7 +83,7 @@ func describe(q cmdReq) string {
 	case "fan":
 		return fmt.Sprintf("set the %s fan to %d%%", q.Kind, q.Value)
 	case "heat":
-		return fmt.Sprintf("set the %s to %d degrees", q.Kind, q.Value)
+		return fmt.Sprintf("set the %s to %s", q.Kind, region.TempText(currentUnit(), float64(q.Value)))
 	case "home":
 		return "homed the printer"
 	case "move":

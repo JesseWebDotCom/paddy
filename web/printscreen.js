@@ -95,14 +95,14 @@ function aiSheet(){
 function psSaver(x){
  const L=psL().saver,T=psL().status,live=['printing','paused','heating'].includes(x.mode);
  const o={kind:'ready',status:L.ready,line1:'',line2:'',alert:'',bar:-1,time:-1,level:'',at:''};
- const deg=v=>x.units==='F'?Math.round(v*9/5+32)+'°':Math.round(v)+'°';
+ const deg=v=>x.units==='F'?Math.round(v*9/5+32)+'°F':Math.round(v)+'°C';
  if(x.conn!=='ok'){o.kind='offline';o.status=L.offline;return o}
  const at=x.remMin>0?x.readyBy||'':'';
  const ago=x.endedAt&&x.now>x.endedAt?psAgo(x.endedAt,x.now):'';
  if(x.mode==='heating'){
   const noz=(x.stage||0)>=2,now=noz?x.nozzle[0]:x.bed[0],tgt=noz?x.nozzle[1]:x.bed[1];
   o.kind='warming';o.status=T.warming;o.bar=tgt>0?Math.max(0,Math.min(100,Math.round(now*100/tgt))):0;o.time=x.remMin>0?x.remMin:-1;
-  o.line2=at?psf(L.readyByBed,{at,temp:Math.round(now)+' of '+deg(tgt)}):psf(L.readyByBed.replace(/^Ready by \{at\} · /,''),{temp:Math.round(now)+' of '+deg(tgt)});
+  o.line2=at?psf(L.readyByBed,{at,temp:deg(now)+' of '+deg(tgt)}):psf(L.readyByBed.replace(/^Ready by \{at\} · /,''),{temp:deg(now)+' of '+deg(tgt)});
   o.at=at?psf(L.readyBy,{at}):'';
  }else if(live){
   o.kind=x.mode==='paused'?'paused':'printing';o.status=x.mode==='paused'?T.paused:T.printing;o.bar=x.pct;o.time=x.remMin;

@@ -37,7 +37,7 @@ if(E(0,30,0)!==2||E(0,0,30)!==2||E(0,30,30,false)!==2||H.hsSafeTouch(40,30,true)
  const x=Object.assign({},base,{mode:'idle',bed:[74,0],nozzle:[80,0],endedMin:5,band:2});
  const o=H.hsPlan(x);
  const t=o.slots.filter(Boolean).map(s=>s.t);
- if(!o.pc||o.pc.n!=='80°'||o.pc.lab!=='nozzle')fail('READY 80/74: the big number must be 80° labelled nozzle, got '+JSON.stringify(o.pc));
+ if(!o.pc||o.pc.n!=='80°C'||o.pc.lab!=='nozzle')fail('READY 80/74: the big number must be 80°C labelled nozzle, got '+JSON.stringify(o.pc));
  if(o.sub!=='Cooling down')fail('READY 80/74: the line under the status must say Cooling down, got '+o.sub);
  if(!/do not touch inside/i.test(t[0]||'')||!/wait for plate to cool/i.test(t[1]||'')||t.length!==2)fail('READY 80/74: the rows are the warning then the wait line, got '+t.join(' | '));
  const sv=H.psSaver({mode:'idle',conn:'ok',pct:0,remMin:0,readyBy:'',now:1000,endedAt:700,bed:[74,0],nozzle:[80,0],units:'C',band:2});
