@@ -92,12 +92,13 @@ type Server struct {
 	tab5Boot_ tab5Boots
 	soundRep  map[string]any // the last speaker report from a Tab5 (guarded by tab5Boot_.mu)
 
-	mu      sync.Mutex
-	subs    map[chan struct{}]struct{}
-	viewers int
-	frame   []byte
-	frameC  *sync.Cond
-	stopCam chan struct{}
+	mu        sync.Mutex
+	subs      map[chan struct{}]struct{}
+	viewers   int
+	lightLeft atomic.Int64 // seconds until the light goes off by itself (0: not counting down), for the small line on the light button
+	frame     []byte
+	frameC    *sync.Cond
+	stopCam   chan struct{}
 }
 
 func New(st *bambu.Store, p Printer, cam Camera, web fs.FS) *Server {
@@ -218,6 +219,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			sn.PrintTips, sn.TipsHidden = &tips, cfg.TipsHidden
 		}
 		sn.Watch = s.watchInfo()
+		sn.LightOffIn = int(s.lightLeft.Load())
 		sn.Issues = s.safetyIssues()
 		sn.Health = s.healthStatus()
 		b, _ := json.Marshal(sn)

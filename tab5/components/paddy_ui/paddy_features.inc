@@ -298,12 +298,12 @@ static void feat_build_costs(lv_obj_t *r) {
     btn(tl, 1192 - 28 - 240, 6, 240, 80, c->timelapse ? "On" : "Off", 32, c->timelapse ? K_SEL : K_NORM, A_F, F_COSTS_TL, 0);
     /* the server turns the light off when nothing has printed for a while */
     lv_obj_t *lo = f_row(r, 590, 92);
-    lab(lo, "Turn light off when not printing", 28, P.text, 28, 30, 560, LV_TEXT_ALIGN_LEFT);
-    static const int lm[4] = {0, 1, 5, 15};
-    static const char *ln[4] = {"Never", "1 min", "5 min", "15 min"};
-    for (int i = 0; i < 4; i++) {
+    lab(lo, "Turn the light off after", 28, P.text, 28, 30, 380, LV_TEXT_ALIGN_LEFT);
+    static const int lm[6] = {1, 5, 10, 15, 30, 0};
+    static const char *ln[6] = {"1 min", "5 min", "10 min", "15 min", "30 min", "Never"};
+    for (int i = 0; i < 6; i++) {
         bool sel = lm[i] == 0 ? !c->light_off : (c->light_off && c->light_min == lm[i]);
-        btn(lo, 1192 - 28 - (4 - i) * 130 - (3 - i) * 10, 6, 130, 80, ln[i], 28, sel ? K_SEL : K_NORM, A_F, F_COSTS_LIGHT, lm[i]);
+        btn(lo, 1192 - 28 - (6 - i) * 106 - (5 - i) * 8, 6, 106, 80, ln[i], 26, sel ? K_SEL : K_NORM, A_F, F_COSTS_LIGHT, lm[i]);
     }
 }
 

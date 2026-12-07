@@ -519,11 +519,14 @@ func TestAIWatchManagesTheLightAndRestoresItOnlyIfItTurnedItOn(t *testing.T) {
 	if w := e.s.watchInfo(); !w.LightAuto {
 		t.Fatal("the light chip needs its auto mark while AI Watch owns the light")
 	}
-	// the print ends: the light goes off again because AI Watch turned it on
+	// the print ends: AI Watch lets go; the usual idle timeout (lightoff.go) turns the light off, the same as for a light a person turned on
 	e.st.Apply([]byte(`{"print":{"gcode_state":"FINISH","lights_report":[{"node":"chamber_light","mode":"on"}]}}`))
 	e.s.watchLight(now.Add(time.Minute))
-	if _, off := e.lightCmds(); off != 1 {
-		t.Fatalf("the light must be turned off at the end: %d", off)
+	if _, off := e.lightCmds(); off != 0 {
+		t.Fatalf("AI Watch itself sends no off command: %d", off)
+	}
+	if w := e.s.watchInfo(); w.LightAuto {
+		t.Fatal("the auto mark goes when the print ends")
 	}
 }
 

@@ -152,3 +152,20 @@ func TestAutoAppearanceDefaultsAndLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestLightOffDelays(t *testing.T) {
+	st, _ := Open(t.TempDir())
+	for _, m := range []int{1, 5, 10, 15, 30} {
+		v := st.Get()
+		v.LightOffMin = m
+		if err := st.Set(v); err != nil || st.Get().LightOffMin != m {
+			t.Fatalf("%d minutes must be allowed: %v %d", m, err, st.Get().LightOffMin)
+		}
+	}
+	v := st.Get()
+	v.LightOffMin = 7
+	st.Set(v)
+	if st.Get().LightOffMin != 5 {
+		t.Fatalf("an unknown delay falls back to 5: %d", st.Get().LightOffMin)
+	}
+}

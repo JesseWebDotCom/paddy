@@ -59,6 +59,7 @@ typedef struct {
     int percent, layer, layers, minutes;
     double nozzle_now, nozzle_target, bed_now, bed_target, chamber_now, chamber_target;
     int fan_part, fan_aux, fan_exhaust, speed;
+    int light_off_in; /* seconds until the light goes off by itself while the printer is idle; 0: not counting down */
     bool light;
     paddy_tray_t trays[PADDY_MAX_TRAYS];
     int tray_count;

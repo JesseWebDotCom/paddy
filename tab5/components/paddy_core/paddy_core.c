@@ -419,6 +419,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "problem")) return js_string(j, s->problem, sizeof s->problem);
     if (!strcmp(k, "percent")) return js_int(j, &s->percent);
     if (!strcmp(k, "layer")) return js_int(j, &s->layer);
+    if (!strcmp(k, "lightOffIn")) return js_int(j, &s->light_off_in);
     if (!strcmp(k, "layers")) return js_int(j, &s->layers);
     if (!strcmp(k, "minutes")) return js_int(j, &s->minutes);
     if (!strcmp(k, "fanPart")) return js_int(j, &s->fan_part);

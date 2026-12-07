@@ -314,7 +314,7 @@ func (s *Server) watchOnceStage(ctx context.Context, final bool, stage string) (
 	return v, nil
 }
 
-// watchLight keeps the chamber light for AI Watch (see printWatch). It sends the light command through the usual route and writes it in the activity
+// watchLight keeps the chamber light for AI Watch (see printWatch): it turns the light on during a print when a look is too dark and never when the printer is idle; the idle timeout in lightoff.go turns it off afterward. It sends the light command through the usual route and writes it in the activity
 // log; it never sends anything else.
 func (s *Server) watchLight(now time.Time) {
 	pw := s.pw
@@ -329,12 +329,7 @@ func (s *Server) watchLight(now time.Time) {
 	pw.mu.Lock()
 	switch {
 	case !printing:
-		if pw.lightOwned {
-			if st.Online && st.Light {
-				act = "off"
-			}
-			pw.lightOwned = false
-		}
+		pw.lightOwned = false // at the end of a print the usual idle timeout (Settings) turns the light off, the same for a light AI Watch turned on
 	default:
 		if pw.lightOwned && pw.lightKey == key && !st.Light && now.Sub(pw.lightAt) > 20*time.Second {
 			pw.lightNoAuto, pw.lightOwned = key, false // a person turned it off: AI Watch leaves it for this print

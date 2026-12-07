@@ -95,7 +95,7 @@ func (s *Store) Set(v Values) error {
 	if v.TLKeepDays < 0 || v.TLKeepDays > 3650 || v.TLMaxMB < 0 || v.TLMaxMB > 1000000 {
 		return errors.New("Those timelapse limits are out of range.")
 	}
-	if v.LightOffMin != 1 && v.LightOffMin != 5 && v.LightOffMin != 15 {
+	if v.LightOffMin != 1 && v.LightOffMin != 5 && v.LightOffMin != 10 && v.LightOffMin != 15 && v.LightOffMin != 30 {
 		v.LightOffMin = 5
 	}
 	if v.PresenceLevel < 1 || v.PresenceLevel > 3 {

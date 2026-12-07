@@ -188,21 +188,22 @@ type State struct {
 	// SoundTest is when (unix milliseconds) someone asked the Tab5 to play its test chime; a screen plays it when the number changes.
 	SoundTest int64 `json:"soundTest,omitempty"`
 	// EndedAt is when the server saw the print finish or fail (unix seconds); 0 when it did not see it happen, so the result is old news.
-	EndedAt int64  `json:"endedAt,omitempty"`
-	Job     string `json:"job"`
-	Percent int    `json:"percent"`
-	Layer   int    `json:"layer"`
-	Layers  int    `json:"layers"`
-	Minutes int    `json:"minutes"` // remaining
-	Nozzle  Temp   `json:"nozzle"`
-	Bed     Temp   `json:"bed"`
-	Chamber Temp   `json:"chamber"`
-	Part    int    `json:"fanPart"` // percent
-	Aux     int    `json:"fanAux"`
-	Exhaust int    `json:"fanExhaust"`
-	Speed   int    `json:"speed"` // 1 silent .. 4 ludicrous
-	Light   bool   `json:"light"`
-	Trays   []Tray `json:"trays"`
+	EndedAt    int64  `json:"endedAt,omitempty"`
+	Job        string `json:"job"`
+	Percent    int    `json:"percent"`
+	Layer      int    `json:"layer"`
+	Layers     int    `json:"layers"`
+	Minutes    int    `json:"minutes"`              // remaining
+	LightOffIn int    `json:"lightOffIn,omitempty"` // seconds until the light goes off by itself while the printer is idle; 0 when it is not counting down
+	Nozzle     Temp   `json:"nozzle"`
+	Bed        Temp   `json:"bed"`
+	Chamber    Temp   `json:"chamber"`
+	Part       int    `json:"fanPart"` // percent
+	Aux        int    `json:"fanAux"`
+	Exhaust    int    `json:"fanExhaust"`
+	Speed      int    `json:"speed"` // 1 silent .. 4 ludicrous
+	Light      bool   `json:"light"`
+	Trays      []Tray `json:"trays"`
 	// Ext is the external spool (the one that feeds without an AMS); nil when the printer does not report one.
 	Ext       *Tray   `json:"ext,omitempty"`
 	Error     string  `json:"error,omitempty"`

@@ -451,6 +451,7 @@
   },
   "stateFields": {
     "online": "built",
+    "lightOffIn": "built",
     "model": "built",
     "name": "built",
     "caps": "built",

@@ -462,7 +462,10 @@ static void v_page_printer(lv_obj_t *r, const v_pal_t *pal) {
     lv_obj_set_style_bg_opa(lc, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(lc, SC(12), 0);
     lab(lc, "Light", 38, G.st.light ? hx(0x2a2200) : hx(0xb4b8c2), 26, (chh - 46) / 2 - 2, cw - 52, LV_TEXT_ALIGN_LEFT);
-    lab(lc, G.st.light ? "ON" : "OFF", 22, G.st.light ? hx(0x2a2200) : hx(0xb4b8c2), cw - 26 - 160, (chh - 26) / 2 + 1, 160, LV_TEXT_ALIGN_RIGHT);
+    char lt[40];
+    if (G.st.light && G.st.light_off_in > 0) snprintf(lt, sizeof lt, "ON, off in %d min", (G.st.light_off_in + 59) / 60); /* only while the printer is idle and the timeout is counting */
+    else snprintf(lt, sizeof lt, "%s", G.st.light ? "ON" : "OFF");
+    lab(lc, lt, 22, G.st.light ? hx(0x2a2200) : hx(0xb4b8c2), cw - 26 - 300, (chh - 26) / 2 + 1, 300, LV_TEXT_ALIGN_RIGHT);
     lv_obj_t *card_ = v_card(r, cx, SC(196), cw, 3 * 62 + 16, V->card0, V->card1, V->border, false);
     lv_obj_remove_flag(card_, LV_OBJ_FLAG_CLICKABLE);
     static const struct { const char *name; int arg; } rows[3] = {{"Speed", 6}, {"Part fan", 7}, {"Layer", 2}};

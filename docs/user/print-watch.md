@@ -46,9 +46,11 @@ The toolhead, the gantry and the nozzle are normally blurred while they move. Th
 
 ## The chamber light
 
-AI Watch also manages the chamber light. When the picture is too dark to judge during a print, Paddy turns the light on, and it turns it off again at the end of the print, but only if Paddy was the one that turned it on. A light that was already on stays on. The activity log says "AI Watch turned the light on". While Paddy owns the light, the light button shows a small **auto** mark.
+AI Watch also manages the chamber light. When the picture is too dark to judge during a print, Paddy turns the light on. It never does this when the printer is idle. The activity log says "AI Watch turned the light on", and the light button shows a small **auto** mark while Paddy owns the light.
 
-If you turn the light off during the print, Paddy leaves it off for the rest of that print and Health shows an amber row, **Light is off**, with the line "AI Watch cannot see; turn it on". There is no separate switch: switching AI Watch off ends all of this.
+When the printer stops, the usual light timeout applies to every light, including one AI Watch turned on. In **Settings**, **Turn the light off after** takes 1, 5, 10, 15 or 30 minutes, or Never (5 by default). Paddy cannot see motion inside the printer, so it counts the time since the printer stopped printing, heating or moving the toolhead. The light stays on while someone has the camera open and while AI Watch takes its last look at a finished print. If you turn the light on yourself while the printer is idle, you get the full delay again. While the timer counts down, the light button shows "Light off in 4 min".
+
+If you turn the light off during a print, Paddy leaves it off for the rest of that print and Health shows an amber row, **Light is off**, with the line "AI Watch cannot see; turn it on". There is no separate switch: switching AI Watch off ends all of this.
 
 ## What it does
 
