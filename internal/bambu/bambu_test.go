@@ -349,3 +349,24 @@ func TestPartialAMSPushesKeepTheTraysAndExternalSpool(t *testing.T) {
 		t.Fatalf("spool identifiers must not leave in the debug capture: %s", b)
 	}
 }
+
+func TestStagesAndLights(t *testing.T) {
+	for n, w := range stageWords {
+		if len([]rune(w)) > 24 {
+			t.Fatalf("stage %d %q is longer than 24 characters", n, w)
+		}
+	}
+	if StageWord(0) != "" || StageWord(-1) != "" || StageWord(99) != "Working" || StageWord(1) != "Leveling the bed" {
+		t.Fatal("stage words")
+	}
+	st := NewStore("P1S")
+	st.Apply([]byte(`{"print":{"stg_cur":14,"gcode_file_prepare_percent":"37","lights_report":[{"node":"chamber_light","mode":"flashing"},{"node":"work_light","mode":"on"}]}}`))
+	s := st.Snapshot()
+	if s.Stage != 14 || s.StageWord != "Cleaning the nozzle" || s.Prepare != 37 || s.LightMode != "flashing" || s.Light || s.WorkLight != "on" {
+		t.Fatalf("%+v", s)
+	}
+	st.Apply([]byte(`{"print":{"nozzle_temper":20}}`))
+	if st.Snapshot().Stage != 14 {
+		t.Fatal("a push without stg_cur keeps the stage")
+	}
+}

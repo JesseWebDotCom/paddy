@@ -213,7 +213,15 @@ type State struct {
 	// Ext is the external spool (the one that feeds without an AMS); nil when the printer does not report one.
 	Ext *Tray `json:"ext,omitempty"`
 	// Changing is true while the printer is swapping filament (tray_tar names a tray other than the one loaded).
-	Changing  bool    `json:"changing,omitempty"`
+	Changing bool `json:"changing,omitempty"`
+	// Stage is the printer's own step number (stg_cur: 1 is bed leveling, 2 bed heating, 7 nozzle heating and so on, 0 printing, -1 none) and
+	// StageWord says it in a few plain words (see stages.go). Prepare is the file preparation percent while a job is being sent or sliced.
+	Stage     int    `json:"stage"`
+	StageWord string `json:"stageWord,omitempty"`
+	Prepare   int    `json:"prepare,omitempty"`
+	// LightMode is the chamber light's own word (on, off or flashing); WorkLight is the work light's, only when the printer has one.
+	LightMode string  `json:"lightMode,omitempty"`
+	WorkLight string  `json:"workLight,omitempty"`
 	Error     string  `json:"error,omitempty"`
 	ErrorCode string  `json:"errorCode,omitempty"` // for searching, like 0300 400C
 	Alerts    []Alert `json:"alerts"`
@@ -536,11 +544,22 @@ func (st *Store) Apply(raw []byte) bool {
 		var ls []struct{ Node, Mode string }
 		if json.Unmarshal(b, &ls) == nil {
 			for _, l := range ls {
-				if l.Node == "chamber_light" {
+				switch l.Node {
+				case "chamber_light":
 					s.Light = l.Mode == "on"
+					s.LightMode = l.Mode
+				case "work_light":
+					s.WorkLight = l.Mode
 				}
 			}
 		}
+	}
+	if v, ok := num("stg_cur"); ok {
+		s.Stage = int(v)
+		s.StageWord = StageWord(s.Stage)
+	}
+	if v, ok := num("gcode_file_prepare_percent"); ok && v >= 0 && v <= 100 {
+		s.Prepare = int(v)
 	}
 	if v, ok := str("wifi_signal"); ok {
 		s.Wifi = v
