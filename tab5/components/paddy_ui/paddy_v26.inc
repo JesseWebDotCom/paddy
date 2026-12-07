@@ -85,7 +85,7 @@ static lv_obj_t *v_badge(lv_obj_t *p, int kind, int x, int y, int s, uint32_t co
     lv_obj_remove_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_border_width(b, V->bw, 0);
     lv_obj_set_style_border_color(b, lv_color_mix(hx(color), hx(V->card0), 150), 0);
-    const int is = s >= 56 ? 32 : s * 56 / 100;
+    const int is = s >= 76 ? 44 : s >= 56 ? 32 : s * 56 / 100;
     v_icon(b, kind, (s - is) / 2 - V->bw, (s - is) / 2 - V->bw, is, hx(color), pulse);
     return b;
 }
@@ -562,17 +562,17 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
     const char *stw = vs == VS_DONE ? "DONE" : vs == VS_FAILED ? "FAILED" : vs == VS_READY ? "READY" : pc->status;
     int ik = vs == VS_WARM ? V_FLAME : vs == VS_DONE ? V_CHECK : vs == VS_READY ? V_READY : vs == VS_WARN ? V_TRI : vs == VS_ERR || vs == VS_FAILED ? V_OCT : V_SQSQ;
     {   /* the status badge, then the status word */
-        const int bs = 51;
-        lv_obj_t *bd = v_badge(card, ik, 24, 18, bs, pal->acc, issue);
+        const int bs = 80;
+        lv_obj_t *bd = v_badge(card, ik, 24, 14, bs, pal->acc, issue);
         if (pal->filled) { lv_obj_set_style_bg_color(bd, lv_color_mix(hx(0xffffff), hx(pal->card0), 70), 0); lv_obj_set_style_border_color(bd, lv_color_mix(hx(0xffffff), hx(pal->card0), 140), 0); }
-        int spx = 52;
-        for (;;) { /* the status word at the largest size that fits beside the percentage */
+        int spx = 72;
+        for (;;) { /* the status word at the largest size that fits on one line, clear of the percentage (3 digits start about x 880) */
             lv_point_t sz;
-            lv_text_get_size(&sz, stw, F(spx), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            if (sz.x <= 560 || spx <= 42) break;
-            spx = spx > 60 ? 60 : spx > 52 ? 52 : 42;
+            lv_text_get_size(&sz, stw, FB(spx), 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (sz.x <= 700 || spx <= 30) break;
+            spx = spx > 60 ? 60 : spx > 52 ? 52 : spx > 46 ? 46 : spx > 42 ? 42 : 30;
         }
-        labb(card, stw, spx, acc, 24 + bs + 12, 18 + bs / 2 - lv_font_get_line_height(F(spx)) / 2, 620, LV_TEXT_ALIGN_LEFT);
+        labb(card, stw, spx, acc, 24 + bs + 16, 14 + bs / 2 - lv_font_get_line_height(FB(spx)) / 2, 760, LV_TEXT_ALIGN_LEFT);
     }
     /* the big line (the time left, or the issue) stands alone at the left */
     if (issue) {
@@ -606,7 +606,10 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
             }
         } else lab(card, G.v.bed_now > PADDY_HEAT_HOT_C ? "Plate cooling" : "Pick something to print", 34, subc, 27, 186, 640, LV_TEXT_ALIGN_LEFT);
     } else {
-        lv_obj_t *tm_ = labb(card, "0 min", 100, big_c, 24, 84, 640, LV_TEXT_ALIGN_LEFT);
+        const lv_font_t *f42 = FB(42), *f100 = FB(100);
+        const int base_abs = 282 + f42->line_height - f42->base_line;                       /* the baseline of "Ready by" on the right */
+        const int ty_ = base_abs - (f100->line_height - f100->base_line) - VY_CARD - V->bw; /* the time shares it: bottom aligned */
+        lv_obj_t *tm_ = labb(card, "0 min", 100, big_c, 24, ty_, 640, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_letter_space(tm_, -3, 0);
         bound(tm_, B_REMAINC, 0); /* "1h24m", tight */
     }

@@ -938,12 +938,13 @@ static int hdr_dots_cx(void) {
 static void sun_btn(lv_obj_t *p, int x, int y, int d) {
     /* the light button: a sun (a ring and eight rays); amber with an amber outline while the light is on */
     bool on = G.st.light;
+    const bool dk = eff_theme() == 0;
     lv_obj_t *o = btn(p, x, y, d, d, NULL, 0, K_ICON, A_LIGHT, 0, 0);
     lv_obj_set_style_radius(o, 8, 0);
-    lv_obj_set_style_bg_color(o, on ? hx(0x2c2514) : hx(0x1b2430), 0);
+    lv_obj_set_style_bg_color(o, on ? (dk ? hx(0x2c2514) : hx(0xfff1cc)) : dk ? hx(0x1b2430) : hx(0xf2f5fa), 0);
     lv_obj_set_style_border_width(o, 2, 0);
-    lv_obj_set_style_border_color(o, on ? hx(0x80601d) : hx(0x394353), 0);
-    const lv_color_t c = on ? hx(0xffd061) : hx(0xcfd8e5);
+    lv_obj_set_style_border_color(o, on ? (dk ? hx(0x80601d) : hx(0xe0a92a)) : dk ? hx(0x394353) : hx(0xd5dce9), 0);
+    const lv_color_t c = on ? (dk ? hx(0xffd061) : hx(0xb36b00)) : dk ? hx(0xcfd8e5) : hx(0x33405a);
     lv_obj_t *rg = box(o, d / 2 - 8 - 2, d / 2 - 8 - 2, 16, 16, c, LV_RADIUS_CIRCLE);
     lv_obj_set_style_bg_opa(rg, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(rg, 2, 0);
@@ -987,7 +988,7 @@ static void top_home(lv_obj_t *p) {
     }
     lv_obj_t *gear = btn(p, 1198, 22, 42, 42, LV_SYMBOL_SETTINGS, 18, K_ICON, A_GO, S_SETTINGS, 0);
     lv_obj_set_style_radius(gear, 8, 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), hx(0xcfd8e5), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), eff_theme() == 0 ? hx(0xcfd8e5) : hx(0x33405a), 0);
     sun_btn(p, 1148, 22, 42);
     {   /* the one square: Print watch and Health together; amber when a Health row needs a look, red when one needs fixing */
         bool hbad = G.st.health[0] && strcmp(G.st.health, "ok");
