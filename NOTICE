@@ -4,6 +4,9 @@ Parts that came from elsewhere and keep their own terms:
 
 - ESP Web Tools, the browser installer in docs/firmware/ewt (Apache License 2.0). Its license text is in docs/firmware/ewt/LICENSE.txt.
 - Montserrat font, embedded in the Tab5 firmware (tab5/components/paddy_ui/fonts, SIL Open Font License 1.1). The license text is in tab5/components/paddy_ui/fonts/OFL.txt.
+- Tabler Icons (MIT License, copyright Paweł Kuna): the outline icons in web/home.js are drawn from this set, and the design mockups in design/mockups load its web font from a CDN for preview only. Nothing from it is loaded by the app at run time.
+- Font Awesome Free: the small symbols on the Tab5 (arrows, gear, close, warning and others) come from the symbol font built into LVGL. The font is SIL Open Font License 1.1 and the icons are Creative Commons Attribution 4.0 (https://fontawesome.com/license/free).
+- goldmark (MIT License, copyright Yusuke Inuzuka), vendored in tools/preview/vendor, and GitHub Markdown CSS (MIT License, copyright Sindre Sorhus), in tools/preview/assets: used only by the local docs preview tool, never shipped in the server or the Tab5 image. Their license files sit beside them.
 - The M5Stack Tab5 board package, a patched copy in tab5/bsp_override/m5stack_tab5 (Apache License 2.0). Its license text is in that folder (LICENSE), and the patch is described in tab5/bsp_override/PATCH.md.
 - Libraries the Tab5 build downloads, and does not store in this repository: LVGL (MIT license), ESP-IDF and the Espressif components (mostly Apache License 2.0). Each one keeps its license file in the folder tab5/managed_components after a build.
 - Printer error text in internal/hms/errors.json.gz: Bambu Lab's own English wording from their public error list, used only to show a plain sentence for an error number. The words belong to Bambu Lab.
