@@ -935,7 +935,7 @@ void paddy_pair_text(const paddy_pair_t *p, char *head, size_t hn, char *sub, si
 
 /* ---------- sounds ---------- */
 
-static const paddy_note_t N_SUCCESS[] = {{659, 0, 160}, {880, 140, 300}};
+static const paddy_note_t N_SUCCESS[] = {{659, 0, 120}, {784, 110, 120}, {988, 220, 300}};
 static const paddy_note_t N_WARNING[] = {{587, 0, 140}, {587, 220, 140}};
 static const paddy_note_t N_ERROR[] = {{330, 0, 220}, {247, 200, 400}};
 static const paddy_note_t N_TAP[] = {{1200, 0, 40}};
@@ -946,7 +946,7 @@ static const paddy_note_t N_FAILED[] = {{392, 0, 180}, {330, 180, 180}, {262, 36
 static const paddy_note_t N_RUNOUT[] = {{294, 0, 200}, {294, 260, 200}, {220, 520, 380}};
 static const paddy_note_t N_FIRSTLAYER[] = {{784, 0, 90}, {988, 110, 110}};
 static const paddy_note_t N_NEARLY[] = {{880, 0, 100}, {880, 140, 100}, {1047, 280, 220}};
-static const paddy_note_t N_COOLED[] = {{1047, 0, 120}, {1319, 120, 260}};
+static const paddy_note_t N_COOLED[] = {{784, 0, 120}, {988, 120, 120}, {1175, 240, 120}, {988, 360, 120}, {1175, 480, 140}, {1568, 620, 360}};
 static const paddy_note_t N_OFFLINE[] = {{440, 0, 200}, {330, 220, 320}};
 static const paddy_note_t N_ONLINE[] = {{330, 0, 160}, {440, 140, 240}};
 static const paddy_note_t N_DOOR[] = {{466, 0, 150}, {466, 200, 150}, {466, 400, 150}};
@@ -958,12 +958,12 @@ static const paddy_note_t N_UPDATE[] = {{880, 0, 80}, {1175, 100, 80}, {880, 200
 
 static const struct { const char *name; const paddy_note_t *n; int count; } TONES[PADDY_TONE_COUNT] = {
     [PADDY_TONE_NONE] = {"", NULL, 0},
-    [PADDY_TONE_SUCCESS] = {"success", N_SUCCESS, 2}, [PADDY_TONE_WARNING] = {"warn", N_WARNING, 2},
+    [PADDY_TONE_SUCCESS] = {"success", N_SUCCESS, 3}, [PADDY_TONE_WARNING] = {"warn", N_WARNING, 2},
     [PADDY_TONE_ERROR] = {"error", N_ERROR, 2},       [PADDY_TONE_TAP] = {"tap", N_TAP, 1},
     [PADDY_TONE_STARTED] = {"started", N_STARTED, 3}, [PADDY_TONE_PAUSED] = {"paused", N_PAUSED, 2},
     [PADDY_TONE_FAILED] = {"failed", N_FAILED, 3},    [PADDY_TONE_RUNOUT] = {"runout", N_RUNOUT, 3},
     [PADDY_TONE_FIRSTLAYER] = {"firstlayer", N_FIRSTLAYER, 2}, [PADDY_TONE_NEARLY] = {"nearly", N_NEARLY, 3},
-    [PADDY_TONE_COOLED] = {"cooled", N_COOLED, 2},    [PADDY_TONE_OFFLINE] = {"offline", N_OFFLINE, 2},
+    [PADDY_TONE_COOLED] = {"cooled", N_COOLED, 6},    [PADDY_TONE_OFFLINE] = {"offline", N_OFFLINE, 2},
     [PADDY_TONE_ONLINE] = {"online", N_ONLINE, 2},    [PADDY_TONE_DOOR] = {"door", N_DOOR, 3},
     [PADDY_TONE_ASK] = {"ask", N_ASK, 3},             [PADDY_TONE_PAIROK] = {"pairok", N_PAIROK, 3},
     [PADDY_TONE_PAIRNO] = {"pairno", N_PAIRNO, 2},    [PADDY_TONE_SIGNIN] = {"signin", N_SIGNIN, 2},
@@ -1074,7 +1074,7 @@ paddy_tone_t paddy_alerts_state(paddy_alerts_t *a, const paddy_state_t *cur) {
         t = PADDY_TONE_STARTED;
     } else if (!pr->door && cur->door) t = PADDY_TONE_DOOR;
     else if (cv.mode == PADDY_MODE_RUNOUT && pv.mode != PADDY_MODE_RUNOUT) t = PADDY_TONE_RUNOUT;
-    else if (phase_is(cur, "failed") && !phase_is(pr, "failed")) { a->cool_wait = true; t = PADDY_TONE_FAILED; }
+    else if (phase_is(cur, "failed") && !phase_is(pr, "failed")) { a->cool_wait = false; t = PADDY_TONE_FAILED; }
     else if (phase_is(cur, "done") && active_phase(pr)) { a->cool_wait = true; t = PADDY_TONE_SUCCESS; }
     else if (phase_is(cur, "paused") && phase_is(pr, "printing") && !cur->error[0]) t = PADDY_TONE_PAUSED;
     else if (cv.mode == PADDY_MODE_LOWFIL && pv.mode != PADDY_MODE_LOWFIL) t = PADDY_TONE_WARNING;
@@ -1083,8 +1083,8 @@ paddy_tone_t paddy_alerts_state(paddy_alerts_t *a, const paddy_state_t *cur) {
              (cur->percent >= 95 || (cur->percent >= 50 && cur->minutes > 0 && cur->minutes <= 5))) {
         a->near_sent = true;
         t = PADDY_TONE_NEARLY;
-    } else if (a->cool_wait && (phase_is(cur, "done") || phase_is(cur, "idle") || phase_is(cur, "failed")) &&
-               cur->bed_now > 0 && cur->bed_now <= 35) {
+    } else if (a->cool_wait && (phase_is(cur, "done") || phase_is(cur, "idle")) &&
+               cur->bed_now > 0 && cur->bed_now <= PADDY_COOL_SAFE_C) {
         a->cool_wait = false;
         t = PADDY_TONE_COOLED;
     } else if (!pr->firmware_new[0] && cur->firmware_new[0]) t = PADDY_TONE_UPDATE;

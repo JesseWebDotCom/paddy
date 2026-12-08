@@ -546,9 +546,10 @@ static void test_sound(void) {
 
     /* the table in TAB5.md */
     const paddy_note_t *n;
-    CHECK(paddy_tone_notes(PADDY_TONE_SUCCESS, &n) == 2);
-    CHECK(n[0].hz == 659 && n[0].start_ms == 0 && n[0].len_ms == 160);
-    CHECK(n[1].hz == 880 && n[1].start_ms == 140 && n[1].len_ms == 300);
+    CHECK(paddy_tone_notes(PADDY_TONE_SUCCESS, &n) == 3);
+    CHECK(n[0].hz == 659 && n[0].start_ms == 0 && n[0].len_ms == 120);
+    CHECK(n[2].hz == 988 && n[2].start_ms == 220 && n[2].len_ms == 300);
+    CHECK(paddy_tone_notes(PADDY_TONE_COOLED, &n) == 6 && n[5].hz == 1568); /* the jingle is not the failure tone */
     CHECK(paddy_tone_notes(PADDY_TONE_WARNING, &n) == 2);
     CHECK(n[0].hz == 587 && n[0].start_ms == 0 && n[0].len_ms == 140);
     CHECK(n[1].hz == 587 && n[1].start_ms == 220 && n[1].len_ms == 140);
@@ -558,7 +559,7 @@ static void test_sound(void) {
     CHECK(paddy_tone_notes(PADDY_TONE_TAP, &n) == 1);
     CHECK(n[0].hz == 1200 && n[0].start_ms == 0 && n[0].len_ms == 40);
     CHECK(paddy_tone_notes(PADDY_TONE_NONE, &n) == 0);
-    CHECK(paddy_tone_ms(PADDY_TONE_SUCCESS) == 440 && paddy_tone_ms(PADDY_TONE_WARNING) == 360 &&
+    CHECK(paddy_tone_ms(PADDY_TONE_SUCCESS) == 520 && paddy_tone_ms(PADDY_TONE_WARNING) == 360 &&
           paddy_tone_ms(PADDY_TONE_ERROR) == 600 && paddy_tone_ms(PADDY_TONE_TAP) == 40);
 
     /* rendering: right length, never past the buffer, silent at both ends, quiet taps, no clicks */
@@ -717,7 +718,7 @@ static void test_tone_walk(void) {
     s = st_("failed", 63, 126, 54);
     CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_FAILED);
     s = st_("idle", 0, 0, 25);
-    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_COOLED);
+    CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_NONE); /* a failed print never plays the jingle */
     s = st_("idle", 0, 0, 25);
     s.online = false;
     CHECK(paddy_alerts_state(&a, &s) == PADDY_TONE_OFFLINE);

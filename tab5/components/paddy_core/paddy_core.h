@@ -572,6 +572,7 @@ const char *paddy_move_hint(bool link_live, paddy_mode_t mode); /* why it is dis
 
 /* ---------- plate cooling ---------- */
 
+#define PADDY_COOL_SAFE_C 40 /* safe to touch at or below this (web/tones.js SAFE_TOUCH_C; tools/parity.py checks) */
 #define PADDY_COOL_MAX 12
 typedef struct {
     int64_t t_ms[PADDY_COOL_MAX];

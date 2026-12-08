@@ -33,7 +33,7 @@ func TestEveryPrinterChangeHasItsOwnTone(t *testing.T) {
 		{"finished", ""},
 		{"idle", "cooled"},
 		{"failed", "failed"},
-		{"idle", "cooled"},
+		{"idle", ""},
 		{"offline", "offline"},
 		{"printing", "online"},
 		{"firmware-update", "update"},

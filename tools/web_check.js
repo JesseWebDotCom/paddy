@@ -270,6 +270,20 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   if(!/hrow warn/.test(h)||!/hrow ok/.test(h)||!/hrow gray/.test(h)||!/Light looks off/.test(h)||!/Camera is working/.test(h)||!/Something needs a look/.test(h)||!/smoke alarm/.test(h))fail('the Health page is missing a row, a dot class or its summary');
   if(!/data-v="health"/.test(src)&&!/'Health','health'/.test(src))fail('Settings must list Health');
 }
+// 10b. the chime and the jingle: a good print plays the chime at the end and the jingle once at safe to touch, a failed print only its own tone
+{
+  const T=require(__dirname+'/../web/tones.js');
+  const mk=(phase,bed)=>({online:true,phase,trays:[],bed:{now:bed}});
+  const t=T.makeToner();t(mk('printing',60));
+  if(t(mk('done',60))!=='success')fail('a finished print did not play the success chime');
+  if(t(mk('done',45))!==null)fail('the jingle played while the plate was still above '+T.SAFE_TOUCH_C);
+  if(t(mk('done',T.SAFE_TOUCH_C))!=='cooled')fail('the jingle did not play once the plate reached the safe temperature');
+  if(t(mk('done',30))!==null)fail('the jingle played twice');
+  const f=T.makeToner();f(mk('printing',60));
+  if(f(mk('failed',60))!=='failed')fail('a failed print did not play the failure tone');
+  if(f(mk('failed',30))!==null||f(mk('idle',25))!==null)fail('a failed print played the jingle when it cooled');
+  if(T.TONES.cooled.length<5||T.TONES.success.length<2||JSON.stringify(T.TONES.cooled)===JSON.stringify(T.TONES.failed))fail('the jingle must be several notes and differ from the failure tone');
+}
 // 11. the clock saver: the status word, lines and tint follow the Tab5's rules (paddy_saver_card), and every line fits the roaming block
 {
   const vm=require('vm');

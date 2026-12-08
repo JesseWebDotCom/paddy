@@ -71,7 +71,7 @@ Paddy plays a short tone for each event. Both the web app and the Tab5 use the s
 
 | Sound | Where | What it means | What to do |
 |---|---|---|---|
-| Success: 659 Hz then 880 Hz, about 0.4 seconds, rising | Web app, Tab5 | A print finished. Also a sample when you change Sounds or Volume, and the server's "test the speaker" button. | Take the print off when it is safe. |
+| Success: 659, 784, 988 Hz, about 0.5 seconds, rising | Web app, Tab5 | A print finished. Also a sample when you change Sounds or Volume, and the server's "test the speaker" button. | Take the print off when it is safe. |
 | Warning: two 587 Hz beeps | Web app, Tab5 | Filament is running low, or you held **Stop** long enough to stop the print. | Check your spool. |
 | Error: 330 Hz sliding to 247 Hz, falling | Web app, Tab5 | A command was refused or never arrived, or a wrong sign-in. | Read the message on screen and try again. |
 | Tap: one 1200 Hz tick, very quiet | Web app, Tab5 | A button press. Plays only on **All taps**. | Nothing. |
@@ -81,7 +81,7 @@ Paddy plays a short tone for each event. Both the web app and the Tab5 use the s
 | Runout: two 294 Hz beeps then a low 220 Hz | Web app, Tab5 | The filament ran out, or another error paused the print. | Load filament or fix the error, then resume. |
 | First layer: 784 Hz then 988 Hz | Web app, Tab5 | The first layer is done (layer 2 reached). | Nothing. |
 | Nearly done: two 880 Hz beeps then 1047 Hz | Web app, Tab5 | The print is at 95 percent, or at 50 percent or more with 5 minutes or less left. | Get ready to collect it. |
-| Cooled: 1047 Hz then 1319 Hz, bright | Web app, Tab5 | The plate cooled to 35 degrees C or less after a finished or failed print. | Take the print off. |
+| Cooled: a six-note jingle, 784 up to 1568 Hz | Web app, Tab5 | The plate cooled to 40 degrees C or less after a finished print (never after a failed one). | Take the print off. |
 | Offline: 440 Hz then 330 Hz, falling | Web app, Tab5 | The printer went offline. | See [Troubleshooting](troubleshooting.md). |
 | Online: 330 Hz then 440 Hz, rising | Web app, Tab5 | The printer is back, or the Tab5 got events again after an outage. | Nothing. |
 | Door: three 466 Hz beeps | Web app, Tab5 | The door was opened. | Close it if the printer is busy. |

@@ -3,8 +3,10 @@
 // audio), so app.js and a Node test (web/test_tones.js) both load it. The Tab5 has the same table in
 // tab5/components/paddy_core; tools/parity.py fails when the two differ.
 // A note is [hertz, start in seconds, length in seconds, optional loudness].
+// The plate counts as safe to touch at or below this many degrees C (the Tab5 has PADDY_COOL_SAFE_C; tools/parity.py checks they match).
+const SAFE_TOUCH_C=40;
 const TONES={
- success:[[659,0,.16],[880,.14,.3]],                         // a print finished
+ success:[[659,0,.12],[784,.11,.12],[988,.22,.3]],          // a print finished: a short chime
  warn:[[587,0,.14],[587,.22,.14]],                           // filament is running low, or Stop was held
  error:[[330,0,.22],[247,.2,.4]],                            // a command was refused
  tap:[[1200,0,.04,.06]],                                     // a button press (All taps only)
@@ -14,7 +16,7 @@ const TONES={
  runout:[[294,0,.2],[294,.26,.2],[220,.52,.38]],             // filament ran out, or another error paused it
  firstlayer:[[784,0,.09],[988,.11,.11]],                     // first layer done
  nearly:[[880,0,.1],[880,.14,.1],[1047,.28,.22]],            // nearly done
- cooled:[[1047,0,.12],[1319,.12,.26]],                       // the plate is cool enough to take off
+ cooled:[[784,0,.12],[988,.12,.12],[1175,.24,.12],[988,.36,.12],[1175,.48,.14],[1568,.62,.36]], // safe to touch after a good print: the jingle (never after a failed one)
  offline:[[440,0,.2],[330,.22,.32]],                         // the printer went offline
  online:[[330,0,.16],[440,.14,.24]],                         // the printer is back
  door:[[466,0,.15],[466,.2,.15],[466,.4,.15]],               // the door was opened
@@ -48,13 +50,13 @@ function makeToner(){
   if(!ACTIVE(was.phase)&&(d.phase==='printing'||d.phase==='prepare')){first=near=cool=false;return 'started'}
   if(!was.door&&d.door)return 'door';
   if(m==='runout'&&pm!=='runout')return 'runout';
-  if(d.phase==='failed'&&was.phase!=='failed'){cool=true;return 'failed'}
+  if(d.phase==='failed'&&was.phase!=='failed'){cool=false;return 'failed'}
   if(d.phase==='done'&&ACTIVE(was.phase)){cool=true;return 'success'}
   if(d.phase==='paused'&&was.phase==='printing'&&!d.error)return 'paused';
   if(m==='lowfil'&&pm!=='lowfil')return 'warn';
   if(d.phase==='printing'&&!first&&d.layer>=2){first=true;return 'firstlayer'}
   if(d.phase==='printing'&&!near&&(d.percent>=95||(d.percent>=50&&d.minutes>0&&d.minutes<=5))){near=true;return 'nearly'}
-  if(cool&&(d.phase==='done'||d.phase==='idle'||d.phase==='failed')&&d.bed&&d.bed.now>0&&d.bed.now<=35){cool=false;return 'cooled'}
+  if(cool&&(d.phase==='done'||d.phase==='idle')&&d.bed&&d.bed.now>0&&d.bed.now<=SAFE_TOUCH_C){cool=false;return 'cooled'}
   if(d.watch&&was.watch&&d.watch.alertAt&&d.watch.alertAt!==was.watch.alertAt)return d.watch.alert==='failing'?'failed':'warn';
   {const old=(was.issues||[]).map(i=>i.id),fresh=(d.issues||[]).filter(i=>!old.includes(i.id));if(fresh.length)return fresh.some(i=>i.level==='error')?'failed':'warn'} // a watchdog found something new
   if(!was.firmwareNew&&d.firmwareNew)return 'update';
@@ -67,4 +69,4 @@ function allowed(setting,name,quiet){
  if(name==='tap'&&setting!=='all')return false;
  return !quiet||QUIET_OK.includes(name);
 }
-if(typeof module!=='undefined')module.exports={TONES,QUIET_OK,VOLUMES,modeOf,makeToner,allowed};
+if(typeof module!=='undefined')module.exports={SAFE_TOUCH_C,TONES,QUIET_OK,VOLUMES,modeOf,makeToner,allowed};

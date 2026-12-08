@@ -82,6 +82,11 @@ def main():
             if f["tab5"] != "built" and on_tab5:
                 problems.append(f"the Tab5 code uses {r} ('{f['id']}'), but parity.json says it is {f['tab5']}. Mark it built.")
 
+    m_web = re.search(r"SAFE_TOUCH_C=(\d+)", read("web/tones.js"))
+    m_tab = re.search(r"define PADDY_COOL_SAFE_C (\d+)", read("tab5/components/paddy_core/paddy_core.h"))
+    if not m_web or not m_tab or m_web.group(1) != m_tab.group(1):
+        problems.append("the safe-to-touch temperature (SAFE_TOUCH_C in web/tones.js, PADDY_COOL_SAFE_C in paddy_core.h) is missing or differs.")
+
     # printer state fields: those the server sends, those the web app reads, those the Tab5 parses
     bambu = read("internal/bambu/bambu.go")
     block = re.search(r"type State struct \{(.*?)\n\}", bambu, re.S)
