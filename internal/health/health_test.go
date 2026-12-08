@@ -176,12 +176,12 @@ func get(rows []Row, id string) Row {
 
 func TestFilamentRowsAgainstTheJob(t *testing.T) {
 	trays := []Tray{tray(0, "PETG", "#e24b4b", 80, 1000, 4), tray(1, "PLA", "#2255dd", 90, 1000, 4), tray(2, "", "", -1, 0, 4)}
-	needs := []Need{{ID: 1, Type: "PLA", Color: "#e24b4b", Grams: 30}, {ID: 2, Type: "PLA", Color: "#d22222", Grams: 20}}
+	needs := []Need{{ID: 1, Type: "PLA", Color: "#e24b4b", Grams: 30}, {ID: 2, Type: "PLA", Color: "#22aa22", Grams: 20}}
 	rows := Filaments(cfg, trays, needs, 0)
 	if r := get(rows, "filtype"); r.Status != Warn || r.Title != "Wrong filament loaded" || r.Sub != "Slot 1 has PETG, the job wants PLA" {
 		t.Errorf("type: %+v", r)
 	}
-	if r := get(rows, "filcolor"); r.Status != Warn || r.Title != "Color looks different" || r.Sub != "Slot 2 is blue, the job wants red" {
+	if r := get(rows, "filcolor"); r.Status != Warn || r.Title != "Color looks different" || r.Sub != "No loaded slot is green, the job wants it" {
 		t.Errorf("color: %+v", r)
 	}
 	if r := get(rows, "filloaded"); r.Status != OK {
@@ -191,6 +191,11 @@ func TestFilamentRowsAgainstTheJob(t *testing.T) {
 	ok := Filaments(cfg, []Tray{tray(0, "PLA-CF", "#e24b4b", 80, 1000, 4)}, []Need{{ID: 1, Type: "PLA", Color: "#ee5555", Grams: 10}}, 0)
 	if get(ok, "filtype").Status != OK || get(ok, "filcolor").Status != OK {
 		t.Errorf("a match warned: %+v", ok)
+	}
+	// a job color held by a different slot than its own number is fine (the printer maps colors to slots)
+	moved := Filaments(cfg, []Tray{tray(0, "PLA", "#e24b4b", 80, 1000, 4), tray(1, "PLA", "#22aa22", 80, 1000, 4)}, []Need{{ID: 1, Type: "PLA", Color: "#22aa22", Grams: 10}}, 0)
+	if get(moved, "filcolor").Status != OK {
+		t.Errorf("a color in another slot warned: %+v", get(moved, "filcolor"))
 	}
 	// unknown colors never warn
 	unk := Filaments(cfg, []Tray{tray(0, "PLA", "", 80, 1000, 4)}, []Need{{ID: 1, Type: "PLA", Color: "#e24b4b", Grams: 10}}, 0)

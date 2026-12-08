@@ -258,6 +258,16 @@ func farApart(a, b string) bool {
 	return math.Sqrt((r1-r2)*(r1-r2)+(g1-g2)*(g1-g2)+(b1-b2)*(b1-b2)) > 150
 }
 
+// anyTrayNear is true when some loaded slot holds a color close to the job's.
+func anyTrayNear(trays []Tray, want string) bool {
+	for _, t := range trays {
+		if strings.TrimSpace(t.Type) != "" && !strings.EqualFold(t.Type, "empty") && !farApart(want, t.Color) {
+			return true
+		}
+	}
+	return false
+}
+
 func lower(s string) string { return strings.ToLower(s) }
 
 // Filaments gives the five filament rows. needs is empty when there is no print (or its file is unknown); percent is how far the print is.
@@ -291,8 +301,10 @@ func Filaments(cfg Config, trays []Tray, needs []Need, percent int) []Row {
 				r := row("filtype", "filament", "Filament type", Warn, "Wrong filament loaded", fmt.Sprintf("%s has %s, the job wants %s", label, t.Type, n.Type))
 				typeRow = &r
 			}
-			if farApart(n.Color, t.Color) && colorRow == nil {
-				r := row("filcolor", "filament", "Filament color", Warn, "Color looks different", fmt.Sprintf("%s is %s, the job wants %s", label, lower(ColorName(t.Color)), lower(ColorName(n.Color))))
+			// The printer may feed a job color from any slot (the job's color number is not the slot number),
+			// so a color only looks wrong when no loaded slot is close to it.
+			if colorRow == nil && farApart(n.Color, t.Color) && !anyTrayNear(trays, n.Color) {
+				r := row("filcolor", "filament", "Filament color", Warn, "Color looks different", fmt.Sprintf("No loaded slot is %s, the job wants it", lower(ColorName(n.Color))))
 				colorRow = &r
 			}
 			if n.Grams > 0 {
