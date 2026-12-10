@@ -1,6 +1,8 @@
 ---
 group: Set up
 order: 40
+type: how-to
+audience: user
 ---
 # Set up a screen
 

@@ -1,6 +1,8 @@
 ---
 group: Hardware and screens
 order: 250
+type: how-to
+audience: user
 ---
 # Updates
 

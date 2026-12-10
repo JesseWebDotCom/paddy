@@ -1,6 +1,8 @@
 ---
 group: About
 order: 495
+type: explanation
+audience: user
 ---
 # Support Paddy
 

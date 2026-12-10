@@ -1,6 +1,8 @@
 ---
 group: About
 order: 490
+type: explanation
+audience: user
 ---
 # About Paddy
 
@@ -14,7 +16,7 @@ Nothing here is started, and we promise no dates. From the [backlog](../dev/back
 
 ## How it was built
 
-AI helped build Paddy. All code is tested before a release.
+AI helped build Paddy. All code is tested before a release. The [How Paddy was made](https://jessewebdotcom.github.io/paddy/about) page says what AI did, how the work is checked and who is responsible.
 
 ## More from the same maker
 

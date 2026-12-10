@@ -20,17 +20,17 @@ P = bp.P
 
 def run_case(name, mutate, expect_fail):
     tmp = Path(tempfile.mkdtemp(prefix="paddy-pitch-test-"))
-    saved = (bp.README, bp.INDEX, bp.HERO, P.PITCH, P.CLIENTS)
+    saved = (bp.README, bp.INDEX, P.PITCH, P.CLIENTS)
     try:
         copies = {}
-        for key, src in (("readme", bp.README), ("index", bp.INDEX), ("hero", bp.HERO), ("pitch", P.PITCH), ("clients", P.CLIENTS)):
+        for key, src in (("readme", bp.README), ("index", bp.INDEX), ("pitch", P.PITCH), ("clients", P.CLIENTS)):
             copies[key] = tmp / (key + "-" + src.name)
             shutil.copy(src, copies[key])
         mutate(copies)
-        bp.README, bp.INDEX, bp.HERO, P.PITCH, P.CLIENTS = copies["readme"], copies["index"], copies["hero"], copies["pitch"], copies["clients"]
-        problems = bp.check(None)
+        bp.README, bp.INDEX, P.PITCH, P.CLIENTS = copies["readme"], copies["index"], copies["pitch"], copies["clients"]
+        problems = bp.check()
     finally:
-        bp.README, bp.INDEX, bp.HERO, P.PITCH, P.CLIENTS = saved
+        bp.README, bp.INDEX, P.PITCH, P.CLIENTS = saved
         shutil.rmtree(tmp, ignore_errors=True)
     ok = bool(problems) == expect_fail
     print("%s %s%s" % ("ok  " if ok else "FAIL", name, "" if ok else " (problems: %s)" % problems))
@@ -50,8 +50,6 @@ def main():
         ("README tagline edited by hand", lambda c: edit(c["readme"], tagline, "A screen for a printer."), True),
         ("README description edited by hand", lambda c: edit(c["readme"], "a browser on any screen.", "a browser on most screens."), True),
         ("source description changed, README not rebuilt", lambda c: edit(c["pitch"], "a browser on any screen.", "a browser on most screens."), True),
-        ("home page hero hard-codes the tagline", lambda c: edit(c["hero"], "{{tagline}}", tagline), True),
-        ("home page hero loses a placeholder", lambda c: edit(c["hero"], "{{description}}", ""), True),
         ("docs home block edited by hand", lambda c: edit(c["index"], "## What you can do", "## What"), True),
         ("clients table edited in the docs home", lambda c: edit(c["index"], "| Untested | [Web app](", "| Tested | [Web app]("), True),
     ]

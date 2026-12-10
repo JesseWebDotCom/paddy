@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 140
+type: how-to
+audience: user
 ---
 # Region and units
 

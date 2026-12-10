@@ -39,14 +39,14 @@ func TestSponsorLineAndLinkAreTheSameEverywhere(t *testing.T) {
 			t.Errorf("%s does not carry the sponsor line or its link", f)
 		}
 	}
-	if !strings.Contains(readRepo(t, "README.md"), "If you find it useful, you can [sponsor its development on GitHub]("+sponsorURL+")") {
-		t.Error("the README line must be the plain sponsor line with the Sponsors link")
+	if !strings.Contains(readRepo(t, "README.md"), "[Sponsor on GitHub]("+sponsorURL+")") {
+		t.Error("the README sponsor block must link the Sponsors page")
 	}
 	if !strings.Contains(readRepo(t, ".github/release-footer.md"), sponsorLine) {
 		t.Error("the release body's closing line must be the sponsor line")
 	}
-	if !strings.Contains(readRepo(t, "scripts/docs-site/build.py"), "docs/support.html") {
-		t.Error("the docs footer must link the Support Paddy page")
+	if !strings.Contains(readRepo(t, "docs/site/src/lib/site.ts"), "sponsors/JesseWebDotCom") {
+		t.Error("the docs site must link the Sponsors page")
 	}
 	// never on a status screen: the line belongs to About only
 	for _, f := range []string{"web/home.js", "web/printscreen.js", "web/watch.js", "tab5/components/paddy_ui/paddy_v26.inc"} {

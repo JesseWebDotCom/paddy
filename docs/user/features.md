@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 115
+type: explanation
+audience: user
 ---
 # What Paddy can do
 

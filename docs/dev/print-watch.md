@@ -1,6 +1,8 @@
 ---
 group: Build
 order: 25
+type: explanation
+audience: developer
 ---
 # AI Watch and MCP
 

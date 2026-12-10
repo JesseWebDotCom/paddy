@@ -1,0 +1,127 @@
+{
+  "docs/dev/backlog.md": [
+    "summary-long"
+  ],
+  "docs/dev/develop.md": [
+    "length"
+  ],
+  "docs/dev/print-watch.md": [
+    "length"
+  ],
+  "docs/user/about.md": [
+    "user-wording",
+    "summary-missing"
+  ],
+  "docs/user/ai-watch.md": [
+    "user-wording",
+    "user-exclaim",
+    "user-length"
+  ],
+  "docs/user/alerts.md": [
+    "user-wording",
+    "user-exclaim"
+  ],
+  "docs/user/clients.md": [
+    "user-wording"
+  ],
+  "docs/user/connect-printer.md": [
+    "user-wording",
+    "user-exclaim"
+  ],
+  "docs/user/faq.md": [
+    "user-wording",
+    "summary-missing"
+  ],
+  "docs/user/glossary.md": [
+    "user-wording"
+  ],
+  "docs/user/hardware-and-models.md": [
+    "user-wording"
+  ],
+  "docs/user/home-screen.md": [
+    "user-length"
+  ],
+  "docs/user/index.md": [
+    "user-wording",
+    "user-exclaim",
+    "user-length"
+  ],
+  "docs/user/library-and-timelapse.md": [
+    "user-wording",
+    "user-length"
+  ],
+  "docs/user/materials.md": [
+    "user-wording",
+    "summary-long"
+  ],
+  "docs/user/printers.md": [
+    "user-wording"
+  ],
+  "docs/user/printing.md": [
+    "user-wording",
+    "user-exclaim"
+  ],
+  "docs/user/privacy.md": [
+    "user-wording",
+    "summary-long",
+    "user-length"
+  ],
+  "docs/user/release-notes.md": [
+    "user-wording"
+  ],
+  "docs/user/remote-access.md": [
+    "user-exclaim",
+    "link-duplicate"
+  ],
+  "docs/user/safety.md": [
+    "user-wording",
+    "user-length"
+  ],
+  "docs/user/screens.md": [
+    "user-wording"
+  ],
+  "docs/user/security.md": [
+    "user-length"
+  ],
+  "docs/user/server.md": [
+    "user-wording",
+    "user-exclaim",
+    "user-length"
+  ],
+  "docs/user/settings.md": [
+    "user-wording",
+    "summary-long"
+  ],
+  "docs/user/status-colors-sounds-and-poses.md": [
+    "user-wording"
+  ],
+  "docs/user/support.md": [
+    "user-wording"
+  ],
+  "docs/user/tab5-guide.md": [
+    "user-wording",
+    "user-exclaim",
+    "user-length"
+  ],
+  "docs/user/tab5-install.md": [
+    "user-jargon"
+  ],
+  "docs/user/troubleshooting.md": [
+    "user-wording",
+    "user-length"
+  ],
+  "docs/user/updates.md": [
+    "user-wording",
+    "user-length"
+  ],
+  "docs/user/using-paddy.md": [
+    "user-exclaim",
+    "user-length"
+  ],
+  "docs/user/web-app.md": [
+    "user-length"
+  ],
+  "docs/user/which-setup.md": [
+    "user-wording"
+  ]
+}

@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 136
+type: explanation
+audience: user
 ---
 # Safety
 

@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 137
+type: how-to
+audience: user
 ---
 # Health
 

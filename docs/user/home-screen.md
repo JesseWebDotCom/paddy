@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 118
+type: explanation
+audience: user
 ---
 # The front page
 

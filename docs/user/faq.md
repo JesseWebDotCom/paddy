@@ -1,6 +1,8 @@
 ---
 group: Fix a problem
 order: 410
+type: reference
+audience: user
 ---
 # FAQ
 

@@ -1,6 +1,8 @@
 ---
 group: Set up
 order: 50
+type: how-to
+audience: user
 ---
 # The web app
 

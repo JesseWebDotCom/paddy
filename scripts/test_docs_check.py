@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Proves that scripts/docs-check.py fails on bad input. Usage: python3 scripts/docs-site/test_docs_check.py
+"""Proves that scripts/docs-check.py fails on bad input. Usage: python3 scripts/test_docs_check.py
 
 It copies the docs, the generator and the check into a temporary folder, confirms the clean copy passes, then injects one fault at a time
 (an em dash, a banned word, a British spelling, a broken link, a missing heading, a picture with no alt text, a missing picture file,
@@ -13,8 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-COPY = ("docs", "docs-site", "scripts/docs-site", "scripts/docs-check.py", "scripts/pitchlib.py", "ROADMAP.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "tab5/README.md")
+ROOT = Path(__file__).resolve().parents[1]
+COPY = ("docs", "scripts/docs-check.py", "scripts/pitchlib.py", "ROADMAP.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "tab5/README.md")
 
 
 def run(root):
@@ -31,7 +31,7 @@ class DocsCheck(unittest.TestCase):
             src, dst = ROOT / name, cls.base / name
             dst.parent.mkdir(parents=True, exist_ok=True)
             if src.is_dir():
-                shutil.copytree(src, dst, ignore=shutil.ignore_patterns("out", "__pycache__", "design"))
+                shutil.copytree(src, dst, ignore=shutil.ignore_patterns("out", "__pycache__", "design", "node_modules", ".kit", "site"))
             elif src.exists():
                 shutil.copyfile(src, dst)
 

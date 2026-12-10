@@ -1,0 +1,18 @@
+{
+  "note": "The one source for the landing page. Edit a line here, not in the page code. Each bullet must be true today; cut one that stops being true.",
+  "hero": {
+    "eyebrow": "A touchscreen for your Bambu Lab printer",
+    "title": { "before": "Add a touchscreen to your ", "hl": "Bambu Lab printer", "after": "." },
+    "lead": "Use an M5Stack Tab5, an old phone or tablet, or a browser on any screen. A small server on your network does the work, and you can set it up in about 5 minutes.",
+    "small": "Open source, MIT. Unofficial: not endorsed by Bambu Lab. Runs on Linux, Raspberry Pi, Proxmox, Docker and Mac."
+  },
+  "cta": { "label": "Get started", "href": "/docs/user/server" },
+  "areas": [
+    { "slug": "see", "name": "See the print", "card": "Four swipe pages: status, printer, print and camera, with one big state word and the time left.", "icon": "<circle cx=\"12\" cy=\"12\" r=\"8\"/>" },
+    { "slug": "next", "name": "Know what to do next", "card": "Short slots tell you the door tip for the filament in use, when not to touch, and when the plate is cool.", "icon": "<path d=\"M4 12h16M12 4v16\"/>" },
+    { "slug": "control", "name": "Control it", "card": "Pause, resume, hold to stop, the light, temperature presets, fan and speed.", "icon": "<path d=\"M5 19c0-4 3-6 3-6l3 3s-2 3-6 3zM9 13c0-5 5-9 11-9 0 6-4 11-9 11\"/>" },
+    { "slug": "start", "name": "Start prints", "card": "Keep sliced files in a library with plate pictures, check each against your printer and filament, and print from a queue.", "icon": "<path d=\"M5 4h14v16H5zM9 8h6M9 12h6\"/>" },
+    { "slug": "watch", "name": "AI Watch", "card": "A camera picture goes to an AI you choose. It warns you only when two looks in a row agree.", "icon": "<path d=\"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z\"/>" },
+    { "slug": "alerts", "name": "Get alerts", "card": "A message on your phone when a print finishes, fails or runs out of filament.", "icon": "<path d=\"M6 17V11a6 6 0 1 1 12 0v6l2 2H4zM10 21h4\"/>" }
+  ]
+}

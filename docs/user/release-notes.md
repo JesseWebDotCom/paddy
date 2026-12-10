@@ -1,6 +1,8 @@
 ---
 group: About
 order: 500
+type: reference
+audience: user
 ---
 # Release notes
 

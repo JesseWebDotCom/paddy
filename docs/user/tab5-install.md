@@ -1,6 +1,8 @@
 ---
 group: Set up
 order: 70
+type: how-to
+audience: user
 ---
 # Install Paddy on the M5Stack Tab5
 

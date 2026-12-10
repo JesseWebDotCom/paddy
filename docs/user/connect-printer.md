@@ -1,6 +1,8 @@
 ---
 group: Set up
 order: 20
+type: how-to
+audience: user
 ---
 # Connect your printer
 

@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 135
+type: how-to
+audience: user
 ---
 # Set up AI Watch
 

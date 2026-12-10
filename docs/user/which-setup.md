@@ -1,6 +1,8 @@
 ---
 group: Set up
 order: 10
+type: explanation
+audience: user
 ---
 # Which setup is right for you
 

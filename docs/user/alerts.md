@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 130
+type: how-to
+audience: user
 ---
 # Alerts
 

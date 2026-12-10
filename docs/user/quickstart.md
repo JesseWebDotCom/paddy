@@ -1,6 +1,8 @@
 ---
 group: Try it
 order: 10
+type: tutorial
+audience: user
 ---
 # Quickstart
 

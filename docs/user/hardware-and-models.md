@@ -1,6 +1,8 @@
 ---
 group: Hardware and screens
 order: 190
+type: reference
+audience: user
 ---
 # Hardware and models
 

@@ -1,6 +1,8 @@
 ---
 group: Set up
 order: 30
+type: how-to
+audience: user
 ---
 # Set up the server
 

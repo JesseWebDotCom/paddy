@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 105
+type: reference
+audience: user
 ---
 # Materials guide
 

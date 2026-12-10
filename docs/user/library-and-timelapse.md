@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 110
+type: how-to
+audience: user
 ---
 # Library, queue and timelapse
 

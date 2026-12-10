@@ -1,6 +1,8 @@
 ---
 group: Set up
 order: 60
+type: tutorial
+audience: user
 ---
 # Paddy on the M5Stack Tab5
 

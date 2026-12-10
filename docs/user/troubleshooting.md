@@ -1,6 +1,8 @@
 ---
 group: Fix a problem
 order: 400
+type: how-to
+audience: user
 ---
 # Troubleshooting
 

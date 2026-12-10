@@ -1,6 +1,8 @@
 ---
 group: Fix a problem
 order: 420
+type: reference
+audience: user
 ---
 # Glossary
 

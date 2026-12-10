@@ -1,6 +1,8 @@
 ---
 group: Privacy and safety
 order: 310
+type: explanation
+audience: user
 ---
 # Privacy
 

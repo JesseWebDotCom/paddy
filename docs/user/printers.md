@@ -1,6 +1,8 @@
 ---
 group: Hardware and screens
 order: 200
+type: reference
+audience: user
 ---
 # Printers
 

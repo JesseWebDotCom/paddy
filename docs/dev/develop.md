@@ -1,6 +1,8 @@
 ---
 group: Build
 order: 10
+type: how-to
+audience: developer
 ---
 # Develop
 
@@ -57,23 +59,23 @@ The Tab5 app is in `tab5/`: ESP-IDF 5.5.4, LVGL 9.6 and Espressif's board packag
 make test
 ```
 
-It runs, in order: `go vet`, `go test ./...`, `tools/parity.py`, `tools/genjobnames.py --check`, `tools/names_check.js`, `tools/genmaterials.py --check` (the print tips tables and the Materials guide are made from `help/materials.json`) and `tools/tips_check.js` (the web resolver against `tab5/tests/materials.txt` and `materials_all.txt`; Go and the Tab5 read the same files), `tools/web_check.js` (printer text and colors reach the page escaped, no inline handlers, zoom, focus and button names), the Tab5 unit tests in `tab5/tests` (built with address and undefined-behavior checks), then the docs check (`scripts/docs-check.py`) and the docs site tests (`scripts/docs-site/test_docs_site.py`, `scripts/docs-site/test_docs_check.py`), the installer image checks (`tools/test_check_installer.py`, and `tools/check_installer.py --advisory`, which only prints what is wrong) and `tools/deploy_check.py` (pinned actions, a non-root image, a hardened service unit). The races are not checked by `make test`; CI also runs `go test -race . ./internal/server ./internal/auth`. It must pass before a change is merged, and the CI workflow runs it on every push.
+It runs, in order: `go vet`, `go test ./...`, `tools/parity.py`, `tools/genjobnames.py --check`, `tools/names_check.js`, `tools/genmaterials.py --check` (the print tips tables and the Materials guide are made from `help/materials.json`) and `tools/tips_check.js` (the web resolver against `tab5/tests/materials.txt` and `materials_all.txt`; Go and the Tab5 read the same files), `tools/web_check.js` (printer text and colors reach the page escaped, no inline handlers, zoom, focus and button names), the Tab5 unit tests in `tab5/tests` (built with address and undefined-behavior checks), then the docs check (`scripts/docs-check.py`) and the docs check tests (`scripts/test_docs_check.py`), the installer image checks (`tools/test_check_installer.py`, and `tools/check_installer.py --advisory`, which only prints what is wrong) and `tools/deploy_check.py` (pinned actions, a non-root image, a hardened service unit). The races are not checked by `make test`; CI also runs `go test -race . ./internal/server ./internal/auth`. It must pass before a change is merged, and the CI workflow runs it on every push.
 
 You'll know it worked when the command ends without an error. `bash tab5/tests/live.sh` goes further: it runs the Tab5 logic against a real server in demo mode.
 
 ### The docs {#docs}
 
-The docs are Markdown. People who use Paddy read `docs/user/*.md`; people who change it read `docs/dev/*.md`. `docs/STYLE.md` is the style guide: voice, page shape, screenshots, tags and how to add a page. Each page starts with a small front matter block (`group` and `order`) that places it in the left list of the site.
+The docs are Markdown. People who use Paddy read `docs/user/*.md`; people who change it read `docs/dev/*.md`. `docs/STYLE.md` is the style guide: voice, page shape, screenshots, tags and how to add a page. Each page starts with a small front matter block (`type`, `audience`, and `group` and `order` for the order in the left list) that places it on the site.
 
-1. Edit the Markdown. Never edit the built pages: the folder `docs-site/out` is made by the builder and is not committed.
-2. Run `make docs`. It builds the site with `scripts/docs-site/build.py` (Python 3, no packages), checks the pages with `scripts/docs-site/check-site.py`, and runs the hygiene check `scripts/docs-check.py`.
-3. Open `docs-site/out/index.html` in a browser and read your page once as a reader would.
+1. Edit the Markdown. Never edit the built pages: the folder `docs/site/out` is made by the builder and is not committed.
+2. Run `make docs`. It rewrites the README pitch and runs the hygiene check `scripts/docs-check.py`.
+3. Build the site with `cd docs/site && bun install && bun run build`, then `bun run serve`, and read your page once as a reader would.
 
-`scripts/docs-check.py` reads the Markdown, `README.md`, `SECURITY.md` and `CONTRIBUTING.md`, and the built site. It fails on an em dash, a banned word, a British spelling, a broken local link or heading, an image with no alt text, a LAN address that isn't a documentation address, any line that asks people to change the printer's LAN Only setting, and a user page that doesn't end with "Still need help?". `scripts/docs-site/test_docs_check.py` proves it by injecting each fault into a copy and expecting a failure.
+`scripts/docs-check.py` reads the Markdown, `README.md`, `SECURITY.md` and `CONTRIBUTING.md`. It fails on an em dash, a banned word, a British spelling, a broken local link or heading, an image with no alt text, a LAN address that isn't a documentation address, any line that asks people to change the printer's LAN Only setting, a page without `type` and `audience` front matter, and a user page that doesn't end with "Still need help?". `scripts/test_docs_check.py` proves it by injecting each fault into a copy and expecting a failure. The org docs gate (`docs/.docs-gate-baseline.json` lists the debt it still allows) runs inside the site build.
 
 Screenshots come from the demo and the Tab5 simulator: `make screenshots` (which runs `tools/screenshots.sh`) deletes and redraws every `web-*` and `tab5-*` picture and the device frames in `docs/img`, and writes `docs/img/sources.json`. The web pictures are `tools/docs_shots.mjs` driving headless Chrome against `paddy --demo` with the clock frozen at 2:00 PM on 15 June; the Tab5 pictures are the simulator's own shots, picked by name in `tools/screenshots.sh`; the frames are `tools/mkframes.py`. Re-run it whenever a screen changes, then open every picture and update the alt text in `docs/img/alt.json` and the captions in `docs/img/captions.json`. The picture check (`tools/check_screenshots.py`) fails when a picture has no alt text, caption or source entry.
 
-The site is published by `.github/workflows/pages.yml`, which builds it on a push to `main` and deploys it with GitHub Pages (the repository's Pages source must be set to GitHub Actions). The old page addresses such as `server.html` are small redirect pages the builder writes.
+The site is built from `docs/site` (the shared `@maipai/docs-kit`) and published by a local build and a push to the `gh-pages` branch: `docs/site/README.md` has the steps. The old page addresses such as `server.html` are small redirect pages the build writes.
 
 ## Keep the web app, the Tab5 and the server in step {#parity}
 

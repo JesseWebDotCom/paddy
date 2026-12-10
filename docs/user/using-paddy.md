@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 120
+type: how-to
+audience: user
 ---
 # Using Paddy
 

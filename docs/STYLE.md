@@ -54,7 +54,7 @@ Limits:
 
 The headline, tagline, description sentence, "why we made it", the four things you can do, the privacy promise and the clients table each have one source, so the README and the docs front page cannot drift:
 
-- `docs-site/pitch.md` is the pitch. `docs-site/clients.md` is the clients table.
+- `docs/pitch/pitch.md` is the pitch. `docs/pitch/clients.md` is the clients table.
 - `python3 scripts/build-pitch.py` writes them into README.md and `docs/user/index.md`, between the `<!-- pitch:start -->` and `<!-- clients:start -->` comments. Edit the source, not the blocks. The home page hero in `docs-site/home-intro.html` fills its words from the same source when the site is built.
 - `python3 scripts/build-pitch.py --check` fails when a block, the hero or the headline, tagline and description differ. `make test` runs it, and `make docs` rewrites the blocks and checks the built home page. `python3 scripts/test_build_pitch.py` proves the check fails on each kind of drift.
 
@@ -102,8 +102,8 @@ order: 20
 1. Create `docs/user/<name>.md` (or `docs/dev/<name>.md`). Copy the shape of a nearby page. The file name is the page address: `docs/user/server.md` becomes `docs/server.html`, and `docs/dev/api.md` becomes `dev/api.html`.
 2. Link to other pages as `other-page.md` or `other-page.md#heading` (not `.html`). A heading gets its own address from its words; write `## Title {#custom-id}` to fix one.
 3. Put pictures in `docs/img/` and link them as `../img/name.png`.
-4. Run `make docs`. It builds the site into `docs-site/out/`, runs the hygiene check on the Markdown and on the built pages, and prints what failed.
-5. Open `docs-site/out/index.html` in a browser and read the page once as the reader would.
+4. Run `make docs`. It runs the hygiene check on the Markdown and prints what failed.
+5. Build the site (`cd docs/site && bun run build`, then `bun run serve`) and read the page once as the reader would.
 
 The Markdown the builder understands: headings, paragraphs, bullet and numbered lists (nested), tables, fenced code, inline code, bold, italic, links, images with an italic caption below, `> ` quotes (`> [!NOTE]` and `> [!WARNING]` make a callout), and raw HTML blocks for the few things Markdown cannot do (a `<picture>` with a dark variant, the Tab5 install button). Keep raw HTML rare.
 

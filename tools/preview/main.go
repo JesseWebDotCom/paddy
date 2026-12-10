@@ -477,7 +477,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	root := flag.String("root", ".", "repository root")
-	site := flag.String("site", "", "built docs site directory (default <root>/docs-site/out)")
+	site := flag.String("site", "", "built docs site directory (default <root>/docs/site/out)")
 	from := flag.Int("from", 8192, "first port to try")
 	hosts := flag.String("hosts", "127.0.0.1", "comma separated addresses to listen on (never 0.0.0.0)")
 	portFile := flag.String("portfile", "", "write the chosen port here once listening")
@@ -489,7 +489,7 @@ func main() {
 	}
 	repoRoot, _ = filepath.Abs(repoRoot)
 	if *site == "" {
-		*site = filepath.Join(repoRoot, "docs-site", "out")
+		*site = filepath.Join(repoRoot, "docs", "site", "out")
 	}
 	siteDir, _ = filepath.Abs(*site)
 	if s, err := filepath.EvalSymlinks(siteDir); err == nil {

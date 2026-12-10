@@ -1,6 +1,8 @@
 ---
 group: Privacy and safety
 order: 300
+type: explanation
+audience: user
 ---
 # Security and sign-in
 

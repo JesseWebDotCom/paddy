@@ -12,11 +12,8 @@ Markdown (docs/user, docs/dev, README.md, CONTRIBUTING.md, SECURITY.md, and docs
   * an image with no alt text, alt text of 155 characters or more, or alt text that starts "image of";
   * an IPv4 address that is not a documentation address (192.0.2.x, 198.51.100.x, 203.0.113.x) or 127.0.0.1;
   * an instruction to enable or turn on LAN Only mode;
-  * a page under docs/user or docs/dev with no `# title`, a page other than index.md without front matter (group and order), or a
+  * a page under docs/user or docs/dev with no `# title`, a page without front matter `type:` and `audience:`, or a
     user page that does not end with a "Still need help?" section.
-The built site (made into a temporary folder by scripts/docs-site/build.py) fails on the same dash, word, spelling, address and LAN Only
-rules in its page text, and scripts/docs-site/check-site.py checks its links, pictures, captions and styles.
-
 Standard library only. Exit 0 and one line when everything passes; otherwise one line per problem on stderr and exit 1.
 """
 import html
@@ -29,7 +26,6 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts" / "docs-site"))
 
 BANNED = re.compile(r"\b(delv(e|es|ed|ing)|seamless(ly)?|robust(ly|ness)?|leverag(e|es|ed|ing)|empower(s|ed|ing|ment)?|"
                     r"streamlin(e|es|ed|ing)|simply|just|easy|easily)\b", re.I)
@@ -207,56 +203,18 @@ def check_markdown(path, anchors, page_rules):
     if page_rules:
         if not re.search(r"^#\s+\S", body, re.M):
             fail(path, 1, "no # title")
-        if Path(path).name != "index.md":
-            if meta is None:
-                fail(path, 1, "no front matter (group and order)")
-            else:
-                for k in ("group", "order"):
-                    if not meta.get(k):
-                        fail(path, 1, "front matter has no %s" % k)
-                if meta.get("order") and not meta["order"].isdigit():
-                    fail(path, 1, "front matter order must be a number")
+        if meta is None:
+            fail(path, 1, "no front matter (type and audience)")
+        else:
+            for k in ("type", "audience"):
+                if not meta.get(k):
+                    fail(path, 1, "front matter has no %s" % k)
+            if meta.get("order") and not meta["order"].isdigit():
+                fail(path, 1, "front matter order must be a number")
         if rel.startswith("docs/user/"):
             h2 = [l for l in body.split("\n") if l.startswith("## ")]
             if not h2 or h2[-1].strip() != "## Still need help?":
                 fail(path, len(lines), 'the page does not end with a "Still need help?" section')
-
-
-class PageText(HTMLParser):
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.text = []
-        self.skip = 0
-
-    def handle_starttag(self, tag, attrs):
-        if tag in ("script", "style"):
-            self.skip += 1
-
-    def handle_endtag(self, tag):
-        if tag in ("script", "style"):
-            self.skip -= 1
-
-    def handle_data(self, data):
-        if not self.skip:
-            self.text.append(data)
-
-
-def check_built(out):
-    for f in sorted(out.rglob("*.html")):
-        parser = PageText()
-        raw = f.read_text(encoding="utf-8")
-        parser.feed(raw)
-        shown = "site/" + f.relative_to(out).as_posix()
-        text_rules(shown, "".join(parser.text).split("\n"))
-        if EM_DASH in raw:
-            fail(shown, 1, "em dash (U+2014) in the page source")
-    res = subprocess.run([sys.executable, str(ROOT / "scripts" / "docs-site" / "check-site.py"), "--out", str(out)], capture_output=True, text=True)
-    if res.returncode != 0:
-        for line in (res.stdout + res.stderr).strip().split("\n"):
-            if line.strip() and not line.startswith("check-site: FAIL"):
-                problems.append("site: " + line.strip())
-        if not any(p.startswith("site:") for p in problems):
-            problems.append("site: check-site.py failed")
 
 
 def main():
@@ -267,26 +225,15 @@ def main():
         return 1
     for p in md_pages:
         check_markdown(p, anchors, page_rules=True)
-    for name in ("docs/STYLE.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs-site/pitch.md", "docs-site/clients.md"):
+    for name in ("docs/STYLE.md", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/pitch/pitch.md", "docs/pitch/clients.md"):
         if (ROOT / name).exists():
             check_markdown(ROOT / name, anchors, page_rules=False)
-    tmp = Path(tempfile.mkdtemp(prefix="paddy-docs-check-"))
-    try:
-        import build
-        out = tmp / "out"
-        for p in build.build(out):
-            problems.append("build: " + p)
-        check_built(out)
-    except Exception as e:   # a build failure is a docs failure
-        problems.append("build: %s" % e)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
     if problems:
         print("docs check failed (%d problems):" % len(problems), file=sys.stderr)
         for line in problems:
             print("  " + line, file=sys.stderr)
         return 1
-    print("docs check passed: %d pages, STYLE.md, README.md, CONTRIBUTING.md, SECURITY.md, and the built site" % len(md_pages))
+    print("docs check passed: %d pages, STYLE.md, README.md, CONTRIBUTING.md, SECURITY.md" % len(md_pages))
     return 0
 
 

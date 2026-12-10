@@ -1,6 +1,8 @@
 ---
 group: Hardware and screens
 order: 220
+type: reference
+audience: user
 ---
 # Status colors, sounds and poses
 

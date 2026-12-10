@@ -1,6 +1,8 @@
 ---
 group: Use Paddy
 order: 100
+type: how-to
+audience: user
 ---
 # Print from Paddy
 

@@ -14,7 +14,7 @@ fi
 : >"$PORTF"; : >"$URL"
 
 echo "Building the docs site..."
-bash scripts/build-site.sh >/tmp/paddy-preview-site.log 2>&1 || { echo "docs site build failed, see /tmp/paddy-preview-site.log"; tail -5 /tmp/paddy-preview-site.log; }
+(cd docs/site && bun install && bun run build) >/tmp/paddy-preview-site.log 2>&1 || { echo "docs site build failed, see /tmp/paddy-preview-site.log"; tail -5 /tmp/paddy-preview-site.log; }
 
 echo "Building the preview server (offline, vendored)..."
 (cd "$DIR" && go build -mod=vendor -o preview-bin .)
