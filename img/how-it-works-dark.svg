@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" width="760" height="320" role="img" aria-labelledby="t d" font-family="system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
+<title id="t">How Paddy fits together</title>
+<desc id="d">Your Bambu Lab printer talks to the Paddy server over your home network with MQTT, FTPS and the camera. Phones, browsers, wall displays and the Tab5 talk only to the server. Everything stays inside your home network.</desc>
+<rect width="760" height="320" fill="#0c1630"/>
+<rect x="12" y="12" width="736" height="296" rx="16" fill="none" stroke="#9af5e0" stroke-width="1.5" stroke-dasharray="7 6" opacity="0.7"/>
+<text x="28" y="36" font-size="14" font-weight="600" fill="#a9b4c8">Your home network</text>
+<rect x="28" y="96" width="150" height="110" rx="12" fill="#122144" stroke="#3b5287" stroke-width="1.5"/>
+<text x="103" y="146" text-anchor="middle" font-size="17" font-weight="700" fill="#e8edf6">Bambu Lab</text>
+<text x="103" y="168" text-anchor="middle" font-size="17" font-weight="700" fill="#e8edf6">printer</text>
+<rect x="298" y="96" width="170" height="110" rx="12" fill="#9af5e0"/>
+<text x="383" y="146" text-anchor="middle" font-size="17" font-weight="700" fill="#122144">Paddy server</text>
+<text x="383" y="168" text-anchor="middle" font-size="14" fill="#122144">one small program</text>
+<g stroke="#e8edf6" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M184 151 H292"/><path d="M192 143 L184 151 L192 159"/><path d="M284 143 L292 151 L284 159"/>
+<path d="M474 151 H542"/><path d="M482 143 L474 151 L482 159"/><path d="M534 143 L542 151 L534 159"/>
+</g>
+<text x="238" y="132" text-anchor="middle" font-size="13" fill="#a9b4c8">MQTT</text>
+<text x="238" y="187" text-anchor="middle" font-size="13" fill="#a9b4c8">FTPS, camera</text>
+<text x="508" y="132" text-anchor="middle" font-size="13" fill="#a9b4c8">http</text>
+<rect x="548" y="54" width="190" height="40" rx="10" fill="#122144" stroke="#3b5287" stroke-width="1.5"/><text x="643" y="79" text-anchor="middle" font-size="14" fill="#e8edf6">Phone or tablet browser</text><rect x="548" y="108" width="190" height="40" rx="10" fill="#122144" stroke="#3b5287" stroke-width="1.5"/><text x="643" y="133" text-anchor="middle" font-size="14" fill="#e8edf6">Computer browser</text><rect x="548" y="162" width="190" height="40" rx="10" fill="#122144" stroke="#3b5287" stroke-width="1.5"/><text x="643" y="187" text-anchor="middle" font-size="14" fill="#e8edf6">Wall display in a browser</text><rect x="548" y="216" width="190" height="40" rx="10" fill="#122144" stroke="#3b5287" stroke-width="1.5"/><text x="643" y="241" text-anchor="middle" font-size="14" fill="#e8edf6">M5Stack Tab5 app</text>
+<text x="380" y="291" text-anchor="middle" font-size="14" fill="#a9b4c8">Nothing here goes out to the internet unless you turn on an alert or a model link.</text>
+</svg>
