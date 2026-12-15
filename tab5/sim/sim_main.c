@@ -204,6 +204,31 @@ static void layout_rule(const char *what, int max_press, int max_labels) {
     EXPECT(press <= max_press);
     EXPECT(labels <= max_labels);
 }
+/* Every dialog and sheet must sit inside the panel with 24 px clear on every side (a full-screen dim or closer is not a dialog). */
+static int sheet_walk(lv_obj_t *o, const char *what) {
+    int bad = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_update_layout(c);
+        lv_obj_get_coords(c, &a);
+        int w = a.x2 - a.x1 + 1, h = a.y2 - a.y1 + 1;
+        if (w < 1200 && h < 680) { /* not a full-width bar (the dim, the closing countdown) */
+            if (a.x1 < 24 || a.y1 < 24 || a.x2 > 1280 - 24 - 1 || a.y2 > 720 - 24 - 1) {
+                bad++;
+                printf("   outside the 24 px margin (%s): x %d..%d y %d..%d\n", what, (int)a.x1, (int)a.x2, (int)a.y1, (int)a.y2);
+            }
+        }
+        bad += sheet_walk(c, what);
+    }
+    return bad;
+}
+static void sheet_margin(const char *what) {
+    int bad = sheet_walk(lv_layer_top(), what);
+    printf("  sheet %s: %d outside the margin\n", what, bad);
+    EXPECT(bad == 0);
+}
 static void cmd(const char *b, void *u) { (void)u; snprintf(last_cmd, sizeof last_cmd, "%s", b); printf("  cmd -> %s\n", b); }
 static int n_login; static size_t last_login_len;
 static void login(const char *pin, void *u) { (void)u; n_login++; last_login_len = strlen(pin); printf("  login with %zu digits\n", strlen(pin)); }
@@ -1169,7 +1194,7 @@ static void v7_shots(void) {
         v7_state("tmp", "printing", "", 42, 210, 60);
         EXPECT(tap_label("=i"));
         spin(10);
-        EXPECT(HAS("Right now") && HAS("What next") && HAS("Got it"));
+        EXPECT(HAS("Progress") && HAS("Nozzle") && HAS("Got it"));
         shot("info-printing");
         EXPECT(tap_label("Got it"));
         spin(10);
@@ -1182,6 +1207,24 @@ static void v7_shots(void) {
         EXPECT(tap_label("Error details"));
         spin(10);
         EXPECT(!HAS("Right now"));
+        paddy_ui_goto("awake");
+        paddy_ui_goto("home");
+    }
+    { /* every details sheet, in every state, fits the panel with a 24 px margin (and a long job name, Fahrenheit) */
+        static const struct { const char *ph, *w; int pct; } st[] = {{"idle", "", 0}, {"prepare", "Leveling the bed", 0}, {"printing", "", 42}, {"printing", "Nozzle covered", 42},
+            {"paused", "Paused by you", 42}, {"finish", "", 100}, {"failed", "Print failed", 50}};
+        for (int f = 0; f < 2; f++) {
+            paddy_ui_set_units_pref(f ? PADDY_UNITS_F : PADDY_UNITS_C);
+            for (unsigned i = 0; i < sizeof st / sizeof st[0]; i++) {
+                v7_state("tmp", st[i].ph, st[i].w, st[i].pct, 210, 60);
+                if (tap_label("=i")) { spin(10); char nm[64]; snprintf(nm, sizeof nm, "info %s/%s F%d", st[i].ph, st[i].w, f); sheet_margin(nm); tap_label("Got it"); spin(10); }
+            }
+        }
+        paddy_ui_set_units_pref(PADDY_UNITS_C);
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        EXPECT(tap_label("Stop"));
+        spin(10);
+        sheet_margin("stop confirm");
         paddy_ui_goto("awake");
         paddy_ui_goto("home");
     }

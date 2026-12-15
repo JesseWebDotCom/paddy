@@ -594,45 +594,76 @@ static const char *const V7_INFO[V7_AICOLOR + 1][2] = {
     [V7_AISPAG] = {"AI Watch thinks the print came loose and is making a tangle.", "Look at the camera, then stop the print or resume."},
     [V7_AICOLOR] = {"The camera sees a different color than the file asks for.", "Check the spool in that slot, then resume."}};
 
-/* The details sheet behind the "i" button: 920 px over a dimmed screen. The printer's own error words win over the canned text. */
+static void v7_color_name(uint32_t rgb, char *out, size_t n);
+/* One row of the details sheet: the label on the left, the value (wrapped, at most 2 lines) on the right. Returns the row's height. */
+static int v7_irow(lv_obj_t *bx, int y, const char *k, const char *v) {
+    lab(bx, k, 26, P.dim, 40, y + 2, 240, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *vl = labw(bx, v, 29, P.text, 290, y, 590);
+    lv_obj_update_layout(vl);
+    int h = (int)lv_obj_get_height(vl);
+    if (h > 74) { h = 74; lv_obj_set_height(vl, 74); lv_label_set_long_mode(vl, LV_LABEL_LONG_MODE_DOTS); lv_obj_add_flag(vl, LV_OBJ_FLAG_USER_1); }
+    return (h > 40 ? h : 40) + 14;
+}
+
+/* The details sheet behind the "i" button: a centered sheet over the page, at most 672 px tall and 24 px clear of every edge (the title and
+ * the buttons stay put; at most 6 rows). While a job runs the rows are about the job; otherwise Right now and What next. */
 static void v7_info_sheet(lv_obj_t *l) {
     paddy_v7_info_t in;
     v7_info(&in);
     lv_obj_t *closer = btn(l, 0, 0, PADDY_W, PADDY_H, NULL, 0, K_ICON, A_CLOSE, 0, 0); /* a tap outside closes it */
     lv_obj_set_style_bg_opa(closer, LV_OPA_TRANSP, 0);
     lv_obj_set_style_bg_opa(closer, LV_OPA_TRANSP, LV_STATE_PRESSED);
-    lv_obj_t *bx = box(l, 180, 30, 920, 660, P.card, rr(32));
+    const int SH = 672, SW = 920, SX = (PADDY_W - SW) / 2, SY = 24;
+    lv_obj_t *bx = box(l, SX, SY, SW, SH, P.card, rr(32));
     lv_obj_add_flag(bx, LV_OBJ_FLAG_CLICKABLE); /* taps on the box do not fall through to the closer */
     lv_color_t tone = v7_tone(in.tone);
-    lv_obj_t *t = lab(bx, in.title, 60, tone, 40, 20, 840, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *t = lab(bx, in.title, 60, tone, 40, 20, SW - 160, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_font(t, FB(60), 0);
-    lv_obj_t *sb = lab(bx, in.sub, 28, P.dim, 40, 100, 840, LV_TEXT_ALIGN_LEFT);
+    int dd = 44;
+    box(bx, SW - 40 - dd, 34, dd, dd, lv_color_mix(tone, P.card, 50), dd / 2);
+    lab(bx, "i", 30, tone, SW - 40 - dd, 34 + 3, dd, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *sb = lab(bx, in.sub, 28, P.dim, 40, 100, SW - 80, LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
-    const char *now = V7_INFO[in.id][0] ? V7_INFO[in.id][0] : in.sub, *next = V7_INFO[in.id][1] ? V7_INFO[in.id][1] : "";
-    if (in.problem && G.st.alert_count > 0 && G.st.alerts[0].text[0]) now = G.st.alerts[0].text; /* the printer's own message */
-    int y = 150;
-    lab(bx, "Right now", 24, P.dim, 40, y, 840, LV_TEXT_ALIGN_LEFT);
-    labw(bx, now, 30, P.text, 40, y + 30, 840);
-    y += 110;
-    lab(bx, "What next", 24, P.dim, 40, y, 840, LV_TEXT_ALIGN_LEFT);
-    labw(bx, next, 30, P.text, 40, y + 30, 840);
-    y += 110;
-    if (G.have_state && G.v.mode != PADDY_MODE_IDLE && rem_min() > 0 && (in.strip == V7_STRIP_PROGRESS)) {
-        char tl[32];
-        fmt_min(tl, sizeof tl, rem_min());
-        lab(bx, "Time left", 24, P.dim, 40, y, 840, LV_TEXT_ALIGN_LEFT);
-        lab(bx, tl, 30, P.text, 40, y + 30, 840, LV_TEXT_ALIGN_LEFT);
-        y += 80;
-    }
-    char tn[24], tb[24], tt[64];
+    lv_obj_add_flag(sb, LV_OBJ_FLAG_USER_1);
+    int y = 156, rows = 0;
+    bool job = in.id == V7_PRINTING || in.id == V7_FIRSTLAYER || in.id == V7_PAUSED || in.id == V7_PAUSEFILE || in.id == V7_PAUSESKIP || in.id == V7_FINISHING;
+    char a[96], b2[48], tn[24], tb[24];
     degs(tn, sizeof tn, G.v.nozzle_now);
     degs(tb, sizeof tb, G.v.bed_now);
-    snprintf(tt, sizeof tt, "%s / %s", tn, tb);
-    lab(bx, "Nozzle / heatbed", 24, P.dim, 40, y, 840, LV_TEXT_ALIGN_LEFT);
-    lab(bx, tt, 30, P.text, 40, y + 30, 840, LV_TEXT_ALIGN_LEFT);
-    const int bw3 = in.problem ? 400 : 840;
-    btn(bx, 40, 660 - 24 - 104, bw3, 104, "Got it", 36, K_PRI, A_CLOSE, 0, 0);
-    if (in.problem) btn(bx, 40 + bw3 + 40, 660 - 24 - 104, 400, 104, "Error details", 36, K_NORM, A_V7ERR, 0, 0);
+    if (job) {
+        if (G.st.layers > 0) snprintf(a, sizeof a, "%d%% \xC2\xB7 Layer %d / %d", G.st.percent, G.st.layer, G.st.layers); else snprintf(a, sizeof a, "%d%%", G.st.percent);
+        y += v7_irow(bx, y, "Progress", a); rows++;
+        paddy_done_at(b2, sizeof b2, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24);
+        if (rem_min() > 0) { y += v7_irow(bx, y, "Done at", !strncmp(b2, "Done at ", 8) ? b2 + 8 : b2); rows++; }
+        if (rem_min() > 0) { fmt_min(a, sizeof a, rem_min()); y += v7_irow(bx, y, "Time left", a); rows++; }
+        snprintf(a, sizeof a, "%s / %s", tn, tb);
+        y += v7_irow(bx, y, "Nozzle / bed", a); rows++;
+        int n = G.st.tray_count > 8 ? 8 : G.st.tray_count, ai = -1;
+        for (int i = 0; i < n; i++) if (G.st.trays[i].active) { ai = i; break; }
+        if (ai >= 0) {
+            const paddy_tray_t *tr = &G.st.trays[ai];
+            char cn[24] = "";
+            if (tr->color[0] == '#' && strlen(tr->color) >= 7) v7_color_name((uint32_t)strtoul(tr->color + 1, NULL, 16), cn, sizeof cn);
+            int hl = tr->humidity;
+            if (hl > 0) snprintf(a, sizeof a, "%s %s \xC2\xB7 Slot %d \xC2\xB7 ~%d%%", tr->type, cn, ai + 1, v7_hum_pct(hl));
+            else snprintf(a, sizeof a, "%s %s \xC2\xB7 Slot %d", tr->type, cn, ai + 1);
+            y += v7_irow(bx, y, "Filament", a); rows++;
+        }
+        static const char *const sn[4] = {"Silent", "Standard", "Sport", "Ludicrous"};
+        static const int sp[4] = {50, 100, 124, 166};
+        if (G.st.speed >= 1 && G.st.speed <= 4 && rows < 6) { snprintf(a, sizeof a, "%s \xC2\xB7 %d%%", sn[G.st.speed - 1], sp[G.st.speed - 1]); y += v7_irow(bx, y, "Speed", a); rows++; }
+    } else {
+        const char *now = V7_INFO[in.id][0] ? V7_INFO[in.id][0] : in.sub, *next = V7_INFO[in.id][1] ? V7_INFO[in.id][1] : "";
+        if (in.problem && G.st.alert_count > 0 && G.st.alerts[0].text[0]) now = G.st.alerts[0].text; /* the printer's own message */
+        y += v7_irow(bx, y, "Right now", now);
+        y += v7_irow(bx, y, "What next", next);
+        snprintf(a, sizeof a, "%s / %s", tn, tb);
+        y += v7_irow(bx, y, "Nozzle / bed", a);
+    }
+    const int by = SH - 24 - 96, bw3 = in.problem ? 400 : SW - 80;
+    btn(bx, 40, by, bw3, 96, "Got it", 36, K_PRI, A_CLOSE, 0, 0);
+    if (in.problem) btn(bx, 40 + bw3 + 40, by, SW - 80 - bw3 - 40, 96, "Error details", 36, K_NORM, A_V7ERR, 0, 0);
+    (void)y;
 }
 
 static void build_home_v7(lv_obj_t *r) {
