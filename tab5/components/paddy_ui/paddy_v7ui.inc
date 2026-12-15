@@ -172,7 +172,15 @@ static void v7_rail(lv_obj_t *r, int active) {
         lv_obj_t *b = btn(r, 12, y, 100, 84, NULL, 0, K_ICON, A_TAB, R5[i].scr, 0);
         lv_obj_set_style_radius(b, rr(24), 0);
         lv_obj_set_style_bg_color(b, on ? lv_color_mix(P.acc, P.rail, 56) : P.rail, 0);
-        v7_icon(b, R5[i].ic, 28, 18, 44, on ? P.acc : P.dim);
+        int nfw = (G.st.firmware_new[0] ? 1 : 0) + (G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? 1 : 0);
+        bool blue = R5[i].scr == S_SETTINGS && nfw > 0;
+        v7_icon(b, R5[i].ic, 28, 18, 44, blue ? hx(0x4da3ff) : on ? P.acc : P.dim);
+        if (blue) { /* firmware updates waiting: blue icon and a count */
+            v7_ring(b, 76, 16, 15, P.rail, 0, true);
+            v7_ring(b, 76, 16, 12, hx(0x4da3ff), 0, true);
+            char cn[4]; snprintf(cn, sizeof cn, "%d", nfw);
+            lab(b, cn, 18, hx(0xffffff), 64, 5, 24, LV_TEXT_ALIGN_CENTER);
+        }
         if (R5[i].scr == S_NOTICES && (v7_has_problem() || G.st.alert_count > 0)) { /* a red dot on Messages */
             v7_ring(b, 76, 16, 9, P.rail, 0, true);
             v7_ring(b, 76, 16, 6, P.err, 0, true);
