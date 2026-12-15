@@ -222,6 +222,7 @@ static struct {
     uint32_t ota_drawn_ms;
     int ota_drawn_state;
     int home_page; /* the picture area of the front page: 0 the print, 1 the camera, 2 the details; it stays across events */
+    int fil_sel; /* the spool picked on the Filament page, -1 until one is tapped (then the one in the nozzle) */
     int ota_next_s; /* seconds until the next quiet check for a newer Tab5 build */
     struct { int state, pct; char text[96]; } ota; /* the Tab5's own software update (Printer & server screen) */
     paddy_mode_t last_mode;
@@ -3502,6 +3503,7 @@ static uint32_t root_key(void) {
     { paddy_v7_info_t v7; paddy_v7_classify(G.have_state ? &G.st : NULL, &G.v, G.show, !G.have_state, false, &v7); h = h32(h, (uint32_t)(v7.id + 1)); }
     h = h32(h, (uint32_t)(G.v.stage + G.home_page * 8));
     h = h32(h, (uint32_t)(G.v.sel_tray + 1));
+    h = h32(h, (uint32_t)(G.fil_sel + 2));
     h = h32(h, (uint32_t)(G.overlays + G.hud_off * 2));
     h = h32(h, (uint32_t)EFF_THEME());
     h = h32(h, (uint32_t)G.pf.tint);
@@ -4888,7 +4890,7 @@ static void act(int a, int v, int k) {
     case A_DISMISS: G.dismissed = true; break;
     case A_F: feat_act(v, k); break;
     case A_DONE: G.screen = S_HOME; G.sp = 0; G.dismissed = false; G.end_ack = end_key(); derive_view(); break;
-    case A_SLOT: G.v.sel_tray = v; break;
+    case A_SLOT: G.v.sel_tray = v; G.fil_sel = v; break;
     case A_STEP: {
         G.d.touched = true;
         int *t = k ? &G.d.b : &G.d.n;
@@ -5346,6 +5348,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     lv_obj_move_background(G.sheet_l);
     G.clock_timer = lv_timer_create(clock_tick, 30000, NULL);
     G.ota_next_s = 60;
+    G.fil_sel = -1;
     G.home_page = G.pf.cam_home ? 1 : 0;
     G.tick_timer = lv_timer_create(tick_cb, 1000, NULL);
     render(true);

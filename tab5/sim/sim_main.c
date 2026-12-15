@@ -1164,6 +1164,22 @@ static void v7_shots(void) {
         paddy_ui_set_units_pref(PADDY_UNITS_C);
         v7_job = "Benchy_0.2mm_PLA.3mf";
     }
+    { /* Filament: tapping a spool selects it and the panel follows (slot 1 is in the nozzle, slot 3 is blue and ready) */
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        paddy_ui_goto("filaments");
+        spin(10);
+        EXPECT(HAS("Orange") && HAS("in nozzle"));
+        shot("filament-slot1");
+        tap_down(448, 400); tap_up();
+        spin(10);
+        EXPECT(HAS("Blue") && HAS("ready") && !HAS("in nozzle"));
+        shot("filament-slot3");
+        tap_down(568, 400); tap_up();
+        spin(10);
+        EXPECT(HAS("No spool in this slot"));
+        shot("filament-slot4-empty");
+        paddy_ui_goto("awake");
+    }
     { /* firmware: up to date, then a printer update and a Tab5 update waiting (blue badge on Settings) */
         v7_state("tmp", "idle", "", 0, 25, 24);
         paddy_ui_set_update(PADDY_OTA_CURRENT, 0, "This Tab5 runs the newest software.");

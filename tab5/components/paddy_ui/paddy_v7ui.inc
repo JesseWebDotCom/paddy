@@ -635,16 +635,32 @@ static void build_fans_v7(lv_obj_t *r) {
 
 /* ---------- Filament ---------- */
 
+/* A plain color word for a spool color (the server sends only the hex). */
+static void v7_color_name(uint32_t rgb, char *out, size_t n) {
+    int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+    int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b), d = mx - mn;
+    const char *w;
+    if (mx < 50) w = "Black";
+    else if (d < 28) w = mx > 205 ? "White" : "Gray";
+    else {
+        int h; /* degrees */
+        if (mx == r) h = 60 * (g - b) / d; else if (mx == g) h = 120 + 60 * (b - r) / d; else h = 240 + 60 * (r - g) / d;
+        if (h < 0) h += 360;
+        w = h < 15 || h >= 345 ? "Red" : h < 40 ? "Orange" : h < 70 ? "Yellow" : h < 165 ? "Green" : h < 200 ? "Teal" : h < 260 ? "Blue" : h < 300 ? "Purple" : "Pink";
+    }
+    snprintf(n ? out : out, n, "%s", w);
+}
+
 static void build_filaments_v7(lv_obj_t *r) {
     build_shell_v7(r, S_FILAMENTS);
     int n = G.st.tray_count > 4 ? 4 : G.st.tray_count;
     bool ext = ext_shown();
     int cols = n + (ext ? 1 : 0);
-    int sel = G.v.sel_tray;
-    if (sel < 0 || sel >= (ext ? n + 1 : n)) sel = 0;
-    const paddy_tray_t *cur = cols == 0 ? NULL : (sel < n ? &G.st.trays[sel] : &G.st.ext);
     int act = -1;
     for (int i = 0; i < n; i++) if (G.st.trays[i].active) act = i;
+    int sel = G.fil_sel;
+    if (sel < 0 || sel >= cols) sel = act >= 0 ? act : 0; /* until a spool is tapped: the one in the nozzle */
+    const paddy_tray_t *cur = cols == 0 ? NULL : (sel < n ? &G.st.trays[sel] : &G.st.ext);
     char sub[48];
     if (cols == 0) snprintf(sub, sizeof sub, "No AMS found"); else if (act >= 0) snprintf(sub, sizeof sub, "Slot %d is in the nozzle", G.st.trays[act].slot + 1); else snprintf(sub, sizeof sub, "Nozzle is empty");
     v7_page_head(r, "Filament", sub, false);
@@ -680,12 +696,18 @@ static void build_filaments_v7(lv_obj_t *r) {
     box(pn, 26, 26, 64, 64, hx(rgb), 32);
     lv_obj_t *nm = lab(pn, has ? cur->type : "Empty slot", 42, P.text, 110, 20, pw - 130, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_font(nm, FB(42), 0);
-    char d[64];
-    if (!has) snprintf(d, sizeof d, "Insert a spool, then tap Load");
-    else if (cur->remain >= 0) snprintf(d, sizeof d, "%d%%%s", cur->remain, cur->active ? " · in nozzle" : "");
-    else snprintf(d, sizeof d, "%s", cur->active ? "In the nozzle" : "Spool loaded");
-    lab(pn, d, 24, P.dim, 110, 68, pw - 130, LV_TEXT_ALIGN_LEFT);
-    if (cur->humidity > 0 || cur->temp > 0) {
+    char d[96];
+    bool innoz = cur->active;
+    if (!has) snprintf(d, sizeof d, "No spool in this slot");
+    else {
+        char cn[24];
+        v7_color_name(rgb, cn, sizeof cn);
+        char rm[16] = "";
+        if (cur->remain >= 0) snprintf(rm, sizeof rm, "%d%%", cur->remain);
+        snprintf(d, sizeof d, "%s%s%s · %s", cn, rm[0] ? " · " : "", rm, innoz ? "in nozzle" : "ready");
+    }
+    labw(pn, d, 24, P.dim, 110, 68, pw - 130); /* wraps to a second line when it is long */
+    if (has && (cur->humidity > 0 || cur->temp > 0)) {
         char hm[64], tt[24];
         degs(tt, sizeof tt, (int)(cur->temp + 0.5));
         if (cur->humidity > 0 && cur->temp > 0) snprintf(hm, sizeof hm, "Humidity %d of 5 · %s", cur->humidity, tt);
@@ -694,8 +716,8 @@ static void build_filaments_v7(lv_obj_t *r) {
     }
     /* Load and Unload: the server has no command for them yet, so they are drawn but dimmed */
     int bw2 = (pw - 52 - 28) / 2;
-    lv_obj_t *lb = v7_btn(pn, 26, h - 26 - 116, bw2, 116, I_DOWN, "Load", 34, K_PRI, A_CLOSE, 0, 0);
-    lv_obj_t *ub = v7_btn(pn, 26 + bw2 + 28, h - 26 - 116, bw2, 116, I_UP, "Unload", 34, K_NORM, A_CLOSE, 0, 0);
+    lv_obj_t *lb = v7_btn(pn, 26, h - 26 - 116, bw2, 116, I_DOWN, "Load", 30, K_PRI, A_CLOSE, 0, 0);
+    lv_obj_t *ub = v7_btn(pn, 26 + bw2 + 28, h - 26 - 116, bw2, 116, I_UP, "Unload", 30, K_NORM, A_CLOSE, 0, 0);
     lv_obj_set_style_opa(lb, LV_OPA_50, 0);
     lv_obj_set_style_opa(ub, LV_OPA_50, 0);
     lab(pn, "Not on the printer yet", 22, P.dim, 26, h - 26 - 116 - 36, pw - 52, LV_TEXT_ALIGN_LEFT);
