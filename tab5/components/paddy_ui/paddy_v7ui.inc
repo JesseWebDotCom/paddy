@@ -202,22 +202,39 @@ static void v7_side(lv_obj_t *r) {
         else if (i == 2) { a = A_TAB; v = S_FILAMENTS; }
         else if (i == 3) { a = A_GO; v = S_NETWORK; }
         lv_obj_t *c = btn(r, x, y, SIDE_W, cellh, NULL, 0, K_ICON, a, v, k);
-        lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_radius(c, rr(18), 0);
-        lv_obj_set_style_bg_color(c, P.card2, LV_STATE_PRESSED);
-        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, LV_STATE_PRESSED);
-        if (i < 4) box(r, x + 18, y + cellh - 1, SIDE_W - 36, 1, P.line, 0);
+        /* A whole cell fills when it needs you: heater on (orange), problem (red), warning (amber), no link (red). */
+        lv_color_t fill = P.rail, tx = P.text, dm = P.dim;
+        bool filled = false;
+        int now = 0, tg = 0;
         if (i == 0 || i == 1) {
-            int now = i ? G.v.bed_now : G.v.nozzle_now, tg = i ? G.v.bed_target : G.v.nozzle_target;
-            lab(c, i ? "Bed" : "Nozzle", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
-            lv_color_t vc = now > (i ? 45 : 150) ? P.heat : P.text;
+            now = i ? G.v.bed_now : G.v.nozzle_now; tg = i ? G.v.bed_target : G.v.nozzle_target;
+            if (tg > 0) { fill = hx(0xff9a63); tx = hx(0x241006); dm = hx(0x5a3416); filled = true; }
+        } else if (i == 3) {
+            if (!(online_ok() && G.link == PADDY_LINK_LIVE)) { fill = hx(0xff5b4d); tx = hx(0xffffff); dm = hx(0xffe3e0); filled = true; }
+        } else if (i == 4) {
+            bool bad4 = G.st.health[0] && strcmp(G.st.health, "ok");
+            bool pr4 = v7_has_problem();
+            if (pr4 || (bad4 && !strcmp(G.st.health, "bad"))) { fill = hx(0xff5b4d); tx = hx(0xffffff); dm = hx(0xffe3e0); filled = true; }
+            else if (bad4) { fill = hx(0xffb020); tx = hx(0x241706); dm = hx(0x5a3d06); filled = true; }
+        }
+        lv_obj_set_style_radius(c, rr(18), 0);
+        lv_obj_set_style_bg_color(c, filled ? fill : P.rail, 0);
+        lv_obj_set_style_bg_opa(c, filled ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (!filled) {
+            lv_obj_set_style_bg_color(c, P.card2, LV_STATE_PRESSED);
+            lv_obj_set_style_bg_opa(c, LV_OPA_COVER, LV_STATE_PRESSED);
+        }
+        if (i < 4 && !filled) box(r, x + 18, y + cellh - 1, SIDE_W - 36, 1, P.line, 0);
+        if (i == 0 || i == 1) {
+            lab(c, i ? "Heatbed" : "Nozzle", 22, dm, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lv_color_t vc = filled ? tx : now > (i ? 45 : 150) ? P.heat : P.text;
             lv_obj_t *vl = lab(c, "", 46, vc, 0, 40, SIDE_W, LV_TEXT_ALIGN_CENTER);
             lv_obj_set_style_text_font(vl, FB(42), 0);
             bound(vl, i ? B_CUR_B : B_CUR_N, 0);
-            char t[24], u[28];
+            char t[24], u[40];
             degs(t, sizeof t, tg);
-            snprintf(u, sizeof u, "/ %s", t);
-            lab(c, u, 22, P.dim, 0, 94, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            if (tg > 0) snprintf(u, sizeof u, "Target %s", t); else snprintf(u, sizeof u, "Heater off");
+            lab(c, u, 22, dm, 0, 94, SIDE_W, LV_TEXT_ALIGN_CENTER);
         } else if (i == 2) {
             lab(c, "Filament", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
             int n = G.st.tray_count > 5 ? 5 : G.st.tray_count;
@@ -234,15 +251,15 @@ static void v7_side(lv_obj_t *r) {
             if (n == 0) lab(c, "No AMS", 26, P.dim, 0, 56, SIDE_W, LV_TEXT_ALIGN_CENTER);
             lab(c, act_t && act_t->type[0] ? act_t->type : n ? "Empty" : "", 22, P.dim, 0, 108, SIDE_W, LV_TEXT_ALIGN_CENTER);
         } else if (i == 3) {
-            bool ok = online_ok() && G.link == PADDY_LINK_LIVE;
-            lab(c, "Wi-Fi", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
-            v7_icon(c, I_WIFI, (SIDE_W - 50) / 2, 42, 50, ok ? P.ok : P.err);
-            lab(c, ok ? "Connected" : "No link", 22, ok ? P.ok : P.err, 0, 102, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            bool ok = !filled;
+            lab(c, "Wi-Fi", 22, dm, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            v7_icon(c, I_WIFI, (SIDE_W - 50) / 2, 42, 50, ok ? P.ok : tx);
+            lab(c, ok ? "Connected" : "No link", 22, ok ? P.ok : tx, 0, 102, SIDE_W, LV_TEXT_ALIGN_CENTER);
         } else {
             bool bad = G.st.health[0] && strcmp(G.st.health, "ok");
             bool pr = v7_has_problem();
-            lv_color_t sc = pr || (bad && !strcmp(G.st.health, "bad")) ? P.err : bad ? P.warn : P.ok;
-            lab(c, "Status", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lv_color_t sc = filled ? tx : P.ok;
+            lab(c, "Status", 22, dm, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
             v7_icon(c, pr || bad ? I_WARN : I_CHECK, (SIDE_W - 50) / 2, 42, 50, sc);
             lab(c, pr ? "Problem" : bad ? "Check" : "All good", 22, sc, 0, 102, SIDE_W, LV_TEXT_ALIGN_CENTER);
         }
@@ -342,7 +359,7 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
         break;
     }
     case V7_STRIP_STEPS: {
-        static const char *const N5[5] = {"Bed", "Level", "Clean", "Nozzle", "Print"};
+        static const char *const N5[5] = {"Heatbed", "Level", "Clean", "Nozzle", "Print"};
         int gw = (CW - 60 - 4 * 10) / 5;
         for (int i = 0; i < 5; i++) {
             bool done = i + 1 < in->step, now = i + 1 == in->step;
@@ -499,14 +516,23 @@ static void build_home_v7(lv_obj_t *r) {
 
 /* ---------- Controls ---------- */
 
-static void v7_tile(lv_obj_t *r, int x, int y, int w, int h, int ic, const char *name, const char *val, int a, int v, int k) {
+/* on: 0 plain, 1 heater (orange), 2 fans (accent), 3 light (yellow). A tile that is on is filled whole, dark text. */
+static void v7_tile(lv_obj_t *r, int x, int y, int w, int h, int ic, const char *name, const char *val, int a, int v, int k, int on) {
     lv_obj_t *c = btn(r, x, y, w, h, NULL, 0, K_ICON, a, v, k);
     lv_obj_set_style_radius(c, rr(22), 0);
-    lv_obj_t *ib = box(c, 26, 24, 76, 76, P.card2, rr(22));
-    v7_icon(ib, ic, 18, 18, 40, P.text);
-    lab(c, name, 26, P.dim, 26, h - 108, w - 40, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *vl = lab(c, val, 38, P.text, 26, h - 68, w - 40, LV_TEXT_ALIGN_LEFT);
-    lv_obj_set_style_text_font(vl, FB(42), 0);
+    lv_color_t tx = P.text, dm = P.dim, ibg = P.card2;
+    if (on) {
+        lv_color_t f = on == 1 ? hx(0xff9a63) : on == 3 ? hx(0xffe27a) : (s_look == PADDY_LOOK_PLAYFUL ? hx(0xff8fbb) : P.acc);
+        tx = on == 1 ? hx(0x241006) : on == 3 ? hx(0x241a00) : (s_look == PADDY_LOOK_PLAYFUL ? hx(0x3a1030) : P.onacc);
+        dm = lv_color_mix(tx, f, 180); ibg = lv_color_mix(hx(0x000000), f, 26);
+        lv_obj_set_style_bg_color(c, f, 0);
+        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+    }
+    lv_obj_t *ib = box(c, 18, 16, 100, 100, ibg, rr(26));
+    v7_icon(ib, ic, 16, 16, 68, tx);
+    lab(c, name, 34, dm, 20, 122, w - 36, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *vl = lab(c, val, 60, tx, 20, 168, w - 36, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(vl, strlen(val) > 6 ? FB(42) : FB(60), 0);
     lv_label_set_long_mode(vl, LV_LABEL_LONG_MODE_DOTS);
 }
 
@@ -518,17 +544,17 @@ static const char *v7_speed_name(int s) {
 static void build_controls_v7(lv_obj_t *r) {
     build_shell_v7(r, S_CONTROLS);
     v7_page_head(r, "Controls", G.st.name, false);
-    const int gap = 20, w = (CW - 2 * gap) / 3, h = 270, y0 = 140;
+    const int gap = 20, w = (CW - 2 * gap) / 3, h = 250, y0 = 140;
     char t[40], u[24];
     degs(u, sizeof u, G.v.nozzle_now);
-    snprintf(t, sizeof t, "%s", u);
-    v7_tile(r, CX0, y0, w, h, I_SPEED, "Speed", v7_speed_name(G.st.speed), A_GO, S_SPEED, 0);
-    v7_tile(r, CX0 + w + gap, y0, w, h, I_MOVE, "Motion", "Move", A_GO, S_MOVE, 0);
-    v7_tile(r, CX0 + 2 * (w + gap), y0, w, h, I_THERMO, "Temperature", t, A_HEAT, 0, 0);
+    v7_tile(r, CX0, y0, w, h, I_THERMO, "Nozzle", u, A_HEAT, 0, 0, G.v.nozzle_target > 0 ? 1 : 0);
+    degs(u, sizeof u, G.v.bed_now);
+    v7_tile(r, CX0 + w + gap, y0, w, h, I_THERMO, "Heatbed", u, A_HEAT, 0, 1, G.v.bed_target > 0 ? 1 : 0);
+    v7_tile(r, CX0 + 2 * (w + gap), y0, w, h, I_SPEED, "Speed", v7_speed_name(G.st.speed), A_GO, S_SPEED, 0, 0);
+    v7_tile(r, CX0, y0 + h + gap, w, h, I_MOVE, "Motion", "XYZ", A_GO, S_MOVE, 0, 0);
     snprintf(t, sizeof t, "%d%%", G.st.fan_part);
-    v7_tile(r, CX0, y0 + h + gap, w, h, I_FAN, "Fans", t, A_GO, S_FANS, 0);
-    v7_tile(r, CX0 + w + gap, y0 + h + gap, w, h, I_BULB, "Light", G.st.light ? "On" : "Off", A_LIGHT, 0, 0);
-    v7_tile(r, CX0 + 2 * (w + gap), y0 + h + gap, w, h, I_CAM, "Camera", "Live view", A_TAB, S_CAMERA, 0);
+    v7_tile(r, CX0 + w + gap, y0 + h + gap, w, h, I_FAN, "Fans", t, A_GO, S_FANS, 0, G.st.fan_part > 0 || G.st.fan_aux > 0 || G.st.fan_exhaust > 0 ? 2 : 0);
+    v7_tile(r, CX0 + 2 * (w + gap), y0 + h + gap, w, h, I_BULB, "Light", G.st.light ? "On" : "Off", A_LIGHT, 0, 0, G.st.light ? 3 : 0);
 }
 
 /* A list of big options, one chosen: Speed. */

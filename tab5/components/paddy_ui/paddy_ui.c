@@ -627,8 +627,8 @@ static void live_text(const bind_t *b, char *out, size_t n) {
         if (b->arg == 0) snprintf(out, n, "%s", a);
         else if (b->arg == 6) { a[strlen(a) - 1] = 0; snprintf(out, n, "%s", a); } /* the number and its degree sign: the unit letter is drawn smaller beside it */
         else if (b->arg == 3) { /* the percent slot while warming: "Bed 64° of 75°" */
-            if (pr.target > 0) snprintf(out, n, "%s %s of %s", pr.nozzle ? "Nozzle" : "Bed", a, t2);
-            else snprintf(out, n, "%s %s", pr.nozzle ? "Nozzle" : "Bed", a);
+            if (pr.target > 0) snprintf(out, n, "%s %s of %s", pr.nozzle ? "Nozzle" : "Heatbed", a, t2);
+            else snprintf(out, n, "%s %s", pr.nozzle ? "Nozzle" : "Heatbed", a);
         }
         else if (b->arg == 4) { if (pr.minutes >= 1) snprintf(out, n, "Starts in about %d min", pr.minutes); else snprintf(out, n, "Starting now"); }
         else if (b->arg == 1) { if (pr.target > 0) snprintf(out, n, "%s of %s", a, t2); else snprintf(out, n, "%s", a); }
@@ -3019,7 +3019,7 @@ static void build_sheet(void) {
     if (G.sheet == SH_HEAT) { /* tap the nozzle or bed: the quick chips for the usual materials and this print's own temperature, then the stepper, then Set */
         bool bed = G.hk == 1;
         lv_obj_t *hc = box(l, 160, 100, 960, 520, P.card, 32);
-        lab(hc, bed ? "Bed temperature" : "Nozzle temperature", 54, P.text, 48, 30, 780, LV_TEXT_ALIGN_LEFT);
+        lab(hc, bed ? "Heatbed temperature" : "Nozzle temperature", 54, P.text, 48, 30, 780, LV_TEXT_ALIGN_LEFT);
         btn(hc, 960 - 88 - 28, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
         {   /* one row of large chips: Off, the materials, and Job when a print is loaded; the chip that matches the value is highlighted */
             const ps_preset_t *pr = bed ? PS_PRESETS_BED : PS_PRESETS_NOZZLE;
