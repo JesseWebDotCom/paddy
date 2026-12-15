@@ -1307,7 +1307,7 @@ static void v7_shots(void) {
             spin(10);
             snprintf(n, sizeof n, "feat-%s", fs[i]);
             shot(n);
-            static const char *const fixed[] = {"library", "queue", "history", "timelapse", "photos", "costs", "details", "maint", "activity", "objects", "network", "printers", "printer", "devices", "find", "sounds", "auto", "presence", "tips", "health", "about", "people"}; /* batches 1, 2 and most of 3 */
+            static const char *const fixed[] = {"library", "queue", "history", "timelapse", "photos", "costs", "details", "maint", "activity", "objects", "network", "printers", "printer", "devices", "camera", "find", "sounds", "auto", "presence", "tips", "health", "about", "people"}; /* batches 1, 2 and most of 3 */
             bool strict = false;
             for (unsigned k = 0; k < sizeof fixed / sizeof fixed[0]; k++) if (!strcmp(fs[i], fixed[k])) strict = true;
             if (strict) { layout_rule(n, 60, 90); page_margin(n); }
@@ -1349,7 +1349,18 @@ static void v7_shots(void) {
         paddy_ui_set_units_pref(PADDY_UNITS_C);
         v7_state("tmp", "idle", "", 0, 25, 24);
         paddy_ui_goto("controls");
-        if (tap_label("Nozzle")) { spin(10); sheet_margin("temperature keypad"); tap_label("Cancel"); spin(10); }
+        if (tap_label("Nozzle")) { spin(10); shot("keypad-nozzle"); sheet_margin("temperature keypad"); tap_label(LV_SYMBOL_CLOSE); spin(10); }
+        if (tap_label("Nozzle")) { /* type 215 and confirm */
+            spin(10);
+            EXPECT(tap_label("Turn heater off")); EXPECT(tap_label("2")); EXPECT(tap_label("1")); EXPECT(tap_label("5"));
+            spin(4); shot("keypad-typed");
+            last_cmd[0] = 0;
+            EXPECT(tap_label("Confirm")); spin(6);
+            EXPECT(strstr(last_cmd, "nozzle") && strstr(last_cmd, "215"));
+        }
+        paddy_ui_set_units_pref(PADDY_UNITS_F);
+        if (tap_label("Heatbed")) { spin(10); shot("keypad-bed-F"); sheet_margin("temperature keypad F"); tap_label(LV_SYMBOL_CLOSE); spin(10); }
+        paddy_ui_set_units_pref(PADDY_UNITS_C);
         v7_state("tmp", "printing", "", 42, 210, 60);
         EXPECT(tap_label("Stop"));
         spin(10);

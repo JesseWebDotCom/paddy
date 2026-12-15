@@ -133,8 +133,8 @@ enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI, SH_INFO };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME, C_FWTAB };
 
 enum { A_GO, A_HPG, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
-       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN, A_V7INFO, A_V7ERR };
+       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_CAMFS, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_HKEY, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN, A_V7INFO, A_V7ERR };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -179,6 +179,7 @@ static struct {
     lv_obj_t *root, *sheet_l, *full_l;
     lv_obj_t *rail_h, *side_h; /* the two side columns of the v7 shell, redrawn alone when they dim or come back */
     bool cols_dim;
+    bool cam_fs; /* the live view is full screen (Full screen / Exit) */
     int shell_active;
     uint32_t key_root, key_sheet, key_full;
     bool built_root, built_sheet, built_full;
@@ -220,6 +221,7 @@ static struct {
     lv_obj_t *photo_l;
     paddy_cool_t cool;
     int hold_w; /* the width of the hold-to-stop bar */
+    int hd; /* what the keypad shows, in the unit on screen */
     int hk, hv; /* the temperature sheet: which heater (0 nozzle, 1 bed) and the value being chosen */
     int64_t watch_last; /* the AI Watch alert time already seen */
     bool watch_primed;
@@ -528,9 +530,19 @@ static lv_obj_t *light_btn(lv_obj_t *p, int x, int y, int w, int h) {
     return o;
 }
 
+/* A dimmed, dead control. Each part gets its own opacity: object-wide opacity would need an LVGL layer buffer, and layers are what blanked the screen. */
+static void dim_parts(lv_obj_t *o) {
+    lv_obj_set_style_text_opa(o, LV_OPA_40, 0);
+    lv_obj_set_style_line_opa(o, LV_OPA_40, 0);
+    lv_obj_set_style_image_opa(o, LV_OPA_40, 0);
+    lv_obj_set_style_border_opa(o, LV_OPA_40, 0);
+    lv_obj_set_style_shadow_opa(o, LV_OPA_40, 0);
+    if (lv_obj_get_style_bg_opa(o, 0) > LV_OPA_40) lv_obj_set_style_bg_opa(o, LV_OPA_40, 0);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) dim_parts(lv_obj_get_child(o, (int32_t)i));
+}
 static void disable(lv_obj_t *o) {
     lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_opa(o, LV_OPA_40, 0);
+    dim_parts(o);
 }
 
 /* A button that controls the printer: a view-only screen shows it dimmed and it does nothing. */
@@ -2048,7 +2060,8 @@ static void cam_hud(lv_obj_t *r) {
     temp_arrow(g, 224, 336, G.v.bed_now, G.v.bed_target);
 }
 
-static void build_camera(lv_obj_t *r) {
+static void cam_exit_icon(lv_obj_t *o); /* paddy_v7ui.inc: the shrink icon */
+static void build_camera_full(lv_obj_t *r) {
     box(r, 0, 0, 1280, 720, hx(0x07080a), 0);
     if (G.cam) {
         lv_obj_t *img = lv_image_create(r);
@@ -2064,7 +2077,7 @@ static void build_camera(lv_obj_t *r) {
     }
     if (!G.overlays) return;
     lv_obj_t *g = glass(r, PADX, 24, 1192 - 112 - 112, 96);
-    btn(g, 6, 4, 88, 88, LV_SYMBOL_LEFT, 34, K_NORM, A_BACK, 0, 0);
+    { lv_obj_t *ex = btn(g, 6, 4, 88, 88, NULL, 0, K_NORM, A_CAMFS, 0, 0); cam_exit_icon(ex); }
     lab(g, "Live camera", 40, hx(0xffffff), 112, 22, 500, LV_TEXT_ALIGN_LEFT);
     status_dot(g, 1192 - 112 - 112 - 190, 30, 30);
     light_btn(r, 1280 - PADX - 88 - 24 - 88, 24, 88, 88);
@@ -3035,6 +3048,10 @@ static void hold_cb(lv_event_t *e) {
 }
 
 static void v7_info_sheet(lv_obj_t *l);
+/* the keypad types in the unit on screen; the printer is always told degrees C (0 stays 0: heater off) */
+static int hd_from_c(int c) { return c <= 0 ? 0 : G.pf.units == PADDY_UNITS_F ? (c * 9 + 2) / 5 + 32 : c; }
+static int hd_to_c(int d) { return d <= 0 ? 0 : G.pf.units == PADDY_UNITS_F ? (d <= 32 ? 0 : ((d - 32) * 5 + 4) / 9) : d; }
+
 static void build_sheet(void) {
     lv_obj_t *l = G.sheet_l;
     use_pool(POOL_SHEET);
@@ -3095,42 +3112,59 @@ static void build_sheet(void) {
         btn(ac, G.st.health[0] ? 492 : 48, 424, G.st.health[0] ? 420 : 864, 80, "Close", 34, K_PRI, A_CLOSE, 0, 0);
         return;
     }
-    if (G.sheet == SH_HEAT) { /* tap the nozzle or bed: the quick chips for the usual materials and this print's own temperature, then the stepper, then Set */
+    if (G.sheet == SH_HEAT) { /* the mockup's temperature page as a centered sheet: Quick set and Off on the left, the typed value and a keypad on the right, Confirm at the top */
         bool bed = G.hk == 1;
-        lv_obj_t *hc = box(l, 160, 100, 960, 520, P.card, 32);
-        lab(hc, bed ? "Heatbed temperature" : "Nozzle temperature", 54, P.text, 48, 30, 780, LV_TEXT_ALIGN_LEFT);
-        btn(hc, 960 - 88 - 28, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
-        {   /* one row of large chips: Off, the materials, and Job when a print is loaded; the chip that matches the value is highlighted */
+        const int SW = 1100, SHH = 660, sx0 = (1280 - SW) / 2, sy0 = (720 - SHH) / 2;
+        lv_obj_t *hc = box(l, sx0, sy0, SW, SHH, P.card, 32);
+        lv_obj_t *tt = lab(hc, bed ? "Heatbed temperature" : "Nozzle temperature", 44, P.text, 40, 26, SW - 40 - 88 - 28 - 220 - 40, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(tt, FB(42), 0);
+        btn(hc, SW - 28 - 220 - 20 - 88, 14, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
+        btn(hc, SW - 28 - 220, 14, 220, 88, "Confirm", 34, K_PRI, A_HSET, 0, 0);
+        const int py = 118, ph = 526, lw = SW - 40 - 40 - 430 - 24; /* the left panel, then the keypad panel 430 wide */
+        lv_obj_t *lp = box(hc, 40, py, lw, ph, P.bg, 24);
+        lab(lp, "Quick set", 26, P.dim, 24, 16, 300, LV_TEXT_ALIGN_LEFT);
+        {   /* the materials (and Job when a print is loaded); the one that matches the value is highlighted */
             const ps_preset_t *pr = bed ? PS_PRESETS_BED : PS_PRESETS_NOZZLE;
             int np = bed ? (int)(sizeof PS_PRESETS_BED / sizeof PS_PRESETS_BED[0]) : (int)(sizeof PS_PRESETS_NOZZLE / sizeof PS_PRESETS_NOZZLE[0]);
             static const paddy_pinfo_t none;
             const paddy_pinfo_t *pi = pinfo_get();
             if (!pi->job[0] || strcmp(pi->job, G.st.job)) pi = &none;
             int jt = bed ? pi->job_bed_c : pi->job_nozzle_c;
-            int n = np + (jt > 0 ? 1 : 0), gap = 10, cw = (864 - (n - 1) * gap) / n;
-            for (int i = 0; i < n; i++) {
+            int shown = 0;
+            const int bw = (lw - 48 - 14) / 2, bh = 80;
+            for (int i = 1; i <= np; i++) { /* index 0 is Off: it has its own button below */
                 bool job = i == np;
+                if (job && jt <= 0) break;
                 int t = job ? jt : pr[i].t;
-                int x = 48 + i * (cw + gap);
-                lv_obj_t *cb = btn(hc, x, 124, cw, 100, NULL, 0, G.hv == t ? K_SEL : K_NORM, A_HPRE, t, 0);
-                lv_color_t fg = G.hv == t ? hx(0xffffff) : P.text;
-                lab(cb, job ? PS_PRESET_JOB : pr[i].name, 24, G.hv == t ? hx(0xffffff) : P.dim, 0, 12, cw, LV_TEXT_ALIGN_CENTER);
+                int x = 24 + (shown % 2) * (bw + 14), y = 56 + (shown / 2) * (bh + 12);
+                bool sel = G.hv == t;
+                lv_obj_t *cb = btn(lp, x, y, bw, bh, NULL, 0, sel ? K_SEL : K_NORM, A_HPRE, t, 0);
+                lv_color_t fg = sel ? P.onacc : P.text;
+                lab(cb, job ? PS_PRESET_JOB : pr[i].name, 28, fg, 18, (bh - 34) / 2, bw / 2, LV_TEXT_ALIGN_LEFT);
                 char tv[16];
-                if (t == 0) snprintf(tv, sizeof tv, "Off"); else snprintf(tv, sizeof tv, "%d", t);
-                lab(cb, tv, 34, fg, 0, 46, cw, LV_TEXT_ALIGN_CENTER);
+                paddy_temp_text(tv, sizeof tv, t, G.pf.units);
+                lv_obj_t *tl = lab(cb, tv, 26, sel ? P.onacc : P.dim, bw / 2 - 6, (bh - 32) / 2, bw / 2 - 12, LV_TEXT_ALIGN_RIGHT);
+                (void)tl;
+                shown++;
             }
+            lab(lp, "Off", 26, P.dim, 24, 56 + ((shown + 1) / 2) * (bh + 12) + 6, 300, LV_TEXT_ALIGN_LEFT);
+            btn(lp, 24, 56 + ((shown + 1) / 2) * (bh + 12) + 44, lw - 48, 88, "Turn heater off", 30, G.hv == 0 ? K_SEL : K_NORM, A_HPRE, 0, 0);
         }
-        btn(hc, 48, 246, 200, 120, LV_SYMBOL_MINUS, 48, K_NORM, A_HSTEP, -5, 0);
-        btn(hc, 960 - 48 - 200, 246, 200, 120, LV_SYMBOL_PLUS, 48, K_NORM, A_HSTEP, 5, 0);
+        lv_obj_t *kp = box(hc, SW - 40 - 430, py, 430, ph, P.bg, 24);
+        lv_obj_t *dsp = box(kp, 18, 18, 394, 100, P.card2, 18);
         char hvb[24];
-        paddy_temp_text(hvb, sizeof hvb, G.hv, G.pf.units);
-        if (G.hv == 0) snprintf(hvb, sizeof hvb, "Off");
-        lab(hc, hvb, 88, P.text, 260, 262, 440, LV_TEXT_ALIGN_CENTER);
-        char lim[48];
-        { char lo[16], hi[16]; paddy_temp_text(lo, sizeof lo, 0, G.pf.units); paddy_temp_text(hi, sizeof hi, bed ? 110 : 300, G.pf.units); snprintf(lim, sizeof lim, "%s to %s", lo, hi); }
-        lab(hc, lim, 24, P.dim, 260, 236, 440, LV_TEXT_ALIGN_CENTER);
-        btn(hc, 48, 392, 300, 100, "Cancel", 34, K_NORM, A_CLOSE, 0, 0);
-        btn(hc, 48 + 300 + 20, 392, 960 - 96 - 320, 100, "Set", 36, K_PRI, A_HSET, 0, 0);
+        snprintf(hvb, sizeof hvb, "%d", G.hd);
+        lv_obj_t *dl = lab(dsp, hvb, 64, P.text, 0, 12, 394 - 110, LV_TEXT_ALIGN_RIGHT);
+        lv_obj_set_style_text_font(dl, FB(60), 0);
+        lab(dsp, G.pf.units == PADDY_UNITS_F ? "\xC2\xB0""F" : "\xC2\xB0""C", 40, P.dim, 394 - 100, 26, 90, LV_TEXT_ALIGN_LEFT);
+        for (int k = 0; k < 12; k++) {
+            int col = k % 3, row = k / 3, x = 18 + col * (124 + 11), y = 18 + 100 + 12 + row * (88 + 10);
+            if (k == 9) continue; /* the empty corner, as in the mockup */
+            if (k == 11) { lv_obj_t *d = btn(kp, x, y, 124, 88, NULL, 0, K_NORM, A_HKEY, -1, 0); v7_icon(d, I_BACK, 40, 22, 44, P.text); continue; }
+            int dg = k == 10 ? 0 : k + 1;
+            char dn[2] = {(char)('0' + dg), 0};
+            btn(kp, x, y, 124, 88, dn, 44, K_NORM, A_HKEY, dg, 0);
+        }
         return;
     }
     lv_obj_t *card_ = box(l, 160, 150, 960, 420, P.card, 32);
@@ -3757,7 +3791,7 @@ static void render(bool force) {
     uint32_t fk = full_key();
     bool full_changed = force || !G.built_full || fk != G.key_full;
     uint32_t rk = root_key();
-    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + (G.sheet == SH_HEAT ? G.hv * 7 + G.hk * 3 : 0) + (G.sheet == SH_MORE ? G.st.light + 2 * skip_offered() : 0) + FT.sheet_rev * 131);
+    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + (G.sheet == SH_HEAT ? G.hd * 7 + G.hv * 5 + G.hk * 3 : 0) + (G.sheet == SH_MORE ? G.st.light + 2 * skip_offered() : 0) + FT.sheet_rev * 131);
     if (force || !G.built_root || rk != G.key_root) {
         G.key_root = rk;
         rebuild_root();
@@ -4706,7 +4740,7 @@ static void go(int s) {
     if (G.sp < 8) G.stack[G.sp++] = G.screen;
     G.screen = s;
     G.d.touched = false;
-    if (s == S_CAMERA) G.overlays = true;
+    if (s == S_CAMERA) { G.overlays = true; G.cam_fs = false; }
     enter_fetch(s);
 }
 
@@ -4714,7 +4748,7 @@ static void go(int s) {
 static bool is_control(int a, int v) {
     switch (a) {
     case A_LIGHT: case A_V7SPD: case A_V7FAN: case A_RESUME: case A_STOPASK: case A_STEP: case A_PRE: case A_SPD: case A_APPLY: case A_JOG: case A_EXT:
-    case A_MDONE: case A_PLEVEL: case A_HEAT: case A_HSTEP: case A_HPRE: case A_HSET:
+    case A_MDONE: case A_PLEVEL: case A_HEAT: case A_HSTEP: case A_HPRE: case A_HSET: case A_HKEY:
         return true;
     case A_ASK: return v != C_SIGNOUT;
     case A_OKCONF: return G.conf != C_SIGNOUT;
@@ -4935,6 +4969,7 @@ static void act(int a, int v, int k) {
     case A_HEAT: { /* the sheet starts at what the heater is set to now */
         G.hk = k ? 1 : 0;
         G.hv = k ? G.v.bed_target : G.v.nozzle_target;
+        G.hd = hd_from_c(G.hv);
         G.sheet = SH_HEAT;
         break;
     }
@@ -4945,9 +4980,15 @@ static void act(int a, int v, int k) {
         if (G.hv > mx) G.hv = mx;
         break;
     }
-    case A_HPRE: G.hv = v; break;
+    case A_HPRE: G.hv = v; G.hd = hd_from_c(v); break;
+    case A_HKEY: /* a digit types into the value (three at most), the back key removes one */
+        if (v < 0) G.hd /= 10;
+        else if (G.hd < 100) G.hd = G.hd * 10 + v;
+        G.hv = hd_to_c(G.hd);
+        break;
     case A_HSET: {
         int mx = G.hk == 1 ? 110 : 300;
+        G.hv = hd_to_c(G.hd);
         if (G.hv < 0) G.hv = 0;
         if (G.hv > mx) G.hv = mx;
         if (G.hv == 0 && busy()) { /* a heater switched off mid-print fails the print */
@@ -5168,6 +5209,7 @@ static void act(int a, int v, int k) {
         G.pin[0] = 0;
         break;
     case A_OVT: G.overlays = !G.overlays; break;
+    case A_CAMFS: G.cam_fs = v != 0; G.overlays = true; break; /* the live view's Full screen, and Exit from it */
     case A_HUD: G.hud_off = !G.hud_off; break;
     case A_OTA: /* v 0: check for a newer Tab5 build; v 1: install it */
         if (G.view || G.ota.state == PADDY_OTA_CHECKING || G.ota.state == PADDY_OTA_LOADING || G.ota.state == PADDY_OTA_RESTART) break;
@@ -5843,7 +5885,7 @@ void paddy_ui_goto(const char *name) {
             G.screen = i;
             G.sheet = SH_NONE;
             G.setup = false;
-            if (i == S_CAMERA) G.overlays = true;
+            if (i == S_CAMERA) { G.overlays = true; G.cam_fs = false; }
             presence_sync();
             render(true);
             return;

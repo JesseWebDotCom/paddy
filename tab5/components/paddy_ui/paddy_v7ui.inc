@@ -14,7 +14,7 @@ static int rr(int n) { return V7_ISPLAY() ? n * 3 / 2 : n; } /* Playful rounds e
 /* Each icon is a stream on a 24 x 24 grid: IC_L n x y x y ... is a line through n points, IC_R cx cy r a ring, IC_D cx cy r a filled dot, IC_END the end. */
 enum { IC_END = 127, IC_L = -1, IC_R = -2, IC_D = -3 };
 enum { I_HOME, I_CTRL, I_FIL, I_GEAR, I_BELL, I_BULB, I_CAM, I_WIFI, I_PAUSE, I_PLAY, I_STOP, I_X, I_CHECK, I_INFO, I_WARN, I_RETRY, I_FOLDER, I_PRINT,
-       I_FAN, I_SPEED, I_MOVE, I_THERMO, I_BACK, I_CHEV, I_DOWN, I_UP, I_N };
+       I_FAN, I_SPEED, I_MOVE, I_THERMO, I_BACK, I_CHEV, I_DOWN, I_UP, I_FILM, I_FULL, I_SHRINK, I_N };
 static const int8_t IC[I_N][64] = {
     [I_HOME] = {IC_L, 3, 3, 11, 12, 3, 21, 11, IC_L, 4, 5, 10, 5, 21, 19, 21, 19, 10, IC_L, 4, 10, 21, 10, 14, 14, 14, 14, 21, IC_END},
     [I_CTRL] = {IC_L, 2, 6, 3, 6, 21, IC_L, 2, 12, 3, 12, 21, IC_L, 2, 18, 3, 18, 21, IC_L, 2, 3, 15, 9, 15, IC_L, 2, 9, 8, 15, 8, IC_L, 2, 15, 13, 21, 13, IC_END},
@@ -22,6 +22,9 @@ static const int8_t IC[I_N][64] = {
     [I_GEAR] = {IC_R, 12, 12, 4, IC_R, 12, 12, 9, IC_L, 2, 12, 1, 12, 3, IC_L, 2, 12, 21, 12, 23, IC_L, 2, 1, 12, 3, 12, IC_L, 2, 21, 12, 23, 12,
                 IC_L, 2, 5, 5, 6, 6, IC_L, 2, 18, 18, 19, 19, IC_L, 2, 19, 5, 18, 6, IC_L, 2, 5, 19, 6, 18, IC_END},
     [I_BELL] = {IC_L, 10, 5, 18, 7, 16, 7, 11, 9, 6, 12, 5, 15, 6, 17, 11, 17, 16, 19, 18, 5, 18, IC_L, 2, 10, 21, 14, 21, IC_END},
+    [I_FILM] = {IC_L, 5, 3, 4, 21, 4, 21, 20, 3, 20, 3, 4, IC_L, 2, 8, 4, 8, 20, IC_L, 2, 16, 4, 16, 20, IC_END},
+    [I_FULL] = {IC_L, 3, 3, 9, 3, 3, 9, 3, IC_L, 3, 15, 3, 21, 3, 21, 9, IC_L, 3, 21, 15, 21, 21, 15, 21, IC_L, 3, 9, 21, 3, 21, 3, 15, IC_END},
+    [I_SHRINK] = {IC_L, 3, 9, 3, 9, 9, 3, 9, IC_L, 3, 15, 3, 15, 9, 21, 9, IC_L, 3, 21, 15, 15, 15, 15, 21, IC_L, 3, 3, 15, 9, 15, 9, 21, IC_END},
     [I_BULB] = {IC_R, 12, 9, 6, IC_L, 4, 9, 15, 9, 18, 15, 18, 15, 15, IC_L, 2, 10, 21, 14, 21, IC_END},
     [I_CAM] = {IC_L, 5, 3, 7, 17, 7, 17, 17, 3, 17, 3, 7, IC_L, 4, 17, 11, 22, 7, 22, 17, 17, 13, IC_END},
     [I_WIFI] = {IC_L, 5, 3, 10, 7, 7, 12, 6, 17, 7, 21, 10, IC_L, 5, 6, 14, 9, 12, 12, 11, 15, 12, 18, 14, IC_L, 3, 9, 18, 12, 16, 15, 18, IC_D, 12, 21, 1, IC_END},
@@ -1183,3 +1186,33 @@ static void build_help_v7(lv_obj_t *r) {
 }
 
 static void v7_page_head_fwd(lv_obj_t *p, const char *title) { v7_page_head(p, title, NULL, true); }
+
+/* ---------- the live view inside the shell (the mockup's Live view page); Full screen opens build_camera_full ---------- */
+static void build_camera(lv_obj_t *r) {
+    if (G.cam_fs) { build_camera_full(r); return; }
+    build_shell_v7(r, S_CAMERA);
+    v7_page_head(r, "Live view", NULL, true);
+    const int fy = 116, fh = 560, sw = 340, gap = 26, fw = CW - sw - gap;
+    lv_obj_t *feed = box(r, CX0, fy, fw, fh, P.card, rr(22));
+    if (G.cam) {
+        lv_obj_t *img = lv_image_create(feed);
+        place_cam(img, fw, fh, false);
+        G.cam_prev = img;
+    } else {
+        cam_wait(feed, fw, fh, 28);
+    }
+    lv_obj_t *live = box(feed, 22, 20, 104, 40, hx(0xff4d4d), rr(10));
+    dot(live, 12, 15, 10, hx(0xffffff));
+    lab(live, "LIVE", 22, hx(0xffffff), 30, 6, 70, LV_TEXT_ALIGN_LEFT);
+    const int bh = (fh - 3 * 14) / 4, sx = CX0 + fw + gap;
+    lv_obj_t *b = v7_btn(r, sx, fy, sw, bh, I_CAM, "Snapshot", 30, K_PRI, A_CLOSE, 0, 0);
+    disable(b); /* the server has no call for a picture from this screen yet: view only */
+    v7_btn(r, sx, fy + (bh + 14), sw, bh, I_FILM, "Timelapse", 30, K_NORM, A_GO, S_TIMELAPSE, 0); /* the recordings */
+    bool on = G.st.light;
+    lv_obj_t *lb = v7_btn(r, sx, fy + 2 * (bh + 14), sw, bh, I_BULB, "Light", 30, K_NORM, A_LIGHT, 0, 0);
+    if (on) { lv_obj_set_style_bg_color(lb, hx(0xffe27a), 0); lv_obj_set_style_bg_opa(lb, LV_OPA_COVER, 0); lv_obj_set_style_border_width(lb, 0, 0); }
+    if (on) for (uint32_t i = 0; i < lv_obj_get_child_count(lb); i++) { lv_obj_t *c = lv_obj_get_child(lb, (int32_t)i); lv_obj_set_style_text_color(c, hx(0x241706), 0); lv_obj_set_style_line_color(c, hx(0x241706), 0); }
+    if (G.view) disable(lb);
+    v7_btn(r, sx, fy + 3 * (bh + 14), sw, bh, I_FULL, "Full screen", 30, K_NORM, A_CAMFS, 1, 0);
+}
+static void cam_exit_icon(lv_obj_t *o) { v7_icon(o, I_SHRINK, 22, 22, 44, P.text); }
