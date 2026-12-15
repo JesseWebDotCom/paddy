@@ -93,6 +93,10 @@ int main(void) {
     }
     CHECK(with_help >= 14);
     CHECK(!paddy_v7_has_signal(V7_CANCELLED) && paddy_v7_has_signal(V7_PRINTING));
+    /* the dim amounts: one per look, and the WCAG ratio itself */
+    CHECK(paddy_v7_contrast(0x000000, 0xffffff) > 20.9 && paddy_v7_contrast(0xffffff, 0x000000) < 21.1 && paddy_v7_contrast(0x777777, 0x777777) < 1.01);
+    for (int lk = 0; lk < 3; lk++) CHECK(paddy_v7_dim_amount(lk) > 60 && paddy_v7_dim_amount(lk) < 200);
+    CHECK(paddy_v7_dim_amount(PADDY_LOOK_LIGHT) > paddy_v7_dim_amount(PADDY_LOOK_DARK)); /* a light page cannot dim as far as a dark one */
     /* auto-dim of the side columns */
     {
         paddy_v7_info_t d = {0};

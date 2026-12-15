@@ -135,7 +135,8 @@ void paddy_ui_set_theme_pref(int pref);    /* tests and the simulator: choose a 
 void paddy_ui_set_units_pref(int units); /* the simulator and tests: PADDY_UNITS_C or _F */
 void paddy_ui_set_anim_pref(bool on);  /* the simulator and tests */
 void paddy_ui_set_dim_pref(bool on);   /* the simulator and tests: "Dim side columns while active" */
-bool paddy_ui_cols_dimmed(void);       /* the rail and the status column are in their calm level now */
+bool paddy_ui_cols_dimmed(void);
+void paddy_ui_dim_probe(double *normal_rail, double *dimmed_rail, double *dimmed_page, bool *differs); /* tests: WCAG ratios of the main text */       /* the rail and the status column are in their calm level now */
 int paddy_ui_theme_shown(void);           /* the look on screen: 0 Pro dark, 1 Pro light, 2 Playful (Auto included) */
 bool paddy_ui_fading(void);               /* the cross fade between the two palettes is running */
 int paddy_ui_backlight_target(void);      /* the percent the backlight is heading for (the saver's own levels win while it is up) */

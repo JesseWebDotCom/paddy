@@ -43,7 +43,8 @@ static int s_look; /* the look on screen: PADDY_LOOK_DARK, _LIGHT or _PLAYFUL (p
 static pal_t P;
 
 static bool s_hxdim; /* the side columns are being painted in their calm level: every literal color is pulled toward the column's own background */
-#define COLS_DIM_MIX 100 /* about 40 percent of the normal color over the column background */
+static int s_dimmix = 94; /* how much of a color stays when dimmed (paddy_v7_dim_amount for the look, set in load_pal) */
+#define COLS_DIM_MIX s_dimmix
 static lv_color_t hx(uint32_t v) { lv_color_t c = lv_color_hex(v); return s_hxdim ? lv_color_mix(c, P.rail, COLS_DIM_MIX) : c; }
 
 /* The theme the screen shows: 0 dark, 1 light, 2 auto. Auto is worked out by auto_target (see "Auto appearance" below): the room's brightness
@@ -51,6 +52,7 @@ static lv_color_t hx(uint32_t v) { lv_color_t c = lv_color_hex(v); return s_hxdi
 static int64_t now_s(void);
 static void load_pal(int look) {
     s_look = look;
+    s_dimmix = paddy_v7_dim_amount(look);
     if (look == PADDY_LOOK_DARK) { /* Pro dark: redesign-pro-v7 */
         P = (pal_t){hx(0x0c0c0d), hx(0x222224), hx(0x2c2c2f), hx(0x38383c), hx(0xf4f4f5), hx(0x9c9ca3), hx(0x35d07f),
                     hx(0x35d07f), hx(0xffb020), hx(0xff5b4d), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xff8a80), hx(0xff7a45), hx(0x4aa3ff),
@@ -5395,6 +5397,15 @@ void paddy_ui_set_tint_pref(bool on) { G.pf.tint = on; G.rev++; }
 void paddy_ui_set_theme_pref(int pref) { G.pf.theme = paddy_theme_clamp(pref); G.auto_shown = -1; G.rev++; render(true); } /* the simulator and tests */
 void paddy_ui_set_units_pref(int u) { G.pf.units = u; G.rev++; render(true); }
 void paddy_ui_set_anim_pref(bool on) { G.pf.anim = on; G.rev++; render(true); }
+/* tests: the main text of the look on screen, normal and dimmed, against the column background and the page: WCAG ratios */
+void paddy_ui_dim_probe(double *normal_rail, double *dimmed_rail, double *dimmed_page, bool *differs) {
+    uint32_t t = lv_color_to_u32(P.text) & 0xffffff, r = lv_color_to_u32(P.rail) & 0xffffff, bgp = lv_color_to_u32(P.bg) & 0xffffff;
+    uint32_t d = lv_color_to_u32(lv_color_mix(P.text, P.rail, (uint8_t)s_dimmix)) & 0xffffff;
+    *normal_rail = paddy_v7_contrast(t, r);
+    *dimmed_rail = paddy_v7_contrast(d, r);
+    *dimmed_page = paddy_v7_contrast(d, bgp);
+    *differs = d != t;
+}
 void paddy_ui_set_dim_pref(bool on) { G.pf.dim_cols = on; G.rev++; render(true); }
 bool paddy_ui_cols_dimmed(void) { return G.cols_dim; }
 bool paddy_ui_fading(void) { return G.fading; }

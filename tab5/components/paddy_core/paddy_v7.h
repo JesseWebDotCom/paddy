@@ -63,5 +63,10 @@ bool paddy_v7_active_state(paddy_v7_id_t id);
 /* What keeps the columns bright besides the state: an open printer alert (HMS) or a watchdog issue, i.e. a Messages badge for a problem or warning.
  * A pending firmware update, a Health row that is not ok and humidity are information: they never keep the columns bright. */
 bool paddy_v7_cols_attention(const paddy_state_t *s);
+/* How much of a color stays when the columns are dimmed: 0..255 of the color over the column's own background (dim(color, bg, amount) = mix). Each look has
+ * its own amount, the least dimming that still keeps the main text at WCAG 3:1 on the column and on the page (a light page cannot go as dim as a dark one:
+ * its text is already close to the page color). paddy_v7_contrast is the WCAG ratio of two 0xRRGGBB colors. */
+int paddy_v7_dim_amount(int look);
+double paddy_v7_contrast(uint32_t a, uint32_t b);
 bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool attention, bool setup, uint32_t idle_ms, uint32_t motion_age_ms);
 #endif

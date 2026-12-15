@@ -1,4 +1,5 @@
 #include "paddy_v7.h"
+#include <math.h>
 #include <string.h>
 #include <strings.h>
 
@@ -206,4 +207,17 @@ bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool attention
 
 bool paddy_v7_cols_attention(const paddy_state_t *s) {
     return s && (s->alert_count > 0 || s->issue_count > 0);
+}
+
+int paddy_v7_dim_amount(int look) { return look == PADDY_LOOK_DARK ? 94 : look == PADDY_LOOK_LIGHT ? 135 : 145; }
+
+static double lin_c(int v8) {
+    double c = v8 / 255.0;
+    return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+static double lum_c(uint32_t h) { return 0.2126 * lin_c((int)(h >> 16 & 255)) + 0.7152 * lin_c((int)(h >> 8 & 255)) + 0.0722 * lin_c((int)(h & 255)); }
+double paddy_v7_contrast(uint32_t a, uint32_t b) {
+    double x = lum_c(a), y = lum_c(b);
+    if (x < y) { double t = x; x = y; y = t; }
+    return (x + 0.05) / (y + 0.05);
 }

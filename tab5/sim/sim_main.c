@@ -1262,7 +1262,7 @@ static void v7_shots(void) {
         v7_state("dim-full", "printing", "", 42, 210, 60);
         spin(6);
         EXPECT(!paddy_ui_cols_dimmed());
-        lv_tick_inc(16000); spin(8);
+        lv_tick_inc(11000); spin(8);
         EXPECT(paddy_ui_cols_dimmed());
         shot("home-printing-dimcols");
         tap_down(62, 150); tap_up(); /* a first touch on a dimmed column (Controls on the rail) is a normal tap ... */
@@ -1271,12 +1271,33 @@ static void v7_shots(void) {
         EXPECT(!paddy_ui_cols_dimmed());           /* ... and brings the brightness back */
         paddy_ui_goto("home"); spin(8);
         v7_state("dim-again", "printing", "", 42, 210, 60);
-        lv_tick_inc(16000); spin(8);
+        lv_tick_inc(11000); spin(8);
         EXPECT(paddy_ui_cols_dimmed());
         v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60); spin(8);
         EXPECT(!paddy_ui_cols_dimmed());           /* a problem is never dimmed */
         v7_state("tmp", "idle", "", 0, 25, 24); lv_tick_inc(60000); spin(8);
         EXPECT(!paddy_ui_cols_dimmed());           /* ready is never dimmed */
+        paddy_ui_set_dim_pref(false);
+    }
+    { /* auto-dim of the side columns in each look: the calm palette differs from the normal one and keeps the main text at 3:1 */
+        static const int lk[3] = {0, 1, 3};
+        static const char *const ln[3] = {"dark", "light", "playful"};
+        for (int t = 0; t < 3; t++) {
+            paddy_ui_set_theme_pref(lk[t]);
+            paddy_ui_set_dim_pref(true);
+            lv_display_trigger_activity(NULL);
+            v7_state("dim-full", "printing", "", 42, 210, 60);
+            char nm[64];
+            snprintf(nm, sizeof nm, "dim-full-%s", ln[t]); shot(nm);
+            lv_tick_inc(11000); spin(8);
+            EXPECT(paddy_ui_cols_dimmed());
+            snprintf(nm, sizeof nm, "dim-dimmed-%s", ln[t]); shot(nm);
+            double nr, dr, dp; bool df;
+            paddy_ui_dim_probe(&nr, &dr, &dp, &df);
+            printf("  dim %s: text on the column %.2f normal, %.2f dimmed, %.2f dimmed on the page\n", ln[t], nr, dr, dp);
+            EXPECT(df && dr >= 3.0 && dp >= 3.0 && dr < nr);
+        }
+        paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);
     }
     { /* the photo's case: Fahrenheit and a long job name, at 0, 9, 42 and 100 percent */
