@@ -1149,6 +1149,87 @@ static void v7_state(const char *name, const char *phase, const char *word, int 
     shot(nm);
     layout_rule(name, 40, 60);
 }
+/* sample data for every feature screen, as the server would send it (the same data the older tests use) */
+static void v7_fixtures(void) {
+    static const char *HIST =
+    "{\"ratio\":1.18,\"samples\":5,\"prints\":["
+    "{\"name\":\"Benchy hull\",\"start\":\"2023-11-14T20:00:00Z\",\"end\":\"2023-11-14T22:03:20Z\",\"seconds\":7380,\"result\":\"done\",\"layers\":300,\"est\":6800},"
+    "{\"name\":\"Gear train v3 with a very long file name that must be cut off\",\"start\":\"2023-11-14T10:00:00Z\",\"end\":\"2023-11-14T10:30:00Z\",\"seconds\":1800,\"result\":\"failed\",\"layers\":10},"
+    "{\"name\":\"Cable clip\",\"start\":\"2023-11-13T10:00:00Z\",\"end\":\"2023-11-13T11:00:00Z\",\"seconds\":3600,\"result\":\"stopped\",\"layers\":50},"
+    "{\"name\":\"Phone stand\",\"start\":\"2023-11-12T10:00:00Z\",\"end\":\"2023-11-12T14:20:00Z\",\"seconds\":15600,\"result\":\"done\",\"layers\":400}],"
+    "\"totals\":{\"hours\":23.4,\"prints\":9,\"done\":7,\"failed\":2,\"successPct\":78},\"week\":{\"prints\":3,\"hours\":6.5},\"month\":{\"prints\":7,\"hours\":19},"
+    "\"maintenance\":[{\"id\":\"plate\",\"name\":\"Wash the build plate\",\"hours\":20,\"sinceHours\":21.5,\"due\":true,\"soon\":true},"
+    "{\"id\":\"rods\",\"name\":\"Clean the carbon rods\",\"hours\":100,\"sinceHours\":93,\"due\":false,\"soon\":true},"
+    "{\"id\":\"screws\",\"name\":\"Lubricate the lead screws\",\"hours\":200,\"sinceHours\":42,\"due\":false,\"soon\":false},"
+    "{\"id\":\"nozzle\",\"name\":\"Check the nozzle for wear\",\"hours\":300,\"sinceHours\":42,\"due\":false,\"soon\":false},"
+    "{\"id\":\"filter\",\"name\":\"Replace the carbon filter\",\"hours\":500,\"sinceHours\":42,\"due\":false,\"soon\":false}]}";
+    static const char *AUDIT =
+    "[{\"at\":\"2023-11-14T22:10:20Z\",\"who\":\"Tab5\",\"what\":\"paused the print\"},"
+    "{\"at\":\"2023-11-14T21:50:00Z\",\"who\":\"Quill\",\"what\":\"moved X by 10 mm\"},"
+    "{\"at\":\"2023-11-14T20:01:00Z\",\"who\":\"Someone\",\"what\":\"set the nozzle to 215 degrees\"}]";
+    static const char *PEOPLE =
+    "[{\"id\":\"a1b2\",\"name\":\"Quill\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]},"
+    "{\"id\":\"c3d4\",\"name\":\"Rover\",\"always\":true,\"milestones\":false,\"methods\":[]},"
+    "{\"id\":\"e5f6\",\"name\":\"Sage\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]}]";
+    static const char *SNAPS =
+    "[{\"name\":\"20231114-170320_done_Benchy-hull.jpg\",\"label\":\"done\",\"job\":\"Benchy-hull\",\"when\":\"20231114-170320\"},"
+    "{\"name\":\"20231113-221000_runout_Gear-train-v3.jpg\",\"label\":\"runout\",\"job\":\"Gear-train-v3\",\"when\":\"20231113-221000\"},"
+    "{\"name\":\"20231112-101500_failed_Cable-clip.jpg\",\"label\":\"failed\",\"job\":\"Cable-clip\",\"when\":\"20231112-101500\"}]";
+    static const char *LIB =
+    "[{\"name\":\"Benchy.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":4300,\"grams\":18.4,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":18.4}],\"hasGcode\":true}]},"
+    "{\"name\":\"Calibration cube.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":1500,\"grams\":6.2,\"filaments\":[{\"id\":1,\"type\":\"PETG\",\"color\":\"#e8e8e8\",\"usedG\":6.2}],\"hasGcode\":true}]},"
+    "{\"name\":\"Cable clip set.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":3100,\"grams\":21,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e24b4b\",\"usedG\":21}],\"hasGcode\":true},"
+    "{\"index\":2,\"seconds\":900,\"grams\":4,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e24b4b\",\"usedG\":4}],\"hasGcode\":true}]},"
+    "{\"name\":\"Phone stand two colors.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":9400,\"grams\":52.5,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":40},{\"id\":2,\"type\":\"PETG\",\"color\":\"#f5c542\",\"usedG\":12.5}],\"hasGcode\":true}]},"
+    "{\"name\":\"Not sliced yet.3mf\",\"plates\":null,\"error\":\"This file has no print information.\"}]";
+    static const char *QUEUE =
+    "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"},"
+    "{\"id\":\"cd34\",\"req\":{\"name\":\"Cable clip set.gcode.3mf\"},\"addedBy\":\"Quill\",\"startAt\":1700003600}],\"awaitingClear\":%s}";
+    char qb[1024];
+    snprintf(qb, sizeof qb, QUEUE, "false");
+    paddy_ui_on_http(PADDY_NET_HISTORY, 200, HIST, strlen(HIST));
+    paddy_ui_on_http(PADDY_NET_AUDIT, 200, AUDIT, strlen(AUDIT));
+    paddy_ui_on_http(PADDY_NET_PEOPLE, 200, PEOPLE, strlen(PEOPLE));
+    paddy_ui_on_http(PADDY_NET_SNAPS, 200, SNAPS, strlen(SNAPS));
+    paddy_ui_on_http(PADDY_API_LIBRARY, 200, LIB, strlen(LIB));
+    paddy_ui_on_http(PADDY_API_QUEUE, 200, qb, strlen(qb));
+    on_http(PADDY_API_SERVER, 200, "{\"version\":\"0.4.1\",\"uptime\":7500,\"urls\":[\"http://192.0.2.10:8080\"],\"https\":true,\"devices\":3}");
+    on_http(PADDY_API_COSTS_GET, 200, "{\"pricePerKg\":22,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"$\",\"timelapse\":false}");
+    on_http(PADDY_API_PFILES, 200, "[{\"name\":\"Benchy.gcode.3mf\",\"path\":\"Benchy.gcode.3mf\",\"size\":3145728},{\"name\":\"b.3mf\",\"path\":\"cache/b.3mf\",\"size\":1048576}]");
+    on_http(PADDY_API_PRINTERS, 200, "{\"printers\":[{\"id\":\"main\",\"name\":\"Bench P1S\",\"model\":\"P1S\",\"serialTail\":\"6789\",\"ip\":\"192.0.2.5\",\"online\":true,\"firmware\":\"01.08\",\"current\":true}]}");
+    on_http(PADDY_API_OBJECTS, 200, "{\"found\":true,\"name\":\"Cable clip set.gcode.3mf\",\"plate\":1,\"imageW\":512,\"imageH\":384,\"objects\":["
+        "{\"id\":301,\"name\":\"Clip A\",\"skipped\":false,\"bbox\":[60,90,150,170]},{\"id\":302,\"name\":\"Clip B\",\"skipped\":false,\"bbox\":[200,90,290,170]},"
+        "{\"id\":303,\"name\":\"Clip C\",\"skipped\":true,\"bbox\":[340,90,430,170]},{\"id\":304,\"name\":\"Clip D\",\"skipped\":false,\"bbox\":[130,220,220,300]}]}");
+    on_http(PADDY_API_TLIST, 200, "[{\"id\":\"20261205-010203_Benchy\",\"name\":\"Benchy\",\"frames\":14,\"live\":false},{\"id\":\"20261204-010203_Gear\",\"name\":\"Gear train\",\"frames\":9,\"live\":true}]");
+    on_http(PADDY_API_TVLIST, 200, "{\"videos\":[{\"name\":\"video_2026-12-04_21-10-03.mp4\",\"size\":1572864,\"when\":\"2026-12-05T10:11:12.5Z\"}],"
+        "\"status\":{\"state\":\"ok\",\"message\":\"1 on the printer, 1 new.\",\"fetched\":1},\"fetch\":true,\"keepDays\":30}");
+    on_http(PADDY_API_PENDING, 200, "[{\"id\":\"0123456789abcdef\",\"code\":\"4729\",\"name\":\"iPhone\",\"ip\":\"192.0.2.44\",\"age\":12}]");
+    on_http(PADDY_API_DEVICES, 200, "[{\"id\":\"d1\",\"name\":\"Tab5\",\"lastSeen\":\"2023-11-14T22:10:00Z\",\"role\":\"control\",\"current\":true},"
+        "{\"id\":\"d2\",\"name\":\"Mac\",\"lastSeen\":\"2023-11-14T20:00:00Z\",\"role\":\"view\",\"current\":false}]");
+}
+/* The page area must keep 24 px from the rail and the status column, and the bottom of the screen (a scrolled list is not checked). */
+static int page_walk(lv_obj_t *o, const char *what) {
+    int bad = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_update_layout(c);
+        lv_obj_get_coords(c, &a);
+        if (a.x1 >= 150 && a.x1 < 1080 && (a.x2 > 1080 || a.y2 > 696) && !lv_obj_check_type(c, &lv_image_class)) { /* a picture is clipped by its frame */
+            bad++;
+            printf("   past the page edge (%s): x %d..%d y %d..%d\n", what, (int)a.x1, (int)a.x2, (int)a.y1, (int)a.y2);
+        }
+        bad += page_walk(c, what);
+    }
+    return bad;
+}
+static void page_margin(const char *what) {
+    int bad = page_walk(lv_screen_active(), what);
+    printf("  page %s: %d past the edge\n", what, bad);
+    EXPECT(bad == 0);
+}
+
 static void v7_shots(void) {
     paddy_ui_set_wifi_status("Wi-Fi connected");
     paddy_ui_set_link(PADDY_LINK_LIVE);
@@ -1193,7 +1274,21 @@ static void v7_shots(void) {
         static const char *const fs[] = {"details", "camera", "network", "history", "maint", "activity", "sounds", "photos", "library", "queue", "objects", "timelapse", "costs",
                                          "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};
         v7_state("tmp", "idle", "", 0, 25, 24);
-        for (unsigned i = 0; i < sizeof fs / sizeof fs[0]; i++) { char n[64]; paddy_ui_goto(fs[i]); spin(10); snprintf(n, sizeof n, "feat-%s", fs[i]); shot(n); }
+        v7_fixtures();
+        for (unsigned i = 0; i < sizeof fs / sizeof fs[0]; i++) {
+            char n[64];
+            paddy_ui_goto(fs[i]);
+            spin(10);
+            v7_fixtures(); /* the screen asked for its data on opening: answer */
+            spin(10);
+            snprintf(n, sizeof n, "feat-%s", fs[i]);
+            shot(n);
+            static const char *const fixed[] = {"library", "queue", "history", "timelapse", "photos", "costs"}; /* batch 1; the rest follow */
+            bool strict = false;
+            for (unsigned k = 0; k < sizeof fixed / sizeof fixed[0]; k++) if (!strcmp(fs[i], fixed[k])) strict = true;
+            if (strict) { layout_rule(n, 60, 90); page_margin(n); }
+            else printf("  page %s: not converted yet (not checked)\n", n);
+        }
         paddy_ui_goto("home");
     }
     { paddy_ui_goto("wifi"); spin(10); shot("wifi-v7"); layout_rule("wifi v7", 40, 60); EXPECT(HAS("Rescan")); paddy_ui_goto("home"); }

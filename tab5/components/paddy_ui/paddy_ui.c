@@ -23,7 +23,11 @@ _Static_assert(OFFLINE_SUB_PX >= 40, "offline second line must be at least 40 px
 #define PAIR_CODE_PX 144 /* the pairing code, at least 96 */
 _Static_assert(PAIR_CODE_PX >= 96, "pairing code must be at least 96 px");
 #define HOLD_MS PADDY_G_HOLD_MS /* hold to stop (1.2 s, paddy_gesture.h) */
-#define PADX 44
+static int s_padx = 44, s_pw = 1192; /* the page's left edge and width: 44 and 1192 on a full-width screen, the shell's page area inside the rail and status column */
+#define PADX s_padx
+#define PW s_pw
+#define HW ((s_pw - 24) / 2)              /* half a page, for two columns with a 24 px gap */
+#define PGX (s_padx + s_pw - 88 - 28 - 286)  /* the "< 1 / 2 >" pager, left of the ? */
 
 /* ---------- palette (web/app.css tokens) ---------- */
 
@@ -998,7 +1002,9 @@ static void top_home(lv_obj_t *p) {
 
 static int s_tag_x; /* a screen with its own button at the right moves the View only tag over (0: the usual place) */
 
+static void v7_page_head_fwd(lv_obj_t *p, const char *title);
 static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
+    if (s_pw != 1192) { v7_page_head_fwd(p, title); return; } /* inside the v7 shell: the round back button, the title and the ? */
     btn(p, PADX, 24, 88, 88, LV_SYMBOL_LEFT, 34, K_ICON, A_BACK, 0, 0);
     lab(p, title, 46, P.text, PADX + 88 + 24, 24 + 20, 700, LV_TEXT_ALIGN_LEFT);
     help_btn(p, 1148, 24);
@@ -1959,7 +1965,7 @@ buttons:
 static void build_details(lv_obj_t *r) {
     top_sub(r, "Print details", true);
     bool done = G.v.mode == PADDY_MODE_DONE, failed = G.v.mode == PADDY_MODE_FAILED;
-    lv_obj_t *c = card(r, PADX, 132, 1192, 166);
+    lv_obj_t *c = card(r, PADX, 132, PW, 166);
     lv_obj_t *th = box(c, 22, 18, 130, 130, hx(0x15171a), 20);
     printer_art(th, 12, 12, 106);
     lab(c, G.st.job[0] ? jname() : "Print", 46, P.text, 178, 22, 960, LV_TEXT_ALIGN_LEFT);
@@ -1968,28 +1974,29 @@ static void build_details(lv_obj_t *r) {
     lv_obj_t *pill = box(c, 178, 92, 170, 48, pc, LV_RADIUS_CIRCLE);
     lab(pill, ptxt, 28, done ? hx(0x04230f) : G.v.mode == PADDY_MODE_PAUSED ? hx(0x241800) : hx(0xffffff), 0, 6, 170, LV_TEXT_ALIGN_CENTER);
     if (busy() && !done) bound(lab(c, "", 34, P.dim, 372, 98, 250, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
-    watch_chip_draw(c, 560, 100, 604, 36);
+    watch_chip_draw(c, 560, 100, PW - 560 - 24, 36);
     static const char *names[6] = {"Elapsed", "Progress", "Layers", "Chamber", "Nozzle", "Bed"};
-    lv_obj_t *g = card(r, PADX, 318, 1192, 88 * 3 + 12);
+    lv_obj_t *g = card(r, PADX, 318, PW, 80 * 3 + 12);
+    const int colw = (PW - 56 - 28) / 2;
     for (int i = 0; i < 6; i++) {
         int col = i % 2, row = i / 2;
-        int x = 28 + col * (540 + 52), y = 6 + row * 88;
-        if (i == 3 && !G.st.caps_chamber) lab(g, "Filament", 30, P.dim, x, y + 26, 300, LV_TEXT_ALIGN_LEFT);
+        int x = 28 + col * (colw + 28), y = 6 + row * 80;
+        if (i == 3 && !G.st.caps_chamber) lab(g, "Filament", 30, P.dim, x, y + 22, 200, LV_TEXT_ALIGN_LEFT);
         else if (i >= 3) {
             static const int kind[3] = {2, 0, 1};
             int now = i == 3 ? G.v.chamber_now : i == 4 ? G.v.nozzle_now : G.v.bed_now;
             int tgt = i == 3 ? (int)(G.st.chamber_target + 0.5) : i == 4 ? G.v.nozzle_target : G.v.bed_target;
-            temp_icon(g, x, y + 20, kind[i - 3], now, tgt);
-        } else lab(g, names[i], 30, P.dim, x, y + 26, 300, LV_TEXT_ALIGN_LEFT);
-        lv_obj_t *v = lab(g, "", 40, P.text, x + 240, y + 20, 300, LV_TEXT_ALIGN_RIGHT);
+            temp_icon(g, x, y + 16, kind[i - 3], now, tgt);
+        } else lab(g, names[i], 30, P.dim, x, y + 22, 200, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *v = lab(g, "", 40, P.text, x + colw - 240, y + 16, 240, LV_TEXT_ALIGN_RIGHT);
         bound(v, B_CELL, i);
         if (i == 4 || i == 5) { /* a tap on the nozzle or bed row opens its temperature sheet */
-            lv_obj_t *ht = btn(g, x, y + 4, 540, 80, NULL, 0, K_ICON, A_HEAT, 0, i - 4);
+            lv_obj_t *ht = btn(g, x, y + 2, colw, 76, NULL, 0, K_ICON, A_HEAT, 0, i - 4);
             lv_obj_set_style_bg_opa(ht, LV_OPA_TRANSP, 0);
         }
-        if (row < 2) box(g, x, y + 87, 540, 1, P.line, 0);
+        if (row < 2) box(g, x, y + 79, colw, 1, P.line, 0);
     }
-    btn(r, PADX, 720 - 32 - 96, 1192, 96, LV_SYMBOL_VIDEO "  View camera", 34, K_OUT, A_GO, S_CAMERA, 0);
+    btn(r, PADX, 720 - 24 - 88, PW, 88, LV_SYMBOL_VIDEO "  View camera", 34, K_OUT, A_GO, S_CAMERA, 0);
 }
 
 static lv_obj_t *glass(lv_obj_t *p, int x, int y, int w, int h) {
@@ -2358,43 +2365,43 @@ static void half_toggle(lv_obj_t *r, int x, int y, const char *name, bool on, in
 
 static void build_display(lv_obj_t *r) {
     top_sub(r, "Display", false);
-    lv_obj_t *c = card(r, PADX, 120, 1192, 96);
+    lv_obj_t *c = card(r, PADX, 120, PW, 96);
     lab(c, "Theme", 32, P.text, 28, 28, 150, LV_TEXT_ALIGN_LEFT);
     if (G.pf.theme == PADDY_TH_AUTO) btn(c, 176, 8, 170, 80, "Auto settings", 24, K_NORM, A_GO, S_AUTO, 0); /* how Auto decides, Auto brightness and the dark hours */
     { /* Settings > Theme: the new look is the default; Auto picks between Pro dark and Pro light, Playful is chosen by hand */
         static const struct { const char *name; int pref, w; } TH[4] = {{"Pro dark", PADDY_TH_DARK, 210}, {"Pro light", PADDY_TH_LIGHT, 210}, {"Auto", PADDY_TH_AUTO, 150}, {"Playful", PADDY_TH_PLAYFUL, 170}};
-        int x = 1192 - 28 - (210 + 210 + 150 + 170 + 3 * 16);
+        int x = PW - 28 - (210 + 210 + 150 + 170 + 3 * 16);
         for (int i = 0; i < 4; i++) {
             btn(c, x, 8, TH[i].w, 80, TH[i].name, 30, G.pf.theme == TH[i].pref ? K_SEL : K_NORM, A_THEME, TH[i].pref, 0);
             x += TH[i].w + 16;
         }
     }
     /* Screen saver: after this long untouched, a dim clock that moves around. */
-    lv_obj_t *i = card(r, PADX, 224, 1192, 96);
+    lv_obj_t *i = card(r, PADX, 224, PW, 96);
     lab(i, "Start the clock screen after", 30, P.text, 28, 30, 420, LV_TEXT_ALIGN_LEFT);
     static const int mins[7] = {1, 2, 5, 10, 15, 30, 0};
     static const char *nm[7] = {"1 min", "2 min", "5 min", "10 min", "15 min", "30 min", "Never"};
     for (int k = 0; k < 7; k++)
-        btn(i, 1192 - 28 - (7 - k) * 104 - (6 - k) * 8, 8, 104, 80, nm[k], 24, G.pf.idle_min == mins[k] ? K_SEL : K_NORM, A_IDLE, mins[k], 0);
+        btn(i, PW - 28 - (7 - k) * 104 - (6 - k) * 8, 8, 104, 80, nm[k], 24, G.pf.idle_min == mins[k] ? K_SEL : K_NORM, A_IDLE, mins[k], 0);
     /* Screen off: this long after the saver starts the backlight goes out (never while a print runs or an alert waits). */
-    lv_obj_t *o = card(r, PADX, 328, 1192, 96);
+    lv_obj_t *o = card(r, PADX, 328, PW, 96);
     lab(o, "Screen off after", 30, P.text, 28, 30, 380, LV_TEXT_ALIGN_LEFT);
     static const int offs[4] = {0, 10, 30, 60};
     static const char *on_[4] = {"Never", "10 min", "30 min", "60 min"};
     for (int k = 0; k < 4; k++)
-        btn(o, 1192 - 28 - (4 - k) * 150 - (3 - k) * 12, 8, 150, 80, on_[k], 28, G.pf.off_min == offs[k] ? K_SEL : K_NORM, A_OFFMIN, offs[k], 0);
-    lv_obj_t *d = card(r, PADX, 432, 1192, 96);
+        btn(o, PW - 28 - (4 - k) * 150 - (3 - k) * 12, 8, 150, 80, on_[k], 28, G.pf.off_min == offs[k] ? K_SEL : K_NORM, A_OFFMIN, offs[k], 0);
+    lv_obj_t *d = card(r, PADX, 432, PW, 96);
     lab(d, "Saver brightness", 30, P.text, 28, 30, 380, LV_TEXT_ALIGN_LEFT);
     static const char *dn[3] = {"Low", "Medium", "High"};
     for (int k = 0; k < 3; k++)
-        btn(d, 1192 - 28 - (3 - k) * 190 - (2 - k) * 12, 8, 190, 80, dn[k], 28, paddy_dim_clamp(G.pf.dim) == k + 1 ? K_SEL : K_NORM, A_DIM, k + 1, 0);
+        btn(d, PW - 28 - (3 - k) * 190 - (2 - k) * 12, 8, 190, 80, dn[k], 28, paddy_dim_clamp(G.pf.dim) == k + 1 ? K_SEL : K_NORM, A_DIM, k + 1, 0);
     half_toggle(r, PADX, 536, "Glow by status", G.pf.tint, 1);
     half_toggle(r, PADX + 602, 536, "Animations", G.pf.anim, 2);
-    lv_obj_t *cc = card(r, PADX, 640, 1192, 72); /* the front page shows the plate picture; the camera is one tap away, or always here */
+    lv_obj_t *cc = card(r, PADX, 640, PW, 72); /* the front page shows the plate picture; the camera is one tap away, or always here */
     lab(cc, "Show camera on home", 30, P.text, 24, 20, 700, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *csw = lv_switch_create(cc);
     lv_obj_set_size(csw, 100, 56);
-    lv_obj_set_pos(csw, 1192 - 24 - 100, 8);
+    lv_obj_set_pos(csw, PW - 24 - 100, 8);
     if (G.pf.cam_home) lv_obj_add_state(csw, LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(csw, P.line, LV_PART_MAIN);
     lv_obj_set_style_bg_color(csw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
@@ -2430,18 +2437,18 @@ static void ambient_post(void) {
 static void build_auto(lv_obj_t *r) {
     top_sub(r, "Auto appearance", false);
     bool is_auto = G.pf.theme == 2;
-    lv_obj_t *c = card(r, PADX, 120, 1192, 96);
+    lv_obj_t *c = card(r, PADX, 120, PW, 96);
     lab(c, "Auto brightness", 34, P.text, 28, 26, 700, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *sw = lv_switch_create(c);
     lv_obj_set_size(sw, 120, 80);
-    lv_obj_set_pos(sw, 1192 - 28 - 120, 8);
+    lv_obj_set_pos(sw, PW - 28 - 120, 8);
     if (G.pf.auto_bright) lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(sw, P.line, LV_PART_MAIN);
     lv_obj_set_style_bg_color(sw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(sw, hx(0xffffff), LV_PART_KNOB);
     lv_obj_add_event_cb(sw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)6);
 
-    lv_obj_t *h = card(r, PADX, 224, 1192, 190);
+    lv_obj_t *h = card(r, PADX, 224, PW, 190);
     lab(h, "Dark hours", 34, P.text, 28, 26, 260, LV_TEXT_ALIGN_LEFT);
     lab(h, "Used when no camera works", 28, P.dim, 330, 30, 820, LV_TEXT_ALIGN_LEFT);
     char t[16];
@@ -2475,11 +2482,11 @@ static bool presence_test_ok(void) { return G.pf.presence && G.pres_state == PAD
 
 static void build_presence(lv_obj_t *r) {
     top_sub(r, "Wake when near", false);
-    lv_obj_t *c = card(r, PADX, 120, 1192, 176);
+    lv_obj_t *c = card(r, PADX, 120, PW, 176);
     lab(c, "Wake when someone is near", 34, P.text, 28, 26, 860, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *sw = lv_switch_create(c);
     lv_obj_set_size(sw, 120, 80);
-    lv_obj_set_pos(sw, 1192 - 28 - 120, 8);
+    lv_obj_set_pos(sw, PW - 28 - 120, 8);
     if (G.pf.presence) lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(sw, P.line, LV_PART_MAIN);
     lv_obj_set_style_bg_color(sw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
@@ -2487,15 +2494,15 @@ static void build_presence(lv_obj_t *r) {
     lv_obj_add_event_cb(sw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)5);
     labw(c, PRESENCE_OPTIN, 28, P.dim, 28, 100, 1136);
 
-    lv_obj_t *l = card(r, PADX, 304, 1192, 96);
+    lv_obj_t *l = card(r, PADX, 304, PW, 96);
     lab(l, "Sensitivity", 30, P.text, 28, 30, 380, LV_TEXT_ALIGN_LEFT);
     static const char *nm[3] = {"Low", "Medium", "High"};
     for (int k = 0; k < 3; k++)
-        btn(l, 1192 - 28 - (3 - k) * 190 - (2 - k) * 12, 8, 190, 80, nm[k], 28, G.pf.pres_level == k + 1 ? K_SEL : K_NORM, A_PLEVEL, k + 1, 0);
+        btn(l, PW - 28 - (3 - k) * 190 - (2 - k) * 12, 8, 190, 80, nm[k], 28, G.pf.pres_level == k + 1 ? K_SEL : K_NORM, A_PLEVEL, k + 1, 0);
 
-    lv_obj_t *t = card(r, PADX, 408, 1192, 96);
+    lv_obj_t *t = card(r, PADX, 408, PW, 96);
     lab(t, "Try it with a live motion bar", 28, P.text, 28, 32, 760, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *tb = btn(t, 1192 - 28 - 300, 8, 300, 80, "Test it", 30, K_NORM, A_GO, S_PRESTEST, 0);
+    lv_obj_t *tb = btn(t, PW - 28 - 300, 8, 300, 80, "Test it", 30, K_NORM, A_GO, S_PRESTEST, 0);
     if (!presence_test_ok()) disable(tb);
 
     const char *a = !G.pf.presence ? "Off. The camera is never started."
@@ -2517,7 +2524,7 @@ static void ptest_update(void) {
     else if (bar >= 100) w = "Strong motion: the screen would wake";
     else if (bar >= G.motion_tick) w = "Small motion: the screen would glow";
     else w = "Quiet";
-    lv_obj_set_width(G.pt_fill, bar * 1192 / 100 < 8 ? (bar ? 8 : 0) : bar * 1192 / 100);
+    lv_obj_set_width(G.pt_fill, bar * PW / 100 < 8 ? (bar ? 8 : 0) : bar * PW / 100);
     if (strcmp(lv_label_get_text(G.pt_word), w) != 0) lv_label_set_text(G.pt_word, w);
 }
 
@@ -2533,11 +2540,11 @@ static void ptest_tick(lv_timer_t *t) {
 static void build_prestest(lv_obj_t *r) {
     top_sub(r, "Test it", false);
     labw(r, "Walk in front of the Tab5, or wave a hand.", 40, P.text, PADX + 8, 128, 1176);
-    lv_obj_t *track = box(r, PADX, 200, 1192, 96, P.card2, 28);
+    lv_obj_t *track = box(r, PADX, 200, PW, 96, P.card2, 28);
     lv_obj_set_style_clip_corner(track, true, 0);
     lv_obj_set_style_radius(track, 28, 0);
     G.pt_fill = box(track, 0, 0, 0, 96, P.acc, 0);
-    int tx = (G.motion_tick > 0 ? G.motion_tick : 20) * 1192 / 100;
+    int tx = (G.motion_tick > 0 ? G.motion_tick : 20) * PW / 100;
     G.pt_tick = box(track, tx - 3, 0, 6, 96, P.text, 0); /* where the screen starts to glow */
     G.pt_word = lab(r, "", 44, P.text, PADX + 8, 318, 1176, LV_TEXT_ALIGN_LEFT);
     labw(r, "Nothing is shown or kept. The bar shows how much of what the camera sees has changed. The line is where the screen starts to glow. A full bar wakes it.",
@@ -2572,11 +2579,11 @@ static void build_sounds(lv_obj_t *r) {
     for (int i = 0; i < 3; i++)
         btn(vol, 480 - 16 - (3 - i) * 100 - (2 - i) * 10, 8, 100, 80, vn[i], 30, paddy_volume_clamp(G.pf.volume) == i + 1 ? K_SEL : K_NORM, A_VOLUME, i + 1, 0);
     bool qon = G.pf.quiet_on;
-    lv_obj_t *q = card(r, PADX, 232, 1192, qon ? 190 : 96);
+    lv_obj_t *q = card(r, PADX, 232, PW, qon ? 190 : 96);
     lab(q, "Quiet hours", 34, P.text, 28, 26, 400, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *sw = lv_switch_create(q);
     lv_obj_set_size(sw, 120, 80);
-    lv_obj_set_pos(sw, 1192 - 28 - 120, 8);
+    lv_obj_set_pos(sw, PW - 28 - 120, 8);
     if (qon) lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(sw, P.line, LV_PART_MAIN);
     lv_obj_set_style_bg_color(sw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
@@ -2609,16 +2616,16 @@ static void build_sounds(lv_obj_t *r) {
     btn(k, 590 - 24 - 130, 8, 130, 80, "24 h", 32, G.pf.clock24 ? K_SEL : K_NORM, A_CLOCK, 1, 0);
     }
     y += 96 + 12;
-    lv_obj_t *z = card(r, PADX, y, 1192, 96);
+    lv_obj_t *z = card(r, PADX, y, PW, 96);
     lab(z, "Time zone", 32, P.text, 28, 28, 260, LV_TEXT_ALIGN_LEFT);
     char tz[48];
     if (G.have_state && G.st.has_utc) { /* the server decides the zone: the clock, Ready at and quiet hours follow it */
         snprintf(tz, sizeof tz, "%s", G.st.zone_name[0] ? G.st.zone_name : G.st.zone);
-        stepper(z, 1192 - 28 - 520, 6, 520, tz, A_SZONE, 1, 0);
+        stepper(z, PW - 28 - 520, 6, 520, tz, A_SZONE, 1, 0);
         lab(z, "Set on the server", 26, P.dim, 250, 32, 260, LV_TEXT_ALIGN_LEFT);
     } else {
         tz_text(tz, sizeof tz, G.pf.tz_min);
-        stepper(z, 1192 - 28 - 400, 6, 400, tz, A_TZ, 30, 0);
+        stepper(z, PW - 28 - 400, 6, 400, tz, A_TZ, 30, 0);
         lab(z, "Sets the clock and quiet hours", 26, P.dim, 250, 32, 480, LV_TEXT_ALIGN_LEFT);
     }
     lab(r, "Alerts = printer events. All taps = every button. Quiet hours = errors only.", 26, P.dim, PADX + 8, y + 108, 1180, LV_TEXT_ALIGN_LEFT);
@@ -2670,7 +2677,7 @@ static void loading_text(lv_obj_t *r, int state, const char *what) {
     char t[80];
     if (state == 3) snprintf(t, sizeof t, "Could not load %s. Check the server, then try again.", what);
     else snprintf(t, sizeof t, "Loading...");
-    lab(r, t, 32, P.dim, 0, 320, 1280, LV_TEXT_ALIGN_CENTER);
+    lab(r, t, 32, P.dim, PADX, 320, PW, LV_TEXT_ALIGN_CENTER);
 }
 
 static void stat_card(lv_obj_t *p, int x, int w, const char *label, const char *value) {
@@ -2684,38 +2691,40 @@ static void build_history(lv_obj_t *r) {
     if (G.hist_state != 2) { loading_text(r, G.hist_state, "history"); return; }
     const paddy_hist_t *h = &G.hist;
     char t[32];
-    int w = (1192 - 2 * 16) / 3;
+    int w = (PW - 2 * 28) / 3;
     snprintf(t, sizeof t, "%d", h->total_prints);
     stat_card(r, PADX, w, "Prints", t);
     paddy_hours_text(t, sizeof t, h->total_hours);
-    stat_card(r, PADX + w + 16, w, "Print time", t);
+    stat_card(r, PADX + w + 28, w, "Print time", t);
     if (h->total_prints) snprintf(t, sizeof t, "%d%%", h->success_pct);
     else snprintf(t, sizeof t, "-");
-    stat_card(r, PADX + 2 * (w + 16), w, "Succeeded", t);
+    stat_card(r, PADX + 2 * (w + 28), w, "Succeeded", t);
     char wk[24], mo[24], line[120];
     paddy_hours_text(wk, sizeof wk, h->week_hours);
     paddy_hours_text(mo, sizeof mo, h->month_hours);
     snprintf(line, sizeof line, "Last 7 days: %d %s, %s   |   Last 30 days: %d %s, %s", h->week_prints, h->week_prints == 1 ? "print" : "prints", wk,
              h->month_prints, h->month_prints == 1 ? "print" : "prints", mo);
-    lab(r, line, 26, P.dim, PADX + 8, 262, 1180, LV_TEXT_ALIGN_LEFT);
+    labw(r, line, 24, P.dim, PADX + 8, 262, PW - 16);
     if (h->print_count == 0) {
-        lab(r, "No prints yet. Finished prints show up here.", 32, P.dim, PADX + 8, 320, 1150, LV_TEXT_ALIGN_LEFT);
+        lab(r, "No prints yet. Finished prints show up here.", 32, P.dim, PADX + 8, 320, PW - 16, LV_TEXT_ALIGN_LEFT);
         return;
     }
     int n = h->print_count > 4 ? 4 : h->print_count;
     for (int i = 0; i < n; i++) {
         const paddy_print_t *p = &h->prints[i];
         int y = 304 + i * 94;
-        lv_obj_t *c = card(r, PADX, y, 1192, 86);
-        lab(c, p->name, 32, P.text, 26, 8, 860, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *c = card(r, PADX, y, PW, 76);
+        lv_obj_t *pn = lab(c, p->name, 30, P.text, 26, 4, PW - 26 - 150 - 28 - 26, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(pn, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(pn, LV_OBJ_FLAG_USER_1);
         char ago[32], dur[24], sub[80];
         if (p->end > 0 && now_s() > 0) paddy_ago(ago, sizeof ago, p->end, now_s());
         else ago[0] = 0;
         paddy_dur_text(dur, sizeof dur, (p->seconds + 30) / 60);
         snprintf(sub, sizeof sub, "%s%s%s", ago, ago[0] ? "  |  " : "", dur);
-        lab(c, sub, 26, P.dim, 26, 48, 860, LV_TEXT_ALIGN_LEFT);
+        lab(c, sub, 24, P.dim, 26, 40, PW - 26 - 150 - 28 - 26, LV_TEXT_ALIGN_LEFT);
         bool done = !strcmp(p->result, "done");
-        lv_obj_t *pill = box(c, 1192 - 26 - 150, 20, 150, 48, done ? P.ok : P.warn, LV_RADIUS_CIRCLE);
+        lv_obj_t *pill = box(c, PW - 26 - 150, 14, 150, 48, done ? P.ok : P.warn, LV_RADIUS_CIRCLE);
         lab(pill, done ? "Done" : !strcmp(p->result, "failed") ? "Failed" : "Stopped", 26, done ? hx(0x04230f) : hx(0x241800), 0, 8, 150, LV_TEXT_ALIGN_CENTER);
     }
 }
@@ -2726,7 +2735,7 @@ static void build_maint(lv_obj_t *r) {
     for (int i = 0; i < G.hist.maint_count; i++) {
         const paddy_maint_t *m = &G.hist.maint[i];
         int y = 124 + i * 100;
-        lv_obj_t *c = card(r, PADX, y, 1192, 90);
+        lv_obj_t *c = card(r, PADX, y, PW, 90);
         lab(c, m->name, 32, P.text, 26, 6, 800, LV_TEXT_ALIGN_LEFT);
         lv_color_t col = m->due ? P.err : m->soon ? P.warn : P.acc;
         lv_obj_t *bar = box(c, 26, 48, 600, 12, lv_color_mix(hx(0x808080), P.card, 90), 6);
@@ -2734,7 +2743,7 @@ static void build_maint(lv_obj_t *r) {
         char t[48];
         paddy_maint_line(m, t, sizeof t);
         lab(c, t, 26, m->due ? P.err : P.dim, 650, 40, 330, LV_TEXT_ALIGN_LEFT);
-        cbtn(c, 1192 - 26 - 170, 5, 170, 80, "Done", 32, m->due ? K_PRI : K_NORM, A_MDONE, i, 0);
+        cbtn(c, PW - 26 - 170, 5, 170, 80, "Done", 32, m->due ? K_PRI : K_NORM, A_MDONE, i, 0);
     }
     lab(r, "Based on print hours. Intervals are suggestions: check Bambu's maintenance guide.", 26, P.dim, PADX + 8, 124 + G.hist.maint_count * 100 + 4, 1180, LV_TEXT_ALIGN_LEFT);
 }
@@ -2747,14 +2756,14 @@ static void build_maint(lv_obj_t *r) {
  * status screens, the alerts or AI Watch, no timer, no counter. The Tab5 does not fetch the link: the QR is drawn here and a phone opens it. */
 static void build_about(lv_obj_t *r) {
     top_sub(r, PS_ABOUT_TITLE, false);
-    lv_obj_t *c = card(r, PADX, 128, 1192, 450);
+    lv_obj_t *c = card(r, PADX, 128, PW, 450);
     lv_obj_t *t = labw(c, PS_ABOUT_LINE, 38, P.text, 36, 36, 700);
     (void)t;
     lab(c, PS_ABOUT_URL, 26, P.dim, 36, 232, 760, LV_TEXT_ALIGN_LEFT);
     labw(c, PS_ABOUT_SCAN, 24, P.dim, 36, 282, 700);
     lab(c, PS_ABOUT_MAIPAI, 24, P.dim, 36, 362, 820, LV_TEXT_ALIGN_LEFT); /* text only: AI Watch works with MaiPai Home */
     lab(c, PS_ABOUT_MAIPAI_URL, 24, P.dim, 36, 396, 820, LV_TEXT_ALIGN_LEFT);
-    paddy_guide_ui_qr(c, 1192 - 36 - 300, 40, 300, PS_ABOUT_URL);
+    paddy_guide_ui_qr(c, PW - 36 - 300, 40, 300, PS_ABOUT_URL);
     btn(r, PADX, 596, 420, 96, PS_ABOUT_CLOSE, 34, K_PRI, A_BACK, 0, 0);
 }
 
@@ -2794,7 +2803,7 @@ __attribute__((unused)) static void build_notices(lv_obj_t *r) {
     for (int i = 0; i < n; i++) {
         const paddy_notice_t *a = &G.st.alerts[i];
         int y = 128 + i * 142;
-        lv_obj_t *c = card(r, PADX, y, 1192, 130);
+        lv_obj_t *c = card(r, PADX, y, PW, 130);
         lab(c, LV_SYMBOL_WARNING, 40, P.warn, 26, 22, 56, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *t = labw(c, a->text, 30, P.text, 100, 12, 1060);
         lv_obj_set_height(t, 80);
@@ -2814,24 +2823,26 @@ static void build_photos(lv_obj_t *r) {
     top_sub(r, "Photos", false);
     if (G.snap_state != 2) { loading_text(r, G.snap_state, "photos"); return; }
     if (G.snap_n == 0) {
-        lab(r, "No photos yet. Paddy takes one when a print finishes or fails.", 32, P.dim, PADX + 8, 140, 1180, LV_TEXT_ALIGN_LEFT);
+        labw(r, "No photos yet. Paddy takes one when a print finishes or fails.", 32, P.dim, PADX + 8, 140, PW - 16);
         return;
     }
     int n = G.snap_n > 6 ? 6 : G.snap_n;
     for (int i = 0; i < n; i++) {
         const paddy_snap_t *s = &G.snaps[i];
-        int x = PADX + (i % 2) * 604, y = 128 + (i / 2) * 176;
-        btn(r, x, y, 588, 160, NULL, 0, K_ICON, A_PHOTO, i, 0);
+        const int pw2 = (PW - 28) / 2;
+        int x = PADX + (i % 2) * (pw2 + 28), y = 128 + (i / 2) * 188;
+        btn(r, x, y, pw2, 160, NULL, 0, K_ICON, A_PHOTO, i, 0);
         lab(r, LV_SYMBOL_IMAGE, 54, P.dim, x + 28, y + 52, 70, LV_TEXT_ALIGN_LEFT);
         char t[96], ago[32];
         paddy_snap_title(s, t, sizeof t);
-        lv_obj_t *l = labw(r, t, 30, P.text, x + 116, y + 22, 440);
+        lv_obj_t *l = labw(r, t, 30, P.text, x + 116, y + 22, pw2 - 116 - 20);
         lv_obj_set_height(l, 76);
         lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(l, LV_OBJ_FLAG_USER_1);
         int64_t at = paddy_snap_unix(s->when, G.pf.tz_min);
         if (at > 0 && now_s() > 0) paddy_ago(ago, sizeof ago, at, now_s());
         else ago[0] = 0;
-        lab(r, ago, 26, P.dim, x + 116, y + 108, 440, LV_TEXT_ALIGN_LEFT);
+        lab(r, ago, 26, P.dim, x + 116, y + 108, pw2 - 116 - 20, LV_TEXT_ALIGN_LEFT);
     }
 }
 
@@ -2846,7 +2857,7 @@ static void build_activity(lv_obj_t *r) {
     for (int i = 0; i < n; i++) {
         const paddy_audit_t *e = &G.audit[i];
         int y = 128 + i * 112;
-        lv_obj_t *c = card(r, PADX, y, 1192, 100);
+        lv_obj_t *c = card(r, PADX, y, PW, 100);
         char t[128], ago[32];
         snprintf(t, sizeof t, "%s %s", e->who, e->what);
         lab(c, t, 32, P.text, 26, 12, 1140, LV_TEXT_ALIGN_LEFT);
@@ -2856,8 +2867,31 @@ static void build_activity(lv_obj_t *r) {
     }
 }
 
+/* The older feature screens inside the v7 shell: the rail and the status column are drawn, and the old content is laid out in the page area
+ * (PADX and PW say where it starts and how wide it is). */
+static bool shell_screen(int sc) {
+    switch (sc) {
+    case S_DETAILS: case S_DISPLAY: case S_PRESENCE: case S_PRESTEST: case S_AUTO: case S_HEALTH: case S_ABOUT: case S_TIPS: case S_NETWORK:
+    case S_HISTORY: case S_MAINT: case S_ACTIVITY: case S_SOUNDS: case S_PHOTOS: case S_LIBRARY: case S_FIND: case S_PRINTERS: case S_PRINTER:
+    case S_FILE: case S_QUEUE: case S_OBJECTS: case S_TIMELAPSE: case S_COSTS: case S_DEVICES: case S_PEOPLE: return true;
+    default: return false;
+    }
+}
+static void build_page_inner(lv_obj_t *r);
 static void build_page(void) {
     lv_obj_t *r = G.root;
+    if (shell_screen(G.screen)) {
+        build_shell_v7(r, S_SETTINGS);
+        s_padx = CX0;
+        s_pw = CW;
+        build_page_inner(r);
+        s_padx = 44;
+        s_pw = 1192;
+        return;
+    }
+    build_page_inner(r);
+}
+static void build_page_inner(lv_obj_t *r) {
     G.pt_fill = G.pt_word = G.pt_tick = NULL; /* the Test screen's live bar, set again when it is built */
     switch (G.screen) {
     case S_HOME: build_home_v7(r); break;

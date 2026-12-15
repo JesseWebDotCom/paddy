@@ -1125,3 +1125,5 @@ static void build_help_v7(lv_obj_t *r) {
         lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
     }
 }
+
+static void v7_page_head_fwd(lv_obj_t *p, const char *title) { v7_page_head(p, title, NULL, true); }
