@@ -39,7 +39,9 @@ static int s_look; /* the look on screen: PADDY_LOOK_DARK, _LIGHT or _PLAYFUL (p
 
 static pal_t P;
 
-static lv_color_t hx(uint32_t v) { return lv_color_hex(v); }
+static bool s_hxdim; /* the side columns are being painted in their calm level: every literal color is pulled toward the column's own background */
+#define COLS_DIM_MIX 115 /* about 45 percent of the normal color over the column background */
+static lv_color_t hx(uint32_t v) { lv_color_t c = lv_color_hex(v); return s_hxdim ? lv_color_mix(c, P.rail, COLS_DIM_MIX) : c; }
 
 /* The theme the screen shows: 0 dark, 1 light, 2 auto. Auto is worked out by auto_target (see "Auto appearance" below): the room's brightness
  * from the front camera, or the time of day on the server's clock when no camera works. */
@@ -175,6 +177,9 @@ static struct {
     char setup_ssid[40], setup_server[64], found[64], wifi_status[64], server_label[80];
     /* layers */
     lv_obj_t *root, *sheet_l, *full_l;
+    lv_obj_t *rail_h, *side_h; /* the two side columns of the v7 shell, redrawn alone when they dim or come back */
+    bool cols_dim;
+    int shell_active;
     uint32_t key_root, key_sheet, key_full;
     bool built_root, built_sheet, built_full;
     /* live widgets */
@@ -2430,6 +2435,17 @@ static void build_display(lv_obj_t *r) {
     lv_obj_set_style_bg_color(csw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
     lv_obj_set_style_bg_color(csw, hx(0xffffff), LV_PART_KNOB);
     lv_obj_add_event_cb(csw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)4);
+    y += RH + GAP;
+    lv_obj_t *dc = card(sc, 0, y, PW, RH); /* the rail and the status column go calm after 15 s of a busy printer with no touch */
+    lab(dc, "Dim side columns while active", 28, P.text, 24, 32, PW - 24 - 110 - 40, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *dsw = lv_switch_create(dc);
+    lv_obj_set_size(dsw, 110, 64);
+    lv_obj_set_pos(dsw, PW - 24 - 110, 14);
+    if (G.pf.dim_cols) lv_obj_add_state(dsw, LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(dsw, P.line, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(dsw, P.acc, (lv_style_selector_t)LV_PART_INDICATOR | LV_STATE_CHECKED);
+    lv_obj_set_style_bg_color(dsw, hx(0xffffff), LV_PART_KNOB);
+    lv_obj_add_event_cb(dsw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)7);
 }
 
 /* ---------- Wake when someone is near (Settings, Wake when near; the front camera code is main/presence.c) ---------- */
@@ -3709,6 +3725,7 @@ static void rebuild_root(void) {
     use_pool(POOL_ROOT);
     G.nbind = 0;
     G.cam_prev = G.cam_full = NULL;
+    G.rail_h = G.side_h = NULL;
     lv_obj_clean(G.root);
     load_pal(EFF_THEME());
     lv_obj_set_style_bg_color(G.root, tint_color(), 0);
@@ -4241,6 +4258,8 @@ static void ota_quiet_check(void) {
     snprintf(G.ota.text, sizeof G.ota.text, "Checking...");
     if (G.cb.post) G.cb.post(PADDY_NET_OTA_CHECK, "", G.cb.user);
 }
+static void cols_timer_cb(lv_timer_t *t) { (void)t; cols_tick(); }
+
 static void tick_cb(lv_timer_t *t) {
     gest_attach();
     (void)t;
@@ -5248,6 +5267,9 @@ static void sw_cb(lv_event_t *e) {
         G.pf.cam_home = on;
         G.home_page = on ? 1 : 0;
         if (G.cb.save_pref) G.cb.save_pref("camhome", on, G.cb.user);
+    } else if (which == 7) {
+        G.pf.dim_cols = on;
+        if (G.cb.save_pref) G.cb.save_pref("dimcols", on, G.cb.user);
     } else if (which == 1) {
         G.pf.tint = on;
         if (G.cb.save_pref) G.cb.save_pref("tint", on, G.cb.user);
@@ -5328,6 +5350,8 @@ void paddy_ui_set_tint_pref(bool on) { G.pf.tint = on; G.rev++; }
 void paddy_ui_set_theme_pref(int pref) { G.pf.theme = paddy_theme_clamp(pref); G.auto_shown = -1; G.rev++; render(true); } /* the simulator and tests */
 void paddy_ui_set_units_pref(int u) { G.pf.units = u; G.rev++; render(true); }
 void paddy_ui_set_anim_pref(bool on) { G.pf.anim = on; G.rev++; render(true); }
+void paddy_ui_set_dim_pref(bool on) { G.pf.dim_cols = on; G.rev++; render(true); }
+bool paddy_ui_cols_dimmed(void) { return G.cols_dim; }
 bool paddy_ui_fading(void) { return G.fading; }
 int paddy_ui_backlight_target(void) { return G.idle.saver ? G.bl_cur : G.bl_tgt; }
 bool paddy_ui_ambient_wanted(void) { return G.amb_want; }
@@ -5417,6 +5441,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     G.fil_sel = -1;
     G.home_page = G.pf.cam_home ? 1 : 0;
     G.tick_timer = lv_timer_create(tick_cb, 1000, NULL);
+    lv_timer_create(cols_timer_cb, 150, NULL);
     render(true);
 }
 

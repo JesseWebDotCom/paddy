@@ -1256,6 +1256,29 @@ static void v7_shots(void) {
         v7_state("tmp", "idle", "", 0, 25, 24); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-ready-%s", look[t]); shot(n); paddy_ui_goto("awake");
     }
     paddy_ui_set_theme_pref(0);
+    { /* auto-dim of the side columns: full while a touch is fresh, calm after 15 s of a busy printer, back at once on a touch or a problem */
+        paddy_ui_set_dim_pref(true);
+        lv_display_trigger_activity(NULL); /* a touch just now */
+        v7_state("dim-full", "printing", "", 42, 210, 60);
+        spin(6);
+        EXPECT(!paddy_ui_cols_dimmed());
+        lv_tick_inc(16000); spin(8);
+        EXPECT(paddy_ui_cols_dimmed());
+        shot("home-printing-dimcols");
+        tap_down(62, 150); tap_up(); /* a first touch on a dimmed column (Controls on the rail) is a normal tap ... */
+        spin(8);
+        EXPECT(paddy_ui_screen() == 3);
+        EXPECT(!paddy_ui_cols_dimmed());           /* ... and brings the brightness back */
+        paddy_ui_goto("home"); spin(8);
+        v7_state("dim-again", "printing", "", 42, 210, 60);
+        lv_tick_inc(16000); spin(8);
+        EXPECT(paddy_ui_cols_dimmed());
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60); spin(8);
+        EXPECT(!paddy_ui_cols_dimmed());           /* a problem is never dimmed */
+        v7_state("tmp", "idle", "", 0, 25, 24); lv_tick_inc(60000); spin(8);
+        EXPECT(!paddy_ui_cols_dimmed());           /* ready is never dimmed */
+        paddy_ui_set_dim_pref(false);
+    }
     { /* the photo's case: Fahrenheit and a long job name, at 0, 9, 42 and 100 percent */
         v7_job = "Sand6_both_sides_centreprobe";
         paddy_ui_set_units_pref(PADDY_UNITS_F);
@@ -1369,7 +1392,7 @@ static void v7_shots(void) {
         paddy_ui_goto("firmware"); shot("firmware-none"); layout_rule("firmware none", 40, 60);
         feed(edit(PRINTING, "\"firmware\":\"01.08.02.00\"", "\"firmware\":\"01.08.02.00\",\"firmwareNew\":\"01.09.00.00\""));
         paddy_ui_set_update(PADDY_OTA_AVAILABLE, 0, "New software is ready");
-        paddy_ui_goto("settings"); shot("settings-fw-two"); layout_rule("settings fw two", 60, 80);
+        paddy_ui_goto("settings"); shot("settings-fw-two"); layout_rule("settings fw two", 60, 100);
         paddy_ui_goto("home"); shot("home-fw-badge");
         paddy_ui_goto("firmware"); shot("firmware-two"); layout_rule("firmware two", 40, 60);
         EXPECT(HAS("Update"));

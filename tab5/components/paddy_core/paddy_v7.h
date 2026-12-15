@@ -53,4 +53,12 @@ bool paddy_v7_help(paddy_v7_id_t id, paddy_v7_help_t *out);
 
 /* States the printer's report has no signal for yet (the screens exist, nothing sends the state): see paddy_v7_has_signal. */
 bool paddy_v7_has_signal(paddy_v7_id_t id);
+
+/* Auto-dim of the left rail and the right status column. They drop to a calm level only while the printer is busy with a job step and nothing needs
+ * a person: pref_on is Settings > Display "Dim side columns while active"; attention is any open message, warning, alert or unread badge;
+ * setup is the set-up or offline pictures; idle_ms is the time since the last touch (a wake from standby counts as one); motion_age_ms is the time
+ * since the camera last saw someone (UINT32_MAX for never). Dim after PADDY_COLS_DIM_MS without either. */
+#define PADDY_COLS_DIM_MS 15000
+bool paddy_v7_active_state(paddy_v7_id_t id);
+bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool attention, bool setup, uint32_t idle_ms, uint32_t motion_age_ms);
 #endif

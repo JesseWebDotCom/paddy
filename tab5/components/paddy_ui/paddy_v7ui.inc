@@ -47,6 +47,7 @@ static const int8_t IC[I_N][64] = {
 };
 static lv_point_precise_t s_pts[2400]; /* every line's points live as long as the screen: reset when the screen is rebuilt */
 static int s_npts;
+static int s_ncap = 1800; /* the page's icons stop here; the last 600 points are for the two side columns, which are redrawn alone */
 
 static lv_obj_t *v7_ring(lv_obj_t *p, int cx, int cy, int r, lv_color_t c, int lw, bool fill) {
     lv_obj_t *o = box(p, cx - r, cy - r, 2 * r, 2 * r, c, LV_RADIUS_CIRCLE);
@@ -65,7 +66,7 @@ static void v7_icon(lv_obj_t *p, int ic, int x, int y, int sz, lv_color_t c) {
     for (int i = 0; d[i] != IC_END;) {
         if (d[i] == IC_L) {
             int n = d[i + 1];
-            if (s_npts + n > (int)(sizeof s_pts / sizeof s_pts[0])) return;
+            if (s_npts + n > s_ncap) return;
             lv_point_precise_t *pt = &s_pts[s_npts];
             for (int k = 0; k < n; k++) { pt[k].x = d[i + 2 + 2 * k] * sz / 24; pt[k].y = d[i + 3 + 2 * k] * sz / 24; }
             s_npts += n;
@@ -308,10 +309,64 @@ static void v7_side(lv_obj_t *r) {
     }
 }
 
+/* Auto-dim: should the two columns be calm right now? The decision itself is paddy_v7_cols_dim (host-tested); this gathers its inputs. */
+static bool cols_want_dim(void) {
+    if (!G.pf.dim_cols || G.setup || G.show != PADDY_SHOW_NORMAL || G.link != PADDY_LINK_LIVE || !G.have_state || G.idle.saver) return false;
+    paddy_v7_info_t i;
+    paddy_v7_classify(&G.st, &G.v, G.show, false, false, &i);
+    bool attention = G.st.alert_count > 0 || G.st.issue_count > 0 || (G.st.health[0] && strcmp(G.st.health, "ok")) || G.st.firmware_new[0] ||
+                     (G.ota.state == PADDY_OTA_AVAILABLE && !G.view) || G.sheet != SH_NONE;
+    uint32_t idle = lv_display_get_inactive_time(NULL);
+    uint32_t motion = G.have_motion ? (uint32_t)(lv_tick_get() - G.motion_at) : UINT32_MAX;
+    return paddy_v7_cols_dim(&i, true, attention, false, idle, motion);
+}
+
+/* Draw the rail and the status column into their holders, in the calm palette when dim. Only these two are touched: no opacity, no clip layer. */
+static void bind_drop_in(lv_obj_t *anc) {
+    int w = 0;
+    for (int k = 0; k < G.nbind; k++) {
+        bool in = false;
+        for (lv_obj_t *o = G.bind[k].o; o; o = lv_obj_get_parent(o)) if (o == anc) { in = true; break; }
+        if (!in) G.bind[w++] = G.bind[k];
+    }
+    G.nbind = w;
+}
+static void v7_cols_paint(bool dim) {
+    pal_t keep = P;
+    if (dim) {
+        lv_color_t *c[] = {&P.text, &P.dim, &P.acc, &P.ok, &P.warn, &P.err, &P.heat, &P.cool, &P.line, &P.card2, &P.onacc, &P.card};
+        for (unsigned k = 0; k < sizeof c / sizeof c[0]; k++) *c[k] = lv_color_mix(*c[k], P.rail, COLS_DIM_MIX);
+    }
+    s_hxdim = dim;
+    int keep_n = s_npts, keep_cap = s_ncap;
+    s_npts = 1800; s_ncap = 2400;
+    if (G.rail_h) { lv_obj_clean(G.rail_h); v7_rail(G.rail_h, G.shell_active); }
+    if (G.side_h) { bind_drop_in(G.side_h); lv_obj_clean(G.side_h); v7_side(G.side_h); }
+    s_npts = keep_n; s_ncap = keep_cap;
+    s_hxdim = false;
+    P = keep;
+    G.cols_dim = dim;
+    if (G.built_root) refresh_live(); /* the live numbers of the column just drawn */
+}
+
+/* Called every 150 ms and after every state change. A finger that is down is never disturbed (its button would be deleted under it): the
+ * change waits for the release, and a first touch on a dimmed column acts as a normal tap and brings the brightness back. */
+static void cols_tick(void) {
+    if (!G.rail_h || !G.root || lv_obj_has_flag(G.root, LV_OBJ_FLAG_HIDDEN)) return;
+    bool want = cols_want_dim();
+    if (want == G.cols_dim) return;
+    lv_indev_t *in = lv_indev_get_next(NULL);
+    if (in && lv_indev_get_state(in) == LV_INDEV_STATE_PRESSED) return;
+    v7_cols_paint(want); /* instant: Animations on or off, there is no fade (a fade needs an opacity layer) */
+}
+
 static void build_shell_v7(lv_obj_t *r, int active) {
     s_npts = 0;
-    v7_rail(r, active);
-    v7_side(r);
+    s_ncap = 1800;
+    G.shell_active = active;
+    G.rail_h = holder(r, 0, 0, PADDY_W, PADDY_H); /* full size so that the buttons inside stay reachable; it takes no touch itself */
+    G.side_h = holder(r, 0, 0, PADDY_W, PADDY_H);
+    v7_cols_paint(cols_want_dim());
     /* the round "?" on every page: top right of the page area, 76 px visible, 88 px to touch; it opens the guided Help for this screen */
     lv_obj_t *hb = btn(r, CX0 + CW - 88, 6, 88, 88, "?", 40, K_ICON, A_HELP, 0, 0);
     lv_obj_set_style_radius(hb, LV_RADIUS_CIRCLE, 0);

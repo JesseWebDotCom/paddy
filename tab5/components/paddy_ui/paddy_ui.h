@@ -59,6 +59,7 @@ typedef struct {
     int off_min;              /* minutes after the saver starts before the screen turns off: 0 never, 10, 30, 60 */
     int dim;                  /* saver brightness: 1 Low, 2 Medium, 3 High; 0 means Medium */
     int help;                 /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
+    bool dim_cols;            /* "Dim side columns while active" (default on) */
     bool cam_home;            /* "Show camera on home": default off on the Tab5; the front page shows the plate picture instead */
     int tips, tipn;           /* tips: bit i set once tip i is retired; tipn: two bits per tip, how many times it was shown */
     bool presence;            /* "Wake when someone is near": off by default. The server's setting is the source, this is the Tab5's copy */
@@ -133,6 +134,8 @@ void paddy_ui_set_tint_pref(bool on);
 void paddy_ui_set_theme_pref(int pref);    /* tests and the simulator: choose a theme as Settings does */
 void paddy_ui_set_units_pref(int units); /* the simulator and tests: PADDY_UNITS_C or _F */
 void paddy_ui_set_anim_pref(bool on);  /* the simulator and tests */
+void paddy_ui_set_dim_pref(bool on);   /* the simulator and tests: "Dim side columns while active" */
+bool paddy_ui_cols_dimmed(void);       /* the rail and the status column are in their calm level now */
 int paddy_ui_theme_shown(void);           /* the look on screen: 0 Pro dark, 1 Pro light, 2 Playful (Auto included) */
 bool paddy_ui_fading(void);               /* the cross fade between the two palettes is running */
 int paddy_ui_backlight_target(void);      /* the percent the backlight is heading for (the saver's own levels win while it is up) */

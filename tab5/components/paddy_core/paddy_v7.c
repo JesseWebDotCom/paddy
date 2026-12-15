@@ -186,3 +186,20 @@ bool paddy_v7_help(paddy_v7_id_t id, paddy_v7_help_t *out) {
     *out = H[id];
     return true;
 }
+
+bool paddy_v7_active_state(paddy_v7_id_t id) {
+    switch (id) {
+    case V7_HEATBED: case V7_LEVEL: case V7_SCAN: case V7_CLEAN: case V7_HEATNOZ: case V7_HOMING: case V7_HEATCHAM: case V7_MOTORS: case V7_CALIB:
+    case V7_PRINTING: case V7_FIRSTLAYER: case V7_FILCHANGE: case V7_FILLOAD: case V7_FILUNLOAD:
+        return true; /* paused by the person, cooling, finished, runout and every problem state are not here: those keep the columns bright */
+    default:
+        return false;
+    }
+}
+
+bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool attention, bool setup, uint32_t idle_ms, uint32_t motion_age_ms) {
+    if (!pref_on || !info || attention || setup || info->problem) return false;
+    if (info->tone == V7_TONE_WARN || info->tone == V7_TONE_ERR) return false;
+    if (!paddy_v7_active_state(info->id)) return false;
+    return idle_ms >= PADDY_COLS_DIM_MS && motion_age_ms >= PADDY_COLS_DIM_MS;
+}

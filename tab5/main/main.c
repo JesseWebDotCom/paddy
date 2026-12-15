@@ -34,6 +34,7 @@ void cfg_load(paddy_cfg_t *c) {
     c->dim = 2;
     c->pres_level = 2;
     c->auto_bright = 1;
+    c->dim_cols = 1;
     c->dark_from = 19;
     c->dark_to = 7;
     nvs_handle_t h;
@@ -48,6 +49,7 @@ void cfg_load(paddy_cfg_t *c) {
         if (nvs_get_i32(h, "anim", &v) == ESP_OK) c->anim = v;
         if (nvs_get_i32(h, "tint", &v) == ESP_OK) c->tint = v;
         if (nvs_get_i32(h, "camhome", &v) == ESP_OK) c->cam_home = v != 0;
+        if (nvs_get_i32(h, "dimcols", &v) == ESP_OK) c->dim_cols = v != 0;
         if (nvs_get_i32(h, "sound", &v) == ESP_OK) c->sound = paddy_sound_mode_clamp(v);
         if (nvs_get_i32(h, "units", &v) == ESP_OK) c->units = v == PADDY_UNITS_F ? PADDY_UNITS_F : PADDY_UNITS_C;
         if (nvs_get_i32(h, "clock24", &v) == ESP_OK) c->clock24 = v != 0;
@@ -268,6 +270,7 @@ void app_main(void) {
                            .clock24 = cfg.clock24 != 0, .quiet_on = cfg.quiet_on != 0, .quiet_from = cfg.quiet_from, .quiet_to = cfg.quiet_to,
                            .idle_min = cfg.idle_min, .tz_min = cfg.tz_min, .volume = cfg.volume, .off_min = cfg.off_min, .dim = cfg.dim};
     pf.cam_home = cfg.cam_home != 0;
+    pf.dim_cols = cfg.dim_cols != 0;
     pf.help = cfg.help;
     pf.tips = cfg.tips;
     pf.tipn = cfg.tipn;
