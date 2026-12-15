@@ -1037,7 +1037,8 @@ static void build_settings_v7(lv_obj_t *r) {
         {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS}, {LV_SYMBOL_DOWNLOAD, "Costs", S_COSTS}, {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},
         {LV_SYMBOL_BELL, "Activity", S_ACTIVITY}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE}, {LV_SYMBOL_EYE_OPEN, "Details", S_DETAILS},
         {LV_SYMBOL_OK, "Sign-ins", S_DEVICES}, {LV_SYMBOL_BELL, "Alert people", S_PEOPLE}, {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE},
-        {LV_SYMBOL_CHARGE, "Health", S_HEALTH}, {"i", "Print tips", S_TIPS}, {"i", "About", S_ABOUT}};
+        {LV_SYMBOL_CHARGE, "Health", S_HEALTH}, {LV_SYMBOL_LIST, "Printers", S_PRINTERS}, {LV_SYMBOL_NEXT, "Skip objects", S_OBJECTS},
+        {"i", "Print tips", S_TIPS}, {"i", "About", S_ABOUT}};
     for (size_t i = 0; i < sizeof more / sizeof more[0]; i++) {
         if (more[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue;
         lv_obj_t *b = v7_row(list, y, more[i].sym, more[i].name, "", A_GO, more[i].s, false, 0);

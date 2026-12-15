@@ -3,6 +3,7 @@
 
 #include "bsp/m5stack_tab5.h"
 #include "esp_heap_caps.h"
+#include "esp_memory_utils.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "lvgl.h"
@@ -93,6 +94,9 @@ typedef struct { char key[16]; char val[120]; int ival; bool is_int; } cfgw_t;
 static QueueHandle_t s_cfgq;
 
 static void cfg_write_now(const cfgw_t *w) {
+#ifdef CONFIG_PADDY_MEM_SOAK
+    { int here; ESP_LOGI("memsoak", "cfg write %s: stack %p internal=%d", w->key, (void *)&here, (int)esp_ptr_internal(&here)); }
+#endif
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READWRITE, &h) != ESP_OK) return;
     bool erase = !w->is_int && !w->val[0];
@@ -176,6 +180,58 @@ static void ui_backlight(int pct, void *u) { (void)u; s_bl_pct = pct; bsp_displa
 static void ui_presence(int mode, void *u) { (void)u; presence_mode(mode); } /* the idle screen says when the front camera may look for someone */
 static void ui_ambient(bool want, void *u) { (void)u; presence_ambient(want); } /* Theme: Auto wants the room's brightness from the front camera */
 
+#ifdef CONFIG_PADDY_MEM_SOAK
+/* Memory test (Kconfig PADDY_MEM_SOAK): free internal RAM on every screen, then 50 theme and screen cycles to look for a leak. */
+static void soak_log(const char *what) {
+    ESP_LOGI("memsoak", "%-12s internal %u largest %u psram %u", what, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+static void soak_go(const char *s) {
+    bsp_display_lock(0);
+    paddy_ui_goto(s);
+    bsp_display_unlock();
+    vTaskDelay(pdMS_TO_TICKS(1500));
+}
+static void soak_task(void *arg) {
+    static const char *const scr[] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move", "history", "maint",
+        "notices", "activity", "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers",
+        "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed"};
+    vTaskDelay(pdMS_TO_TICKS(3000));
+    soak_log("boot+3s");
+    vTaskDelay(pdMS_TO_TICKS(37000));
+    soak_log("boot+40s");
+    for (unsigned i = 0; i < sizeof scr / sizeof scr[0]; i++) { soak_go(scr[i]); soak_log(scr[i]); }
+    soak_go("home");
+    soak_log("home again");
+    for (int t = 0; t < 3; t++) {
+        bsp_display_lock(0);
+        paddy_ui_set_theme_pref(t);
+        bsp_display_unlock();
+        vTaskDelay(pdMS_TO_TICKS(2500));
+        char w[24];
+        snprintf(w, sizeof w, "theme %d", t);
+        soak_log(w);
+    }
+    for (int n = 1; n <= 50; n++) {
+        bsp_display_lock(0);
+        paddy_ui_set_theme_pref(n % 3);
+        bsp_display_unlock();
+        vTaskDelay(pdMS_TO_TICKS(500));
+        soak_go(scr[(n * 7) % (sizeof scr / sizeof scr[0])]);
+        soak_go("settings");
+        if (n % 10 == 0) { char w[24]; snprintf(w, sizeof w, "cycle %d", n); soak_log(w); }
+    }
+    soak_go("home");
+    soak_log("after 50");
+    vTaskDelete(NULL);
+}
+#endif
+
+#ifdef CONFIG_PADDY_MEM_SOAK
+#define IF_SOAK_ON || 1
+#else
+#define IF_SOAK_ON
+#endif
 void app_main(void) {
     esp_err_t e = nvs_flash_init();
     if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -186,7 +242,7 @@ void app_main(void) {
     cfg_load(&cfg);
     camera_prepare(); /* before the display: it needs internal DMA memory */
     mirror_prepare(); /* the JPEG encoder for the screen picture, built before Wi-Fi, the camera and the screens use up the internal heap */
-    presence_boot(cfg.presence != 0, cfg.theme == 2, cfg.pres_level); /* the front camera, only when "Wake when someone is near" is on or Theme is Auto; after the two JPEG users above, before the display (LESSONS.md) */
+    presence_boot(cfg.presence != 0 IF_SOAK_ON, cfg.theme == 2, cfg.pres_level); /* the front camera, only when "Wake when someone is near" is on or Theme is Auto; after the two JPEG users above, before the display (LESSONS.md) */
 
     /* LVGL's draw and rotation buffers go in PSRAM. The board package's default puts them in internal DMA memory,
      * which the JPEG decoder and Wi-Fi also need; with all three there was not enough ("Not enough memory for LVGL
@@ -226,6 +282,10 @@ void app_main(void) {
     lv_refr_now(NULL); /* the first page is drawn before the light comes on: no grey flash of LVGL's default screen */
     bsp_display_unlock();
     bsp_display_backlight_on();
+#ifdef CONFIG_PADDY_MEM_SOAK
+    xTaskCreate(soak_task, "memsoak", 12288, NULL, 3, NULL);
+#endif
+   
     s_display_up = true;
     cfg_writer_start();
     presence_start(); /* the task; it stays idle until the setting is on and the idle screen is up */
