@@ -48,7 +48,7 @@ lv_obj_t *paddy_guide_ui_qr(lv_obj_t *p, int x, int y, int box, const char *text
 
 /* The Find something to print screen below the top bar: a QR code and a name for each model site, and a last code that
  * opens the phone page where a file or a link is sent to Paddy. */
-void paddy_guide_ui_find(lv_obj_t *r, const paddy_site_t *sites, int n, const char *send_url);
+void paddy_guide_ui_find(lv_obj_t *r, int x0, int pw, const paddy_site_t *sites, int n, const char *send_url);
 
 /* A Show me how button for what is wrong (runout, low filament, printer offline). false when nothing is wrong. */
 bool paddy_guide_ui_how(lv_obj_t *p, int x, int y, int w, int h, const paddy_guide_facts_t *f);

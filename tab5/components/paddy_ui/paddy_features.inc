@@ -677,15 +677,20 @@ static void feat_build_people(lv_obj_t *r) {
     int from = FT.pg[PK_DEV] * PPL_PER;
     for (int i = 0; i < PPL_PER && from + i < n; i++) {
         const paddy_person_t *p = &G.people[from + i];
-        lv_obj_t *c = f_row(r, 128 + i * 100, 92);
+        lv_obj_t *c = f_row(r, 128 + i * 110, 92);
         char s[60];
         snprintf(s, sizeof s, "%s%s", p->methods ? "Phone alerts on" : "No phone alerts", p->always ? ", every print" : "");
-        lab(c, p->name, 32, P.text, 24, 8, 560, LV_TEXT_ALIGN_LEFT);
-        lab(c, s, 26, P.dim, 24, 52, 560, LV_TEXT_ALIGN_LEFT);
-        btn(c, 640, 6, 230, 80, "Send test", 28, K_NORM, A_F, F_PTEST, from + i);
-        btn(c, 888, 6, 280, 80, "Remove", 28, K_DNG, A_F, F_PREMOVE, from + i);
+        const int pbw = 190, ptw = PW - 24 - pbw - 28 - pbw - 28 - 24;
+        lv_obj_t *pn = lab(c, p->name, 32, P.text, 24, 8, ptw, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(pn, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(pn, LV_OBJ_FLAG_USER_1);
+        lv_obj_t *ps = lab(c, s, 24, P.dim, 24, 52, ptw, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(ps, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(ps, LV_OBJ_FLAG_USER_1);
+        btn(c, PW - 24 - pbw - 28 - pbw, 2, pbw, 88, "Send test", 26, K_NORM, A_F, F_PTEST, from + i);
+        btn(c, PW - 24 - pbw, 2, pbw, 88, "Remove", 26, K_DNG, A_F, F_PREMOVE, from + i);
     }
-    btn(r, PADX, 720 - 32 - 96, PW, 96, LV_SYMBOL_PLUS "  Add a person", 34, K_PRI, A_F, F_PADD, 0);
+    btn(r, PADX, 720 - 24 - 88, PW, 88, LV_SYMBOL_PLUS "  Add a person", 34, K_PRI, A_F, F_PADD, 0);
 }
 
 /* ---------- sheets ---------- */
@@ -1043,21 +1048,21 @@ static void fil_tip_buttons(lv_obj_t *r, int n, int cols, int w, int gap, int y)
 static void feat_build_tips(lv_obj_t *r) {
     top_sub(r, "Print tips", false);
     lv_obj_t *c = f_row(r, 120, 176);
-    lab(c, "Show print tips", 34, P.text, 28, 26, 860, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *sw = btn(c, PW - 28 - 240, 8, 240, 80, tips_on() ? "On" : "Off", 32, tips_on() ? K_SEL : K_NORM, A_F, F_TIPS_SWITCH, 0);
+    lab(c, "Show print tips", 32, P.text, 28, 26, PW - 28 - 200 - 40, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *sw = btn(c, PW - 28 - 200, 4, 200, 88, tips_on() ? "On" : "Off", 32, tips_on() ? K_SEL : K_NORM, A_F, F_TIPS_SWITCH, 0);
     if (!G.have_state || !G.st.has_tips) disable(sw);
-    labw(c, "Advice for the filament you print: door or lid, plate, nozzle, drying. It comes from Bambu Lab's own guidance.", 28, P.dim, 28, 100, 1136);
+    labw(c, "Advice for the filament you print: door or lid, plate, nozzle, drying. It comes from Bambu Lab's own guidance.", 24, P.dim, 28, 100, PW - 56);
     int hid = 0;
     for (int i = 0; i < 16; i++) if (G.st.tips_hidden & (1u << i)) hid++;
-    lv_obj_t *h = f_row(r, 304, 96);
+    lv_obj_t *h = f_row(r, 314, 96);
     char t[80];
     if (hid) snprintf(t, sizeof t, "Start cards are hidden for %d material%s", hid, hid == 1 ? "" : "s");
     else snprintf(t, sizeof t, "No start card is hidden");
-    lab(h, t, 28, P.text, 28, 32, 700, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *rb = btn(h, PW - 28 - 300, 8, 300, 80, "Show them again", 28, K_NORM, A_F, F_TIPS_RESET, 0);
+    lab(h, t, 26, P.text, 28, 32, PW - 28 - 300 - 28 - 28, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *rb = btn(h, PW - 28 - 300, 4, 300, 88, "Show them again", 28, K_NORM, A_F, F_TIPS_RESET, 0);
     if (!hid) disable(rb);
     labw(r, !G.have_state || !G.st.has_tips ? "This server is too old to keep the setting, so no tips are shown. Update the server."
-            : "The server keeps this setting. The web app shows the same switch.", 28, P.dim, PADX + 8, 420, 1176);
+            : "The server keeps this setting. The web app shows the same switch.", 24, P.dim, PADX + 8, 428, PW - 16);
 }
 
 /* ---------- actions ---------- */

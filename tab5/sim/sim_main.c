@@ -1203,6 +1203,7 @@ static void v7_fixtures(void) {
     on_http(PADDY_API_TLIST, 200, "[{\"id\":\"20261205-010203_Benchy\",\"name\":\"Benchy\",\"frames\":14,\"live\":false},{\"id\":\"20261204-010203_Gear\",\"name\":\"Gear train\",\"frames\":9,\"live\":true}]");
     on_http(PADDY_API_TVLIST, 200, "{\"videos\":[{\"name\":\"video_2026-12-04_21-10-03.mp4\",\"size\":1572864,\"when\":\"2026-12-05T10:11:12.5Z\"}],"
         "\"status\":{\"state\":\"ok\",\"message\":\"1 on the printer, 1 new.\",\"fetched\":1},\"fetch\":true,\"keepDays\":30}");
+    on_http(PADDY_API_HEALTH, 200, "{\"status\":\"bad\",\"rows\":[{\"id\":\"h1\",\"group\":\"printer\",\"name\":\"Chamber light\",\"status\":\"warn\",\"title\":\"The chamber light is off\",\"sub\":\"The camera cannot see the plate. Turn the light on before watching a print.\",\"action\":\"light-on\"},{\"id\":\"h2\",\"group\":\"printer\",\"name\":\"Filament\",\"status\":\"ok\",\"title\":\"Filament is loaded\",\"sub\":\"Slot 1 has PLA, a good amount left.\",\"action\":\"\"},{\"id\":\"h3\",\"group\":\"printer\",\"name\":\"Network\",\"status\":\"ok\",\"title\":\"The printer answers\",\"sub\":\"Last answer was under a second ago.\",\"action\":\"\"},{\"id\":\"h4\",\"group\":\"printer\",\"name\":\"Door\",\"status\":\"bad\",\"title\":\"The door is open\",\"sub\":\"Close the door so the chamber keeps its heat for this material.\",\"action\":\"\"},{\"id\":\"h5\",\"group\":\"printer\",\"name\":\"Plate\",\"status\":\"ok\",\"title\":\"The plate looks clear\",\"sub\":\"No leftover parts were seen.\",\"action\":\"\"}]}");
     on_http(PADDY_API_PENDING, 200, "[{\"id\":\"0123456789abcdef\",\"code\":\"4729\",\"name\":\"iPhone\",\"ip\":\"192.0.2.44\",\"age\":12}]");
     on_http(PADDY_API_DEVICES, 200, "[{\"id\":\"d1\",\"name\":\"Tab5\",\"lastSeen\":\"2023-11-14T22:10:00Z\",\"role\":\"control\",\"current\":true},"
         "{\"id\":\"d2\",\"name\":\"Mac\",\"lastSeen\":\"2023-11-14T20:00:00Z\",\"role\":\"view\",\"current\":false}]");
@@ -1283,7 +1284,7 @@ static void v7_shots(void) {
             spin(10);
             snprintf(n, sizeof n, "feat-%s", fs[i]);
             shot(n);
-            static const char *const fixed[] = {"library", "queue", "history", "timelapse", "photos", "costs", "details", "maint", "activity", "objects", "network", "printers", "printer", "devices"}; /* batches 1 and 2; the rest follow */
+            static const char *const fixed[] = {"library", "queue", "history", "timelapse", "photos", "costs", "details", "maint", "activity", "objects", "network", "printers", "printer", "devices", "find", "sounds", "auto", "presence", "tips", "health", "about", "people"}; /* batches 1, 2 and most of 3 */
             bool strict = false;
             for (unsigned k = 0; k < sizeof fixed / sizeof fixed[0]; k++) if (!strcmp(fs[i], fixed[k])) strict = true;
             if (strict) { layout_rule(n, 60, 90); page_margin(n); }

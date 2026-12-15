@@ -248,31 +248,30 @@ lv_obj_t *paddy_guide_ui_qr(lv_obj_t *p, int x, int y, int box, const char *text
 
 /* ---------- Find something to print ---------- */
 
-void paddy_guide_ui_find(lv_obj_t *r, const paddy_site_t *sites, int n, const char *send_url) {
+void paddy_guide_ui_find(lv_obj_t *r, int x0, int pw, const paddy_site_t *sites, int n, const char *send_url) {
     const paddy_help_pal_t *c = &G.env->pal;
-    label(r, "Scan to pick a model on your phone. Download the file, then scan the last code to send it here.", 26, c->dim,
-          PADX + 4, 120, W - 2 * PADX - 8, true);
-    int cards = n + 1, gap = 14, cw = (W - 2 * PADX - gap * (cards - 1)) / cards, y = 196, h = 400;
+    lv_obj_t *intro = label(r, "Scan to pick a model on your phone. Download the file, then scan the last code to send it here.", 24, c->dim,
+                            x0 + 8, 100, pw - 16, true);
+    (void)intro;
+    /* three codes across and two down: each card keeps a code big enough for a phone to read and its name under it */
+    int cards = n + 1, cols = 3, gap = 18, cw = (pw - gap * (cols - 1)) / cols, ch = 236, y0 = 168;
     for (int i = 0; i < cards; i++) {
         bool send = i == n;
-        int x = PADX + i * (cw + gap);
-        lv_obj_t *card = box(r, x, y, cw, h, send ? c->acc : c->card, 28);
-        lv_obj_t *bg = box(card, 12, 12, cw - 24, cw - 24, lv_color_hex(0xffffff), 14);
-        (void)bg;
+        int x = x0 + (i % cols) * (cw + gap), y = y0 + (i / cols) * (ch + gap), q = 150;
+        lv_obj_t *card = box(r, x, y, cw, ch, send ? c->acc : c->card, 28);
         const char *text = send ? send_url : sites[i].url;
-        if (!text || !paddy_guide_ui_qr(card, 12, 12, cw - 24, text)) {
-            lv_obj_t *l = label(card, "Too long for a QR code", 26, lv_color_hex(0x333333), 20, cw / 2 - 12, cw - 40, true);
+        int qx = (cw - q) / 2;
+        box(card, qx - 6, 6, q + 12, q + 12, lv_color_hex(0xffffff), 14);
+        if (!text || !paddy_guide_ui_qr(card, qx, 12, q, text)) {
+            lv_obj_t *l = label(card, "Too long for a QR code", 22, lv_color_hex(0x333333), qx + 6, q / 2 - 6, q - 12, true);
             lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         }
         lv_color_t fg = send ? lv_color_hex(0xffffff) : c->text, dim = send ? lv_color_hex(0xdbe7ff) : c->dim;
-        lv_obj_t *nm = label(card, send ? "Send it to Paddy" : sites[i].name, 26, fg, 8, cw - 8, cw - 16, true);
+        lv_obj_t *nm = label(card, send ? "Send it to Paddy" : sites[i].name, 26, fg, 8, q + 22, cw - 16, true);
         lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_update_layout(nm);
-        int ny = cw - 8 + lv_obj_get_height(nm) + 6;
         if (send) { /* a site's long note lives in the web app and the ? help: the cards keep one short line */
-            lv_obj_t *nt = label(card, "Scan last, with the file ready.", 26, dim, 10, ny, cw - 20, true);
+            lv_obj_t *nt = label(card, "Scan this one last", 22, dim, 8, q + 22 + 30, cw - 16, true);
             lv_obj_set_style_text_align(nt, LV_TEXT_ALIGN_CENTER, 0);
-            lv_obj_set_height(nt, h - ny - 8);
         }
     }
 }
