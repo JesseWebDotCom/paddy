@@ -14,7 +14,7 @@ static int rr(int n) { return V7_ISPLAY() ? n * 3 / 2 : n; } /* Playful rounds e
 /* Each icon is a stream on a 24 x 24 grid: IC_L n x y x y ... is a line through n points, IC_R cx cy r a ring, IC_D cx cy r a filled dot, IC_END the end. */
 enum { IC_END = 127, IC_L = -1, IC_R = -2, IC_D = -3 };
 enum { I_HOME, I_CTRL, I_FIL, I_GEAR, I_BELL, I_BULB, I_CAM, I_WIFI, I_PAUSE, I_PLAY, I_STOP, I_X, I_CHECK, I_INFO, I_WARN, I_RETRY, I_FOLDER, I_PRINT,
-       I_FAN, I_SPEED, I_MOVE, I_THERMO, I_BACK, I_CHEV, I_N };
+       I_FAN, I_SPEED, I_MOVE, I_THERMO, I_BACK, I_CHEV, I_DOWN, I_UP, I_N };
 static const int8_t IC[I_N][64] = {
     [I_HOME] = {IC_L, 3, 3, 11, 12, 3, 21, 11, IC_L, 4, 5, 10, 5, 21, 19, 21, 19, 10, IC_L, 4, 10, 21, 10, 14, 14, 14, 14, 21, IC_END},
     [I_CTRL] = {IC_L, 2, 6, 3, 6, 21, IC_L, 2, 12, 3, 12, 21, IC_L, 2, 18, 3, 18, 21, IC_L, 2, 3, 15, 9, 15, IC_L, 2, 9, 8, 15, 8, IC_L, 2, 15, 13, 21, 13, IC_END},
@@ -40,6 +40,8 @@ static const int8_t IC[I_N][64] = {
     [I_MOVE] = {IC_L, 2, 12, 2, 12, 22, IC_L, 2, 2, 12, 22, 12, IC_L, 3, 9, 5, 12, 2, 15, 5, IC_L, 3, 9, 19, 12, 22, 15, 19, IC_L, 3, 5, 9, 2, 12, 5, 15,
                 IC_L, 3, 19, 9, 22, 12, 19, 15, IC_END},
     [I_THERMO] = {IC_L, 4, 10, 13, 10, 4, 14, 4, 14, 13, IC_R, 12, 17, 5, IC_END},
+    [I_DOWN] = {IC_L, 2, 12, 4, 12, 19, IC_L, 3, 6, 13, 12, 19, 18, 13, IC_END},
+    [I_UP] = {IC_L, 2, 12, 20, 12, 5, IC_L, 3, 6, 11, 12, 5, 18, 11, IC_END},
     [I_BACK] = {IC_L, 3, 15, 4, 7, 12, 15, 20, IC_END},
     [I_CHEV] = {IC_L, 3, 9, 4, 17, 12, 9, 20, IC_END},
 };
@@ -362,21 +364,21 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
     lv_color_t tone = v7_tone(in->tone);
     switch (in->strip) {
     case V7_STRIP_PROGRESS: {
-        lv_obj_t *pc = lab(s, "", 100, P.text, 24, 18, 236, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *pc = lab(s, "", 100, P.text, 20, 18, 232, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(pc, G.st.percent >= 100 ? FB(60) : FB(100), 0);
         if (in->id == V7_UPDATING) lv_label_set_text(pc, "");
         else bound(pc, B_PCT, 0);
-        int bx = 262, bw = CW - bx - 252;
+        int bx = 254, bw = CW - bx - 262;
         lv_obj_t *track = box(s, bx, 38, bw, 38, P.card2, 19);
         lv_obj_t *fill = box(track, 0, 0, 0, 38, tone, 19);
         lv_obj_set_width(fill, bw * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100);
         bound(fill, B_BAR, 0);
         bound(lab(s, "", 22, P.dim, bx, 98, bw * 50 / 100, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
         bound(lab(s, "", 22, P.dim, bx + bw * 50 / 100, 98, bw * 50 / 100, LV_TEXT_ALIGN_RIGHT), B_LAYERLINE, 4);
-        lv_obj_t *tl = lab(s, "", 60, P.text, CW - 230 - 24, 26, 230, LV_TEXT_ALIGN_RIGHT);
+        lv_obj_t *tl = lab(s, "", 60, P.text, CW - 240 - 24, 26, 240, LV_TEXT_ALIGN_RIGHT);
         lv_obj_set_style_text_font(tl, FB(60), 0);
-        bound(tl, B_REMAINC, 0);
-        lab(s, "left", 26, P.dim, CW - 254, 96, 230, LV_TEXT_ALIGN_RIGHT);
+        bound(tl, B_REMAIN, 0);
+        lab(s, "left", 26, P.dim, CW - 264, 96, 240, LV_TEXT_ALIGN_RIGHT);
         break;
     }
     case V7_STRIP_STEPS: {
@@ -623,22 +625,68 @@ static void build_fans_v7(lv_obj_t *r) {
 
 static void build_filaments_v7(lv_obj_t *r) {
     build_shell_v7(r, S_FILAMENTS);
-    v7_page_head(r, "Filament", NULL, false);
-    int n = G.st.tray_count > 8 ? 8 : G.st.tray_count;
+    int n = G.st.tray_count > 4 ? 4 : G.st.tray_count;
     bool ext = ext_shown();
     int cols = n + (ext ? 1 : 0);
+    int sel = G.v.sel_tray;
+    if (sel < 0 || sel >= (ext ? n + 1 : n)) sel = 0;
+    const paddy_tray_t *cur = cols == 0 ? NULL : (sel < n ? &G.st.trays[sel] : &G.st.ext);
+    int act = -1;
+    for (int i = 0; i < n; i++) if (G.st.trays[i].active) act = i;
+    char sub[48];
+    if (cols == 0) snprintf(sub, sizeof sub, "No AMS found"); else if (act >= 0) snprintf(sub, sizeof sub, "Slot %d is in the nozzle", G.st.trays[act].slot + 1); else snprintf(sub, sizeof sub, "Nozzle is empty");
+    v7_page_head(r, "Filament", sub, false);
     if (cols == 0) {
-        lab(r, "No AMS found.", 38, P.dim, CX0, 300, CW, LV_TEXT_ALIGN_CENTER);
-        lab(r, "Filament shows here when the printer reports one.", 28, P.dim, CX0, 356, CW, LV_TEXT_ALIGN_CENTER);
+        lab(r, "Filament shows here when the printer reports one.", 28, P.dim, CX0, 300, CW, LV_TEXT_ALIGN_CENTER);
         return;
     }
-    int gap = 14, w = (CW - gap * (cols - 1)) / cols;
-    for (int i = 0; i < n; i++) {
-        char s[24];
-        snprintf(s, sizeof s, "Slot %d", G.st.trays[i].slot + 1);
-        fil_card(r, CX0 + i * (w + gap), 130, w, 440, &G.st.trays[i], s, i);
+    const int y0 = 130, h = 540, gap = 12, sw = (470 - gap * (cols - 1)) / cols;
+    for (int i = 0; i < cols; i++) {
+        const paddy_tray_t *t = i < n ? &G.st.trays[i] : &G.st.ext;
+        bool has = t->type[0] && strlen(t->color) >= 7 && t->color[0] == '#';
+        lv_obj_t *c = btn(r, CX0 + i * (sw + gap), y0, sw, h, NULL, 0, K_ICON, A_SLOT, i, 0);
+        lv_obj_set_style_radius(c, rr(22), 0);
+        lv_obj_set_style_bg_color(c, P.card, 0);
+        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(c, 3, 0);
+        lv_obj_set_style_border_color(c, i == sel ? P.acc : P.card, 0);
+        uint32_t rgb = has ? (uint32_t)strtoul(t->color + 1, NULL, 16) : 0x2b2b2e;
+        lv_obj_t *sp = box(c, (sw - 6 - 56) / 2, 22, 56, h - 22 - 112, hx(rgb), 28);
+        if (!has) { lv_obj_set_style_border_width(sp, 2, 0); lv_obj_set_style_border_color(sp, P.dim, 0); }
+        else box(sp, 0, 0, 56, (h - 22 - 112) / 2, lv_color_mix(hx(0xffffff), hx(rgb), 40), 28); /* the sheen */
+        lv_obj_t *m = lab(c, has ? t->type : "-", 26, P.text, 0, h - 94, sw - 6, LV_TEXT_ALIGN_CENTER);
+        lv_obj_set_style_text_font(m, strlen(t->type) > 3 ? F(22) : FB(30), 0);
+        char rm[16];
+        if (has && t->remain >= 0) snprintf(rm, sizeof rm, "%d%%", t->remain); else snprintf(rm, sizeof rm, i < n ? "Slot %d" : "Ext", i < n ? t->slot + 1 : 0);
+        lab(c, rm, 22, P.dim, 0, h - 54, sw - 6, LV_TEXT_ALIGN_CENTER);
     }
-    if (ext) fil_card(r, CX0 + n * (w + gap), 130, w, 440, &G.st.ext, "External", -1);
+    /* the detail panel */
+    int px = CX0 + 470 + 26, pw = CW - 470 - 26;
+    lv_obj_t *pn = box(r, px, y0, pw, h, P.card, rr(22));
+    bool has = cur->type[0] && strlen(cur->color) >= 7 && cur->color[0] == '#';
+    uint32_t rgb = has ? (uint32_t)strtoul(cur->color + 1, NULL, 16) : 0x2b2b2e;
+    box(pn, 26, 26, 64, 64, hx(rgb), 32);
+    lv_obj_t *nm = lab(pn, has ? cur->type : "Empty slot", 42, P.text, 110, 20, pw - 130, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(nm, FB(42), 0);
+    char d[64];
+    if (!has) snprintf(d, sizeof d, "Insert a spool, then tap Load");
+    else if (cur->remain >= 0) snprintf(d, sizeof d, "%d%%%s", cur->remain, cur->active ? " · in nozzle" : "");
+    else snprintf(d, sizeof d, "%s", cur->active ? "In the nozzle" : "Spool loaded");
+    lab(pn, d, 24, P.dim, 110, 68, pw - 130, LV_TEXT_ALIGN_LEFT);
+    if (cur->humidity > 0 || cur->temp > 0) {
+        char hm[64], tt[24];
+        degs(tt, sizeof tt, (int)(cur->temp + 0.5));
+        if (cur->humidity > 0 && cur->temp > 0) snprintf(hm, sizeof hm, "Humidity %d of 5 · %s", cur->humidity, tt);
+        else if (cur->humidity > 0) snprintf(hm, sizeof hm, "Humidity %d of 5", cur->humidity); else snprintf(hm, sizeof hm, "%s", tt);
+        lab(pn, hm, 28, P.dim, 26, 140, pw - 52, LV_TEXT_ALIGN_LEFT);
+    }
+    /* Load and Unload: the server has no command for them yet, so they are drawn but dimmed */
+    int bw2 = (pw - 52 - 14) / 2;
+    lv_obj_t *lb = v7_btn(pn, 26, h - 26 - 116, bw2, 116, I_DOWN, "Load", 34, K_PRI, A_CLOSE, 0, 0);
+    lv_obj_t *ub = v7_btn(pn, 26 + bw2 + 14, h - 26 - 116, bw2, 116, I_UP, "Unload", 34, K_NORM, A_CLOSE, 0, 0);
+    lv_obj_set_style_opa(lb, LV_OPA_50, 0);
+    lv_obj_set_style_opa(ub, LV_OPA_50, 0);
+    lab(pn, "Not on the printer yet", 22, P.dim, 26, h - 26 - 116 - 36, pw - 52, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- Settings (the menu) ---------- */
@@ -683,52 +731,67 @@ static void build_firmware_v7(lv_obj_t *r) {
     v7_fw_card(r, CX0 + w + 20, w, "This screen", G.ota.state == PADDY_OTA_CURRENT ? "Newest software" : "This Tab5", G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? (G.ota.text[0] ? G.ota.text : "New software") : "", true);
 }
 
+/* One row of the Settings list: a 52 px icon box, the label, a value on the right and a chevron (92 px tall). */
+static lv_obj_t *v7_row(lv_obj_t *p, int y, const char *sym, const char *name, const char *val, int a, int v, bool pill, int count) {
+    lv_obj_t *b = btn(p, 0, y, CW, 92, NULL, 0, K_ICON, a, v, 0);
+    lv_obj_set_style_radius(b, rr(18), 0);
+    lv_obj_set_style_bg_color(b, P.card, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_t *ib = box(b, 28, 20, 52, 52, P.card2, rr(14));
+    lab(ib, sym, 30, P.dim, 0, 10, 52, LV_TEXT_ALIGN_CENTER);
+    lab(b, name, 32, P.text, 104, 26, CW - 420, LV_TEXT_ALIGN_LEFT);
+    int rx = CW - 28 - 30;
+    v7_icon(b, I_CHEV, rx, 31, 30, P.dim);
+    if (pill && count > 0) {
+        lv_obj_t *pl = box(b, rx - 16 - 50, 22, 50, 48, hx(0x4da3ff), 24);
+        char cn[4]; snprintf(cn, sizeof cn, "%d", count);
+        lab(pl, cn, 30, hx(0xffffff), 0, 6, 50, LV_TEXT_ALIGN_CENTER);
+    } else if (val && val[0]) {
+        lv_obj_t *vl = lab(b, val, 26, P.dim, CW - 28 - 30 - 16 - 300, 32, 300, LV_TEXT_ALIGN_RIGHT);
+        lv_label_set_long_mode(vl, LV_LABEL_LONG_MODE_DOTS);
+    }
+    return b;
+}
+
 static void build_settings_v7(lv_obj_t *r) {
     build_shell_v7(r, S_SETTINGS);
     v7_page_head(r, "Settings", NULL, false);
-    static const struct { const char *sym, *name; int s; } rows[25] = {
-        {LV_SYMBOL_DOWNLOAD, "Firmware", S_FIRMWARE},       {LV_SYMBOL_EYE_OPEN, "Theme", S_DISPLAY},             {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS}, {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
-        {LV_SYMBOL_DIRECTORY, "Find models", S_FIND},         {LV_SYMBOL_LIST, "Library", S_LIBRARY},             {LV_SYMBOL_LIST, "Queue", S_QUEUE},
-        {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},              {LV_SYMBOL_VIDEO, "Timelapse", S_TIMELAPSE},
-        {LV_SYMBOL_EYE_OPEN, "Details", S_DETAILS},           {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},           {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
-        {LV_SYMBOL_BELL, "Alert people", S_PEOPLE},           {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},           {LV_SYMBOL_DOWNLOAD, "Costs", S_COSTS},
-        {LV_SYMBOL_OK, "Sign-ins", S_DEVICES},       {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}, {"i", "Print tips", S_TIPS},
-        {LV_SYMBOL_CHARGE, "Health", S_HEALTH},               {"i", "About", S_ABOUT},                            {LV_SYMBOL_TINT, "Clean screen", S_COUNT},
-        {"?", "Help", S_COUNT + 1},                           {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},         {LV_SYMBOL_SETTINGS, "Device control", S_CONTROLS}};
-    lv_obj_t *list = holder(r, CX0, 112, CW, PADDY_H - 112); /* scrolls: twenty-two rows do not fit at 88 px */
+    lv_obj_t *list = holder(r, CX0, 112, CW, PADDY_H - 112); /* scrolls */
     lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_style_pad_bottom(list, 20, 0);
-    const int w = (CW - 2 * 12) / 3;
-    int idx = 0;
-    for (int i = 0; i < 25; i++) {
-        if (rows[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue;
-        if (rows[i].s == S_FILAMENTS || rows[i].s == S_CONTROLS) continue; /* they have their own rail buttons */
-        int x = (idx % 3) * (w + 12), y = 8 + (idx / 3) * 96;
-        idx++;
-        lv_obj_t *b;
-        if (rows[i].s == S_COUNT + 1) b = btn(list, x, y, w, 88, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
-        else if (rows[i].s == S_COUNT) b = btn(list, x, y, w, 88, NULL, 0, K_ICON, A_CLEAN, 0, 0);
-        else b = btn(list, x, y, w, 88, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
-        lv_obj_set_style_radius(b, rr(18), 0);
-        lab(b, rows[i].sym, 30, P.dim, 16, 28, 40, LV_TEXT_ALIGN_LEFT);
-        bool fw = rows[i].s == S_FIRMWARE;
-        int nfw = v7_fw_count();
-        lv_obj_t *nl = lab(b, rows[i].name, 24, P.text, 58, fw ? 12 : 29, w - 68, LV_TEXT_ALIGN_LEFT);
-        lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS);
-        if (fw) {
-            char fs[32];
-            if (nfw) snprintf(fs, sizeof fs, "%d update%s available", nfw, nfw > 1 ? "s" : ""); else snprintf(fs, sizeof fs, "Up to date");
-            lab(b, fs, 22, nfw ? hx(0x4da3ff) : P.dim, 58, 50, w - 64, LV_TEXT_ALIGN_LEFT);
-            if (nfw) {
-                lv_obj_t *pl = box(b, w - 50, 8, 38, 34, hx(0x4da3ff), 17);
-                char cn[4]; snprintf(cn, sizeof cn, "%d", nfw);
-                lab(pl, cn, 22, hx(0xffffff), 0, 3, 38, LV_TEXT_ALIGN_CENTER);
-            }
-        }
-        bool news = (rows[i].s == S_NETWORK && ((G.ota.state == PADDY_OTA_AVAILABLE && !G.view) || G.st.firmware_new[0])) || (rows[i].s == S_DEVICES && FT.pend_n > 0);
-        if (news) dot(b, w - 30, 10, 16, P.warn);
+    const int step = 104;
+    int y = 4;
+    int nfw = v7_fw_count();
+    char fv[24];
+    snprintf(fv, sizeof fv, "%s", nfw ? "" : "Up to date");
+    bool wok = online_ok() && G.link == PADDY_LINK_LIVE;
+    v7_row(list, y, LV_SYMBOL_WIFI, "Wi-Fi", wok ? "Connected" : "No link", A_GO, S_NETWORK, false, 0); y += step;
+    v7_row(list, y, LV_SYMBOL_EYE_OPEN, "Display", "Brightness, saver", A_GO, S_DISPLAY, false, 0); y += step;
+    v7_row(list, y, LV_SYMBOL_VOLUME_MAX, "Sounds & units", G.pf.units == PADDY_UNITS_F ? "Fahrenheit" : "Celsius", A_GO, S_SOUNDS, false, 0); y += step;
+    v7_row(list, y, LV_SYMBOL_TINT, "Theme", paddy_theme_name(G.pf.theme), A_GO, S_DISPLAY, false, 0); y += step;
+    v7_row(list, y, LV_SYMBOL_SETTINGS, "Calibration", "View only", A_CLOSE, 0, false, 0); y += step;
+    v7_row(list, y, LV_SYMBOL_DOWNLOAD, "Firmware", fv, A_GO, S_FIRMWARE, true, nfw); y += step;
+    v7_row(list, y, LV_SYMBOL_KEYBOARD, "Language", "English", A_CLOSE, 0, false, 0); y += step;
+    lab(list, "More", 34, P.dim, 8, y + 14, 400, LV_TEXT_ALIGN_LEFT);
+    y += 64;
+    static const struct { const char *sym, *name; int s; } more[] = {
+        {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK}, {LV_SYMBOL_LIST, "Queue", S_QUEUE}, {LV_SYMBOL_LIST, "Library", S_LIBRARY},
+        {LV_SYMBOL_DIRECTORY, "Find models", S_FIND}, {LV_SYMBOL_VIDEO, "Timelapse", S_TIMELAPSE}, {LV_SYMBOL_FILE, "History", S_HISTORY},
+        {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS}, {LV_SYMBOL_DOWNLOAD, "Costs", S_COSTS}, {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},
+        {LV_SYMBOL_BELL, "Activity", S_ACTIVITY}, {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE}, {LV_SYMBOL_EYE_OPEN, "Details", S_DETAILS},
+        {LV_SYMBOL_OK, "Sign-ins", S_DEVICES}, {LV_SYMBOL_BELL, "Alert people", S_PEOPLE}, {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE},
+        {LV_SYMBOL_CHARGE, "Health", S_HEALTH}, {"i", "Print tips", S_TIPS}, {"i", "About", S_ABOUT}};
+    for (size_t i = 0; i < sizeof more / sizeof more[0]; i++) {
+        if (more[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue;
+        lv_obj_t *b = v7_row(list, y, more[i].sym, more[i].name, "", A_GO, more[i].s, false, 0);
+        bool news = (more[i].s == S_NETWORK && ((G.ota.state == PADDY_OTA_AVAILABLE && !G.view) || G.st.firmware_new[0])) || (more[i].s == S_DEVICES && FT.pend_n > 0);
+        if (news) dot(b, CW - 28 - 30 - 40, 38, 16, P.warn);
+        y += step;
     }
+    lab(list, "Clean screen and Help are in the Help button on each page.", 22, P.dim, 8, y + 4, CW - 16, LV_TEXT_ALIGN_LEFT);
+    btn(list, 0, y + 40, CW, 92, "Clean screen", 32, K_NORM, A_CLEAN, 0, 0);
+    btn(list, 0, y + 40 + step, CW, 92, "Help", 32, K_NORM, A_HELPLIST, 0, 0);
 }
 
 /* ---------- Messages ---------- */

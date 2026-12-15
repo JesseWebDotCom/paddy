@@ -770,7 +770,7 @@ static void refresh_live(void) {
 
 /* ---------- small helpers for screens ---------- */
 
-static lv_color_t glow_for_mode(void) {
+__attribute__((unused)) static lv_color_t glow_for_mode(void) {
     switch (G.v.mode) {
     case PADDY_MODE_PAUSED: case PADDY_MODE_LOWFIL: return P.warn;
     case PADDY_MODE_RUNOUT: case PADDY_MODE_FAILED: return P.err;
@@ -779,13 +779,8 @@ static lv_color_t glow_for_mode(void) {
     }
 }
 
-static lv_color_t tint_color(void) {
-    bool live = G.pf.tint && G.show == PADDY_SHOW_NORMAL;
-    if (!live) return P.bg;
-    bool light = EFF_THEME() != PADDY_LOOK_DARK;
-    int mix = G.v.mode == PADDY_MODE_IDLE ? (light ? 9 : 12) : (light ? 16 : 24);
-    return lv_color_mix(glow_for_mode(), P.bg, (uint8_t)(mix * 255 / 100));
-}
+/* v7: no status wash behind the screens; the state color is the title and the dot only (an old saved "Glow by status" is ignored). */
+static lv_color_t tint_color(void) { return P.bg; }
 
 static bool online_ok(void) { return G.show == PADDY_SHOW_NORMAL; }
 
