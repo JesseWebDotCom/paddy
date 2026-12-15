@@ -750,7 +750,7 @@ static void build_speed_v7(lv_obj_t *r) {
     static const char *sub[4] = {"Quietest", "The usual", "Faster", "Fastest, loudest"};
     int cur = G.st.speed >= 1 && G.st.speed <= 4 ? G.st.speed : 2;
     for (int i = 0; i < 4; i++) {
-        lv_obj_t *o = btn(r, CX0, 130 + i * 112, CW, 98, NULL, 0, i + 1 == cur ? K_SEL : K_NORM, A_V7SPD, i + 1, 0);
+        lv_obj_t *o = btn(r, CX0, 130 + i * 116, CW, 98, NULL, 0, i + 1 == cur ? K_SEL : K_NORM, A_V7SPD, i + 1, 0);
         lv_obj_set_style_radius(o, rr(18), 0);
         lv_color_t fg = i + 1 == cur ? P.onacc : P.text;
         lab(o, v7_speed_name(i + 1), 38, fg, 32, 26, 400, LV_TEXT_ALIGN_LEFT);
@@ -758,6 +758,33 @@ static void build_speed_v7(lv_obj_t *r) {
     }
 }
 
+/* The fan icon: eight blades round a hub. With Animations on and the fan running, three lit blades travel round (no rotated layers: only the colors change). */
+static void v7_fan_exec(void *var, int32_t v) {
+    lv_obj_t *o = (lv_obj_t *)var;
+    for (int i = 0; i < 8; i++) {
+        lv_obj_t *d = lv_obj_get_child(o, i);
+        if (!d) continue;
+        int k = ((i - (int)v) % 8 + 8) % 8;
+        lv_obj_set_style_bg_color(d, k < 3 ? P.acc : P.line, 0);
+    }
+}
+static void v7_fan_icon(lv_obj_t *p, int x, int y, int sz, bool run) {
+    lv_obj_t *c = holder(p, x, y, sz, sz);
+    int cx = sz / 2, rad = sz / 2 - 12;
+    static const int8_t dx[8] = {0, 71, 100, 71, 0, -71, -100, -71}, dy[8] = {-100, -71, 0, 71, 100, 71, 0, -71};
+    for (int i = 0; i < 8; i++) box(c, cx + dx[i] * rad / 100 - 10, cx + dy[i] * rad / 100 - 10, 20, 20, i < 3 && run ? P.acc : P.line, 10);
+    box(c, cx - 12, cx - 12, 24, 24, run ? P.text : P.dim, 12);
+    if (run && G.pf.anim) {
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, c);
+        lv_anim_set_exec_cb(&a, v7_fan_exec);
+        lv_anim_set_values(&a, 0, 8);
+        lv_anim_set_duration(&a, 900);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_start(&a);
+    }
+}
 static void build_fans_v7(lv_obj_t *r) {
     build_shell_v7(r, S_CONTROLS);
     v7_page_head(r, "Fans", "Part cooling fan", true);
@@ -767,12 +794,13 @@ static void build_fans_v7(lv_obj_t *r) {
     lab(c, "Part fan", 28, P.dim, 32, 22, 300, LV_TEXT_ALIGN_LEFT);
     lv_obj_t *v = lab(c, t, 80, P.text, 32, 52, 400, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_font(v, FB(100), 0);
+    v7_fan_icon(c, CW - 32 - 110, 20, 110, G.st.fan_part > 0);
     static const int pcts[5] = {0, 25, 50, 75, 100};
-    int bw = (CW - 4 * 14) / 5;
+    int bw = (CW - 4 * 28) / 5;
     for (int i = 0; i < 5; i++) {
         char b[8];
         snprintf(b, sizeof b, i == 0 ? "Off" : "%d%%", pcts[i]);
-        lv_obj_t *o = btn(r, CX0 + i * (bw + 14), 304, bw, 116, b, 38, G.st.fan_part == pcts[i] ? K_SEL : K_NORM, A_V7FAN, pcts[i], 0);
+        lv_obj_t *o = btn(r, CX0 + i * (bw + 28), 308, bw, 116, b, 38, G.st.fan_part == pcts[i] ? K_SEL : K_NORM, A_V7FAN, pcts[i], 0);
         lv_obj_set_style_radius(o, rr(22), 0);
         if (G.st.fan_part == pcts[i]) lv_obj_set_style_text_color(lv_obj_get_child(o, 0), P.onacc, 0);
     }

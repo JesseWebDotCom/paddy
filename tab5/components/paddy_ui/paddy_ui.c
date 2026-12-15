@@ -2627,37 +2627,41 @@ static void build_sounds(lv_obj_t *r) {
 /* ---------- Move and extrude ---------- */
 
 static void build_move(lv_obj_t *r) {
-    top_sub(r, "Move & extrude", true);
+    build_shell_v7(r, S_CONTROLS);
     bool ok = paddy_move_allowed(online_ok(), G.v.mode) && !G.view;
     const char *hint = paddy_move_hint(online_ok(), G.v.mode);
-    if (hint[0]) lab(r, hint, 28, P.warn, PADX + 8, 116, 1100, LV_TEXT_ALIGN_LEFT);
-    int bw = 170, bh = 130, gx = 14, x0 = PADX, y0 = 160, st = G.jog;
+    v7_page_head(r, "Move & extrude", hint[0] ? hint : "Jog the toolhead and the bed", true);
+    const int bw = 150, bh = 110, gap = 28, x0 = CX0, y0 = 140, st = G.jog;
     struct { const char *t; int c, row, mm; char ax; } d[] = {
         {"Y+", 1, 0, st, 'Y'}, {"X-", 0, 1, -st, 'X'}, {"X+", 2, 1, st, 'X'}, {"Y-", 1, 2, -st, 'Y'}};
     for (int i = 0; i < 4; i++) {
-        lv_obj_t *b = btn(r, x0 + d[i].c * (bw + gx), y0 + d[i].row * (bh + gx), bw, bh, d[i].t, 46, K_NORM, A_JOG, d[i].mm, d[i].ax);
+        lv_obj_t *b = btn(r, x0 + d[i].c * (bw + gap), y0 + d[i].row * (bh + gap), bw, bh, d[i].t, 42, K_NORM, A_JOG, d[i].mm, d[i].ax);
+        lv_obj_set_style_radius(b, rr(22), 0);
         if (!ok) disable(b);
     }
-    lv_obj_t *hm = btn(r, x0 + (bw + gx), y0 + (bh + gx), bw, bh, LV_SYMBOL_HOME, 46, K_NORM, A_ASK, C_HOME, 0);
+    lv_obj_t *hm = btn(r, x0 + (bw + gap), y0 + (bh + gap), bw, bh, LV_SYMBOL_HOME, 42, K_NORM, A_ASK, C_HOME, 0);
+    lv_obj_set_style_radius(hm, rr(22), 0);
     if (!ok) disable(hm);
-    int zx = x0 + 3 * bw + 2 * gx + 40, zh = (3 * bh + 2 * gx - gx) / 2;
-    lv_obj_t *zu = btn(r, zx, y0, 260, zh, "Z+", 46, K_NORM, A_JOG, st, 'Z');
-    lv_obj_t *zd = btn(r, zx, y0 + zh + gx, 260, zh, "Z-", 46, K_NORM, A_JOG, -st, 'Z');
-    int ex = zx + 260 + 40, ew = 1236 - ex;
-    lv_obj_t *eu = btn(r, ex, y0, ew, zh, "Extrude", 40, K_NORM, A_EXT, paddy_extrude_mm(st), 0);
-    lv_obj_t *er = btn(r, ex, y0 + zh + gx, ew, zh, "Retract", 40, K_NORM, A_EXT, -paddy_extrude_mm(st), 0);
+    const int colx = x0 + 3 * bw + 2 * gap + gap, colw = (CX0 + CW - colx - gap) / 2, gh = (3 * bh + 2 * gap - gap) / 2;
+    lv_obj_t *zu = btn(r, colx, y0, colw, gh, "Z+", 42, K_NORM, A_JOG, st, 'Z');
+    lv_obj_t *zd = btn(r, colx, y0 + gh + gap, colw, gh, "Z-", 42, K_NORM, A_JOG, -st, 'Z');
+    lv_obj_t *eu = btn(r, colx + colw + gap, y0, colw, gh, "Extrude", 34, K_NORM, A_EXT, paddy_extrude_mm(st), 0);
+    lv_obj_t *er = btn(r, colx + colw + gap, y0 + gh + gap, colw, gh, "Retract", 34, K_NORM, A_EXT, -paddy_extrude_mm(st), 0);
+    lv_obj_set_style_radius(zu, rr(22), 0); lv_obj_set_style_radius(zd, rr(22), 0); lv_obj_set_style_radius(eu, rr(22), 0); lv_obj_set_style_radius(er, rr(22), 0);
     if (!ok) { disable(zu); disable(zd); disable(eu); disable(er); }
-    lab(r, "Step", 32, P.dim, PADX + 8, 612, 100, LV_TEXT_ALIGN_LEFT);
+    const int sy = y0 + 3 * bh + 2 * gap + gap;
+    lab(r, "Step", 30, P.dim, CX0 + 8, sy + 28, 100, LV_TEXT_ALIGN_LEFT);
     static const int steps[3] = {1, 10, 50};
     for (int i = 0; i < 3; i++) {
         char t[16];
         snprintf(t, sizeof t, "%d mm", steps[i]);
-        btn(r, PADX + 130 + i * 200, 596, 184, 88, t, 34, G.jog == steps[i] ? K_SEL : K_NORM, A_JOGSTEP, steps[i], 0);
+        lv_obj_t *sb = btn(r, CX0 + 130 + i * (184 + gap), sy, 184, 88, t, 34, G.jog == steps[i] ? K_SEL : K_NORM, A_JOGSTEP, steps[i], 0);
+        lv_obj_set_style_radius(sb, rr(22), 0);
     }
     char hot[16], note[80];
     degs(hot, sizeof hot, 170);
     snprintf(note, sizeof note, "Extrude needs the nozzle at %s or hotter.", hot);
-    labw(r, note, 26, P.dim, PADX + 130 + 3 * 200 + 20, 606, 1236 - (PADX + 130 + 3 * 200 + 20));
+    lab(r, note, 24, P.dim, CX0 + 8, sy + 88 + 14, CW - 16, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- History and Maintenance ---------- */
@@ -3064,8 +3068,7 @@ static void build_sheet(void) {
     if (G.sheet == SH_STOP) {
         btn(card_, 48, 290, 420, 100, "Keep printing", 34, K_PRI, A_CLOSE, 0, 0);
         lv_obj_t *h = btn(card_, 492, 290, 420, 100, "Hold to stop", 34, K_DNG, 99, 0, 0);
-        lv_obj_set_style_clip_corner(h, true, 0);
-        lv_obj_t *bar = box(h, 0, 0, 0, 100, lv_color_mix(P.err, P.dngbg, 120), 0);
+        lv_obj_t *bar = box(h, 0, 0, 0, 100, lv_color_mix(P.err, P.dngbg, 120), lv_obj_get_style_radius(h, 0)); /* no clip layer: the bar has the button's corners */
         lv_obj_move_to_index(bar, 0);
         G.hold_bar = bar;
         lv_obj_add_event_cb(h, hold_cb, LV_EVENT_ALL, NULL);

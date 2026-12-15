@@ -1164,8 +1164,8 @@ static void v7_shots(void) {
         snprintf(n, sizeof n, "home-problem-%s", look[t]); v7_state(n, "printing", "Nozzle covered", 42, 210, 60);
         snprintf(n, sizeof n, "home-paused-%s", look[t]); v7_state(n, "paused", "Paused by you", 42, 210, 60);
         feed(PRINTING);
-        const char *scr[] = {"controls", "speed", "fans", "filaments", "settings", "notices", "display"};
-        for (int i = 0; i < 7; i++) { snprintf(n, sizeof n, "%s-%s", scr[i], look[t]); paddy_ui_goto(scr[i]); shot(n); layout_rule(n, 60, 80); }
+        const char *scr[] = {"controls", "speed", "fans", "filaments", "settings", "notices", "display", "move"};
+        for (int i = 0; i < 8; i++) { snprintf(n, sizeof n, "%s-%s", scr[i], look[t]); paddy_ui_goto(scr[i]); shot(n); layout_rule(n, 60, 80); }
         v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60);
         paddy_ui_goto("what"); snprintf(n, sizeof n, "what-%s", look[t]); shot(n); layout_rule(n, 40, 60);
         /* standby over a print, over a problem, over ready */
@@ -1221,6 +1221,9 @@ static void v7_shots(void) {
             }
         }
         paddy_ui_set_units_pref(PADDY_UNITS_C);
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        paddy_ui_goto("controls");
+        if (tap_label("Nozzle")) { spin(10); sheet_margin("temperature keypad"); tap_label("Cancel"); spin(10); }
         v7_state("tmp", "printing", "", 42, 210, 60);
         EXPECT(tap_label("Stop"));
         spin(10);
