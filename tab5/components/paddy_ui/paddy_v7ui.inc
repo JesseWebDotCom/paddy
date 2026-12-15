@@ -183,9 +183,18 @@ static void v7_rail(lv_obj_t *r, int active) {
             char cn[4]; snprintf(cn, sizeof cn, "%d", nfw);
             lab(b, cn, 18, hx(0xffffff), 64, 5, 24, LV_TEXT_ALIGN_CENTER);
         }
-        if (R5[i].scr == S_NOTICES && (v7_has_problem() || G.st.alert_count > 0)) { /* a red dot on Messages */
-            v7_ring(b, 76, 16, 9, P.rail, 0, true);
-            v7_ring(b, 76, 16, 6, P.err, 0, true);
+        if (R5[i].scr == S_NOTICES) { /* red (amber for a warning) icon and a count of the open messages */
+            int bad = 0, cnt = G.st.alert_count + G.st.issue_count + (v7_has_problem() && !G.st.alert_count ? 1 : 0);
+            for (int k = 0; k < G.st.issue_count; k++) if (!strcmp(G.st.issues[k].level, "bad")) bad++;
+            bool red = v7_has_problem() || G.st.alert_count > 0 || bad > 0;
+            if (cnt > 0) {
+                lv_color_t bc = red ? P.err : P.warn;
+                v7_icon(b, I_BELL, 28, 18, 44, bc);
+                v7_ring(b, 76, 20, 20, P.rail, 0, true);
+                v7_ring(b, 76, 20, 17, bc, 0, true);
+                char cn[6]; snprintf(cn, sizeof cn, "%d", cnt > 9 ? 9 : cnt);
+                lab(b, cn, 26, red ? hx(0xffffff) : hx(0x241706), 66, 4, 20, LV_TEXT_ALIGN_CENTER);
+            }
         }
     }
     box(r, 32, 18 + 5 * 90 + 6, 60, 2, P.line, 1);
@@ -224,7 +233,7 @@ static void v7_side(lv_obj_t *r) {
         int a = A_GO, v = S_HEALTH, k = 0;
         if (i == 0 || i == 1) { a = A_HEAT; v = 0; k = i; }
         else if (i == 2) { a = A_TAB; v = S_FILAMENTS; }
-        else if (i == 3) { a = A_GO; v = S_NETWORK; }
+        else if (i == 3) { a = A_GO; v = S_WIFI; }
         lv_obj_t *c = btn(r, x + 8, y + 3, SIDE_W - 16, cellh - 6, NULL, 0, K_ICON, a, v, k);
         const int cw8 = SIDE_W - 16; /* a cell is inset 8 px from the column's edge: fills never touch the screen edge */
         /* A whole cell fills when it needs you: heater on (orange), problem (red), warning (amber), no link (red). */
@@ -541,6 +550,91 @@ static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
     }
 }
 
+/* The "i" details: what is going on and what comes next, in plain words, for every state (right now, what next). */
+static const char *const V7_INFO[V7_AICOLOR + 1][2] = {
+    [V7_READY] = {"The printer is on, empty and waiting.", "Pick a file to start a print."},
+    [V7_OFFLINE] = {"Paddy cannot reach the printer.", "It keeps retrying by itself. Check the printer is on and on Wi-Fi."},
+    [V7_CONNECTING] = {"Paddy is looking for the printer on your network.", "It connects by itself, usually in a few seconds."},
+    [V7_BADCODE] = {"The printer refused the access code, so Paddy cannot connect.", "Read the code on the printer screen and type it into Settings."},
+    [V7_UPDATING] = {"New software is being installed.", "The printer restarts when it is done. Do not turn it off."},
+    [V7_LOADINFO] = {"The printer is reading the print file.", "Heating starts as soon as it has read it."},
+    [V7_HEATBED] = {"The heated bed is warming to the print temperature.", "Next: leveling, cleaning the nozzle, then heating the nozzle."},
+    [V7_LEVEL] = {"The printer is measuring the bed so the first layer is even.", "Next: cleaning the nozzle."},
+    [V7_SCAN] = {"The printer is scanning the build plate surface.", "Next: cleaning the nozzle."},
+    [V7_CLEAN] = {"The nozzle is being wiped clean before printing.", "Next: heating the nozzle to print temperature."},
+    [V7_HEATNOZ] = {"The nozzle is reaching print temperature.", "The print starts in a moment."},
+    [V7_HOMING] = {"The toolhead is finding its start position.", "Next: heating, then the rest of the checks."},
+    [V7_HEATCHAM] = {"The air inside the printer is warming up.", "Printing starts when the chamber is ready."},
+    [V7_MOTORS] = {"The printer is checking its motors and rods.", "Next: calibration and heating."},
+    [V7_CALIB] = {"The printer is calibrating filament flow and extrusion.", "The print starts when this is done."},
+    [V7_PLATE] = {"The printer is reading which build plate is installed.", "Next: leveling and heating."},
+    [V7_PRINTING] = {"The print is running normally.", "Paddy will play a sound and take a photo when it finishes."},
+    [V7_FIRSTLAYER] = {"The camera is checking that the first layer sticks and looks even.", "If it looks wrong the print pauses so you can fix it early."},
+    [V7_PAUSED] = {"You paused the print. The nozzle stays hot for a while.", "Tap Resume to continue, or Stop to end it."},
+    [V7_PAUSEFILE] = {"The sliced file contains a pause (for example to change filament or add a magnet).", "Do what the file needs, then tap Resume."},
+    [V7_PAUSESKIP] = {"The printer lost a step, paused and recovered.", "Tap Resume. If it repeats, check the toolhead moves freely."},
+    [V7_COOLING] = {"The bed and part are cooling down.", "The screen says when it is safe to touch."},
+    [V7_COMPLETE] = {"The print finished.", "Take the part off and tap Clear plate."},
+    [V7_FINISHING] = {"The print is done. The nozzle is cooling and the toolhead is parking.", "Then the finished summary appears."},
+    [V7_CANCELLED] = {"The print was stopped.", "Remove the part, then tap Clear plate before the next print."},
+    [V7_FILCHANGE] = {"Filament is being swapped.", "The print continues by itself when the new filament is loaded."},
+    [V7_FILLOAD] = {"Filament is being pushed to the nozzle.", "It finishes by itself once the filament is in."},
+    [V7_FILUNLOAD] = {"Filament is being pulled back out of the nozzle.", "It finishes by itself. The nozzle is hot: do not touch it."},
+    [V7_RUNOUT] = {"The spool in use is empty and no matching spool is available.", "Load a new spool, then resume."},
+    [V7_FAILED] = {"The print stopped because of a problem.", "Tap Details to see what to do."},
+    [V7_COVER] = {"The front door or lid is open.", "Close it and the print continues."},
+    [V7_NOZHEAT] = {"The nozzle did not reach its temperature.", "Turn the printer off and on, then check the nozzle cable."},
+    [V7_BEDHEAT] = {"The bed did not reach its temperature.", "Turn the printer off and on, then check the bed cable."},
+    [V7_CHAMHEAT] = {"The chamber did not reach its temperature.", "Close the door and lid, then restart the printer."},
+    [V7_HBFAN] = {"The fan that cools the top of the nozzle is slow.", "Printing can continue for now. Check the fan is not blocked."},
+    [V7_COVERED] = {"Filament has wrapped around the nozzle.", "Pause, open the door and clean the nozzle."},
+    [V7_FIRSTBAD] = {"The first layer did not stick or came out uneven.", "Clean the plate, check the bed, and try again."},
+    [V7_CUTTER] = {"The filament cutter did not finish its cut.", "Free the cutter handle and retry."},
+    [V7_AMSLOST] = {"The printer lost contact with the filament system.", "Check the AMS cable and power it off and on."},
+    [V7_AISPAG] = {"AI Watch thinks the print came loose and is making a tangle.", "Look at the camera, then stop the print or resume."},
+    [V7_AICOLOR] = {"The camera sees a different color than the file asks for.", "Check the spool in that slot, then resume."}};
+
+/* The details sheet behind the "i" button: 920 px over a dimmed screen. The printer's own error words win over the canned text. */
+static void v7_info_sheet(lv_obj_t *l) {
+    paddy_v7_info_t in;
+    v7_info(&in);
+    lv_obj_t *closer = btn(l, 0, 0, PADDY_W, PADDY_H, NULL, 0, K_ICON, A_CLOSE, 0, 0); /* a tap outside closes it */
+    lv_obj_set_style_bg_opa(closer, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(closer, LV_OPA_TRANSP, LV_STATE_PRESSED);
+    lv_obj_t *bx = box(l, 180, 30, 920, 660, P.card, rr(32));
+    lv_obj_add_flag(bx, LV_OBJ_FLAG_CLICKABLE); /* taps on the box do not fall through to the closer */
+    lv_color_t tone = v7_tone(in.tone);
+    lv_obj_t *t = lab(bx, in.title, 60, tone, 40, 20, 840, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(t, FB(60), 0);
+    lv_obj_t *sb = lab(bx, in.sub, 28, P.dim, 40, 100, 840, LV_TEXT_ALIGN_LEFT);
+    lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
+    const char *now = V7_INFO[in.id][0] ? V7_INFO[in.id][0] : in.sub, *next = V7_INFO[in.id][1] ? V7_INFO[in.id][1] : "";
+    if (in.problem && G.st.alert_count > 0 && G.st.alerts[0].text[0]) now = G.st.alerts[0].text; /* the printer's own message */
+    int y = 150;
+    lab(bx, "Right now", 24, P.dim, 40, y, 840, LV_TEXT_ALIGN_LEFT);
+    labw(bx, now, 30, P.text, 40, y + 30, 840);
+    y += 110;
+    lab(bx, "What next", 24, P.dim, 40, y, 840, LV_TEXT_ALIGN_LEFT);
+    labw(bx, next, 30, P.text, 40, y + 30, 840);
+    y += 110;
+    if (G.have_state && G.v.mode != PADDY_MODE_IDLE && rem_min() > 0 && (in.strip == V7_STRIP_PROGRESS)) {
+        char tl[32];
+        fmt_min(tl, sizeof tl, rem_min());
+        lab(bx, "Time left", 24, P.dim, 40, y, 840, LV_TEXT_ALIGN_LEFT);
+        lab(bx, tl, 30, P.text, 40, y + 30, 840, LV_TEXT_ALIGN_LEFT);
+        y += 80;
+    }
+    char tn[24], tb[24], tt[64];
+    degs(tn, sizeof tn, G.v.nozzle_now);
+    degs(tb, sizeof tb, G.v.bed_now);
+    snprintf(tt, sizeof tt, "%s / %s", tn, tb);
+    lab(bx, "Nozzle / heatbed", 24, P.dim, 40, y, 840, LV_TEXT_ALIGN_LEFT);
+    lab(bx, tt, 30, P.text, 40, y + 30, 840, LV_TEXT_ALIGN_LEFT);
+    const int bw3 = in.problem ? 400 : 840;
+    btn(bx, 40, 660 - 24 - 104, bw3, 104, "Got it", 36, K_PRI, A_CLOSE, 0, 0);
+    if (in.problem) btn(bx, 40 + bw3 + 40, 660 - 24 - 104, 400, 104, "Error details", 36, K_NORM, A_V7ERR, 0, 0);
+}
+
 static void build_home_v7(lv_obj_t *r) {
     build_shell_v7(r, S_HOME);
     paddy_v7_info_t in;
@@ -557,7 +651,7 @@ static void build_home_v7(lv_obj_t *r) {
     /* the pulsing dot is the "i" button: tap for the details of this state (54 px circle, 88 px touch area) */
     int dd = V7_ISPLAY() ? 60 : 54;
     int ix = tx + tw.x + 20, iy = 22 + 36 - dd / 2 + 4;
-    lv_obj_t *ib = btn(r, ix + dd / 2 - 44, iy + dd / 2 - 44, 88, 88, NULL, 0, K_ICON, A_GO, S_WHAT, 0);
+    lv_obj_t *ib = btn(r, ix + dd / 2 - 44, iy + dd / 2 - 44, 88, 88, NULL, 0, K_ICON, A_V7INFO, 0, 0);
     lv_obj_set_style_bg_opa(ib, LV_OPA_TRANSP, 0);
     v7_dot(r, ix, iy, dd, tone, in.pulse);
     lab(r, "i", 34, P.onacc, ix, iy + (dd - 42) / 2, dd, LV_TEXT_ALIGN_CENTER);
@@ -757,6 +851,43 @@ static void build_filaments_v7(lv_obj_t *r) {
 
 /* ---------- Settings (the menu) ---------- */
 
+/* ---------- Wi-Fi ---------- */
+
+static void build_wifi_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_SETTINGS);
+    v7_page_head(r, "Wi-Fi", NULL, true);
+    bool joined = G.wifi_up;
+    bool linkok = online_ok() && G.link == PADDY_LINK_LIVE;
+    lv_color_t c1 = joined ? P.ok : P.err;
+    lv_obj_t *c = box(r, CX0, 120, CW, 150, P.card, rr(22));
+    lv_obj_t *ib = box(c, 28, 28, 94, 94, joined ? lv_color_mix(P.ok, P.card, 60) : lv_color_mix(P.err, P.card, 60), rr(24));
+    v7_icon(ib, I_WIFI, 15, 15, 64, c1);
+    lv_obj_t *nm = lab(c, joined ? (G.net.ssid[0] ? G.net.ssid : "Connected") : "Not connected", 38, joined ? P.text : P.err, 146, 28, CW - 176, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(nm, FB(30), 0);
+    lv_label_set_long_mode(nm, LV_LABEL_LONG_MODE_DOTS);
+    char sg[96];
+    if (joined) snprintf(sg, sizeof sg, "%s%s%s", G.net.ssid[0] ? "Signal " : "", G.net.ssid[0] ? f_signal_word(G.net.rssi) : "Paddy is online", G.net.ip[0] ? " · " : ""), strncat(sg, G.net.ip, sizeof sg - strlen(sg) - 1); else snprintf(sg, sizeof sg, "Paddy cannot reach your Wi-Fi");
+    lab(c, sg, 28, P.dim, 146, 84, CW - 176, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *p = box(r, CX0, 288, CW, 96, P.card, rr(22));
+    v7_icon(p, linkok ? I_CHECK : I_WARN, 36, 24, 48, linkok ? P.ok : P.err);
+    lv_obj_t *pl = lab(p, "Printer link", 34, P.text, 110, 28, 400, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(pl, FB(30), 0);
+    lab(p, linkok ? "Connected" : "No link", 32, linkok ? P.ok : P.err, CW - 28 - 300, 28, 300, LV_TEXT_ALIGN_RIGHT);
+    lab(r, "Networks", 26, P.dim, CX0 + 8, 404, 400, LV_TEXT_ALIGN_LEFT);
+    if (G.net.ssid[0]) { /* the joined network, outlined; the unit lists nearby ones in the setup screens (Rescan, Add) */
+        lv_obj_t *row = box(r, CX0, 440, CW, 84, P.card, rr(18));
+        lv_obj_set_style_border_width(row, 3, 0);
+        lv_obj_set_style_border_color(row, P.acc, 0);
+        v7_icon(row, I_WIFI, 24, 20, 40, P.dim);
+        lv_obj_t *rn = lab(row, G.net.ssid, 32, P.text, 84, 24, CW - 300, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(rn, LV_LABEL_LONG_MODE_DOTS);
+        lab(row, "Joined", 26, P.dim, CW - 28 - 200, 28, 200, LV_TEXT_ALIGN_RIGHT);
+    }
+    const int bw = (CW - 28) / 2, by = PADDY_H - 26 - 104;
+    v7_btn(r, CX0, by, bw, 104, I_RETRY, "Rescan", 36, K_PRI, A_SETUP, 0, 0);
+    btn(r, CX0 + bw + 28, by, bw, 104, "Add network", 36, K_NORM, A_SETUP, 0, 0);
+}
+
 /* Firmware updates waiting: the printer's (the server reports it) and this screen's own. */
 static int v7_fw_count(void) { return (G.st.firmware_new[0] ? 1 : 0) + (G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? 1 : 0); }
 
@@ -832,7 +963,7 @@ static void build_settings_v7(lv_obj_t *r) {
     char fv[24];
     snprintf(fv, sizeof fv, "%s", nfw ? "" : "Up to date");
     bool wok = online_ok() && G.link == PADDY_LINK_LIVE;
-    v7_row(list, y, LV_SYMBOL_WIFI, "Wi-Fi", wok ? "Connected" : "No link", A_GO, S_NETWORK, false, 0); y += step;
+    v7_row(list, y, LV_SYMBOL_WIFI, "Wi-Fi", wok ? "Connected" : "No link", A_GO, S_WIFI, false, 0); y += step;
     v7_row(list, y, LV_SYMBOL_EYE_OPEN, "Display", "Brightness, saver", A_GO, S_DISPLAY, false, 0); y += step;
     v7_row(list, y, LV_SYMBOL_VOLUME_MAX, "Sounds & units", G.pf.units == PADDY_UNITS_F ? "Fahrenheit" : "Celsius", A_GO, S_SOUNDS, false, 0); y += step;
     v7_row(list, y, LV_SYMBOL_TINT, "Theme", paddy_theme_name(G.pf.theme), A_GO, S_DISPLAY, false, 0); y += step;

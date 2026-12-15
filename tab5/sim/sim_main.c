@@ -1164,6 +1164,27 @@ static void v7_shots(void) {
         paddy_ui_set_units_pref(PADDY_UNITS_C);
         v7_job = "Benchy_0.2mm_PLA.3mf";
     }
+    { paddy_ui_goto("wifi"); spin(10); shot("wifi-v7"); layout_rule("wifi v7", 40, 60); EXPECT(HAS("Rescan")); paddy_ui_goto("home"); }
+    { /* the "i" button opens the details sheet, Error details opens What happened, a tap outside closes it */
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        EXPECT(tap_label("=i"));
+        spin(10);
+        EXPECT(HAS("Right now") && HAS("What next") && HAS("Got it"));
+        shot("info-printing");
+        EXPECT(tap_label("Got it"));
+        spin(10);
+        EXPECT(!HAS("Right now"));
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60);
+        EXPECT(tap_label("=i"));
+        spin(10);
+        EXPECT(HAS("Error details"));
+        shot("info-problem");
+        EXPECT(tap_label("Error details"));
+        spin(10);
+        EXPECT(!HAS("Right now"));
+        paddy_ui_goto("awake");
+        paddy_ui_goto("home");
+    }
     { /* a cold start in Auto with the room reading in, a long wait, and what the screen shows and how bright it is */
         paddy_ui_set_theme_pref(2);
         v7_state("tmp", "printing", "", 42, 210, 60);

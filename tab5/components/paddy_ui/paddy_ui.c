@@ -123,12 +123,12 @@ enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPL
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
        S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_HEALTH, S_ABOUT, S_SPEED, S_FANS, S_WHAT, S_FIRMWARE, S_COUNT };
-enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI };
+enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI, SH_INFO };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME, C_FWTAB };
 
 enum { A_GO, A_HPG, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN, A_V7INFO, A_V7ERR };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -489,18 +489,12 @@ static void disable(lv_obj_t *o);
 /* The chamber light as a bulb icon: filled with a warm glow when on, an outline when off. No text; the shape and the
  * glow say it. Drawn from shapes so it needs no icon font. */
 static void bulb_icon(lv_obj_t *btn_o, int w, int h, bool on) {
-    lv_color_t warm = hx(0xffd23f), edge = hx(0xffb300);
+    lv_color_t warm = hx(0x241706), edge = hx(0x241706); /* dark on the yellow button */
     int cx = w / 2, top = h / 2 - 34;
     lv_obj_t *g = box(btn_o, cx - 22, top, 44, 44, on ? warm : P.card, LV_RADIUS_CIRCLE);
     lv_obj_set_style_border_width(g, on ? 3 : 4, 0);
     lv_obj_set_style_border_color(g, on ? edge : P.dim, 0);
     if (!on) lv_obj_set_style_bg_opa(g, LV_OPA_TRANSP, 0);
-    if (on) {
-        lv_obj_set_style_shadow_width(g, 36, 0);
-        lv_obj_set_style_shadow_spread(g, 6, 0);
-        lv_obj_set_style_shadow_color(g, warm, 0);
-        lv_obj_set_style_shadow_opa(g, LV_OPA_70, 0);
-    }
     lv_obj_t *neck = box(btn_o, cx - 14, top + 38, 28, 14, on ? warm : P.card, 6);
     lv_obj_set_style_border_width(neck, on ? 3 : 4, 0);
     lv_obj_set_style_border_color(neck, on ? edge : P.dim, 0);
@@ -517,9 +511,8 @@ static lv_obj_t *light_btn(lv_obj_t *p, int x, int y, int w, int h) {
     bool on = G.st.light;
     lv_obj_t *o = btn(p, x, y, w, h, "", 28, K_ICON, A_LIGHT, 0, 0);
     if (on) {
-        lv_obj_set_style_bg_color(o, hx(0x3d3008), 0);
-        lv_obj_set_style_border_width(o, 3, 0);
-        lv_obj_set_style_border_color(o, hx(0xffb300), 0);
+        lv_obj_set_style_bg_color(o, hx(0xffe27a), 0); /* the light is on: a yellow button */
+        lv_obj_set_style_border_width(o, 0, 0);
     }
     bulb_icon(o, w, h, on);
     if (G.view) disable(o);
@@ -2890,7 +2883,7 @@ static void build_page(void) {
     case S_PHOTOS: build_photos(r); break;
     case S_LIBRARY: feat_build_library(r); break;
     case S_FIND: build_find(r); break;
-    case S_WIFI: feat_build_wifi(r); break;
+    case S_WIFI: build_wifi_v7(r); break;
     case S_PRINTERS: feat_build_printers(r); break;
     case S_PRINTER: feat_build_printer(r); break;
     case S_FILE: feat_build_file(r); break;
@@ -2955,6 +2948,7 @@ static void hold_cb(lv_event_t *e) {
     }
 }
 
+static void v7_info_sheet(lv_obj_t *l);
 static void build_sheet(void) {
     lv_obj_t *l = G.sheet_l;
     use_pool(POOL_SHEET);
@@ -2980,6 +2974,7 @@ static void build_sheet(void) {
         }
         return;
     }
+    if (G.sheet == SH_INFO) { v7_info_sheet(l); return; }
     if (G.sheet == SH_AI) { /* what AI Watch last saw: the verdict, how sure, when, how often, which AI */
         lv_obj_t *ac = box(l, 160, 100, 960, 520, P.card, 32);
         lab(ac, "AI Watch", 54, P.text, 48, 30, 700, LV_TEXT_ALIGN_LEFT);
@@ -4084,7 +4079,7 @@ static void act(int a, int v, int k);
 static paddy_dlg_t dialog_now(void) {
     if (G.toast_l && !lv_obj_has_flag(G.toast_l, LV_OBJ_FLAG_HIDDEN)) return PADDY_DLG_TOAST;
     if (G.al.step != PADDY_AL_CLOSED && G.al.pending == PADDY_AL_OP_NONE) return PADDY_DLG_ALERT;
-    if (G.sheet == SH_STOP || G.sheet == SH_CONFIRM || G.sheet == SH_MORE) return PADDY_DLG_SHEET;
+    if (G.sheet == SH_STOP || G.sheet == SH_CONFIRM || G.sheet == SH_MORE || G.sheet == SH_INFO) return PADDY_DLG_SHEET;
     if (G.show == PADDY_SHOW_NORMAL && G.screen == S_HOME && G.v.mode == PADDY_MODE_DONE && G.sheet == SH_NONE) return PADDY_DLG_DONE;
     return PADDY_DLG_NONE;
 }
@@ -4884,6 +4879,8 @@ static void act(int a, int v, int k) {
         break;
     }
     case A_CLOSE: G.sheet = SH_NONE; break;
+    case A_V7INFO: G.sheet = SH_INFO; break;
+    case A_V7ERR: G.sheet = SH_NONE; go(S_WHAT); break;
     case A_STOPASK: G.sheet = SH_STOP; break;
     case A_MORE: G.sheet = SH_MORE; break;
     case A_RESUME: post("resume", NULL, 0, 0); return;
