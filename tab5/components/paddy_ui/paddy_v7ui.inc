@@ -621,7 +621,7 @@ static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
 }
 
 /* The "i" details: what is going on and what comes next, in plain words, for every state (right now, what next). */
-static const char *const V7_INFO[V7_AICOLOR + 1][2] = {
+static const char *const V7_INFO[V7_NOPLATE + 1][2] = {
     [V7_READY] = {"The printer is on, empty and waiting.", "Pick a file to start a print."},
     [V7_OFFLINE] = {"Paddy cannot reach the printer.", "It keeps retrying by itself. Check the printer is on and on Wi-Fi."},
     [V7_CONNECTING] = {"Paddy is looking for the printer on your network.", "It connects by itself, usually in a few seconds."},
@@ -662,6 +662,7 @@ static const char *const V7_INFO[V7_AICOLOR + 1][2] = {
     [V7_CUTTER] = {"The filament cutter did not finish its cut.", "Free the cutter handle and retry."},
     [V7_AMSLOST] = {"The printer lost contact with the filament system.", "Check the AMS cable and power it off and on."},
     [V7_AISPAG] = {"AI Watch thinks the print came loose and is making a tangle.", "Look at the camera, then stop the print or resume."},
+    [V7_NOPLATE] = {"AI Watch sees the bare heated bed: there is no build plate on it.", "Put the plate on the bed, then start the print again."},
     [V7_AICOLOR] = {"The camera sees a different color than the file asks for.", "Check the spool in that slot, then resume."}};
 
 static void v7_color_name(uint32_t rgb, char *out, size_t n);

@@ -22,8 +22,8 @@ typedef enum {
     V7_PRINTING, V7_FIRSTLAYER, V7_PAUSED, V7_PAUSEFILE, V7_PAUSESKIP, V7_COOLING, V7_COMPLETE, V7_FINISHING, V7_CANCELLED,
     V7_FILCHANGE, V7_FILLOAD, V7_FILUNLOAD, V7_RUNOUT,
     V7_FAILED, V7_COVER, V7_NOZHEAT, V7_BEDHEAT, V7_CHAMHEAT, V7_HBFAN, V7_COVERED, V7_FIRSTBAD, V7_CUTTER, V7_AMSLOST,
-    V7_AISPAG, V7_AICOLOR,
-    V7_COUNT /* 41 states; Standby (over ready, printing or a problem) is an overlay, so the mockup's 45 entries = 41 + 3 standby variants + the plain Standby pick */
+    V7_AISPAG, V7_AICOLOR, V7_NOPLATE,
+    V7_COUNT /* 42 states; Standby (over ready, printing or a problem) is an overlay, so the mockup's 45 entries = 41 + 3 standby variants + the plain Standby pick */
 } paddy_v7_id_t;
 
 typedef enum { V7_TONE_OK, V7_TONE_HOT, V7_TONE_BLUE, V7_TONE_WARN, V7_TONE_ERR, V7_TONE_DIM } paddy_v7_tone_t;

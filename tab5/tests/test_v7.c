@@ -77,6 +77,12 @@ int main(void) {
     s = st("paused", ""); snprintf(s.error, sizeof s.error, "ran out"); CHECK(run(&s).id == V7_RUNOUT);
     s = st("printing", ""); snprintf(s.watch_alert, sizeof s.watch_alert, "warning"); snprintf(s.watch_status, sizeof s.watch_status, "warning");
     snprintf(s.watch_problem, sizeof s.watch_problem, "spaghetti"); s.watch_alert_at = 5; CHECK(run(&s).id == V7_AISPAG);
+    { /* AI Watch sees the bare bed before a print: No build plate, a problem state with Details and Dismiss */
+        paddy_state_t q = st("idle", "");
+        snprintf(q.watch_problem, sizeof q.watch_problem, "noplate"); snprintf(q.watch_alert, sizeof q.watch_alert, "warning"); q.watch_alert_at = 9;
+        paddy_v7_info_t o = run(&q);
+        CHECK(o.id == V7_NOPLATE && o.problem && o.tone == V7_TONE_WARN && !strcmp(o.title, "No build plate"));
+    }
     s = st("idle", ""); s.caps_door = true; s.door = true; CHECK(run(&s).id == V7_COVER);
 
     paddy_view_t v; paddy_v7_info_t i2;

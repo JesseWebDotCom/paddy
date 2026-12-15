@@ -69,6 +69,7 @@ static const row_t T[V7_COUNT] = {
     [V7_AMSLOST] = {"AMS lost", "The filament system disconnected", V7_TONE_ERR, V7_STRIP_TRY, V7_ACT_DETAILS_DISMISS, 0, true},
     [V7_AISPAG] = {"Possible spaghetti", "AI Watch paused the print", V7_TONE_WARN, V7_STRIP_TRY, V7_ACT_DETAILS_FIX, 0, true},
     [V7_AICOLOR] = {"Wrong color", "AI Watch: a slot does not match the file", V7_TONE_WARN, V7_STRIP_TRY, V7_ACT_DETAILS_FIX, 0, true},
+    [V7_NOPLATE] = {"No build plate", "AI Watch sees the bare heated bed", V7_TONE_WARN, V7_STRIP_TRY, V7_ACT_DETAILS_DISMISS, 0, true},
 };
 
 typedef struct { const char *word; paddy_v7_id_t id; } word_t;
@@ -115,6 +116,8 @@ void paddy_v7_classify(const paddy_state_t *s, const paddy_view_t *v, paddy_show
     paddy_v7_id_t w;
     bool by_word = lookup(s->stage_word, &w);
     bool active = v->mode == PADDY_MODE_PRINTING || v->mode == PADDY_MODE_HEATING || v->mode == PADDY_MODE_PAUSED || v->mode == PADDY_MODE_LOWFIL || v->mode == PADDY_MODE_RUNOUT;
+    /* AI Watch looked before the print and the heated bed is bare: the print must not start (the server's problem word is noplate) */
+    if (s->watch_alert[0] && s->watch_alert_at > 0 && (!strcmp(s->watch_problem, "noplate") || !strcmp(s->watch_problem, "no-plate") || !strcmp(s->watch_problem, "no_plate"))) { fill(out, V7_NOPLATE, s); return; }
     switch (v->mode) {
     case PADDY_MODE_HEATING:
         if (by_word) id = w;
@@ -179,6 +182,7 @@ static const paddy_v7_help_t H[V7_COUNT] = {
     [V7_CUTTER] = {"The filament cutter is stuck", "The cutter did not finish its cut, so filament could not be swapped.", {"Open the front door", "Free the cutter handle", "Retry the filament change"}, "Free the cutter handle"},
     [V7_AMSLOST] = {"The AMS was disconnected", "The printer lost contact with the filament system.", {"Check the AMS cable at both ends", "Power the AMS off and on", "Retry"}, "Check the AMS cable"},
     [V7_AISPAG] = {"Possible spaghetti", "AI Watch thinks the print has come loose and is making a tangle, so it paused the print.", {"Look at the camera view", "If it is a tangle, stop the print", "If it looks fine, resume"}, "Look at the camera"},
+    [V7_NOPLATE] = {"There is no build plate on the bed", "AI Watch looked before the print started and the heated bed is bare. Printing now would put filament straight on the bed.", {"Put the build plate on the bed", "Press it down flat until it sits", "Start the print again"}, "Put the build plate on"},
     [V7_AICOLOR] = {"Filament color does not match", "The camera sees a different color than the file asks for in this slot.", {"Check which spool is in the slot", "Fix the color on the Filament screen", "Resume the print"}, "Check the spool"},
 };
 
