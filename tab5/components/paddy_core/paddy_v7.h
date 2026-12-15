@@ -1,0 +1,56 @@
+/* The v7 redesign's plain-C logic: the three looks (themes) and the state the Home screen names.
+ * No LVGL, no hardware: tests/test_v7.c runs it on the host. */
+#ifndef PADDY_V7_H
+#define PADDY_V7_H
+#include "paddy_core.h"
+
+/* ---------- looks ---------- */
+/* The theme preference (saved as "theme"): 0 Pro dark, 1 Pro light, 2 Auto (dark or light by the room or the clock), 3 Playful.
+ * 0 to 2 mean what they always meant, so a saved choice from an older build still works. */
+enum { PADDY_TH_DARK, PADDY_TH_LIGHT, PADDY_TH_AUTO, PADDY_TH_PLAYFUL, PADDY_TH_COUNT };
+/* The look drawn: Auto resolved to dark or light. */
+enum { PADDY_LOOK_DARK, PADDY_LOOK_LIGHT, PADDY_LOOK_PLAYFUL };
+int paddy_theme_clamp(int pref);                 /* any saved number to 0..3; junk gives 0 (Pro dark, the default) */
+int paddy_theme_look(int pref, bool auto_light); /* the look to draw; auto_light is Auto's answer (true: light) */
+bool paddy_theme_is_auto(int pref);
+const char *paddy_theme_name(int pref);
+
+/* ---------- states ---------- */
+typedef enum {
+    V7_READY, V7_OFFLINE, V7_CONNECTING, V7_BADCODE, V7_UPDATING, V7_LOADINFO,
+    V7_HEATBED, V7_LEVEL, V7_SCAN, V7_CLEAN, V7_HEATNOZ, V7_HOMING, V7_HEATCHAM, V7_MOTORS, V7_CALIB, V7_PLATE,
+    V7_PRINTING, V7_FIRSTLAYER, V7_PAUSED, V7_PAUSEFILE, V7_PAUSESKIP, V7_COOLING, V7_COMPLETE, V7_FINISHING, V7_CANCELLED,
+    V7_FILCHANGE, V7_FILLOAD, V7_FILUNLOAD, V7_RUNOUT,
+    V7_FAILED, V7_COVER, V7_NOZHEAT, V7_BEDHEAT, V7_CHAMHEAT, V7_HBFAN, V7_COVERED, V7_FIRSTBAD, V7_CUTTER, V7_AMSLOST,
+    V7_AISPAG, V7_AICOLOR,
+    V7_COUNT /* 41 states; Standby (over ready, printing or a problem) is an overlay, so the mockup's 45 entries = 41 + 3 standby variants + the plain Standby pick */
+} paddy_v7_id_t;
+
+typedef enum { V7_TONE_OK, V7_TONE_HOT, V7_TONE_BLUE, V7_TONE_WARN, V7_TONE_ERR, V7_TONE_DIM } paddy_v7_tone_t;
+/* What the strip under the picture shows. */
+typedef enum { V7_STRIP_NONE, V7_STRIP_PROGRESS, V7_STRIP_STEPS, V7_STRIP_COOL, V7_STRIP_DONE, V7_STRIP_TRY, V7_STRIP_LAST, V7_STRIP_LOADING } paddy_v7_strip_t;
+/* Which buttons the right of the card shows. */
+typedef enum { V7_ACT_NONE, V7_ACT_PRINT, V7_ACT_CANCEL, V7_ACT_PAUSE_STOP, V7_ACT_RESUME_STOP, V7_ACT_CLEAR, V7_ACT_DETAILS_DISMISS, V7_ACT_DETAILS_FIX,
+               V7_ACT_STOP_ONLY } paddy_v7_act_t;
+
+typedef struct {
+    paddy_v7_id_t id;
+    const char *title, *sub; /* sub is the printer's own words or the job name when the table has none: never NULL */
+    paddy_v7_tone_t tone;
+    paddy_v7_strip_t strip;
+    paddy_v7_act_t acts;
+    int step;      /* the prepare step 1..5 (Bed, Level, Clean, Nozzle, Print); 0 when the state is not one */
+    bool problem;  /* shows the error detail ("What happened") */
+    bool pulse;    /* the dot next to the title pulses */
+} paddy_v7_info_t;
+
+/* The inputs the mapping needs beyond the printer state. show: paddy_select_show; connecting: the first reply has not come yet. */
+void paddy_v7_classify(const paddy_state_t *s, const paddy_view_t *v, paddy_show_t show, bool connecting, bool updating, paddy_v7_info_t *out);
+
+/* The "What happened" text for a problem state: the code (the printer's own when it sent one), the plain explanation and three steps. false when the state has none. */
+typedef struct { const char *title, *why, *steps[3], *first; } paddy_v7_help_t;
+bool paddy_v7_help(paddy_v7_id_t id, paddy_v7_help_t *out);
+
+/* States the printer's report has no signal for yet (the screens exist, nothing sends the state): see paddy_v7_has_signal. */
+bool paddy_v7_has_signal(paddy_v7_id_t id);
+#endif

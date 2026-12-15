@@ -1,0 +1,97 @@
+/* The v7 redesign's logic: the theme choice and the state the Home screen names. */
+#include "paddy_v7.h"
+#include <stdio.h>
+#include <string.h>
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+
+static paddy_v7_info_t run(paddy_state_t *s) {
+    paddy_view_t v;
+    paddy_v7_info_t o;
+    paddy_view_derive(s, false, &v);
+    paddy_v7_classify(s, &v, s->online ? PADDY_SHOW_NORMAL : PADDY_SHOW_PRINTER_OFFLINE, false, false, &o);
+    return o;
+}
+static paddy_state_t st(const char *phase, const char *word) {
+    paddy_state_t s;
+    memset(&s, 0, sizeof s);
+    s.online = true;
+    snprintf(s.phase, sizeof s.phase, "%s", phase);
+    snprintf(s.stage_word, sizeof s.stage_word, "%s", word);
+    snprintf(s.job, sizeof s.job, "Benchy.3mf");
+    s.bed_now = 24; s.nozzle_now = 25;
+    return s;
+}
+
+int main(void) {
+    CHECK(paddy_theme_clamp(0) == 0 && paddy_theme_clamp(3) == 3);
+    CHECK(paddy_theme_clamp(-1) == 0 && paddy_theme_clamp(4) == 0 && paddy_theme_clamp(99) == 0);
+    CHECK(paddy_theme_look(PADDY_TH_DARK, true) == PADDY_LOOK_DARK);
+    CHECK(paddy_theme_look(PADDY_TH_LIGHT, false) == PADDY_LOOK_LIGHT);
+    CHECK(paddy_theme_look(PADDY_TH_PLAYFUL, true) == PADDY_LOOK_PLAYFUL);
+    CHECK(paddy_theme_look(PADDY_TH_AUTO, true) == PADDY_LOOK_LIGHT);
+    CHECK(paddy_theme_look(PADDY_TH_AUTO, false) == PADDY_LOOK_DARK);
+    CHECK(paddy_theme_look(77, true) == PADDY_LOOK_DARK);
+    CHECK(paddy_theme_is_auto(2) && !paddy_theme_is_auto(3));
+    CHECK(!strcmp(paddy_theme_name(3), "Playful") && !strcmp(paddy_theme_name(-5), "Pro dark"));
+
+    paddy_state_t s = st("idle", "");
+    CHECK(run(&s).id == V7_READY);
+    s = st("printing", "");
+    paddy_v7_info_t o = run(&s);
+    CHECK(o.id == V7_PRINTING && o.strip == V7_STRIP_PROGRESS && !strcmp(o.sub, "Benchy.3mf") && o.acts == V7_ACT_PAUSE_STOP);
+    s = st("printing", "Checking first layer"); CHECK(run(&s).id == V7_FIRSTLAYER);
+    s = st("prepare", "Leveling the bed"); o = run(&s); CHECK(o.id == V7_LEVEL && o.step == 2 && o.strip == V7_STRIP_STEPS);
+    s = st("prepare", "Heating the bed"); CHECK(run(&s).id == V7_HEATBED);
+    s = st("prepare", "Homing the toolhead"); CHECK(run(&s).id == V7_HOMING);
+    s = st("prepare", "Cleaning the nozzle"); CHECK(run(&s).id == V7_CLEAN);
+    s = st("prepare", "Scanning the bed"); CHECK(run(&s).id == V7_SCAN);
+    s = st("prepare", "Identifying the plate"); CHECK(run(&s).id == V7_PLATE);
+    s = st("prepare", "Calibrating flow"); CHECK(run(&s).id == V7_CALIB);
+    s = st("prepare", "Motor noise test"); CHECK(run(&s).id == V7_MOTORS);
+    s = st("prepare", ""); s.bed_target = 60; s.bed_now = 30; CHECK(run(&s).id == V7_HEATBED);
+    s = st("prepare", ""); s.bed_target = 60; s.bed_now = 60; s.nozzle_target = 220; s.nozzle_now = 100; CHECK(run(&s).id == V7_HEATNOZ);
+    s = st("prepare", ""); s.caps_chamber = true; s.chamber_target = 45; s.chamber_now = 25; CHECK(run(&s).id == V7_HEATCHAM);
+    s = st("prepare", ""); CHECK(run(&s).id == V7_LOADINFO);
+    s = st("paused", ""); CHECK(run(&s).id == V7_PAUSED);
+    s = st("paused", "Paused by the file"); CHECK(run(&s).id == V7_PAUSEFILE);
+    s = st("paused", "Paused, step skipped"); CHECK(run(&s).id == V7_PAUSESKIP);
+    s = st("paused", "Paused by you"); o = run(&s); CHECK(o.id == V7_PAUSED && o.acts == V7_ACT_RESUME_STOP);
+    s = st("printing", "Changing filament"); CHECK(run(&s).id == V7_FILCHANGE);
+    s = st("printing", "Loading filament"); CHECK(run(&s).id == V7_FILLOAD);
+    s = st("idle", "Unloading filament"); CHECK(run(&s).id == V7_FILUNLOAD);
+    s = st("printing", "Nozzle covered"); o = run(&s); CHECK(o.id == V7_COVERED && o.problem && o.tone == V7_TONE_WARN);
+    s = st("printing", "Nozzle heat problem"); CHECK(run(&s).id == V7_NOZHEAT);
+    s = st("printing", "Cutter problem"); CHECK(run(&s).id == V7_CUTTER);
+    s = st("printing", "AMS lost"); CHECK(run(&s).id == V7_AMSLOST);
+    s = st("printing", "Heat break fan is slow"); CHECK(run(&s).id == V7_HBFAN);
+    s = st("printing", "Front cover is open"); CHECK(run(&s).id == V7_COVER);
+    s = st("printing", "Bed heat problem"); CHECK(run(&s).id == V7_BEDHEAT);
+    s = st("printing", "Chamber heat problem"); CHECK(run(&s).id == V7_CHAMHEAT);
+    s = st("printing", "First layer problem"); CHECK(run(&s).id == V7_FIRSTBAD);
+    s = st("failed", ""); s.ended_at = 1000; s.server_now = 1100; o = run(&s); CHECK(o.id == V7_FAILED && o.problem);
+    s = st("done", ""); s.ended_at = 1000; s.server_now = 1100; s.bed_now = 24; s.nozzle_now = 30; o = run(&s);
+    CHECK(o.id == V7_COMPLETE && o.strip == V7_STRIP_DONE && o.acts == V7_ACT_CLEAR);
+    s = st("done", ""); s.ended_at = 1000; s.server_now = 1100; s.bed_now = 60; s.nozzle_now = 150; CHECK(run(&s).id == V7_COOLING);
+    s = st("paused", ""); snprintf(s.error, sizeof s.error, "ran out"); CHECK(run(&s).id == V7_RUNOUT);
+    s = st("printing", ""); snprintf(s.watch_alert, sizeof s.watch_alert, "warning"); snprintf(s.watch_status, sizeof s.watch_status, "warning");
+    snprintf(s.watch_problem, sizeof s.watch_problem, "spaghetti"); s.watch_alert_at = 5; CHECK(run(&s).id == V7_AISPAG);
+    s = st("idle", ""); s.caps_door = true; s.door = true; CHECK(run(&s).id == V7_COVER);
+
+    paddy_view_t v; paddy_v7_info_t i2;
+    s = st("idle", ""); s.online = false; paddy_view_derive(&s, false, &v);
+    paddy_v7_classify(&s, &v, PADDY_SHOW_PRINTER_OFFLINE, false, false, &i2); CHECK(i2.id == V7_OFFLINE && i2.problem);
+    paddy_v7_classify(&s, &v, PADDY_SHOW_WRONG_CODE, false, false, &i2); CHECK(i2.id == V7_BADCODE);
+    paddy_v7_classify(NULL, &v, PADDY_SHOW_NORMAL, false, false, &i2); CHECK(i2.id == V7_CONNECTING);
+    paddy_v7_classify(&s, &v, PADDY_SHOW_NORMAL, false, true, &i2); CHECK(i2.id == V7_UPDATING);
+
+    int with_help = 0;
+    for (int k = 0; k < V7_COUNT; k++) {
+        paddy_v7_help_t h;
+        if (paddy_v7_help((paddy_v7_id_t)k, &h)) { with_help++; CHECK(h.title && h.why && h.steps[0] && h.steps[1] && h.steps[2] && h.first); }
+    }
+    CHECK(with_help >= 14);
+    CHECK(!paddy_v7_has_signal(V7_CANCELLED) && paddy_v7_has_signal(V7_PRINTING));
+    printf(fails ? "v7: %d FAILED\n" : "v7: all passed\n", fails);
+    return fails != 0;
+}
