@@ -201,6 +201,18 @@ static void v7_rail(lv_obj_t *r, int active) {
     v7_icon(cb, I_CAM, 28, 18, 44, active == S_CAMERA ? P.acc : P.dim);
 }
 
+/* The AMS reports dryness 1..5 (5 is driest). Plain words: 1 Dry, 2 Good, 3 Humid (amber), 4 Too humid (red); 0 unknown. */
+static int v7_hum_word(int lvl) { return lvl >= 4 ? 1 : lvl == 3 ? 2 : lvl == 2 ? 3 : lvl == 1 ? 4 : 0; }
+static const char *v7_hum_text(int w) { static const char *const t[5] = {"", "Dry", "Good", "Humid", "Too humid"}; return t[w >= 0 && w < 5 ? w : 0]; }
+/* the slot shown: the picked spool on the Filament page, else the wettest one */
+static int v7_hum_level(void) {
+    int n = G.st.tray_count > 8 ? 8 : G.st.tray_count;
+    if (G.fil_sel >= 0 && G.fil_sel < n && G.st.trays[G.fil_sel].humidity > 0) return G.st.trays[G.fil_sel].humidity;
+    int best = 0;
+    for (int i = 0; i < n; i++) { int h = G.st.trays[i].humidity; if (h > 0 && (best == 0 || h < best)) best = h; }
+    return best;
+}
+
 static void v7_side(lv_obj_t *r) {
     int x = PADDY_W - SIDE_W;
     box(r, x, 0, SIDE_W, PADDY_H, P.rail, 0);
@@ -220,6 +232,10 @@ static void v7_side(lv_obj_t *r) {
         if (i == 0 || i == 1) {
             now = i ? G.v.bed_now : G.v.nozzle_now; tg = i ? G.v.bed_target : G.v.nozzle_target;
             if (tg > 0) { fill = hx(0xff9a63); tx = hx(0x241006); dm = hx(0x5a3416); filled = true; }
+        } else if (i == 2) {
+            int w2 = v7_hum_word(v7_hum_level());
+            if (w2 == 4) { fill = hx(0xff5b4d); tx = hx(0xffffff); dm = hx(0xffe3e0); filled = true; }
+            else if (w2 == 3) { fill = hx(0xffb020); tx = hx(0x241706); dm = hx(0x5a3d06); filled = true; }
         } else if (i == 3) {
             if (!(online_ok() && G.link == PADDY_LINK_LIVE)) { fill = hx(0xff5b4d); tx = hx(0xffffff); dm = hx(0xffe3e0); filled = true; }
         } else if (i == 4) {
@@ -247,20 +263,13 @@ static void v7_side(lv_obj_t *r) {
             if (tg > 0) snprintf(u, sizeof u, "Target %s", t); else snprintf(u, sizeof u, "Heater off");
             lab(c, u, 22, dm, 0, 98, cw8, LV_TEXT_ALIGN_CENTER);
         } else if (i == 2) {
-            lab(c, "Filament", 24, P.dim, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
-            int n = G.st.tray_count > 5 ? 5 : G.st.tray_count;
-            const paddy_tray_t *act_t = NULL;
-            int bw = 20, gp = 7, tw = n * bw + (n > 0 ? (n - 1) * gp : 0), x0 = (cw8 - tw) / 2;
-            for (int k2 = 0; k2 < n; k2++) {
-                const paddy_tray_t *t = &G.st.trays[k2];
-                if (t->active) act_t = t;
-                uint32_t rgb = 0x444444;
-                if (strlen(t->color) >= 7 && t->color[0] == '#') rgb = (uint32_t)strtoul(t->color + 1, NULL, 16);
-                lv_obj_t *s = box(c, x0 + k2 * (bw + gp), 46, bw, 50, hx(rgb), 10);
-                if (t->active) { lv_obj_set_style_border_width(s, 3, 0); lv_obj_set_style_border_color(s, P.text, 0); }
-            }
-            if (n == 0) lab(c, "No AMS", 26, P.dim, 0, 56, cw8, LV_TEXT_ALIGN_CENTER);
-            lab(c, act_t && act_t->type[0] ? act_t->type : n ? "Empty" : "", 24, P.dim, 0, 104, cw8, LV_TEXT_ALIGN_CENTER);
+            int lv = v7_hum_level(), w2 = v7_hum_word(lv);
+            lab(c, "Humidity", 24, dm, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
+            char hv[16];
+            if (lv > 0) snprintf(hv, sizeof hv, "%d/5", lv); else snprintf(hv, sizeof hv, "-");
+            lv_obj_t *vl = lab(c, hv, 46, filled ? tx : P.text, 0, 40, cw8, LV_TEXT_ALIGN_CENTER);
+            lv_obj_set_style_text_font(vl, FB(42), 0);
+            lab(c, w2 ? v7_hum_text(w2) : G.st.tray_count ? "Not reported" : "No AMS", 24, filled ? tx : w2 == 1 ? P.ok : P.dim, 0, 98, cw8, LV_TEXT_ALIGN_CENTER);
         } else if (i == 3) {
             bool ok = !filled;
             lab(c, "Wi-Fi", 24, dm, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
@@ -707,12 +716,22 @@ static void build_filaments_v7(lv_obj_t *r) {
         snprintf(d, sizeof d, "%s%s%s · %s", cn, rm[0] ? " · " : "", rm, innoz ? "in nozzle" : "ready");
     }
     labw(pn, d, 24, P.dim, 110, 68, pw - 130); /* wraps to a second line when it is long */
-    if (has && (cur->humidity > 0 || cur->temp > 0)) {
-        char hm[64], tt[24];
+    if (has && cur->humidity > 0) { /* the big humidity block: number in blue, the word, and a five-step meter colored by level */
+        int w2 = v7_hum_word(cur->humidity);
+        lv_color_t lc = w2 == 4 ? hx(0xff5b4d) : w2 == 3 ? hx(0xffb020) : hx(0x4da3ff);
+        char hn[8];
+        snprintf(hn, sizeof hn, "%d", cur->humidity);
+        lv_obj_t *nl = lab(pn, hn, 86, hx(0x4da3ff), 26, 126, 90, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(nl, FB(100), 0);
+        lab(pn, "of 5", 30, P.dim, 100, 176, 120, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *wl = lab(pn, v7_hum_text(w2), 42, lc, 220, 150, pw - 246, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(wl, FB(42), 0);
+        int mw = (pw - 52 - 4 * 8) / 5;
+        for (int k = 0; k < 5; k++) box(pn, 26 + k * (mw + 8), 250, mw, 14, k < 5 - cur->humidity + 1 ? lc : P.card2, 7);
+        char hm[96], tt[24];
         degs(tt, sizeof tt, (int)(cur->temp + 0.5));
-        if (cur->humidity > 0 && cur->temp > 0) snprintf(hm, sizeof hm, "Humidity %d of 5 · %s", cur->humidity, tt);
-        else if (cur->humidity > 0) snprintf(hm, sizeof hm, "Humidity %d of 5", cur->humidity); else snprintf(hm, sizeof hm, "%s", tt);
-        lab(pn, hm, 28, P.dim, 26, 140, pw - 52, LV_TEXT_ALIGN_LEFT);
+        if (cur->temp > 0) snprintf(hm, sizeof hm, "Humidity inside the AMS · %s", tt); else snprintf(hm, sizeof hm, "Humidity inside the AMS");
+        labw(pn, hm, 22, P.dim, 26, 280, pw - 52);
     }
     /* Load and Unload: the server has no command for them yet, so they are drawn but dimmed */
     int bw2 = (pw - 52 - 28) / 2;
