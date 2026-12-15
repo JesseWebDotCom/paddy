@@ -155,6 +155,7 @@ static void spin(int n) {
         lv_timer_handler();
     }
 }
+#define CX0_T 154
 #define PAGE(n) do { paddy_ui_set_home_page(n); spin(5); } while (0) /* home pages: 0 main, 1 printer, 2 print, 3 camera */
 static void tap_down(int x, int y) { PX = x; PY = y; PD = true; spin(6); }
 static void tap_up(void) { PD = false; spin(6); }
@@ -1342,10 +1343,49 @@ static void v7_shots(void) {
         v7_state("tmp", "printing", "", 42, 210, 60);
         EXPECT(tap_label("=i"));
         spin(10);
-        EXPECT(HAS("Progress") && HAS("Nozzle") && HAS("Got it"));
+        EXPECT(HAS("Got it") && HAS("Layer 154 / 368") && HAS("42%"));
         shot("info-printing");
+        { /* the pager: Print, Details, and a third page only when there is more to say; a swipe turns it, every page stays inside the margin */
+            int np = paddy_ui_info_pages();
+            printf("  info pages while printing: %d\n", np);
+            EXPECT(np == 2 || np == 3);
+            sheet_margin("info page 1");
+            for (int pgi = 1; pgi < np; pgi++) {
+                PX = 900; PY = 300; PD = true; spin(3); PX = 600; spin(2); PX = 300; spin(2); PD = false; spin(10); /* swipe left */
+                EXPECT(paddy_ui_info_page() == pgi);
+                char nm2[48]; snprintf(nm2, sizeof nm2, "info page %d", pgi + 1);
+                sheet_margin(nm2); snprintf(nm2, sizeof nm2, "info-printing-p%d", pgi + 1); shot(nm2);
+                if (pgi == 1) EXPECT(HAS("Nozzle / bed"));
+            }
+            PX = 300; PY = 300; PD = true; spin(3); PX = 600; spin(2); PX = 900; spin(2); PD = false; spin(10); /* swipe right */
+            EXPECT(paddy_ui_info_page() == np - 2);
+        }
         EXPECT(tap_label("Got it"));
         spin(10);
+        /* a tap on the progress card opens the same sheet */
+        tap_down(CX0_T + 300, 720 - 26 - 64); tap_up(); spin(10);
+        EXPECT(HAS("Got it") && paddy_ui_info_pages() >= 2 && paddy_ui_info_page() == 0);
+        EXPECT(tap_label("Got it"));
+        spin(10);
+        /* a job with filaments in its file has a third page */
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy_0.2mm_PLA.3mf\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff8800\",\"name\":\"Orange\"},{\"type\":\"PETG\",\"color\":\"#22aa66\",\"name\":\"Green\"}],\"grams\":24.5,\"plate\":1,\"source\":\"library\"}");
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        EXPECT(tap_label("=i")); spin(10);
+        printf("  info pages with filaments: %d\n", paddy_ui_info_pages());
+        EXPECT(paddy_ui_info_pages() == 3);
+        sheet_margin("info 3 page 1");
+        for (int pgi = 1; pgi < 3; pgi++) {
+            PX = 900; PY = 300; PD = true; spin(3); PX = 600; spin(2); PX = 300; spin(2); PD = false; spin(10);
+            char nm2[48]; snprintf(nm2, sizeof nm2, "info 3 page %d", pgi + 1); sheet_margin(nm2); snprintf(nm2, sizeof nm2, "info-fil-p%d", pgi + 1); shot(nm2);
+        }
+        EXPECT(tap_label("Got it")); spin(10);
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}");
+        v7_state("tmp", "idle", "", 0, 25, 24); /* a state that is not a job: one page, no dots */
+        EXPECT(tap_label("=i")); spin(10);
+        EXPECT(paddy_ui_info_pages() == 1);
+        sheet_margin("info single page");
+        EXPECT(tap_label("Got it")); spin(10);
+        v7_state("tmp", "printing", "", 42, 210, 60);
         EXPECT(!HAS("Right now"));
         v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60);
         EXPECT(tap_label("=i"));

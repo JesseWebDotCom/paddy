@@ -469,6 +469,11 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
     if (in->strip == V7_STRIP_NONE) return;
     lv_obj_t *s = box(r, CX0, sy, CW, 128, P.card, rr(22));
     lv_color_t tone = v7_tone(in->tone);
+    if (in->strip == V7_STRIP_PROGRESS && in->id != V7_UPDATING) { /* a tap on the progress card opens the same details sheet as the "i" */
+        lv_obj_t *tp = btn(s, 0, 0, CW, 128, NULL, 0, K_ICON, A_V7INFO, 0, 0);
+        lv_obj_set_style_bg_opa(tp, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_bg_opa(tp, LV_OPA_TRANSP, LV_STATE_PRESSED);
+    }
     switch (in->strip) {
     case V7_STRIP_PROGRESS: {
         /* the whole card is the progress bar: filled from the left with the state color, a solid 6 px leading edge */
@@ -678,6 +683,27 @@ static int v7_irow(lv_obj_t *bx, int y, const char *k, const char *v) {
 
 /* The details sheet behind the "i" button: a centered sheet over the page, at most 672 px tall and 24 px clear of every edge (the title and
  * the buttons stay put; at most 6 rows). While a job runs the rows are about the job; otherwise Right now and What next. */
+static bool v7_info_job(const paddy_v7_info_t *in) {
+    return in->id == V7_PRINTING || in->id == V7_FIRSTLAYER || in->id == V7_PAUSED || in->id == V7_PAUSEFILE || in->id == V7_PAUSESKIP || in->id == V7_FINISHING;
+}
+/* Is there a third page: the filaments this job uses, or an AI Watch verdict. */
+static bool v7_info_more(void) {
+    const paddy_pinfo_t *pi = pinfo_get();
+    bool fil = pi->loaded && pi->nfil > 0 && !strcmp(pi->job, G.st.job);
+    paddy_watch_chip_t wc;
+    paddy_watch_chip(&G.st, G.v.mode, now_s(), &wc);
+    return fil || wc.shown;
+}
+/* How many pages the details sheet has: one for a state that is not a job, otherwise Print and Details, and a third only when there is more to say. */
+static int v7_info_pages(void) {
+    paddy_v7_info_t in;
+    v7_info(&in);
+    return v7_info_job(&in) ? (v7_info_more() ? 3 : 2) : 1;
+}
+
+/* The details sheet, behind the "i" and the progress card: a centered sheet over the page, at most 672 px tall and 24 px clear of every edge. The title
+ * and the buttons stay put. A job gives a pager (swipe sideways, two or three dots): the Print page (the picture, the numbers), the Details rows,
+ * and when there is more, the filaments and the AI Watch verdict. Any other state is one page: Right now and What next. */
 static void v7_info_sheet(lv_obj_t *l) {
     paddy_v7_info_t in;
     v7_info(&in);
@@ -697,16 +723,43 @@ static void v7_info_sheet(lv_obj_t *l) {
     lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_add_flag(sb, LV_OBJ_FLAG_USER_1);
     int y = 156, rows = 0;
-    bool job = in.id == V7_PRINTING || in.id == V7_FIRSTLAYER || in.id == V7_PAUSED || in.id == V7_PAUSEFILE || in.id == V7_PAUSESKIP || in.id == V7_FINISHING;
+    const bool job = v7_info_job(&in);
+    const int np = v7_info_pages();
+    int pg = G.info_page < 0 ? 0 : G.info_page >= np ? np - 1 : G.info_page;
     char a[96], b2[48], tn[24], tb[24];
     degs(tn, sizeof tn, G.v.nozzle_now);
     degs(tb, sizeof tb, G.v.bed_now);
-    if (job) {
-        if (G.st.layers > 0) snprintf(a, sizeof a, "%d%% \xC2\xB7 Layer %d / %d", G.st.percent, G.st.layer, G.st.layers); else snprintf(a, sizeof a, "%d%%", G.st.percent);
-        y += v7_irow(bx, y, "Progress", a); rows++;
+    if (job && pg == 0) { /* Print: the model picture on the left, the numbers on the right */
+        const int px = 40, py = 150, ps = 360;
+        lv_obj_t *ph = box(bx, px, py, ps, ps, P.card2, rr(24));
+        const lv_image_dsc_t *pic = thumb_get(G.st.job, G.st.plate); /* the file's own picture through the same fetch and hardware decode as the library; it arrives a moment after the sheet opens */
+        if (pic) {
+            lv_obj_t *img = lv_image_create(ph);
+            lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
+            place_img(img, pic, ps, ps, false);
+        } else { /* none yet, or none at all: a box with the job name, as the Home picture does */
+            lv_obj_t *pn = labw(ph, G.st.job[0] ? G.st.job : in.title, 32, P.dim, 20, ps / 2 - 60, ps - 40);
+            lv_obj_set_style_text_align(pn, LV_TEXT_ALIGN_CENTER, 0);
+            lv_label_set_long_mode(pn, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_set_height(pn, 120);
+            lv_obj_add_flag(pn, LV_OBJ_FLAG_USER_1);
+        }
+        const int rx = px + ps + 40, rw = SW - rx - 40;
+        snprintf(a, sizeof a, "%d%%", G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent);
+        lv_obj_t *pc = lab(bx, a, 120, tone, rx, 146, rw, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(pc, FB(120), 0);
+        if (G.st.layers > 0) { snprintf(a, sizeof a, "Layer %d / %d", G.st.layer, G.st.layers); lab(bx, a, 36, P.text, rx, 290, rw, LV_TEXT_ALIGN_LEFT); }
         paddy_done_at(b2, sizeof b2, now_s(), rem_min(), G.pf.tz_min, G.pf.clock24);
-        if (rem_min() > 0) { y += v7_irow(bx, y, "Done at", !strncmp(b2, "Done at ", 8) ? b2 + 8 : b2); rows++; }
-        if (rem_min() > 0) { fmt_min(a, sizeof a, rem_min()); y += v7_irow(bx, y, "Time left", a); rows++; }
+        if (rem_min() > 0) {
+            snprintf(a, sizeof a, "Done at %s", !strncmp(b2, "Done at ", 8) ? b2 + 8 : b2);
+            lab(bx, a, 32, P.dim, rx, 346, rw, LV_TEXT_ALIGN_LEFT);
+            char tl[32];
+            fmt_min(tl, sizeof tl, rem_min());
+            lv_obj_t *tt = lab(bx, tl, 56, P.text, rx, 404, rw, LV_TEXT_ALIGN_LEFT);
+            lv_obj_set_style_text_font(tt, FB(56), 0);
+            lab(bx, "left", 28, P.dim, rx, 468, rw, LV_TEXT_ALIGN_LEFT);
+        }
+    } else if (job && pg == 1) { /* Details: nozzle and bed, the filament in use, speed, fans, plate */
         snprintf(a, sizeof a, "%s / %s", tn, tb);
         y += v7_irow(bx, y, "Nozzle / bed", a); rows++;
         int n = G.st.tray_count > 8 ? 8 : G.st.tray_count, ai = -1;
@@ -722,7 +775,38 @@ static void v7_info_sheet(lv_obj_t *l) {
         }
         static const char *const sn[4] = {"Silent", "Standard", "Sport", "Ludicrous"};
         static const int sp[4] = {50, 100, 124, 166};
-        if (G.st.speed >= 1 && G.st.speed <= 4 && rows < 6) { snprintf(a, sizeof a, "%s \xC2\xB7 %d%%", sn[G.st.speed - 1], sp[G.st.speed - 1]); y += v7_irow(bx, y, "Speed", a); rows++; }
+        if (G.st.speed >= 1 && G.st.speed <= 4) { snprintf(a, sizeof a, "%s \xC2\xB7 %d%%", sn[G.st.speed - 1], sp[G.st.speed - 1]); y += v7_irow(bx, y, "Speed", a); rows++; }
+        if (G.st.fan_part > 0 || G.st.fan_aux > 0 || G.st.fan_exhaust > 0) { snprintf(a, sizeof a, "Part %d%% \xC2\xB7 Aux %d%% \xC2\xB7 Chamber %d%%", G.st.fan_part, G.st.fan_aux, G.st.fan_exhaust); y += v7_irow(bx, y, "Fans", a); rows++; }
+        if (G.st.plate > 0) { snprintf(a, sizeof a, "Plate %d", G.st.plate); y += v7_irow(bx, y, "File", a); rows++; }
+    } else if (job && pg == 2) { /* the filaments of this job, then the AI Watch verdict */
+        const paddy_pinfo_t *pi = pinfo_get();
+        if (pi->loaded && pi->nfil > 0 && !strcmp(pi->job, G.st.job)) {
+            lab(bx, pi->grams > 0 ? "Filaments used" : "Filaments", 28, P.dim, 40, y, 400, LV_TEXT_ALIGN_LEFT);
+            if (pi->grams > 0) { snprintf(a, sizeof a, "%.0f g in all", pi->grams); lab(bx, a, 28, P.dim, SW - 40 - 300, y, 300, LV_TEXT_ALIGN_RIGHT); }
+            y += 44;
+            for (int i = 0; i < pi->nfil && i < PADDY_PINFO_FIL; i++) {
+                const paddy_pfil_t *f = &pi->fil[i];
+                uint32_t c = f->color[0] == '#' && strlen(f->color) >= 7 ? (uint32_t)strtoul(f->color + 1, NULL, 16) : 0x888888;
+                box(bx, 40, y + 12, 32, 32, hx(c), 16);
+                snprintf(a, sizeof a, "%s%s%s", f->type, f->name[0] ? " \xC2\xB7 " : "", f->name);
+                lab(bx, a, 32, P.text, 92, y + 6, SW - 92 - 40, LV_TEXT_ALIGN_LEFT);
+                y += 62;
+            }
+            y += 14;
+        }
+        paddy_watch_chip_t wc;
+        paddy_watch_chip(&G.st, G.v.mode, now_s(), &wc);
+        if (wc.shown) {
+            lab(bx, "AI Watch", 28, P.dim, 40, y, 400, LV_TEXT_ALIGN_LEFT);
+            y += 44;
+            lv_obj_t *wt = lab(bx, wc.text, 36, wc.level == PADDY_WATCH_FAIL ? P.err : wc.level == PADDY_WATCH_WARN ? P.warn : P.ok, 40, y, SW - 80, LV_TEXT_ALIGN_LEFT);
+            lv_label_set_long_mode(wt, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_add_flag(wt, LV_OBJ_FLAG_USER_1);
+            y += 56;
+            lv_obj_t *ws = lab(bx, wc.sub, 28, P.dim, 40, y, SW - 80, LV_TEXT_ALIGN_LEFT);
+            lv_label_set_long_mode(ws, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_add_flag(ws, LV_OBJ_FLAG_USER_1);
+        }
     } else {
         const char *now = V7_INFO[in.id][0] ? V7_INFO[in.id][0] : in.sub, *next = V7_INFO[in.id][1] ? V7_INFO[in.id][1] : "";
         if (in.problem && G.st.alert_count > 0 && G.st.alerts[0].text[0]) now = G.st.alerts[0].text; /* the printer's own message */
@@ -732,9 +816,13 @@ static void v7_info_sheet(lv_obj_t *l) {
         y += v7_irow(bx, y, "Nozzle / bed", a);
     }
     const int by = SH - 24 - 96, bw3 = in.problem ? 400 : SW - 80;
+    if (np > 1) { /* the page dots, just above the buttons */
+        const int dw = 14, gap = 14, tw = np * dw + (np - 1) * gap;
+        for (int i = 0; i < np; i++) box(bx, (SW - tw) / 2 + i * (dw + gap), by - 30, dw, dw, i == pg ? tone : P.line, dw / 2);
+    }
     btn(bx, 40, by, bw3, 96, "Got it", 36, K_PRI, A_CLOSE, 0, 0);
     if (in.problem) btn(bx, 40 + bw3 + 40, by, SW - 80 - bw3 - 40, 96, "Error details", 36, K_NORM, A_V7ERR, 0, 0);
-    (void)y;
+    (void)y; (void)rows;
 }
 
 static void build_home_v7(lv_obj_t *r) {

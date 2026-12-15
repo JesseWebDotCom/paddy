@@ -226,6 +226,7 @@ static struct {
     lv_obj_t *photo_l;
     paddy_cool_t cool;
     int hold_w; /* the width of the hold-to-stop bar */
+    int info_page; /* the details sheet is a pager: which page is showing (0 Print, 1 Details, 2 Filament and AI Watch) */
     int hd; /* what the keypad shows, in the unit on screen */
     int hk, hv; /* the temperature sheet: which heater (0 nozzle, 1 bed) and the value being chosen */
     int64_t watch_last; /* the AI Watch alert time already seen */
@@ -1396,6 +1397,7 @@ static const char *jname(void) {
 
 /* ---------- touch rules: one module (paddy_gesture.c) decides tap, swipe, scroll and hold ---------- */
 static int home_pages(void);
+static int v7_info_pages(void); /* paddy_v7ui.inc */
 static void v_pct_place(lv_obj_t *dg, int digits);
 static int home_pages(void);
 static void render_async_cb(void *u) { (void)u; G.rev++; render(true); }
@@ -1419,7 +1421,10 @@ static void gest_sample(lv_indev_t *in, bool down) {
         G.no_click = true;
         if (ev & PADDY_GE_UNPRESS) lv_indev_reset(in, NULL); /* the button under the finger lets go: no click will come */
     }
-    if (ev & (PADDY_GE_PAGE_LEFT | PADDY_GE_PAGE_RIGHT)) {
+    if ((ev & (PADDY_GE_PAGE_LEFT | PADDY_GE_PAGE_RIGHT)) && G.sheet == SH_INFO) { /* the details sheet: swipe left for the next page, right for the one before (no wrap) */
+        int n = v7_info_pages(), np = G.info_page + ((ev & PADDY_GE_PAGE_LEFT) ? 1 : -1);
+        if (np >= 0 && np < n) { G.info_page = np; lv_async_call(render_async_cb, NULL); }
+    } else if (ev & (PADDY_GE_PAGE_LEFT | PADDY_GE_PAGE_RIGHT)) {
         int x0 = G.gest.x0, y0 = G.gest.y0;
         if (G.pic_w && x0 >= G.pic_x && x0 < G.pic_x + G.pic_w && y0 >= G.pic_y && y0 < G.pic_y + G.pic_h) {
             int n = home_pages();
@@ -3796,7 +3801,7 @@ static void render(bool force) {
     uint32_t fk = full_key();
     bool full_changed = force || !G.built_full || fk != G.key_full;
     uint32_t rk = root_key();
-    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + (G.sheet == SH_HEAT ? G.hd * 7 + G.hv * 5 + G.hk * 3 : 0) + (G.sheet == SH_MORE ? G.st.light + 2 * skip_offered() : 0) + FT.sheet_rev * 131);
+    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + (G.sheet == SH_HEAT ? G.hd * 7 + G.hv * 5 + G.hk * 3 : 0) + (G.sheet == SH_INFO ? G.info_page * 13 : 0) + (G.sheet == SH_MORE ? G.st.light + 2 * skip_offered() : 0) + FT.sheet_rev * 131);
     if (force || !G.built_root || rk != G.key_root) {
         G.key_root = rk;
         rebuild_root();
@@ -4411,6 +4416,8 @@ void paddy_ui_set_presence_state(int state) {
 int paddy_ui_dialog(void) { return (int)dialog_now(); }
 int paddy_ui_stage(void) { return G.saver_stage; }
 int paddy_ui_screen(void) { return G.screen; }
+int paddy_ui_info_pages(void) { return G.sheet == SH_INFO ? v7_info_pages() : 0; }
+int paddy_ui_info_page(void) { return G.info_page; }
 void paddy_ui_saver_pos(int *x, int *y) {
     *x = lv_obj_get_x(G.saver_blk);
     *y = lv_obj_get_y(G.saver_blk);
@@ -5029,7 +5036,7 @@ static void act(int a, int v, int k) {
         break;
     }
     case A_CLOSE: G.sheet = SH_NONE; break;
-    case A_V7INFO: G.sheet = SH_INFO; break;
+    case A_V7INFO: G.sheet = SH_INFO; G.info_page = 0; break; /* the "i" and the progress card both come here */
     case A_V7ERR: G.sheet = SH_NONE; go(S_WHAT); break;
     case A_STOPASK: G.sheet = SH_STOP; break;
     case A_MORE: G.sheet = SH_MORE; break;

@@ -136,6 +136,8 @@ void paddy_ui_set_units_pref(int units); /* the simulator and tests: PADDY_UNITS
 void paddy_ui_set_anim_pref(bool on);  /* the simulator and tests */
 void paddy_ui_set_dim_pref(bool on);   /* the simulator and tests: "Dim side columns while active" */
 bool paddy_ui_cols_dimmed(void);
+int paddy_ui_info_pages(void); /* tests: pages of the open details sheet, 0 when it is closed */
+int paddy_ui_info_page(void);
 void paddy_ui_dim_probe(double *normal_rail, double *dimmed_rail, double *dimmed_page, bool *differs); /* tests: WCAG ratios of the main text */       /* the rail and the status column are in their calm level now */
 int paddy_ui_theme_shown(void);           /* the look on screen: 0 Pro dark, 1 Pro light, 2 Playful (Auto included) */
 bool paddy_ui_fading(void);               /* the cross fade between the two palettes is running */
