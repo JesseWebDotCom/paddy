@@ -113,7 +113,7 @@ void paddy_v7_classify(const paddy_state_t *s, const paddy_view_t *v, paddy_show
     if (show == PADDY_SHOW_WRONG_CODE) { fill(out, V7_BADCODE, s); return; }
     if (show != PADDY_SHOW_NORMAL || !s->online) { fill(out, V7_OFFLINE, s); return; }
 
-    paddy_v7_id_t w;
+    paddy_v7_id_t w = V7_READY;
     bool by_word = lookup(s->stage_word, &w);
     bool active = v->mode == PADDY_MODE_PRINTING || v->mode == PADDY_MODE_HEATING || v->mode == PADDY_MODE_PAUSED || v->mode == PADDY_MODE_LOWFIL || v->mode == PADDY_MODE_RUNOUT;
     /* AI Watch looked before the print and the heated bed is bare: the print must not start (the server's problem word is noplate) */
