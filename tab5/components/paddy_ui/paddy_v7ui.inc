@@ -511,7 +511,7 @@ static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
         }
         return;
     }
-    const int bh = 88, gap = 18;
+    const int bh = 88, gap = 32;
     int total = n * bh + (n - 1) * gap, y = top + (area - total) / 2;
     for (int i = 0; i < n; i++) {
         lv_obj_t *o = v7_btn(r, ax, y, aw, bh, b[i].ic, b[i].t, 40, b[i].kind, b[i].a, b[i].v, 0);
@@ -584,7 +584,7 @@ static const char *v7_speed_name(int s) {
 static void build_controls_v7(lv_obj_t *r) {
     build_shell_v7(r, S_CONTROLS);
     v7_page_head(r, "Controls", G.st.name, false);
-    const int gap = 20, w = (CW - 2 * gap) / 3, h = 250, y0 = 140;
+    const int gap = 28, w = (CW - 2 * gap) / 3, h = 240, y0 = 140;
     char t[40], u[24];
     degs(u, sizeof u, G.v.nozzle_now);
     v7_tile(r, CX0, y0, w, h, I_THERMO, "Nozzle", u, A_HEAT, 0, 0, G.v.nozzle_target > 0 ? 1 : 0);
@@ -693,9 +693,9 @@ static void build_filaments_v7(lv_obj_t *r) {
         lab(pn, hm, 28, P.dim, 26, 140, pw - 52, LV_TEXT_ALIGN_LEFT);
     }
     /* Load and Unload: the server has no command for them yet, so they are drawn but dimmed */
-    int bw2 = (pw - 52 - 14) / 2;
+    int bw2 = (pw - 52 - 28) / 2;
     lv_obj_t *lb = v7_btn(pn, 26, h - 26 - 116, bw2, 116, I_DOWN, "Load", 34, K_PRI, A_CLOSE, 0, 0);
-    lv_obj_t *ub = v7_btn(pn, 26 + bw2 + 14, h - 26 - 116, bw2, 116, I_UP, "Unload", 34, K_NORM, A_CLOSE, 0, 0);
+    lv_obj_t *ub = v7_btn(pn, 26 + bw2 + 28, h - 26 - 116, bw2, 116, I_UP, "Unload", 34, K_NORM, A_CLOSE, 0, 0);
     lv_obj_set_style_opa(lb, LV_OPA_50, 0);
     lv_obj_set_style_opa(ub, LV_OPA_50, 0);
     lab(pn, "Not on the printer yet", 22, P.dim, 26, h - 26 - 116 - 36, pw - 52, LV_TEXT_ALIGN_LEFT);
@@ -738,9 +738,9 @@ static void v7_fw_card(lv_obj_t *r, int x, int w, const char *title, const char 
 static void build_firmware_v7(lv_obj_t *r) {
     build_shell_v7(r, S_SETTINGS);
     v7_page_head(r, "Firmware", "Updates for the printer and this screen", true);
-    const int w = (CW - 20) / 2;
+    const int w = (CW - 28) / 2;
     v7_fw_card(r, CX0, w, "Printer", G.st.firmware, G.st.firmware_new, false);
-    v7_fw_card(r, CX0 + w + 20, w, "This screen", G.ota.state == PADDY_OTA_CURRENT ? "Newest software" : "This Tab5", G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? (G.ota.text[0] ? G.ota.text : "New software") : "", true);
+    v7_fw_card(r, CX0 + w + 28, w, "This screen", G.ota.state == PADDY_OTA_CURRENT ? "Newest software" : "This Tab5", G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? (G.ota.text[0] ? G.ota.text : "New software") : "", true);
 }
 
 /* One row of the Settings list: a 52 px icon box, the label, a value on the right and a chevron (92 px tall). */
@@ -772,7 +772,7 @@ static void build_settings_v7(lv_obj_t *r) {
     lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_set_style_pad_bottom(list, 20, 0);
-    const int step = 104;
+    const int step = 110;
     int y = 4;
     int nfw = v7_fw_count();
     char fv[24];
