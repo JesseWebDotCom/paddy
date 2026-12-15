@@ -217,7 +217,7 @@ static int sheet_walk(lv_obj_t *o, const char *what) {
         if (w < 1200 && h < 680) { /* not a full-width bar (the dim, the closing countdown) */
             if (a.x1 < 24 || a.y1 < 24 || a.x2 > 1280 - 24 - 1 || a.y2 > 720 - 24 - 1) {
                 bad++;
-                printf("   outside the 24 px margin (%s): x %d..%d y %d..%d\n", what, (int)a.x1, (int)a.x2, (int)a.y1, (int)a.y2);
+                printf("   outside the 24 px margin (%s): x %d..%d y %d..%d%s%s\n", what, (int)a.x1, (int)a.x2, (int)a.y1, (int)a.y2, lv_obj_check_type(c, &lv_label_class) ? " text " : "", lv_obj_check_type(c, &lv_label_class) ? lv_label_get_text(c) : "");
             }
         }
         bad += sheet_walk(c, what);
@@ -1332,6 +1332,7 @@ static void v7_shots(void) {
             bool strict = false;
             for (unsigned k = 0; k < sizeof fixed / sizeof fixed[0]; k++) if (!strcmp(fs[i], fixed[k])) strict = true;
             if (strict) { layout_rule(n, 60, 90); page_margin(n); }
+            if (!HAS("?")) printf("  page %s: no ? button\n", n);
             else printf("  page %s: not converted yet (not checked)\n", n);
         }
         paddy_ui_goto("home");
@@ -1382,6 +1383,19 @@ static void v7_shots(void) {
         paddy_ui_set_units_pref(PADDY_UNITS_F);
         if (tap_label("Heatbed")) { spin(10); shot("keypad-bed-F"); sheet_margin("temperature keypad F"); tap_label(LV_SYMBOL_CLOSE); spin(10); }
         paddy_ui_set_units_pref(PADDY_UNITS_C);
+        /* more sheets and pages inside the margin: What happened, the help lessons, a long job name and German-length words */
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60);
+        if (tap_label("=i")) { spin(10); if (tap_label("Error details")) { spin(10); layout_rule("what happened", 60, 90); page_margin("what happened"); paddy_ui_goto("home"); spin(6); } }
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        spin(400); /* the toast from the last command closes first */
+        if (tap_label("?")) { spin(10); sheet_margin("help lesson"); shot("help-lesson"); tap_label(LV_SYMBOL_CLOSE); tap_label("Got it"); spin(10); paddy_ui_goto("home"); }
+        {   /* a very long job name on Home and in the standby card */
+            char js[160];
+            (void)js;
+            v7_state("Ein sehr langer Auftragsname fuer Zahnradgehaeuse Gr 3 Mehrfarbig Version 12", "printing", "", 42, 210, 60);
+            shot("longjob-home"); layout_rule("long job home", 60, 90);
+            paddy_ui_goto("saver"); spin(6); shot("longjob-standby"); paddy_ui_goto("awake");
+        }
         v7_state("tmp", "printing", "", 42, 210, 60);
         EXPECT(tap_label("Stop"));
         spin(10);
