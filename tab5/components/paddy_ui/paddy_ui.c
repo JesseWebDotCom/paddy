@@ -1968,7 +1968,7 @@ static void build_details(lv_obj_t *r) {
     lv_obj_t *c = card(r, PADX, 132, PW, 166);
     lv_obj_t *th = box(c, 22, 18, 130, 130, hx(0x15171a), 20);
     printer_art(th, 12, 12, 106);
-    lab(c, G.st.job[0] ? jname() : "Print", 46, P.text, 178, 22, 960, LV_TEXT_ALIGN_LEFT);
+    { lv_obj_t *jl = lab(c, G.st.job[0] ? jname() : "Print", 46, P.text, 178, 22, PW - 178 - 24, LV_TEXT_ALIGN_LEFT); lv_label_set_long_mode(jl, LV_LABEL_LONG_MODE_DOTS); lv_obj_add_flag(jl, LV_OBJ_FLAG_USER_1); }
     const char *ptxt = done ? "Complete" : failed ? "Failed" : G.v.mode == PADDY_MODE_PAUSED ? "Paused" : busy() ? "Printing" : "Idle";
     lv_color_t pc = done ? P.ok : failed ? P.err : G.v.mode == PADDY_MODE_PAUSED ? P.warn : P.acc;
     lv_obj_t *pill = box(c, 178, 92, 170, 48, pc, LV_RADIUS_CIRCLE);
@@ -2734,18 +2734,20 @@ static void build_maint(lv_obj_t *r) {
     if (G.hist_state != 2) { loading_text(r, G.hist_state, "maintenance"); return; }
     for (int i = 0; i < G.hist.maint_count; i++) {
         const paddy_maint_t *m = &G.hist.maint[i];
-        int y = 124 + i * 100;
+        int y = 124 + i * 108;
         lv_obj_t *c = card(r, PADX, y, PW, 90);
-        lab(c, m->name, 32, P.text, 26, 6, 800, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *mn = lab(c, m->name, 32, P.text, 26, 6, PW - 26 - 170 - 28 - 26, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(mn, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(mn, LV_OBJ_FLAG_USER_1);
         lv_color_t col = m->due ? P.err : m->soon ? P.warn : P.acc;
-        lv_obj_t *bar = box(c, 26, 48, 600, 12, lv_color_mix(hx(0x808080), P.card, 90), 6);
-        box(bar, 0, 0, 600 * paddy_maint_pct(m) / 100, 12, col, 6);
+        lv_obj_t *bar = box(c, 26, 52, 380, 12, lv_color_mix(hx(0x808080), P.card, 90), 6);
+        box(bar, 0, 0, 380 * paddy_maint_pct(m) / 100, 12, col, 6);
         char t[48];
         paddy_maint_line(m, t, sizeof t);
-        lab(c, t, 26, m->due ? P.err : P.dim, 650, 40, 330, LV_TEXT_ALIGN_LEFT);
-        cbtn(c, PW - 26 - 170, 5, 170, 80, "Done", 32, m->due ? K_PRI : K_NORM, A_MDONE, i, 0);
+        lab(c, t, 24, m->due ? P.err : P.dim, 426, 42, PW - 426 - 170 - 28 - 26, LV_TEXT_ALIGN_LEFT);
+        cbtn(c, PW - 26 - 170, 1, 170, 88, "Done", 32, m->due ? K_PRI : K_NORM, A_MDONE, i, 0);
     }
-    lab(r, "Based on print hours. Intervals are suggestions: check Bambu's maintenance guide.", 26, P.dim, PADX + 8, 124 + G.hist.maint_count * 100 + 4, 1180, LV_TEXT_ALIGN_LEFT);
+    labw(r, "Based on print hours. Intervals are suggestions; see Bambu's guide.", 22, P.dim, PADX + 8, 124 + G.hist.maint_count * 108 + 2, PW - 16);
 }
 
 /* ---------- Printer notices and Activity ---------- */
@@ -2850,20 +2852,22 @@ static void build_activity(lv_obj_t *r) {
     top_sub(r, "Activity", false);
     if (G.audit_state != 2) { loading_text(r, G.audit_state, "activity"); return; }
     if (G.audit_n == 0) {
-        lab(r, "Nothing yet. Pauses, stops and other changes show up here.", 32, P.dim, PADX + 8, 140, 1150, LV_TEXT_ALIGN_LEFT);
+        labw(r, "Nothing yet. Pauses, stops and other changes show up here.", 32, P.dim, PADX + 8, 140, PW - 16);
         return;
     }
     int n = G.audit_n > 5 ? 5 : G.audit_n;
     for (int i = 0; i < n; i++) {
         const paddy_audit_t *e = &G.audit[i];
-        int y = 128 + i * 112;
-        lv_obj_t *c = card(r, PADX, y, PW, 100);
+        int y = 128 + i * 110;
+        lv_obj_t *c = card(r, PADX, y, PW, 92);
         char t[128], ago[32];
         snprintf(t, sizeof t, "%s %s", e->who, e->what);
-        lab(c, t, 32, P.text, 26, 12, 1140, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *al = lab(c, t, 32, P.text, 26, 8, PW - 52, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(al, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(al, LV_OBJ_FLAG_USER_1);
         if (e->at > 0 && now_s() > 0) paddy_ago(ago, sizeof ago, e->at, now_s());
         else ago[0] = 0;
-        lab(c, ago, 26, P.dim, 26, 56, 600, LV_TEXT_ALIGN_LEFT);
+        lab(c, ago, 26, P.dim, 26, 52, 600, LV_TEXT_ALIGN_LEFT);
     }
 }
 

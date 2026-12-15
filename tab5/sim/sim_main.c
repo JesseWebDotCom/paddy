@@ -1283,7 +1283,7 @@ static void v7_shots(void) {
             spin(10);
             snprintf(n, sizeof n, "feat-%s", fs[i]);
             shot(n);
-            static const char *const fixed[] = {"library", "queue", "history", "timelapse", "photos", "costs"}; /* batch 1; the rest follow */
+            static const char *const fixed[] = {"library", "queue", "history", "timelapse", "photos", "costs", "details", "maint", "activity", "objects", "network", "printers", "printer", "devices"}; /* batches 1 and 2; the rest follow */
             bool strict = false;
             for (unsigned k = 0; k < sizeof fixed / sizeof fixed[0]; k++) if (!strcmp(fs[i], fixed[k])) strict = true;
             if (strict) { layout_rule(n, 60, 90); page_margin(n); }

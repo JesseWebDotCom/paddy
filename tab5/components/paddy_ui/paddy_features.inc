@@ -127,17 +127,19 @@ static void f_loading(lv_obj_t *r, const char *t) { lab(r, t, 32, P.dim, PADX + 
 
 /* ---------- the printer and server screen ---------- */
 
+#define KVS 56 /* the height of one key and value row */
 static void f_kv(lv_obj_t *c, int i, const char *k, const char *v, lv_color_t vc) {
-    int cw = lv_obj_get_width(c), kw = cw * 2 / 5, vw = cw - 26 - 26 - kw;
-    lab(c, k, 30, P.dim, 26, 18 + i * 62, kw, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *vl = lab(c, v, 30, vc, 26 + kw, 18 + i * 62, vw, LV_TEXT_ALIGN_RIGHT);
+    lv_obj_update_layout(c);
+    int cw = lv_obj_get_width(c), kw = paddy_ui_text_width(k, 26) + 24, vw = cw - 26 - 26 - kw;
+    lab(c, k, 26, P.dim, 26, 14 + i * KVS + 2, kw, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *vl = lab(c, v, 28, vc, 26 + kw, 14 + i * KVS, vw, LV_TEXT_ALIGN_RIGHT);
     lv_label_set_long_mode(vl, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_add_flag(vl, LV_OBJ_FLAG_USER_1);
 }
 
 static void feat_build_network(lv_obj_t *r) {
     top_sub(r, "Printer & server", false);
-    lv_obj_t *p = card(r, PADX, 128, HW, 5 * 62 + 28);
+    lv_obj_t *p = card(r, PADX, 128, HW, 5 * KVS + 28);
     char nm[96], fw[64];
     if (G.st.name[0] && strcmp(G.st.name, G.st.model) != 0) snprintf(nm, sizeof nm, "%s (%s)", G.st.name, G.st.model);
     else snprintf(nm, sizeof nm, "%s", G.st.name[0] ? G.st.name : "-");
@@ -155,7 +157,7 @@ static void feat_build_network(lv_obj_t *r) {
         FT.srv_asked = lv_tick_get();
         f_get(PADDY_API_SERVER);
     }
-    lv_obj_t *s = card(r, PADX + HW + 24, 128, HW, 5 * 62 + 28);
+    lv_obj_t *s = card(r, PADX + HW + 24, 128, HW, 5 * KVS + 28);
     char up[32], dv[12];
     const paddy_server_t *sv = &FT.server;
     if (sv->loaded) paddy_uptime_text(up, sizeof up, sv->uptime);
@@ -165,21 +167,21 @@ static void feat_build_network(lv_obj_t *r) {
     f_kv(s, 2, "Address", sv->url[0] ? sv->url : (G.server_label[0] ? G.server_label : "-"), P.text);
     f_kv(s, 3, "Secure (https)", sv->loaded ? (sv->https ? "Yes" : "No") : "-", P.text);
     f_kv(s, 4, "Signed in", sv->loaded ? dv : "-", P.text);
-    int y = 128 + 5 * 62 + 28 + 20;
-    btn(r, PADX, y, HW, 76, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);
-    btn(r, PADX + HW + 24, y, HW, 76, "Sign out this screen", 30, K_DNG, A_ASK, C_SIGNOUT, 0);
+    int y = 128 + 5 * KVS + 28 + 20;
+    btn(r, PADX, y, HW, 88, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);
+    btn(r, PADX + HW + 24, y, HW, 88, "Sign out this screen", 30, K_DNG, A_ASK, C_SIGNOUT, 0);
     /* the Tab5's own software, updated from this server over the home network (ota.c) */
-    lv_obj_t *u = card(r, PADX, y + 92, PW, 92);
+    lv_obj_t *u = card(r, PADX, y + 88 + 18, PW, 88);
     char ut[120];
     if (G.ota.state == PADDY_OTA_LOADING) snprintf(ut, sizeof ut, "Downloading... %d%%", G.ota.pct);
     else snprintf(ut, sizeof ut, "%s", G.ota.text[0] ? G.ota.text : "Tab5 software");
-    lab(u, "Tab5 software", 26, P.dim, 28, 10, 400, LV_TEXT_ALIGN_LEFT);
-    lab(u, ut, 28, G.ota.state == PADDY_OTA_FAILED ? P.err : (G.ota.state == PADDY_OTA_CURRENT ? P.ok : P.text), 28, 46, 820, LV_TEXT_ALIGN_LEFT);
+    lab(u, "Tab5 software", 26, P.dim, 28, 6, 400, LV_TEXT_ALIGN_LEFT);
+    lab(u, ut, 28, G.ota.state == PADDY_OTA_FAILED ? P.err : (G.ota.state == PADDY_OTA_CURRENT ? P.ok : P.text), 28, 42, PW - 28 - 300 - 28 - 28, LV_TEXT_ALIGN_LEFT);
     if (!G.view && G.ota.state != PADDY_OTA_CHECKING && G.ota.state != PADDY_OTA_LOADING && G.ota.state != PADDY_OTA_RESTART) {
-        if (G.ota.state == PADDY_OTA_AVAILABLE) btn(u, PW - 28 - 300, 8, 300, 76, "Install", 30, K_PRI, A_OTA, 1, 0);
-        else btn(u, PW - 28 - 300, 8, 300, 76, "Check for update", 28, K_NORM, A_OTA, 0, 0);
+        if (G.ota.state == PADDY_OTA_AVAILABLE) btn(u, PW - 28 - 300, 0, 300, 88, "Install", 30, K_PRI, A_OTA, 1, 0);
+        else btn(u, PW - 28 - 300, 0, 300, 88, "Check for update", 28, K_NORM, A_OTA, 0, 0);
     }
-    lab(r, "Unofficial. Not endorsed by Bambu Lab.", 26, P.dim, PADX + 8, y + 196, PW - 16, LV_TEXT_ALIGN_LEFT);
+    lab(r, "Unofficial. Not endorsed by Bambu Lab.", 26, P.dim, PADX + 8, y + 88 + 18 + 88 + 2, PW - 16, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- connection info, the printer picker, printer details ---------- */
@@ -194,7 +196,7 @@ static void feat_build_wifi(lv_obj_t *r) {
         int hh = net_health();
         lab(r, net_health_words(), 32, hh == 0 ? P.ok : hh == 1 ? P.warn : P.err, 500, 44, 640, LV_TEXT_ALIGN_RIGHT);
     }
-    lv_obj_t *p = card(r, PADX, 128, HW, 5 * 62 + 28);
+    lv_obj_t *p = card(r, PADX, 128, HW, 5 * KVS + 28);
     char sig[48];
     if (G.net.ssid[0]) snprintf(sig, sizeof sig, "%s (%d dBm)", f_signal_word(G.net.rssi), G.net.rssi);
     else snprintf(sig, sizeof sig, "-");
@@ -205,7 +207,7 @@ static void feat_build_wifi(lv_obj_t *r) {
     char up[40] = "-";
     if (G.link_up_at > 0 && now_s() >= G.link_up_at) paddy_ago(up, sizeof up, G.link_up_at, now_s());
     f_kv(p, 4, "Last reconnect", G.link == PADDY_LINK_LIVE ? up : "Not connected", G.link == PADDY_LINK_LIVE ? P.ok : P.err);
-    lv_obj_t *q = card(r, PADX + HW + 24, 128, HW, 5 * 62 + 28);
+    lv_obj_t *q = card(r, PADX + HW + 24, 128, HW, 5 * KVS + 28);
     const paddy_printer_t *pr = FT.printers.count > 0 ? &FT.printers.items[G.printer_sel < FT.printers.count ? G.printer_sel : 0] : NULL;
     f_kv(q, 0, "Printer", G.st.online && !G.pr_pending ? "Connected" : G.pr_pending ? "Not answering" : "Not connected", G.st.online && !G.pr_pending ? P.ok : G.pr_pending ? P.warn : P.err);
     f_kv(q, 1, "Printer address", pr && pr->ip[0] ? pr->ip : "-", P.text);
@@ -214,9 +216,9 @@ static void feat_build_wifi(lv_obj_t *r) {
     if (G.st.last_seen > 0 && now_s() >= G.st.last_seen) paddy_ago(ls, sizeof ls, G.st.last_seen, now_s());
     f_kv(q, 3, "Last report", ls, P.text);
     f_kv(q, 4, "Server link", G.down_pending ? "Reconnecting" : G.link == PADDY_LINK_LIVE ? "Connected" : G.link == PADDY_LINK_401 ? "Needs sign-in" : "Not connected", G.link == PADDY_LINK_LIVE && !G.down_pending ? P.ok : G.down_pending ? P.warn : P.err);
-    int y = 128 + 5 * 62 + 28 + 20;
-    btn(r, PADX, y, HW, 76, "Printer details", 30, K_NORM, A_GO, S_PRINTER, 0);
-    btn(r, PADX + HW + 24, y, HW, 76, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);
+    int y = 128 + 5 * KVS + 28 + 20;
+    btn(r, PADX, y, HW, 88, "Printer details", 30, K_NORM, A_GO, S_PRINTER, 0);
+    btn(r, PADX + HW + 24, y, HW, 88, "Change Wi-Fi or server", 30, K_NORM, A_SETUP, 0, 0);
 }
 
 static void feat_build_printers(lv_obj_t *r) {
@@ -226,25 +228,29 @@ static void feat_build_printers(lv_obj_t *r) {
     for (int i = 0; i < pl->count; i++) {
         const paddy_printer_t *pr = &pl->items[i];
         bool sel = i == G.printer_sel || pl->count == 1;
-        lv_obj_t *c = btn(r, PADX, 128 + i * 108, PW, 96, NULL, 0, K_ICON, A_F, F_PRINTER_PICK, i);
+        lv_obj_t *c = btn(r, PADX, 128 + i * 114, PW, 96, NULL, 0, K_ICON, A_F, F_PRINTER_PICK, i);
         lv_obj_set_style_bg_color(c, sel ? P.card2 : P.card, 0);
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(c, 28, 0);
         dot(c, 30, 33, 28, pr->online ? P.ok : P.err);
         char sub[96];
         snprintf(sub, sizeof sub, "%s%s%s%s%s", pr->model, pr->tail[0] ? "  |  serial ends " : "", pr->tail, pr->ip[0] ? "  |  " : "", pr->ip);
-        lab(c, pr->name[0] ? pr->name : pr->model, 34, P.text, 84, 10, 800, LV_TEXT_ALIGN_LEFT);
-        lab(c, sub, 26, P.dim, 84, 54, 900, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *pn = lab(c, pr->name[0] ? pr->name : pr->model, 34, P.text, 84, 10, PW - 84 - 260 - 56, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(pn, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(pn, LV_OBJ_FLAG_USER_1);
+        lv_obj_t *ps = lab(c, sub, 26, P.dim, 84, 54, PW - 84 - 260 - 56, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(ps, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(ps, LV_OBJ_FLAG_USER_1);
         lab(c, sel ? "Selected  " LV_SYMBOL_RIGHT : "Select", 28, sel ? P.acc : P.dim, PW - 28 - 260, 30, 260, LV_TEXT_ALIGN_RIGHT);
     }
-    if (pl->count <= 1) labw(r, "Paddy talks to one printer. Tap it for its details.", 26, P.dim, PADX + 8, 128 + 108 + 8, PW - 16);
+    if (pl->count <= 1) labw(r, "Paddy talks to one printer. Tap it for its details.", 26, P.dim, PADX + 8, 128 + 114 + 4, PW - 16);
 }
 
 static void feat_build_printer(lv_obj_t *r) {
     top_sub(r, "Printer details", false);
     const paddy_printers_t *pl = &FT.printers;
     const paddy_printer_t *pr = pl->count > 0 ? &pl->items[G.printer_sel < pl->count ? G.printer_sel : 0] : NULL;
-    lv_obj_t *p = card(r, PADX, 128, HW, 5 * 62 + 28);
+    lv_obj_t *p = card(r, PADX, 128, HW, 5 * KVS + 28);
     f_kv(p, 0, "Name", pr && pr->name[0] ? pr->name : (G.st.name[0] ? G.st.name : "-"), P.text);
     f_kv(p, 1, "Model", pr && pr->model[0] ? pr->model : (G.st.model[0] ? G.st.model : "-"), P.text);
     char sn[16];
@@ -255,7 +261,7 @@ static void feat_build_printer(lv_obj_t *r) {
     if (G.st.firmware_new[0]) snprintf(fw, sizeof fw, "%s  (update %s)", G.st.firmware[0] ? G.st.firmware : "-", G.st.firmware_new);
     else snprintf(fw, sizeof fw, "%s", G.st.firmware[0] ? G.st.firmware : "-");
     f_kv(p, 4, "Firmware", fw, G.st.firmware_new[0] ? P.warn : P.text);
-    lv_obj_t *q = card(r, PADX + HW + 24, 128, HW, 5 * 62 + 28);
+    lv_obj_t *q = card(r, PADX + HW + 24, 128, HW, 5 * KVS + 28);
     char st[40], nz[40], wf[24];
     snprintf(st, sizeof st, "%s", !online_ok() ? "Not connected" : G.v.mode == PADDY_MODE_IDLE ? "Ready" : G.v.mode == PADDY_MODE_PRINTING ? "Printing" : G.v.mode == PADDY_MODE_PAUSED ? "Paused" : G.v.mode == PADDY_MODE_DONE ? "Finished" : G.v.mode == PADDY_MODE_FAILED ? "Failed" : "Busy");
     if (G.st.nozzle_mm > 0) snprintf(nz, sizeof nz, "%.1f mm", G.st.nozzle_mm);
@@ -266,9 +272,9 @@ static void feat_build_printer(lv_obj_t *r) {
     f_kv(q, 2, "Wi-Fi signal", wf, P.text);
     f_kv(q, 3, "Light", G.st.light ? "On" : "Off", P.text);
     f_kv(q, 4, "AMS slots", G.st.tray_count > 0 ? "Yes" : "No", P.text);
-    int y = 128 + 5 * 62 + 28 + 20;
-    btn(r, PADX, y, HW, 76, "All printers", 30, K_NORM, A_GO, S_PRINTERS, 0);
-    btn(r, PADX + HW + 24, y, HW, 76, "Connection info", 30, K_NORM, A_GO, S_WIFI, 0);
+    int y = 128 + 5 * KVS + 28 + 20;
+    btn(r, PADX, y, HW, 88, "All printers", 30, K_NORM, A_GO, S_PRINTERS, 0);
+    btn(r, PADX + HW + 24, y, HW, 88, "Connection info", 30, K_NORM, A_GO, S_WIFI, 0);
 }
 
 /* ---------- costs and timelapse ---------- */
@@ -516,7 +522,7 @@ static void feat_build_objects(lv_obj_t *r) {
     f_page_clamp(PK_OBJ, o->count, OBJ_PER);
     f_pager(r, PGX, PK_OBJ, f_pages(o->count, OBJ_PER));
     /* the plate: each object is a box the size and place it has in the file; tap one to pick it */
-    int pw = 560, ph = pw * o->image_h / o->image_w;
+    int pw = 500, ph = pw * o->image_h / o->image_w;
     if (ph > 400) { ph = 400; pw = ph * o->image_w / o->image_h; }
     lv_obj_t *plate = box(r, PADX, 128, pw, ph, hx(0x15171a), 20);
     for (int i = 0; i < o->count; i++) {
@@ -542,12 +548,12 @@ static void feat_build_objects(lv_obj_t *r) {
         const paddy_obj_t *ob = &o->objs[from + i];
         char t[48];
         snprintf(t, sizeof t, "%s%s", ob->name[0] ? ob->name : "Object", ob->skipped ? " (skipped)" : "");
-        lv_obj_t *b = btn(r, PADX + pw + 24, 128 + i * 88, PW - pw - 24, 80, t, 30, ob->skipped ? K_DNG : FT.objsel[from + i] ? K_SEL : K_NORM, A_F, F_OBJ_TOGGLE, from + i);
+        lv_obj_t *b = btn(r, PADX + pw + 28, 128 + i * 98, PW - pw - 28, 80, t, 30, ob->skipped ? K_DNG : FT.objsel[from + i] ? K_SEL : K_NORM, A_F, F_OBJ_TOGGLE, from + i);
         if (ob->skipped) disable(b);
     }
     char t[40];
     snprintf(t, sizeof t, LV_SYMBOL_CLOSE "  Skip %d selected", sel);
-    lv_obj_t *s = cbtn(r, PADX, 720 - 32 - 96, PW, 96, sel ? t : LV_SYMBOL_CLOSE "  Skip selected", 34, K_DNG, A_F, F_OBJ_SKIP, 0);
+    lv_obj_t *s = cbtn(r, PADX, 720 - 24 - 88, PW, 88, sel ? t : LV_SYMBOL_CLOSE "  Skip selected", 34, K_DNG, A_F, F_OBJ_SKIP, 0);
     if (!sel) disable(s);
 }
 
@@ -623,31 +629,37 @@ static void f_ago(char *out, size_t n, int64_t t) {
 static void feat_build_devices(lv_obj_t *r) {
     top_sub(r, "Signed-in screens", false);
     int y = 128, rows = 0;
-    for (int i = 0; i < FT.pend_n && rows < 5; i++, rows++, y += 100) {
+    for (int i = 0; i < FT.pend_n && rows < 4; i++, rows++, y += 176 + 18) { /* a screen asking to join: who, then three big buttons */
         const paddy_pending_t *p = &FT.pend[i];
-        lv_obj_t *c = f_row(r, y, 92);
+        lv_obj_t *c = f_row(r, y, 176);
         lv_obj_set_style_bg_color(c, P.warnbg, 0);
         char t[80], s[80];
         snprintf(t, sizeof t, "%s wants to join", p->name);
         snprintf(s, sizeof s, "Code %s from %s", p->code, p->ip);
-        lab(c, t, 30, P.text, 24, 8, 460, LV_TEXT_ALIGN_LEFT);
-        lab(c, s, 26, P.dim, 24, 50, 460, LV_TEXT_ALIGN_LEFT);
-        cbtn(c, 500, 6, 150, 80, "Deny", 28, K_NORM, A_F, F_DENY, i);
-        cbtn(c, 664, 6, 220, 80, "View only", 28, K_NORM, A_F, F_APPROVE_VIEW, i);
-        cbtn(c, 898, 6, 270, 80, "Approve", 30, K_PRI, A_F, F_APPROVE, i);
+        lab(c, t, 30, P.text, 24, 6, PW - 48, LV_TEXT_ALIGN_LEFT);
+        lab(c, s, 26, P.dim, 24, 44, PW - 48, LV_TEXT_ALIGN_LEFT);
+        const int bw3 = (PW - 48 - 2 * 28) / 3;
+        cbtn(c, 24, 80, bw3, 88, "Deny", 28, K_NORM, A_F, F_DENY, i);
+        cbtn(c, 24 + bw3 + 28, 80, bw3, 88, "View only", 28, K_NORM, A_F, F_APPROVE_VIEW, i);
+        cbtn(c, 24 + 2 * (bw3 + 28), 80, bw3, 88, "Approve", 30, K_PRI, A_F, F_APPROVE, i);
     }
     if (FT.dev_n == 0 && FT.pend_n == 0) f_loading(r, "Loading...");
-    for (int i = 0; i < FT.dev_n && rows < 5; i++, rows++, y += 100) {
+    for (int i = 0; i < FT.dev_n && rows < 5 && y < 520; i++, rows++, y += 110) {
         const paddy_dev_t *d = &FT.dev[i];
         lv_obj_t *c = f_row(r, y, 92);
-        char s[80], ago[32];
+        char s[96], ago[32];
         f_ago(ago, sizeof ago, d->last_seen);
-        snprintf(s, sizeof s, "%sLast used %s", d->view ? "View only, " : "", ago);
-        lab(c, d->name, 30, P.text, 24, 8, 480, LV_TEXT_ALIGN_LEFT);
-        if (d->current) lab(c, "This screen", 26, P.acc, 280, 10, 220, LV_TEXT_ALIGN_LEFT);
-        lab(c, s, 26, P.dim, 24, 50, 560, LV_TEXT_ALIGN_LEFT);
-        if (!d->current && !G.view) cbtn(c, 600, 6, 270, 80, d->view ? "Give control" : "View only", 28, K_NORM, A_F, F_ROLE, i);
-        cbtn(c, 884, 6, 284, 80, d->current ? "Sign out" : "Remove", 28, d->current ? K_NORM : K_DNG, A_F, F_DEVDEL, i);
+        snprintf(s, sizeof s, "%s%sLast used %s", d->current ? "This screen  |  " : "", d->view ? "View only, " : "", ago);
+        const bool role = !d->current && !G.view;
+        const int bwr = 220, textw = PW - 24 - (role ? bwr + 28 : 0) - 24 - bwr - 28;
+        lv_obj_t *dn = lab(c, d->name, 30, P.text, 24, 8, textw, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(dn, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(dn, LV_OBJ_FLAG_USER_1);
+        lv_obj_t *dl = lab(c, s, 24, d->current ? P.acc : P.dim, 24, 50, textw, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(dl, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_add_flag(dl, LV_OBJ_FLAG_USER_1);
+        if (role) cbtn(c, PW - 24 - bwr - 28 - bwr, 2, bwr, 88, d->view ? "Give control" : "View only", 26, K_NORM, A_F, F_ROLE, i);
+        cbtn(c, PW - 24 - bwr, 2, bwr, 88, d->current ? "Sign out" : "Remove", 28, d->current ? K_NORM : K_DNG, A_F, F_DEVDEL, i);
     }
 }
 
