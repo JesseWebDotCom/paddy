@@ -1189,6 +1189,13 @@ static void v7_shots(void) {
         paddy_ui_set_units_pref(PADDY_UNITS_C);
         v7_job = "Benchy_0.2mm_PLA.3mf";
     }
+    { /* every other feature screen, as it is today, for the audit against the mockup */
+        static const char *const fs[] = {"details", "camera", "network", "history", "maint", "activity", "sounds", "photos", "library", "queue", "objects", "timelapse", "costs",
+                                         "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        for (unsigned i = 0; i < sizeof fs / sizeof fs[0]; i++) { char n[64]; paddy_ui_goto(fs[i]); spin(10); snprintf(n, sizeof n, "feat-%s", fs[i]); shot(n); }
+        paddy_ui_goto("home");
+    }
     { paddy_ui_goto("wifi"); spin(10); shot("wifi-v7"); layout_rule("wifi v7", 40, 60); EXPECT(HAS("Rescan")); paddy_ui_goto("home"); }
     { /* the "i" button opens the details sheet, Error details opens What happened, a tap outside closes it */
         v7_state("tmp", "printing", "", 42, 210, 60);
