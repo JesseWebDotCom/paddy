@@ -575,7 +575,7 @@ static void live_text(const bind_t *b, char *out, size_t n) {
     case B_PCTD: snprintf(out, n, "%d", v->mode == PADDY_MODE_DONE ? 100 : s->percent < 0 ? 0 : s->percent > 100 ? 100 : s->percent); break;
     case B_AGO: if (s->ended_at > 0) paddy_ago(out, n, s->ended_at, now_s()); else snprintf(out, n, "just now"); break;
     case B_REMAIN: fmt_min(out, n, rem_min()); break;
-    case B_REMAINC: { fmt_min(out, n, rem_min()); size_t k2 = 0; for (size_t i = 0; out[i]; i++) if (out[i] != ' ') out[k2++] = out[i]; out[k2] = 0; break; } /* "1h24m": tight */
+    case B_REMAINC: { fmt_min(out, n, rem_min()); size_t k2 = 0; for (size_t i = 0; out[i]; i++) { if (out[i] == ' ' && (out[i + 1] == 'h' || out[i + 1] == 'm' || out[i + 1] == 'd')) continue; out[k2++] = out[i]; } out[k2] = 0; break; } /* "1h 24m": the unit hugs its number */
     case B_LAYERLINE: {
         if (b->arg == 4) { /* "Ready at 2:40 PM" */
             char fa[40];

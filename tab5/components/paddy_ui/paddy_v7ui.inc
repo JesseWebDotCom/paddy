@@ -281,6 +281,12 @@ static void build_shell_v7(lv_obj_t *r, int active) {
     s_npts = 0;
     v7_rail(r, active);
     v7_side(r);
+    /* the round "?" on every page: top right of the page area, 76 px visible, 88 px to touch; it opens the guided Help for this screen */
+    lv_obj_t *hb = btn(r, CX0 + CW - 88, 6, 88, 88, "?", 40, K_ICON, A_HELP, 0, 0);
+    lv_obj_set_style_radius(hb, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(hb, P.card2, 0);
+    lv_obj_set_style_bg_opa(hb, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(hb, 0), V7_ISPLAY() ? hx(0xff6fa5) : P.acc, 0);
 }
 
 /* A page title and a way back, in the content area: "Controls" with a smaller line beside it. */
@@ -303,7 +309,7 @@ static void nz_exec(void *o, int32_t v) { lv_obj_set_x((lv_obj_t *)o, v); }
 
 static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *in) {
     lv_color_t tone = v7_tone(in->tone);
-    int fw = 300, fh = 330, fx = (cw - fw) / 2, fy = 26;
+    int fw = 300, fh = ch - 56, fx = (cw - fw) / 2, fy = 26;
     lv_obj_t *fr = box(card_, fx, fy, fw, fh, P.card2, rr(28));
     lv_obj_set_style_border_width(fr, 4, 0);
     lv_obj_set_style_border_color(fr, in->problem ? tone : P.line, 0);
@@ -358,27 +364,33 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
 /* ---------- the bottom strip ---------- */
 
 static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
-    const int sy = PADDY_H - 26 - 150;
+    const int sy = PADDY_H - 26 - 128;
     if (in->strip == V7_STRIP_NONE) return;
-    lv_obj_t *s = box(r, CX0, sy, CW, 150, P.card, rr(22));
+    lv_obj_t *s = box(r, CX0, sy, CW, 128, P.card, rr(22));
+    lv_obj_set_style_clip_corner(s, true, 0);
     lv_color_t tone = v7_tone(in->tone);
     switch (in->strip) {
     case V7_STRIP_PROGRESS: {
-        lv_obj_t *pc = lab(s, "", 100, P.text, 20, 18, 232, LV_TEXT_ALIGN_LEFT);
+        /* the whole card is the progress bar: filled from the left with the state color, a solid 6 px leading edge */
+        if (in->id != V7_FAILED && in->id != V7_UPDATING) {
+            lv_obj_t *fill = box(s, 0, 0, 0, 128, lv_color_mix(tone, P.card, 120), 0);
+            lv_obj_set_width(fill, CW * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100);
+            box(fill, 0, 0, 6, 128, tone, 0);
+            lv_obj_align(lv_obj_get_child(fill, 0), LV_ALIGN_TOP_RIGHT, 0, 0);
+            bound(fill, B_BAR, 0);
+        }
+        lv_obj_t *pc = lab(s, "", 100, P.text, 28, 2, 280, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(pc, G.st.percent >= 100 ? FB(60) : FB(100), 0);
         if (in->id == V7_UPDATING) lv_label_set_text(pc, "");
         else bound(pc, B_PCT, 0);
-        int bx = 254, bw = CW - bx - 262;
-        lv_obj_t *track = box(s, bx, 38, bw, 38, P.card2, 19);
-        lv_obj_t *fill = box(track, 0, 0, 0, 38, tone, 19);
-        lv_obj_set_width(fill, bw * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100);
-        bound(fill, B_BAR, 0);
-        bound(lab(s, "", 22, P.dim, bx, 98, bw * 50 / 100, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
-        bound(lab(s, "", 22, P.dim, bx + bw * 50 / 100, 98, bw * 50 / 100, LV_TEXT_ALIGN_RIGHT), B_LAYERLINE, 4);
-        lv_obj_t *tl = lab(s, "", 60, P.text, CW - 240 - 24, 26, 240, LV_TEXT_ALIGN_RIGHT);
+        lv_obj_t *ll = lab(s, "", 34, P.text, 330, 26, 330, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(ll, FB(30), 0);
+        bound(ll, B_LAYERLINE, 5);
+        bound(lab(s, "", 28, P.dim, 330, 72, 330, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4);
+        lv_obj_t *tl = lab(s, "", 60, P.text, CW - 260 - 28, 14, 260, LV_TEXT_ALIGN_RIGHT);
         lv_obj_set_style_text_font(tl, FB(60), 0);
-        bound(tl, B_REMAIN, 0);
-        lab(s, "left", 26, P.dim, CW - 264, 96, 240, LV_TEXT_ALIGN_RIGHT);
+        bound(tl, B_REMAINC, 0);
+        lab(s, "left", 28, P.dim, CW - 260 - 28, 78, 260, LV_TEXT_ALIGN_RIGHT);
         break;
     }
     case V7_STRIP_STEPS: {
@@ -463,7 +475,7 @@ static void v7_info(paddy_v7_info_t *in) {
 }
 
 static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
-    const int ax = CX0 + 500 + 26, aw = CW - 500 - 26, top = 134, area = 392;
+    const int ax = CX0 + 500 + 26, aw = CW - 500 - 26, top = 130, area = 416;
     typedef struct { int ic; const char *t; int kind, a, v; } ab7_t;
     ab7_t b[2];
     int n = 0;
@@ -499,7 +511,7 @@ static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
         }
         return;
     }
-    const int bh = 116, gap = 14;
+    const int bh = 88, gap = 18;
     int total = n * bh + (n - 1) * gap, y = top + (area - total) / 2;
     for (int i = 0; i < n; i++) {
         lv_obj_t *o = v7_btn(r, ax, y, aw, bh, b[i].ic, b[i].t, 40, b[i].kind, b[i].a, b[i].v, 0);
@@ -530,13 +542,13 @@ static void build_home_v7(lv_obj_t *r) {
     lab(r, "i", 34, P.onacc, ix, iy + (dd - 42) / 2, dd, LV_TEXT_ALIGN_CENTER);
     lv_obj_t *sb = lab(r, in.sub, 26, P.dim, tx, 100, CW - (tx - CX0), LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
-    if (G.view) view_tag(r, CX0 + CW - 170, 40, 170);
+    if (G.view) view_tag(r, CX0 + CW - 270, 40, 170);
     /* the picture card */
-    lv_obj_t *card_ = box(r, CX0, 134, 500, 392, V7_ISPLAY() ? hx(0xfff8ef) : P.card, rr(22));
+    lv_obj_t *card_ = box(r, CX0, 130, 500, 416, V7_ISPLAY() ? hx(0xfff8ef) : P.card, rr(22));
     lv_obj_set_style_border_width(card_, V7_ISPLAY() ? 3 : 1, 0);
     lv_obj_set_style_border_color(card_, V7_ISPLAY() ? hx(0xffd0a0) : P.line, 0);
-    v7_printer(card_, 500, 392, &in);
-    lv_obj_t *tap = btn(r, CX0, 134, 500, 392, NULL, 0, K_ICON, A_GO, S_PRINTER, 0); /* a tap on the picture opens the printer's details */
+    v7_printer(card_, 500, 416, &in);
+    lv_obj_t *tap = btn(r, CX0, 130, 500, 416, NULL, 0, K_ICON, A_GO, S_PRINTER, 0); /* a tap on the picture opens the printer's details */
     lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
     v7_actions(r, &in);
     v7_strip(r, &in);
