@@ -201,8 +201,10 @@ static void v7_rail(lv_obj_t *r, int active) {
     v7_icon(cb, I_CAM, 28, 18, 44, active == S_CAMERA ? P.acc : P.dim);
 }
 
-/* The AMS reports dryness 1..5 (5 is driest). Plain words: 1 Dry, 2 Good, 3 Humid (amber), 4 Too humid (red); 0 unknown. */
-static int v7_hum_word(int lvl) { return lvl >= 4 ? 1 : lvl == 3 ? 2 : lvl == 2 ? 3 : lvl == 1 ? 4 : 0; }
+/* The AMS reports dryness as a level 1..5 (5 is driest), not a percent. Shown as a percent (about): 5 = 15, 4 = 30, 3 = 50, 2 = 70, 1 = 85.
+ * Words: Dry (40 or less), Good (41 to 60), Humid (61 to 75, amber), Too humid (over 75, red). 0 is unknown. */
+static int v7_hum_pct(int lvl) { static const int p[6] = {0, 85, 70, 50, 30, 15}; return lvl >= 1 && lvl <= 5 ? p[lvl] : 0; }
+static int v7_hum_word(int lvl) { int p = v7_hum_pct(lvl); return !p ? 0 : p <= 40 ? 1 : p <= 60 ? 2 : p <= 75 ? 3 : 4; }
 static const char *v7_hum_text(int w) { static const char *const t[5] = {"", "Dry", "Good", "Humid", "Too humid"}; return t[w >= 0 && w < 5 ? w : 0]; }
 /* the slot shown: the picked spool on the Filament page, else the wettest one */
 static int v7_hum_level(void) {
@@ -264,12 +266,23 @@ static void v7_side(lv_obj_t *r) {
             lab(c, u, 22, dm, 0, 98, cw8, LV_TEXT_ALIGN_CENTER);
         } else if (i == 2) {
             int lv = v7_hum_level(), w2 = v7_hum_word(lv);
-            lab(c, "Humidity", 24, dm, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
+            /* four filament dots (the slot colors; an empty slot is a ring; the picked or loaded one has an outline) */
+            int n4 = G.st.tray_count > 4 ? 4 : G.st.tray_count, dw = 16, dg = 10, dx0 = (cw8 - (n4 * dw + (n4 > 0 ? (n4 - 1) * dg : 0))) / 2;
+            int selk = G.fil_sel;
+            for (int k2 = 0; k2 < n4; k2++) {
+                const paddy_tray_t *t = &G.st.trays[k2];
+                bool has = t->type[0] && strlen(t->color) >= 7 && t->color[0] == '#';
+                uint32_t rgb = has ? (uint32_t)strtoul(t->color + 1, NULL, 16) : 0x2b2b2e;
+                lv_obj_t *d = box(c, dx0 + k2 * (dw + dg), 8, dw, dw, hx(rgb), dw / 2);
+                if (!has) { lv_obj_set_style_bg_opa(d, LV_OPA_TRANSP, 0); lv_obj_set_style_border_width(d, 2, 0); lv_obj_set_style_border_color(d, dm, 0); }
+                if (selk >= 0 ? k2 == selk : t->active) { lv_obj_set_style_border_width(d, 3, 0); lv_obj_set_style_border_color(d, filled ? tx : P.text, 0); }
+            }
+            lab(c, "Humidity", 24, dm, 0, 26, cw8, LV_TEXT_ALIGN_CENTER);
             char hv[16];
-            if (lv > 0) snprintf(hv, sizeof hv, "%d/5", lv); else snprintf(hv, sizeof hv, "-");
-            lv_obj_t *vl = lab(c, hv, 46, filled ? tx : P.text, 0, 40, cw8, LV_TEXT_ALIGN_CENTER);
+            if (lv > 0) snprintf(hv, sizeof hv, "~%d%%", v7_hum_pct(lv)); else snprintf(hv, sizeof hv, "-");
+            lv_obj_t *vl = lab(c, hv, 46, filled ? tx : P.text, 0, 48, cw8, LV_TEXT_ALIGN_CENTER);
             lv_obj_set_style_text_font(vl, FB(42), 0);
-            lab(c, w2 ? v7_hum_text(w2) : G.st.tray_count ? "Not reported" : "No AMS", 24, filled ? tx : w2 == 1 ? P.ok : P.dim, 0, 98, cw8, LV_TEXT_ALIGN_CENTER);
+            lab(c, w2 ? v7_hum_text(w2) : G.st.tray_count ? "Not reported" : "No AMS", 24, filled ? tx : w2 == 1 ? P.ok : P.dim, 0, 104, cw8, LV_TEXT_ALIGN_CENTER);
         } else if (i == 3) {
             bool ok = !filled;
             lab(c, "Wi-Fi", 24, dm, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
@@ -712,25 +725,25 @@ static void build_filaments_v7(lv_obj_t *r) {
         v7_color_name(rgb, cn, sizeof cn);
         char rm[16] = "";
         if (cur->remain >= 0) snprintf(rm, sizeof rm, "%d%%", cur->remain);
-        snprintf(d, sizeof d, "%s%s%s · %s", cn, rm[0] ? " · " : "", rm, innoz ? "in nozzle" : "ready");
+        (void)rm;
+        snprintf(d, sizeof d, "%s · %s", cn, innoz ? "in nozzle" : "ready");
     }
     labw(pn, d, 24, P.dim, 110, 68, pw - 130); /* wraps to a second line when it is long */
-    if (has && cur->humidity > 0) { /* the big humidity block: number in blue, the word, and a five-step meter colored by level */
-        int w2 = v7_hum_word(cur->humidity);
+    if (has && cur->humidity > 0) { /* the big humidity block: a percent in blue, the word, a meter colored by level */
+        int w2 = v7_hum_word(cur->humidity), pc = v7_hum_pct(cur->humidity);
         lv_color_t lc = w2 == 4 ? hx(0xff5b4d) : w2 == 3 ? hx(0xffb020) : hx(0x4da3ff);
-        char hn[8];
-        snprintf(hn, sizeof hn, "%d", cur->humidity);
-        lv_obj_t *nl = lab(pn, hn, 100, hx(0x4da3ff), 26, 126, 90, LV_TEXT_ALIGN_LEFT);
+        char hn[12];
+        snprintf(hn, sizeof hn, "~%d%%", pc);
+        lv_obj_t *nl = lab(pn, hn, 100, hx(0x4da3ff), 26, 112, pw - 52, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(nl, FB(100), 0);
-        lab(pn, "of 5", 30, P.dim, 100, 176, 120, LV_TEXT_ALIGN_LEFT);
-        lv_obj_t *wl = lab(pn, v7_hum_text(w2), 42, lc, 220, 150, pw - 246, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *wl = lab(pn, v7_hum_text(w2), 42, lc, 26, 226, pw - 52, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(wl, FB(42), 0);
-        int mw = (pw - 52 - 4 * 8) / 5;
-        for (int k = 0; k < 5; k++) box(pn, 26 + k * (mw + 8), 250, mw, 14, k < 5 - cur->humidity + 1 ? lc : P.card2, 7);
+        lv_obj_t *meter = box(pn, 26, 284, pw - 52, 14, P.card2, 7);
+        box(meter, 0, 0, (pw - 52) * (pc > 100 ? 100 : pc) / 100, 14, lc, 7);
         char hm[96], tt[24];
         degs(tt, sizeof tt, (int)(cur->temp + 0.5));
         if (cur->temp > 0) snprintf(hm, sizeof hm, "Humidity inside the AMS · %s", tt); else snprintf(hm, sizeof hm, "Humidity inside the AMS");
-        labw(pn, hm, 22, P.dim, 26, 280, pw - 52);
+        lab(pn, hm, 22, P.dim, 26, 308, pw - 52, LV_TEXT_ALIGN_LEFT);
     }
     /* Load and Unload: the server has no command for them yet, so they are drawn but dimmed */
     int bw2 = (pw - 52 - 28) / 2;
