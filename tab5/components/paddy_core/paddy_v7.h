@@ -58,7 +58,10 @@ bool paddy_v7_has_signal(paddy_v7_id_t id);
  * a person: pref_on is Settings > Display "Dim side columns while active"; attention is any open message, warning, alert or unread badge;
  * setup is the set-up or offline pictures; idle_ms is the time since the last touch (a wake from standby counts as one); motion_age_ms is the time
  * since the camera last saw someone (UINT32_MAX for never). Dim after PADDY_COLS_DIM_MS without either. */
-#define PADDY_COLS_DIM_MS 15000
+#define PADDY_COLS_DIM_MS 10000
 bool paddy_v7_active_state(paddy_v7_id_t id);
+/* What keeps the columns bright besides the state: an open printer alert (HMS) or a watchdog issue, i.e. a Messages badge for a problem or warning.
+ * A pending firmware update, a Health row that is not ok and humidity are information: they never keep the columns bright. */
+bool paddy_v7_cols_attention(const paddy_state_t *s);
 bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool attention, bool setup, uint32_t idle_ms, uint32_t motion_age_ms);
 #endif

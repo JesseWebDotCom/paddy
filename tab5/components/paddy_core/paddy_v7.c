@@ -203,3 +203,7 @@ bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool attention
     if (!paddy_v7_active_state(info->id)) return false;
     return idle_ms >= PADDY_COLS_DIM_MS && motion_age_ms >= PADDY_COLS_DIM_MS;
 }
+
+bool paddy_v7_cols_attention(const paddy_state_t *s) {
+    return s && (s->alert_count > 0 || s->issue_count > 0);
+}

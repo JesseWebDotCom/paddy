@@ -317,11 +317,23 @@ static bool cols_want_dim(void) {
     if (!G.pf.dim_cols || G.setup || G.show != PADDY_SHOW_NORMAL || G.link != PADDY_LINK_LIVE || !G.have_state || G.idle.saver) return false;
     paddy_v7_info_t i;
     paddy_v7_classify(&G.st, &G.v, G.show, false, false, &i);
-    bool attention = G.st.alert_count > 0 || G.st.issue_count > 0 || (G.st.health[0] && strcmp(G.st.health, "ok")) || G.st.firmware_new[0] ||
-                     (G.ota.state == PADDY_OTA_AVAILABLE && !G.view) || G.sheet != SH_NONE;
+    bool attention = paddy_v7_cols_attention(&G.st) || G.sheet != SH_NONE;
     uint32_t idle = lv_display_get_inactive_time(NULL);
     uint32_t motion = G.have_motion ? (uint32_t)(lv_tick_get() - G.motion_at) : UINT32_MAX;
-    return paddy_v7_cols_dim(&i, true, attention, false, idle, motion);
+    bool d = paddy_v7_cols_dim(&i, true, attention, false, idle, motion);
+#ifdef ESP_PLATFORM
+    { /* on the unit: one line whenever the answer changes, and one every 5 s while the state is active, so a log shows why the columns did or did not dim */
+        static bool last = false;
+        static uint32_t at = 0;
+        if (d != last || (paddy_v7_active_state(i.id) && (uint32_t)(lv_tick_get() - at) >= 5000)) {
+            at = lv_tick_get();
+            last = d;
+            ESP_LOGI("dimcols", "state=%d active=%d tone=%d problem=%d attention=%d setting=%d idle_ms=%u motion_ms=%d -> %s", (int)i.id, paddy_v7_active_state(i.id), (int)i.tone,
+                     i.problem, attention, G.pf.dim_cols, (unsigned)idle, motion == UINT32_MAX ? -1 : (int)motion, d ? "DIM" : "full");
+        }
+    }
+#endif
+    return d;
 }
 
 /* Draw the rail and the status column into their holders, in the calm palette when dim. Only these two are touched: no opacity, no clip layer. */

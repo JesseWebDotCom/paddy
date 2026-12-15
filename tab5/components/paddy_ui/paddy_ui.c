@@ -1,6 +1,9 @@
 /* Paddy Tab5 screens. Layout numbers follow web/app.css (1280x720, 88 px targets).
  * Motion follows TAB5.md: a flat status tint, small-area motion only, an Animations switch. */
 #include "paddy_ui.h"
+#ifdef ESP_PLATFORM
+#include "esp_log.h"
+#endif
 #include "paddy_printstrings.h"
 #include "paddy_help.h"
 #include "paddy_ambient.h"
@@ -40,7 +43,7 @@ static int s_look; /* the look on screen: PADDY_LOOK_DARK, _LIGHT or _PLAYFUL (p
 static pal_t P;
 
 static bool s_hxdim; /* the side columns are being painted in their calm level: every literal color is pulled toward the column's own background */
-#define COLS_DIM_MIX 115 /* about 45 percent of the normal color over the column background */
+#define COLS_DIM_MIX 100 /* about 40 percent of the normal color over the column background */
 static lv_color_t hx(uint32_t v) { lv_color_t c = lv_color_hex(v); return s_hxdim ? lv_color_mix(c, P.rail, COLS_DIM_MIX) : c; }
 
 /* The theme the screen shows: 0 dark, 1 light, 2 auto. Auto is worked out by auto_target (see "Auto appearance" below): the room's brightness
