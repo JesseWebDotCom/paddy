@@ -1164,6 +1164,18 @@ static void v7_shots(void) {
         paddy_ui_set_units_pref(PADDY_UNITS_C);
         v7_job = "Benchy_0.2mm_PLA.3mf";
     }
+    { /* a cold start in Auto with the room reading in, a long wait, and what the screen shows and how bright it is */
+        paddy_ui_set_theme_pref(2);
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        paddy_ui_goto("home");
+        spin(400);
+        printf("auto: backlight target %d, fading %d\n", paddy_ui_backlight_target(), (int)paddy_ui_fading());
+        EXPECT(paddy_ui_backlight_target() > 20);
+        EXPECT(!paddy_ui_fading());
+        EXPECT(HAS("Printing"));
+        shot("auto-cold");
+        paddy_ui_set_theme_pref(0);
+    }
     { /* Filament: tapping a spool selects it and the panel follows (slot 1 is in the nozzle, slot 3 is blue and ready) */
         v7_state("tmp", "printing", "", 42, 210, 60);
         paddy_ui_goto("filaments");
@@ -1212,6 +1224,7 @@ static void v7_shots(void) {
         snprintf(n, sizeof n, "state-%s", S[i].name);
         v7_state(n, S[i].phase, S[i].word, S[i].pct, S[i].noz, S[i].bed);
     }
+    printf("v7 font sizes in use: %d\n", paddy_ui_font_count());
     printf("v7 shots done: %d passed, %d failed\n", sim_pass, sim_fail);
 }
 

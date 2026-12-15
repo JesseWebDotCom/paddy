@@ -376,15 +376,14 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
     const int sy = PADDY_H - 26 - 128;
     if (in->strip == V7_STRIP_NONE) return;
     lv_obj_t *s = box(r, CX0, sy, CW, 128, P.card, rr(22));
-    lv_obj_set_style_clip_corner(s, true, 0);
     lv_color_t tone = v7_tone(in->tone);
     switch (in->strip) {
     case V7_STRIP_PROGRESS: {
         /* the whole card is the progress bar: filled from the left with the state color, a solid 6 px leading edge */
         if (in->id != V7_FAILED && in->id != V7_UPDATING) {
-            lv_obj_t *fill = box(s, 0, 0, 0, 128, lv_color_mix(tone, P.card, 120), 0);
+            lv_obj_t *fill = box(s, 0, 0, 0, 128, lv_color_mix(tone, P.card, 120), rr(22)); /* rounded itself: no clip layer (a layer buffer on the unit can fail and hang the draw task) */
             lv_obj_set_width(fill, CW * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100);
-            box(fill, 0, 0, 6, 128, tone, 0);
+            box(fill, 0, 0, 6, 128, tone, 3);
             lv_obj_align(lv_obj_get_child(fill, 0), LV_ALIGN_TOP_RIGHT, 0, 0);
             bound(fill, B_BAR, 0);
         }
@@ -721,7 +720,7 @@ static void build_filaments_v7(lv_obj_t *r) {
         lv_color_t lc = w2 == 4 ? hx(0xff5b4d) : w2 == 3 ? hx(0xffb020) : hx(0x4da3ff);
         char hn[8];
         snprintf(hn, sizeof hn, "%d", cur->humidity);
-        lv_obj_t *nl = lab(pn, hn, 86, hx(0x4da3ff), 26, 126, 90, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *nl = lab(pn, hn, 100, hx(0x4da3ff), 26, 126, 90, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(nl, FB(100), 0);
         lab(pn, "of 5", 30, P.dim, 100, 176, 120, LV_TEXT_ALIGN_LEFT);
         lv_obj_t *wl = lab(pn, v7_hum_text(w2), 42, lc, 220, 150, pw - 246, LV_TEXT_ALIGN_LEFT);
@@ -737,8 +736,9 @@ static void build_filaments_v7(lv_obj_t *r) {
     int bw2 = (pw - 52 - 28) / 2;
     lv_obj_t *lb = v7_btn(pn, 26, h - 26 - 116, bw2, 116, I_DOWN, "Load", 30, K_PRI, A_CLOSE, 0, 0);
     lv_obj_t *ub = v7_btn(pn, 26 + bw2 + 28, h - 26 - 116, bw2, 116, I_UP, "Unload", 30, K_NORM, A_CLOSE, 0, 0);
-    lv_obj_set_style_opa(lb, LV_OPA_50, 0);
-    lv_obj_set_style_opa(ub, LV_OPA_50, 0);
+    lv_obj_t *dim = box(pn, 26, h - 26 - 116, bw2 * 2 + 28, 116, P.card, rr(24)); /* dims both buttons without an opacity layer */
+    lv_obj_set_style_bg_opa(dim, LV_OPA_60, 0);
+    lv_obj_remove_flag(dim, LV_OBJ_FLAG_CLICKABLE);
     lab(pn, "Not on the printer yet", 22, P.dim, 26, h - 26 - 116 - 36, pw - 52, LV_TEXT_ALIGN_LEFT);
 }
 
