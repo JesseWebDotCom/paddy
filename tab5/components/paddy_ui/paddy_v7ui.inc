@@ -167,7 +167,7 @@ static void v7_rail(lv_obj_t *r, int active) {
     box(r, 0, 0, RAIL_W, PADDY_H, P.rail, 0);
     static const struct { int ic, scr; } R5[5] = {{I_HOME, S_HOME}, {I_CTRL, S_CONTROLS}, {I_FIL, S_FILAMENTS}, {I_GEAR, S_SETTINGS}, {I_BELL, S_NOTICES}};
     for (int i = 0; i < 5; i++) {
-        int y = 12 + i * 90;
+        int y = 18 + i * 90;
         bool on = R5[i].scr == active;
         lv_obj_t *b = btn(r, 12, y, 100, 84, NULL, 0, K_ICON, A_TAB, R5[i].scr, 0);
         lv_obj_set_style_radius(b, rr(24), 0);
@@ -186,14 +186,14 @@ static void v7_rail(lv_obj_t *r, int active) {
             v7_ring(b, 76, 16, 6, P.err, 0, true);
         }
     }
-    box(r, 32, 12 + 5 * 90 + 6, 60, 2, P.line, 1);
+    box(r, 32, 18 + 5 * 90 + 6, 60, 2, P.line, 1);
     /* the two at the bottom: the light and the camera */
     bool lit = G.st.light;
-    lv_obj_t *lb = btn(r, 12, PADDY_H - 12 - 84 * 2 - 6, 100, 84, NULL, 0, K_ICON, A_LIGHT, 0, 0);
+    lv_obj_t *lb = btn(r, 12, PADDY_H - 22 - 84 * 2 - 6, 100, 84, NULL, 0, K_ICON, A_LIGHT, 0, 0);
     lv_obj_set_style_radius(lb, rr(24), 0);
     lv_obj_set_style_bg_color(lb, lit ? hx(0xffe27a) : P.rail, 0);
     v7_icon(lb, I_BULB, 28, 18, 44, lit ? hx(0x161616) : P.dim);
-    lv_obj_t *cb = btn(r, 12, PADDY_H - 12 - 84, 100, 84, NULL, 0, K_ICON, A_TAB, S_CAMERA, 0);
+    lv_obj_t *cb = btn(r, 12, PADDY_H - 22 - 84, 100, 84, NULL, 0, K_ICON, A_TAB, S_CAMERA, 0);
     lv_obj_set_style_radius(cb, rr(24), 0);
     lv_obj_set_style_bg_color(cb, P.rail, 0);
     v7_icon(cb, I_CAM, 28, 18, 44, active == S_CAMERA ? P.acc : P.dim);
@@ -209,7 +209,8 @@ static void v7_side(lv_obj_t *r) {
         if (i == 0 || i == 1) { a = A_HEAT; v = 0; k = i; }
         else if (i == 2) { a = A_TAB; v = S_FILAMENTS; }
         else if (i == 3) { a = A_GO; v = S_NETWORK; }
-        lv_obj_t *c = btn(r, x, y, SIDE_W, cellh, NULL, 0, K_ICON, a, v, k);
+        lv_obj_t *c = btn(r, x + 8, y + 3, SIDE_W - 16, cellh - 6, NULL, 0, K_ICON, a, v, k);
+        const int cw8 = SIDE_W - 16; /* a cell is inset 8 px from the column's edge: fills never touch the screen edge */
         /* A whole cell fills when it needs you: heater on (orange), problem (red), warning (amber), no link (red). */
         lv_color_t fill = P.rail, tx = P.text, dm = P.dim;
         bool filled = false;
@@ -234,42 +235,42 @@ static void v7_side(lv_obj_t *r) {
         }
         if (i < 4 && !filled) box(r, x + 18, y + cellh - 1, SIDE_W - 36, 1, P.line, 0);
         if (i == 0 || i == 1) {
-            lab(c, i ? "Heatbed" : "Nozzle", 22, dm, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lab(c, i ? "Heatbed" : "Nozzle", 24, dm, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
             lv_color_t vc = filled ? tx : now > (i ? 45 : 150) ? P.heat : P.text;
-            lv_obj_t *vl = lab(c, "", 46, vc, 0, 40, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lv_obj_t *vl = lab(c, "", 46, vc, 0, 40, cw8, LV_TEXT_ALIGN_CENTER);
             lv_obj_set_style_text_font(vl, FB(42), 0);
             bound(vl, i ? B_CUR_B : B_CUR_N, 0);
             char t[24], u[40];
             degs(t, sizeof t, tg);
             if (tg > 0) snprintf(u, sizeof u, "Target %s", t); else snprintf(u, sizeof u, "Heater off");
-            lab(c, u, 22, dm, 0, 94, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lab(c, u, 22, dm, 0, 98, cw8, LV_TEXT_ALIGN_CENTER);
         } else if (i == 2) {
-            lab(c, "Filament", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lab(c, "Filament", 24, P.dim, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
             int n = G.st.tray_count > 5 ? 5 : G.st.tray_count;
             const paddy_tray_t *act_t = NULL;
-            int bw = 20, gp = 7, tw = n * bw + (n > 0 ? (n - 1) * gp : 0), x0 = (SIDE_W - tw) / 2;
+            int bw = 20, gp = 7, tw = n * bw + (n > 0 ? (n - 1) * gp : 0), x0 = (cw8 - tw) / 2;
             for (int k2 = 0; k2 < n; k2++) {
                 const paddy_tray_t *t = &G.st.trays[k2];
                 if (t->active) act_t = t;
                 uint32_t rgb = 0x444444;
                 if (strlen(t->color) >= 7 && t->color[0] == '#') rgb = (uint32_t)strtoul(t->color + 1, NULL, 16);
-                lv_obj_t *s = box(c, x0 + k2 * (bw + gp), 40, bw, 58, hx(rgb), 10);
+                lv_obj_t *s = box(c, x0 + k2 * (bw + gp), 46, bw, 50, hx(rgb), 10);
                 if (t->active) { lv_obj_set_style_border_width(s, 3, 0); lv_obj_set_style_border_color(s, P.text, 0); }
             }
-            if (n == 0) lab(c, "No AMS", 26, P.dim, 0, 56, SIDE_W, LV_TEXT_ALIGN_CENTER);
-            lab(c, act_t && act_t->type[0] ? act_t->type : n ? "Empty" : "", 22, P.dim, 0, 108, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            if (n == 0) lab(c, "No AMS", 26, P.dim, 0, 56, cw8, LV_TEXT_ALIGN_CENTER);
+            lab(c, act_t && act_t->type[0] ? act_t->type : n ? "Empty" : "", 24, P.dim, 0, 104, cw8, LV_TEXT_ALIGN_CENTER);
         } else if (i == 3) {
             bool ok = !filled;
-            lab(c, "Wi-Fi", 22, dm, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
-            v7_icon(c, I_WIFI, (SIDE_W - 50) / 2, 42, 50, ok ? P.ok : tx);
-            lab(c, ok ? "Connected" : "No link", 22, ok ? P.ok : tx, 0, 102, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lab(c, "Wi-Fi", 24, dm, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
+            v7_icon(c, I_WIFI, (cw8 - 50) / 2, 42, 50, ok ? P.ok : tx);
+            lab(c, ok ? "Connected" : "No link", 24, ok ? P.ok : tx, 0, 100, cw8, LV_TEXT_ALIGN_CENTER);
         } else {
             bool bad = G.st.health[0] && strcmp(G.st.health, "ok");
             bool pr = v7_has_problem();
             lv_color_t sc = filled ? tx : P.ok;
-            lab(c, "Status", 22, dm, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
-            v7_icon(c, pr || bad ? I_WARN : I_CHECK, (SIDE_W - 50) / 2, 42, 50, sc);
-            lab(c, pr ? "Problem" : bad ? "Check" : "All good", 22, sc, 0, 102, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lab(c, "Status", 24, dm, 0, 8, cw8, LV_TEXT_ALIGN_CENTER);
+            v7_icon(c, pr || bad ? I_WARN : I_CHECK, (cw8 - 50) / 2, 42, 50, sc);
+            lab(c, pr ? "Problem" : bad ? "Check" : "All good", 24, sc, 0, 100, cw8, LV_TEXT_ALIGN_CENTER);
         }
     }
 }
@@ -305,19 +306,30 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
     lv_obj_set_style_border_width(fr, 4, 0);
     lv_obj_set_style_border_color(fr, in->problem ? tone : P.line, 0);
     box(card_, fx + 22, fy + 22, fw - 44, fh - 70, P.bg, rr(16)); /* the window */
-    /* the layers of the part, rising with the print */
-    int n = 0;
+    /* The gantry holds the nozzle at one height. The part grows from the bed and the bed lowers by the part's height, so the tip
+     * always touches the top of the part: height is the layer share (or the percent) of the full model height. */
+    const int tip_y = fy + 80, hmax = fh - 60 - 80; /* the tip's lowest edge, and the tallest the part can be inside the window */
+    int share = 0; /* 0..100 */
+    bool part = true;
     switch (in->id) {
     case V7_PRINTING: case V7_FIRSTLAYER: case V7_PAUSED: case V7_PAUSEFILE: case V7_PAUSESKIP: case V7_FILCHANGE:
-        n = G.st.percent <= 0 ? 0 : G.st.percent >= 100 ? 8 : 1 + G.st.percent * 7 / 100; break;
-    case V7_COOLING: case V7_COMPLETE: case V7_FINISHING: n = 8; break;
-    case V7_FAILED: case V7_FIRSTBAD: case V7_CANCELLED: n = 4; break;
-    default: n = in->problem ? 3 : 0; break;
+    case V7_FAILED: case V7_FIRSTBAD: case V7_CANCELLED:
+        share = G.st.layers > 0 && G.st.layer > 0 ? G.st.layer * 100 / G.st.layers : G.st.percent;
+        break;
+    case V7_COOLING: case V7_COMPLETE: case V7_FINISHING: share = 100; break;
+    default: part = in->problem; share = 0; break;
     }
-    static const int w8[8] = {150, 160, 146, 126, 104, 84, 100, 124};
-    int by = fy + fh - 58;
-    box(card_, fx + 44, by, fw - 88, 12, P.dim, 5); /* the bed */
-    for (int i = 0; i < n; i++) box(card_, fx + fw / 2 - w8[i] / 2, by - (i + 1) * 20, w8[i], 18, i % 2 ? lv_color_mix(tone, P.bg, 200) : tone, rr(5));
+    if (share < 0) share = 0;
+    if (share > 100) share = 100;
+    int ph = part ? 6 + (hmax - 6) * share / 100 : 0;
+    int bedtop = part ? tip_y + ph : tip_y + 40; /* no part: the bed waits a little way below the nozzle */
+    const int pw = 130;
+    lv_color_t shade = lv_color_mix(tone, P.bg, 200);
+    if (part) {
+        box(card_, fx + fw / 2 - pw / 2, tip_y, pw, ph, tone, rr(5));
+        for (int yy = tip_y + 12; yy < tip_y + ph - 4; yy += 12) box(card_, fx + fw / 2 - pw / 2, yy, pw, 4, shade, 0); /* the layer lines */
+    }
+    box(card_, fx + 44, bedtop, fw - 88, 12, P.dim, 5); /* the bed */
     /* the toolhead on its beam */
     int beamy = fy + 40;
     box(card_, fx + 22, beamy, fw - 44, 10, P.dim, 5);
@@ -325,12 +337,13 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
     lv_obj_t *nz = box(card_, nx, beamy + 4, 40, 36, P.text, rr(8));
     box(nz, 14, 30, 12, 14, tone, 3);
     bool moving = in->id == V7_PRINTING || in->id == V7_FIRSTLAYER || in->id == V7_FILCHANGE || in->id == V7_HOMING || in->id == V7_CLEAN;
-    if (moving && G.pf.anim) {
+    if (moving && G.pf.anim) { /* slides along the top edge of the part: 40 px of the 300 px picture redraws */
         lv_anim_t a;
         lv_anim_init(&a);
         lv_anim_set_var(&a, nz);
         lv_anim_set_exec_cb(&a, nz_exec);
-        lv_anim_set_values(&a, fx + 50, fx + fw - 90);
+        int half = (part ? pw : 100) / 2 - 12;
+        lv_anim_set_values(&a, fx + fw / 2 - 20 - half, fx + fw / 2 - 20 + half);
         lv_anim_set_duration(&a, 2400);
         lv_anim_set_playback_duration(&a, 2400);
         lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
@@ -349,21 +362,21 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
     lv_color_t tone = v7_tone(in->tone);
     switch (in->strip) {
     case V7_STRIP_PROGRESS: {
-        lv_obj_t *pc = lab(s, "", 100, P.text, 30, 18, 230, LV_TEXT_ALIGN_LEFT);
-        lv_obj_set_style_text_font(pc, FB(100), 0);
+        lv_obj_t *pc = lab(s, "", 100, P.text, 24, 18, 236, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(pc, G.st.percent >= 100 ? FB(60) : FB(100), 0);
         if (in->id == V7_UPDATING) lv_label_set_text(pc, "");
         else bound(pc, B_PCT, 0);
-        int bx = 262, bw = CW - bx - 214;
+        int bx = 262, bw = CW - bx - 252;
         lv_obj_t *track = box(s, bx, 38, bw, 38, P.card2, 19);
         lv_obj_t *fill = box(track, 0, 0, 0, 38, tone, 19);
         lv_obj_set_width(fill, bw * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100);
         bound(fill, B_BAR, 0);
-        bound(lab(s, "", 22, P.dim, bx, 98, bw * 42 / 100, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
-        bound(lab(s, "", 22, P.dim, bx + bw * 42 / 100, 98, bw * 58 / 100, LV_TEXT_ALIGN_RIGHT), B_LAYERLINE, 4);
-        lv_obj_t *tl = lab(s, "", 60, P.text, CW - 210 - 20, 26, 210, LV_TEXT_ALIGN_RIGHT);
+        bound(lab(s, "", 22, P.dim, bx, 98, bw * 50 / 100, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
+        bound(lab(s, "", 22, P.dim, bx + bw * 50 / 100, 98, bw * 50 / 100, LV_TEXT_ALIGN_RIGHT), B_LAYERLINE, 4);
+        lv_obj_t *tl = lab(s, "", 60, P.text, CW - 230 - 24, 26, 230, LV_TEXT_ALIGN_RIGHT);
         lv_obj_set_style_text_font(tl, FB(60), 0);
         bound(tl, B_REMAINC, 0);
-        lab(s, "left", 26, P.dim, CW - 230, 96, 210, LV_TEXT_ALIGN_RIGHT);
+        lab(s, "left", 26, P.dim, CW - 254, 96, 230, LV_TEXT_ALIGN_RIGHT);
         break;
     }
     case V7_STRIP_STEPS: {
@@ -501,14 +514,19 @@ static void build_home_v7(lv_obj_t *r) {
     /* the title in the state's color, a pulsing dot to its right, the subtitle under it */
     int tx = CX0;
     if (V7_ISPLAY()) { v7_face(r, CX0, 28, 68, tone); tx += 84; }
-    lv_obj_t *t = lab(r, in.title, 58, tone, tx, 22, 700, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *t = lab(r, in.title, 58, tone, tx, 16, 700, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_font(t, FB(60), 0);
     lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_CLIP);
     lv_point_t tw = {0, 0};
     lv_text_get_size(&tw, in.title, FB(60), 0, 0, 700, LV_TEXT_FLAG_NONE);
-    int dd = V7_ISPLAY() ? 34 : 26;
-    v7_dot(r, tx + tw.x + 22, 22 + 36 - dd / 2 + 4, dd, tone, in.pulse);
-    lv_obj_t *sb = lab(r, in.sub, 26, P.dim, tx, 94, CW - (tx - CX0), LV_TEXT_ALIGN_LEFT);
+    /* the pulsing dot is the "i" button: tap for the details of this state (54 px circle, 88 px touch area) */
+    int dd = V7_ISPLAY() ? 60 : 54;
+    int ix = tx + tw.x + 20, iy = 22 + 36 - dd / 2 + 4;
+    lv_obj_t *ib = btn(r, ix + dd / 2 - 44, iy + dd / 2 - 44, 88, 88, NULL, 0, K_ICON, A_GO, S_WHAT, 0);
+    lv_obj_set_style_bg_opa(ib, LV_OPA_TRANSP, 0);
+    v7_dot(r, ix, iy, dd, tone, in.pulse);
+    lab(r, "i", 34, P.onacc, ix, iy + (dd - 42) / 2, dd, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *sb = lab(r, in.sub, 26, P.dim, tx, 100, CW - (tx - CX0), LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
     if (G.view) view_tag(r, CX0 + CW - 170, 40, 170);
     /* the picture card */

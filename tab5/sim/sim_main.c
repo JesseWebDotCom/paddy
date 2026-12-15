@@ -1105,18 +1105,19 @@ static void pose_shots(paddy_ui_cbs_t *cb) {
 
 
 /* make -C tab5/sim ... build/sim <dir> v7: the redesign. Every look on the front page, then the states, the hubs and the problem detail. */
+static const char *v7_job = "Benchy_0.2mm_PLA.3mf";
 static void v7_state(const char *name, const char *phase, const char *word, int pct, int noz, int bed) {
     char js[4096], nm[96];
     snprintf(js, sizeof js,
-        "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"%s\",\"stageWord\":\"%s\",\"job\":\"Benchy_0.2mm_PLA.3mf\",\"percent\":%d,"
-        "\"layer\":%d,\"layers\":200,\"minutes\":72,\"nozzle\":{\"now\":%d,\"target\":%d},\"bed\":{\"now\":%d,\"target\":%d},"
+        "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"%s\",\"stageWord\":\"%s\",\"job\":\"%s\",\"percent\":%d,"
+        "\"layer\":%d,\"layers\":368,\"minutes\":452,\"nozzle\":{\"now\":%d,\"target\":%d},\"bed\":{\"now\":%d,\"target\":%d},"
         "\"chamber\":{\"now\":31,\"target\":0},\"fanPart\":70,\"fanAux\":0,\"fanExhaust\":10,\"speed\":2,\"light\":false,"
         "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#ff8800\",\"remain\":80,\"active\":true,\"humidity\":4},"
         "{\"unit\":0,\"slot\":1,\"type\":\"PETG\",\"color\":\"#22aa66\",\"remain\":55,\"active\":false},"
         "{\"unit\":0,\"slot\":2,\"type\":\"PLA\",\"color\":\"#2266ff\",\"remain\":40,\"active\":false},"
         "{\"unit\":0,\"slot\":3,\"type\":\"\",\"color\":\"#555555\",\"remain\":-1,\"active\":false}],\"ext\":{\"unit\":-1,\"slot\":0,\"type\":\"\",\"color\":\"#000000\",\"remain\":-1},"
         "\"endedAt\":%lld,\"ranMin\":161,\"errorCode\":\"0300-1200-0002-0003\",\"firmware\":\"01.08.02.00\",\"wifi\":\"-48dBm\",\"lastSeen\":1700000000}",
-        phase, word, pct, pct * 2, noz, noz ? noz : 0, bed, bed ? 60 : 0, (long long)(NOW - 5));
+        phase, word, v7_job, pct, pct * 368 / 100, noz, noz ? noz : 0, bed, bed ? 60 : 0, (long long)(NOW - 5));
     feed(js);
     paddy_ui_goto("home");
     snprintf(nm, sizeof nm, "%s", name);
@@ -1148,6 +1149,21 @@ static void v7_shots(void) {
         v7_state("tmp", "idle", "", 0, 25, 24); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-ready-%s", look[t]); shot(n); paddy_ui_goto("awake");
     }
     paddy_ui_set_theme_pref(0);
+    { /* the photo's case: Fahrenheit and a long job name, at 0, 9, 42 and 100 percent */
+        v7_job = "Sand6_both_sides_centreprobe";
+        paddy_ui_set_units_pref(PADDY_UNITS_F);
+        static const int pc[4] = {0, 9, 42, 100};
+        for (int i = 0; i < 4; i++) {
+            char n[64];
+            snprintf(n, sizeof n, "fix-printing-%d", pc[i]);
+            v7_state(n, "printing", "", pc[i], 260, 90);
+        }
+        paddy_ui_set_anim_pref(false);
+        v7_state("fix-printing-42-still", "printing", "", 42, 260, 90);
+        paddy_ui_set_anim_pref(true);
+        paddy_ui_set_units_pref(PADDY_UNITS_C);
+        v7_job = "Benchy_0.2mm_PLA.3mf";
+    }
     { /* firmware: up to date, then a printer update and a Tab5 update waiting (blue badge on Settings) */
         v7_state("tmp", "idle", "", 0, 25, 24);
         paddy_ui_set_update(PADDY_OTA_CURRENT, 0, "This Tab5 runs the newest software.");

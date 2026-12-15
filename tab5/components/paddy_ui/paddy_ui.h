@@ -131,6 +131,8 @@ int paddy_ui_dialog(void);                /* the timed dialog that is up: paddy_
 int paddy_ui_stage(void);                 /* the saver's stage: paddy_screen_t FULL, DIM or OFF */
 void paddy_ui_set_tint_pref(bool on);
 void paddy_ui_set_theme_pref(int pref);    /* tests and the simulator: choose a theme as Settings does */
+void paddy_ui_set_units_pref(int units); /* the simulator and tests: PADDY_UNITS_C or _F */
+void paddy_ui_set_anim_pref(bool on);  /* the simulator and tests */
 int paddy_ui_theme_shown(void);           /* the look on screen: 0 Pro dark, 1 Pro light, 2 Playful (Auto included) */
 bool paddy_ui_fading(void);               /* the cross fade between the two palettes is running */
 int paddy_ui_backlight_target(void);      /* the percent the backlight is heading for (the saver's own levels win while it is up) */

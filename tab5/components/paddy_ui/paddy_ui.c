@@ -5263,6 +5263,8 @@ void paddy_ui_ambient(int luma) { paddy_amb_sample(&G.amb, luma, lv_tick_get());
 int paddy_ui_theme_shown(void) { return eff_theme(); }
 void paddy_ui_set_tint_pref(bool on) { G.pf.tint = on; G.rev++; }
 void paddy_ui_set_theme_pref(int pref) { G.pf.theme = paddy_theme_clamp(pref); G.auto_shown = -1; G.rev++; render(true); } /* the simulator and tests */
+void paddy_ui_set_units_pref(int u) { G.pf.units = u; G.rev++; render(true); }
+void paddy_ui_set_anim_pref(bool on) { G.pf.anim = on; G.rev++; render(true); }
 bool paddy_ui_fading(void) { return G.fading; }
 int paddy_ui_backlight_target(void) { return G.idle.saver ? G.bl_cur : G.bl_tgt; }
 bool paddy_ui_ambient_wanted(void) { return G.amb_want; }
