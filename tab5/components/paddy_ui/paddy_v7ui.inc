@@ -625,11 +625,51 @@ static void build_filaments_v7(lv_obj_t *r) {
 
 /* ---------- Settings (the menu) ---------- */
 
+/* Firmware updates waiting: the printer's (the server reports it) and this screen's own. */
+static int v7_fw_count(void) { return (G.st.firmware_new[0] ? 1 : 0) + (G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? 1 : 0); }
+
+static void v7_fw_card(lv_obj_t *r, int x, int w, const char *title, const char *cur, const char *nw, bool tab5) {
+    const lv_color_t blue = hx(0x4da3ff);
+    lv_obj_t *c = box(r, x, 140, w, 440, P.card, rr(22));
+    lab(c, title, 34, P.text, 24, 22, w - 48, LV_TEXT_ALIGN_LEFT);
+    lab(c, "Installed", 22, P.dim, 24, 90, w - 48, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *cl = lab(c, cur[0] ? cur : "-", 30, P.text, 24, 118, w - 48, LV_TEXT_ALIGN_LEFT);
+    lv_label_set_long_mode(cl, LV_LABEL_LONG_MODE_DOTS);
+    if (nw[0]) {
+        lab(c, "New version", 22, P.dim, 24, 170, w - 48, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *nl = lab(c, nw, 30, blue, 24, 198, w - 48, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS);
+    } else lab(c, "Up to date", 30, P.ok, 24, 170, w - 48, LV_TEXT_ALIGN_LEFT);
+    if (tab5) {
+        bool loading = G.ota.state == PADDY_OTA_LOADING || G.ota.state == PADDY_OTA_RESTART;
+        if (loading) { /* the blue bar (the calm full screen covers it while the update installs) */
+            lv_obj_t *bar = box(c, 24, 280, w - 48, 18, P.card2, 9);
+            box(bar, 0, 0, (w - 48) * (G.ota.pct < 0 ? 0 : G.ota.pct > 100 ? 100 : G.ota.pct) / 100, 18, blue, 9);
+        }
+        if (G.ota.state == PADDY_OTA_AVAILABLE && !G.view) {
+            lv_obj_t *u = btn(c, 24, 316, w - 48, 104, "Update", 38, K_PRI, A_ASK, C_FWTAB, 0);
+            lv_obj_set_style_bg_color(u, blue, 0);
+        } else if (!G.view && !loading) btn(c, 24, 316, w - 48, 104, "Check for update", 34, K_NORM, A_OTA, 0, 0);
+    } else { /* Paddy has no command to install printer firmware: view only */
+        lv_obj_t *n = labw(c, nw[0] ? "A new version is ready. Install it on the printer or in Bambu Studio." : "Nothing to do here.", 26, P.dim, 24, 260, w - 48);
+        (void)n;
+        if (nw[0]) lab(c, busy() ? "Not while a print runs." : "Paddy cannot install it yet.", 24, P.dim, 24, 380, w - 48, LV_TEXT_ALIGN_LEFT);
+    }
+}
+
+static void build_firmware_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_SETTINGS);
+    v7_page_head(r, "Firmware", "Updates for the printer and this screen", true);
+    const int w = (CW - 20) / 2;
+    v7_fw_card(r, CX0, w, "Printer", G.st.firmware, G.st.firmware_new, false);
+    v7_fw_card(r, CX0 + w + 20, w, "This screen", G.ota.state == PADDY_OTA_CURRENT ? "Newest software" : "This Tab5", G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? (G.ota.text[0] ? G.ota.text : "New software") : "", true);
+}
+
 static void build_settings_v7(lv_obj_t *r) {
     build_shell_v7(r, S_SETTINGS);
     v7_page_head(r, "Settings", NULL, false);
-    static const struct { const char *sym, *name; int s; } rows[24] = {
-        {LV_SYMBOL_EYE_OPEN, "Theme", S_DISPLAY},             {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS}, {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
+    static const struct { const char *sym, *name; int s; } rows[25] = {
+        {LV_SYMBOL_DOWNLOAD, "Firmware", S_FIRMWARE},       {LV_SYMBOL_EYE_OPEN, "Theme", S_DISPLAY},             {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS}, {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
         {LV_SYMBOL_DIRECTORY, "Find models", S_FIND},         {LV_SYMBOL_LIST, "Library", S_LIBRARY},             {LV_SYMBOL_LIST, "Queue", S_QUEUE},
         {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},              {LV_SYMBOL_VIDEO, "Timelapse", S_TIMELAPSE},
         {LV_SYMBOL_EYE_OPEN, "Details", S_DETAILS},           {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},           {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
@@ -643,7 +683,7 @@ static void build_settings_v7(lv_obj_t *r) {
     lv_obj_set_style_pad_bottom(list, 20, 0);
     const int w = (CW - 2 * 12) / 3;
     int idx = 0;
-    for (int i = 0; i < 24; i++) {
+    for (int i = 0; i < 25; i++) {
         if (rows[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue;
         if (rows[i].s == S_FILAMENTS || rows[i].s == S_CONTROLS) continue; /* they have their own rail buttons */
         int x = (idx % 3) * (w + 12), y = 8 + (idx / 3) * 96;
@@ -654,8 +694,20 @@ static void build_settings_v7(lv_obj_t *r) {
         else b = btn(list, x, y, w, 88, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
         lv_obj_set_style_radius(b, rr(18), 0);
         lab(b, rows[i].sym, 30, P.dim, 16, 28, 40, LV_TEXT_ALIGN_LEFT);
-        lv_obj_t *nl = lab(b, rows[i].name, 24, P.text, 58, 29, w - 68, LV_TEXT_ALIGN_LEFT);
+        bool fw = rows[i].s == S_FIRMWARE;
+        int nfw = v7_fw_count();
+        lv_obj_t *nl = lab(b, rows[i].name, 24, P.text, 58, fw ? 12 : 29, w - 68, LV_TEXT_ALIGN_LEFT);
         lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS);
+        if (fw) {
+            char fs[32];
+            if (nfw) snprintf(fs, sizeof fs, "%d update%s available", nfw, nfw > 1 ? "s" : ""); else snprintf(fs, sizeof fs, "Up to date");
+            lab(b, fs, 22, nfw ? hx(0x4da3ff) : P.dim, 58, 50, w - 64, LV_TEXT_ALIGN_LEFT);
+            if (nfw) {
+                lv_obj_t *pl = box(b, w - 50, 8, 38, 34, hx(0x4da3ff), 17);
+                char cn[4]; snprintf(cn, sizeof cn, "%d", nfw);
+                lab(pl, cn, 22, hx(0xffffff), 0, 3, 38, LV_TEXT_ALIGN_CENTER);
+            }
+        }
         bool news = (rows[i].s == S_NETWORK && ((G.ota.state == PADDY_OTA_AVAILABLE && !G.view) || G.st.firmware_new[0])) || (rows[i].s == S_DEVICES && FT.pend_n > 0);
         if (news) dot(b, w - 30, 10, 16, P.warn);
     }

@@ -1553,6 +1553,7 @@ static const help_ctx_t HELP_CTX[] = {
     {"speed", 23, 0},
     {"fans", 23, 0},
     {"what", 4, 0},
+    {"firmware", 39, 0},
     {"move", 24, 0},
     {"filaments", 25, 0},
     {"settings", 39, 0},

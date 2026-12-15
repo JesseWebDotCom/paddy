@@ -122,9 +122,9 @@ static const lv_font_t *F(int px) {
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
-       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_HEALTH, S_ABOUT, S_SPEED, S_FANS, S_WHAT, S_COUNT };
+       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_HEALTH, S_ABOUT, S_SPEED, S_FANS, S_WHAT, S_FIRMWARE, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI };
-enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
+enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME, C_FWTAB };
 
 enum { A_GO, A_HPG, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
@@ -2876,6 +2876,7 @@ static void build_page(void) {
     case S_SPEED: build_speed_v7(r); break;
     case S_FANS: build_fans_v7(r); break;
     case S_WHAT: build_help_v7(r); break;
+    case S_FIRMWARE: build_firmware_v7(r); break;
     case S_DISPLAY: build_display(r); break;
     case S_PRESENCE: build_presence(r); break;
     case S_PRESTEST: build_prestest(r); break;
@@ -2909,13 +2910,14 @@ static void build_page(void) {
 
 /* ---------- overlays: confirm sheets ---------- */
 
-static const struct { const char *t, *b, *ok; bool dng; } CONF[6] = {
+static const struct { const char *t, *b, *ok; bool dng; } CONF[7] = {
     {"Pause the print?", "The toolhead parks and the heaters stay on. You can resume any time.", "Pause", false},
     {"Cancel this print?", "The print stops for good and cannot be resumed.", "Cancel print", true},
     {"Turn the heaters off?", "The print will fail if the nozzle or bed cools down.", "Turn off", true},
     {"Sign out this screen?", "You will need the PIN to use Paddy here again.", "Sign out", true},
     {"Move toward the bed?", "Make sure the plate is clear. The nozzle can hit the plate.", "Move", true},
-    {"Home all axes?", "The toolhead and bed move to their start positions. Clear the plate first.", "Home", true}};
+    {"Home all axes?", "The toolhead and bed move to their start positions. Clear the plate first.", "Home", true},
+    {"Update this screen?", "This screen restarts, back in about a minute. Keep the power on.", "Update", false}};
 
 static void hold_tick(lv_timer_t *t) {
     (void)t;
@@ -4664,7 +4666,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed", "fans", "what"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed", "fans", "what", "firmware"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -4844,6 +4846,7 @@ static void act(int a, int v, int k) {
         else if (G.conf == C_COOL) { post("heat", "nozzle", 0, 0); post("heat", "bed", 0, 0); G.d.n = G.d.b = 0; }
         else if (G.conf == C_JOGZ) { char ax[2] = {G.pend_jog.axis, 0}; post("move", ax, G.pend_jog.mm, 0); }
         else if (G.conf == C_HOME) post("home", NULL, 0, 0);
+        else if (G.conf == C_FWTAB) act(A_OTA, 1, 0);
         else if (G.conf == C_SIGNOUT) {
             G.screen = S_HOME; G.sp = 0;
             if (G.cb.sign_out) G.cb.sign_out(G.cb.user);
@@ -5518,6 +5521,15 @@ static void ota_overlay_update(void) {
         lv_obj_remove_flag(G.ota_l, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(G.ota_l);
     }
+    if (first) { /* the update page follows the chosen look, like every other full screen */
+        lv_obj_set_style_bg_color(G.ota_l, P.bg, 0);
+        lv_obj_set_style_text_color(G.ota_title, P.text, 0);
+        lv_obj_set_style_text_color(G.ota_sub, P.dim, 0);
+        lv_obj_set_style_text_color(G.ota_pct, P.dim, 0);
+        lv_obj_set_style_text_color(G.ota_stat, P.dim, 0);
+        lv_obj_set_style_bg_color(G.ota_bar, P.card2, 0);
+        lv_obj_set_style_bg_color(G.ota_fill, P.acc, 0);
+    }
     bool restart = G.ota.state == PADDY_OTA_RESTART;
     lv_label_set_text(G.ota_title, restart ? "Restarting" : "Installing update");
     lv_label_set_text(G.ota_sub, restart ? "The Tab5 starts again by itself." : "Keep the power on.");
@@ -5726,7 +5738,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed", "fans", "what"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed", "fans", "what", "firmware"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {

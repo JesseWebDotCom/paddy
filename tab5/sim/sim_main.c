@@ -1148,6 +1148,23 @@ static void v7_shots(void) {
         v7_state("tmp", "idle", "", 0, 25, 24); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-ready-%s", look[t]); shot(n); paddy_ui_goto("awake");
     }
     paddy_ui_set_theme_pref(0);
+    { /* firmware: up to date, then a printer update and a Tab5 update waiting (blue badge on Settings) */
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        paddy_ui_set_update(PADDY_OTA_CURRENT, 0, "This Tab5 runs the newest software.");
+        paddy_ui_goto("settings"); shot("settings-fw-none"); layout_rule("settings fw none", 60, 80);
+        paddy_ui_goto("firmware"); shot("firmware-none"); layout_rule("firmware none", 40, 60);
+        feed(edit(PRINTING, "\"firmware\":\"01.08.02.00\"", "\"firmware\":\"01.08.02.00\",\"firmwareNew\":\"01.09.00.00\""));
+        paddy_ui_set_update(PADDY_OTA_AVAILABLE, 0, "New software is ready");
+        paddy_ui_goto("settings"); shot("settings-fw-two"); layout_rule("settings fw two", 60, 80);
+        paddy_ui_goto("home"); shot("home-fw-badge");
+        paddy_ui_goto("firmware"); shot("firmware-two"); layout_rule("firmware two", 40, 60);
+        EXPECT(HAS("Update"));
+        EXPECT(tap_label("Update"));
+        spin(10);
+        shot("firmware-confirm");
+        EXPECT(HAS("Update this screen?"));
+        paddy_ui_goto("awake");
+    }
     static const struct { const char *name, *phase, *word; int pct, noz, bed; } S[] = {
         {"heatbed", "prepare", "Heating the bed", 0, 40, 42}, {"scan", "prepare", "Scanning the bed", 0, 140, 60}, {"clean", "prepare", "Cleaning the nozzle", 0, 250, 60},
         {"heatnoz", "prepare", "Heating the nozzle", 0, 171, 60}, {"homing", "prepare", "Homing the toolhead", 0, 40, 30}, {"calib", "prepare", "Calibrating extrusion", 0, 200, 60},
