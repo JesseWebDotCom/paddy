@@ -1,0 +1,704 @@
+/* The v7 redesign (design/mockups/redesign-pro-v7.html): the shell (left rail, right status column), the new Home, and the hub screens
+ * Controls, Speed, Fans, Settings, Messages and "What happened". Included by paddy_ui.c, so it shares its helpers (box, lab, btn, P, G).
+ * One layout, three looks (Pro dark, Pro light, Playful); the look only changes the palette (load_pal), the rounding and the mascot.
+ * The icons are original line icons drawn here from a few points each: no icon font, no brand art. */
+
+#define RAIL_W 124
+#define SIDE_W 176
+#define CX0 (RAIL_W + 30)                        /* where the page content starts */
+#define CW (PADDY_W - RAIL_W - SIDE_W - 60)      /* and how wide it is: 920 */
+#define V7_ISPLAY() (s_look == PADDY_LOOK_PLAYFUL)
+static int rr(int n) { return V7_ISPLAY() ? n * 3 / 2 : n; } /* Playful rounds everything a little more */
+
+/* ---------- icons ---------- */
+/* Each icon is a stream on a 24 x 24 grid: IC_L n x y x y ... is a line through n points, IC_R cx cy r a ring, IC_D cx cy r a filled dot, IC_END the end. */
+enum { IC_END = 127, IC_L = -1, IC_R = -2, IC_D = -3 };
+enum { I_HOME, I_CTRL, I_FIL, I_GEAR, I_BELL, I_BULB, I_CAM, I_WIFI, I_PAUSE, I_PLAY, I_STOP, I_X, I_CHECK, I_INFO, I_WARN, I_RETRY, I_FOLDER, I_PRINT,
+       I_FAN, I_SPEED, I_MOVE, I_THERMO, I_BACK, I_CHEV, I_N };
+static const int8_t IC[I_N][64] = {
+    [I_HOME] = {IC_L, 3, 3, 11, 12, 3, 21, 11, IC_L, 4, 5, 10, 5, 21, 19, 21, 19, 10, IC_L, 4, 10, 21, 10, 14, 14, 14, 14, 21, IC_END},
+    [I_CTRL] = {IC_L, 2, 6, 3, 6, 21, IC_L, 2, 12, 3, 12, 21, IC_L, 2, 18, 3, 18, 21, IC_L, 2, 3, 15, 9, 15, IC_L, 2, 9, 8, 15, 8, IC_L, 2, 15, 13, 21, 13, IC_END},
+    [I_FIL] = {IC_R, 12, 12, 9, IC_R, 12, 12, 3, IC_L, 2, 12, 3, 12, 1, IC_END},
+    [I_GEAR] = {IC_R, 12, 12, 4, IC_R, 12, 12, 9, IC_L, 2, 12, 1, 12, 3, IC_L, 2, 12, 21, 12, 23, IC_L, 2, 1, 12, 3, 12, IC_L, 2, 21, 12, 23, 12,
+                IC_L, 2, 5, 5, 6, 6, IC_L, 2, 18, 18, 19, 19, IC_L, 2, 19, 5, 18, 6, IC_L, 2, 5, 19, 6, 18, IC_END},
+    [I_BELL] = {IC_L, 10, 5, 18, 7, 16, 7, 11, 9, 6, 12, 5, 15, 6, 17, 11, 17, 16, 19, 18, 5, 18, IC_L, 2, 10, 21, 14, 21, IC_END},
+    [I_BULB] = {IC_R, 12, 9, 6, IC_L, 4, 9, 15, 9, 18, 15, 18, 15, 15, IC_L, 2, 10, 21, 14, 21, IC_END},
+    [I_CAM] = {IC_L, 5, 3, 7, 17, 7, 17, 17, 3, 17, 3, 7, IC_L, 4, 17, 11, 22, 7, 22, 17, 17, 13, IC_END},
+    [I_WIFI] = {IC_L, 5, 3, 10, 7, 7, 12, 6, 17, 7, 21, 10, IC_L, 5, 6, 14, 9, 12, 12, 11, 15, 12, 18, 14, IC_L, 3, 9, 18, 12, 16, 15, 18, IC_D, 12, 21, 1, IC_END},
+    [I_PAUSE] = {IC_L, 2, 8, 5, 8, 19, IC_L, 2, 16, 5, 16, 19, IC_END},
+    [I_PLAY] = {IC_L, 4, 7, 4, 19, 12, 7, 20, 7, 4, IC_END},
+    [I_STOP] = {IC_L, 5, 6, 6, 18, 6, 18, 18, 6, 18, 6, 6, IC_END},
+    [I_X] = {IC_L, 2, 5, 5, 19, 19, IC_L, 2, 19, 5, 5, 19, IC_END},
+    [I_CHECK] = {IC_L, 3, 4, 12, 10, 18, 20, 6, IC_END},
+    [I_INFO] = {IC_R, 12, 12, 10, IC_L, 2, 12, 11, 12, 17, IC_D, 12, 7, 1, IC_END},
+    [I_WARN] = {IC_L, 4, 12, 3, 22, 20, 2, 20, 12, 3, IC_L, 2, 12, 9, 12, 14, IC_D, 12, 17, 1, IC_END},
+    [I_RETRY] = {IC_L, 11, 20, 12, 19, 16, 16, 19, 12, 20, 8, 19, 5, 16, 4, 12, 5, 8, 8, 5, 12, 4, IC_L, 3, 12, 1, 12, 4, 15, 4, IC_END},
+    [I_FOLDER] = {IC_L, 7, 3, 6, 9, 6, 11, 8, 21, 8, 21, 19, 3, 19, 3, 6, IC_END},
+    [I_PRINT] = {IC_L, 4, 6, 9, 6, 3, 18, 3, 18, 9, IC_L, 5, 4, 9, 20, 9, 20, 17, 4, 17, 4, 9, IC_L, 5, 7, 14, 17, 14, 17, 21, 7, 21, 7, 14, IC_END},
+    [I_FAN] = {IC_R, 12, 12, 2, IC_L, 2, 12, 10, 12, 3, IC_L, 2, 14, 12, 21, 12, IC_L, 2, 12, 14, 12, 21, IC_L, 2, 10, 12, 3, 12, IC_END},
+    [I_SPEED] = {IC_L, 7, 3, 18, 4, 12, 8, 7, 12, 5, 16, 7, 20, 12, 21, 18, IC_L, 2, 12, 18, 17, 10, IC_END},
+    [I_MOVE] = {IC_L, 2, 12, 2, 12, 22, IC_L, 2, 2, 12, 22, 12, IC_L, 3, 9, 5, 12, 2, 15, 5, IC_L, 3, 9, 19, 12, 22, 15, 19, IC_L, 3, 5, 9, 2, 12, 5, 15,
+                IC_L, 3, 19, 9, 22, 12, 19, 15, IC_END},
+    [I_THERMO] = {IC_L, 4, 10, 13, 10, 4, 14, 4, 14, 13, IC_R, 12, 17, 5, IC_END},
+    [I_BACK] = {IC_L, 3, 15, 4, 7, 12, 15, 20, IC_END},
+    [I_CHEV] = {IC_L, 3, 9, 4, 17, 12, 9, 20, IC_END},
+};
+static lv_point_precise_t s_pts[2400]; /* every line's points live as long as the screen: reset when the screen is rebuilt */
+static int s_npts;
+
+static lv_obj_t *v7_ring(lv_obj_t *p, int cx, int cy, int r, lv_color_t c, int lw, bool fill) {
+    lv_obj_t *o = box(p, cx - r, cy - r, 2 * r, 2 * r, c, LV_RADIUS_CIRCLE);
+    if (fill) return o;
+    lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(o, lw, 0);
+    lv_obj_set_style_border_color(o, c, 0);
+    return o;
+}
+
+/* An icon of side sz at x, y in color c. Strokes are about sz/12 thick. */
+static void v7_icon(lv_obj_t *p, int ic, int x, int y, int sz, lv_color_t c) {
+    if (ic < 0 || ic >= I_N) return;
+    const int8_t *d = IC[ic];
+    int lw = sz / 11 < 2 ? 2 : sz / 11;
+    for (int i = 0; d[i] != IC_END;) {
+        if (d[i] == IC_L) {
+            int n = d[i + 1];
+            if (s_npts + n > (int)(sizeof s_pts / sizeof s_pts[0])) return;
+            lv_point_precise_t *pt = &s_pts[s_npts];
+            for (int k = 0; k < n; k++) { pt[k].x = d[i + 2 + 2 * k] * sz / 24; pt[k].y = d[i + 3 + 2 * k] * sz / 24; }
+            s_npts += n;
+            lv_obj_t *l = lv_line_create(p);
+            lv_line_set_points(l, pt, (uint32_t)n);
+            lv_obj_set_pos(l, x, y);
+            lv_obj_set_style_line_width(l, lw, 0);
+            lv_obj_set_style_line_color(l, c, 0);
+            lv_obj_set_style_line_rounded(l, true, 0);
+            lv_obj_remove_flag(l, LV_OBJ_FLAG_CLICKABLE);
+            i += 2 + 2 * n;
+        } else if (d[i] == IC_R) {
+            v7_ring(p, x + d[i + 1] * sz / 24, y + d[i + 2] * sz / 24, d[i + 3] * sz / 24, c, lw, false);
+            i += 4;
+        } else if (d[i] == IC_D) {
+            int r = d[i + 3] * sz / 24;
+            v7_ring(p, x + d[i + 1] * sz / 24, y + d[i + 2] * sz / 24, r < lw ? lw : r, c, 0, true);
+            i += 4;
+        } else break;
+    }
+}
+
+/* ---------- small pieces ---------- */
+
+static lv_color_t v7_tone(paddy_v7_tone_t t) {
+    switch (t) {
+    case V7_TONE_HOT: return P.heat;
+    case V7_TONE_BLUE: return P.cool;
+    case V7_TONE_WARN: return P.warn;
+    case V7_TONE_ERR: return P.err;
+    case V7_TONE_DIM: return P.dim;
+    default: return P.ok;
+    }
+}
+
+static void v7_pulse_exec(void *o, int32_t v) {
+    lv_obj_set_style_shadow_spread((lv_obj_t *)o, v, 0);
+    lv_obj_set_style_shadow_opa((lv_obj_t *)o, (lv_opa_t)(150 - v * 10), 0);
+}
+/* The dot next to the title: a small ping every 1.8 s (a 26 px area), only while Animations is on. */
+static void v7_dot(lv_obj_t *p, int x, int y, int d, lv_color_t c, bool pulse) {
+    lv_obj_t *o = v7_ring(p, x + d / 2, y + d / 2, d / 2, c, 0, true);
+    if (!pulse || !G.pf.anim) return;
+    lv_obj_set_style_shadow_width(o, 0, 0);
+    lv_obj_set_style_shadow_color(o, c, 0);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, o);
+    lv_anim_set_exec_cb(&a, v7_pulse_exec);
+    lv_anim_set_values(&a, 0, 12);
+    lv_anim_set_duration(&a, 1800);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(&a);
+}
+
+/* A button of the rail and the page: a rounded fill, an icon and a label in a row (the label may be empty). */
+static lv_obj_t *v7_btn(lv_obj_t *p, int x, int y, int w, int h, int ic, const char *text, int px, int kind, int a, int v, int k) {
+    lv_obj_t *o = btn(p, x, y, w, h, NULL, 0, kind, a, v, k);
+    lv_obj_set_style_radius(o, rr(24), 0);
+    lv_color_t fg = kind == K_PRI ? P.onacc : kind == K_DNG ? P.dngtx : P.text;
+    int isz = px >= 36 ? 46 : px >= 28 ? 38 : 30;
+    lv_point_t sz = {0, 0};
+    if (text && text[0]) lv_text_get_size(&sz, text, F(px), 0, 0, w, LV_TEXT_FLAG_NONE);
+    int gap = ic >= 0 && sz.x > 0 ? 16 : 0, tw = (ic >= 0 ? isz : 0) + gap + sz.x;
+    int x0 = (w - tw) / 2;
+    if (ic >= 0) { v7_icon(o, ic, x0, (h - isz) / 2, isz, fg); x0 += isz + gap; }
+    if (sz.x > 0) {
+        lv_obj_t *l = lab(o, text, px, fg, x0, (h - lv_font_get_line_height(F(px))) / 2, sz.x + 4, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_CLIP);
+    }
+    return o;
+}
+
+/* The mascot face beside the title in Playful: a round face with two eyes and a smile, drawn from shapes. */
+static void v7_face(lv_obj_t *p, int x, int y, int d, lv_color_t c) {
+    v7_ring(p, x + d / 2, y + d / 2, d / 2, c, 0, true);
+    int e = d / 9;
+    v7_ring(p, x + d * 3 / 10 + e / 2, y + d * 4 / 10, e, P.text, 0, true);
+    v7_ring(p, x + d * 7 / 10 - e / 2, y + d * 4 / 10, e, P.text, 0, true);
+    lv_obj_t *m = lv_arc_create(p); /* the smile: the lower half of a ring */
+    lv_obj_remove_style(m, NULL, LV_PART_KNOB);
+    lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(m, d * 5 / 10, d * 5 / 10);
+    lv_obj_set_pos(m, x + d / 4, y + d * 3 / 10);
+    lv_arc_set_bg_angles(m, 20, 160);
+    lv_obj_set_style_arc_width(m, d / 12 < 3 ? 3 : d / 12, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(m, P.text, LV_PART_MAIN);
+    lv_obj_set_style_arc_opa(m, LV_OPA_TRANSP, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(m, true, LV_PART_MAIN);
+}
+
+/* ---------- the shell: the rail at the left, the status column at the right ---------- */
+
+static bool v7_has_problem(void) {
+    paddy_v7_info_t i;
+    paddy_v7_classify(&G.st, &G.v, G.show, false, false, &i);
+    return i.problem && i.id != V7_OFFLINE;
+}
+
+static void v7_rail(lv_obj_t *r, int active) {
+    box(r, 0, 0, RAIL_W, PADDY_H, P.rail, 0);
+    static const struct { int ic, scr; } R5[5] = {{I_HOME, S_HOME}, {I_CTRL, S_CONTROLS}, {I_FIL, S_FILAMENTS}, {I_GEAR, S_SETTINGS}, {I_BELL, S_NOTICES}};
+    for (int i = 0; i < 5; i++) {
+        int y = 12 + i * 90;
+        bool on = R5[i].scr == active;
+        lv_obj_t *b = btn(r, 12, y, 100, 84, NULL, 0, K_ICON, A_TAB, R5[i].scr, 0);
+        lv_obj_set_style_radius(b, rr(24), 0);
+        lv_obj_set_style_bg_color(b, on ? lv_color_mix(P.acc, P.rail, 56) : P.rail, 0);
+        v7_icon(b, R5[i].ic, 28, 18, 44, on ? P.acc : P.dim);
+        if (R5[i].scr == S_NOTICES && (v7_has_problem() || G.st.alert_count > 0)) { /* a red dot on Messages */
+            v7_ring(b, 76, 16, 9, P.rail, 0, true);
+            v7_ring(b, 76, 16, 6, P.err, 0, true);
+        }
+    }
+    box(r, 32, 12 + 5 * 90 + 6, 60, 2, P.line, 1);
+    /* the two at the bottom: the light and the camera */
+    bool lit = G.st.light;
+    lv_obj_t *lb = btn(r, 12, PADDY_H - 12 - 84 * 2 - 6, 100, 84, NULL, 0, K_ICON, A_LIGHT, 0, 0);
+    lv_obj_set_style_radius(lb, rr(24), 0);
+    lv_obj_set_style_bg_color(lb, lit ? hx(0xffe27a) : P.rail, 0);
+    v7_icon(lb, I_BULB, 28, 18, 44, lit ? hx(0x161616) : P.dim);
+    lv_obj_t *cb = btn(r, 12, PADDY_H - 12 - 84, 100, 84, NULL, 0, K_ICON, A_TAB, S_CAMERA, 0);
+    lv_obj_set_style_radius(cb, rr(24), 0);
+    lv_obj_set_style_bg_color(cb, P.rail, 0);
+    v7_icon(cb, I_CAM, 28, 18, 44, active == S_CAMERA ? P.acc : P.dim);
+}
+
+static void v7_side(lv_obj_t *r) {
+    int x = PADDY_W - SIDE_W;
+    box(r, x, 0, SIDE_W, PADDY_H, P.rail, 0);
+    const int cellh = (PADDY_H - 16) / 5;
+    for (int i = 0; i < 5; i++) {
+        int y = 8 + i * cellh;
+        int a = A_GO, v = S_HEALTH, k = 0;
+        if (i == 0 || i == 1) { a = A_HEAT; v = 0; k = i; }
+        else if (i == 2) { a = A_TAB; v = S_FILAMENTS; }
+        else if (i == 3) { a = A_GO; v = S_NETWORK; }
+        lv_obj_t *c = btn(r, x, y, SIDE_W, cellh, NULL, 0, K_ICON, a, v, k);
+        lv_obj_set_style_bg_opa(c, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_radius(c, rr(18), 0);
+        lv_obj_set_style_bg_color(c, P.card2, LV_STATE_PRESSED);
+        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, LV_STATE_PRESSED);
+        if (i < 4) box(r, x + 18, y + cellh - 1, SIDE_W - 36, 1, P.line, 0);
+        if (i == 0 || i == 1) {
+            int now = i ? G.v.bed_now : G.v.nozzle_now, tg = i ? G.v.bed_target : G.v.nozzle_target;
+            lab(c, i ? "Bed" : "Nozzle", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lv_color_t vc = now > (i ? 45 : 150) ? P.heat : P.text;
+            lv_obj_t *vl = lab(c, "", 46, vc, 0, 40, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lv_obj_set_style_text_font(vl, FB(42), 0);
+            bound(vl, i ? B_CUR_B : B_CUR_N, 0);
+            char t[24], u[28];
+            degs(t, sizeof t, tg);
+            snprintf(u, sizeof u, "/ %s", t);
+            lab(c, u, 22, P.dim, 0, 94, SIDE_W, LV_TEXT_ALIGN_CENTER);
+        } else if (i == 2) {
+            lab(c, "Filament", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            int n = G.st.tray_count > 5 ? 5 : G.st.tray_count;
+            const paddy_tray_t *act_t = NULL;
+            int bw = 20, gp = 7, tw = n * bw + (n > 0 ? (n - 1) * gp : 0), x0 = (SIDE_W - tw) / 2;
+            for (int k2 = 0; k2 < n; k2++) {
+                const paddy_tray_t *t = &G.st.trays[k2];
+                if (t->active) act_t = t;
+                uint32_t rgb = 0x444444;
+                if (strlen(t->color) >= 7 && t->color[0] == '#') rgb = (uint32_t)strtoul(t->color + 1, NULL, 16);
+                lv_obj_t *s = box(c, x0 + k2 * (bw + gp), 40, bw, 58, hx(rgb), 10);
+                if (t->active) { lv_obj_set_style_border_width(s, 3, 0); lv_obj_set_style_border_color(s, P.text, 0); }
+            }
+            if (n == 0) lab(c, "No AMS", 26, P.dim, 0, 56, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            lab(c, act_t && act_t->type[0] ? act_t->type : n ? "Empty" : "", 22, P.dim, 0, 108, SIDE_W, LV_TEXT_ALIGN_CENTER);
+        } else if (i == 3) {
+            bool ok = online_ok() && G.link == PADDY_LINK_LIVE;
+            lab(c, "Wi-Fi", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            v7_icon(c, I_WIFI, (SIDE_W - 50) / 2, 42, 50, ok ? P.ok : P.err);
+            lab(c, ok ? "Connected" : "No link", 22, ok ? P.ok : P.err, 0, 102, SIDE_W, LV_TEXT_ALIGN_CENTER);
+        } else {
+            bool bad = G.st.health[0] && strcmp(G.st.health, "ok");
+            bool pr = v7_has_problem();
+            lv_color_t sc = pr || (bad && !strcmp(G.st.health, "bad")) ? P.err : bad ? P.warn : P.ok;
+            lab(c, "Status", 22, P.dim, 0, 12, SIDE_W, LV_TEXT_ALIGN_CENTER);
+            v7_icon(c, pr || bad ? I_WARN : I_CHECK, (SIDE_W - 50) / 2, 42, 50, sc);
+            lab(c, pr ? "Problem" : bad ? "Check" : "All good", 22, sc, 0, 102, SIDE_W, LV_TEXT_ALIGN_CENTER);
+        }
+    }
+}
+
+static void build_shell_v7(lv_obj_t *r, int active) {
+    s_npts = 0;
+    v7_rail(r, active);
+    v7_side(r);
+}
+
+/* A page title and a way back, in the content area: "Controls" with a smaller line beside it. */
+static void v7_page_head(lv_obj_t *r, const char *title, const char *sub, bool back) {
+    int x = CX0;
+    if (back) {
+        lv_obj_t *b = btn(r, x - 8, 24, 80, 80, NULL, 0, K_ICON, A_BACK, 0, 0);
+        lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+        v7_icon(b, I_BACK, 22, 22, 36, P.text);
+        x += 88;
+    }
+    lv_obj_t *t = lab(r, title, 46, P.text, x, 40, 600, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(t, FB(42), 0);
+    if (sub && sub[0]) lab(r, sub, 24, P.dim, x, 94, 700, LV_TEXT_ALIGN_LEFT);
+}
+
+/* ---------- the printer picture ---------- */
+
+static void nz_exec(void *o, int32_t v) { lv_obj_set_x((lv_obj_t *)o, v); }
+
+static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *in) {
+    lv_color_t tone = v7_tone(in->tone);
+    int fw = 300, fh = 330, fx = (cw - fw) / 2, fy = 26;
+    lv_obj_t *fr = box(card_, fx, fy, fw, fh, P.card2, rr(28));
+    lv_obj_set_style_border_width(fr, 4, 0);
+    lv_obj_set_style_border_color(fr, in->problem ? tone : P.line, 0);
+    box(card_, fx + 22, fy + 22, fw - 44, fh - 70, P.bg, rr(16)); /* the window */
+    /* the layers of the part, rising with the print */
+    int n = 0;
+    switch (in->id) {
+    case V7_PRINTING: case V7_FIRSTLAYER: case V7_PAUSED: case V7_PAUSEFILE: case V7_PAUSESKIP: case V7_FILCHANGE:
+        n = G.st.percent <= 0 ? 0 : G.st.percent >= 100 ? 8 : 1 + G.st.percent * 7 / 100; break;
+    case V7_COOLING: case V7_COMPLETE: case V7_FINISHING: n = 8; break;
+    case V7_FAILED: case V7_FIRSTBAD: case V7_CANCELLED: n = 4; break;
+    default: n = in->problem ? 3 : 0; break;
+    }
+    static const int w8[8] = {150, 160, 146, 126, 104, 84, 100, 124};
+    int by = fy + fh - 58;
+    box(card_, fx + 44, by, fw - 88, 12, P.dim, 5); /* the bed */
+    for (int i = 0; i < n; i++) box(card_, fx + fw / 2 - w8[i] / 2, by - (i + 1) * 20, w8[i], 18, i % 2 ? lv_color_mix(tone, P.bg, 200) : tone, rr(5));
+    /* the toolhead on its beam */
+    int beamy = fy + 40;
+    box(card_, fx + 22, beamy, fw - 44, 10, P.dim, 5);
+    int nx = fx + fw / 2 - 20;
+    lv_obj_t *nz = box(card_, nx, beamy + 4, 40, 36, P.text, rr(8));
+    box(nz, 14, 30, 12, 14, tone, 3);
+    bool moving = in->id == V7_PRINTING || in->id == V7_FIRSTLAYER || in->id == V7_FILCHANGE || in->id == V7_HOMING || in->id == V7_CLEAN;
+    if (moving && G.pf.anim) {
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, nz);
+        lv_anim_set_exec_cb(&a, nz_exec);
+        lv_anim_set_values(&a, fx + 50, fx + fw - 90);
+        lv_anim_set_duration(&a, 2400);
+        lv_anim_set_playback_duration(&a, 2400);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+        lv_anim_start(&a);
+    }
+    (void)ch;
+}
+
+/* ---------- the bottom strip ---------- */
+
+static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
+    const int sy = PADDY_H - 26 - 150;
+    if (in->strip == V7_STRIP_NONE) return;
+    lv_obj_t *s = box(r, CX0, sy, CW, 150, P.card, rr(22));
+    lv_color_t tone = v7_tone(in->tone);
+    switch (in->strip) {
+    case V7_STRIP_PROGRESS: {
+        lv_obj_t *pc = lab(s, "", 100, P.text, 30, 18, 230, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(pc, FB(100), 0);
+        if (in->id == V7_UPDATING) lv_label_set_text(pc, "");
+        else bound(pc, B_PCT, 0);
+        int bx = 262, bw = CW - bx - 214;
+        lv_obj_t *track = box(s, bx, 38, bw, 38, P.card2, 19);
+        lv_obj_t *fill = box(track, 0, 0, 0, 38, tone, 19);
+        lv_obj_set_width(fill, bw * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100);
+        bound(fill, B_BAR, 0);
+        bound(lab(s, "", 22, P.dim, bx, 98, bw * 42 / 100, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
+        bound(lab(s, "", 22, P.dim, bx + bw * 42 / 100, 98, bw * 58 / 100, LV_TEXT_ALIGN_RIGHT), B_LAYERLINE, 4);
+        lv_obj_t *tl = lab(s, "", 60, P.text, CW - 210 - 20, 26, 210, LV_TEXT_ALIGN_RIGHT);
+        lv_obj_set_style_text_font(tl, FB(60), 0);
+        bound(tl, B_REMAINC, 0);
+        lab(s, "left", 26, P.dim, CW - 230, 96, 210, LV_TEXT_ALIGN_RIGHT);
+        break;
+    }
+    case V7_STRIP_STEPS: {
+        static const char *const N5[5] = {"Bed", "Level", "Clean", "Nozzle", "Print"};
+        int gw = (CW - 60 - 4 * 10) / 5;
+        for (int i = 0; i < 5; i++) {
+            bool done = i + 1 < in->step, now = i + 1 == in->step;
+            int x = 30 + i * (gw + 10);
+            lv_color_t bc = done ? lv_color_mix(tone, P.card, 140) : now ? tone : P.card2;
+            box(s, x, 38, gw, 18, bc, 9);
+            lab(s, N5[i], 28, now ? P.text : P.dim, x, 74, gw, LV_TEXT_ALIGN_LEFT);
+        }
+        break;
+    }
+    case V7_STRIP_COOL: {
+        lv_obj_t *l = labw(s, "", 34, P.text, 30, 26, CW - 380); /* "Plate cooling: about 12 min until it is safe to take off" wraps to two lines */
+        lv_obj_set_style_text_font(l, FB(30), 0);
+        bound(l, B_COOL, 0);
+        lab(s, "Bed", 26, P.dim, CW - 330, 24, 300, LV_TEXT_ALIGN_RIGHT);
+        lv_obj_t *bl = lab(s, "", 60, P.cool, CW - 330, 54, 300, LV_TEXT_ALIGN_RIGHT);
+        lv_obj_set_style_text_font(bl, FB(60), 0);
+        bound(bl, B_TILE_B, 0);
+        break;
+    }
+    case V7_STRIP_DONE: {
+        v7_icon(s, I_CHECK, 34, 32, 86, tone);
+        lv_obj_t *h = lab(s, "Finished", 46, P.text, 150, 26, 500, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(h, FB(42), 0);
+        char t[160], d[32];
+        if (G.st.ran_min > 0) { paddy_dur_text(d, sizeof d, G.st.ran_min); snprintf(t, sizeof t, "Took %s", d); } else snprintf(t, sizeof t, "%s", G.st.job);
+        lab(s, t, 28, P.dim, 150, 86, 560, LV_TEXT_ALIGN_LEFT);
+        lab(s, "Safe to touch", 28, P.ok, CW - 330, 86, 300, LV_TEXT_ALIGN_RIGHT);
+        break;
+    }
+    case V7_STRIP_TRY: {
+        paddy_v7_help_t h;
+        bool have = paddy_v7_help(in->id, &h);
+        v7_icon(s, in->problem ? I_WARN : I_INFO, 34, 32, 86, in->problem ? tone : P.cool);
+        lab(s, have ? "Try this first" : in->sub, have ? 26 : 38, have ? P.dim : P.text, 150, have ? 24 : 54, CW - 180, LV_TEXT_ALIGN_LEFT);
+        if (have) {
+            lv_obj_t *l = lab(s, h.first, 46, P.text, 150, 62, CW - 180, LV_TEXT_ALIGN_LEFT);
+            lv_obj_set_style_text_font(l, FB(42), 0);
+        }
+        break;
+    }
+    case V7_STRIP_LAST: {
+        if (!G.st.job[0]) { lv_obj_add_flag(s, LV_OBJ_FLAG_HIDDEN); break; }
+        v7_icon(s, I_PRINT, 34, 34, 80, P.dim);
+        lab(s, "Last print", 26, P.dim, 150, 28, 500, LV_TEXT_ALIGN_LEFT);
+        char t[160], d[32];
+        if (G.st.ran_min > 0) { paddy_dur_text(d, sizeof d, G.st.ran_min); snprintf(t, sizeof t, "%s, %s", G.st.job, d); } else snprintf(t, sizeof t, "%s", G.st.job);
+        lv_obj_t *l = lab(s, t, 34, P.text, 150, 66, CW - 180, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(l, FB(30), 0);
+        break;
+    }
+    case V7_STRIP_LOADING: {
+        lv_obj_t *track = box(s, 30, 40, CW - 60, 38, P.card2, 19);
+        lv_obj_t *fill = box(track, 0, 0, (CW - 60) / 3, 38, tone, 19);
+        if (G.pf.anim) {
+            lv_anim_t a;
+            lv_anim_init(&a);
+            lv_anim_set_var(&a, fill);
+            lv_anim_set_exec_cb(&a, nz_exec);
+            lv_anim_set_values(&a, 0, (CW - 60) * 2 / 3);
+            lv_anim_set_duration(&a, 1400);
+            lv_anim_set_playback_duration(&a, 1400);
+            lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+            lv_anim_start(&a);
+        }
+        lab(s, "Reading the file", 28, P.dim, 30, 96, 500, LV_TEXT_ALIGN_LEFT);
+        break;
+    }
+    default: break;
+    }
+}
+
+/* ---------- Home ---------- */
+
+/* The one derived state of the front page. Updating: the Tab5's own update page owns the screen (ota_busy), so it is never "updating" here. */
+static void v7_info(paddy_v7_info_t *in) {
+    paddy_v7_classify(G.have_state ? &G.st : NULL, &G.v, G.show, !G.have_state, false, in);
+}
+
+static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
+    const int ax = CX0 + 500 + 26, aw = CW - 500 - 26, top = 134, area = 392;
+    typedef struct { int ic; const char *t; int kind, a, v; } ab7_t;
+    ab7_t b[2];
+    int n = 0;
+    bool low = G.v.mode == PADDY_MODE_LOWFIL;
+    bool ended = G.v.mode == PADDY_MODE_DONE || G.v.mode == PADDY_MODE_FAILED;
+    switch (in->acts) {
+    case V7_ACT_PRINT: b[n++] = (ab7_t){I_FOLDER, "Print Files", K_PRI, A_GO, S_LIBRARY}; b[n++] = (ab7_t){I_CAM, "Live view", K_NORM, A_TAB, S_CAMERA}; break;
+    case V7_ACT_CANCEL: case V7_ACT_STOP_ONLY: b[n++] = (ab7_t){I_X, "Cancel", K_DNG, A_STOPASK, 0}; break;
+    case V7_ACT_PAUSE_STOP:
+        b[n++] = low ? (ab7_t){I_PLAY, "Continue", K_PRI, A_DISMISS, 0} : (ab7_t){I_PAUSE, "Pause", K_PRI, A_ASK, C_PAUSE};
+        b[n++] = (ab7_t){I_STOP, "Stop", K_DNG, A_STOPASK, 0};
+        break;
+    case V7_ACT_RESUME_STOP: b[n++] = (ab7_t){I_PLAY, "Resume", K_PRI, A_RESUME, 0}; b[n++] = (ab7_t){I_STOP, "Stop", K_DNG, A_STOPASK, 0}; break;
+    case V7_ACT_CLEAR: b[n++] = (ab7_t){I_CHECK, "Clear plate", K_PRI, A_DONE, 0}; b[n++] = (ab7_t){I_FOLDER, "Print Files", K_NORM, A_GO, S_LIBRARY}; break;
+    case V7_ACT_DETAILS_DISMISS:
+        b[n++] = (ab7_t){I_INFO, "Details", K_PRI, A_GO, S_WHAT};
+        b[n++] = ended ? (ab7_t){I_X, "Dismiss", K_NORM, A_DONE, 0} : (ab7_t){I_CAM, "Live view", K_NORM, A_TAB, S_CAMERA};
+        break;
+    case V7_ACT_DETAILS_FIX:
+        b[n++] = (ab7_t){I_INFO, "Details", K_PRI, A_GO, S_WHAT};
+        if (in->id == V7_AISPAG) b[n++] = (ab7_t){I_CAM, "See camera", K_NORM, A_TAB, S_CAMERA};
+        else if (in->id == V7_RUNOUT || in->id == V7_AICOLOR) b[n++] = (ab7_t){I_FIL, "Filament", K_NORM, A_TAB, S_FILAMENTS};
+        else b[n++] = (ab7_t){I_GEAR, "Settings", K_NORM, A_TAB, S_SETTINGS};
+        break;
+    default: break;
+    }
+    if (n == 0) { /* nothing to press: say what is going on, large */
+        if (in->sub && in->sub[0]) {
+            v7_icon(r, in->problem ? I_WARN : I_INFO, ax, top + 120, 64, v7_tone(in->tone));
+            lv_obj_t *t = labw(r, in->sub, 38, P.text, ax, top + 200, aw);
+            lv_obj_set_height(t, 130);
+            lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+        }
+        return;
+    }
+    const int bh = 116, gap = 14;
+    int total = n * bh + (n - 1) * gap, y = top + (area - total) / 2;
+    for (int i = 0; i < n; i++) {
+        lv_obj_t *o = v7_btn(r, ax, y, aw, bh, b[i].ic, b[i].t, 40, b[i].kind, b[i].a, b[i].v, 0);
+        (void)o;
+        y += bh + gap;
+    }
+}
+
+static void build_home_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_HOME);
+    paddy_v7_info_t in;
+    v7_info(&in);
+    lv_color_t tone = v7_tone(in.tone);
+    /* the title in the state's color, a pulsing dot to its right, the subtitle under it */
+    int tx = CX0;
+    if (V7_ISPLAY()) { v7_face(r, CX0, 28, 68, tone); tx += 84; }
+    lv_obj_t *t = lab(r, in.title, 58, tone, tx, 22, 700, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(t, FB(60), 0);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_CLIP);
+    lv_point_t tw = {0, 0};
+    lv_text_get_size(&tw, in.title, FB(60), 0, 0, 700, LV_TEXT_FLAG_NONE);
+    int dd = V7_ISPLAY() ? 34 : 26;
+    v7_dot(r, tx + tw.x + 22, 22 + 36 - dd / 2 + 4, dd, tone, in.pulse);
+    lv_obj_t *sb = lab(r, in.sub, 26, P.dim, tx, 94, CW - (tx - CX0), LV_TEXT_ALIGN_LEFT);
+    lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
+    if (G.view) view_tag(r, CX0 + CW - 170, 40, 170);
+    /* the picture card */
+    lv_obj_t *card_ = box(r, CX0, 134, 500, 392, V7_ISPLAY() ? hx(0xfff8ef) : P.card, rr(22));
+    lv_obj_set_style_border_width(card_, V7_ISPLAY() ? 3 : 1, 0);
+    lv_obj_set_style_border_color(card_, V7_ISPLAY() ? hx(0xffd0a0) : P.line, 0);
+    v7_printer(card_, 500, 392, &in);
+    lv_obj_t *tap = btn(r, CX0, 134, 500, 392, NULL, 0, K_ICON, A_GO, S_PRINTER, 0); /* a tap on the picture opens the printer's details */
+    lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);
+    v7_actions(r, &in);
+    v7_strip(r, &in);
+}
+
+/* ---------- Controls ---------- */
+
+static void v7_tile(lv_obj_t *r, int x, int y, int w, int h, int ic, const char *name, const char *val, int a, int v, int k) {
+    lv_obj_t *c = btn(r, x, y, w, h, NULL, 0, K_ICON, a, v, k);
+    lv_obj_set_style_radius(c, rr(22), 0);
+    lv_obj_t *ib = box(c, 26, 24, 76, 76, P.card2, rr(22));
+    v7_icon(ib, ic, 18, 18, 40, P.text);
+    lab(c, name, 26, P.dim, 26, h - 108, w - 40, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *vl = lab(c, val, 38, P.text, 26, h - 68, w - 40, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(vl, FB(42), 0);
+    lv_label_set_long_mode(vl, LV_LABEL_LONG_MODE_DOTS);
+}
+
+static const char *v7_speed_name(int s) {
+    static const char *sn[4] = {"Silent", "Standard", "Sport", "Ludicrous"};
+    return s >= 1 && s <= 4 ? sn[s - 1] : "Standard";
+}
+
+static void build_controls_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_CONTROLS);
+    v7_page_head(r, "Controls", G.st.name, false);
+    const int gap = 20, w = (CW - 2 * gap) / 3, h = 270, y0 = 140;
+    char t[40], u[24];
+    degs(u, sizeof u, G.v.nozzle_now);
+    snprintf(t, sizeof t, "%s", u);
+    v7_tile(r, CX0, y0, w, h, I_SPEED, "Speed", v7_speed_name(G.st.speed), A_GO, S_SPEED, 0);
+    v7_tile(r, CX0 + w + gap, y0, w, h, I_MOVE, "Motion", "Move", A_GO, S_MOVE, 0);
+    v7_tile(r, CX0 + 2 * (w + gap), y0, w, h, I_THERMO, "Temperature", t, A_HEAT, 0, 0);
+    snprintf(t, sizeof t, "%d%%", G.st.fan_part);
+    v7_tile(r, CX0, y0 + h + gap, w, h, I_FAN, "Fans", t, A_GO, S_FANS, 0);
+    v7_tile(r, CX0 + w + gap, y0 + h + gap, w, h, I_BULB, "Light", G.st.light ? "On" : "Off", A_LIGHT, 0, 0);
+    v7_tile(r, CX0 + 2 * (w + gap), y0 + h + gap, w, h, I_CAM, "Camera", "Live view", A_TAB, S_CAMERA, 0);
+}
+
+/* A list of big options, one chosen: Speed. */
+static void build_speed_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_CONTROLS);
+    v7_page_head(r, "Speed", "How fast the printer works", true);
+    static const char *sub[4] = {"Quietest", "The usual", "Faster", "Fastest, loudest"};
+    int cur = G.st.speed >= 1 && G.st.speed <= 4 ? G.st.speed : 2;
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *o = btn(r, CX0, 130 + i * 112, CW, 98, NULL, 0, i + 1 == cur ? K_SEL : K_NORM, A_V7SPD, i + 1, 0);
+        lv_obj_set_style_radius(o, rr(18), 0);
+        lv_color_t fg = i + 1 == cur ? P.onacc : P.text;
+        lab(o, v7_speed_name(i + 1), 38, fg, 32, 26, 400, LV_TEXT_ALIGN_LEFT);
+        lab(o, sub[i], 28, i + 1 == cur ? P.onacc : P.dim, CW - 432, 32, 400, LV_TEXT_ALIGN_RIGHT);
+    }
+}
+
+static void build_fans_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_CONTROLS);
+    v7_page_head(r, "Fans", "Part cooling fan", true);
+    char t[24];
+    snprintf(t, sizeof t, "%d%%", G.st.fan_part);
+    lv_obj_t *c = box(r, CX0, 130, CW, 150, P.card, rr(22));
+    lab(c, "Part fan", 28, P.dim, 32, 22, 300, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *v = lab(c, t, 80, P.text, 32, 52, 400, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(v, FB(100), 0);
+    static const int pcts[5] = {0, 25, 50, 75, 100};
+    int bw = (CW - 4 * 14) / 5;
+    for (int i = 0; i < 5; i++) {
+        char b[8];
+        snprintf(b, sizeof b, i == 0 ? "Off" : "%d%%", pcts[i]);
+        lv_obj_t *o = btn(r, CX0 + i * (bw + 14), 304, bw, 116, b, 38, G.st.fan_part == pcts[i] ? K_SEL : K_NORM, A_V7FAN, pcts[i], 0);
+        lv_obj_set_style_radius(o, rr(22), 0);
+        if (G.st.fan_part == pcts[i]) lv_obj_set_style_text_color(lv_obj_get_child(o, 0), P.onacc, 0);
+    }
+    lab(r, "The aux and exhaust fans are set by the printer.", 26, P.dim, CX0, 450, CW, LV_TEXT_ALIGN_LEFT);
+}
+
+/* ---------- Filament ---------- */
+
+static void build_filaments_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_FILAMENTS);
+    v7_page_head(r, "Filament", NULL, false);
+    int n = G.st.tray_count > 8 ? 8 : G.st.tray_count;
+    bool ext = ext_shown();
+    int cols = n + (ext ? 1 : 0);
+    if (cols == 0) {
+        lab(r, "No AMS found.", 38, P.dim, CX0, 300, CW, LV_TEXT_ALIGN_CENTER);
+        lab(r, "Filament shows here when the printer reports one.", 28, P.dim, CX0, 356, CW, LV_TEXT_ALIGN_CENTER);
+        return;
+    }
+    int gap = 14, w = (CW - gap * (cols - 1)) / cols;
+    for (int i = 0; i < n; i++) {
+        char s[24];
+        snprintf(s, sizeof s, "Slot %d", G.st.trays[i].slot + 1);
+        fil_card(r, CX0 + i * (w + gap), 130, w, 440, &G.st.trays[i], s, i);
+    }
+    if (ext) fil_card(r, CX0 + n * (w + gap), 130, w, 440, &G.st.ext, "External", -1);
+}
+
+/* ---------- Settings (the menu) ---------- */
+
+static void build_settings_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_SETTINGS);
+    v7_page_head(r, "Settings", NULL, false);
+    static const struct { const char *sym, *name; int s; } rows[24] = {
+        {LV_SYMBOL_EYE_OPEN, "Theme", S_DISPLAY},             {LV_SYMBOL_VOLUME_MAX, "Sounds & units", S_SOUNDS}, {LV_SYMBOL_WIFI, "Printer & server", S_NETWORK},
+        {LV_SYMBOL_DIRECTORY, "Find models", S_FIND},         {LV_SYMBOL_LIST, "Library", S_LIBRARY},             {LV_SYMBOL_LIST, "Queue", S_QUEUE},
+        {LV_SYMBOL_FILE, "History", S_HISTORY},               {LV_SYMBOL_IMAGE, "Photos", S_PHOTOS},              {LV_SYMBOL_VIDEO, "Timelapse", S_TIMELAPSE},
+        {LV_SYMBOL_EYE_OPEN, "Details", S_DETAILS},           {LV_SYMBOL_EDIT, "Maintenance", S_MAINT},           {LV_SYMBOL_SHUFFLE, "Move & extrude", S_MOVE},
+        {LV_SYMBOL_BELL, "Alert people", S_PEOPLE},           {LV_SYMBOL_BELL, "Activity", S_ACTIVITY},           {LV_SYMBOL_DOWNLOAD, "Costs", S_COSTS},
+        {LV_SYMBOL_OK, "Sign-ins", S_DEVICES},       {LV_SYMBOL_EYE_CLOSE, "Wake when near", S_PRESENCE}, {"i", "Print tips", S_TIPS},
+        {LV_SYMBOL_CHARGE, "Health", S_HEALTH},               {"i", "About", S_ABOUT},                            {LV_SYMBOL_TINT, "Clean screen", S_COUNT},
+        {"?", "Help", S_COUNT + 1},                           {LV_SYMBOL_LIST, "Filaments", S_FILAMENTS},         {LV_SYMBOL_SETTINGS, "Device control", S_CONTROLS}};
+    lv_obj_t *list = holder(r, CX0, 112, CW, PADDY_H - 112); /* scrolls: twenty-two rows do not fit at 88 px */
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_style_pad_bottom(list, 20, 0);
+    const int w = (CW - 2 * 12) / 3;
+    int idx = 0;
+    for (int i = 0; i < 24; i++) {
+        if (rows[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue;
+        if (rows[i].s == S_FILAMENTS || rows[i].s == S_CONTROLS) continue; /* they have their own rail buttons */
+        int x = (idx % 3) * (w + 12), y = 8 + (idx / 3) * 96;
+        idx++;
+        lv_obj_t *b;
+        if (rows[i].s == S_COUNT + 1) b = btn(list, x, y, w, 88, NULL, 0, K_ICON, A_HELPLIST, 0, 0);
+        else if (rows[i].s == S_COUNT) b = btn(list, x, y, w, 88, NULL, 0, K_ICON, A_CLEAN, 0, 0);
+        else b = btn(list, x, y, w, 88, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
+        lv_obj_set_style_radius(b, rr(18), 0);
+        lab(b, rows[i].sym, 30, P.dim, 16, 28, 40, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *nl = lab(b, rows[i].name, 24, P.text, 58, 29, w - 68, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(nl, LV_LABEL_LONG_MODE_DOTS);
+        bool news = (rows[i].s == S_NETWORK && ((G.ota.state == PADDY_OTA_AVAILABLE && !G.view) || G.st.firmware_new[0])) || (rows[i].s == S_DEVICES && FT.pend_n > 0);
+        if (news) dot(b, w - 30, 10, 16, P.warn);
+    }
+}
+
+/* ---------- Messages ---------- */
+
+static void build_messages_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_NOTICES);
+    v7_page_head(r, "Messages", NULL, false);
+    int y = 130, rows = 0;
+    paddy_v7_info_t in;
+    v7_info(&in);
+    if (in.problem && in.id != V7_OFFLINE) { /* what the front page is saying, with a way to the detail */
+        lv_obj_t *c = btn(r, CX0, y, CW, 112, NULL, 0, K_ICON, A_GO, S_WHAT, 0);
+        lv_obj_set_style_radius(c, rr(22), 0);
+        v7_icon(c, I_WARN, 28, 30, 52, v7_tone(in.tone));
+        lv_obj_t *t = lab(c, in.title, 34, P.text, 110, 18, CW - 150, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(t, FB(30), 0);
+        lab(c, in.sub, 26, P.dim, 110, 64, CW - 150, LV_TEXT_ALIGN_LEFT);
+        y += 124; rows++;
+    }
+    for (int i = 0; i < G.st.alert_count && rows < 4; i++, rows++) {
+        const paddy_notice_t *a = &G.st.alerts[i];
+        lv_obj_t *c = box(r, CX0, y, CW, 112, P.card, rr(22));
+        v7_icon(c, I_BELL, 28, 30, 52, P.warn);
+        lv_obj_t *t = lab(c, a->text, 28, P.text, 110, 16, CW - 150, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+        char code[32];
+        snprintf(code, sizeof code, "Code %s", a->code);
+        lab(c, code, 24, P.dim, 110, 64, CW - 150, LV_TEXT_ALIGN_LEFT);
+        y += 124;
+    }
+    for (int i = 0; i < G.st.issue_count && i < 3 && rows < 4; i++, rows++) {
+        lv_obj_t *c = box(r, CX0, y, CW, 112, P.card, rr(22));
+        bool bad = !strcmp(G.st.issues[i].level, "bad");
+        v7_icon(c, I_WARN, 28, 30, 52, bad ? P.err : P.warn);
+        lv_obj_t *t = lab(c, G.st.issues[i].title, 28, P.text, 110, 16, CW - 150, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+        lab(c, G.st.issues[i].sub, 24, P.dim, 110, 64, CW - 150, LV_TEXT_ALIGN_LEFT);
+        y += 124;
+    }
+    if (rows == 0) {
+        v7_icon(r, I_CHECK, CX0 + CW / 2 - 40, 240, 80, P.ok);
+        lab(r, "No messages", 40, P.text, CX0, 340, CW, LV_TEXT_ALIGN_CENTER);
+        lab(r, "Problems and notices from the printer show here.", 26, P.dim, CX0, 396, CW, LV_TEXT_ALIGN_CENTER);
+    }
+}
+
+/* ---------- What happened ---------- */
+
+static void build_help_v7(lv_obj_t *r) {
+    build_shell_v7(r, S_NOTICES);
+    paddy_v7_info_t in;
+    v7_info(&in);
+    int id = (int)in.id;
+    paddy_v7_help_t h;
+    if (!paddy_v7_help((paddy_v7_id_t)id, &h)) { v7_page_head(r, "What happened", "Nothing to report", true); return; }
+    v7_page_head(r, "What happened", NULL, true);
+    lv_color_t tone = v7_tone(in.tone);
+    lv_obj_t *c = box(r, CX0, 124, CW, 150, P.card, rr(22));
+    v7_icon(c, I_WARN, 28, 34, 66, tone);
+    lv_obj_t *t = lab(c, h.title, 40, P.text, 120, 20, CW - 150, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(t, FB(42), 0);
+    lv_obj_t *w = labw(c, h.why, 26, P.dim, 120, 72, CW - 150);
+    lv_obj_set_height(w, 70);
+    lv_label_set_long_mode(w, LV_LABEL_LONG_MODE_DOTS);
+    char code[40];
+    if (G.st.error_code[0]) snprintf(code, sizeof code, "Code %s", G.st.error_code); else code[0] = 0;
+    if (code[0]) lab(r, code, 24, P.dim, CX0, 284, CW, LV_TEXT_ALIGN_LEFT);
+    for (int i = 0; i < 3; i++) {
+        int y = 322 + i * 110;
+        lv_obj_t *s = box(r, CX0, y, CW, 98, P.card, rr(18));
+        lv_obj_t *nb = box(s, 22, 21, 56, 56, P.card2, LV_RADIUS_CIRCLE);
+        char nn[4] = {(char)('1' + i), 0};
+        lab(nb, nn, 32, tone, 0, 10, 56, LV_TEXT_ALIGN_CENTER);
+        lv_obj_t *l = lab(s, h.steps[i], 32, P.text, 106, 30, CW - 140, LV_TEXT_ALIGN_LEFT);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
+    }
+}

@@ -8,6 +8,7 @@
 #include "paddy_mascot.h"
 #include "paddy_motion.h"
 #include "paddy_gesture.h"
+#include "paddy_v7.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +29,9 @@ _Static_assert(PAIR_CODE_PX >= 96, "pairing code must be at least 96 px");
 
 typedef struct {
     lv_color_t bg, card, card2, line, text, dim, acc, ok, warn, err, warnbg, errbg, dngbg, dngtx, heat, cool;
+    lv_color_t rail, onacc; /* v7: the side rails, and the text on an accent button */
 } pal_t;
+static int s_look; /* the look on screen: PADDY_LOOK_DARK, _LIGHT or _PLAYFUL (paddy_v7.h) */
 
 static pal_t P;
 
@@ -37,13 +40,20 @@ static lv_color_t hx(uint32_t v) { return lv_color_hex(v); }
 /* The theme the screen shows: 0 dark, 1 light, 2 auto. Auto is worked out by auto_target (see "Auto appearance" below): the room's brightness
  * from the front camera, or the time of day on the server's clock when no camera works. */
 static int64_t now_s(void);
-static void load_pal(int light) {
-    if (!light) {
-        P = (pal_t){hx(0x101114), hx(0x1c1e23), hx(0x282b31), hx(0x33363e), hx(0xf5f6f8), hx(0xa6adb8), hx(0x00ae42),
-                    hx(0x2fd27a), hx(0xf6b73c), hx(0xff5d52), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xffb3ad), hx(0xff8a1f), hx(0x4aa8ff)};
-    } else {
-        P = (pal_t){hx(0xf5f6f9), hx(0xeceef2), hx(0xe3e6eb), hx(0xd3d8e0), hx(0x0f1218), hx(0x5b6471), hx(0x0a7aff),
-                    hx(0x17a65a), hx(0xc47f00), hx(0xd92d20), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f), hx(0xe06a00), hx(0x1a73d9)};
+static void load_pal(int look) {
+    s_look = look;
+    if (look == PADDY_LOOK_DARK) { /* Pro dark: redesign-pro-v7 */
+        P = (pal_t){hx(0x0c0c0d), hx(0x222224), hx(0x2c2c2f), hx(0x38383c), hx(0xf4f4f5), hx(0x9c9ca3), hx(0x35d07f),
+                    hx(0x35d07f), hx(0xffb020), hx(0xff5b4d), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xff8a80), hx(0xff7a45), hx(0x4aa3ff),
+                    hx(0x171718), hx(0x07140d)};
+    } else if (look == PADDY_LOOK_LIGHT) { /* Pro light: the state colors are darkened so they read on white */
+        P = (pal_t){hx(0xeef0f3), hx(0xffffff), hx(0xe4e6ea), hx(0xd9dce1), hx(0x17181b), hx(0x62666e), hx(0x17a45b),
+                    hx(0x0f8a47), hx(0xb06f00), hx(0xcc3326), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f), hx(0xc9541a), hx(0x1f6fc9),
+                    hx(0xffffff), hx(0xffffff)};
+    } else { /* Playful: cream and pink */
+        P = (pal_t){hx(0xfff3e2), hx(0xffffff), hx(0xffeedb), hx(0xf3cfa5), hx(0x41294f), hx(0x8d6f9a), hx(0xff6fa5),
+                    hx(0x17a063), hx(0xc97800), hx(0xe0364f), hx(0xffe9bd), hx(0xffd9e0), hx(0xffd0d8), hx(0xb81d3a), hx(0xe8651f), hx(0x2f86e0),
+                    hx(0xffe2bf), hx(0xffffff)};
     }
 }
 
@@ -112,13 +122,13 @@ static const lv_font_t *F(int px) {
 enum { S_HOME, S_DETAILS, S_CAMERA, S_CONTROLS, S_FILAMENTS, S_SETTINGS, S_DISPLAY, S_NETWORK, S_MOVE, S_HISTORY, S_MAINT,
        S_NOTICES, S_ACTIVITY, S_SOUNDS, S_PHOTOS,
        S_LIBRARY, S_FILE, S_QUEUE, S_OBJECTS, S_TIMELAPSE, S_COSTS, S_DEVICES, S_PEOPLE, S_FIND, S_WIFI, S_PRINTERS, S_PRINTER,
-       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_HEALTH, S_ABOUT, S_COUNT };
+       S_PRESENCE, S_PRESTEST, S_TIPS, S_AUTO, S_HEALTH, S_ABOUT, S_SPEED, S_FANS, S_WHAT, S_COUNT };
 enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME };
 
 enum { A_GO, A_HPG, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_AI, A_CARD, A_HLTH };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -220,7 +230,7 @@ static struct {
     uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
     lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
     lv_obj_t *saver_clock, *saver_ap, *saver_line, *saver_bar, *saver_fill, *clean_count, *saver_blk, *saver_hint, *saver_pose, *saver_mi; /* saver_pose: the sleeping pose, once it has arrived */
-    lv_obj_t *saver_status, *saver_time, *saver_l1, *saver_l2, *saver_alert, *saver_icon, *saver_pct; /* the clock screen saver's lines */
+    lv_obj_t *saver_temps, *saver_status, *saver_time, *saver_l1, *saver_l2, *saver_alert, *saver_icon, *saver_pct; /* the clock screen saver's lines */
     int saver_lvl;           /* the alert level the icon is pulsing for (paddy_pc_level_t), -1 for none yet */
     int saver_stage;          /* paddy_screen_t: FULL, DIM or OFF */
     uint32_t saver_hop;       /* which hop of the roaming clock, counted from the start of this saver */
@@ -277,9 +287,9 @@ static int auto_target(void) {
     return amb_camera_ok() ? paddy_amb_theme(&G.amb, lv_tick_get(), tod) : tod;
 }
 static int eff_theme(void) {
-    if (G.pf.theme != 2) return G.pf.theme == 1;
+    if (G.pf.theme != PADDY_TH_AUTO) return paddy_theme_look(G.pf.theme, false);
     if (G.auto_shown < 0) G.auto_shown = auto_target();
-    return G.auto_shown;
+    return paddy_theme_look(PADDY_TH_AUTO, G.auto_shown == 1);
 }
 /* The backlight a lit screen uses: full, or the room's level when Theme is Auto and Auto brightness is on. The saver's own levels
  * (Saver brightness, the 15 percent glow) never go through here, so they win. */
@@ -437,12 +447,12 @@ static lv_obj_t *btn(lv_obj_t *p, int x, int y, int w, int h, const char *text, 
     lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_color_t bg = P.card2, fg = P.text;
     switch (kind) {
-    case K_PRI: case K_SEL: bg = P.acc; fg = hx(0xffffff); break;
+    case K_PRI: case K_SEL: bg = P.acc; fg = P.onacc; break;
     case K_DNG: bg = P.dngbg; fg = P.dngtx; break;
     case K_ICON: bg = P.card; break;
     default: break;
     }
-    lv_obj_set_style_radius(o, 26, 0);
+    lv_obj_set_style_radius(o, s_look == PADDY_LOOK_PLAYFUL ? 38 : 26, 0);
     if (kind == K_OUT) {
         lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(o, 3, 0);
@@ -772,7 +782,7 @@ static lv_color_t glow_for_mode(void) {
 static lv_color_t tint_color(void) {
     bool live = G.pf.tint && G.show == PADDY_SHOW_NORMAL;
     if (!live) return P.bg;
-    bool light = EFF_THEME() == 1;
+    bool light = EFF_THEME() != PADDY_LOOK_DARK;
     int mix = G.v.mode == PADDY_MODE_IDLE ? (light ? 9 : 12) : (light ? 16 : 24);
     return lv_color_mix(glow_for_mode(), P.bg, (uint8_t)(mix * 255 / 100));
 }
@@ -1714,7 +1724,7 @@ static bool idle_has_problem(void) {
     return false;
 }
 
-static void build_home(lv_obj_t *r) {
+__attribute__((unused)) static void build_home(lv_obj_t *r) {
     if (G.v.mode != PADDY_MODE_IDLE || !idle_has_problem()) { build_v26(r); return; } /* home-v26: every state, and the idle one when nothing needs fixing */
     top_home(r);
     int midy = 24 + 88 + 20;
@@ -2163,7 +2173,7 @@ static void ams_head_text(char *out, size_t n, const paddy_tray_t *t, int units)
     else snprintf(out, n, "AMS%s%s", hum, tmp);
 }
 
-static void build_filaments(lv_obj_t *r) {
+__attribute__((unused)) static void build_filaments(lv_obj_t *r) {
     top_fil(r);
     int n = G.st.tray_count;
     if (n > 8) n = 8;
@@ -2227,7 +2237,7 @@ static void ctl_temp(lv_obj_t *r, int x, int y, int w, int h, int i) {
     cbtn(c, 24 + bw + 16, h - 24 - 76, bw, 76, LV_SYMBOL_PLUS, 36, K_NORM, A_STEP, 5, i);
 }
 
-static void build_controls(lv_obj_t *r) {
+__attribute__((unused)) static void build_controls(lv_obj_t *r) {
     top_sub(r, "Device control", false);
     btn(r, 1280 - PADX - 230 - 112, 24, 230, 88, "Menu  " LV_SYMBOL_RIGHT, 34, K_NORM, A_GO, S_SETTINGS, 0);
     int gap = 20, w = (1192 - 2 * gap) / 3, y1 = 124, h1 = 300, y2 = y1 + h1 + gap, h2 = 112;
@@ -2298,8 +2308,9 @@ static void lost_update(void);
 static void go(int s);
 static void build_alert(void);
 #include "paddy_features.inc"
+#include "paddy_v7ui.inc"
 
-static void build_settings(lv_obj_t *r) {
+__attribute__((unused)) static void build_settings(lv_obj_t *r) {
     top_sub(r, "Menu", false);
     /* three columns; S_COUNT as the screen means an action instead of a page (Clean screen) */
     static const struct { const char *sym, *name; int s; } rows[24] = {
@@ -2360,10 +2371,15 @@ static void build_display(lv_obj_t *r) {
     top_sub(r, "Display", false);
     lv_obj_t *c = card(r, PADX, 120, 1192, 96);
     lab(c, "Theme", 32, P.text, 28, 28, 150, LV_TEXT_ALIGN_LEFT);
-    if (G.pf.theme == 2) btn(c, 196, 8, 300, 80, "Auto settings", 28, K_NORM, A_GO, S_AUTO, 0); /* how Auto decides, Auto brightness and the dark hours */
-    btn(c, 1192 - 28 - 3 * 200 - 32, 8, 200, 80, "Light", 30, G.pf.theme == 1 ? K_SEL : K_NORM, A_THEME, 1, 0);
-    btn(c, 1192 - 28 - 2 * 200 - 16, 8, 200, 80, "Dark", 30, G.pf.theme == 0 ? K_SEL : K_NORM, A_THEME, 0, 0);
-    btn(c, 1192 - 28 - 200, 8, 200, 80, "Auto", 30, G.pf.theme == 2 ? K_SEL : K_NORM, A_THEME, 2, 0);
+    if (G.pf.theme == PADDY_TH_AUTO) btn(c, 176, 8, 170, 80, "Auto settings", 24, K_NORM, A_GO, S_AUTO, 0); /* how Auto decides, Auto brightness and the dark hours */
+    { /* Settings > Theme: the new look is the default; Auto picks between Pro dark and Pro light, Playful is chosen by hand */
+        static const struct { const char *name; int pref, w; } TH[4] = {{"Pro dark", PADDY_TH_DARK, 210}, {"Pro light", PADDY_TH_LIGHT, 210}, {"Auto", PADDY_TH_AUTO, 150}, {"Playful", PADDY_TH_PLAYFUL, 170}};
+        int x = 1192 - 28 - (210 + 210 + 150 + 170 + 3 * 16);
+        for (int i = 0; i < 4; i++) {
+            btn(c, x, 8, TH[i].w, 80, TH[i].name, 30, G.pf.theme == TH[i].pref ? K_SEL : K_NORM, A_THEME, TH[i].pref, 0);
+            x += TH[i].w + 16;
+        }
+    }
     /* Screen saver: after this long untouched, a dim clock that moves around. */
     lv_obj_t *i = card(r, PADX, 224, 1192, 96);
     lab(i, "Start the clock screen after", 30, P.text, 28, 30, 420, LV_TEXT_ALIGN_LEFT);
@@ -2775,7 +2791,7 @@ static void build_health(lv_obj_t *r) {
     }
 }
 
-static void build_notices(lv_obj_t *r) {
+__attribute__((unused)) static void build_notices(lv_obj_t *r) {
     top_sub(r, "Printer notices", false);
     if (G.st.alert_count == 0) {
         lab(r, "No notices.", 32, P.dim, PADX + 8, 140, 800, LV_TEXT_ALIGN_LEFT);
@@ -2851,14 +2867,15 @@ static void build_page(void) {
     lv_obj_t *r = G.root;
     G.pt_fill = G.pt_word = G.pt_tick = NULL; /* the Test screen's live bar, set again when it is built */
     switch (G.screen) {
-    case S_HOME:
-        build_home(r);
-        break;
+    case S_HOME: build_home_v7(r); break;
     case S_DETAILS: build_details(r); break;
     case S_CAMERA: build_camera(r); break;
-    case S_CONTROLS: build_controls(r); break;
-    case S_FILAMENTS: build_filaments(r); break;
-    case S_SETTINGS: build_settings(r); break;
+    case S_CONTROLS: build_controls_v7(r); break;
+    case S_FILAMENTS: build_filaments_v7(r); break;
+    case S_SETTINGS: build_settings_v7(r); break;
+    case S_SPEED: build_speed_v7(r); break;
+    case S_FANS: build_fans_v7(r); break;
+    case S_WHAT: build_help_v7(r); break;
     case S_DISPLAY: build_display(r); break;
     case S_PRESENCE: build_presence(r); break;
     case S_PRESTEST: build_prestest(r); break;
@@ -2870,7 +2887,7 @@ static void build_page(void) {
     case S_MOVE: build_move(r); break;
     case S_HISTORY: build_history(r); break;
     case S_MAINT: build_maint(r); break;
-    case S_NOTICES: build_notices(r); break;
+    case S_NOTICES: build_messages_v7(r); break;
     case S_ACTIVITY: build_activity(r); break;
     case S_SOUNDS: build_sounds(r); break;
     case S_PHOTOS: build_photos(r); break;
@@ -3485,6 +3502,7 @@ static uint32_t root_key(void) {
     uint32_t h = 2166136261u;
     h = h32(h, (uint32_t)G.screen);
     h = h32(h, (uint32_t)G.v.mode);
+    { paddy_v7_info_t v7; paddy_v7_classify(G.have_state ? &G.st : NULL, &G.v, G.show, !G.have_state, false, &v7); h = h32(h, (uint32_t)(v7.id + 1)); }
     h = h32(h, (uint32_t)(G.v.stage + G.home_page * 8));
     h = h32(h, (uint32_t)(G.v.sel_tray + 1));
     h = h32(h, (uint32_t)(G.overlays + G.hud_off * 2));
@@ -3753,7 +3771,7 @@ static void clean_init(void) {
  * one-line status. Stage 3 turns the backlight off. A touch wakes it and is used up by waking. */
 
 #define SAVER_W 800 /* the block (clock, status, time left, percent, bar, safety line) moves as one piece along a slow loop, once a minute */
-#define SAVER_H 420
+#define SAVER_H 460
 
 static void sync_camera(void);
 
@@ -3770,7 +3788,8 @@ static void saver_fonts(void) {
     lv_obj_set_style_text_font(G.saver_l2, F(34), 0);
     lv_obj_set_style_text_font(G.saver_alert, F(30), 0);
     lv_obj_set_style_text_font(G.saver_hint, F(26), 0);
-    lv_obj_t *ls[] = {G.saver_status, G.saver_icon, G.saver_time, G.saver_pct, G.saver_l1, G.saver_l2, G.saver_alert, G.saver_hint};
+    lv_obj_set_style_text_font(G.saver_temps, F(34), 0);
+    lv_obj_t *ls[] = {G.saver_temps, G.saver_status, G.saver_icon, G.saver_time, G.saver_pct, G.saver_l1, G.saver_l2, G.saver_alert, G.saver_hint};
     for (size_t i = 0; i < sizeof ls / sizeof ls[0]; i++) lv_obj_set_height(ls[i], LV_SIZE_CONTENT); /* made for 26 px: they grow to the new sizes */
 }
 
@@ -3793,8 +3812,27 @@ static void saver_refresh(void) {
     if (offline) { memset(&sv, 0, sizeof sv); snprintf(sv.line1, sizeof sv.line1, "%s", PS_SAVER_OFFLINE); }
     static const uint32_t col[] = {0xb4bac4, 0x5aa0ff, 0xffb347, 0x7fc4ee, 0xffb347, 0x5fdc94, 0xff6b6b}; /* brighter than the old greys: legible from 3 meters */
     lv_color_t sc = sv.level == PADDY_PC_OK ? hx(col[sv.kind]) : hx(0xfff1e0);
-    lv_label_set_text(G.saver_status, offline ? "" : sv.status);
+    const bool dkl = s_look == PADDY_LOOK_DARK;
+    paddy_v7_info_t v7i;
+    v7_info(&v7i);
+    if (!offline) sc = v7_tone(v7i.tone); /* the same words and color as the front page */
+    lv_label_set_text(G.saver_status, offline ? "" : v7i.title);
     lv_obj_set_style_text_color(G.saver_status, sc, 0);
+    lv_obj_set_style_text_color(G.saver_clock, dkl ? hx(0xf2f4f7) : P.text, 0); /* Pro light and Playful keep their own page color: the clock and the card follow it */
+    lv_obj_set_style_text_color(G.saver_ap, dkl ? hx(0xb4bac4) : P.dim, 0);
+    lv_obj_set_style_text_color(G.saver_time, dkl ? hx(0xe8eaf0) : P.text, 0);
+    lv_obj_set_style_text_color(G.saver_l2, dkl ? hx(0xaeb3c0) : P.dim, 0);
+    lv_obj_set_style_text_color(G.saver_hint, dkl ? hx(0x7c828c) : P.dim, 0);
+    lv_obj_set_style_bg_color(G.saver_bar, dkl ? hx(0x252932) : P.card2, 0);
+    {   /* the temperatures and the link, one line */
+        char a1[16], a2[16], tl[80];
+        degs(a1, sizeof a1, G.v.nozzle_now);
+        degs(a2, sizeof a2, G.v.bed_now);
+        snprintf(tl, sizeof tl, "Nozzle %s    Bed %s    Wi-Fi %s", a1, a2, offline ? "off" : "ok");
+        lv_label_set_text(G.saver_temps, tl);
+        lv_obj_set_style_text_color(G.saver_temps, dkl ? hx(0x9aa0aa) : P.dim, 0);
+        lv_obj_set_pos(G.saver_temps, 0, 386);
+    }
     lv_obj_set_style_text_font(G.saver_status, F(72), 0);
     lv_obj_update_layout(G.saver_status);
     if (lv_obj_get_width(G.saver_status) > SAVER_W - 100) { /* a long word from the server: shrink only as far as it needs */
@@ -3822,7 +3860,8 @@ static void saver_refresh(void) {
         lv_anim_delete(G.saver_icon, pc_opa_exec);
     }
     G.saver_lvl = offline ? 0 : (int)sv.level;
-    lv_obj_set_style_bg_color(G.saver_l, sv.level == PADDY_PC_ERROR && !offline ? hx(0x2b0b0b) : sv.level == PADDY_PC_WARN && !offline ? hx(0x2a1800) : hx(0x0b0c0f), 0);
+    lv_obj_set_style_bg_color(G.saver_l, !dkl ? (sv.level == PADDY_PC_ERROR && !offline ? P.errbg : sv.level == PADDY_PC_WARN && !offline ? P.warnbg : P.bg)
+                              : sv.level == PADDY_PC_ERROR && !offline ? hx(0x2b0b0b) : sv.level == PADDY_PC_WARN && !offline ? hx(0x2a1800) : hx(0x0b0c0f), 0);
     const bool busy_ = sv.time && !offline;
     if (busy_) {
         char d[24];
@@ -3858,13 +3897,13 @@ static void saver_refresh(void) {
     lv_obj_set_pos(G.saver_bar, 0, 312);
     const bool hot_ = G.touch == PADDY_TOUCH_HOT;
     lv_label_set_text(G.saver_alert, offline ? "" : sv.alert[0] ? sv.alert : (hot_ && G.v.mode != PADDY_MODE_IDLE) ? LV_SYMBOL_WARNING "  Do not touch inside" : ""); /* the safety line stays while it is hot */
-    lv_obj_set_pos(G.saver_alert, 0, 352);
+    lv_obj_set_pos(G.saver_alert, 0, 336);
     lv_obj_set_style_text_color(G.saver_alert, sv.level == PADDY_PC_OK ? hx(0xff9a90) : sv.level == PADDY_PC_ERROR ? hx(0xff9a9a) : hx(0xffb35c), 0);
-    lv_obj_set_pos(G.saver_hint, 0, SAVER_H - 34);
+    lv_obj_set_pos(G.saver_hint, 0, SAVER_H - 36);
     bool bar = sv.bar && !offline;
     if (bar) lv_obj_remove_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_bg_color(G.saver_fill, sv.kind == PADDY_SV_WARMING ? hx(0xd9962b) : sv.level == PADDY_PC_OK ? hx(0x5aa0ff) : hx(0xd9792b), 0);
+    lv_obj_set_style_bg_color(G.saver_fill, sc, 0);
     lv_obj_set_width(G.saver_fill, SAVER_W * (sv.pct < 0 ? 0 : sv.pct > 100 ? 100 : sv.pct) / 100);
     /* the sleeping mascot only keeps company when there is nothing else to say */
     bool quiet = sv.kind == PADDY_SV_READY && sv.level == PADDY_PC_OK && !sv.line2[0] && !sv.line1[0];
@@ -3874,7 +3913,7 @@ static void saver_refresh(void) {
 
 static void saver_place(void) {
     /* the whole block moves, once a minute, along a slow loop (the mock's three spots, then three more); nothing on this screen stays put */
-    static const int px[6] = {26, 226, 451, 380, 120, 300}, py[6] = {26, 282, 75, 290, 180, 40};
+    static const int px[6] = {26, 226, 451, 380, 120, 300}, py[6] = {26, 230, 75, 240, 150, 40};
     int hop = (int)(G.saver_hop % 6);
     lv_obj_set_pos(G.saver_blk, px[hop], py[hop]);
 }
@@ -3976,6 +4015,7 @@ static void saver_init(void) {
     G.saver_fill = box(G.saver_bar, 0, 0, 0, 19, hx(0x5aa0ff), 9);
     G.saver_alert = lab(G.saver_blk, "", 26, hx(0xffb35c), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
     G.saver_hint = lab(G.saver_blk, PS_SAVER_WAKE, 26, hx(0x7c828c), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
+    G.saver_temps = lab(G.saver_blk, "", 26, hx(0x9aa0aa), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
     G.saver_lvl = -1;
     /* the small mascot roams with the clock, dimmed like everything else on this screen (nothing bright stays lit) */
     G.saver_mi = mascot_img(G.saver_blk, &paddy_mascot_small, SAVER_W / 2, 150, false);
@@ -4591,7 +4631,7 @@ static void go(int s) {
 /* What a view-only screen may not do: anything that moves, heats or stops the printer. */
 static bool is_control(int a, int v) {
     switch (a) {
-    case A_LIGHT: case A_RESUME: case A_STOPASK: case A_STEP: case A_PRE: case A_SPD: case A_APPLY: case A_JOG: case A_EXT:
+    case A_LIGHT: case A_V7SPD: case A_V7FAN: case A_RESUME: case A_STOPASK: case A_STEP: case A_PRE: case A_SPD: case A_APPLY: case A_JOG: case A_EXT:
     case A_MDONE: case A_PLEVEL: case A_HEAT: case A_HSTEP: case A_HPRE: case A_HSET:
         return true;
     case A_ASK: return v != C_SIGNOUT;
@@ -4624,7 +4664,7 @@ static void help_sync(void) {
 /* the screen names the lessons use (help/lessons.json, "context" and the guide's conditions) */
 static const char *const SCREEN_NAMES[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move",
                                                   "history", "maint", "notices", "activity", "sounds", "photos", "library", "filedetail", "queue",
-                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about"};
+                                                  "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed", "fans", "what"};
 
 /* ---------- guidance built into the screens (paddy_guide.c, paddy_guide_ui.c) ---------- */
 
@@ -4867,6 +4907,8 @@ static void act(int a, int v, int k) {
         else if (busy()) { G.conf = C_COOL; G.sheet = SH_CONFIRM; }
         else { G.d.n = 0; G.d.b = 0; }
         break;
+    case A_V7SPD: post("speed", NULL, v, 0); return;
+    case A_V7FAN: post("fan", "part", v, 0); return;
     case A_SPD:
         G.d.touched = true;
         if (v > 0) G.d.s = v;
@@ -4986,7 +5028,8 @@ static void act(int a, int v, int k) {
         return;
     case A_AL: alert_action(v, k); return;
     case A_THEME:
-        G.pf.theme = v;
+        G.pf.theme = paddy_theme_clamp(v);
+        v = G.pf.theme;
         G.auto_shown = -1; /* Auto works its answer out again; a tap on a button changes the palette at once, without the fade */
         if (v == 2) paddy_amb_reset(&G.amb); /* numbers from an earlier time say nothing about the room now */
         if (G.cb.save_pref) G.cb.save_pref("theme", v, G.cb.user);
@@ -5177,7 +5220,7 @@ static void theme_fade_mid(lv_anim_t *a) {
 static void theme_fade_start(int to) {
     G.fading = true;
     G.fade_to = to;
-    lv_obj_set_style_bg_color(G.fade_l, to ? hx(0xf5f6f9) : hx(0x101114), 0); /* the new page color */
+    lv_obj_set_style_bg_color(G.fade_l, to ? hx(0xeef0f3) : hx(0x0c0c0d), 0); /* the new page color */
     lv_obj_set_style_bg_opa(G.fade_l, 0, 0);
     lv_obj_remove_flag(G.fade_l, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(G.fade_l);
@@ -5215,6 +5258,8 @@ static void bl_follow(void) {
 
 void paddy_ui_ambient(int luma) { paddy_amb_sample(&G.amb, luma, lv_tick_get()); }
 int paddy_ui_theme_shown(void) { return eff_theme(); }
+void paddy_ui_set_tint_pref(bool on) { G.pf.tint = on; G.rev++; }
+void paddy_ui_set_theme_pref(int pref) { G.pf.theme = paddy_theme_clamp(pref); G.auto_shown = -1; G.rev++; render(true); } /* the simulator and tests */
 bool paddy_ui_fading(void) { return G.fading; }
 int paddy_ui_backlight_target(void) { return G.idle.saver ? G.bl_cur : G.bl_tgt; }
 bool paddy_ui_ambient_wanted(void) { return G.amb_want; }
@@ -5681,7 +5726,7 @@ void paddy_ui_set_server_label(const char *text) {
 void paddy_ui_goto(const char *name) {
     static const char *names[S_COUNT] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network",
                                          "move", "history", "maint", "notices", "activity", "sounds", "photos", "library", "file", "queue",
-                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about"};
+                                         "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers", "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed", "fans", "what"};
     if (!strcmp(name, "clean")) { clean_start(); return; }
     if (!strcmp(name, "saver")) { saver_show(); return; }
     if (!strcmp(name, "awake")) {

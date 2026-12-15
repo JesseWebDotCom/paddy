@@ -321,7 +321,7 @@ def variant_name(vn):
 
 def make_doc():
     d = DATA
-    o = ["---", "group: Use Paddy", "order: 105", "---", "# Materials guide", "",
+    o = ["---", "group: Use Paddy", "order: 105", "type: reference", "audience: user", "---", "# Materials guide", "",
          "Which door, plate, nozzle and drying each filament likes, in plain words. "
          "<span class=\"tag untested\">Untested</span> This page is a short version of Bambu Lab's own guidance, taken from their wiki on %s, "
          "with a link under every material. Paddy is unofficial and is not endorsed by Bambu Lab. If a Bambu Lab page and this page differ, trust the Bambu Lab page. "

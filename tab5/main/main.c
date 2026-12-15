@@ -12,6 +12,7 @@
 #include "nvs_flash.h"
 #include "paddy_app.h"
 #include "paddy_motion.h"
+#include "paddy_v7.h"
 #include "paddy_ui.h"
 
 static const char *TAG = "paddy";
@@ -19,7 +20,7 @@ static paddy_cfg_t cfg;
 
 void cfg_load(paddy_cfg_t *c) {
     memset(c, 0, sizeof *c);
-    c->theme = 0; /* Dark by default (the polished style); Display can pick Light or Auto */
+    c->theme = 0; /* Pro dark by default (the v7 look); Settings > Display can pick Pro light, Auto or Playful */
     c->anim = 1;
     c->tint = 0;
     c->sound = PADDY_SOUND_ALERTS;
@@ -42,7 +43,7 @@ void cfg_load(paddy_cfg_t *c) {
         n = sizeof c->server; nvs_get_str(h, "server", c->server, &n);
         n = sizeof c->token; nvs_get_str(h, "token", c->token, &n);
         int32_t v;
-        if (nvs_get_i32(h, "theme", &v) == ESP_OK) c->theme = v;
+        if (nvs_get_i32(h, "theme", &v) == ESP_OK) c->theme = paddy_theme_clamp(v);
         if (nvs_get_i32(h, "anim", &v) == ESP_OK) c->anim = v;
         if (nvs_get_i32(h, "tint", &v) == ESP_OK) c->tint = v;
         if (nvs_get_i32(h, "camhome", &v) == ESP_OK) c->cam_home = v != 0;

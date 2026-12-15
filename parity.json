@@ -196,10 +196,18 @@
     },
     {
       "id": "tab-bar",
-      "title": "No tab bar: the gear in the front page top bar opens the Menu; light theme by default with one blue accent (dark and auto in Display)",
+      "title": "No tab bar: a left rail (Home, Controls, Filament, Settings, Messages, light, camera) and a right status column on every main page; Pro dark by default, Pro light, Auto (dark or light) and Playful in Settings > Theme",
       "routes": [],
       "tab5": "built",
-      "note": "The front page follows the reference picture: ring, name, time, state pill, the print (swipes to the camera and the details), a temperature strip, Pause, Stop and Details."
+      "note": "The v7 redesign (design/mockups/redesign-pro-v7.html): the state title in its color with a pulsing dot, a picture card, big buttons and a bottom strip with the number that matters now."
+    },
+    {
+      "id": "tab5-themes",
+      "title": "Theme choice: Pro dark, Pro light, Auto and Playful",
+      "routes": [],
+      "tab5": "built",
+      "note": "Saved on the Tab5 as the 'theme' preference (0 dark, 1 light, 2 auto, 3 playful). Auto keeps choosing between Pro dark and Pro light by the room's brightness or the clock.",
+      "why": "The web app keeps its own light, dark and auto themes. The Playful look and the rail layout are Tab5 only: a wall screen read from across the room needs the big state title, bottom number and rails, and a phone or desktop page does not."
     },
     {
       "id": "device-control-tiles",

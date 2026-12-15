@@ -1103,6 +1103,69 @@ static void pose_shots(paddy_ui_cbs_t *cb) {
     }
 }
 
+
+/* make -C tab5/sim ... build/sim <dir> v7: the redesign. Every look on the front page, then the states, the hubs and the problem detail. */
+static void v7_state(const char *name, const char *phase, const char *word, int pct, int noz, int bed) {
+    char js[4096], nm[96];
+    snprintf(js, sizeof js,
+        "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"%s\",\"stageWord\":\"%s\",\"job\":\"Benchy_0.2mm_PLA.3mf\",\"percent\":%d,"
+        "\"layer\":%d,\"layers\":200,\"minutes\":72,\"nozzle\":{\"now\":%d,\"target\":%d},\"bed\":{\"now\":%d,\"target\":%d},"
+        "\"chamber\":{\"now\":31,\"target\":0},\"fanPart\":70,\"fanAux\":0,\"fanExhaust\":10,\"speed\":2,\"light\":false,"
+        "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#ff8800\",\"remain\":80,\"active\":true,\"humidity\":4},"
+        "{\"unit\":0,\"slot\":1,\"type\":\"PETG\",\"color\":\"#22aa66\",\"remain\":55,\"active\":false},"
+        "{\"unit\":0,\"slot\":2,\"type\":\"PLA\",\"color\":\"#2266ff\",\"remain\":40,\"active\":false},"
+        "{\"unit\":0,\"slot\":3,\"type\":\"\",\"color\":\"#555555\",\"remain\":-1,\"active\":false}],\"ext\":{\"unit\":-1,\"slot\":0,\"type\":\"\",\"color\":\"#000000\",\"remain\":-1},"
+        "\"endedAt\":%lld,\"ranMin\":161,\"errorCode\":\"0300-1200-0002-0003\",\"firmware\":\"01.08.02.00\",\"wifi\":\"-48dBm\",\"lastSeen\":1700000000}",
+        phase, word, pct, pct * 2, noz, noz ? noz : 0, bed, bed ? 60 : 0, (long long)(NOW - 5));
+    feed(js);
+    paddy_ui_goto("home");
+    snprintf(nm, sizeof nm, "%s", name);
+    shot(nm);
+    layout_rule(name, 40, 60);
+}
+static void v7_shots(void) {
+    paddy_ui_set_wifi_status("Wi-Fi connected");
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    paddy_ui_set_tint_pref(false); /* the device default */
+    static const char *const look[3] = {"dark", "light", "playful"};
+    static const int pref[3] = {0, 1, 3};
+    for (int t = 0; t < 3; t++) {
+        char n[96];
+        paddy_ui_set_theme_pref(pref[t]);
+        snprintf(n, sizeof n, "home-printing-%s", look[t]); v7_state(n, "printing", "", 42, 210, 60);
+        snprintf(n, sizeof n, "home-ready-%s", look[t]); v7_state(n, "idle", "", 0, 25, 24);
+        snprintf(n, sizeof n, "home-prep-%s", look[t]); v7_state(n, "prepare", "Leveling the bed", 0, 140, 60);
+        snprintf(n, sizeof n, "home-problem-%s", look[t]); v7_state(n, "printing", "Nozzle covered", 42, 210, 60);
+        snprintf(n, sizeof n, "home-paused-%s", look[t]); v7_state(n, "paused", "Paused by you", 42, 210, 60);
+        feed(PRINTING);
+        const char *scr[] = {"controls", "speed", "fans", "filaments", "settings", "notices", "display"};
+        for (int i = 0; i < 7; i++) { snprintf(n, sizeof n, "%s-%s", scr[i], look[t]); paddy_ui_goto(scr[i]); shot(n); layout_rule(n, 60, 80); }
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60);
+        paddy_ui_goto("what"); snprintf(n, sizeof n, "what-%s", look[t]); shot(n); layout_rule(n, 40, 60);
+        /* standby over a print, over a problem, over ready */
+        v7_state("tmp", "printing", "", 42, 210, 60); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-printing-%s", look[t]); shot(n); paddy_ui_goto("awake");
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-problem-%s", look[t]); shot(n); paddy_ui_goto("awake");
+        v7_state("tmp", "idle", "", 0, 25, 24); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-ready-%s", look[t]); shot(n); paddy_ui_goto("awake");
+    }
+    paddy_ui_set_theme_pref(0);
+    static const struct { const char *name, *phase, *word; int pct, noz, bed; } S[] = {
+        {"heatbed", "prepare", "Heating the bed", 0, 40, 42}, {"scan", "prepare", "Scanning the bed", 0, 140, 60}, {"clean", "prepare", "Cleaning the nozzle", 0, 250, 60},
+        {"heatnoz", "prepare", "Heating the nozzle", 0, 171, 60}, {"homing", "prepare", "Homing the toolhead", 0, 40, 30}, {"calib", "prepare", "Calibrating extrusion", 0, 200, 60},
+        {"firstlayer", "printing", "Checking first layer", 2, 210, 60}, {"pausefile", "paused", "Paused by the file", 42, 210, 60}, {"pauseskip", "paused", "Paused, step skipped", 42, 210, 60},
+        {"cooling", "done", "", 100, 60, 58}, {"complete", "done", "", 100, 40, 30}, {"filchange", "printing", "Changing filament", 42, 230, 60},
+        {"fload", "idle", "Loading filament", 0, 230, 0}, {"funload", "idle", "Unloading filament", 0, 230, 0}, {"runout", "paused", "Out of filament", 42, 210, 60},
+        {"failed", "failed", "", 42, 210, 60}, {"cover", "printing", "Front cover is open", 42, 210, 60}, {"nozheat", "printing", "Nozzle heat problem", 42, 90, 60},
+        {"bedheat", "printing", "Bed heat problem", 42, 210, 26}, {"hbfan", "printing", "Heat break fan is slow", 42, 210, 60}, {"firstbad", "printing", "First layer problem", 3, 210, 60},
+        {"cutter", "printing", "Cutter problem", 42, 230, 60}, {"amslost", "printing", "AMS lost", 42, 210, 60},
+    };
+    for (size_t i = 0; i < sizeof S / sizeof S[0]; i++) {
+        char n[96];
+        snprintf(n, sizeof n, "state-%s", S[i].name);
+        v7_state(n, S[i].phase, S[i].word, S[i].pct, S[i].noz, S[i].bed);
+    }
+    printf("v7 shots done: %d passed, %d failed\n", sim_pass, sim_fail);
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc > 1) outdir = argv[1];
@@ -1123,6 +1186,7 @@ int main(int argc, char **argv) {
     pf.help = (argc > 2 && !strcmp(argv[2], "help")) ? 0 : 100; /* the welcome offer only shows in the help run */
     paddy_ui_init(&cb, &pf);
     if (argc > 2 && !strcmp(argv[2], "help")) { help_shots(); return sim_fail ? 1 : 0; }
+    if (argc > 2 && !strcmp(argv[2], "v7")) { v7_shots(); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "guide")) { guide_shots(); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "docs")) { docs_shots(&cb); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "qmark")) { qmark_shots(); return sim_fail ? 1 : 0; }
