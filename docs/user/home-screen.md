@@ -6,9 +6,9 @@ audience: user
 ---
 # The front page
 
-The front page tells you in one look what the printer is doing and what to do next. It works the same on the Tab5 and in the web app, and there are four pages you swipe between.
+The front page tells you in one look what the printer is doing and what to do next. This page describes the web app, which has four pages you swipe between. The Tab5 has a newer Home screen: see [Read the Tab5 Home screen](tab5-home.md).
 
-![Tab5: dark theme, PRINTING in blue, 42 percent, time left and Ready by, a grid of four instruction cells, and Pause, Hold to stop and More buttons](../img/tab5-printing-dark.png)
+![Web app: dark theme, PRINTING at 41 percent with time left and Ready by, a grid of four instruction cells, and Pause, Hold to stop and More](../img/web-home-printing-dark.png)
 
 *The front page during a print, in the dark theme, which is the default.*
 
@@ -23,11 +23,11 @@ Swipe sideways, tap a dot at the top, tap an edge arrow, or press the arrow keys
 | 3. Print | The picture of the plate, the model's name, filament, layers, and when it will be done. |
 | 4. Camera | The live camera picture. |
 
-![Tab5: the printer page with a printer drawing, nozzle 215 C and bed 60 C marked hot, Light off, and speed, part fan and layer rows](../img/tab5-page-printer.png)
+![Web app: page 2, the printer, with the plate drawing, Nozzle and Bed marked hot, Light on, and speed, part fan and Wi-Fi rows](../img/web-page-printer-light.png)
 
 *Page 2 shows the printer, the live temperatures, the light and the speed.*
 
-![Tab5: the print page with the plate picture of the model, its name, plate, filament, layers, parts and when it will be done](../img/tab5-page-print.png)
+![Web app: page 3, the print, with a picture of the model, its name, filament, layers, nozzle size and start time](../img/web-page-print-light.png)
 
 *Page 3 shows what is printing and when it will be done.*
 
@@ -51,23 +51,23 @@ The big word at the top left names the state, and the color of the card matches 
 | Check printer | CHECK PRINTER | A [safety check](safety.md) found something, such as a hot nozzle. |
 | Filament | FILAMENT RUNOUT, LOW FILAMENT | A spool ran out or is running low. |
 
-![Tab5: dark theme, WARMING UP in amber with the nozzle at 215 C, the printer's own step Leveling the bed, four instruction cells, and Cancel and More](../img/tab5-warming.png)
+![Web app: WARMING UP in amber with the bed at 156 F of 167 F, a Printing starts soon row, and Cancel and Details buttons](../img/web-home-warming-light.png)
 
 *Warming up: the page shows the heater that is climbing and the printer's own step.*
 
-![Tab5: READY with the plate at 42 C in amber, Cooling down, a Wait for the plate to cool cell, a Pick a file to print cell, and Library, Filaments and More](../img/tab5-ready-warm.png)
+![Web app: READY with the plate temperature in gray, Cooling down, an amber Wait for plate to cool row, and a Pick a print row](../img/web-home-ready-warm-light.png)
 
 *Warm, 40 to 45 C (104 to 113 F): only the amber wait line shows, and no line tells you to reach in.*
 
-![Tab5: DONE in green at 100 percent, a Remove the part row and a Clear the plate row, and Print again, Library and More buttons](../img/tab5-finished.png)
+![Web app: DONE in green with 200 layers printed, a Remove the part row, a Clear the plate row, and Print again and Library](../img/web-home-finished-cool-light.png)
 
 *A finished print on a cool plate: Paddy asks you to remove the part.*
 
-![Tab5: CHECK PRINT in amber with Possible spaghetti, a Pause and check row, an AI Watch saw a problem row, and an orange Pause button](../img/tab5-warning.png)
+![Web app: CHECK PRINT in amber with Possible spaghetti, a Pause and check row, and an amber AI Watch icon at the top right](../img/web-home-ai-warning-light.png)
 
 *AI Watch warning: two agreeing looks found a possible problem.*
 
-![Tab5: dark theme, FAILED in red at 42 percent with The nozzle is clogged, a Wait for the plate to cool row, and Print again, Library and More buttons](../img/tab5-error.png)
+![Web app: FAILED in red at 63 percent with Print failed and Stopped at 63%, a Check plate and nozzle row, and Print again and Library](../img/web-home-error-light.png)
 
 *A print that failed, with the printer's own message.*
 
@@ -108,7 +108,7 @@ A reading must move 1°C (1.8°F) past an edge before the band changes, so a lin
 
 *Warm, 40 to 45 C (104 to 113 F): the page shows only the amber wait line.*
 
-![Tab5: READY with the nozzle at 80 C in red, Ready for your next print, and Wait for the plate to cool and Do not touch inside cells](../img/tab5-ready-hot.png)
+![Web app: READY with the plate temperature in red, Ready for your next print, Cooling down, and Pick a print and Do not touch inside cells](../img/web-home-ready-hot-light.png)
 
 *Hot, over 45 C (113 F): the page names the hotter part and asks you to wait.*
 
@@ -131,7 +131,7 @@ While the printer prepares, the row says its own step, such as **Leveling the be
 - **More** opens a sheet with Skip part (when the file has parts), Details, Controls, Filaments and Help.
 - Tap the nozzle or bed temperature on the printer page to open the **temperature sheet**: pick a material preset (Off, PLA, PETG, ABS, ASA, TPU, or the print's own job temperature) or step the number, then tap **Set**. The sheet shows the allowed range.
 
-![Tab5: the Nozzle temperature sheet with Off, PLA, PETG, ABS, ASA and TPU presets, a minus and plus stepper at 240 C, and Cancel and Set buttons](../img/tab5-temperature-sheet.png)
+![Web app: the Nozzle temperature sheet with Off, PLA, PETG, ABS, ASA and TPU presets in F, a stepper at 428 F, and Cancel and Set](../img/web-sheet-temperature-light.png)
 
 *The temperature sheet: tap a material preset or step the number, then tap Set.*
 
@@ -155,19 +155,15 @@ Pick **Dark**, **Light** or **Auto** in Menu, Display. Dark is the default. Auto
 
 After the screen sits untouched, it shows a big clock, the state and the percent done. The block of text moves to a new spot every minute or so, so no pixel stays lit. **Start the clock screen after** takes 1, 2, 5, 10, 15 or 30 minutes, or Never (5 by default), and a running print waits at least 10 minutes. It never starts over the camera, a sheet, a message or an alert. A warning tints it amber and says what to look at. A touch wakes it and presses nothing.
 
-![Tab5: the clock screen, mostly black, with the time, COOLING DOWN in blue, the nozzle temperature and the words Tap to wake in the top left](../img/tab5-saver.png)
+![Web app: the clock screen on a dark background with the time, PRINTING, 41 percent, time left, a progress bar and a Do not touch inside line](../img/web-saver-clock-dark.png)
 
 *The clock screen keeps the screen quiet and shows the state.*
-
-![Tab5: the same clock screen with its block of text moved toward the middle of the screen, still showing the time and COOLING DOWN](../img/tab5-saver-moved.png)
-
-*The block moves a little every minute so no pixel stays lit.*
 
 ## Region and units
 
 Temperatures, the clock and dates follow the country of your server, and you can change each one. See [Region and units](region-and-units.md).
 
-![Tab5: dark theme, PRINTING at 42 percent with Ready by shown on a 24 hour clock and the nozzle at 419 F](../img/tab5-units-f-24h.png)
+![Web app: the Sounds and units page with Sounds, Volume, Quiet hours, Temperature in Auto, C and F, and Clock in Auto, 12 h and 24 h](../img/web-screen-units-light.png)
 
 *Units follow the server's region: this one is set to Fahrenheit and a 24 hour clock.*
 
