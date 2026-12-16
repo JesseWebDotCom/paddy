@@ -196,17 +196,17 @@
     },
     {
       "id": "tab-bar",
-      "title": "No tab bar: a left rail (Home, Controls, Filament, Settings, Messages, light, camera) and a right status column on every main page; Pro theme by default; Settings > Appearance picks Dark, Light or Auto, and Settings > Theme picks Pro or Playful",
+      "title": "No tab bar: a left rail (Home, Controls, Filament, Settings, Messages, light, camera) and a right status column on every main page; Pro theme by default; Settings > Appearance picks Dark, Light or Auto (the room's light from the camera, Dark when there is no camera), and Settings > Theme picks Pro, Playful or Detailed",
       "routes": [],
       "tab5": "built",
       "note": "The v7 redesign (design/mockups/redesign-pro-v7.html): the state title in its color with a pulsing dot, a picture card, big buttons and a bottom strip with the number that matters now."
     },
     {
       "id": "tab5-themes",
-      "title": "Appearance (Dark, Light, Auto) and Theme (Pro, Playful): four palettes",
+      "title": "Appearance (Dark, Light, Auto) and Theme (Pro, Playful, Detailed): six palettes",
       "routes": [],
       "tab5": "built",
-      "note": "Two Tab5 preferences: 'theme' is the Appearance (0 dark, 1 light, 2 auto) and 'style' is the Theme (0 Pro, 1 Playful). An older saved 'theme' of 3 (Playful) is read once as Playful + Light, so a unit keeps its look. Auto keeps choosing dark or light by the room's brightness or the clock. A third theme is one palette and one table row.",
+      "note": "Two Tab5 preferences: 'theme' is the Appearance (0 dark, 1 light, 2 auto) and 'style' is the Theme (0 Pro, 1 Playful, 2 Detailed). Pro is neutral black or white with no tint and no status glow; Detailed keeps the first design's palette and the Glow by status wash. An older saved 'theme' of 3 (Playful) is read once as Playful + Light, so a unit keeps its look. Auto follows the front camera's room brightness only (no time of day); with no camera it is Dark. A third theme is one palette and one table row.",
       "why": "The web app keeps its own light, dark and auto themes. The Playful look and the rail layout are Tab5 only: a wall screen read from across the room needs the big state title, bottom number and rails, and a phone or desktop page does not."
     },
     {

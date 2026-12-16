@@ -1344,10 +1344,10 @@ static void v7_shots(void) {
         paddy_ui_set_dim_pref(false);
     }
     { /* auto-dim of the side columns in each look: the calm palette differs from the normal one and keeps the main text at 3:1 */
-        static const char *const ln[4] = {"dark", "light", "playful", "playful-dark"};
-        for (int t = 0; t < 4; t++) {
-            paddy_ui_set_style_pref(t >= 2 ? 1 : 0);
-            paddy_ui_set_appearance_pref(t == 0 || t == 3 ? 0 : 1);
+        static const char *const ln[6] = {"dark", "light", "playful", "playful-dark", "detailed-dark", "detailed-light"};
+        for (int t = 0; t < 6; t++) {
+            paddy_ui_set_style_pref(t >= 4 ? 2 : t >= 2 ? 1 : 0);
+            paddy_ui_set_appearance_pref(t == 0 || t == 3 || t == 4 ? 0 : 1);
             paddy_ui_set_dim_pref(true);
             lv_display_trigger_activity(NULL);
             v7_state("dim-full", "printing", "", 42, 210, 60);
@@ -1364,18 +1364,18 @@ static void v7_shots(void) {
         paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);
     }
-    { /* the theme check: four palettes (Pro and Playful, each dark and light) x every screen and sheet: no label under its contrast, nothing outside the margin */
-        static const char *const lname[4] = {"pro-dark", "pro-light", "playful-light", "playful-dark"};
+    { /* the theme check: six palettes (Pro, Playful and Detailed, each dark and light) x every screen and sheet: no label under its contrast, nothing outside the margin */
+        static const char *const lname[6] = {"pro-dark", "pro-light", "playful-light", "playful-dark", "detailed-dark", "detailed-light"};
         static const char *const scr[] = {"home", "controls", "speed", "fans", "move", "filaments", "settings", "display", "network", "wifi", "notices", "firmware", "what", "details", "camera", "history", "maint", "activity",
                                           "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};
         static const struct { const char *ph, *w; int pct; } hs[] = {{"idle", "", 0}, {"prepare", "Leveling the bed", 0}, {"printing", "", 42}, {"printing", "Nozzle covered", 42}, {"paused", "Paused by you", 42},
                                                                        {"finish", "", 100}, {"failed", "Print failed", 50}};
         v7_fixtures();
         int bad_before = th_bad;
-        for (int li = 0; li < 4; li++) {
-            int look = li == 0 ? PADDY_LOOK_DARK : li == 1 ? PADDY_LOOK_LIGHT : li == 2 ? PADDY_LOOK_PLAYFUL : PADDY_LOOK_PLAYFUL_DARK;
-            paddy_ui_set_style_pref(li >= 2 ? 1 : 0);
-            paddy_ui_set_appearance_pref(li == 0 || li == 3 ? 0 : 1);
+        for (int li = 0; li < 6; li++) {
+            int look = li == 0 ? PADDY_LOOK_DARK : li == 1 ? PADDY_LOOK_LIGHT : li == 2 ? PADDY_LOOK_PLAYFUL : li == 3 ? PADDY_LOOK_PLAYFUL_DARK : li == 4 ? PADDY_LOOK_DETAILED_DARK : PADDY_LOOK_DETAILED_LIGHT;
+            paddy_ui_set_style_pref(li >= 4 ? 2 : li >= 2 ? 1 : 0);
+            paddy_ui_set_appearance_pref(li == 0 || li == 3 || li == 4 ? 0 : 1);
             char nm[96];
             for (unsigned i = 0; i < sizeof hs / sizeof hs[0]; i++) { /* Home in its main states, and its sheets */
                 v7_state("tmp", hs[i].ph, hs[i].w, hs[i].pct, 210, 60);
@@ -1406,6 +1406,28 @@ static void v7_shots(void) {
         printf("  theme check: %d labels checked, %d under their contrast\n", th_checked, th_bad - bad_before);
         EXPECT(th_bad == bad_before);
         paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
+    }
+    { /* Appearance Auto follows the camera only: no camera, or no reading yet, is Dark (whatever the clock says); a lit room reads Light */
+        paddy_ui_set_style_pref(0);
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+        paddy_ui_set_appearance_pref(2);
+        spin(8); lv_tick_inc(20000); spin(8);
+        EXPECT(paddy_ui_theme_shown() == 0 && !paddy_ui_ambient_live()); /* no camera: Dark */
+        paddy_ui_set_presence_state(PADDY_PSTATE_READY);
+        spin(8); lv_tick_inc(20000); spin(8);
+        EXPECT(paddy_ui_theme_shown() == 0 && !paddy_ui_ambient_live()); /* a camera with no reading yet: Dark */
+        for (int i = 0; i < 4; i++) { paddy_ui_ambient(150); lv_tick_inc(10000); spin(8); }
+        lv_tick_inc(1000); spin(40);
+        EXPECT(paddy_ui_ambient_live() && paddy_ui_theme_shown() == 1); /* a lit room: Light */
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+        paddy_ui_set_appearance_pref(0); paddy_ui_set_appearance_pref(2); spin(8);
+        EXPECT(paddy_ui_theme_shown() == 0); /* the camera went away: back to Dark */
+        paddy_ui_goto("display"); spin(8);
+        EXPECT(HAS("Auto (camera not available)") && !HAS("Dark hours"));
+        paddy_ui_set_presence_state(PADDY_PSTATE_READY); spin(8);
+        paddy_ui_goto("display"); spin(8);
+        EXPECT(HAS("Follows the room light"));
+        paddy_ui_set_appearance_pref(0);
     }
     { /* the photo's case: Fahrenheit and a long job name, at 0, 9, 42 and 100 percent */
         v7_job = "Sand6_both_sides_centreprobe";

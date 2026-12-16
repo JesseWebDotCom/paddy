@@ -122,6 +122,27 @@ int main(void) {
         CHECK(paddy_look_is_dark(PADDY_LOOK_DARK) && paddy_look_is_dark(PADDY_LOOK_PLAYFUL_DARK) && !paddy_look_is_dark(PADDY_LOOK_LIGHT) && !paddy_look_is_dark(PADDY_LOOK_PLAYFUL));
         CHECK(!paddy_look_is_playful(PADDY_LOOK_DARK) && paddy_look_is_playful(PADDY_LOOK_PLAYFUL) && paddy_look_is_playful(PADDY_LOOK_PLAYFUL_DARK));
         CHECK(!strcmp(paddy_style_name(0), "Pro") && !strcmp(paddy_style_name(1), "Playful") && !strcmp(paddy_appearance_name(2), "Auto"));
+        CHECK(paddy_look_for(PADDY_STYLE_DETAILED, PADDY_TH_DARK, false) == PADDY_LOOK_DETAILED_DARK && paddy_look_for(PADDY_STYLE_DETAILED, PADDY_TH_LIGHT, false) == PADDY_LOOK_DETAILED_LIGHT);
+        CHECK(paddy_look_for(PADDY_STYLE_DETAILED, PADDY_TH_AUTO, true) == PADDY_LOOK_DETAILED_LIGHT && paddy_look_is_detailed(PADDY_LOOK_DETAILED_DARK) && !paddy_look_is_detailed(PADDY_LOOK_DARK));
+        CHECK(paddy_look_is_dark(PADDY_LOOK_DETAILED_DARK) && !paddy_look_is_dark(PADDY_LOOK_DETAILED_LIGHT));
+        CHECK(!strcmp(paddy_style_name(PADDY_STYLE_DETAILED), "Detailed") && paddy_style_clamp(PADDY_STYLE_COUNT) == PADDY_STYLE_PRO);
+        /* Pro is neutral: every background, card, line, rail, text and dim color has red, green and blue within 6 of each other (no purple or blue tint) */
+        for (int lk = PADDY_LOOK_DARK; lk <= PADDY_LOOK_LIGHT; lk++)
+            for (int i = 0; i < 7; i++) {
+                uint32_t c = paddy_pro_neutral(lk, i);
+                int r = (int)(c >> 16 & 255), g = (int)(c >> 8 & 255), b = (int)(c & 255);
+                int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+                CHECK(mx - mn <= 6);
+            }
+        CHECK(paddy_pro_neutral(PADDY_LOOK_DARK, 0) <= 0x0c0c0d && paddy_pro_neutral(PADDY_LOOK_LIGHT, 1) == 0xffffff);
+        /* the text and dim colors keep their contrast on the page and on a card */
+        for (int lk = PADDY_LOOK_DARK; lk <= PADDY_LOOK_LIGHT; lk++) {
+            CHECK(paddy_v7_contrast(paddy_pro_neutral(lk, 5), paddy_pro_neutral(lk, 0)) >= 7.0);
+            CHECK(paddy_v7_contrast(paddy_pro_neutral(lk, 6), paddy_pro_neutral(lk, 1)) >= 4.5);
+        }
+        /* Auto follows the camera only: no camera, or no reading, is Dark */
+        CHECK(paddy_auto_light(true, 1) && !paddy_auto_light(true, 0) && !paddy_auto_light(true, -1));
+        CHECK(!paddy_auto_light(false, 1) && !paddy_auto_light(false, 0) && !paddy_auto_light(false, -1));
         CHECK(paddy_style_clamp(9) == PADDY_STYLE_PRO && paddy_appearance_clamp(3) == PADDY_TH_DARK); /* Playful as an appearance is not valid any more */
     }
     CHECK(paddy_v7_dim_amount(PADDY_LOOK_LIGHT) > paddy_v7_dim_amount(PADDY_LOOK_DARK)); /* a light page cannot dim as far as a dark one */

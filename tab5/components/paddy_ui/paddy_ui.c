@@ -56,13 +56,20 @@ static lv_color_t acct(void);
 static void load_pal(int look) {
     s_look = look;
     s_dimmix = paddy_v7_dim_amount(look);
-    if (look == PADDY_LOOK_DARK) { /* Pro dark: redesign-pro-v7 */
-        P = (pal_t){hx(0x0c0c0d), hx(0x222224), hx(0x2c2c2f), hx(0x38383c), hx(0xf4f4f5), hx(0x9c9ca3), hx(0x35d07f),
-                    hx(0x35d07f), hx(0xffb020), hx(0xff5b4d), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xff8a80), hx(0xff7a45), hx(0x4aa3ff),
-                    hx(0x171718), hx(0x07140d)};
-    } else if (look == PADDY_LOOK_LIGHT) { /* Pro light: the state colors are darkened so they read on white */
-        P = (pal_t){hx(0xeef0f3), hx(0xffffff), hx(0xe4e6ea), hx(0xd9dce1), hx(0x17181b), hx(0x62666e), hx(0x0d8040),
-                    hx(0x0d7a3c), hx(0xb06f00), hx(0xcc3326), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f), hx(0xc9541a), hx(0x1f6fc9),
+    if (look == PADDY_LOOK_DARK || look == PADDY_LOOK_LIGHT) { /* Pro: neutral, true black or white and grays; only the accents carry color (paddy_pro_neutral) */
+        lv_color_t bg = hx(paddy_pro_neutral(look, 0)), card = hx(paddy_pro_neutral(look, 1)), card2 = hx(paddy_pro_neutral(look, 2)), line = hx(paddy_pro_neutral(look, 3)),
+                   rail = hx(paddy_pro_neutral(look, 4)), text = hx(paddy_pro_neutral(look, 5)), dim = hx(paddy_pro_neutral(look, 6));
+        if (look == PADDY_LOOK_DARK)
+            P = (pal_t){bg, card, card2, line, text, dim, hx(0x35d07f), hx(0x35d07f), hx(0xffb020), hx(0xff5b4d), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xff8a80), hx(0xff7a45), hx(0x4aa3ff), rail, hx(0x07140d)};
+        else
+            P = (pal_t){bg, card, card2, line, text, dim, hx(0x0d8040), hx(0x0d7a3c), hx(0xb06f00), hx(0xcc3326), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f), hx(0xc9541a), hx(0x1f6fc9), rail, hx(0xffffff)};
+    } else if (look == PADDY_LOOK_DETAILED_DARK) { /* Detailed: the palette of the first Tab5 design (navy-gray cards), with the status glow */
+        P = (pal_t){hx(0x101114), hx(0x1c1e23), hx(0x282b31), hx(0x33363e), hx(0xf5f6f8), hx(0xa6adb8), hx(0x4a8dff),
+                    hx(0x2fd27a), hx(0xf6b73c), hx(0xff5d52), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xffb3ad), hx(0xff8a1f), hx(0x4aa8ff),
+                    hx(0x0b0c0f), hx(0x07101f)};
+    } else if (look == PADDY_LOOK_DETAILED_LIGHT) {
+        P = (pal_t){hx(0xf5f6f9), hx(0xeceef2), hx(0xe3e6eb), hx(0xd3d8e0), hx(0x0f1218), hx(0x555e6b), hx(0x0a66d8),
+                    hx(0x0d7a3c), hx(0xb06f00), hx(0xcc2a1e), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f), hx(0xc9541a), hx(0x1a66c0),
                     hx(0xffffff), hx(0xffffff)};
     } else if (look == PADDY_LOOK_PLAYFUL_DARK) { /* Playful dark: plum and pink, the same pastel hues, text at 4.5:1 or better */
         P = (pal_t){hx(0x241630), hx(0x33213f), hx(0x3f2a4d), hx(0x573b68), hx(0xfff0e8), hx(0xc9b0d4), hx(0xff7fb4),
@@ -314,12 +321,13 @@ static void ota_overlay_update(void);
 /* ---------- Auto appearance: the theme and the backlight follow the room ----------
  * With Theme on Auto the front camera stands in for a light sensor (paddy_ambient.c; the camera code gives one brightness number every
  * 10 to 45 seconds). The numbers become light or dark with hysteresis, and a backlight level. With no usable camera, or no number yet,
- * Auto uses the time of day on the server's clock: dark from dark_from to dark_to. A change of palette fades (see theme_follow);
+ * Auto is Dark. A change of palette fades (see theme_follow);
  * G.auto_shown is the palette on screen and changes only inside that fade. */
 static bool amb_camera_ok(void) { return G.pres_state == PADDY_PSTATE_READY; }
+/* Auto follows the camera only (no time of day): a dark room is Dark, a bright one Light. With no camera, or no reading yet, it is Dark. */
 static int auto_target(void) {
-    int tod = paddy_amb_tod_theme(now_s(), G.pf.tz_min, G.pf.dark_from, G.pf.dark_to);
-    return amb_camera_ok() ? paddy_amb_theme(&G.amb, lv_tick_get(), tod) : tod;
+    int verdict = amb_camera_ok() && paddy_amb_live(&G.amb, lv_tick_get()) ? paddy_amb_theme(&G.amb, lv_tick_get(), 0) : -1;
+    return paddy_auto_light(amb_camera_ok(), verdict) ? 1 : 0;
 }
 static int eff_theme(void) {
     if (G.pf.theme != PADDY_TH_AUTO) return paddy_look_for(G.pf.style, G.pf.theme, false);
@@ -330,8 +338,7 @@ static int eff_theme(void) {
  * (Saver brightness, the 15 percent glow) never go through here, so they win. */
 static int full_pct(void) {
     if (G.pf.theme != 2 || !G.pf.auto_bright) return 100;
-    int tod = paddy_amb_tod_pct(now_s(), G.pf.tz_min, G.pf.dark_from, G.pf.dark_to);
-    return amb_camera_ok() ? paddy_amb_brightness(&G.amb, lv_tick_get(), tod) : tod;
+    return amb_camera_ok() ? paddy_amb_brightness(&G.amb, lv_tick_get(), 100) : 100; /* no camera: full brightness */
 }
 /* Set the backlight now (the saver and a wake use this; it ends any ramp). */
 static void bl_set(int pct) {
@@ -808,7 +815,7 @@ static void refresh_live(void) {
 
 /* ---------- small helpers for screens ---------- */
 
-__attribute__((unused)) static lv_color_t glow_for_mode(void) {
+static lv_color_t glow_for_mode(void) {
     switch (G.v.mode) {
     case PADDY_MODE_PAUSED: case PADDY_MODE_LOWFIL: return P.warn;
     case PADDY_MODE_RUNOUT: case PADDY_MODE_FAILED: return P.err;
@@ -817,8 +824,11 @@ __attribute__((unused)) static lv_color_t glow_for_mode(void) {
     }
 }
 
-/* v7: no status wash behind the screens; the state color is the title and the dot only (an old saved "Glow by status" is ignored). */
-static lv_color_t tint_color(void) { return P.bg; }
+/* Pro and Playful: no status wash behind the screens (the state color is the title and the dot only; an old saved "Glow by status" is ignored). Detailed keeps the wash. */
+static lv_color_t tint_color(void) {
+    if (!paddy_look_is_detailed(s_look) || !G.pf.tint) return P.bg; /* Pro and Playful never have the wash; Detailed does when Glow by status is on */
+    return lv_color_mix(glow_for_mode(), P.bg, paddy_look_is_dark(s_look) ? 26 : 22);
+}
 
 static bool online_ok(void) { return G.show == PADDY_SHOW_NORMAL; }
 
@@ -1248,13 +1258,13 @@ static void cam_wait(lv_obj_t *c, int w, int h, int fs) {
         lv_spinner_set_anim_params(sp, 1000, 90);
         lv_obj_set_style_arc_width(sp, 6, LV_PART_MAIN);
         lv_obj_set_style_arc_width(sp, 6, LV_PART_INDICATOR);
-        lv_obj_set_style_arc_color(sp, hx(0x2a2d33), LV_PART_MAIN);
+        lv_obj_set_style_arc_color(sp, P.line, LV_PART_MAIN);
         lv_obj_set_style_arc_color(sp, P.acc, LV_PART_INDICATOR);
         lab(c, "Connecting", fs, hx(0x8d939c), 0, h / 2 + 12, w, LV_TEXT_ALIGN_CENTER);
     } else {
         const lv_image_dsc_t *cp = h >= 700 ? pose_get(POSE_CAMERA) : NULL; /* only on the full camera screen, where there is room */
         if (cp) pose_img(c, cp, w / 2 - 112, h / 2 - 20 - 224 - 12, 224, true);
-        lab(c, "Camera not available", fs, hx(0x8d939c), 0, h / 2 - 20, w, LV_TEXT_ALIGN_CENTER);
+        lab(c, "Camera not available", fs, P.dim, 0, h / 2 - 20, w, LV_TEXT_ALIGN_CENTER);
     }
 }
 
@@ -2424,14 +2434,19 @@ static void build_display(lv_obj_t *r) {
     lv_obj_t *sc = scroll_page(r, 100);
     int y = 8;
     const int RH = 96, GAP = 18;
-    lv_obj_t *c = card(sc, 0, y, PW, RH);
+    lv_obj_t *c = card(sc, 0, y, PW, RH + 34); /* the line under Auto says what it follows, or that the camera is not there */
     lab(c, "Appearance", 28, P.text, 24, 30, 210, LV_TEXT_ALIGN_LEFT);
+    {
+        const bool cam = amb_camera_ok();
+        lab(c, G.pf.theme == PADDY_TH_AUTO && !cam ? "Auto (camera not available)" : "Follows the room light", 22,
+            G.pf.theme == PADDY_TH_AUTO && !cam ? P.warn : P.dim, 240, 94, PW - 240 - 24, LV_TEXT_ALIGN_RIGHT);
+    }
     { /* Settings > Appearance: Dark, Light, or Auto (the room's brightness or the clock) */
         const int x0 = 240, tw = (PW - 24 - x0 - 2 * 28) / 3;
         for (int i = 0; i < 3; i++)
             btn(c, x0 + i * (tw + 28), 4, tw, 88, paddy_appearance_name(i), 30, G.pf.theme == i ? K_SEL : K_NORM, A_THEME, i, 0);
     }
-    y += RH + GAP;
+    y += RH + 34 + GAP;
     c = card(sc, 0, y, PW, RH);
     lab(c, "Theme", 28, P.text, 24, 30, 210, LV_TEXT_ALIGN_LEFT);
     { /* Settings > Theme: Pro or Playful; each has a dark and a light palette */
@@ -2469,8 +2484,8 @@ static void build_display(lv_obj_t *r) {
     for (int k = 0; k < 3; k++)
         btn(d, 290 + k * (dw + 28), 4, dw, 88, dn[k], 28, paddy_dim_clamp(G.pf.dim) == k + 1 ? K_SEL : K_NORM, A_DIM, k + 1, 0);
     y += RH + GAP;
-    half_toggle(sc, 0, y, "Glow by status", G.pf.tint, 1);
-    half_toggle(sc, HW + 24, y, "Animations", G.pf.anim, 2);
+    if (paddy_look_is_detailed(s_look)) half_toggle(sc, 0, y, "Glow by status", G.pf.tint, 1); /* only the Detailed theme has the wash */
+    half_toggle(sc, paddy_look_is_detailed(s_look) ? HW + 24 : 0, y, "Animations", G.pf.anim, 2);
     y += RH + GAP;
     lv_obj_t *cc = card(sc, 0, y, PW, RH); /* the front page shows the plate picture; the camera is one tap away, or always here */
     lab(cc, "Show camera on home", 28, P.text, 24, 32, 600, LV_TEXT_ALIGN_LEFT);
@@ -2519,7 +2534,7 @@ static void ambient_post(void) {
     if (G.cb.post) G.cb.post(PADDY_API_COSTS_SET, b, G.cb.user);
 }
 
-/* Theme > Auto settings: how Auto decides, Auto brightness, and the hours it is dark when no camera works. */
+/* Appearance > Auto settings: how Auto decides (the camera only) and Auto brightness. */
 static void build_auto(lv_obj_t *r) {
     top_sub(r, "Auto appearance", false);
     bool is_auto = G.pf.theme == 2;
@@ -2534,35 +2549,22 @@ static void build_auto(lv_obj_t *r) {
     lv_obj_set_style_bg_color(sw, hx(0xffffff), LV_PART_KNOB);
     lv_obj_add_event_cb(sw, sw_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)6);
 
-    lv_obj_t *h = card(r, PADX, 224, PW, 190);
-    lab(h, "Dark hours", 34, P.text, 28, 26, 260, LV_TEXT_ALIGN_LEFT);
-    lv_obj_t *dh = lab(h, "Used when no camera works", 26, P.dim, 270, 32, PW - 270 - 24, LV_TEXT_ALIGN_LEFT);
-    lv_label_set_long_mode(dh, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_add_flag(dh, LV_OBJ_FLAG_USER_1);
-    char t[16];
-    lab(h, "From", 30, P.dim, 24, 118, 100, LV_TEXT_ALIGN_LEFT);
-    snprintf(t, sizeof t, "%02d:00", G.pf.dark_from);
-    stepper(h, 110, 92, 300, t, A_ADARK, 1, 0);
-    lab(h, "To", 30, P.dim, 450, 118, 60, LV_TEXT_ALIGN_LEFT);
-    snprintf(t, sizeof t, "%02d:00", G.pf.dark_to);
-    stepper(h, 510, 92, 300, t, A_ADARK, 1, 1);
-
     char st[160];
     lv_color_t sc = P.dim;
     if (!is_auto) snprintf(st, sizeof st, "Theme is not on Auto, so nothing here is used. Choose Auto on the Display screen.");
-    else if (G.pres_state == PADDY_PSTATE_UNAVAILABLE) { snprintf(st, sizeof st, "No usable front camera. Auto uses the clock: dark in the hours above."); sc = P.warn; }
-    else if (G.pres_state == PADDY_PSTATE_RESTART) { snprintf(st, sizeof st, "Restart the Tab5 to start the camera. Auto uses the clock until then."); sc = P.warn; }
+    else if (G.pres_state == PADDY_PSTATE_UNAVAILABLE) { snprintf(st, sizeof st, "No usable front camera. Auto stays Dark until the camera works."); sc = P.warn; }
+    else if (G.pres_state == PADDY_PSTATE_RESTART) { snprintf(st, sizeof st, "Restart the Tab5 to start the camera. Auto stays Dark until then."); sc = P.warn; }
     else if (paddy_ui_ambient_live()) { snprintf(st, sizeof st, "Using the camera. The room reads as %s now.", paddy_look_is_dark(EFF_THEME()) ? "dark" : "light"); sc = P.text; }
-    else snprintf(st, sizeof st, "Waiting for the first brightness readings. Auto uses the clock until then.");
-    labw(r, st, 26, sc, PADX + 8, 428, PW - 16);
+    else snprintf(st, sizeof st, "Waiting for the first brightness readings. Auto stays Dark until then.");
+    labw(r, st, 26, sc, PADX + 8, 236, PW - 16);
     char note[320];
     snprintf(note, sizeof note, "%s %s", PRESENCE_OPTIN,
              G.pf.presence ? "It reuses the pictures the camera already looks at for Wake when someone is near."
-                           : "Wake when someone is near is off, so it takes one short look about every 45 seconds, only while Theme is Auto.");
-    labw(r, note, 24, P.dim, PADX + 8, 500, PW - 16);
+                           : "Wake when someone is near is off, so it takes one short look about every 45 seconds, only while Appearance is Auto.");
+    labw(r, note, 24, P.dim, PADX + 8, 308, PW - 16);
     labw(r, G.st.has_ambient ? "The server keeps these settings. The web app shows the same ones."
                              : "This server does not keep these settings yet, so they are saved on this Tab5 only.",
-         24, P.dim, PADX + 8, 628, PW - 16);
+         24, P.dim, PADX + 8, 436, PW - 16);
 }
 
 /* The Test screen needs the setting on and a camera that works. */

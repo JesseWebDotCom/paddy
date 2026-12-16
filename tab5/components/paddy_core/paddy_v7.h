@@ -10,9 +10,9 @@
 enum { PADDY_TH_DARK, PADDY_TH_LIGHT, PADDY_TH_AUTO, PADDY_TH_PLAYFUL, PADDY_TH_COUNT };
 /* The look drawn: Auto resolved to dark or light. */
 /* The four palettes: a theme (Pro, Playful) in an appearance (Dark, Light). PLAYFUL is Playful light; PLAYFUL_DARK is the dark plum one. */
-enum { PADDY_LOOK_DARK, PADDY_LOOK_LIGHT, PADDY_LOOK_PLAYFUL, PADDY_LOOK_PLAYFUL_DARK, PADDY_LOOK_COUNT };
+enum { PADDY_LOOK_DARK, PADDY_LOOK_LIGHT, PADDY_LOOK_PLAYFUL, PADDY_LOOK_PLAYFUL_DARK, PADDY_LOOK_DETAILED_DARK, PADDY_LOOK_DETAILED_LIGHT, PADDY_LOOK_COUNT };
 /* Theme (style) and Appearance are two settings. The saved appearance keeps the old numbers; 3 (the old Playful) is read once and migrated. */
-enum { PADDY_STYLE_PRO, PADDY_STYLE_PLAYFUL, PADDY_STYLE_COUNT }; /* a third theme is one palette plus one row in the table in paddy_v7.c */
+enum { PADDY_STYLE_PRO, PADDY_STYLE_PLAYFUL, PADDY_STYLE_DETAILED, PADDY_STYLE_COUNT }; /* a third theme is one palette plus one row in the table in paddy_v7.c */
 int paddy_theme_clamp(int pref);                 /* any saved number to 0..3; junk gives 0 (Pro dark, the default) */
 int paddy_theme_look(int pref, bool auto_light); /* the look to draw; auto_light is Auto's answer (true: light) */
 bool paddy_theme_is_auto(int pref);
@@ -25,6 +25,11 @@ const char *paddy_appearance_name(int appearance);/* "Dark", "Light", "Auto" */
 int paddy_look_for(int style, int appearance, bool auto_light);
 bool paddy_look_is_dark(int look);
 bool paddy_look_is_playful(int look);
+bool paddy_look_is_detailed(int look); /* the old navy palette with the status glow */
+/* Pro is neutral: true black or white and grays with no color tint. idx 0 bg, 1 card, 2 card2, 3 line, 4 rail, 5 text, 6 dim (0x00RRGGBB), for PADDY_LOOK_DARK or PADDY_LOOK_LIGHT. */
+uint32_t paddy_pro_neutral(int look, int idx);
+/* Appearance Auto: the camera's verdict (1 light, 0 dark, -1 none) counts only while the camera works; with no camera or no reading it is Dark. Returns true for light. */
+bool paddy_auto_light(bool camera_ok, int verdict);
 /* The old single Theme value (0 dark, 1 light, 2 auto, 3 playful) to the two settings: dark = Pro + Dark, light = Pro + Light, auto = Pro + Auto, playful = Playful + Light. */
 void paddy_theme_migrate(int old_theme, int *style, int *appearance);
 
