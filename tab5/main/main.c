@@ -226,29 +226,32 @@ static void soak_task(void *arg) {
     for (unsigned i = 0; i < sizeof scr / sizeof scr[0]; i++) { soak_go(scr[i]); soak_log(scr[i]); }
     soak_go("home");
     soak_log("home again");
-    /* the four palettes (Pro dark, Pro light, Playful light, Playful dark) and Auto, chosen the way Settings does */
-    for (int t = 0; t < 5; t++) {
+    /* every theme in both appearances, plus Auto, on Home (each theme's own Home layout is built), then a pref change in the middle (Units) */
+    for (int t = 0; t < 7; t++) {
         bsp_display_lock(0);
-        paddy_ui_set_style_pref(t == 2 || t == 3 ? 1 : 0);
-        paddy_ui_set_appearance_pref(t == 0 || t == 3 ? 0 : t == 4 ? 2 : 1);
+        paddy_ui_set_style_pref(t < 2 ? 0 : t < 4 ? 1 : 2);
+        paddy_ui_set_appearance_pref(t == 6 ? 2 : t % 2);
         bsp_display_unlock();
+        soak_go("home");
         vTaskDelay(pdMS_TO_TICKS(2500));
         char w[24];
         snprintf(w, sizeof w, "theme %d", t);
         soak_log(w);
     }
-    for (int n = 1; n <= 50; n++) {
+    for (int n = 1; n <= 150; n++) {
         bsp_display_lock(0);
-        paddy_ui_set_style_pref((n / 2) % 2);
+        paddy_ui_set_style_pref(n % 3);
         paddy_ui_set_appearance_pref(n % 3);
         bsp_display_unlock();
+        soak_go("home");
         vTaskDelay(pdMS_TO_TICKS(500));
         soak_go(scr[(n * 7) % (sizeof scr / sizeof scr[0])]);
         soak_go("settings");
-        if (n % 10 == 0) { char w[24]; snprintf(w, sizeof w, "cycle %d", n); soak_log(w); }
+        if (n == 75) { bsp_display_lock(0); paddy_ui_set_units_pref(n & 1); bsp_display_unlock(); soak_log("pref change (units)"); }
+        if (n % 25 == 0) { char w[24]; snprintf(w, sizeof w, "cycle %d", n); soak_log(w); }
     }
     soak_go("home");
-    soak_log("after 50");
+    soak_log("after 150");
     vTaskDelete(NULL);
 }
 #endif
@@ -264,13 +267,16 @@ void app_main(void) {
         nvs_flash_erase();
         nvs_flash_init();
     }
+    bsp_feature_enable(BSP_FEATURE_SPEAKER, false); /* the amplifier off at the very start of every boot: a restart after a crash must not leave it driving a dead I2S stream (a buzz or beep) */
     boot_early();
     cfg_load(&cfg);
     const int bad_streak = boot_abnormal_streak();
+    int held_style = 0;
     const bool safe_mode = paddy_boot_safe_mode(bad_streak); /* the last restart was a crash, a watchdog or a brownout: Pro for this boot, the saved theme untouched */
     if (safe_mode) {
         ESP_LOGW(TAG, "safe mode: %d abnormal restart(s) in a row; theme style %d is kept in memory only for this boot, Pro is shown", bad_streak, cfg.style);
         if (paddy_boot_reset_theme(bad_streak) && cfg.style != 0) { cfg_save_int("style", 0); ESP_LOGW(TAG, "3 failed starts in a row: the saved theme is back to Pro"); }
+        held_style = cfg.style;
         cfg.style = 0;
     }
     camera_prepare(); /* before the display: it needs internal DMA memory */
@@ -313,7 +319,10 @@ void app_main(void) {
     pf.dark_to = cfg.dark_to;
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
-    if (safe_mode) paddy_ui_notice("Started in safe mode after restarts", false);
+    if (safe_mode) {
+        paddy_ui_set_safe_style(held_style);
+        paddy_ui_notice(held_style ? "Started in safe mode after restarts. Settings > Display can try your theme again" : "Started in safe mode after restarts", false);
+    }
     paddy_ui_set_presence_state(presence_ui_state()); /* hides the setting when the camera did not start */
     lv_refr_now(NULL); /* the first page is drawn before the light comes on: no grey flash of LVGL's default screen */
     bsp_display_unlock();

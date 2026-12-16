@@ -1340,6 +1340,9 @@ static void v7_shots(void) {
         v7_state("tmp", "idle", "", 0, 25, 24); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-ready-%s", look[t]); shot(n); paddy_ui_goto("awake");
     }
     paddy_ui_set_theme_pref(0);
+    { /* safe mode: the Display screen offers the held-back theme again */
+        paddy_ui_set_safe_style(2); paddy_ui_goto("display"); spin(6); shot("display-safe-mode"); layout_rule("display-safe-mode", 60, 80); paddy_ui_set_safe_style(0); paddy_ui_goto("home"); spin(6);
+    }
     { /* auto-dim of the side columns: full while a touch is fresh, calm after 15 s of a busy printer, back at once on a touch or a problem */
         paddy_ui_set_dim_pref(true);
         lv_display_trigger_activity(NULL); /* a touch just now */

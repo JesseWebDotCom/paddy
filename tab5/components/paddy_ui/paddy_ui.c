@@ -299,6 +299,7 @@ static struct {
     /* Auto appearance: the theme and the backlight follow the room's brightness (paddy_ambient.c), or the clock when no camera works */
     paddy_amb_t amb;          /* the last few brightness numbers from the front camera, and the verdicts */
     bool auto_resolved;       /* the camera has answered (or cannot): Auto no longer holds the last palette */
+    int safe_style;           /* safe mode after a crash: the saved theme style that was held back (0 none), offered as "Try again" under Display */
     int auto_shown;           /* the palette Auto has on screen (1 light, 0 dark); -1 when not worked out yet. It changes only inside the fade */
     bool amb_want;            /* the camera code was asked for ambient samples */
     bool fading;              /* the cross fade is running */
@@ -2532,6 +2533,12 @@ static void build_display(lv_obj_t *r) {
         }
     }
     y += RH + GAP;
+    if (G.safe_style > 0) { /* started in safe mode after restarts: the saved theme was held back for this boot */
+        char tt[48];
+        snprintf(tt, sizeof tt, "Try %s again", paddy_style_name(G.safe_style));
+        btn(sc, 0, y, PW, 88, tt, 30, K_NORM, A_STYLE, G.safe_style, 0);
+        y += 88 + GAP;
+    }
     if (G.pf.theme == PADDY_TH_AUTO) { /* how Auto decides, Auto brightness and the dark hours */
         btn(sc, 0, y, PW, 88, "Auto settings", 30, K_NORM, A_GO, S_AUTO, 0);
         y += 88 + GAP;
@@ -5291,6 +5298,7 @@ static void act(int a, int v, int k) {
     case A_AL: alert_action(v, k); return;
     case A_STYLE: /* Settings > Theme: Pro or Playful, whatever the appearance */
         G.pf.style = paddy_style_clamp(v);
+        G.safe_style = 0;
         G.auto_shown = -1;
         if (G.cb.save_pref) G.cb.save_pref("style", G.pf.style, G.cb.user);
         if (G.cb.save_pref) G.cb.save_pref("theme", G.pf.theme, G.cb.user); /* the old single value is replaced for good */
@@ -5889,6 +5897,7 @@ void paddy_ui_set_role(bool view_only) {
     render(true);
 }
 
+void paddy_ui_set_safe_style(int style) { G.safe_style = paddy_style_clamp(style); }
 void paddy_ui_notice(const char *msg, bool bad) {
     if (!G.toast_l || !msg || !msg[0] || ota_busy()) return;
     char t[200];

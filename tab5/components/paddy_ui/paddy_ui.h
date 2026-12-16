@@ -119,6 +119,7 @@ void paddy_ui_set_found_server(const char *host_port); /* offered by mDNS, shown
 void paddy_ui_set_wifi_status(const char *text);       /* "Connecting...", "Connected", an error */
 void paddy_ui_set_server_label(const char *text);      /* shown on the network page */
 void paddy_ui_set_role(bool view_only);                /* from GET /api/session: a view-only screen cannot control the printer */
+void paddy_ui_set_safe_style(int style); /* safe mode: the saved style held back for this boot (0 = none); Settings > Display offers "Try <style> again" */
 void paddy_ui_notice(const char *msg, bool bad);       /* a short message at the bottom for a few seconds (the server's own words) */
 /* The answer to a call the screens asked for (fetch or post). status is -1 when the server could not be reached. */
 void paddy_ui_on_http(int what, int status, const char *body, size_t len);
