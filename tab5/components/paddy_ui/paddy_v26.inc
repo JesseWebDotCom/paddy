@@ -34,9 +34,9 @@ typedef struct {
     int radius, bw, shadow_w, shadow_y;                            /* at 1280 px: 16 px radius = 30, 1 px border = 2 */
 } v_style_t;
 static const v_style_t V_DARK = {0x111720, 0x0c1017, 0x1b2533, 0x171d27, 0x303b4b, 0x1a222d, 0x171d26, 0x2a3441, 0xf5f7fa, 0xa4afbe, 0x283241, 0x202833, 0x202833, 0x3a414b,
-    0x4b9aff, 0xffb020, 0x2fbf71, 0xaab4c8, 0xff5a4f, 0xf29a1c, 0xd97706, 0xe8483d, 0xc0261b, 0xff5a4f, 0xffb020, 0x4d9bff, 0x2fbf71, 0x000000, 90, 12, 2, 24, 12};
+    0x2a6ee0, 0xffb020, 0x2fbf71, 0xaab4c8, 0xff5a4f, 0xf29a1c, 0xd97706, 0xe8483d, 0xc0261b, 0xff5a4f, 0xffb020, 0x4d9bff, 0x2fbf71, 0x000000, 90, 12, 2, 24, 12};
 static const v_style_t V_LIGHT = {0xeef3fb, 0xe4ebf6, 0xffffff, 0xf8fafd, 0xd3dbe8, 0xffffff, 0xfafcff, 0xdbe2ee, 0x121722, 0x5b667a, 0xdfe5f0, 0xffffff, 0xffffff, 0xd5dce9,
-    0x0a6cff, 0xc77a00, 0x14803d, 0x44506a, 0xd3322a, 0xf29a1c, 0xd97706, 0xe8483d, 0xc0261b, 0xd3322a, 0xc77a00, 0x0a6cff, 0x14803d, 0x1e325a, 40, 12, 2, 24, 12};
+    0x0a6cff, 0x9a5c00, 0x0f6a31, 0x44506a, 0xd3322a, 0xf29a1c, 0xd97706, 0xe8483d, 0xc0261b, 0xd3322a, 0x9a5c00, 0x0a6cff, 0x0f6a31, 0x1e325a, 40, 12, 2, 24, 12};
 static const v_style_t *V = &V_DARK;
 
 typedef struct { uint32_t acc, bg0, bg1, card0, card1, border; bool filled; } v_pal_t; /* one state: its color, and what the top card is filled with */
@@ -344,8 +344,8 @@ static void v_buttons(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_
     const int by = 616, bh = 72, gap = 7, X0 = SC(14);
     const bool heat = G.v.mode == PADDY_MODE_HEATING, paused = G.v.mode == PADDY_MODE_PAUSED;
     const lv_color_t txt = v_txt, red = hx(V->c_red);
-    const uint32_t prim = v_dark ? 0x4c9bff : V->acc_print; /* .primary: #4c9bff to #247ae5 */
-    const uint32_t prim1 = v_dark ? 0x247ae5 : lv_color_to_u32(lv_color_mix(hx(0x000000), hx(V->acc_print), 38)) & 0xffffff;
+    const uint32_t prim = v_dark ? 0x2a6ee0 : V->acc_print; /* .primary: a blue that holds 4.5:1 with white text */
+    const uint32_t prim1 = v_dark ? 0x1f5fd0 : lv_color_to_u32(lv_color_mix(hx(0x000000), hx(V->acc_print), 38)) & 0xffffff;
     const int W1 = 495, W2 = 472, W3 = 1280 - 2 * X0 - W1 - W2 - 2 * gap;
     if (vs == VS_READY) {
         v_btn(r, X0, by, W1, bh, "Library", -1, prim, prim1, prim, hx(0xffffff), 0xffffff, A_GO, S_LIBRARY, 0);
@@ -856,7 +856,7 @@ static void build_v26(lv_obj_t *r) {
     paddy_pcard_t pc;
     paddy_printcard_u(&G.st, &G.v, now_s(), G.pf.units, &pc);
     const int vs = v_state(&pc);
-    v_dark = eff_theme() == 0;
+    v_dark = paddy_look_is_dark(s_look);
     V = v_dark ? &V_DARK : &V_LIGHT;
     v_txt = hx(V->text);
     v_dimc = hx(V->muted);

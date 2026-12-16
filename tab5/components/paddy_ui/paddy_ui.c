@@ -1013,7 +1013,7 @@ static void ai_icon(lv_obj_t *p, int x, int y, int d, paddy_ai_t st) {
 static void sun_btn(lv_obj_t *p, int x, int y, int d) {
     /* the light button: a sun (a ring and eight rays); amber with an amber outline while the light is on */
     bool on = G.st.light;
-    const bool dk = eff_theme() == 0;
+    const bool dk = paddy_look_is_dark(s_look);
     lv_obj_t *o = btn(p, x, y, d, d, NULL, 0, K_ICON, A_LIGHT, 0, 0);
     lv_obj_set_style_radius(o, 10, 0);
     lv_obj_set_style_bg_color(o, on ? (dk ? hx(0x2c2514) : hx(0xfff1cc)) : dk ? hx(0x1b2430) : hx(0xf2f5fa), 0);
@@ -1070,7 +1070,7 @@ static void top_home(lv_obj_t *p) {
     }
     lv_obj_t *gear = btn(p, gx, TOP, BTN, BTN, LV_SYMBOL_SETTINGS, 30, K_ICON, A_GO, S_SETTINGS, 0);
     lv_obj_set_style_radius(gear, 10, 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), eff_theme() == 0 ? hx(0xcfd8e5) : hx(0x33405a), 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), paddy_look_is_dark(s_look) ? hx(0xcfd8e5) : hx(0x33405a), 0);
     sun_btn(p, sx, TOP, BTN);
     {   /* the one square: AI Watch and Health together; amber when a Health row needs a look, red when one needs fixing */
         bool hbad = G.st.health[0] && strcmp(G.st.health, "ok");
@@ -2460,6 +2460,46 @@ static lv_obj_t *scroll_page(lv_obj_t *r, int top) {
     return sc;
 }
 
+
+/* the page color and accent of a look without switching to it (for the Theme row's small pictures) */
+static pal_t look_pal(int look) {
+    const pal_t keep = P;
+    const int kl = s_look, kd = s_dimmix;
+    load_pal(look);
+    pal_t r = P;
+    P = keep; s_look = kl; s_dimmix = kd;
+    return r;
+}
+/* A 76 x 56 picture of a theme in the chosen appearance: Pro is plain gray cards, Playful is peach with a navy outline and a face, Detailed is the navy
+ * blue page with a wide top card and a progress bar. Six small shapes each; nothing is decoded. */
+static void theme_thumb(lv_obj_t *b, int style) {
+    const bool light = G.pf.theme == PADDY_TH_LIGHT || (G.pf.theme == PADDY_TH_AUTO && !paddy_look_is_dark(EFF_THEME()));
+    const pal_t t = look_pal(paddy_look_for(style, light ? PADDY_TH_LIGHT : PADDY_TH_DARK, false));
+    const int W = 68, H = 50;
+    lv_obj_t *th = box(b, 10, 19, W, H, t.bg, style == PADDY_STYLE_PLAYFUL ? 14 : 8);
+    lv_obj_set_style_border_width(th, 2, 0);
+    lv_obj_set_style_border_color(th, style == PADDY_STYLE_PLAYFUL ? (light ? hx(0x2a2350) : hx(0x8a62a8)) : t.line, 0);
+    lv_obj_remove_flag(th, LV_OBJ_FLAG_CLICKABLE);
+    if (style == PADDY_STYLE_DETAILED) {
+        box(th, 3, 3, W - 10, 18, t.card, 3); /* the wide job card */
+        box(th, 3, 3, 3, 18, t.acc, 1);
+        box(th, 3, 25, W - 10, 4, t.acc, 2); /* the progress bar */
+        box(th, 3, 33, (W - 14) / 2, 9, t.card, 3);
+        box(th, 3 + (W - 14) / 2 + 4, 33, (W - 14) / 2, 9, t.card, 3);
+    } else if (style == PADDY_STYLE_PLAYFUL) {
+        lv_obj_t *face = box(th, 15, 4, 30, 26, hx(0x9ff0dc), 9); /* the little character */
+        v7_ring(face, 9, 11, 2, hx(0x2a2350), 0, true);
+        v7_ring(face, 21, 11, 2, hx(0x2a2350), 0, true);
+        box(face, 10, 18, 10, 2, hx(0x2a2350), 1);
+        box(th, 3, 34, W - 10, 8, t.acc, 4);
+    } else {
+        box(th, 3, 3, 10, H - 10, t.rail, 3); /* the rail */
+        box(th, 17, 3, W - 40, 22, t.card, 4);
+        box(th, 17, 29, W - 40, 13, t.acc, 4);
+        box(th, W - 20, 3, 14, H - 10, t.card2, 3); /* the status column */
+    }
+}
+
 static void build_display(lv_obj_t *r) {
     top_sub(r, "Display", false);
     lv_obj_t *sc = scroll_page(r, 100);
@@ -2482,8 +2522,14 @@ static void build_display(lv_obj_t *r) {
     lab(c, "Theme", 28, P.text, 24, 30, 210, LV_TEXT_ALIGN_LEFT);
     { /* Settings > Theme: Pro or Playful; each has a dark and a light palette */
         const int x0 = 240, tw = (PW - 24 - x0 - (PADDY_STYLE_COUNT - 1) * 28) / PADDY_STYLE_COUNT;
-        for (int i = 0; i < PADDY_STYLE_COUNT; i++)
-            btn(c, x0 + i * (tw + 28), 4, tw, 88, paddy_style_name(i), 30, G.pf.style == i ? K_SEL : K_NORM, A_STYLE, i, 0);
+        for (int i = 0; i < PADDY_STYLE_COUNT; i++) {
+            lv_obj_t *tb = btn(c, x0 + i * (tw + 28), 4, tw, 88, paddy_style_name(i), 30, G.pf.style == i ? K_SEL : K_NORM, A_STYLE, i, 0);
+            theme_thumb(tb, i); /* a small picture of the theme, in the appearance now chosen, so the difference is plain */
+            lv_obj_align(lv_obj_get_child(tb, 0), LV_ALIGN_RIGHT_MID, -8, 0);
+            lv_obj_set_style_text_font(lv_obj_get_child(tb, 0), F(22), 0);
+            lv_obj_set_width(lv_obj_get_child(tb, 0), tw - 88 - 8);
+            lv_obj_set_style_text_align(lv_obj_get_child(tb, 0), LV_TEXT_ALIGN_CENTER, 0);
+        }
     }
     y += RH + GAP;
     if (G.pf.theme == PADDY_TH_AUTO) { /* how Auto decides, Auto brightness and the dark hours */
@@ -3022,7 +3068,7 @@ static void build_page(void) {
 static void build_page_inner(lv_obj_t *r) {
     G.pt_fill = G.pt_word = G.pt_tick = NULL; /* the Test screen's live bar, set again when it is built */
     switch (G.screen) {
-    case S_HOME: build_home_v7(r); break;
+    case S_HOME: if (paddy_look_is_detailed(s_look)) build_home(r); else build_home_v7(r); break; /* Detailed is the first design's Home: one layout is built at a time, chosen here */
     case S_DETAILS: build_details(r); break;
     case S_CAMERA: build_camera(r); break;
     case S_CONTROLS: build_controls_v7(r); break;
