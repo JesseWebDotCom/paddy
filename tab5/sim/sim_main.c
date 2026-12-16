@@ -1346,16 +1346,20 @@ static void v7_shots(void) {
         v7_state("dim-full", "printing", "", 42, 210, 60);
         spin(6);
         EXPECT(!paddy_ui_cols_dimmed());
-        lv_tick_inc(11000); spin(8);
+        lv_tick_inc(16000); spin(8);
         EXPECT(paddy_ui_cols_dimmed());
         shot("home-printing-dimcols");
         tap_down(62, 150); tap_up(); /* a first touch on a dimmed column (Controls on the rail) is a normal tap ... */
         spin(8);
         EXPECT(paddy_ui_screen() == 3);
         EXPECT(!paddy_ui_cols_dimmed());           /* ... and brings the brightness back */
+        lv_tick_inc(60000); spin(8);
+        EXPECT(!paddy_ui_cols_dimmed());           /* on a Settings screen they never dim, however long it is quiet */
         paddy_ui_goto("home"); spin(8);
+        lv_tick_inc(5000); spin(8);
+        EXPECT(!paddy_ui_cols_dimmed());           /* back on Home the quiet timer starts over: not dim after 5 s */
         v7_state("dim-again", "printing", "", 42, 210, 60);
-        lv_tick_inc(11000); spin(8);
+        lv_tick_inc(16000); spin(8);
         EXPECT(paddy_ui_cols_dimmed());
         v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60); spin(8);
         EXPECT(!paddy_ui_cols_dimmed());           /* a problem is never dimmed */
@@ -1373,7 +1377,7 @@ static void v7_shots(void) {
             v7_state("dim-full", "printing", "", 42, 210, 60);
             char nm[64];
             snprintf(nm, sizeof nm, "dim-full-%s", ln[t]); shot(nm);
-            lv_tick_inc(11000); spin(8);
+            lv_tick_inc(16000); spin(8);
             EXPECT(paddy_ui_cols_dimmed());
             snprintf(nm, sizeof nm, "dim-dimmed-%s", ln[t]); shot(nm);
             double nr, dr, dp; bool df;

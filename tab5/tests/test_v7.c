@@ -157,17 +157,19 @@ int main(void) {
     {
         paddy_v7_info_t d = {0};
         d.id = V7_PRINTING; d.tone = V7_TONE_OK;
-        CHECK(paddy_v7_cols_dim(&d, true, false, false, 10000, UINT32_MAX));          /* printing, 10 s quiet: dim */
-        CHECK(!paddy_v7_cols_dim(&d, true, false, false, 9999, UINT32_MAX));          /* just under: full */
-        CHECK(!paddy_v7_cols_dim(&d, true, false, false, 60000, 3000));               /* someone was seen 3 s ago: full */
-        CHECK(paddy_v7_cols_dim(&d, true, false, false, 60000, 10000));
-        CHECK(!paddy_v7_cols_dim(&d, false, false, false, 60000, UINT32_MAX));        /* the switch is off */
-        CHECK(!paddy_v7_cols_dim(&d, true, true, false, 60000, UINT32_MAX));          /* a message, warning or unread badge */
-        CHECK(!paddy_v7_cols_dim(&d, true, false, true, 60000, UINT32_MAX));          /* set-up or offline */
-        d.problem = true; CHECK(!paddy_v7_cols_dim(&d, true, false, false, 60000, UINT32_MAX)); d.problem = false;
-        d.tone = V7_TONE_WARN; CHECK(!paddy_v7_cols_dim(&d, true, false, false, 60000, UINT32_MAX)); d.tone = V7_TONE_OK;
+        CHECK(paddy_v7_cols_dim(&d, true, true, false, false, 15000, UINT32_MAX));          /* printing, 15 s quiet: dim */
+        CHECK(!paddy_v7_cols_dim(&d, true, false, false, false, 60000, UINT32_MAX));        /* a Settings screen (not a main page): full brightness, however long it is quiet */
+        CHECK(!paddy_v7_cols_dim(&d, true, false, false, false, 15000, UINT32_MAX) && paddy_v7_cols_dim(&d, true, true, false, false, 15000, UINT32_MAX)); /* back on Home it dims again, after its own 15 s */
+        CHECK(!paddy_v7_cols_dim(&d, true, true, false, false, 14999, UINT32_MAX));          /* just under: full */
+        CHECK(!paddy_v7_cols_dim(&d, true, true, false, false, 60000, 3000));               /* someone was seen 3 s ago: full */
+        CHECK(paddy_v7_cols_dim(&d, true, true, false, false, 60000, 15000));
+        CHECK(!paddy_v7_cols_dim(&d, false, true, false, false, 60000, UINT32_MAX));        /* the switch is off */
+        CHECK(!paddy_v7_cols_dim(&d, true, true, true, false, 60000, UINT32_MAX));          /* a message, warning or unread badge */
+        CHECK(!paddy_v7_cols_dim(&d, true, true, false, true, 60000, UINT32_MAX));          /* set-up or offline */
+        d.problem = true; CHECK(!paddy_v7_cols_dim(&d, true, true, false, false, 60000, UINT32_MAX)); d.problem = false;
+        d.tone = V7_TONE_WARN; CHECK(!paddy_v7_cols_dim(&d, true, true, false, false, 60000, UINT32_MAX)); d.tone = V7_TONE_OK;
         static const paddy_v7_id_t act[] = {V7_HEATBED, V7_LEVEL, V7_SCAN, V7_CLEAN, V7_HEATNOZ, V7_HOMING, V7_FIRSTLAYER, V7_FILLOAD, V7_FILUNLOAD, V7_CALIB};
-        for (unsigned k = 0; k < sizeof act / sizeof act[0]; k++) { d.id = act[k]; CHECK(paddy_v7_cols_dim(&d, true, false, false, 20000, 20000)); }
+        for (unsigned k = 0; k < sizeof act / sizeof act[0]; k++) { d.id = act[k]; CHECK(paddy_v7_cols_dim(&d, true, true, false, false, 20000, 20000)); }
         { /* what counts as attention: information never keeps the columns bright, an open alert always does */
             paddy_state_t q = st("printing", "");
             snprintf(q.firmware_new, sizeof q.firmware_new, "0.5.0");
@@ -178,10 +180,10 @@ int main(void) {
             CHECK(paddy_v7_cols_attention(&q));                                /* a printer alert (HMS): stays full */
             q.alert_count = 0; q.issue_count = 1;
             CHECK(paddy_v7_cols_attention(&q));                                /* a watchdog warning: stays full */
-            CHECK(!paddy_v7_cols_attention(NULL) && paddy_v7_cols_dim(&d, true, paddy_v7_cols_attention(&q), false, 99999, UINT32_MAX) == false);
+            CHECK(!paddy_v7_cols_attention(NULL) && paddy_v7_cols_dim(&d, true, true, paddy_v7_cols_attention(&q), false, 99999, UINT32_MAX) == false);
         }
         static const paddy_v7_id_t calm[] = {V7_READY, V7_PAUSED, V7_COMPLETE, V7_CANCELLED, V7_COOLING, V7_RUNOUT, V7_FAILED, V7_OFFLINE, V7_UPDATING};
-        for (unsigned k = 0; k < sizeof calm / sizeof calm[0]; k++) { d.id = calm[k]; CHECK(!paddy_v7_cols_dim(&d, true, false, false, 99999, UINT32_MAX)); }
+        for (unsigned k = 0; k < sizeof calm / sizeof calm[0]; k++) { d.id = calm[k]; CHECK(!paddy_v7_cols_dim(&d, true, true, false, false, 99999, UINT32_MAX)); }
     }
     printf(fails ? "v7: %d FAILED\n" : "v7: all passed\n", fails);
     return fails != 0;

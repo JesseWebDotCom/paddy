@@ -232,8 +232,8 @@ bool paddy_v7_active_state(paddy_v7_id_t id) {
     }
 }
 
-bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool attention, bool setup, uint32_t idle_ms, uint32_t motion_age_ms) {
-    if (!pref_on || !info || attention || setup || info->problem) return false;
+bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool main_page, bool attention, bool setup, uint32_t idle_ms, uint32_t motion_age_ms) {
+    if (!pref_on || !main_page || !info || attention || setup || info->problem) return false;
     if (info->tone == V7_TONE_WARN || info->tone == V7_TONE_ERR) return false;
     if (!paddy_v7_active_state(info->id)) return false;
     return idle_ms >= PADDY_COLS_DIM_MS && motion_age_ms >= PADDY_COLS_DIM_MS;

@@ -220,7 +220,7 @@ static void v7_mascot(lv_obj_t *p, int cx, int cy, int s, v7_mood_t mood) {
             lv_anim_set_exec_cb(&a, play_blink_exec);
             lv_obj_set_style_transform_pivot_x(e, ew / 2, 0);
             lv_obj_set_style_transform_pivot_y(e, lv_obj_get_height(e) / 2, 0);
-            lv_anim_set_values(&a, 256, 24);
+            lv_anim_set_values(&a, 256, 90); /* a squint, never fully shut: the eyes always show */
             lv_anim_set_duration(&a, 90);
             lv_anim_set_reverse_duration(&a, 110);
             lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
@@ -444,7 +444,18 @@ static bool cols_want_dim(void) {
     bool attention = paddy_v7_cols_attention(&G.st) || G.sheet != SH_NONE;
     uint32_t idle = lv_display_get_inactive_time(NULL);
     uint32_t motion = G.have_motion ? (uint32_t)(lv_tick_get() - G.motion_at) : UINT32_MAX;
-    bool d = paddy_v7_cols_dim(&i, true, attention, false, idle, motion);
+    /* the columns dim only on a main page (Home): never on Settings or any sub-screen, and coming back to Home starts the quiet timer over */
+    static bool was_main = false;
+    static uint32_t main_at = 0;
+    const bool main_page = G.screen == S_HOME && !G.photo_open && !paddy_help_is_open();
+    if (main_page && !was_main) main_at = lv_tick_get();
+    was_main = main_page;
+    if (main_page) {
+        const uint32_t since = (uint32_t)(lv_tick_get() - main_at);
+        if (since < idle) idle = since;
+        if (since < motion) motion = since;
+    }
+    bool d = paddy_v7_cols_dim(&i, true, main_page, attention, false, idle, motion);
 #ifdef ESP_PLATFORM
     { /* on the unit: one line whenever the answer changes, and one every 5 s while the state is active, so a log shows why the columns did or did not dim */
         static bool last = false;
@@ -625,6 +636,11 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
             lv_obj_set_width(fill, CW * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100);
             box(fill, 0, 0, 6, 128, tone, 3);
             lv_obj_align(lv_obj_get_child(fill, 0), LV_ALIGN_TOP_RIGHT, 0, 0);
+            if (G.st.percent < 100) { /* the filled part ends in a straight edge (the card goes on to the right of it): square off its right corners */
+                lv_obj_t *sq = box(fill, 0, 0, 40, 128, lv_color_mix(tone, P.card, 120), 0);
+                lv_obj_align(sq, LV_ALIGN_TOP_RIGHT, 0, 0);
+                lv_obj_move_to_index(sq, 0); /* under the leading edge: it stays child 1 for the code above */
+            }
             bound(fill, B_BAR, 0);
         }
         lv_obj_t *pc = lab(s, "", 100, P.text, 28, 2, 280, LV_TEXT_ALIGN_LEFT);
