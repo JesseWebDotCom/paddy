@@ -185,6 +185,15 @@ int main(void) {
         static const paddy_v7_id_t calm[] = {V7_READY, V7_PAUSED, V7_COMPLETE, V7_CANCELLED, V7_COOLING, V7_RUNOUT, V7_FAILED, V7_OFFLINE, V7_UPDATING};
         for (unsigned k = 0; k < sizeof calm / sizeof calm[0]; k++) { d.id = calm[k]; CHECK(!paddy_v7_cols_dim(&d, true, true, false, false, 99999, UINT32_MAX)); }
     }
+    { /* restart safety */
+        CHECK(!paddy_boot_safe_mode(0) && paddy_boot_safe_mode(1) && paddy_boot_safe_mode(2));
+        CHECK(!paddy_boot_reset_theme(2) && paddy_boot_reset_theme(3));
+        CHECK(paddy_boot_sound_ok(0, 0, 0, 3));                      /* a normal start plays its tones */
+        CHECK(!paddy_boot_sound_ok(1, 5000, 0, 3));                  /* after a crash: silent at first */
+        CHECK(!paddy_boot_sound_ok(2, 119999, 0, 7));
+        CHECK(paddy_boot_sound_ok(1, 120000, 0, 7));                 /* later one tone is allowed ... */
+        CHECK(!paddy_boot_sound_ok(1, 130000, 1u << 7, 7));          /* ... but not the same one twice in a boot */
+    }
     printf(fails ? "v7: %d FAILED\n" : "v7: all passed\n", fails);
     return fails != 0;
 }

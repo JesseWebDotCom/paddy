@@ -255,3 +255,11 @@ double paddy_v7_contrast(uint32_t a, uint32_t b) {
     if (x < y) { double t = x; x = y; y = t; }
     return (x + 0.05) / (y + 0.05);
 }
+
+bool paddy_boot_safe_mode(int streak) { return streak >= 1; }
+bool paddy_boot_reset_theme(int streak) { return streak >= 3; }
+bool paddy_boot_sound_ok(int streak, uint32_t uptime_ms, uint32_t played_mask, int tone) {
+    if (streak < 1) return true;
+    if (uptime_ms < 120000) return false;
+    return tone < 0 || tone > 31 || !(played_mask & (1u << tone));
+}

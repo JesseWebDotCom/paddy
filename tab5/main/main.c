@@ -266,6 +266,13 @@ void app_main(void) {
     }
     boot_early();
     cfg_load(&cfg);
+    const int bad_streak = boot_abnormal_streak();
+    const bool safe_mode = paddy_boot_safe_mode(bad_streak); /* the last restart was a crash, a watchdog or a brownout: Pro for this boot, the saved theme untouched */
+    if (safe_mode) {
+        ESP_LOGW(TAG, "safe mode: %d abnormal restart(s) in a row; theme style %d is kept in memory only for this boot, Pro is shown", bad_streak, cfg.style);
+        if (paddy_boot_reset_theme(bad_streak) && cfg.style != 0) { cfg_save_int("style", 0); ESP_LOGW(TAG, "3 failed starts in a row: the saved theme is back to Pro"); }
+        cfg.style = 0;
+    }
     camera_prepare(); /* before the display: it needs internal DMA memory */
     mirror_prepare(); /* the JPEG encoder for the screen picture, built before Wi-Fi, the camera and the screens use up the internal heap */
     presence_boot(cfg.presence != 0 IF_SOAK_ON, cfg.theme == 2, cfg.pres_level); /* the front camera, only when "Wake when someone is near" is on or Theme is Auto; after the two JPEG users above, before the display (LESSONS.md) */
@@ -279,6 +286,7 @@ void app_main(void) {
         .double_buffer = 1,
         .flags = {.buff_dma = false, .buff_spiram = true, .sw_rotate = true},
     };
+    dcfg.lvgl_port_cfg.task_stack = 12288; /* the default 7168 overflowed when the first design's Home was built (Detailed): the restart loop of 2026-12-15 */
     lv_display_t *disp = bsp_display_start_with_config(&dcfg);
     if (!disp) {
         ESP_LOGE(TAG, "The display did not start. Check the Tab5 is the 5 inch model and power-cycle it.");
@@ -305,6 +313,7 @@ void app_main(void) {
     pf.dark_to = cfg.dark_to;
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
+    if (safe_mode) paddy_ui_notice("Started in safe mode after restarts", false);
     paddy_ui_set_presence_state(presence_ui_state()); /* hides the setting when the camera did not start */
     lv_refr_now(NULL); /* the first page is drawn before the light comes on: no grey flash of LVGL's default screen */
     bsp_display_unlock();

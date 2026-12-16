@@ -87,4 +87,10 @@ bool paddy_v7_cols_attention(const paddy_state_t *s);
 int paddy_v7_dim_amount(int look);
 double paddy_v7_contrast(uint32_t a, uint32_t b);
 bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool main_page, bool attention, bool setup, uint32_t idle_ms, uint32_t motion_age_ms);
+/* Restart safety. streak = how many restarts in a row were abnormal (a crash, a watchdog or a brownout), counting this boot.
+ * paddy_boot_safe_mode: start in Pro for this boot (the saved theme is left alone). paddy_boot_reset_theme: after 3 in a row the saved theme goes back to Pro.
+ * paddy_boot_sound_ok: after an abnormal restart nothing beeps for 120 s of uptime, and no tone plays twice in that boot (a loop must not replay the chime). */
+bool paddy_boot_safe_mode(int streak);
+bool paddy_boot_reset_theme(int streak);
+bool paddy_boot_sound_ok(int streak, uint32_t uptime_ms, uint32_t played_mask, int tone);
 #endif

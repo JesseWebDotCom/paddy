@@ -67,6 +67,7 @@ void ota_install(void);
 /* boot.c: why the Tab5 restarted. boot_early first thing in app_main; boot_stage marks what an update is doing (1 download, 2 verify,
  * 3 select, 4 restart asked for) so the next boot can say whether a restart was expected; boot_tick runs from the mirror task. */
 void boot_early(void);
+int boot_abnormal_streak(void); /* restarts in a row, this boot first, that were a crash, a watchdog or a brownout */
 void boot_stage(int stage);
 void boot_tick(void);
 void boot_history_text(char *out, size_t n);

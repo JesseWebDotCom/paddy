@@ -175,6 +175,17 @@ void boot_early(void) {
              stage_name(s_prev_stage), s_prev_up);
 }
 
+/* How many restarts in a row (this boot first) were a crash, a watchdog or a brownout. */
+int boot_abnormal_streak(void) {
+    int n = 0;
+    for (int i = 0; i < KEEP && i < (int)s_h.n; i++) {
+        const int w = s_h.why[i];
+        if (w == L_CRASH || w == L_WATCHDOG || w == L_LOWPOWER) n++;
+        else break;
+    }
+    return n;
+}
+
 void boot_history_text(char *out, size_t n) {
     size_t o = 0;
     out[0] = 0;
@@ -270,6 +281,18 @@ static void post_touch(void) {
 
 void boot_tick(void) {
     s_rtc.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000);
+    if (s_rtc.uptime_s >= 40) { /* once: how close the screen-building tasks came to the end of their stacks (bytes never used) */
+        static bool logged;
+        if (!logged) {
+            logged = true;
+            static const char *const T[] = {"taskLVGL", "paddy_net", "paddy_req", "paddy_cam", "mirror"};
+            for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) {
+                TaskHandle_t h = xTaskGetHandle(T[i]);
+                if (h) ESP_LOGI(TAG, "stack never used: %s %u bytes", T[i], (unsigned)uxTaskGetStackHighWaterMark(h));
+            }
+            ESP_LOGI(TAG, "free internal %u KB, largest block %u KB", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024), (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
+        }
+    }
     if (s_sent) post_touch();
     if (!s_sent && s_tries < 40) {
         s_tries++;
