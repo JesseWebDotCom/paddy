@@ -155,6 +155,7 @@ static const ps_problem_t PS_PROBLEMS[] = {
     {"flame", "flame", "a flame", "A flame", "{What} seen", "Seen {ago}"},
     {"toolhead-off", "toolhead off", "a loose toolhead", "A loose toolhead", "", ""},
     {"plate-off", "loose plate", "a loose plate", "A loose plate", "", ""},
+    {"plate-missing", "no plate", "no build plate", "No build plate", "", ""},
     {"knocked-loose", "loose print", "a loose print", "A loose print", "", ""},
     {"toolhead-hit", "toolhead hit", "a toolhead crash", "A toolhead crash", "", ""},
     {"first-layer", "bad first layer", "a weak first layer", "A weak first layer", "", ""},

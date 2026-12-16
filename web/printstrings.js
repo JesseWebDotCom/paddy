@@ -93,6 +93,11 @@ const PS={
    "sees": "a loose plate",
    "words": "A loose plate"
   },
+  "plate-missing": {
+   "name": "no plate",
+   "sees": "no build plate",
+   "words": "No build plate"
+  },
   "knocked-loose": {
    "name": "loose print",
    "sees": "a loose print",

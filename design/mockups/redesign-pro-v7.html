@@ -18,8 +18,8 @@ svg.i{display:block;flex:none;overflow:visible}
 .rb5{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:100px;height:84px;border-radius:24px;color:#c4c4ca;position:relative;transition:background .15s}
 .rb5:active{background:#2a2a2d}
 .rb5.on{color:var(--ac);background:#1b2e24}.rb5.lit{background:#ffe27a;color:#161616}.rsp{flex:1}.rdiv{width:60px;height:2px;background:#2c2c30;margin:4px 0}
-.rb5 .bd{position:absolute;top:12px;right:14px;width:16px;height:16px;border-radius:50%;background:var(--err);border:3px solid var(--rail);display:none}
-.rb5.alert .bd{display:block}
+.rb5 .bd{position:absolute;top:4px;right:6px;min-width:36px;height:36px;padding:0 8px;box-sizing:border-box;border-radius:18px;background:var(--err);color:#fff;font-family:inherit;font-weight:800;font-size:24px;line-height:30px;font-style:normal;text-align:center;border:3px solid var(--rail);display:none;animation:ping2 1.6s infinite}
+.rb5.alert .bd{display:block}.rb5.alert{color:var(--err)}.rb5.alert.warnb{color:var(--warn)}.rb5.warnb .bd{background:var(--warn);color:#241006}
 #side{position:absolute;right:0;top:0;bottom:0;width:176px;background:var(--rail);display:flex;flex-direction:column;z-index:4;padding:8px 0}
 #side .cell{border-right:0;border-bottom:1px solid var(--line);height:auto;flex:1;width:100%;gap:4px}
 #side .cell:last-child{border-bottom:0}
@@ -38,7 +38,7 @@ svg.i{display:block;flex:none;overflow:visible}
 .bh{font-size:46px;font-weight:700;line-height:1.1}
 .steps.big .stp5{font-size:28px}.steps.big u{height:18px;border-radius:9px;margin-bottom:12px}
 #acts .a5{height:116px!important;font-size:40px!important}
-.trow{display:flex;align-items:center;gap:22px}.pdot{width:26px;height:26px;border-radius:50%;background:var(--st);flex:none;box-shadow:0 0 0 0 var(--st);animation:ping 1.8s infinite;margin-top:6px}#ttl{color:var(--st)}
+.trow{display:flex;align-items:center;gap:22px}.pdot{all:unset;cursor:pointer;position:relative;width:54px;height:54px;border-radius:50%;background:var(--st);color:#fff;font:italic 700 38px/54px Georgia,serif;text-align:center;flex:none;box-shadow:0 0 0 0 var(--st);animation:ping 1.8s infinite;margin-top:6px}.pdot:before{content:'';position:absolute;inset:-18px}.pdot:active{transform:scale(.92)}.strow .pdot{width:44px;height:44px;font-size:30px;line-height:44px;cursor:default}#ttl{color:var(--st)}
 /* ===== themes ===== */
 body[data-th=light]{--bg:#eef0f3;--rail:#fff;--card:#fff;--card2:#e4e6ea;--line:#d9dce1;--tx:#17181b;--dim:#62666e;--ac:#17a45b;--acd:#d9f3e6}
 body[data-th=light] #frame{border-color:#c9ccd2}
@@ -57,7 +57,7 @@ body[data-th=play] #body{fill:#fff8ef;stroke:#f0b87a}
 body[data-th=play] .a5,body[data-th=play] .row5,body[data-th=play] .opt,body[data-th=play] .bc,body[data-th=play] #side .cell,body[data-th=play] .panel{border-radius:38px!important}
 body[data-th=play] .a5.pri,body[data-th=play] .opt.on{color:#fff}
 body[data-th=play] .row5 .ri{background:#ffe0ee;color:#c2185b;border-radius:50%}
-body[data-th=play] .pdot{width:34px;height:34px}
+body[data-th=play] .pdot{width:60px;height:60px;line-height:60px}
 body[data-th=play] #sleepov{background:#ffe9cf}body[data-th=play] #sleepov .sclock{color:#41294f}body[data-th=play] #sleepov .scard{background:#fff;border-radius:44px}body[data-th=play] #sleepov .sbar{background:#ffe3c2}
 body[data-th=play] .pbar i,body[data-th=play] .sbar i{background-image:repeating-linear-gradient(115deg,#fff4 0 18px,#0000 18px 36px);background-size:72px 100%;animation:stripes 1.2s linear infinite}
 @keyframes stripes{to{background-position:72px 0}}
@@ -67,6 +67,78 @@ body[data-th=play] #mas{display:block;animation:bob 2.6s ease-in-out infinite;ma
 #thmrow .tc.on{border-color:#35d07f}#thmrow .tc small{font-size:26px;font-weight:500;opacity:.7}
 #thmrow .pv{width:100%;flex:1;border-radius:22px;position:relative;overflow:hidden}
 #thmrow .pv i{position:absolute;border-radius:10px}
+
+.a5.lit,.cc.lit{background:#ffe27a!important;color:#161616!important}.cc.lit .ci{background:#0001;color:#161616}.cc.lit .cv,.cc.lit .cl{color:#161616}
+.cside .a5{gap:18px;font-size:34px!important}.cside .ci5{width:56px;height:56px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.fsbar{display:none}
+#frame.fs #rail,#frame.fs #side{display:none}
+#frame.fs #g-cam{left:0;right:0;top:0;bottom:0;padding:0;z-index:30;background:#000}
+#frame.fs #g-cam .ph5,#frame.fs #g-cam .cside{display:none}
+#frame.fs .cam{height:100%;gap:0}#frame.fs .feed{border-radius:0}
+#frame.fs .fsbar{display:flex;position:absolute;right:26px;bottom:26px;gap:16px}
+.fsb{all:unset;cursor:pointer;min-width:104px;height:104px;border-radius:30px;background:#000a;color:#fff;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 24px;font-size:34px;font-weight:700;box-sizing:border-box}
+.fsb.lit{background:#ffe27a;color:#161616}
+#frame.fs .live{left:34px;top:30px;font-size:28px;padding:6px 18px}
+#sdr{animation:drift 90s ease-in-out infinite alternate}
+@keyframes drift{0%{transform:translate(-150px,-30px)}25%{transform:translate(130px,-40px)}50%{transform:translate(150px,30px)}75%{transform:translate(-110px,40px)}100%{transform:translate(-150px,-10px)}}
+#info{position:absolute;inset:0;background:#000b;z-index:16;display:none;align-items:center;justify-content:center}
+#info.on{display:flex}
+#ibox{background:var(--card2);border-radius:28px;padding:36px 44px;width:920px;animation:fi .2s}
+#ibox h2{font-size:64px;color:var(--st);display:flex;align-items:center;gap:20px}
+#ibox .isub{font-size:30px;color:var(--dim);margin:4px 0 22px}
+#ibox .irow{display:flex;gap:22px;padding:16px 0;border-top:1px solid var(--line);font-size:32px;line-height:1.25}
+#ibox .irow b{flex:none;width:210px;color:var(--dim);font-weight:600;font-size:28px;padding-top:3px}
+#ibox .row{display:flex;gap:16px;margin-top:22px}
+#wfbody{display:flex;gap:22px;height:530px}
+.wfl{flex:1;display:flex;flex-direction:column;gap:14px}
+.wfc{background:var(--card);border-radius:22px;padding:22px 28px;display:flex;align-items:center;gap:24px}
+.wfc .wi{width:96px;height:96px;border-radius:26px;display:flex;align-items:center;justify-content:center;flex:none}
+.wfc .wn{font-size:44px;font-weight:700;line-height:1.1}.wfc .ws{font-size:28px;color:var(--dim);margin-top:4px}
+.wfn{all:unset;cursor:pointer;height:92px;border-radius:18px;background:var(--card);display:flex;align-items:center;gap:22px;padding:0 26px;font-size:34px;font-weight:600}
+.wfn .sp5{flex:1}.wfn small{font-size:26px;color:var(--dim);font-weight:500}
+.wfn.on{outline:3px solid var(--ac)}
+.wfr{width:300px;display:flex;flex-direction:column;gap:14px}.wfr .a5{flex:none}
+.cc.on{background:var(--ac)!important;color:#07140d}.cc.hot{background:#ff9a63!important;color:#241006}
+.cc.on .ci,.cc.hot .ci{background:#0000001a;color:inherit}
+.cc.on .cl,.cc.hot .cl,.cc.on .cv,.cc.hot .cv,.cc.on .cv small,.cc.hot .cv small{color:inherit}.cc.on .cl,.cc.hot .cl,.cc.on .cv small,.cc.hot .cv small{opacity:.72}
+body[data-th=play] .cc.on{background:#ff8fbb!important;color:#41294f}body[data-th=light] .cc.on{color:#fff}body[data-th=light] .cc.on .ci{background:#ffffff33}
+#side .cell.hot{background:#ff9a63;color:#241006}#side .cell.hot .l,#side .cell.hot .v,#side .cell.hot .v small{color:#241006}
+#side .cell.bad{background:#ff5b4d;color:#fff}#side .cell.bad .l{color:#fff}
+#side .cell.warnc{background:#ffb020;color:#241006}#side .cell.warnc .l{color:#241006}
+.prn #platex{opacity:0}.prn[data-st=plateoff] #platex{opacity:1;animation:bobp 1.6s ease-in-out infinite}@keyframes bobp{50%{transform:translateY(8px)}}
+.prn[data-st=plateoff] .glowbed{opacity:0}
+.fwb{font-style:normal;min-width:44px;height:44px;border-radius:22px;background:var(--blue);color:#fff;font-family:inherit;font-weight:800;font-size:28px;line-height:38px;text-align:center;padding:0 10px;box-sizing:border-box;animation:ping2 1.6s infinite}
+.rb5.fwn{color:var(--blue)}.rb5.fwn .bd{display:block;background:var(--blue);color:#fff}
+#fwbody{display:flex;flex-direction:column;gap:16px}
+.fwc{background:var(--card);border-radius:22px;padding:22px 28px;display:flex;align-items:center;gap:26px;min-height:150px}
+.fwc .wi{width:96px;height:96px;border-radius:26px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--card2)}
+.fwc .fn{font-size:40px;font-weight:700;line-height:1.1}.fwc .fv{font-size:28px;color:var(--dim);margin-top:6px}.fwc .fv b{color:var(--tx)}
+.fwc .a5{flex:none;width:300px;height:104px!important}
+.fwc.new{outline:3px solid var(--blue)}
+.fwp{height:30px;border-radius:15px;background:var(--card2);margin-top:14px;overflow:hidden}.fwp i{display:block;height:100%;background:var(--blue);border-radius:15px;transition:width .4s}
+.hq{all:unset;cursor:pointer;position:absolute;right:30px;top:20px;width:76px;height:76px;border-radius:50%;background:var(--card);color:var(--tx);font-family:inherit;font-weight:700;font-size:48px;line-height:76px;text-align:center;z-index:3}
+.hq:active{transform:scale(.92)}.hq:before{content:'';position:absolute;inset:-6px}
+body[data-th=play] .hq{background:#ffd9e8;color:#c2185b}
+#botc{position:relative;overflow:hidden}
+#botc>*{position:relative;z-index:1}
+#botc>.fillbar{position:absolute;left:0;top:0;bottom:0;z-index:0;background:linear-gradient(90deg,color-mix(in srgb,var(--st) 38%,transparent),color-mix(in srgb,var(--st) 62%,transparent));border-right:6px solid var(--st);transition:width .5s}
+.bh2{font-size:34px;font-weight:700;line-height:1.1}.bl2{font-size:28px;color:var(--tx);opacity:.75;margin-top:4px}
+.bottom{height:128px!important}.top{height:416px!important}
+.pcard svg.prn{top:26px!important}
+#acts{gap:32px!important;justify-content:center}
+.wfr,.cside{gap:28px!important}.fbtns,.hbtn,#ibox .row,#mbox .row{gap:28px!important}.rows{gap:18px!important}
+.top{height:416px!important}
+#side .cell .v small{font-size:.5em}
+.humbox{display:flex;align-items:center;gap:22px;background:var(--card2);border-radius:22px;padding:18px 24px}
+.humbox>div{flex:1}.hv{display:flex;align-items:baseline;gap:6px}.hv b{font-size:84px;line-height:1;font-weight:800;color:#4aa3ff}.hv small{font-size:36px;color:var(--dim)}
+.hv em{font-style:normal;font-size:34px;font-weight:700;margin-left:16px;color:var(--tx)}.hv em.warnc{color:#ffb020}.hv em.bad{color:#ff5b4d}
+.hm{height:16px;border-radius:8px;background:var(--card);margin:10px 0;overflow:hidden}.hm i{display:block;height:100%;background:#4aa3ff;border-radius:8px}.hm i.warnc{background:#ffb020}.hm i.bad{background:#ff5b4d}
+.hs{font-size:24px;color:var(--dim)}
+.dots{display:flex;gap:7px;margin-bottom:2px}.dots i{width:16px;height:16px;border-radius:50%;box-sizing:border-box;opacity:.85}.dots i.on{outline:3px solid var(--tx);outline-offset:1px;opacity:1}
+#ibox,#mbox{box-sizing:border-box;max-height:672px;overflow-y:auto;padding-top:28px!important;padding-bottom:28px!important}
+#ibox .irow{padding:7px 0!important;font-size:29px!important}#ibox .irow b{font-size:25px!important}#ibox h2{font-size:48px}
+#ibox .row,#mbox .row{position:sticky;bottom:-28px;background:inherit;padding:14px 0 0;margin-top:10px!important}
+#ibox h2{margin:0 0 4px}
 /* pages */
 .pg{position:absolute;left:124px;right:176px;top:0;bottom:0;padding:26px 30px;display:none}
 .pg.on{display:block;animation:fi .25s ease-out}
@@ -81,7 +153,7 @@ body[data-th=play] #mas{display:block;animation:bob 2.6s ease-in-out infinite;ma
 .right{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;min-width:0}
 .kick{display:flex;align-items:center;gap:12px;background:#1c1c1e;border-radius:30px;padding:10px 22px;font-size:20px;font-weight:700;letter-spacing:2.5px;color:var(--st)}
 .kick i{width:14px;height:14px;border-radius:50%;background:var(--st);box-shadow:0 0 0 0 var(--st);animation:ping 1.8s infinite}
-@keyframes ping{70%{box-shadow:0 0 0 12px transparent}}
+@keyframes ping{70%{box-shadow:0 0 0 16px transparent}}
 #ttl{font-size:58px;font-weight:700;line-height:1;letter-spacing:-1.5px}
 #sb{font-size:26px;color:var(--dim);line-height:1.2;margin-top:4px}
 #prog{margin-top:0}
@@ -123,15 +195,15 @@ body[data-th=play] #mas{display:block;animation:bob 2.6s ease-in-out infinite;ma
 .pt5{font-size:46px;font-weight:700;letter-spacing:-.5px}
 .pt5 small{font-size:24px;color:var(--dim);font-weight:500;margin-left:16px}
 .grid5{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;height:560px}
-.cc{all:unset;cursor:pointer;background:var(--card);border-radius:22px;padding:28px 30px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.cc{all:unset;cursor:pointer;background:var(--card);border-radius:22px;padding:22px 26px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
 .cc:active{background:#2d2d30}
-.cc .ci{width:70px;height:70px;border-radius:20px;background:#303034;display:flex;align-items:center;justify-content:center;color:#d8d8dd}
-.cc .cl{font-size:24px;color:var(--dim);font-weight:600}
-.cc .cv{font-size:48px;font-weight:700;letter-spacing:-1px;line-height:1.05}
-.cc .cv small{font-size:26px;color:var(--dim);font-weight:600}
-.sw{position:absolute;right:28px;top:30px;width:92px;height:52px;border-radius:26px;background:#444;transition:background .2s}
-.sw:after{content:"";position:absolute;left:5px;top:5px;width:42px;height:42px;border-radius:50%;background:#fff;transition:left .2s}
-.sw.on{background:var(--ac)}.sw.on:after{left:45px}
+.cc .ci{width:100px;height:100px;border-radius:28px;background:#303034;display:flex;align-items:center;justify-content:center;color:#d8d8dd}
+.cc .cl{font-size:34px;color:var(--dim);font-weight:600}
+.cc .cv{font-size:62px;font-weight:700;letter-spacing:-1px;line-height:1.05}
+.cc .cv small{font-size:34px;color:var(--dim);font-weight:600}
+.sw{position:absolute;right:26px;top:26px;width:104px;height:60px;border-radius:30px;background:#444;transition:background .2s}
+.sw:after{content:"";position:absolute;left:5px;top:5px;width:50px;height:50px;border-radius:50%;background:#fff;transition:left .2s}
+.sw.on{background:var(--ac)}.sw.on:after{left:49px}
 .panel{background:var(--card);border-radius:22px;padding:26px 30px}
 .list5{display:flex;flex-direction:column;gap:14px}
 .opt{all:unset;cursor:pointer;height:98px;border-radius:18px;background:var(--card2);display:flex;align-items:center;padding:0 32px;font-size:36px;font-weight:600;justify-content:space-between}
@@ -286,7 +358,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:60px;heigh
 
   <!-- HOME -->
   <section class="pg on" id="g-home">
-    <div class="hdr"><div><div class="trow"><div id="ttl">Ready</div><i class="pdot"></i><span id="mas"></span></div><div id="sb"></div></div></div>
+    <div class="hdr"><div><div class="trow"><div id="ttl">Ready</div><button class="pdot" id="pdot" aria-label="Details about this status">i</button><span id="mas"></span></div><div id="sb"></div></div></div>
     <div class="top">
       <div class="pcard">
         <svg class="prn" id="prn" data-st="idle" width="560" height="400" viewBox="0 0 560 400">
@@ -300,6 +372,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:60px;heigh
               <rect x="268" y="229" width="24" height="200" fill="#2a2a2d"/>
               <ellipse class="glowbed" cx="280" cy="217" rx="170" ry="16"/>
               <rect x="110" y="217" width="340" height="14" rx="5" fill="#34343a" stroke="#58585f" stroke-width="2"/>
+              <g id="platex"><rect x="130" y="203" width="300" height="9" rx="3" fill="none" stroke="#ffb020" stroke-width="3" stroke-dasharray="10 8"/><path d="M280 150v38M268 176l12 14 12-14" fill="none" stroke="#ffb020" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
               <g id="layers"></g>
               <g transform="translate(0,-33)"><path id="bad" d="M240 250 C225 205 300 215 280 180 C262 150 330 165 312 135 C300 118 335 125 322 160 C318 195 345 200 300 250" fill="none" stroke="#ff7a6b" stroke-width="7" stroke-linecap="round"/></g>
               <g id="okb" style="transform-origin:280px 150px"><circle cx="280" cy="150" r="34" fill="#35d07f"/><path d="M264 150l11 11 22-24" fill="none" stroke="#06140c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
@@ -364,8 +437,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:60px;heigh
 
   <section class="pg" id="g-cam">
     <div class="ph5"><button class="bk" data-back="home"></button><div class="pt5">Live view</div></div>
-    <div class="cam"><div class="feed"><div class="live"><i></i>LIVE</div><div id="camic"></div>Camera feed appears here</div>
-      <div class="cside"><button class="a5 pri" style="background:#35d07f"><span class="ci5" data-ic="camera"></span>Snapshot</button><button class="a5"><span class="ci5" data-ic="film"></span>Timelapse</button><button class="a5" id="camLed"><span class="ci5" data-ic="bulb"></span>Light</button></div></div>
+    <div class="cam"><div class="feed"><div class="live"><i></i>LIVE</div><div class="fsbar"><button class="fsb" id="fsSnap"><span data-ic="camera" data-z="64"></span></button><button class="fsb" id="fsLed"><span data-ic="bulb" data-z="64"></span></button><button class="fsb" id="fsExit"><span data-ic="shrink" data-z="64"></span>Exit</button></div><div id="camic"></div>Camera feed appears here</div>
+      <div class="cside"><button class="a5 pri" id="camSnap"><span class="ci5" data-ic="camera" data-z="52"></span>Snapshot</button><button class="a5" id="camTl"><span class="ci5" data-ic="film" data-z="52"></span>Timelapse</button><button class="a5" id="camLed"><span class="ci5" data-ic="bulb" data-z="52"></span>Light</button><button class="a5" id="camFs"><span class="ci5" data-ic="full" data-z="52"></span>Full screen</button></div></div>
   </section>
 
   <!-- FILAMENT -->
@@ -374,7 +447,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:60px;heigh
     <div class="fil"><div class="slots5" id="slots"></div>
       <div class="fdet"><div class="panel" style="flex:1;display:flex;flex-direction:column;gap:18px">
         <div style="display:flex;align-items:center;gap:20px"><div id="fdot" style="width:64px;height:64px;border-radius:50%"></div><div><div id="fname" style="font-size:42px;font-weight:700">PLA</div><div id="fcol" style="font-size:26px;color:var(--dim)">Coral</div></div></div>
-        <div class="hum"><span id="humic"></span><div><b>45%</b> humidity · 26 °C</div></div>
+        <div class="humbox"><span id="humic"></span><div><div class="hv"><b id="hnum">45</b><small>%</small><em id="hword">Good</em></div><div class="hm"><i id="hbar"></i></div><div class="hs" id="fhum"></div></div></div>
         <div class="strand" id="strand5"></div>
         <div class="fbtns"><button class="a5 pri" id="fLoad"><span class="ci5" data-ic="down"></span>Load</button><button class="a5" id="fUnload"><span class="ci5" data-ic="up"></span>Unload</button></div>
       </div></div></div>
@@ -384,6 +457,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:60px;heigh
   <section class="pg" id="g-set">
     <div class="ph5"><div class="pt5">Settings</div></div>
     <div class="rows" id="setrows"></div>
+  </section>
+
+  <section class="pg" id="g-wifi">
+    <div class="ph5"><button class="bk" data-back="set"></button><div class="pt5">Wi-Fi</div></div>
+    <div id="wfbody"></div>
+  </section>
+
+  <section class="pg" id="g-fw">
+    <div class="ph5"><button class="bk" data-back="set"></button><div class="pt5">Firmware</div></div>
+    <div id="fwbody"></div>
   </section>
 
   <section class="pg" id="g-thm">
@@ -401,6 +484,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:60px;heigh
     <div id="hdbody"></div>
   </section>
 
+  <div id="info"><div id="ibox"></div></div>
   <div id="modal"><div id="mbox"><h2>Stop this print?</h2><p>The print will end and cannot be resumed.</p><div class="row"><button class="a5" id="mKeep">Keep printing</button><button class="a5 dng" id="mStop">Stop print</button></div></div></div>
   <div id="sleepov"></div>
 </div></div>
@@ -410,6 +494,9 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:60px;heigh
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 /* ---------- icons: thin line, currentColor ---------- */
 const IC={
+ download:'<path d="M24 8v22M14 22l10 10 10-10M10 40h28"/>',
+ lock:'<rect x="10" y="21" width="28" height="20" rx="5"/><path d="M16 21v-6a8 8 0 0 1 16 0v6"/>',plus:'<path d="M24 10v28M10 24h28"/>',
+ full:'<path d="M8 18V8h10M30 8h10v10M40 30v10H30M18 40H8V30"/>',shrink:'<path d="M18 8v10H8M40 18H30V8M30 40V30h10M8 30h10v10"/>',
  palette:'<path d="M24 6a18 18 0 1 0 0 36c3 0 4-2 3-4s0-4 3-4h5a6 6 0 0 0 6-6C41 14 34 6 24 6z"/><circle cx="15" cy="22" r="2.2"/><circle cx="22" cy="14" r="2.2"/><circle cx="32" cy="15" r="2.2"/>',
  home:'<path d="M6 22L24 7l18 15v19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M19 43V29h10v14"/>',
  sliders:'<path d="M12 6v36M24 6v36M36 6v36"/><rect x="7" y="28" width="10" height="7" rx="2" fill="currentColor"/><rect x="19" y="12" width="10" height="7" rx="2" fill="currentColor"/><rect x="31" y="24" width="10" height="7" rx="2" fill="currentColor"/>',
@@ -462,9 +549,9 @@ function hydrate(root){(root||document).querySelectorAll('[data-ic]').forEach(e=
 /* ---------- rail ---------- */
 const RAIL=[['home','Home','home'],['ctl','Controls','sliders'],['fil','Filament','spool'],['set','Settings','gear'],['hms','Messages','chat']];
 $('#rail').innerHTML=RAIL.map(r=>`<button class="rb5" data-r="${r[0]}" aria-label="${r[1]}">${ic(r[2],58,2.6)}<i class="bd"></i></button>`).join('')+'<i class="rsp"></i><i class="rdiv"></i><button class="rb5 lit" id="rLed" aria-label="Light">'+ic('bulb',58,2.6)+'</button><button class="rb5" data-r="cam" aria-label="Camera">'+ic('camera',58,2.6)+'</button>';
-const RAILOF={home:'home',cam:'cam',ctl:'ctl',spd:'ctl',mot:'ctl',tmp:'ctl',fan:'ctl',fil:'fil',set:'set',thm:'set',hms:'hms',hd:'hms'};
+const RAILOF={home:'home',cam:'cam',ctl:'ctl',spd:'ctl',mot:'ctl',tmp:'ctl',fan:'ctl',fil:'fil',set:'set',fw:'set',wifi:'set',thm:'set',hms:'hms',hd:'hms'};
 let page='home';
-function go(p){page=p;$$('.pg').forEach(x=>x.classList.remove('on'));$('#g-'+p).classList.add('on');$$('.rb5').forEach(b=>b.classList.toggle('on',b.dataset.r===RAILOF[p]));$$('#pick [data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===p));if(p==='hms')paintHms();stopAuto()}
+function go(p){page=p;if(p==='fw')setTimeout(paintFw,0);if(p==='wifi')setTimeout(paintWifi,0);$('#info')&&$('#info').classList.remove('on');if(p!=='cam'&&$('#frame'))$('#frame').classList.remove('fs');$$('.pg').forEach(x=>x.classList.remove('on'));$('#g-'+p).classList.add('on');$$('.rb5').forEach(b=>b.classList.toggle('on',b.dataset.r===RAILOF[p]));$$('#pick [data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===p));if(p==='hms')paintHms();stopAuto()}
 $$('.rb5[data-r]').forEach(b=>b.onclick=()=>go(b.dataset.r));
 $$('.bk').forEach(b=>{b.innerHTML=ic('back',34,3);b.onclick=()=>go(b.dataset.back)});
 
@@ -507,6 +594,7 @@ Object.assign(ERR,{
  amslost:{code:'0700-0100-0001-0003',t:'The AMS was disconnected',w:'The printer lost contact with the filament system.',s:['Check the AMS cable at both ends','Power the AMS off and on','Retry'],sev:'#ff5b4d'},
  runout:{code:'0700-4000-0001-0001',t:'The spool ran out',w:'The active spool is empty and no matching spool is available to switch to.',s:['Insert a new spool in a slot','Tap Load on the Filament screen','Resume the print'],sev:'#ffb020'},
  aispag:{code:'AI-WATCH-01',t:'Possible spaghetti',w:'AI Watch thinks the print has come loose and is making a tangle, so it paused the print.',s:['Look at the camera view','If it is a tangle, stop the print','If it looks fine, tap Ignore and resume'],sev:'#ffb020'},
+ aiplate:{code:'AI-WATCH-03',t:'No build plate',w:'AI Watch looked before the print and sees the bare heated bed. Printing now would put filament straight on the bed.',s:['Put the build plate on the bed','Press it down flat until it sits','Tap Check again'],sev:'#ffb020'},
  aicolor:{code:'AI-WATCH-02',t:'Filament color does not match',w:'The camera sees a different color than the file asks for in this slot.',s:['Check which spool is in slot 2','Fix the color on the Filament screen','Resume the print'],sev:'#ffb020'}
 });
 const NS=[
@@ -536,6 +624,7 @@ const NS=[
  {id:'cutter',grp:'Problems',t:'Cutter problem',sb:'The filament cutter is stuck',c:'#ffb020',vis:'fil',n:5,noz:[230,230],bed:[60,60],err:'cutter',acts:[['info','Details','pri',D('cutter')],['retry','Retry','',()=>setState('fil')]]},
  {id:'amslost',grp:'Problems',t:'AMS lost',sb:'The filament system disconnected',c:'#ff5b4d',vis:'fil',n:5,noz:[210,210],bed:[60,60],err:'amslost',acts:[['info','Details','pri',D('amslost')],['retry','Retry','',()=>setState('idle')]]},
  {id:'aispag',grp:'AI Watch',t:'Possible spaghetti',sb:'AI Watch paused the print',c:'#ffb020',vis:'fail',n:4,noz:[210,210],bed:[60,60],err:'aispag',acts:[['camera','See camera','pri',()=>go('cam')],['play','Resume','',()=>setState('print')]]},
+ {id:'aiplate',grp:'AI Watch',t:'No build plate',sb:'AI Watch sees the bare heated bed',c:'#ffb020',vis:'plateoff',n:0,noz:[25,0],bed:[24,0],err:'aiplate',acts:[['retry','Check again','pri',()=>setState('idle')],['x','Cancel print','',()=>setState('idle')]]},
  {id:'aicolor',grp:'AI Watch',t:'Wrong color',sb:'AI Watch: slot 2 does not match the file',c:'#ffb020',vis:'fil',n:5,noz:[230,230],bed:[60,60],err:'aicolor',acts:[['spool','Check filament','pri',()=>go('fil')],['play','Resume','',()=>setState('print')]]}
 ];
 ST.push(...NS);
@@ -561,7 +650,7 @@ function setState(id){stopAuto();cur=ST.find(s=>s.id===id);render()}
 
 function bottomHTML(s){
  const cut=x=>x.replace(' left','');
- if(s.prog!=null){const pv=s.pfix!=null?s.pfix:prog;return `<b class="bp" id="pct">${Math.round(pv)}%</b><div class="bm"><div class="pbar big"><i style="width:${pv}%"></i></div><div class="bl"><span>${s.layer}</span><span>${s.eta||'done at 5:10'}</span></div></div><div class="bt"><b>${cut(s.left)}</b><span>left</span></div>`}
+ if(s.prog!=null){const pv=s.pfix!=null?s.pfix:prog;return `<div class="fillbar" style="width:${pv}%"></div><b class="bp" id="pct">${Math.round(pv)}%</b><div class="bm"><div class="bh2">${s.layer}</div><div class="bl2">${s.eta||'done at 5:10'}</div></div><div class="bt"><b>${cut(s.left)}</b><span>left</span></div>`}
  if(s.steps!=null){const n=['Bed','Level','Clean','Nozzle','Print'];return '<div class="steps big" style="flex:1">'+n.map((x,i)=>`<div class="stp5 ${i+1<s.steps?'done':i+1==s.steps?'now':''}"><u></u>${x}</div>`).join('')+'</div>'}
  if(s.loading)return `<div class="bm"><div class="pbar big ind"><i></i></div><div class="bl"><span>Reading the file…</span></div></div>`;
  if(s.hint)return `<span style="color:var(--st)">${ic(s.hint[0],80,2.2)}</span><div class="bm"><div class="bh">${s.hint[1]}</div><div class="bl" style="margin-top:6px"><span>${s.hint[2]}</span></div></div>`;
@@ -577,7 +666,8 @@ function paintSleep(){const u=ST.find(x=>x.id===cur.under)||ST[0],o=$('#sleepov'
  if(u.prog!=null){const pv=u.pfix!=null?u.pfix:prog;mid=`<div class="sbar"><i style="width:${pv}%"></i></div><div class="smeta"><b>${Math.round(pv)}%</b><span>${u.left}</span></div>`}
  else if(u.err){mid=`<div class="smeta"><span style="color:${ERR[u.err].sev}">${ic('warn',50,2.4)}</span><span style="color:var(--tx)">Tap to see what to do</span></div>`}
  else if(u.cl){mid=`<div class="smeta"><b>${u.cl}</b><span>until safe to touch</span></div>`}
- o.innerHTML=`<div class="sclock">${t}</div><div class="scard"><div class="strow"><span class="sttl">${u.t}</span><i class="pdot"></i></div><div class="ssub">${u.sb}</div>${mid}<div class="stemps"><span>Nozzle<b>${u.noz[0]}°</b></span><span>Bed<b>${u.bed[0]}°</b></span><span style="color:${u.off?'#ff8a80':'var(--dim)'}">Wi-Fi<b>${u.off?'off':'ok'}</b></span></div></div><div class="swake">Tap anywhere to wake</div>`}
+ if(!o.firstElementChild||o.firstElementChild.id!=='sdr')o.innerHTML='<div id="sdr" style="display:flex;flex-direction:column;align-items:center"></div>';
+ $('#sdr').innerHTML=`<div class="sclock">${t}</div><div class="scard"><div class="strow"><span class="sttl">${u.t}</span><i class="pdot"></i></div><div class="ssub">${u.sb}</div>${mid}<div class="stemps"><span>Nozzle<b>${u.noz[0]}°</b></span><span>Bed<b>${u.bed[0]}°</b></span><span style="color:${u.off?'#ff8a80':'var(--dim)'}">Wi-Fi<b>${u.off?'off':'ok'}</b></span></div></div><div class="swake">Tap anywhere to wake</div>`}
 function render(){
  const s=cur;acctColor();
  if(s.id.startsWith('sleep')){$('#sleepov').classList.add('on');paintSleep()}else $('#sleepov').classList.remove('on');
@@ -587,30 +677,33 @@ function render(){
  $('#acts').innerHTML=s.acts.map((a,i)=>`<button class="a5 ${a[2]||''}" data-a="${i}">${ic(a[0],46,2.8)}${a[1]}</button>`).join('');
  $$('#acts .a5').forEach(b=>b.onclick=()=>{stopAuto();const a=s.acts[+b.dataset.a];if(typeof a[3]==='function')a[3]();else if(a[3]==='pause')setState('pause');else if(a[3]==='resume')setState('print')});
  paintPrinter();paintStatus();paintTheme();
- $('#rail [data-r=hms]').classList.toggle('alert',!!s.err);
+ {const sg=$('#rail [data-r=set]');sg.classList.toggle('fwn',fwCount()>0);sg.querySelector('.bd').textContent=fwCount()||'';const h=$('#rail [data-r=hms]'),u=s.under?ST.find(x=>x.id===s.under):s;h.classList.toggle('alert',!!u.err);h.classList.toggle('warnb',!!u.err&&(ERR[u.err]||{}).sev==='#ffb020');h.querySelector('.bd').textContent=u.err?'1':''}
  $$('#pick [data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===s.id));
 }
 const BENCHY='<svg width="110" height="110" viewBox="0 0 48 48" fill="none"><path d="M6 30h36l-6 10H12z" fill="#c8c8cf"/><rect x="14" y="20" width="18" height="10" fill="#e0e0e6"/><rect x="20" y="10" width="8" height="10" fill="#c8c8cf"/><rect x="30" y="14" width="3" height="8" fill="#9a9aa2"/></svg>';
-function paintStatus(){const s=cur;
- const hn=s.noz[0]>150?'hot':'',hb=s.bed[0]>45?'hot':'',cold=(s.id==='cool'||s.id==='done')?'cold':'';
+function humLv(h){return h<=40?['Dry','ok']:h<=60?['Good','ok']:h<=75?['Humid','warnc']:['Too humid','bad']}
+function paintStatus(){const s=cur;const hx=SL[slot].c?SL[slot].h:Math.max(...SL.map(x=>x.h));const hl=humLv(hx);
+ const hn=s.noz[1]>0?'hot':'',hb=s.bed[1]>0?'hot':'',cold=(s.id==='cool'||s.id==='done')?'cold':'';const sev=s.err?((ERR[s.err]||{}).sev==='#ffb020'?'warnc':'bad'):'';
  $('#side').innerHTML=`
-  <div class="cell" data-go="tmp" data-k="noz"><span class="l">Nozzle</span><span class="v ${hn||cold}">${s.noz[0]}<small>°C</small></span><span class="l" style="font-weight:500">/ ${s.noz[1]}</span></div>
-  <div class="cell" data-go="tmp" data-k="bed"><span class="l">Bed</span><span class="v ${hb||cold}">${s.bed[0]}<small>°C</small></span><span class="l" style="font-weight:500">/ ${s.bed[1]}</span></div>
-  <div class="cell" data-go="fil"><span class="l">AMS</span><div class="ams">${SL.map((x,i)=>`<i class="${i===slot?'on':''}" style="background:${x.c||'#444'}"></i>`).join('')}</div><span class="l" style="font-weight:500">${SL[slot].m||'Empty'}</span></div>
-  <div class="cell" data-go="set"><span class="l">Wi-Fi</span><span style="color:${s.off?'#ff8a80':'var(--ac)'}">${ic('wifi',50,2.6)}</span><span class="l" style="font-weight:600;color:${s.off?'#ff8a80':'var(--ac)'}">${s.off?'No link':'Connected'}</span></div>
-  <div class="cell" data-go="hms"><span class="l">Status</span><span style="color:${s.err?'#ff8a80':'var(--ac)'}">${ic(s.err?'warn':'ok',50,2.6)}</span><span class="l" style="font-weight:600;color:${s.err?'#ff8a80':'var(--ac)'}">${s.err?'1 problem':'All good'}</span></div>`;
+  <div class="cell ${hn}" data-go="tmp" data-k="noz"><span class="l">Nozzle</span><span class="v ${hn?'':cold}">${s.noz[0]}<small>°C</small></span><span class="l" style="font-weight:600">${s.noz[1]>0?'Target '+s.noz[1]+'°':'Heater off'}</span></div>
+  <div class="cell ${hb}" data-go="tmp" data-k="bed"><span class="l">Heatbed</span><span class="v ${hb?'':cold}">${s.bed[0]}<small>°C</small></span><span class="l" style="font-weight:600">${s.bed[1]>0?'Target '+s.bed[1]+'°':'Heater off'}</span></div>
+  <div class="cell ${hl[1]==='ok'?'':hl[1]}" data-go="fil"><div class="dots">${SL.map((x,i)=>`<i class="${i===slot?'on':''}" style="background:${x.c||'transparent'};${x.c?'':'border:2px dashed #666'}"></i>`).join('')}</div><span class="l">Humidity</span><span class="v">${hx}<small>%</small></span><span class="l" style="font-weight:700;color:${hl[1]==='ok'?'#4aa3ff':'inherit'}">${hl[0]}</span></div>
+  <div class="cell ${s.off?'bad':''}" data-go="wifi"><span class="l">Wi-Fi</span><span style="color:${s.off?'inherit':'var(--ac)'}">${ic('wifi',50,2.6)}</span><span class="l" style="font-weight:600;color:${s.off?'inherit':'var(--ac)'}">${s.off?'No link':'Connected'}</span></div>
+  <div class="cell ${sev}" data-go="hms"><span class="l">Status</span><span style="color:${s.err?'inherit':'var(--ac)'}">${ic(s.err?'warn':'ok',50,2.6)}</span><span class="l" style="font-weight:600;color:${s.err?'inherit':'var(--ac)'}">${s.err?'1 problem':'All good'}</span></div>`;
  $$('#side .cell').forEach(c=>c.onclick=()=>{stopAuto();if(c.dataset.k)openTmp(c.dataset.k);else go(c.dataset.go)})}
 
 /* fabs */
-function toggleLed(){lit=!lit;$('#rLed').classList.toggle('lit',lit);$('#camLed')&&$('#camLed').classList.toggle('pri',lit);paintPrinter();paintCtl()}
+function toggleLed(){lit=!lit;['#rLed','#camLed','#fsLed'].forEach(q=>$(q)&&$(q).classList.toggle('lit',lit));paintPrinter();paintCtl()}
+function camFs(on){$('#frame').classList.toggle('fs',on)}
+$('#camFs').onclick=()=>{stopAuto();camFs(true)};$('#fsExit').onclick=()=>camFs(false);$('#fsLed').onclick=()=>{stopAuto();toggleLed()};
 $('#rLed').onclick=()=>{stopAuto();toggleLed()};$('#camic').innerHTML=`<span style="color:#444">${ic('camera',90,1.6)}</span>`;
 
 
 /* controls */
 function paintCtl(){const C=[
- ['nozzle','Nozzle',`${noz}<small>°C</small>`,()=>openTmp('noz')],['bed','Heatbed',`${bed}<small>°C</small>`,()=>openTmp('bed')],['speed','Speed',{std:'Standard',sil:'Silent',spt:'Sport',lud:'Ludicrous'}[spd],()=>go('spd')],
- ['move','Motion','XYZ',()=>go('mot')],['fan','Fans',`${fans[0]}<small>%</small>`,()=>go('fan')],['bulb','Light',lit?'On':'Off',toggleLed,true]];
- $('#cgrid').innerHTML=C.map((c,i)=>`<button class="cc" data-c="${i}"><div class="ci">${ic(c[0],40,2.6)}</div>${c[4]?`<span class="sw ${lit?'on':''}"></span>`:''}<div><div class="cl">${c[1]}</div><div class="cv">${c[2]}</div></div></button>`).join('');
+ ['nozzle','Nozzle',`${noz}<small>°C</small>`,()=>openTmp('noz'),0,cur.noz[1]>0?'hot':''],['bed','Heatbed',`${bed}<small>°C</small>`,()=>openTmp('bed'),0,cur.bed[1]>0?'hot':''],['speed','Speed',{std:'Standard',sil:'Silent',spt:'Sport',lud:'Ludicrous'}[spd],()=>go('spd')],
+ ['move','Motion','XYZ',()=>go('mot')],['fan','Fans',`${fans[0]}<small>%</small>`,()=>go('fan'),0,fans.some(x=>x)?'on':''],['bulb','Light',lit?'On':'Off',toggleLed,true]];
+ $('#cgrid').innerHTML=C.map((c,i)=>`<button class="cc ${c[4]&&lit?'lit':''} ${c[5]||''}" data-c="${i}"><div class="ci"><span class="${c[0]==='fan'&&c[5]?'fanspin':''}" style="display:inline-flex;animation-duration:${(2.4-fans[0]/50).toFixed(2)}s">${ic(c[0],68,2.4)}</span></div>${c[4]?`<span class="sw ${lit?'on':''}"></span>`:''}<div><div class="cl">${c[1]}</div><div class="cv">${c[2]}</div></div></button>`).join('');
  $$('#cgrid .cc').forEach(b=>b.onclick=()=>{stopAuto();C[+b.dataset.c][3]()})}
 paintCtl();
 
@@ -653,12 +746,12 @@ function paintFans(){$('#fans').innerHTML=FN.map((n,i)=>`<div class="frow"><div 
 paintFans();
 
 /* filament */
-const SL=[{m:'PLA',n:'Coral',c:'#ff8a76'},{m:'PLA',n:'Mint',c:'#7fe3a8'},{m:'PETG',n:'Sun',c:'#ffd36b'},{m:'',n:'Empty',c:''}];
+const SL=[{m:'PLA',n:'Coral',c:'#ff8a76',h:45,t:26,l:82},{m:'PLA',n:'Mint',c:'#7fe3a8',h:38,t:25,l:64},{m:'PETG',n:'Sun',c:'#ffd36b',h:52,t:27,l:31},{m:'',n:'Empty',c:'',h:0,t:0,l:0}];let act=0;
 function paintFil(){$('#slots').innerHTML=SL.map((x,i)=>`<button class="sl ${i===slot?'on':''}" data-i="${i}"><div class="sp" style="background:${x.c||'#2b2b2e'};${x.c?'':'border:2px dashed #555'}"></div><b>${x.m||'—'}</b><small>${x.n}</small></button>`).join('');
  $$('#slots .sl').forEach(b=>b.onclick=()=>{stopAuto();slot=+b.dataset.i;paintFil();paintStatus()});
- const x=SL[slot];$('#fdot').style.background=x.c||'#2b2b2e';$('#fname').textContent=x.m||'Empty slot';$('#fcol').textContent=x.c?x.n+(loaded&&true?' · in nozzle':''):'Tap Load after inserting a spool';
+ const x=SL[slot];$('#fdot').style.background=x.c||'#2b2b2e';$('#fname').textContent=x.m||'Empty slot';const inN=loaded&&slot===act;$('#fcol').textContent=x.c?x.n+' · '+(inN?'in nozzle':'ready'):'Tap Load after inserting a spool';const hv=x.c?humLv(x.h):['No spool','ok'];$('#hnum').textContent=x.c?x.h:'–';$('#hword').textContent=hv[0];$('#hword').className='hw '+hv[1];$('#hbar').style.width=(x.c?Math.min(100,x.h):0)+'%';$('#hbar').className=hv[1];$('#fhum').textContent=x.c?x.t+' °C inside · '+x.l+'% left':'Insert a spool in this slot';$('#fLoad').style.opacity=(!x.c||inN)?.35:1;$('#fUnload').style.opacity=inN?1:.35;
  $('#humic').innerHTML=`<span style="color:#4aa3ff">${ic('drop',44,2.4)}</span>`}
-function busy(rev,msg){const st=$('#strand5');st.style.setProperty('--c',SL[slot].c||'#888');st.className='strand busy'+(rev?' rev':'');$('#fsub').textContent=msg;setTimeout(()=>{st.className='strand';$('#fsub').textContent=rev?'Nozzle is empty':'Slot '+(slot+1)+' is in the nozzle';loaded=!rev;paintFil();paintStatus()},2400)}
+function busy(rev,msg){const st=$('#strand5');st.style.setProperty('--c',SL[slot].c||'#888');st.className='strand busy'+(rev?' rev':'');$('#fsub').textContent=msg;setTimeout(()=>{st.className='strand';$('#fsub').textContent=rev?'Nozzle is empty':'Slot '+(slot+1)+' is in the nozzle';loaded=!rev;if(!rev)act=slot;paintFil();paintStatus()},2400)}
 $('#fLoad').onclick=()=>{stopAuto();if(SL[slot].c)busy(false,'Loading…')};$('#fUnload').onclick=()=>{stopAuto();busy(true,'Unloading…')};
 paintFil();
 
@@ -674,9 +767,13 @@ function setTheme(t){theme=t;try{localStorage.setItem('paddyTheme',t)}catch(e){}
 const PV={dark:['#0c0c0d','#222224','#35d07f','#f4f4f5'],light:['#eef0f3','#ffffff','#17a45b','#17181b'],play:['#fff3e2','#ffffff','#ff6fa5','#41294f']};
 $('#thmrow').innerHTML=Object.keys(THN).map(k=>{const p=PV[k],rd=k==='play';return `<button class="tc" data-t="${k}" style="background:${p[1]};color:${p[3]}"><div class="pv" style="background:${p[0]}"><i style="left:12px;top:12px;bottom:12px;width:36px;background:${p[1]}"></i><i style="left:62px;top:16px;width:90px;height:22px;background:${p[2]};border-radius:${rd?11:6}px"></i><i style="left:62px;top:50px;right:60px;height:70px;background:${p[1]};border-radius:${rd?28:10}px"></i><i style="right:12px;top:12px;bottom:12px;width:36px;background:${p[1]}"></i><i style="left:62px;bottom:16px;right:60px;height:34px;background:${p[2]};border-radius:${rd?17:8}px"></i></div>${THN[k]}<small>${{dark:'Default',light:'Bright rooms',play:'Mascot and colors'}[k]}</small></button>`}).join('');
 $$('#thmrow .tc').forEach(b=>b.onclick=()=>{stopAuto();setTheme(b.dataset.t)});
-const SET=[['wifi','Wi-Fi','Home network'],['screen','Display','Brightness, standby'],['bell','Sounds','On'],['tune','Calibration',''],['chip','Firmware','Up to date'],['globe','Language','English'],['palette','Theme',''],['moon','Standby now','']];
-$('#setrows').innerHTML=SET.map(r=>`<button class="row5" data-n="${r[1]}"><div class="ri">${ic(r[0],32,2.4)}</div>${r[1]}<span class="sp5"></span><small>${r[1]==='Theme'?THN[theme]:r[2]}</small><span style="color:#666">${ic('chev',28,3)}</span></button>`).join('');
-$$('#setrows .row5').forEach(b=>b.onclick=()=>{stopAuto();if(b.dataset.n==='Theme'){go('thm');return}if(b.dataset.n==='Standby now'){const u=cur.id.startsWith('sleep')?'idle':cur.id;cur=Object.assign({},ST.find(x=>x.id==='sleep'),{under:u});render()}});
+const FW={printer:{name:'Printer (P1S)',cur:'01.09.00.00',nw:'01.09.01.00',on:true},tab5:{name:'This screen (Paddy)',cur:'0.4.2',nw:'0.4.3',on:true}};
+let fwBusy=null,fwPct=0;
+function fwCount(){return Object.values(FW).filter(x=>x.on).length}
+function fwPrinting(){return ['print','pause','firstlayer','fil','pausefile','pauseskip'].includes(cur.under||cur.id)}
+const SET=[['wifi','Wi-Fi','Home network'],['screen','Display','Brightness, standby'],['bell','Sounds','On'],['tune','Calibration',''],['chip','Firmware',''],['globe','Language','English'],['palette','Theme',''],['moon','Standby now','']];
+$('#setrows').innerHTML=SET.map(r=>`<button class="row5" data-n="${r[1]}"><div class="ri">${ic(r[0],32,2.4)}</div>${r[1]}<span class="sp5"></span><small>${r[1]==='Theme'?THN[theme]:r[1]==='Firmware'?(fwCount()?fwCount()+' update'+(fwCount()>1?'s':'')+' available':'Up to date'):r[2]}</small>${r[1]==='Firmware'&&fwCount()?'<i class="fwb">'+fwCount()+'</i>':''}<span style="color:#666">${ic('chev',28,3)}</span></button>`).join('');
+$$('#setrows .row5').forEach(b=>b.onclick=()=>{stopAuto();if(b.dataset.n==='Theme'){go('thm');return}if(b.dataset.n==='Wi-Fi'){go('wifi');return}if(b.dataset.n==='Firmware'){go('fw');return}if(b.dataset.n==='Standby now'){const u=cur.id.startsWith('sleep')?'idle':cur.id;cur=Object.assign({},ST.find(x=>x.id==='sleep'),{under:u});render()}});
 
 /* messages + detail */
 function paintHms(){const items=[];if(cur.err)items.push([cur.err,ERR[cur.err].t,ERR[cur.err].code,ERR[cur.err].sev]);
@@ -687,12 +784,95 @@ function openHd(id){const e=ERR[id];$('#hdbody').innerHTML=`<div class="hdet"><d
  $('#hRetry').onclick=()=>go('home');$('#hOk').onclick=()=>{setState('idle');go('home')};go('hd')}
 
 /* modal */
+
+const INFO={
+ idle:['The printer is on, empty and waiting.','Pick a file to start a print.'],
+ sleep:['The screen is asleep to save power. The printer is not affected.','Tap anywhere to wake it.'],
+ offline:['Paddy cannot reach the printer.','It keeps retrying by itself. Check the printer is on and on Wi-Fi.'],
+ connecting:['Paddy is looking for the printer on your network.','It connects by itself, usually in a few seconds.'],
+ badcode:['The printer refused the access code, so Paddy cannot connect.','Read the code on the printer screen and type it into Settings.'],
+ update:['New software is being installed.','The printer restarts when it is done. Do not turn it off.'],
+ loadinfo:['The printer is reading the print file.','Heating starts as soon as it has read it.'],
+ heatbed:['The heated bed is warming to the print temperature.','Next: leveling, cleaning the nozzle, then heating the nozzle.'],
+ level:['The printer is measuring the bed so the first layer is even.','Next: cleaning the nozzle.'],
+ scan:['The printer is scanning the build plate surface.','Next: cleaning the nozzle.'],
+ clean:['The nozzle is being wiped clean before printing.','Next: heating the nozzle to print temperature.'],
+ heatnoz:['The nozzle is reaching print temperature.','The print starts in a moment.'],
+ homing:['The toolhead is finding its start position.','Next: heating, then the rest of the checks.'],
+ heatcham:['The air inside the printer is warming up.','Printing starts when the chamber is ready.'],
+ motors:['The printer is checking its motors and rods.','Next: calibration and heating.'],
+ calib:['The printer is calibrating filament flow and extrusion.','The print starts when this is done.'],
+ plate:['The printer is reading which build plate is installed.','Next: leveling and heating.'],
+ print:['The print is running normally.','Paddy will play a sound and take a photo when it finishes.'],
+ firstlayer:['The camera is checking that the first layer sticks and looks even.','If it looks wrong the print pauses so you can fix it early.'],
+ pause:['You paused the print. The nozzle stays hot for a while.','Tap Resume to continue, or Stop to end it.'],
+ pausefile:['The sliced file contains a pause (for example to change filament or add a magnet).','Do what the file needs, then tap Resume.'],
+ pauseskip:['The printer lost a step, paused and recovered.','Tap Resume. If it repeats, check the toolhead moves freely.'],
+ fil:['Filament is being swapped.','The print continues by itself when the new filament is loaded.'],
+ load:['Filament is being pushed to the nozzle.','It finishes by itself once the filament is in.'],
+ unload:['Filament is being pulled back out of the nozzle.','It finishes by itself. The nozzle is hot: do not touch it.'],
+ runout:['The spool in use is empty and no matching spool is available.','Load a new spool, then resume.'],
+ finishing:['The print is done. The nozzle is cooling and the toolhead is parking.','Then the finished summary appears.'],
+ cool:['The bed and part are cooling down.','The screen says when it is safe to touch.'],
+ done:['The print finished.','Take the part off and tap Clear plate.'],
+ cancel:['The print was stopped.','Remove the part, then tap Clear plate before the next print.'],
+ fail:['The print stopped because of a problem.','Tap Details to see what to do.'],
+ cover:['The front door or lid is open.','Close it and the print continues.'],
+ nozheat:['The nozzle did not reach its temperature.','Turn the printer off and on, then check the nozzle cable.'],
+ bedheat:['The bed did not reach its temperature.','Turn the printer off and on, then check the bed cable.'],
+ chamheat:['The chamber did not reach its temperature.','Close the door and lid, then restart the printer.'],
+ hbfan:['The fan that cools the top of the nozzle is slow.','Printing can continue for now. Check the fan is not blocked.'],
+ covered:['Filament has wrapped around the nozzle.','Pause, open the door and clean the nozzle.'],
+ firstbad:['The first layer did not stick or came out uneven.','Clean the plate, check the bed, and try again.'],
+ cutter:['The filament cutter did not finish its cut.','Free the cutter handle and retry.'],
+ amslost:['The printer lost contact with the filament system.','Check the AMS cable and power it off and on.'],
+ aispag:['AI Watch thinks the print came loose and is making a tangle.','Look at the camera, then stop the print or resume.'],
+ aiplate:['AI Watch looked before the print starts and the heated bed is bare: there is no build plate on it.','Put the plate on the bed, then tap Check again. The print will not start until it sees a plate.'],
+ aicolor:['The camera sees a different color than the file asks for.','Check the spool in that slot, then resume.']};
+function openInfo(){const s=cur,u=s.under?ST.find(x=>x.id===s.under):s,i=INFO[u.id]||[u.sb,''];
+ const rows=[['Right now',i[0]],['What next',i[1]]];if(u.left)rows.push(['Time left',u.left.replace(' left','')]);rows.push(['Nozzle / bed',`${u.noz[0]}° / ${u.bed[0]}°`]);if(u.prog!=null){const pv=u.pfix!=null?u.pfix:Math.round(prog);rows.unshift(['Progress',pv+'% · '+(u.layer||'')],['Done at',u.eta||'5:10 PM']);rows.push(['Filament','PLA Coral · slot 1 · 45% humidity'],['Speed','Standard · 100%']);const wn=rows.findIndex(x=>x[0]==='What next');if(wn>-1)rows.splice(wn,1);const rn=rows.findIndex(x=>x[0]==='Right now');if(rn>-1)rows.splice(rn,1)}
+ $('#ibox').innerHTML=`<h2>${u.t}<i class="pdot" style="cursor:default">i</i></h2><div class="isub">${u.prog!=null?'Benchy_0.2mm_PLA.3mf':u.sb}</div>${rows.map(x=>`<div class="irow"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}<div class="row"><button class="a5 pri" id="iClose">Got it</button>${u.err?'<button class="a5" id="iErr">Error details</button>':''}</div>`;
+ $('#info').classList.add('on');$('#iClose').onclick=()=>$('#info').classList.remove('on');const e=$('#iErr');if(e)e.onclick=()=>{$('#info').classList.remove('on');openHd(u.err)}}
+$('#pdot').onclick=()=>{stopAuto();openInfo()};$('#info').onclick=e=>{if(e.target.id==='info')$('#info').classList.remove('on')};
+
+const NETS=[['Home network',4,1],['Home network 5G',3,1],['Neighbor_2.4',2,1],['Guest',1,0],['PrinterRoom',3,1]];
+function paintWifi(){const off=!!(cur.off||(cur.under&&(ST.find(x=>x.id===cur.under)||{}).off));const c=off?'#ff8a80':'var(--ac)';
+ $('#wfbody').innerHTML=`<div class="wfl"><div class="wfc"><div class="wi" style="background:${off?'#3a1613':'var(--acd)'};color:${c}">${ic('wifi',64,2.6)}</div><div style="flex:1"><div class="wn">${off?'Not connected':'Home network'}</div><div class="ws">${off?'Paddy cannot reach your Wi-Fi':'Signal strong · 192.168.1.42'}</div></div></div>
+ <div class="wfc" style="padding:16px 28px"><div class="wi" style="width:64px;height:64px;background:${off?'#3a1613':'var(--acd)'};color:${c}">${ic(off?'warn':'ok',44,2.6)}</div><div style="flex:1"><div style="font-size:34px;font-weight:700">Printer link</div></div><div style="font-size:32px;font-weight:700;color:${c}">${off?'No link':'Connected'}</div></div>
+ ${NETS.slice(0,3).map((n,i)=>`<button class="wfn ${!off&&i===0?'on':''}"><span style="color:var(--dim)">${ic('wifi',40,2.4)}</span>${n[0]}<span class="sp5"></span><small>${!off&&i===0?'Joined':''}</small><span style="color:var(--dim)">${n[2]?ic('lock',34,2.4):''}</span></button>`).join('')}</div>
+ <div class="wfr"><button class="a5 pri">${ic('retry',46,2.8)}Rescan</button><button class="a5">${ic('plus',46,2.8)}Add</button></div>`;hydrate()}
+
+function paintFw(){const printing=fwPrinting();
+ $('#fwbody').innerHTML=Object.keys(FW).map(k=>{const f=FW[k],busy=fwBusy===k;return `<div class="fwc ${f.on&&!busy?'new':''}"><div class="wi" style="color:${f.on?'var(--blue)':'var(--ac)'}">${ic(f.on?'download':'ok',58,2.4)}</div><div style="flex:1"><div class="fn">${f.name}</div><div class="fv">${busy?'Installing '+f.nw+'... '+Math.round(fwPct)+'%':f.on?`Version <b>${f.cur}</b> &middot; new <b style="color:var(--blue)">${f.nw}</b>`:`Version <b>${f.cur}</b> &middot; up to date`}</div>${busy?`<div class="fwp"><i style="width:${fwPct}%"></i></div>`:''}</div>${f.on&&!busy?`<button class="a5 pri" data-fw="${k}" ${k==='printer'&&printing?'style="opacity:.4"':''}>${ic('download',46,2.8)}Update</button>`:''}</div>`}).join('')+(printing?'<div style="font-size:28px;color:var(--dim)">The printer cannot update while it is printing.</div>':'');
+ $$('#fwbody [data-fw]').forEach(b=>b.onclick=()=>{stopAuto();if(b.dataset.fw==='printer'&&fwPrinting())return;fwAsk(b.dataset.fw)});hydrate()}
+function fwAsk(k){const f=FW[k];$('#ibox').innerHTML=`<h2 style="color:var(--blue)">Update ${f.name}?</h2><div class="isub">${f.cur} to ${f.nw}</div><div class="irow"><b>What happens</b><span>${k==='printer'?'The printer downloads the update and restarts. It cannot print for about 10 minutes. Do not turn it off.':'This screen downloads the update from your Paddy server and restarts. It is back in about a minute.'}</span></div><div class="row"><button class="a5 pri" id="fwGo">Update now</button><button class="a5" id="fwNo">Later</button></div>`;$('#info').classList.add('on');$('#fwNo').onclick=()=>$('#info').classList.remove('on');$('#fwGo').onclick=()=>{$('#info').classList.remove('on');fwBusy=k;fwPct=0;const t=setInterval(()=>{fwPct+=k==='printer'?3:8;if(fwPct>=100){clearInterval(t);fwBusy=null;f.cur=f.nw;f.on=false;render();if(page==='fw')paintFw()}else if(page==='fw')paintFw()},400);paintFw();render()}}
+
+const HELPT={
+ home:['The home screen','The big word is what the printer is doing. Tap the dot next to it for details.','The buttons do the one thing that matters now (Pause, Resume, Stop, Print Files).','The bottom card shows progress and time left.','The right column shows nozzle, heatbed, humidity, Wi-Fi and problems. Tap any of them.'],
+ ctl:['Controls','A tile that is filled with color is on: orange is a heater, green is a fan, yellow is the light.','Tap a tile to change it. Nozzle and Heatbed open the keypad.','Speed and Motion open their own screens.'],
+ spd:['Speed','Pick how fast the printer works. Silent is quiet and gentle, Sport and Ludicrous are faster and louder.','You can change it while printing.'],
+ mot:['Motion','The ring moves the toolhead left, right, forward and back. The buttons on the side lower and raise the bed.','The house button sends everything home.','Moving is blocked while a print is running.'],
+ tmp:['Temperature','Type a temperature with the keypad, or tap a preset like PLA or PETG.','Tap Set to heat. Set 0 to turn the heater off.'],
+ fan:['Fans','Drag a slider to change a fan. The icon spins while the fan is on.'],
+ fil:['Filament','Tap a spool to pick it. Load pulls the filament in, Unload takes it out.','The nozzle heats first, so it takes a minute.'],
+ cam:['Live view','Snapshot saves a picture. Timelapse starts a recording. Light switches the chamber light.','Full screen shows the camera over the whole screen.'],
+ set:['Settings','Network, display, sounds, theme and firmware are at the top. Scroll down for history, library, queue and more.'],
+ wifi:['Wi-Fi','The joined network is outlined. Rescan looks for networks again. Add lets you type another one.'],
+ fw:['Firmware','A blue count means an update is waiting. Printer updates cannot run during a print.'],
+ thm:['Theme','Pro dark, Pro light or Playful. The whole look changes at once and is remembered.'],
+ hms:['Messages','Every problem and notice from the printer is listed here. Tap one to see what to do.'],
+ hd:['What happened','Plain words about the problem, and three steps to fix it. Retry when you are done.']
+};
+function openHelp(){const k=page,h=HELPT[k]||HELPT.home;
+ $('#ibox').innerHTML=`<h2 style="color:var(--ac)">${h[0]}<i class="pdot" style="cursor:default;background:var(--ac)">?</i></h2><div class="isub">Help for this screen</div>${h.slice(1).map((t,i)=>`<div class="irow"><b>${i+1}</b><span>${t}</span></div>`).join('')}<div class="row"><button class="a5 pri" id="hpClose">Got it</button><button class="a5" id="hpAll">All lessons</button></div>`;
+ $('#info').classList.add('on');$('#hpClose').onclick=()=>$('#info').classList.remove('on');$('#hpAll').onclick=()=>$('#info').classList.remove('on')}
+$$('.pg').forEach(g=>{if(g.querySelector('.hq'))return;const b=document.createElement('button');b.className='hq';b.textContent='?';b.setAttribute('aria-label','Help');b.onclick=()=>{stopAuto();openHelp()};g.appendChild(b)});
 function askStop(){stopAuto();$('#modal').classList.add('on')}
 $('#mKeep').onclick=()=>$('#modal').classList.remove('on');
 $('#mStop').onclick=()=>{$('#modal').classList.remove('on');setState('idle')};
 $('#sleepov').onclick=()=>setState(cur.under||'idle');
 setInterval(()=>{if($('#sleepov').classList.contains('on'))paintSleep()},1000);
-setInterval(()=>{if(cur.prog!=null&&cur.id==='print'){prog=Math.min(99,prog+.12);const b=$('#botc .pbar i'),t=$('#pct');if(b){b.style.width=prog+'%';t.textContent=Math.round(prog)+'%'}}},500);
+setInterval(()=>{if(cur.prog!=null&&cur.id==='print'){prog=Math.min(99,prog+.12);const b=$('#botc .fillbar'),t=$('#pct');if(b){b.style.width=prog+'%';t.textContent=Math.round(prog)+'%'}}},500);
 
 /* picker */
 const pk=$('#pick');pk.innerHTML='';
@@ -708,6 +888,7 @@ function fit(){const k=Math.min(1,(innerWidth-32)/1292);$('#frame').style.transf
 addEventListener('resize',fit);fit();hydrate();
 go('home');render();$('#ap').checked=true;auto=true;run();
 paintTheme();
+['#rLed','#camLed','#fsLed'].forEach(q=>$(q)&&$(q).classList.toggle('lit',lit));hydrate();
 </script>
 </body>
 </html>

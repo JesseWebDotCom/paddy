@@ -108,7 +108,7 @@ type Verdict struct {
 	Frames    int  `json:"frames,omitempty"`
 }
 
-var problems = map[string]bool{"no-image": true, "frozen": true, "lens-blocked": true, "blur": true, "glare": true, "dark": true, "spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "toolhead-off": true, "plate-off": true, "knocked-loose": true, "toolhead-hit": true, "first-layer": true, "plate-not-clear": true, "plate-type": true, "other": true, "none": true}
+var problems = map[string]bool{"no-image": true, "frozen": true, "lens-blocked": true, "blur": true, "glare": true, "dark": true, "spaghetti": true, "detached": true, "blob": true, "layer-shift": true, "no-extrusion": true, "smoke": true, "flame": true, "toolhead-off": true, "plate-off": true, "plate-missing": true, "knocked-loose": true, "toolhead-hit": true, "first-layer": true, "plate-not-clear": true, "plate-type": true, "other": true, "none": true}
 
 // The classes of a verdict.
 const (
@@ -129,7 +129,7 @@ func ClassOf(v Verdict) string {
 		return ClassCamera
 	case "dark":
 		return ClassLight
-	case "spaghetti", "detached", "blob", "layer-shift", "no-extrusion", "toolhead-off", "plate-off", "knocked-loose", "toolhead-hit", "first-layer", "plate-not-clear", "plate-type":
+	case "spaghetti", "detached", "blob", "layer-shift", "no-extrusion", "toolhead-off", "plate-off", "plate-missing", "knocked-loose", "toolhead-hit", "first-layer", "plate-not-clear", "plate-type":
 		return ClassPrint
 	}
 	switch v.Class {
@@ -223,12 +223,12 @@ func (v *Verdict) Normalize() error {
 // Prompt is the fixed instruction every model gets.
 const Prompt = `You watch a 3D print on a Bambu Lab printer through its camera, which looks down into the printer at the build plate. Look at the picture and say whether the print looks right.
 A good print is a solid part standing on the plate: smooth walls, layers lined up, the nozzle above it. A failed print looks like loose, tangled strands of filament piled on the plate (spaghetti), a part lying on its side or off the plate (detached), a lump of filament stuck to the nozzle (blob), layers that slid sideways (layer-shift), or a nozzle laying down nothing over a part that stops growing (no-extrusion). A picture that is mostly strands or a heap of thin lines instead of a solid part is spaghetti, even when it is blurry.
-Also look for the printer itself going wrong: the nozzle or toolhead hanging loose, dangling or tilted away from where it should be (toolhead-off); the build plate fallen, tilted or out of place (plate-off); a print that was knocked loose and now sits off its spot or on its side while still printing (knocked-loose); or the toolhead pushing into or having struck the print, with the part knocked or torn (toolhead-hit).
+Also look for the printer itself going wrong: the nozzle or toolhead hanging loose, dangling or tilted away from where it should be (toolhead-off); the build plate fallen, tilted or out of place (plate-off); no build plate in the printer at all, so the bare heated bed shows (plate-missing); a print that was knocked loose and now sits off its spot or on its side while still printing (knocked-loose); or the toolhead pushing into or having struck the print, with the part knocked or torn (toolhead-hit).
 Smoke or flame is an emergency: wisps or a haze of smoke rising from the printer, the nozzle or the part, or any flame or glowing fire, is problem smoke or flame with status failing. Steam, dust and a bright light are not smoke.
 The toolhead, the gantry and the nozzle are normally blurred while they move: that is normal and never a problem. Judge only the printed part, the build plate and the filament.
 Pick one class for what you see and say why in one sentence: print (the part, the plate or the printer going wrong, as above), safety (smoke or flame), camera (no picture or a black picture, a frozen picture, the lens blocked, the whole picture blurred, steam or glare covering the part), light (too dark to judge the part) or unclear (the part is in view but this one picture cannot be judged, for example it is partly hidden by the moving toolhead). Use unclear, with status ok, instead of warning when you cannot tell: never answer warning just because the picture is imperfect.
 Reply with one JSON object and nothing else, in this form:
-{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","class":"print|safety|camera|light|unclear","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|knocked-loose|toolhead-hit|first-layer|plate-not-clear|plate-type|no-image|frozen|lens-blocked|blur|glare|dark|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
+{"seen":"one short sentence on what is on the plate","status":"ok|warning|failing","class":"print|safety|camera|light|unclear","problem":"spaghetti|detached|blob|layer-shift|no-extrusion|smoke|flame|toolhead-off|plate-off|plate-missing|knocked-loose|toolhead-hit|first-layer|plate-not-clear|plate-type|no-image|frozen|lens-blocked|blur|glare|dark|other|none","confidence":0.0,"reason":"one plain sentence a person can read"}
 status ok: the part looks like it is printing normally. warning: something looks off and a person should look soon. failing: the print has clearly gone wrong. problem none goes with status ok. confidence is how sure you are, from 0 to 1.
 If the picture is dark, say class light with problem dark; if it is blocked, black, frozen or blurred over the whole picture, say class camera with the matching problem, and say why. Do not call a print failing only because the picture is dark or the nozzle is moving.`
 
@@ -259,11 +259,11 @@ func stageNote(in Input) string {
 	switch in.Stage {
 	case StageStart:
 		n := " The print has not started yet. If any object, part or debris is already on the build plate, answer warning with problem plate-not-clear."
-		n += " Then look at the build plate itself."
+		n += " Then look at the build plate itself. If the heated bed is bare and there is no build plate on it, answer warning with problem plate-missing (that is not a plate-type question)."
 		if in.BedType != "" {
-			n += " The file was sliced for a " + in.BedType + ". If you cannot see a build plate in the printer, or it clearly looks like another kind of plate, answer warning with problem plate-type and a confidence of 0.5 or less. Plates are hard to tell apart on a camera: never claim to be sure."
+			n += " The file was sliced for a " + in.BedType + ". If it clearly looks like another kind of plate, answer warning with problem plate-type and a confidence of 0.5 or less. Plates are hard to tell apart on a camera: never claim to be sure."
 		} else {
-			n += " If you cannot see a build plate in the printer, answer warning with problem plate-type and a confidence of 0.5 or less."
+			n += " If it looks like an unusual plate, answer warning with problem plate-type and a confidence of 0.5 or less."
 		}
 		return n
 	case StageFirstLayer:
