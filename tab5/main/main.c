@@ -55,6 +55,7 @@ void cfg_load(paddy_cfg_t *c) {
                 c->style = has_style ? paddy_style_clamp(st) : sty;
             } else if (has_style) c->style = paddy_style_clamp(st);
         }
+        if (nvs_get_i32(h, "auto_last", &v) == ESP_OK && v >= 0 && v <= 2) c->auto_last = v;
         if (nvs_get_i32(h, "anim", &v) == ESP_OK) c->anim = v;
         if (nvs_get_i32(h, "tint", &v) == ESP_OK) c->tint = v;
         if (nvs_get_i32(h, "camhome", &v) == ESP_OK) c->cam_home = v != 0;
@@ -278,7 +279,7 @@ void app_main(void) {
     paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
                          ui_fetch, ui_post, ui_backlight, ui_presence, ui_ambient, NULL};
     /* by field name: a positional list with fields missing is an error with the compiler that ESP-IDF 6.1 ships (-Wmissing-field-initializers) */
-    paddy_ui_prefs_t pf = {.theme = cfg.theme, .style = cfg.style, .anim = cfg.anim != 0, .tint = cfg.tint != 0, .sound = cfg.sound, .units = cfg.units,
+    paddy_ui_prefs_t pf = {.theme = cfg.theme, .style = cfg.style, .auto_last = cfg.auto_last, .anim = cfg.anim != 0, .tint = cfg.tint != 0, .sound = cfg.sound, .units = cfg.units,
                            .clock24 = cfg.clock24 != 0, .quiet_on = cfg.quiet_on != 0, .quiet_from = cfg.quiet_from, .quiet_to = cfg.quiet_to,
                            .idle_min = cfg.idle_min, .tz_min = cfg.tz_min, .volume = cfg.volume, .off_min = cfg.off_min, .dim = cfg.dim};
     pf.cam_home = cfg.cam_home != 0;

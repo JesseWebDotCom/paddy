@@ -298,6 +298,7 @@ static struct {
     uint32_t pres_hold_at;
     /* Auto appearance: the theme and the backlight follow the room's brightness (paddy_ambient.c), or the clock when no camera works */
     paddy_amb_t amb;          /* the last few brightness numbers from the front camera, and the verdicts */
+    bool auto_resolved;       /* the camera has answered (or cannot): Auto no longer holds the last palette */
     int auto_shown;           /* the palette Auto has on screen (1 light, 0 dark); -1 when not worked out yet. It changes only inside the fade */
     bool amb_want;            /* the camera code was asked for ambient samples */
     bool fading;              /* the cross fade is running */
@@ -326,8 +327,18 @@ static void ota_overlay_update(void);
 static bool amb_camera_ok(void) { return G.pres_state == PADDY_PSTATE_READY; }
 /* Auto follows the camera only (no time of day): a dark room is Dark, a bright one Light. With no camera, or no reading yet, it is Dark. */
 static int auto_target(void) {
-    int verdict = amb_camera_ok() && paddy_amb_live(&G.amb, lv_tick_get()) ? paddy_amb_theme(&G.amb, lv_tick_get(), 0) : -1;
+    const bool live = amb_camera_ok() && paddy_amb_live(&G.amb, lv_tick_get());
+    int verdict = live ? paddy_amb_theme(&G.amb, lv_tick_get(), 0) : -1;
+    if (live || G.pres_state == PADDY_PSTATE_UNAVAILABLE || lv_tick_get() - G.boot_ms > 180000u) G.auto_resolved = true;
+    /* the first minutes of a boot: no reading yet, so keep the palette Auto showed last time (no flash); the camera's first reading re-resolves it */
+    if (!G.auto_resolved && G.pf.auto_last > 0) return G.pf.auto_last == 2 ? 1 : 0;
     return paddy_auto_light(amb_camera_ok(), verdict) ? 1 : 0;
+}
+static void auto_note(int shown) { /* remember what Auto showed, for the first frame of the next boot */
+    const int v = shown == 1 ? 2 : 1;
+    if (G.pf.auto_last == v) return;
+    G.pf.auto_last = v;
+    if (G.cb.save_pref) G.cb.save_pref("auto_last", v, G.cb.user);
 }
 static int eff_theme(void) {
     if (G.pf.theme != PADDY_TH_AUTO) return paddy_look_for(G.pf.style, G.pf.theme, false);
@@ -3256,7 +3267,7 @@ static void halo_art(lv_obj_t *l, const char *sym, lv_color_t tone, bool pulse, 
     } else {
         mascot_img(l, &paddy_mascot_big, 640, 30 + (240 - (int)paddy_mascot_big.header.h) / 2, false);
         lv_obj_t *badge = box(l, 640 + 70, 30 + 240 - 84, 84, 84, tone, LV_RADIUS_CIRCLE);
-        lab(badge, sym, 40, hx(0xffffff), 0, 22, 84, LV_TEXT_ALIGN_CENTER);
+        lab(badge, sym, 40, on_fill(tone), 0, 22, 84, LV_TEXT_ALIGN_CENTER);
     }
     if (pulse) {
         lv_anim_t a;
@@ -5217,6 +5228,7 @@ static void act(int a, int v, int k) {
         G.pf.theme = paddy_appearance_clamp(v);
         v = G.pf.theme;
         if (G.cb.save_pref) G.cb.save_pref("style", G.pf.style, G.cb.user);
+        G.auto_resolved = true; /* a choice made now is not a boot: no held palette */
         G.auto_shown = -1; /* Auto works its answer out again; a tap on a button changes the palette at once, without the fade */
         if (v == 2) paddy_amb_reset(&G.amb); /* numbers from an earlier time say nothing about the room now */
         if (G.cb.save_pref) G.cb.save_pref("theme", v, G.cb.user);
@@ -5396,6 +5408,7 @@ static void theme_fade_done(lv_anim_t *a) {
 static void theme_fade_mid(lv_anim_t *a) {
     (void)a;
     G.auto_shown = G.fade_to; /* the cover hides everything: swap the palette now */
+    auto_note(G.auto_shown);
     G.rev++;
     render(true);
     lv_obj_move_foreground(G.fade_l);
@@ -5408,10 +5421,19 @@ static void theme_fade_mid(lv_anim_t *a) {
     lv_anim_set_completed_cb(&out, theme_fade_done);
     lv_anim_start(&out);
 }
+/* the page color of a look, without switching to it */
+static lv_color_t look_bg(int look) {
+    const pal_t keep = P;
+    const int kl = s_look, kd = s_dimmix;
+    load_pal(look);
+    lv_color_t bg = P.bg;
+    P = keep; s_look = kl; s_dimmix = kd;
+    return bg;
+}
 static void theme_fade_start(int to) {
     G.fading = true;
     G.fade_to = to;
-    lv_obj_set_style_bg_color(G.fade_l, to ? hx(0xeef0f3) : hx(0x0c0c0d), 0); /* the new page color */
+    lv_obj_set_style_bg_color(G.fade_l, look_bg(paddy_look_for(G.pf.style, PADDY_TH_AUTO, to == 1)), 0); /* the new page color */
     lv_obj_set_style_bg_opa(G.fade_l, 0, 0);
     lv_obj_remove_flag(G.fade_l, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(G.fade_l);
@@ -5429,10 +5451,11 @@ static void theme_fade_start(int to) {
 static void theme_follow(void) {
     if (G.pf.theme != 2 || G.fading || !G.root || !G.fade_l) return;
     int want = auto_target();
-    if (G.auto_shown < 0) { G.auto_shown = want; return; }
+    if (G.auto_shown < 0) { G.auto_shown = want; auto_note(want); return; }
     if (want == G.auto_shown) return;
     if (G.idle.saver || ota_busy()) {
         G.auto_shown = want;
+        auto_note(want);
         G.rev++;
         render(true);
         return;
@@ -5451,7 +5474,7 @@ void paddy_ui_ambient(int luma) { paddy_amb_sample(&G.amb, luma, lv_tick_get());
 int paddy_ui_theme_shown(void) { return eff_theme(); }
 void paddy_ui_set_tint_pref(bool on) { G.pf.tint = on; G.rev++; }
 void paddy_ui_set_style_pref(int style) { G.pf.style = paddy_style_clamp(style); G.auto_shown = -1; G.rev++; render(true); }
-void paddy_ui_set_appearance_pref(int a) { G.pf.theme = paddy_appearance_clamp(a); G.auto_shown = -1; G.rev++; render(true); }
+void paddy_ui_set_appearance_pref(int a) { G.pf.theme = paddy_appearance_clamp(a); G.auto_resolved = true; G.auto_shown = -1; G.rev++; render(true); }
 void paddy_ui_set_theme_pref(int pref) { int sty, app; paddy_theme_migrate(pref, &sty, &app); G.pf.style = sty; G.pf.theme = app; G.auto_shown = -1; G.rev++; render(true); } /* the simulator and tests */
 void paddy_ui_set_units_pref(int u) { G.pf.units = u; G.rev++; render(true); }
 void paddy_ui_set_anim_pref(bool on) { G.pf.anim = on; G.rev++; render(true); }

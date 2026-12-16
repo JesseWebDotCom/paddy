@@ -17,6 +17,7 @@ typedef struct {
     char server[64];
     char token[80];
     int theme, anim, tint;
+    int auto_last;   /* the last palette Auto showed: 0 none, 1 dark, 2 light (so the first frame after a restart is not a flash) */
     int style;       /* Settings > Theme: 0 Pro (default), 1 Playful; theme above is the Appearance */
     int dim_cols;    /* "Dim side columns while active": 1 (default) */
     int cam_home;    /* "Show camera on home": 0 (default) shows the plate picture */

@@ -46,6 +46,7 @@ enum {
 
 typedef struct {
     int theme;  /* the Appearance: 0 Dark, 1 Light, 2 Auto (an old saved 3 is migrated by the caller with paddy_theme_migrate) */
+    int auto_last; /* Auto's last shown palette: 0 none, 1 dark, 2 light; the first frame of a boot uses it until the camera has a reading */
     int style;  /* the Theme: 0 Pro, 1 Playful (paddy_v7.h) */
     bool anim;  /* Animations switch */
     bool tint;  /* flat status tint */

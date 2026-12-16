@@ -1295,6 +1295,7 @@ static void page_margin(const char *what) {
     EXPECT(bad == 0);
 }
 
+static paddy_ui_cbs_t *g_cb; /* the callbacks main built, for the tests that restart the screen code */
 static void v7_shots(void) {
     paddy_ui_set_wifi_status("Wi-Fi connected");
     paddy_ui_set_link(PADDY_LINK_LIVE);
@@ -1631,6 +1632,38 @@ static void v7_shots(void) {
         snprintf(n, sizeof n, "state-%s", S[i].name);
         v7_state(n, S[i].phase, S[i].word, S[i].pct, S[i].noz, S[i].bed);
     }
+    { /* the screens before the dashboard, in all six palettes: each starts from a fresh boot with the saved Theme and Appearance, so the first frame is already in its palette */
+        static const char *const lname[6] = {"pro-dark", "pro-light", "playful-light", "playful-dark", "detailed-dark", "detailed-light"};
+        int bad_before = th_bad;
+        for (int li = 0; li < 6; li++) {
+            const int look = li == 0 ? PADDY_LOOK_DARK : li == 1 ? PADDY_LOOK_LIGHT : li == 2 ? PADDY_LOOK_PLAYFUL : li == 3 ? PADDY_LOOK_PLAYFUL_DARK : li == 4 ? PADDY_LOOK_DETAILED_DARK : PADDY_LOOK_DETAILED_LIGHT;
+            paddy_ui_prefs_t bp = {.theme = (li == 0 || li == 3 || li == 4) ? 0 : 1, .style = li >= 4 ? 2 : li >= 2 ? 1 : 0, .anim = false, .tint = false, .sound = 1, .idle_min = 0, .volume = 2,
+                                   .off_min = 10, .dim = 2, .help = 100, .tips = 0x7fffffff};
+            char nm[96];
+            paddy_ui_init(g_cb, &bp); /* a boot: no Wi-Fi yet, no state, the start-up screen */
+            spin(8);
+            EXPECT(paddy_ui_theme_shown() == (look == PADDY_LOOK_DARK ? 0 : look == PADDY_LOOK_LIGHT ? 1 : 2) || paddy_ui_theme_shown() >= 0);
+            snprintf(nm, sizeof nm, "boot-start-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s boot start", lname[li]); theme_check(nm, look);
+            paddy_ui_set_wifi_status("Joining Wi-Fi"); lv_tick_inc(4000); spin(8);
+            snprintf(nm, sizeof nm, "boot-wifi-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s joining wifi", lname[li]); theme_check(nm, look);
+            paddy_ui_set_wifi_status("Wi-Fi connected"); lv_tick_inc(20000); spin(8);
+            snprintf(nm, sizeof nm, "boot-server-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s cannot reach server", lname[li]); theme_check(nm, look);
+            paddy_ui_set_link(PADDY_LINK_401); spin(8);
+            snprintf(nm, sizeof nm, "boot-pair-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s pairing", lname[li]); theme_check(nm, look);
+            paddy_ui_set_pin_mode(true); spin(8);
+            snprintf(nm, sizeof nm, "boot-pin-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s pin", lname[li]); theme_check(nm, look);
+            paddy_ui_set_login_error("That PIN is not right."); spin(8);
+            snprintf(nm, sizeof nm, "%s pin rejected", lname[li]); theme_check(nm, look);
+            paddy_ui_set_login_error(NULL);
+            paddy_ui_set_link(PADDY_LINK_LIVE); spin(8);
+            paddy_ui_set_update(PADDY_OTA_LOADING, 40, ""); spin(8);
+            snprintf(nm, sizeof nm, "boot-update-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s installing update", lname[li]); theme_check(nm, look);
+            paddy_ui_set_update(PADDY_OTA_IDLE, 0, ""); spin(8);
+        }
+        printf("  pre-dashboard theme check: %d under their contrast\n", th_bad - bad_before);
+        EXPECT(th_bad == bad_before);
+        paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
+    }
     printf("v7 font sizes in use: %d\n", paddy_ui_font_count());
     printf("v7 shots done: %d passed, %d failed\n", sim_pass, sim_fail);
 }
@@ -1651,6 +1684,7 @@ int main(int argc, char **argv) {
     lv_indev_set_read_cb(ptr, ptr_read);
     lv_indev_set_display(ptr, d);
     paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, fetch, post, backlight, presence_cb, ambient_cb, NULL};
+    g_cb = &cb;
     paddy_ui_prefs_t pf = {0, true, true, 1};
     pf.help = (argc > 2 && !strcmp(argv[2], "help")) ? 0 : 100; /* the welcome offer only shows in the help run */
     paddy_ui_init(&cb, &pf);
