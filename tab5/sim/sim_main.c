@@ -1411,7 +1411,7 @@ static void v7_shots(void) {
         static const struct { const char *ph, *w; int pct; } hs[] = {{"idle", "", 0}, {"prepare", "Leveling the bed", 0}, {"printing", "", 42}, {"printing", "Nozzle covered", 42}, {"paused", "Paused by you", 42},
                                                                        {"finish", "", 100}, {"failed", "Print failed", 50}};
         v7_fixtures();
-        int bad_before = th_bad;
+        int bad_before = th_bad, det_screens = 0, det_fail0 = sim_fail;
         for (int li = 0; li < 6; li++) {
             int look = li == 0 ? PADDY_LOOK_DARK : li == 1 ? PADDY_LOOK_LIGHT : li == 2 ? PADDY_LOOK_PLAYFUL : li == 3 ? PADDY_LOOK_PLAYFUL_DARK : li == 4 ? PADDY_LOOK_DETAILED_DARK : PADDY_LOOK_DETAILED_LIGHT;
             paddy_ui_set_style_pref(li >= 4 ? 2 : li >= 2 ? 1 : 0);
@@ -1433,6 +1433,7 @@ static void v7_shots(void) {
                 paddy_ui_goto(scr[i]); spin(10);
                 snprintf(nm, sizeof nm, "%s %s", lname[li], scr[i]);
                 theme_check(nm, look);
+                if (li >= 4) { det_screens++; layout_rule(nm, 80, 90); } /* the Detailed palettes: no cut-off words, a sane count of pressable things */
                 if (i < 12) { char sn[96]; snprintf(sn, sizeof sn, "th-%s-%s", lname[li], scr[i]); shot(sn); }
                 paddy_ui_goto("home");
             }
@@ -1444,6 +1445,7 @@ static void v7_shots(void) {
             paddy_ui_goto("home");
         }
         printf("  theme check: %d labels checked, %d under their contrast\n", th_checked, th_bad - bad_before);
+        printf("  detailed sub-screens: %d screens walked in light and dark, %d problems\n", det_screens, sim_fail - det_fail0);
         EXPECT(th_bad == bad_before);
         paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
     }
