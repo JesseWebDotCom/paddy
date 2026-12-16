@@ -621,7 +621,30 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
     box(card_, fx + 22, beamy, fw - 44, 10, P.dim, 5);
     int nx = fx + fw / 2 - 20;
     lv_obj_t *nz = box(card_, nx, beamy + 4, 40, 36, P.text, rr(8));
-    if (nlv >= 3) { lv_obj_t *ng = box(nz, 9, 26, 22, 18, ncol, 9); lv_obj_set_style_bg_opa(ng, LV_OPA_40, 0); } /* a faint glow around the hot tip (it travels with the toolhead) */
+    if (nlv >= 2) { /* the glow around the hot tip grows with its temperature (it travels with the toolhead) */
+        const int gw = 14 + nlv * 2, gh = 8 + nlv * 3 / 2;
+        lv_obj_t *ng = box(nz, 20 - gw / 2, 36 - gh, gw, gh, ncol, gh / 2);
+        lv_obj_set_style_bg_opa(ng, nlv >= 8 ? LV_OPA_50 : LV_OPA_30, 0);
+    }
+    if (nlv >= 4 && G.pf.anim && G.v.nozzle_target > 0) { /* two tiny heat lines rising beside the tip: plain objects moved by lv_anim, no opacity layers */
+        for (int k = 0; k < 2; k++) {
+            lv_obj_t *hl = box(nz, k ? 31 : 5, 26, 4, 10, ncol, 2);
+            lv_obj_set_style_bg_opa(hl, LV_OPA_60, 0);
+            lv_anim_t ha;
+            lv_anim_init(&ha);
+            lv_anim_set_var(&ha, hl);
+            lv_anim_set_exec_cb(&ha, hy_exec);
+            lv_anim_set_values(&ha, 24, 4);
+            lv_anim_set_duration(&ha, 1100 + k * 300);
+            lv_anim_set_delay(&ha, k * 450);
+            lv_anim_set_repeat_count(&ha, LV_ANIM_REPEAT_INFINITE);
+            lv_anim_start(&ha);
+        }
+    }
+    if (nlv >= 5 && part && (in->id == V7_PRINTING || in->id == V7_FIRSTLAYER)) { /* a faint warm halo on the top of the part right under the tip */
+        lv_obj_t *hh = box(card_, fx + fw / 2 - pw / 2, tip_y - 3, pw, 7, ncol, 3);
+        lv_obj_set_style_bg_opa(hh, LV_OPA_40, 0);
+    }
     box(nz, 14, 30, 12, 14, nlv ? ncol : P.dim, 3); /* the tip: cold blue-gray, warming to orange with its real temperature */
     bool moving = in->id == V7_PRINTING || in->id == V7_FIRSTLAYER || in->id == V7_FILCHANGE || in->id == V7_HOMING || in->id == V7_CLEAN;
     if (moving && G.pf.anim) { /* slides along the top edge of the part: 40 px of the 300 px picture redraws */

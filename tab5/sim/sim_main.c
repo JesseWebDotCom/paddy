@@ -1410,15 +1410,17 @@ static void v7_shots(void) {
         paddy_ui_goto("home"); spin(6);
     }
     { /* the Home picture's nozzle tip and bed follow their real temperatures: cold, heating, hot, cooling (pictures in both palettes) */
-        static const struct { const char *nm; const char *nz, *bd; } hs4[4] = {
+        static const struct { const char *nm; const char *nz, *bd; } hs4[6] = {
             {"cold", "\"nozzle\":{\"now\":25,\"target\":0}", "\"bed\":{\"now\":24,\"target\":0}"},
             {"heating", "\"nozzle\":{\"now\":120,\"target\":215}", "\"bed\":{\"now\":45,\"target\":60}"},
             {"hot", "\"nozzle\":{\"now\":215,\"target\":215}", "\"bed\":{\"now\":60,\"target\":60}"},
-            {"cooling", "\"nozzle\":{\"now\":140,\"target\":0}", "\"bed\":{\"now\":50,\"target\":0}"}};
+            {"cooling", "\"nozzle\":{\"now\":140,\"target\":0}", "\"bed\":{\"now\":50,\"target\":0}"},
+            {"nozzle-hot-bed-cold", "\"nozzle\":{\"now\":215,\"target\":215}", "\"bed\":{\"now\":24,\"target\":0}"},
+            {"nozzle-cold-bed-hot", "\"nozzle\":{\"now\":25,\"target\":0}", "\"bed\":{\"now\":60,\"target\":60}"}};
         for (int ap = 0; ap < 2; ap++) {
             paddy_ui_set_style_pref(0);
             paddy_ui_set_appearance_pref(ap);
-            for (int k = 0; k < 4; k++) {
+            for (int k = 0; k < 6; k++) {
                 char sn[64];
                 feed(edit(edit(PRINTING, "\"nozzle\":{\"now\":214.6,\"target\":215}", hs4[k].nz), "\"bed\":{\"now\":60,\"target\":60}", hs4[k].bd));
                 paddy_ui_goto("home"); spin(8);

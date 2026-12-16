@@ -115,8 +115,8 @@ async function desktopSuite(welcome) {
   const r = await rectOf('.hs .pgc.r'), l = await rectOf('.hs .pgc.l');
   check(r && l, `${tag}: chevrons exist`);
   await js(`S.hp=1;render()`); await sleep(300);
-  const r1 = await rectOf('.hs .pgc.r'); await click(r1.x, r1.y); check(await page() === 2, `${tag}: right chevron shows page 3, shows ${await page() + 1}`);
-  const l1 = await rectOf('.hs .pgc.l'); await click(l1.x, l1.y); check(await page() === 1, `${tag}: left chevron goes back to page 2`);
+  const r1 = await rectOf('.hs .pgc.r'); await click(r1.x, r1.y); await sleep(500); check(await page() === 2, `${tag}: right chevron shows page 3, shows ${await page() + 1}`);
+  const l1 = await rectOf('.hs .pgc.l'); await click(l1.x, l1.y); await sleep(500); check(await page() === 1, `${tag}: left chevron goes back to page 2`);
   await js(`S.hp=0;render()`); await sleep(300);
   check(await js(`getComputedStyle(document.querySelector('.hs .pgc.l')).display==='none'`), `${tag}: no left chevron on the first page`);
   // keys
