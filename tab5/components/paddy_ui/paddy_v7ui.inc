@@ -984,7 +984,7 @@ static void v7_info_sheet(lv_obj_t *l) {
     (void)y; (void)rows;
 }
 
-static void build_home_v7(lv_obj_t *r) {
+__attribute__((noinline)) static void build_home_v7(lv_obj_t *r) {
     build_shell_v7(r, S_HOME);
     paddy_v7_info_t in;
     v7_info(&in);

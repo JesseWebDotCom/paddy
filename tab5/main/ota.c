@@ -151,6 +151,7 @@ static int get_manifest(manifest_t *m, char *why, size_t why_n) {
     return 0;
 }
 
+extern void paddy_flash_stack_check(const char *who); /* main.c: aborts when a flash write would run on a PSRAM stack */
 extern void flash_dark(bool dark); /* main.c: backlight off while flash is written, so the panel cannot show the DSI underrun */
 
 static const char *running_version(void) { return esp_app_get_description()->version; }
@@ -211,6 +212,7 @@ static const char *check_signature(const manifest_t *m) {
 }
 
 void ota_install(void) {
+    paddy_flash_stack_check("ota_install");
     char why[120];
     manifest_t m;
     const esp_partition_t *slot = esp_ota_get_next_update_partition(NULL);

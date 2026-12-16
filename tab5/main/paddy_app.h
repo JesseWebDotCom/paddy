@@ -40,6 +40,7 @@ typedef struct {
 
 void cfg_load(paddy_cfg_t *c);
 void cfg_save_str(const char *key, const char *val);
+void paddy_flash_stack_check(const char *who); /* call before any flash write: aborts when the task's stack is in PSRAM */
 void cfg_save_int(const char *key, int val);
 
 /* net.c */

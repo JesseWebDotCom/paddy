@@ -1804,7 +1804,7 @@ static bool idle_has_problem(void) {
     return false;
 }
 
-__attribute__((unused)) static void build_home(lv_obj_t *r) {
+__attribute__((unused, noinline)) static void build_home(lv_obj_t *r) {
     if (G.v.mode != PADDY_MODE_IDLE || !idle_has_problem()) { build_v26(r); return; } /* home-v26: every state, and the idle one when nothing needs fixing */
     top_home(r);
     int midy = 24 + 88 + 20;
@@ -3165,7 +3165,7 @@ static void v7_info_sheet(lv_obj_t *l);
 static int hd_from_c(int c) { return c <= 0 ? 0 : G.pf.units == PADDY_UNITS_F ? (c * 9 + 2) / 5 + 32 : c; }
 static int hd_to_c(int d) { return d <= 0 ? 0 : G.pf.units == PADDY_UNITS_F ? (d <= 32 ? 0 : ((d - 32) * 5 + 4) / 9) : d; }
 
-static void build_sheet(void) {
+__attribute__((noinline)) static void build_sheet(void) {
     lv_obj_t *l = G.sheet_l;
     use_pool(POOL_SHEET);
     lv_obj_clean(l);

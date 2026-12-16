@@ -111,7 +111,9 @@ static int guard_try(void) {
 /* The presence task keeps its stack in PSRAM, and a flash write (NVS) asserts when it runs on a PSRAM stack. So the writes run on a short task with an
  * internal stack and the caller waits for it (the marker must be on flash before the camera starts). */
 typedef struct { int v; const char *bad; TaskHandle_t who; } nvsw_t;
+extern void paddy_flash_stack_check(const char *who);
 static void nvs_write_task(void *arg) {
+    paddy_flash_stack_check("presence_nvs");
     nvsw_t *w = arg;
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READWRITE, &h) == ESP_OK) {

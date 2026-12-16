@@ -852,7 +852,7 @@ static void v_main(lv_obj_t *r, int vs, const paddy_pcard_t *pc, const v_pal_t *
 }
 
 /* The whole home screen for every state except the cold idle one. */
-static void build_v26(lv_obj_t *r) {
+__attribute__((noinline)) static void build_v26(lv_obj_t *r) { /* noinline: keeps the page builder's own frame small (stack depth on the screen-building tasks) */
     paddy_pcard_t pc;
     paddy_printcard_u(&G.st, &G.v, now_s(), G.pf.units, &pc);
     const int vs = v_state(&pc);

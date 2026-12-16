@@ -127,7 +127,9 @@ static int label_for(int r, bool expected) {
 
 void boot_stage(int stage) { s_rtc.magic = MAGIC; s_rtc.stage = (uint32_t)stage; }
 
+extern void paddy_flash_stack_check(const char *who);
 void boot_early(void) {
+    paddy_flash_stack_check("boot_early");
     s_reset = (int)esp_reset_reason();
     s_rom = (int)esp_rom_get_reset_reason(0); /* the chip's own cause code: tells a power glitch from an RTC or super watchdog */
     bool rtc_ok = s_rtc.magic == MAGIC && s_reset != ESP_RST_POWERON;

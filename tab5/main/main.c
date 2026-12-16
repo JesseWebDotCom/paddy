@@ -102,10 +102,21 @@ void flash_dark(bool dark) {
     }
 }
 
+/* Every flash write calls this first: a task with its stack in PSRAM aborts on a flash write (the cache is off), so a write from one is a bug and is caught at
+ * once, in the first run, not on a rare path. tools/check_flash_writes.py keeps the list of files that may write at all. */
+void paddy_flash_stack_check(const char *who) {
+    int here;
+    if (!esp_ptr_internal(&here)) {
+        ESP_LOGE("flash", "%s: a flash write on a task whose stack is in PSRAM", who);
+        abort();
+    }
+}
+
 typedef struct { char key[16]; char val[120]; int ival; bool is_int; } cfgw_t;
 static QueueHandle_t s_cfgq;
 
 static void cfg_write_now(const cfgw_t *w) {
+    paddy_flash_stack_check("cfg_write");
 #ifdef CONFIG_PADDY_MEM_SOAK
     { int here; ESP_LOGI("memsoak", "cfg write %s: stack %p internal=%d", w->key, (void *)&here, (int)esp_ptr_internal(&here)); }
 #endif

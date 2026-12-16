@@ -329,6 +329,16 @@ void net_apply_setup(const char *ssid, const char *pass, const char *server) {
     xEventGroupSetBits(ev, EV_SETUP | EV_RESTART);
 }
 
+/* ota_install writes flash, which aborts on a PSRAM stack, and this task's stack is in PSRAM: run it on a short task with an internal stack and wait. */
+static void ota_inst_task(void *arg) {
+    ota_install();
+    xTaskNotifyGive((TaskHandle_t)arg);
+    vTaskDelete(NULL);
+}
+static void ota_install_internal_stack(void) {
+    if (xTaskCreate(ota_inst_task, "ota_inst", 8192, xTaskGetCurrentTaskHandle(), 5, NULL) == pdPASS) ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+}
+
 static void req_task(void *arg) {
     (void)arg;
     req_t r;
@@ -371,7 +381,7 @@ static void req_task(void *arg) {
                 {PADDY_NET_DISMISS, HTTP_METHOD_POST, "/api/alerts/dismiss"},
             };
             if (r.what == PADDY_NET_OTA_CHECK) { ota_check(); continue; } /* the Tab5's own software, see ota.c */
-            if (r.what == PADDY_NET_OTA_INSTALL) { ota_install(); continue; }
+            if (r.what == PADDY_NET_OTA_INSTALL) { ota_install_internal_stack(); continue; } /* a flash write: never on this task's PSRAM stack */
             if (r.what == PADDY_NET_THUMB) { /* the plate picture: also a JPEG, not JSON */
                 camera_fetch_thumb(r.body);
                 continue;
@@ -604,7 +614,7 @@ static bool revert_moved_server(void) {
     nvs_handle_t h;
     char prev[64] = "";
     size_t n = sizeof prev;
-    if (nvs_open("paddy", NVS_READWRITE, &h) != ESP_OK) return false;
+    if (nvs_open("paddy", NVS_READONLY, &h) != ESP_OK) return false;
     bool ok = nvs_get_str(h, "server_prev", prev, &n) == ESP_OK && prev[0];
     nvs_close(h);
     if (!ok) return false;
