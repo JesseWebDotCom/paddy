@@ -10,9 +10,13 @@ Which door, plate, nozzle and drying each filament likes, in plain words. <span 
 
 Paddy shows the same advice on the screen as **Print tips**: a card when you start a print, a door tip on the front page and a button under each spool on the Filaments page. You can turn them off. See [Settings](settings.md#print-tips). The words below are the words on the screens.
 
-![Web app: the Print tips page with a switch to show print tips and a row to show hidden start cards again](../img/web-screen-tips-light.png)
+![Tab5: PRINTING with the door tip Open door a little, PLA likes cool air, in the top left cell of the instruction grid, and Pause, Hold to stop and More](../img/tab5-print-tips.png)
 
-*The Print tips page lists the switches for tips.*
+*The door tip follows the filament in use.*
+
+![Tab5: the PLA tips sheet with a headline, three short lines, then plate, nozzle, drying and AMS notes, a source line and a Close button](../img/tab5-print-tips-sheet.png)
+
+*The tips sheet says where its advice comes from.*
 
 ## How to read this page
 
