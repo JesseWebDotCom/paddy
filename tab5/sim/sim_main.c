@@ -1392,6 +1392,34 @@ static void v7_shots(void) {
         paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);
     }
+    { /* the camera page against the mockup (redesign-pro-v7.html .cam): a 340 px column of four buttons, 104 px tall, 14 px apart, 36 px text; Light turns yellow when it is on */
+        int bad = 0;
+        v7_fixtures();
+        for (int on = 0; on < 2; on++) {
+            feed(on ? edit(PRINTING, "\"light\":false", "\"light\":true") : PRINTING);
+            paddy_ui_goto("camera"); spin(8);
+            static const char *const nm[4] = {"Snapshot", "Timelapse", "Light", "Full screen"};
+            lv_obj_t *bt[4];
+            for (int k = 0; k < 4; k++) {
+                bt[k] = find_label(lv_screen_active(), nm[k]);
+                if (!bt[k]) { lv_obj_t *pl = find_plain_label(lv_screen_active(), nm[k]); if (pl) bt[k] = lv_obj_get_parent(pl); } /* Snapshot is dimmed (view only): not pressable */
+                if (!bt[k]) { bad++; printf("  camera page: no %s button\n", nm[k]); continue; }
+                lv_area_t ar;
+                lv_obj_get_coords(bt[k], &ar);
+                if (ar.x2 - ar.x1 + 1 != 340 || ar.y2 - ar.y1 + 1 != 104) { bad++; printf("  camera page: %s is %dx%d, the mockup has 340x104\n", nm[k], ar.x2 - ar.x1 + 1, ar.y2 - ar.y1 + 1); }
+                if (k > 0 && bt[k - 1]) { lv_area_t pa; lv_obj_get_coords(bt[k - 1], &pa); if (ar.y1 - pa.y2 - 1 != 14) { bad++; printf("  camera page: gap before %s is %d, the mockup has 14\n", nm[k], ar.y1 - pa.y2 - 1); } }
+            }
+            if (bt[2]) {
+                lv_color_t c = lv_obj_get_style_bg_color(bt[2], LV_PART_MAIN);
+                const bool yellow = lv_color_to_u32(c) % 0x1000000 == 0xffe27a;
+                if (yellow != (on == 1)) { bad++; printf("  camera page: Light is %s with the light %s\n", yellow ? "yellow" : "not yellow", on ? "on" : "off"); }
+            }
+            if (on) { shot("camera-light-on"); } else { shot("camera-light-off"); }
+        }
+        if (!bad) printf("  camera page: matches the mockup\n");
+        EXPECT(bad == 0);
+        paddy_ui_goto("home"); spin(6);
+    }
     { /* every screen but Home has the ? help button (a "?" label) */
         static const char *const scr[] = {"controls", "speed", "fans", "move", "filaments", "settings", "display", "network", "wifi", "notices", "firmware", "what", "details", "camera", "history", "maint", "activity",
                                           "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};

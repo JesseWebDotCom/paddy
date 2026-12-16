@@ -1502,15 +1502,15 @@ static void build_camera(lv_obj_t *r) {
     lv_obj_t *live = box(feed, 22, 20, 104, 40, hx(0xc62828), rr(10));
     dot(live, 12, 15, 10, hx(0xffffff));
     lab(live, "LIVE", 22, hx(0xffffff), 30, 6, 70, LV_TEXT_ALIGN_LEFT);
-    const int bh = (fh - 3 * 14) / 4, sx = CX0 + fw + gap;
-    lv_obj_t *b = v7_btn(r, sx, fy, sw, bh, I_CAM, "Snapshot", 30, K_PRI, A_CLOSE, 0, 0);
+    const int bh = 104, sx = CX0 + fw + gap; /* the mockup: 104 px buttons, 14 px apart, 340 px wide, at the top of the 560 px column */
+    lv_obj_t *b = v7_btn(r, sx, fy, sw, bh, I_CAM, "Snapshot", 36, K_PRI, A_CLOSE, 0, 0);
     disable(b); /* the server has no call for a picture from this screen yet: view only */
-    v7_btn(r, sx, fy + (bh + 14), sw, bh, I_FILM, "Timelapse", 30, K_NORM, A_GO, S_TIMELAPSE, 0); /* the recordings */
+    v7_btn(r, sx, fy + (bh + 14), sw, bh, I_FILM, "Timelapse", 36, K_NORM, A_GO, S_TIMELAPSE, 0); /* the recordings */
     bool on = G.st.light;
-    lv_obj_t *lb = v7_btn(r, sx, fy + 2 * (bh + 14), sw, bh, I_BULB, "Light", 30, K_NORM, A_LIGHT, 0, 0);
+    lv_obj_t *lb = v7_btn(r, sx, fy + 2 * (bh + 14), sw, bh, I_BULB, "Light", 36, K_NORM, A_LIGHT, 0, 0);
     if (on) { lv_obj_set_style_bg_color(lb, hx(0xffe27a), 0); lv_obj_set_style_bg_opa(lb, LV_OPA_COVER, 0); lv_obj_set_style_border_width(lb, 0, 0); }
     if (on) for (uint32_t i = 0; i < lv_obj_get_child_count(lb); i++) { lv_obj_t *c = lv_obj_get_child(lb, (int32_t)i); lv_obj_set_style_text_color(c, hx(0x241706), 0); lv_obj_set_style_line_color(c, hx(0x241706), 0); }
     if (G.view) disable(lb);
-    v7_btn(r, sx, fy + 3 * (bh + 14), sw, bh, I_FULL, "Full screen", 30, K_NORM, A_CAMFS, 1, 0);
+    v7_btn(r, sx, fy + 3 * (bh + 14), sw, bh, I_FULL, "Full screen", 36, K_NORM, A_CAMFS, 1, 0);
 }
 static void cam_exit_icon(lv_obj_t *o) { v7_icon(o, I_SHRINK, 22, 22, 44, P.text); }
