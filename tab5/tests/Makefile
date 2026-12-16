@@ -2,11 +2,12 @@
 CC ?= cc
 CFLAGS = -std=c99 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -I../components/paddy_core
 
-test: test_core test_motion test_gesture test_ambient guide_check qr_check qr_stack tips_check
+test: test_core test_motion test_gesture test_ambient test_v7 guide_check qr_check qr_stack tips_check
 	./test_core
 	./test_motion
 	./test_gesture
 	./test_ambient
+	./test_v7
 	./guide_check
 	./qr_check
 	./qr_stack
@@ -17,7 +18,7 @@ test_core: test_core.c ../components/paddy_core/paddy_core.c ../components/paddy
 
 clean:
 	rm -f live_check guide_check qr_check qr_stack tips_check
-	rm -f test_gesture test_core test_motion test_ambient
+	rm -f test_v7 test_gesture test_core test_motion test_ambient
 	rm -rf test_core.dSYM
 
 # The motion sensor behind "Wake when someone is near" (every picture is made up in the test).
@@ -27,6 +28,9 @@ test_motion: test_motion.c ../components/paddy_core/paddy_motion.c ../components
 # Automatic light/dark and brightness from the room's brightness (every number is made up in the test).
 test_ambient: test_ambient.c ../components/paddy_core/paddy_ambient.c ../components/paddy_core/paddy_ambient.h
 	$(CC) $(CFLAGS) $(AMBFLAGS) -o $@ test_ambient.c ../components/paddy_core/paddy_ambient.c
+
+test_v7: test_v7.c ../components/paddy_core/paddy_v7.c ../components/paddy_core/paddy_v7.h ../components/paddy_core/paddy_core.c
+	$(CC) $(CFLAGS) -o $@ test_v7.c ../components/paddy_core/paddy_v7.c ../components/paddy_core/paddy_core.c -lm
 
 # The guidance rules (paddy_guide.c) against every mocked printer state (help/states.json, through guide_fixtures.h).
 guide_check: guide_check.c guide_fixtures.h ../components/paddy_ui/paddy_guide.c ../components/paddy_ui/paddy_guide.h ../components/paddy_ui/paddy_guide_data.h

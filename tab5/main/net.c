@@ -329,6 +329,16 @@ void net_apply_setup(const char *ssid, const char *pass, const char *server) {
     xEventGroupSetBits(ev, EV_SETUP | EV_RESTART);
 }
 
+/* ota_install writes flash, which aborts on a PSRAM stack, and this task's stack is in PSRAM: run it on a short task with an internal stack and wait. */
+static void ota_inst_task(void *arg) {
+    ota_install();
+    xTaskNotifyGive((TaskHandle_t)arg);
+    vTaskDelete(NULL);
+}
+static void ota_install_internal_stack(void) {
+    if (xTaskCreate(ota_inst_task, "ota_inst", 8192, xTaskGetCurrentTaskHandle(), 5, NULL) == pdPASS) ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+}
+
 static void req_task(void *arg) {
     (void)arg;
     req_t r;
@@ -369,15 +379,38 @@ static void req_task(void *arg) {
                 {PADDY_NET_CREATE, HTTP_METHOD_POST, "/api/people/create"},
                 {PADDY_NET_METHOD, HTTP_METHOD_POST, "/api/people/method"},
                 {PADDY_NET_DISMISS, HTTP_METHOD_POST, "/api/alerts/dismiss"},
+                {PADDY_NET_WATCHNOW, HTTP_METHOD_POST, "/api/watch/test"},
             };
             if (r.what == PADDY_NET_OTA_CHECK) { ota_check(); continue; } /* the Tab5's own software, see ota.c */
-            if (r.what == PADDY_NET_OTA_INSTALL) { ota_install(); continue; }
+            if (r.what == PADDY_NET_OTA_INSTALL) { ota_install_internal_stack(); continue; } /* a flash write: never on this task's PSRAM stack */
             if (r.what == PADDY_NET_THUMB) { /* the plate picture: also a JPEG, not JSON */
                 camera_fetch_thumb(r.body);
                 continue;
             }
             if (r.what == PADDY_NET_POSE) { /* a mascot pose: raw picture data, not JSON */
                 pose_fetch(r.body);
+                continue;
+            }
+            if (r.what == PADDY_NET_WIFISCAN) { /* the unit's own scan (the C6 does it): up to 8 networks, strongest first, "ssid<TAB>rssi" per line */
+                char *out = s_big;
+                size_t o = 0;
+                out[0] = 0;
+                wifi_scan_config_t sc = {.show_hidden = false};
+                if (out && esp_wifi_scan_start(&sc, true) == ESP_OK) {
+                    uint16_t n = 12;
+                    wifi_ap_record_t ap[12];
+                    if (esp_wifi_scan_get_ap_records(&n, ap) == ESP_OK) {
+                        for (int i = 0; i < n && o < 700; i++) { /* sorted by signal already; skip hidden names and repeats */
+                            if (!ap[i].ssid[0]) continue;
+                            bool dup = false;
+                            for (int j = 0; j < i; j++) if (!strcmp((char *)ap[i].ssid, (char *)ap[j].ssid)) dup = true;
+                            if (!dup) o += (size_t)snprintf(out + o, BIG_BUF - o, "%s\t%d\n", (char *)ap[i].ssid, (int)ap[i].rssi);
+                        }
+                    }
+                }
+                UI_LOCK();
+                paddy_ui_on_http(PADDY_NET_WIFISCAN, 200, out ? out : "", o);
+                UI_UNLOCK();
                 continue;
             }
             if (r.what == PADDY_NET_PHOTO) { /* a picture, not JSON: the camera module fetches and decodes it */
@@ -604,7 +637,7 @@ static bool revert_moved_server(void) {
     nvs_handle_t h;
     char prev[64] = "";
     size_t n = sizeof prev;
-    if (nvs_open("paddy", NVS_READWRITE, &h) != ESP_OK) return false;
+    if (nvs_open("paddy", NVS_READONLY, &h) != ESP_OK) return false;
     bool ok = nvs_get_str(h, "server_prev", prev, &n) == ESP_OK && prev[0];
     nvs_close(h);
     if (!ok) return false;
@@ -821,7 +854,7 @@ void net_start(const paddy_cfg_t *cfg) {
     reqq = xQueueCreate(8, sizeof(req_t));
     s_big = heap_caps_malloc(BIG_BUF, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!s_big) ESP_LOGW(TAG, "No memory for the history buffer; History, Maintenance and Activity will not load.");
-    xTaskCreate(req_task, "paddy_req", 12288, NULL, 5, NULL); /* it builds screens when an answer arrives */
-    xTaskCreate(net_task, "paddy_net", 10240, NULL, 5, NULL);
+    xTaskCreateWithCaps(req_task, "paddy_req", 20480, NULL, 5, NULL, MALLOC_CAP_SPIRAM); /* it builds screens when an answer arrives */
+    xTaskCreateWithCaps(net_task, "paddy_net", 20480, NULL, 5, NULL, MALLOC_CAP_SPIRAM); /* these two build screens: the first design's Home needs a deep stack, and a stack in PSRAM costs no internal memory */
     xTaskCreate(info_task, "paddy_info", 3072, NULL, 3, NULL);
 }

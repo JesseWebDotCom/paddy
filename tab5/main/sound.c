@@ -9,10 +9,12 @@
 #include "esp_codec_dev.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "paddy_app.h"
+#include "paddy_v7.h"
 
 static const char *TAG = "sound";
 
@@ -46,6 +48,12 @@ static bool quiet_now(void) {
 }
 
 void sound_play(int tone) {
+    { /* after a crash, a watchdog or a brownout: no sound for 120 s, and no tone twice in this boot, so a restart loop cannot beep */
+        static uint32_t played;
+        const int streak = boot_abnormal_streak();
+        if (!paddy_boot_sound_ok(streak, (uint32_t)(esp_timer_get_time() / 1000), played, tone)) return;
+        if (streak >= 1 && tone >= 0 && tone < 32) played |= 1u << tone;
+    }
     if (!q || !paddy_sound_allowed_quiet(s_mode, (paddy_tone_t)tone, quiet_now())) return;
     /* a tap that arrives while another tone is waiting is dropped, so a drumming finger cannot build a backlog */
     if (tone == PADDY_TONE_TAP && uxQueueMessagesWaiting(q) > 0) return;

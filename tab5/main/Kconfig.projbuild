@@ -40,6 +40,13 @@ menu "Paddy"
         help
             For testing the software update without touching the screen. Leave off.
 
+    config PADDY_MEM_SOAK
+        bool "Memory test: visit every screen and switch themes, logging free internal RAM"
+        default n
+        help
+            After boot the unit opens each screen in turn, logs "memsoak:" lines with the free and largest internal block, then
+            switches themes and visits screens 50 times to check for leaks. Also forces Wake when someone is near on. Leave off.
+
     config PADDY_OTA_TEST_CRASH
         bool "Update test: crash 10 s after boot, to prove the rollback"
         default n

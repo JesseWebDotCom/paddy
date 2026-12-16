@@ -178,8 +178,9 @@ static void make_shape(lv_obj_t *p, const help_el_t *e) {
         bw = bh = e->w * 2 * K; bx = (e->x - e->w) * K; by = (e->y - e->w) * K;
         o = box(p, bx, by, bw, bh, c, LV_RADIUS_CIRCLE);
     } else if (e->k == HK_TEXT) {
-        int px = quant(e->h * K), tw = 300 * K;
-        bx = e->x * K - tw / 2; by = e->y * K; bw = tw; bh = px + 12;
+        int px = quant(e->h * K), tw = 300 * K, cx = e->x * K, half = cx < ART_W - cx ? cx : ART_W - cx;
+        if (tw / 2 > half) tw = 2 * half; /* the text box stays inside the picture (it was wider than the picture's edge for a label near it) */
+        bx = cx - tw / 2; by = e->y * K; bw = tw; bh = px + 12;
         o = label(p, e->s, px, c, bx, by, tw, LV_TEXT_ALIGN_CENTER, false);
         lv_obj_set_height(o, bh);
     } else {

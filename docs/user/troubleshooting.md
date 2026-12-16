@@ -152,6 +152,18 @@ The front page takes the hotter of the bed and the nozzle. Over 45°C (113°F) i
 
 Paddy picks the door tip from the filament the printer says is in use. A spool with no AMS tag, or a printer that does not say which slot is active, can leave Paddy without a material. It then falls back to the print file's filament list and the job's temperatures. If all of these are missing, no tip shows. Turn on **Print tips** in **Menu, Print tips** if they are off, and see [Materials](materials.md).
 
+## If the Tab5 started in plain Pro {#tab5-safe-mode}
+
+The Tab5 stopped working and restarted on its own, so it started in [safe mode](tab5-safe-mode.md). Your saved theme is still there. Open **Settings, Display** and tap the **Back to** button to return to it. If it happens again, check its power cable and try another USB-C cable.
+
+## If the side columns look faded {#tab5-dim}
+
+The Tab5 dims the left rail and the right column after 15 quiet seconds of a print, and a touch brings them back. To stop it, turn off **Dim side columns while active** in **Settings, Display**. See [Dim the side columns](tab5-dimming.md).
+
+## If the Tab5 does not wake or does not follow the room {#tab5-camera-features}
+
+Wake when near and Auto appearance both use the Tab5's front camera. If the page says **Restart the Tab5 to start the camera**, power it off and on. If the **Wake when near** row is missing, the camera could not start. Both are untested on a real Tab5. See [Camera and wake when someone is near](tab5-camera.md#wake-near) and [Choose a theme and appearance](tab5-themes.md).
+
 ## Still need help?
 
 Open an [issue on GitHub](https://github.com/JesseWebDotCom/paddy/issues). Say your printer model, firmware version and what you saw. Leave out your access code.

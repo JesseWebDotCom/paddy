@@ -373,7 +373,7 @@ func TestSmokeAndFlameAreFailingButNeedTwoLooksInThirtySeconds(t *testing.T) {
 }
 
 func TestPrinterProblemsAreKnownWords(t *testing.T) {
-	for _, p := range []string{"toolhead-off", "plate-off", "knocked-loose", "toolhead-hit"} {
+	for _, p := range []string{"toolhead-off", "plate-off", "plate-missing", "knocked-loose", "toolhead-hit"} {
 		v, err := ParseVerdict(`{"status":"warning","problem":"` + p + `","confidence":0.6,"reason":"Look."}`)
 		if err != nil || v.Problem != p || v.Status != "warning" {
 			t.Fatalf("%s: %+v %v", p, v, err)
@@ -533,5 +533,18 @@ func TestCameraLightAndUnclearLooksNeverAlert(t *testing.T) {
 	t4.Observe(Verdict{Job: "J", Status: "ok", Class: ClassUnclear, At: 4012}, "warning")
 	if d := t4.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", Class: ClassPrint, At: 4024}, "warning"); !d.Alert {
 		t.Fatalf("an unclear look in between must not reset the count: %+v", d)
+	}
+}
+
+func TestStartLookNamesAMissingPlate(t *testing.T) {
+	for _, bed := range []string{"", "Textured PEI Plate"} {
+		n := stageNote(Input{Stage: StageStart, BedType: bed})
+		if !strings.Contains(n, "plate-missing") {
+			t.Fatalf("the look before a print must ask about a missing plate (bed %q): %s", bed, n)
+		}
+	}
+	v, err := ParseVerdict(`{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The heated bed is bare."}`)
+	if err != nil || ClassOf(v) != ClassPrint || v.Problem != "plate-missing" {
+		t.Fatalf("%+v %v", v, err)
 	}
 }

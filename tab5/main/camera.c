@@ -334,5 +334,5 @@ void camera_prepare(void) {
 /* Starts the camera task. camera_prepare() must have run, and the display must be up. */
 void camera_start(void) {
     if (!s_dec || !s_in || !s_out) return;
-    xTaskCreate(cam_task, "paddy_cam", 8192, NULL, 4, NULL);
+    xTaskCreateWithCaps(cam_task, "paddy_cam", 16384, NULL, 4, NULL, MALLOC_CAP_SPIRAM); /* it can build a screen (the first design's Home is deep); it never writes flash */
 }

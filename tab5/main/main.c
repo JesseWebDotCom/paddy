@@ -3,6 +3,7 @@
 
 #include "bsp/m5stack_tab5.h"
 #include "esp_heap_caps.h"
+#include "esp_memory_utils.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "lvgl.h"
@@ -12,6 +13,7 @@
 #include "nvs_flash.h"
 #include "paddy_app.h"
 #include "paddy_motion.h"
+#include "paddy_v7.h"
 #include "paddy_ui.h"
 
 static const char *TAG = "paddy";
@@ -19,7 +21,7 @@ static paddy_cfg_t cfg;
 
 void cfg_load(paddy_cfg_t *c) {
     memset(c, 0, sizeof *c);
-    c->theme = 0; /* Dark by default (the polished style); Display can pick Light or Auto */
+    c->theme = 0; /* Pro dark by default (the v7 look); Settings > Display can pick Pro light, Auto or Playful */
     c->anim = 1;
     c->tint = 0;
     c->sound = PADDY_SOUND_ALERTS;
@@ -32,6 +34,7 @@ void cfg_load(paddy_cfg_t *c) {
     c->dim = 2;
     c->pres_level = 2;
     c->auto_bright = 1;
+    c->dim_cols = 1;
     c->dark_from = 19;
     c->dark_to = 7;
     nvs_handle_t h;
@@ -42,10 +45,21 @@ void cfg_load(paddy_cfg_t *c) {
         n = sizeof c->server; nvs_get_str(h, "server", c->server, &n);
         n = sizeof c->token; nvs_get_str(h, "token", c->token, &n);
         int32_t v;
-        if (nvs_get_i32(h, "theme", &v) == ESP_OK) c->theme = v;
+        {   /* the old single Theme (0 dark, 1 light, 2 auto, 3 playful) becomes Theme + Appearance once: a unit keeps its look */
+            int32_t st;
+            bool has_style = nvs_get_i32(h, "style", &st) == ESP_OK;
+            if (nvs_get_i32(h, "theme", &v) == ESP_OK) {
+                int sty, app;
+                paddy_theme_migrate(v, &sty, &app);
+                c->theme = app;
+                c->style = has_style ? paddy_style_clamp(st) : sty;
+            } else if (has_style) c->style = paddy_style_clamp(st);
+        }
+        if (nvs_get_i32(h, "auto_last", &v) == ESP_OK && v >= 0 && v <= 2) c->auto_last = v;
         if (nvs_get_i32(h, "anim", &v) == ESP_OK) c->anim = v;
         if (nvs_get_i32(h, "tint", &v) == ESP_OK) c->tint = v;
         if (nvs_get_i32(h, "camhome", &v) == ESP_OK) c->cam_home = v != 0;
+        if (nvs_get_i32(h, "dimcols", &v) == ESP_OK) c->dim_cols = v != 0;
         if (nvs_get_i32(h, "sound", &v) == ESP_OK) c->sound = paddy_sound_mode_clamp(v);
         if (nvs_get_i32(h, "units", &v) == ESP_OK) c->units = v == PADDY_UNITS_F ? PADDY_UNITS_F : PADDY_UNITS_C;
         if (nvs_get_i32(h, "clock24", &v) == ESP_OK) c->clock24 = v != 0;
@@ -88,10 +102,25 @@ void flash_dark(bool dark) {
     }
 }
 
+/* Every flash write calls this first: a task with its stack in PSRAM aborts on a flash write (the cache is off), so a write from one is a bug and is caught at
+ * once, in the first run, not on a rare path. tools/check_flash_writes.py keeps the list of files that may write at all. */
+/* paddy_panic_amp_off (boot.c, in the panic handler): the I2S transmitter is stopped with one register write before the crash text prints; the amplifier itself is switched off at the start of the next boot. */
+void paddy_flash_stack_check(const char *who) {
+    int here;
+    if (!esp_ptr_internal(&here)) {
+        ESP_LOGE("flash", "%s: a flash write on a task whose stack is in PSRAM", who);
+        abort();
+    }
+}
+
 typedef struct { char key[16]; char val[120]; int ival; bool is_int; } cfgw_t;
 static QueueHandle_t s_cfgq;
 
 static void cfg_write_now(const cfgw_t *w) {
+    paddy_flash_stack_check("cfg_write");
+#ifdef CONFIG_PADDY_MEM_SOAK
+    { int here; ESP_LOGI("memsoak", "cfg write %s: stack %p internal=%d", w->key, (void *)&here, (int)esp_ptr_internal(&here)); }
+#endif
     nvs_handle_t h;
     if (nvs_open("paddy", NVS_READWRITE, &h) != ESP_OK) return;
     bool erase = !w->is_int && !w->val[0];
@@ -175,17 +204,100 @@ static void ui_backlight(int pct, void *u) { (void)u; s_bl_pct = pct; bsp_displa
 static void ui_presence(int mode, void *u) { (void)u; presence_mode(mode); } /* the idle screen says when the front camera may look for someone */
 static void ui_ambient(bool want, void *u) { (void)u; presence_ambient(want); } /* Theme: Auto wants the room's brightness from the front camera */
 
+#ifdef CONFIG_PADDY_MEM_SOAK
+/* Memory test (Kconfig PADDY_MEM_SOAK): free internal RAM on every screen, then 50 theme and screen cycles to look for a leak. */
+static void soak_log(const char *what) {
+    ESP_LOGI("memsoak", "%-12s internal %u largest %u psram %u", what, (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+             (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+}
+static void soak_go(const char *s) {
+    bsp_display_lock(0);
+    paddy_ui_goto(s);
+    bsp_display_unlock();
+    vTaskDelay(pdMS_TO_TICKS(1500));
+}
+static void soak_task(void *arg) {
+    static const char *const scr[] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move", "history", "maint",
+        "notices", "activity", "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers",
+        "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed"};
+    { /* safe-mode proof: the first soak boot crashes on purpose once (a null write, a real panic reset); the boot after it must say "safe mode" and show Pro */
+        nvs_handle_t h;
+        int32_t done = 0;
+        if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) { nvs_get_i32(h, "crashtest", &done); nvs_close(h); }
+        if (!done) {
+            cfg_save_int("crashtest", 1);
+            vTaskDelay(pdMS_TO_TICKS(20000));
+            ESP_LOGW("memsoak", "crash test: writing to address 0 now");
+            *(volatile int *)0 = 1;
+        } else {
+            cfg_save_int("crashtest", 0);
+            ESP_LOGW("memsoak", "crash test: this boot follows the deliberate crash (abnormal streak %d)", boot_abnormal_streak());
+        }
+    }
+    vTaskDelay(pdMS_TO_TICKS(3000));
+    soak_log("boot+3s");
+    vTaskDelay(pdMS_TO_TICKS(37000));
+    soak_log("boot+40s");
+    for (unsigned i = 0; i < sizeof scr / sizeof scr[0]; i++) { soak_go(scr[i]); soak_log(scr[i]); }
+    soak_go("home");
+    soak_log("home again");
+    /* every theme in both appearances, plus Auto, on Home (each theme's own Home layout is built), then a pref change in the middle (Units) */
+    for (int t = 0; t < 7; t++) {
+        bsp_display_lock(0);
+        paddy_ui_set_style_pref(t < 2 ? 0 : t < 4 ? 1 : 2);
+        paddy_ui_set_appearance_pref(t == 6 ? 2 : t % 2);
+        bsp_display_unlock();
+        soak_go("home");
+        vTaskDelay(pdMS_TO_TICKS(2500));
+        char w[24];
+        snprintf(w, sizeof w, "theme %d", t);
+        soak_log(w);
+    }
+    for (int n = 1; n <= 150; n++) {
+        bsp_display_lock(0);
+        paddy_ui_set_style_pref(n % 3);
+        paddy_ui_set_appearance_pref(n % 3);
+        bsp_display_unlock();
+        soak_go("home");
+        vTaskDelay(pdMS_TO_TICKS(500));
+        soak_go(scr[(n * 7) % (sizeof scr / sizeof scr[0])]);
+        soak_go("settings");
+        if (n == 75) { bsp_display_lock(0); paddy_ui_set_units_pref(n & 1); bsp_display_unlock(); soak_log("pref change (units)"); }
+        if (n % 25 == 0) { char w[24]; snprintf(w, sizeof w, "cycle %d", n); soak_log(w); }
+    }
+    soak_go("home");
+    soak_log("after 150");
+    vTaskDelete(NULL);
+}
+#endif
+
+#ifdef CONFIG_PADDY_MEM_SOAK
+#define IF_SOAK_ON || 1
+#else
+#define IF_SOAK_ON
+#endif
 void app_main(void) {
     esp_err_t e = nvs_flash_init();
     if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         nvs_flash_erase();
         nvs_flash_init();
     }
+    bsp_feature_enable(BSP_FEATURE_SPEAKER, false); /* the amplifier off at the very start of every boot: a restart after a crash must not leave it driving a dead I2S stream (a buzz or beep) */
     boot_early();
     cfg_load(&cfg);
+    const int bad_streak = boot_abnormal_streak();
+    int held_style = 0;
+    const bool safe_mode = paddy_boot_safe_mode(bad_streak);
+    ESP_LOGI(TAG, "boot decision: abnormal restarts in a row %d -> %s", bad_streak, bad_streak >= 1 ? "safe mode" : "normal start"); /* the last restart was a crash, a watchdog or a brownout: Pro for this boot, the saved theme untouched */
+    if (safe_mode) {
+        ESP_LOGW(TAG, "safe mode: %d abnormal restart(s) in a row; theme style %d is kept in memory only for this boot, Pro is shown", bad_streak, cfg.style);
+        if (paddy_boot_reset_theme(bad_streak) && cfg.style != 0) { cfg_save_int("style", 0); ESP_LOGW(TAG, "3 failed starts in a row: the saved theme is back to Pro"); }
+        held_style = cfg.style;
+        cfg.style = 0;
+    }
     camera_prepare(); /* before the display: it needs internal DMA memory */
     mirror_prepare(); /* the JPEG encoder for the screen picture, built before Wi-Fi, the camera and the screens use up the internal heap */
-    presence_boot(cfg.presence != 0, cfg.theme == 2, cfg.pres_level); /* the front camera, only when "Wake when someone is near" is on or Theme is Auto; after the two JPEG users above, before the display (LESSONS.md) */
+    presence_boot(cfg.presence != 0 IF_SOAK_ON, cfg.theme == 2, cfg.pres_level); /* the front camera, only when "Wake when someone is near" is on or Theme is Auto; after the two JPEG users above, before the display (LESSONS.md) */
 
     /* LVGL's draw and rotation buffers go in PSRAM. The board package's default puts them in internal DMA memory,
      * which the JPEG decoder and Wi-Fi also need; with all three there was not enough ("Not enough memory for LVGL
@@ -196,6 +308,7 @@ void app_main(void) {
         .double_buffer = 1,
         .flags = {.buff_dma = false, .buff_spiram = true, .sw_rotate = true},
     };
+    dcfg.lvgl_port_cfg.task_stack = 12288; /* the default 7168 overflowed when the first design's Home was built (Detailed): the restart loop of 2026-12-15 */
     lv_display_t *disp = bsp_display_start_with_config(&dcfg);
     if (!disp) {
         ESP_LOGE(TAG, "The display did not start. Check the Tab5 is the 5 inch model and power-cycle it.");
@@ -207,10 +320,11 @@ void app_main(void) {
     paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
                          ui_fetch, ui_post, ui_backlight, ui_presence, ui_ambient, NULL};
     /* by field name: a positional list with fields missing is an error with the compiler that ESP-IDF 6.1 ships (-Wmissing-field-initializers) */
-    paddy_ui_prefs_t pf = {.theme = cfg.theme, .anim = cfg.anim != 0, .tint = cfg.tint != 0, .sound = cfg.sound, .units = cfg.units,
+    paddy_ui_prefs_t pf = {.theme = cfg.theme, .style = cfg.style, .auto_last = cfg.auto_last, .anim = cfg.anim != 0, .tint = cfg.tint != 0, .sound = cfg.sound, .units = cfg.units,
                            .clock24 = cfg.clock24 != 0, .quiet_on = cfg.quiet_on != 0, .quiet_from = cfg.quiet_from, .quiet_to = cfg.quiet_to,
                            .idle_min = cfg.idle_min, .tz_min = cfg.tz_min, .volume = cfg.volume, .off_min = cfg.off_min, .dim = cfg.dim};
     pf.cam_home = cfg.cam_home != 0;
+    pf.dim_cols = cfg.dim_cols != 0;
     pf.help = cfg.help;
     pf.tips = cfg.tips;
     pf.tipn = cfg.tipn;
@@ -221,10 +335,17 @@ void app_main(void) {
     pf.dark_to = cfg.dark_to;
     bsp_display_lock(0);
     paddy_ui_init(&cb, &pf);
+    if (safe_mode) {
+        paddy_ui_set_safe_style(held_style);
+    }
     paddy_ui_set_presence_state(presence_ui_state()); /* hides the setting when the camera did not start */
     lv_refr_now(NULL); /* the first page is drawn before the light comes on: no grey flash of LVGL's default screen */
     bsp_display_unlock();
     bsp_display_backlight_on();
+#ifdef CONFIG_PADDY_MEM_SOAK
+    xTaskCreate(soak_task, "memsoak", 12288, NULL, 3, NULL);
+#endif
+   
     s_display_up = true;
     cfg_writer_start();
     presence_start(); /* the task; it stays idle until the setting is on and the idle screen is up */

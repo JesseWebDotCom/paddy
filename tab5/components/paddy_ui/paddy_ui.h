@@ -35,7 +35,8 @@ typedef struct {
 /* The calls above that go to the server, and how the answer is told apart. */
 enum {
     PADDY_NET_HISTORY = 1, PADDY_NET_AUDIT, PADDY_NET_PEOPLE,
-    PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS,
+    PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS, PADDY_NET_WIFISCAN, /* asks the unit to scan for nearby networks; the answer is "ssid<TAB>rssi" lines through paddy_ui_on_http */
+    PADDY_NET_WATCHNOW, /* POST /api/watch/test: AI Watch looks at the bed again now */
     PADDY_NET_SNAPS,  /* GET: the photo list */
     PADDY_NET_THUMB,  /* POST: body is "slot\nplate\nname"; the plate picture comes back through paddy_ui_set_thumb */
     PADDY_NET_OTA_CHECK,   /* POST: ask the server for the newest Tab5 software; the answer comes through paddy_ui_set_update */
@@ -45,7 +46,9 @@ enum {
 };
 
 typedef struct {
-    int theme;  /* 0 dark, 1 light */
+    int theme;  /* the Appearance: 0 Dark, 1 Light, 2 Auto (an old saved 3 is migrated by the caller with paddy_theme_migrate) */
+    int auto_last; /* Auto's last shown palette: 0 none, 1 dark, 2 light; the first frame of a boot uses it until the camera has a reading */
+    int style;  /* the Theme: 0 Pro, 1 Playful (paddy_v7.h) */
     bool anim;  /* Animations switch */
     bool tint;  /* flat status tint */
     int sound;  /* paddy_sound_mode_t: Off, Alerts (default), All taps */
@@ -59,6 +62,7 @@ typedef struct {
     int off_min;              /* minutes after the saver starts before the screen turns off: 0 never, 10, 30, 60 */
     int dim;                  /* saver brightness: 1 Low, 2 Medium, 3 High; 0 means Medium */
     int help;                 /* the welcome tour: 100 once finished, otherwise how many times it was skipped */
+    bool dim_cols;            /* "Dim side columns while active" (default on) */
     bool cam_home;            /* "Show camera on home": default off on the Tab5; the front page shows the plate picture instead */
     int tips, tipn;           /* tips: bit i set once tip i is retired; tipn: two bits per tip, how many times it was shown */
     bool presence;            /* "Wake when someone is near": off by default. The server's setting is the source, this is the Tab5's copy */
@@ -116,6 +120,7 @@ void paddy_ui_set_found_server(const char *host_port); /* offered by mDNS, shown
 void paddy_ui_set_wifi_status(const char *text);       /* "Connecting...", "Connected", an error */
 void paddy_ui_set_server_label(const char *text);      /* shown on the network page */
 void paddy_ui_set_role(bool view_only);                /* from GET /api/session: a view-only screen cannot control the printer */
+void paddy_ui_set_safe_style(int style); /* safe mode: the saved style held back for this boot (0 = none); Settings > Display offers "Try <style> again" */
 void paddy_ui_notice(const char *msg, bool bad);       /* a short message at the bottom for a few seconds (the server's own words) */
 /* The answer to a call the screens asked for (fetch or post). status is -1 when the server could not be reached. */
 void paddy_ui_on_http(int what, int status, const char *body, size_t len);
@@ -129,7 +134,18 @@ int paddy_ui_font_count(void);                   /* how many font sizes exist (e
 int paddy_ui_text_width(const char *text, int px); /* the width of one line in the real font, for the fit test */
 int paddy_ui_dialog(void);                /* the timed dialog that is up: paddy_dlg_t, PADDY_DLG_NONE for none */
 int paddy_ui_stage(void);                 /* the saver's stage: paddy_screen_t FULL, DIM or OFF */
-int paddy_ui_theme_shown(void);           /* the palette on screen: 1 light, 0 dark (Auto included) */
+void paddy_ui_set_tint_pref(bool on);
+void paddy_ui_set_style_pref(int style);    /* tests and the simulator: Settings > Theme (Pro or Playful) */
+void paddy_ui_set_appearance_pref(int a);   /* Settings > Appearance (0 Dark, 1 Light, 2 Auto) */
+void paddy_ui_set_theme_pref(int pref);    /* tests and the simulator: choose a theme as Settings does */
+void paddy_ui_set_units_pref(int units); /* the simulator and tests: PADDY_UNITS_C or _F */
+void paddy_ui_set_anim_pref(bool on);  /* the simulator and tests */
+void paddy_ui_set_dim_pref(bool on);   /* the simulator and tests: "Dim side columns while active" */
+bool paddy_ui_cols_dimmed(void);
+int paddy_ui_info_pages(void); /* tests: pages of the open details sheet, 0 when it is closed */
+int paddy_ui_info_page(void);
+void paddy_ui_dim_probe(double *normal_rail, double *dimmed_rail, double *dimmed_page, bool *differs); /* tests: WCAG ratios of the main text */       /* the rail and the status column are in their calm level now */
+int paddy_ui_theme_shown(void);           /* the look on screen: 0 Pro dark, 1 Pro light, 2 Playful (Auto included) */
 bool paddy_ui_fading(void);               /* the cross fade between the two palettes is running */
 int paddy_ui_backlight_target(void);      /* the percent the backlight is heading for (the saver's own levels win while it is up) */
 bool paddy_ui_ambient_wanted(void);       /* the screens asked the camera code for ambient samples */

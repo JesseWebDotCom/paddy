@@ -88,15 +88,29 @@ def _wrap(tag, body):
 HERO_IMG = "docs/img/"
 
 
-def heroes_readme():
-    return ('<p align="center">\n'
-            '<img src="docs/img/hero-tab5.svg" width="520" alt="Paddy on an M5Stack Tab5 during a print: PRINTING, percent done, time left, four instruction cells, and Pause, Hold to stop and More buttons">\n'
-            '</p>')
+HERO_GIF = "tab5-v7-hero-printing.gif"
+
+
+def _alt(name):
+    """The alt text of a picture, from docs/img/alt.json (the one place the words live)."""
+    import json
+    return json.loads((ROOT / "docs" / "img" / "alt.json").read_text(encoding="utf-8"))[name].replace('"', "&quot;")
+
+
+def hero_readme():
+    """The animation first. A reader who asked their system for less motion gets the still picture."""
+    return ('<p align="center">\n<picture>\n'
+            '<source media="(prefers-reduced-motion: reduce)" srcset="docs/img/tab5-v7-home-printing.png">\n'
+            '<img src="docs/img/%s" width="640" alt="%s">\n</picture>\n</p>' % (HERO_GIF, _alt(HERO_GIF)))
+
+
+def themes_readme():
+    return ('<p align="center">\n<img src="docs/img/tab5-v7-themes.png" width="820" alt="%s">\n<br><sub>Pro, Playful and Detailed</sub>\n</p>' % _alt("tab5-v7-themes.png"))
 
 
 def heroes_docs():
-    return ('![Paddy on an M5Stack Tab5 during a print: PRINTING, percent done, time left, four instruction cells, and Pause, Hold to stop and More buttons](../img/hero-tab5.svg)\n\n'
-            "![Paddy's web app on an iPhone held sideways during a print, light theme: PRINTING, percent done, time left and the Pause button](../img/hero-iphone-light.svg)")
+    return ('![%s](../img/%s)\n\n'
+            "![Paddy's web app on an iPhone held sideways during a print, light theme: PRINTING, percent done, time left and the Pause button](../img/hero-iphone-light.svg)" % (_alt(HERO_GIF), HERO_GIF))
 
 
 WATCH_HEAD = "Watches your print for you"
@@ -127,13 +141,13 @@ def readme_pitch():
     links = " · ".join(_links("[%s](%s)" % (label, target), True) for label, target in p["links"])
     screens = " · ".join(_md_to_html_inline(_links("[%s](%s)" % (label, target), True)) for label, target, _ in p["screens"])
     head = "\n\n".join([
-        '<p align="center"><img src="docs/img/mascot.png" width="120" alt="Paddy, the little touchscreen mascot"></p>',
+        hero_readme(),
         '<h1 align="center">%s</h1>' % html.escape(p["headline"]),
         '<h3 align="center">%s</h3>' % html.escape(p["tagline"]),
         '<p align="center">%s</p>' % html.escape(p["description"]),
         '<div align="center">\n\n%s\n\n</div>' % links,
         '<p align="center"><b>Pick your screen:</b> %s</p>' % screens,
-        heroes_readme(),
+        themes_readme(),
         '<p align="center">%s</p>' % _md_to_html_inline(_links(p["sections"]["Server"], True)),
         '<p align="center">%s</p>' % html.escape(p["notice"]),
     ])

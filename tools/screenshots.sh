@@ -20,7 +20,7 @@ mkdir -p "$IMG"
 
 if [ "${1:-}" != "--post" ]; then
 # start clean so a picture whose shot was removed disappears
-rm -f "$IMG"/web-*.png "$IMG"/tab5-*.png "$IMG"/hero-*.svg "$IMG"/frame-*.svg
+rm -f "$IMG"/web-*.png "$IMG"/tab5-*.png "$IMG"/tab5-*.gif "$IMG"/hero-*.svg "$IMG"/frame-*.svg
 
 # 1. a free port from 8191 up
 PORT=8191
@@ -78,8 +78,10 @@ png "$WORK/sim-main/ref-light-wake-near.bmp"  tab5-wake-near
 png "$WORK/sim-main/about.bmp"               tab5-about
 png "$WORK/sim-main/tip-chip-about.bmp"       tab5-print-tips
 png "$WORK/sim-main/tip-details-sheet.bmp"    tab5-print-tips-sheet
+# the redesigned screens and the README animation (tools/screenshots_v7.sh prints the names it wrote on its last line)
+SIM_FILES="$SIM_FILES $(bash tools/screenshots_v7.sh "$IMG" "$WORK" | tail -1)"
 else
-  SIM_FILES=$(cd "$IMG" && ls tab5-*.png | tr '\n' ' ')   # --post: only shrink, frame and list the pictures that are already there
+  SIM_FILES=$(cd "$IMG" && ls tab5-*.png tab5-*.gif | tr '\n' ' ')   # --post: only shrink, frame and list the pictures that are already there
 fi
 
 # 5. keep files small

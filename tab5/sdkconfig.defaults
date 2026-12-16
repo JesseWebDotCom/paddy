@@ -61,3 +61,7 @@ CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 # Wake when someone is near (main/presence.c): the front camera's sensor driver. The BSP lists SC202CS for the Tab5 (M5Stack calls the
 # sensor SC2356). An existing sdkconfig keeps old values over these defaults, so set it there too (idf.py menuconfig, or add the line).
 CONFIG_CAMERA_SC202CS=y
+
+# Small allocations go to PSRAM too (2026-12-15): the default 16384 sent every malloc up to 16 KB, which is every LVGL object, label and font cache,
+# to the 300 KB of internal RAM, and left 6 KB free once the screens were up. Wi-Fi, DMA and the C6 link ask for internal memory by caps, so they keep it.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=512

@@ -21,11 +21,14 @@
 #include "esp_timer.h"
 #include "esp_rom_sys.h"
 #include "esp_private/panic_internal.h"
+#include "hal/i2s_ll.h"
+#include "soc/i2s_struct.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "riscv/rvruntime-frames.h"
 #include "nvs.h"
 #include "paddy_app.h"
+#include "paddy_v7.h"
 
 static const char *TAG = "boot";
 
@@ -44,7 +47,13 @@ static RTC_NOINIT_ATTR struct {
 
 /* Linked in with -Wl,--wrap=esp_panic_handler (main/CMakeLists.txt): runs first on every panic, then hands over to ESP-IDF. */
 extern void __real_esp_panic_handler(panic_info_t *info);
+/* The speaker amplifier's enable line sits behind an I2C port expander, which cannot be driven safely inside a panic. What can: the I2S transmitter, whose DMA
+ * would otherwise keep looping the last buffer (a held tone) for the whole backtrace print. One register write stops it; no driver call. */
+static inline void IRAM_ATTR paddy_panic_amp_off(void) { i2s_ll_tx_stop(I2S_LL_GET_HW(CONFIG_BSP_I2S_NUM)); }
+
 void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info) {
+    paddy_panic_amp_off();
+    esp_rom_printf("panic: speaker stream stopped\n"); /* seen in the capture before the crash text */
     const RvExcFrame *f = (const RvExcFrame *)info->frame;
     s_pan.magic = 0;
     s_pan.pc = (uint32_t)(uintptr_t)info->addr;
@@ -127,7 +136,9 @@ static int label_for(int r, bool expected) {
 
 void boot_stage(int stage) { s_rtc.magic = MAGIC; s_rtc.stage = (uint32_t)stage; }
 
+extern void paddy_flash_stack_check(const char *who);
 void boot_early(void) {
+    paddy_flash_stack_check("boot_early");
     s_reset = (int)esp_reset_reason();
     s_rom = (int)esp_rom_get_reset_reason(0); /* the chip's own cause code: tells a power glitch from an RTC or super watchdog */
     bool rtc_ok = s_rtc.magic == MAGIC && s_reset != ESP_RST_POWERON;
@@ -171,6 +182,16 @@ void boot_early(void) {
     }
     ESP_LOGW(TAG, "boot %u: reset=%s expected=%d stage=%s previous run %d s", (unsigned)s_h.n, reset_name(s_reset), s_expected,
              stage_name(s_prev_stage), s_prev_up);
+}
+
+/* How many restarts in a row (this boot first) were a crash, a watchdog or a brownout. */
+int boot_abnormal_streak(void) {
+    int k[KEEP], n = 0;
+    for (int i = 0; i < KEEP && i < (int)s_h.n; i++) {
+        const int w = s_h.why[i];
+        k[n++] = (w == L_CRASH || w == L_WATCHDOG) ? 1 : w == L_LOWPOWER ? 2 : 0; /* power on, USB, external, software restart and update are all normal */
+    }
+    return paddy_boot_streak(k, n);
 }
 
 void boot_history_text(char *out, size_t n) {
@@ -268,6 +289,18 @@ static void post_touch(void) {
 
 void boot_tick(void) {
     s_rtc.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000);
+    if (s_rtc.uptime_s >= 40) { /* once: how close the screen-building tasks came to the end of their stacks (bytes never used) */
+        static bool logged;
+        if (!logged) {
+            logged = true;
+            static const char *const T[] = {"taskLVGL", "paddy_net", "paddy_req", "paddy_cam", "mirror"};
+            for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) {
+                TaskHandle_t h = xTaskGetHandle(T[i]);
+                if (h) ESP_LOGI(TAG, "stack never used: %s %u bytes", T[i], (unsigned)uxTaskGetStackHighWaterMark(h));
+            }
+            ESP_LOGI(TAG, "free internal %u KB, largest block %u KB", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024), (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
+        }
+    }
     if (s_sent) post_touch();
     if (!s_sent && s_tries < 40) {
         s_tries++;

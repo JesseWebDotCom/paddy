@@ -21,7 +21,9 @@ Menu, **Display**.
 
 | Setting | Where | Choices and default | What it does |
 |---|---|---|---|
-| Theme | Web and Tab5 | Dark, Light, Auto. Default: Dark. | Picks the colors. Auto follows the device's own light or dark setting on the web. On the Tab5 it follows the room's brightness, seen through the front camera, and goes by the clock when no camera works. See [Auto appearance](#auto-appearance). |
+| Appearance | Web and Tab5 | Dark, Light, Auto. Default: Dark. | Picks the brightness of the colors. Auto follows the device's own light or dark setting on the web. On the Tab5 it follows the room's brightness, seen through the front camera, and goes by the clock when no camera works. See [Auto appearance](#auto-appearance). |
+| Theme | Tab5 only | Pro, Playful, Detailed. Default: Pro. | Picks the layout and style. See [Choose a theme and appearance](tab5-themes.md). |
+| Dim side columns while active | Tab5 only | On or off. Default: on. | Calms the left rail and the right column after 15 quiet seconds of a print. See [Dim the side columns](tab5-dimming.md). |
 | Start the clock screen after | Web and Tab5 | 1, 2, 5, 10, 15 or 30 minutes, or Never. Default: 5 minutes. | Starts a dim clock after this long without a touch. While a print runs it waits at least 10 minutes. It never starts over the camera, a message, help or an alert. The first touch wakes it and presses nothing. |
 | Screen off after | Web and Tab5 | Never, 10, 30 or 60 minutes. Default: 30 minutes. | Turns the screen dark this long after the saver starts. During a print the saver stays dim and the screen does not go dark. |
 | Saver brightness | Web and Tab5 | Low, Medium, High. Default: Medium. | How bright the saver clock is. On the Tab5 these are 5, 12 and 25 percent of full brightness. |
@@ -32,7 +34,7 @@ Menu, **Display**.
 
 ## Wake when someone is near {#wake-near}
 
-Web: Menu, **Display**. Tab5: Menu, **Wake when near**. <span class="tag untested">Untested</span> The server keeps these two, in `settings.json`, and the Tab5 follows the server. The camera is on the Tab5 and stays there. See [the Tab5 guide](tab5-guide.md#wake-near) and [Privacy](privacy.md#front-camera).
+Web: Menu, **Display**. Tab5: Settings, then More, **Wake when near**. <span class="tag untested">Untested</span> The server keeps these two, in `settings.json`, and the Tab5 follows the server. The camera is on the Tab5 and stays there. See [Camera and wake when someone is near](tab5-camera.md#wake-near) and [Privacy](privacy.md#front-camera).
 
 | Setting | Where | Choices and default | What it does |
 |---|---|---|---|
@@ -42,12 +44,12 @@ Web: Menu, **Display**. Tab5: Menu, **Wake when near**. <span class="tag unteste
 
 ## Auto appearance {#auto-appearance}
 
-Web: Menu, **Display**. Tab5: Menu, **Display**, choose **Auto** in the Theme row, then **Auto settings**. <span class="tag untested">Untested</span> The server keeps these two settings, in `settings.json`, and the Tab5 follows the server. The camera is on the Tab5 and stays there. See [the Tab5 guide](tab5-guide.md#auto-appearance) and [Privacy](privacy.md#front-camera).
+Web: Menu, **Display**. Tab5: Settings, **Display**, choose **Auto** in the Appearance row, then **Auto settings**. <span class="tag untested">Untested</span> The server keeps these two settings, in `settings.json`, and the Tab5 follows the server. The camera is on the Tab5 and stays there. See [Choose a theme and appearance](tab5-themes.md) and [Privacy](privacy.md#front-camera).
 
 | Setting | Where | Choices and default | What it does |
 |---|---|---|---|
-| Auto brightness | Web and Tab5 | On or off. Default: on. | With Theme on Auto, the Tab5's backlight follows the room's brightness, never below 25 percent. The saver's own levels still apply. It reads: "Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent." The web app shows this note too, and says it applies to the Tab5. |
-| Dark hours (From, To) | Web and Tab5 | Two different hours. Default: 19:00 to 07:00. | The hours the Tab5 is dark when its Theme is Auto and its front camera cannot be used. The window can cross midnight. It uses your server's time zone. |
+| Auto brightness | Web and Tab5 | On or off. Default: on. | With Appearance on Auto, the Tab5's backlight follows the room's brightness, never below 25 percent. The saver's own levels still apply. It reads: "Uses the Tab5's front camera on the Tab5 only. Pictures are never saved or sent." The web app shows this note too, and says it applies to the Tab5. |
+| Dark hours (From, To) | Web and Tab5 | Two different hours. Default: 19:00 to 07:00. | The hours the Tab5 is dark when its Appearance is Auto and its front camera cannot be used. The window can cross midnight. It uses your server's time zone. |
 
 With Wake when someone is near off, Auto takes one short look about every 45 seconds, and only while Theme is Auto. The Theme choice itself is not saved on the server.
 

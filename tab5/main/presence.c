@@ -108,13 +108,29 @@ static int guard_try(void) {
     return (int)v;
 }
 
-static void guard_set(int v) {
+/* The presence task keeps its stack in PSRAM, and a flash write (NVS) asserts when it runs on a PSRAM stack. So the writes run on a short task with an
+ * internal stack and the caller waits for it (the marker must be on flash before the camera starts). */
+typedef struct { int v; const char *bad; TaskHandle_t who; } nvsw_t;
+extern void paddy_flash_stack_check(const char *who);
+static void nvs_write_task(void *arg) {
+    paddy_flash_stack_check("presence_nvs");
+    nvsw_t *w = arg;
     nvs_handle_t h;
-    if (nvs_open("paddy", NVS_READWRITE, &h) != ESP_OK) return;
-    nvs_set_i32(h, "pres_try", v);
-    nvs_commit(h);
-    nvs_close(h);
+    if (nvs_open("paddy", NVS_READWRITE, &h) == ESP_OK) {
+        if (w->bad) nvs_set_str(h, "pres_bad", w->bad);
+        nvs_set_i32(h, "pres_try", w->v);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+    xTaskNotifyGive(w->who);
+    vTaskDelete(NULL);
 }
+static void nvs_write_internal(int v, const char *bad) {
+    nvsw_t w = {v, bad, xTaskGetCurrentTaskHandle()};
+    if (xTaskCreate(nvs_write_task, "pres_nvs", 3072, &w, 5, NULL) == pdPASS) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(3000));
+}
+
+static void guard_set(int v) { nvs_write_internal(v, NULL); }
 
 static bool bad_here(void) {
     nvs_handle_t h;
@@ -129,13 +145,7 @@ static bool bad_here(void) {
 
 static void mark_bad(const char *why) {
     ESP_LOGE(TAG, "The front camera is off for this build: %s. Wake when someone is near is hidden. It is tried again after an update.", why);
-    nvs_handle_t h;
-    if (nvs_open("paddy", NVS_READWRITE, &h) == ESP_OK) {
-        nvs_set_str(h, "pres_bad", esp_app_get_description()->version);
-        nvs_set_i32(h, "pres_try", 0);
-        nvs_commit(h);
-        nvs_close(h);
-    }
+    nvs_write_internal(0, esp_app_get_description()->version);
     s_state = PRESENCE_UNAVAILABLE;
 }
 

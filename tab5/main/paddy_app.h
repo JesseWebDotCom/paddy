@@ -17,6 +17,9 @@ typedef struct {
     char server[64];
     char token[80];
     int theme, anim, tint;
+    int auto_last;   /* the last palette Auto showed: 0 none, 1 dark, 2 light (so the first frame after a restart is not a flash) */
+    int style;       /* Settings > Theme: 0 Pro (default), 1 Playful; theme above is the Appearance */
+    int dim_cols;    /* "Dim side columns while active": 1 (default) */
     int cam_home;    /* "Show camera on home": 0 (default) shows the plate picture */
     int sound; /* paddy_sound_mode_t: Off, Alerts (default), All taps */
     int units;       /* PADDY_UNITS_C or PADDY_UNITS_F */
@@ -37,6 +40,7 @@ typedef struct {
 
 void cfg_load(paddy_cfg_t *c);
 void cfg_save_str(const char *key, const char *val);
+void paddy_flash_stack_check(const char *who); /* call before any flash write: aborts when the task's stack is in PSRAM */
 void cfg_save_int(const char *key, int val);
 
 /* net.c */
@@ -63,6 +67,7 @@ void ota_install(void);
 /* boot.c: why the Tab5 restarted. boot_early first thing in app_main; boot_stage marks what an update is doing (1 download, 2 verify,
  * 3 select, 4 restart asked for) so the next boot can say whether a restart was expected; boot_tick runs from the mirror task. */
 void boot_early(void);
+int boot_abnormal_streak(void); /* restarts in a row, this boot first, that were a crash, a watchdog or a brownout */
 void boot_stage(int stage);
 void boot_tick(void);
 void boot_history_text(char *out, size_t n);

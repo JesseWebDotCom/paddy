@@ -34,10 +34,11 @@ It only alerts by default. Pausing a print is optional and off until you turn it
 
 ## What you can do
 
-- **See the print:** four swipe pages: status, printer, print and camera. The state is one big word, with the time left.
-- **Know what to do next:** short slots tell you the door tip for the filament in use, when not to touch, and when the plate is cool.
-- **Control it:** pause, resume, hold to stop, the light, temperature presets, fan and speed. Temperature, fan and speed need a printer that accepts commands: see [Troubleshooting](docs:troubleshooting#not-accepted).
+- **See the print at a glance:** one big colored word names the state, a picture of the printer shows the part growing and the nozzle and bed glowing as they heat, and the progress bar is the card at the bottom.
+- **Know what to do next:** a pulsing **i** opens a sheet that says what is happening and what to do about it.
+- **Control it:** big tiles for the nozzle, the bed, speed, fans, the light and motion, and Pause, Resume and a hold-to-stop button. Temperature, fan and speed need a printer that accepts commands: see [Troubleshooting](docs:troubleshooting#not-accepted).
+- **Check your filament:** spool bars show how much is left, and the AMS humidity shows as a percent with a word: Dry, Good, Humid or Too humid.
+- **Pick your look:** three themes (Pro, Playful and Detailed) in Dark, Light or Auto. Auto follows the room's light through the Tab5's front camera, and the screen can wake when someone walks up. Both are untested on a real Tab5. See [themes](docs:tab5-themes).
 - **Start prints:** keep sliced files in a library with plate pictures, check each one against your printer and filament, and print from a queue.
 - **Get warned early:** AI Watch looks at the camera, and checks that need no AI watch the heaters, a stalled print and printer faults. It works with [MaiPai Home](https://github.com/getmaipai/home) or any OpenAI-compatible AI.
-- **Get alerts:** a message on your phone when a print finishes, fails or runs out of filament.
-- **Your units:** temperatures, the clock and dates follow the country your server is in, and you can change each one.
+- **Get alerts and your units:** a message on your phone when a print finishes, fails or runs out of filament. Temperatures, the clock and dates follow your country.

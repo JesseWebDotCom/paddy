@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fails when the Tab5's free internal RAM at its last boot is under the floor (20 KB by default).
+"""Fails when the Tab5's free internal RAM at its last boot is under the floor (25 KB by default).
 
 The boot report (/api/tab5/boots on the Paddy server) carries free_internal and free_psram. A new screen, font size or task that takes
 internal RAM shows up here after the install. Usage:
@@ -13,7 +13,7 @@ import urllib.request
 import http.cookiejar
 
 host = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1:8090"
-floor = int(sys.argv[2]) if len(sys.argv) > 2 else 20000
+floor = int(sys.argv[2]) if len(sys.argv) > 2 else 25000
 pin = open(os.path.join(os.environ.get("PADDY_DATA", "paddy-data"), "pin")).read().strip()
 jar = http.cookiejar.CookieJar()
 op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))

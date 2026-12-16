@@ -12,6 +12,17 @@ the PIN. Keep the returned token in flash and send it as
 `Authorization: Bearer <token>` with the header `X-Paddy: 1` on POSTs.
 See docs/user/security.md.
 
+## Redesign v7 (2026-12-15): one layout, three looks
+
+Approved mockup: `design/mockups/redesign-pro-v7.html`. Code: `tab5/components/paddy_core/paddy_v7.c` (themes and the state the front page names, host-tested in `tab5/tests/test_v7.c`) and `tab5/components/paddy_ui/paddy_v7ui.inc` (the screens).
+
+- **Looks.** The `theme` preference is 0 Pro dark (default), 1 Pro light, 2 Auto (chooses between Pro dark and Pro light by the room or the clock), 3 Playful (cream and pink, round shapes, a face beside the title). Picked in Settings > Theme.
+- **Shell.** A 124 px left rail (Home, Controls, Filament, Settings, Messages; light and camera at the bottom) and a 176 px right status column (Nozzle, Bed, Filament, Wi-Fi, Status; each cell opens its page). Home, Controls, Speed, Fans, Filament, Settings, Messages and "What happened" use it. Every other feature screen keeps its own full-width layout, reached from Settings.
+- **Front page.** State title in the state's color with a pulsing dot, the printer picture, big buttons (116 px, 40 px text), and a bottom strip with the one number that matters now. The offline, pairing and PIN screens are unchanged (the offline contract above still holds).
+- **States with no signal yet.** Cancelled, Finishing, printer firmware Updating and AI Watch Wrong color have screens and words but nothing in the printer report selects them (`paddy_v7_has_signal`).
+- **Motion.** The dot pings (a 26 px area), the toolhead glides on the picture and the Loading bar slides; all three stop when Animations is off.
+- **Look at it.** `make -C tab5/sim` then `tab5/sim/build/sim <dir> v7` writes every look and state.
+
 ## Offline screens (required)
 
 The Tab5 is a wall screen that nobody is watching. It must never show a blank

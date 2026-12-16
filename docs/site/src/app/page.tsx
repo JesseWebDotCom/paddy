@@ -8,11 +8,11 @@ export const metadata = { title: site.name, description: features.hero.lead };
 // content/release.json (the newest section of docs/user/release-notes.md, written by scripts/sync-docs.ts).
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || '';
 // Pictures come from docs/img (copied to public/img by the sync). Alt text matches docs/img/alt.json.
-const HERO = { src: '/img/hero-tab5.svg', alt: 'Paddy on an M5Stack Tab5 during a print: PRINTING, percent done, time left, four instruction cells, and Pause, Hold to stop and More buttons' };
+const HERO = { src: '/img/tab5-v7-hero-printing.gif', still: '/img/tab5-v7-home-printing.png', alt: 'Tab5: Pro dark Home during a print. The nozzle moves, the part grows, glow and heat lines show the real temperatures, and the progress card fills.' };
 const SHOTS = [
-  { src: '/img/tab5-finished.png', alt: 'Tab5: DONE in green at 100 percent, a Remove the part row and a Clear the plate row, and Print again, Library and More buttons' },
-  { src: '/img/tab5-filaments.png', alt: 'Tab5: the Filaments page with four AMS slots drawn as spools, with the type, percent left and grams, and In use and Low badges' },
-  { src: '/img/tab5-health.png', alt: 'Tab5: the Health page with rows for filament left, AMS humidity, the camera and the light, each with a colored dot and one line of what to do' },
+  { src: '/img/tab5-v7-home-printing.png', name: 'Pro', alt: 'Tab5: Pro dark Home saying Printing in green, the part growing in the printer picture, Pause and Stop buttons, and a 42 percent progress card.' },
+  { src: '/img/tab5-v7-playful-home-printing.png', name: 'Playful', alt: 'Tab5: Playful theme Home on a peach background with a smiling mascot, Pause and Stop buttons in pink, and a 42 percent progress card.' },
+  { src: '/img/tab5-v7-detailed-home-printing.png', name: 'Detailed', alt: 'Tab5: Detailed theme Home with PRINTING and 42 percent in blue, the time left, four instruction cells, and Pause, Hold to stop and More buttons.' },
 ];
 
 export default function Page() {
@@ -33,12 +33,20 @@ export default function Page() {
               <DemoCta site={site} />
             </div>
           </div>
-          <img src={BASE + HERO.src} alt={HERO.alt} width={520} style={{ maxWidth: '100%', height: 'auto', marginTop: 28 }} />
+          <picture>
+            <source media="(prefers-reduced-motion: reduce)" srcSet={BASE + HERO.still} />
+            <img src={BASE + HERO.src} alt={HERO.alt} width={720} style={{ maxWidth: '100%', height: 'auto', marginTop: 28, borderRadius: 14 }} />
+          </picture>
         </div>
       </div>
-      <Section eyebrow="On the Tab5" title="See it on the screen.">
+      <Section eyebrow="On the Tab5" title="Pick a look: Pro, Playful or Detailed.">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, justifyContent: 'center' }}>
-          {SHOTS.map((x) => <img key={x.src} src={BASE + x.src} alt={x.alt} loading="lazy" style={{ maxWidth: 'min(100%, 380px)', height: 'auto', borderRadius: 12 }} />)}
+          {SHOTS.map((x) => (
+            <figure key={x.src} style={{ margin: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+              <img src={BASE + x.src} alt={x.alt} loading="lazy" style={{ maxWidth: 'min(100%, 380px)', height: 'auto', borderRadius: 12 }} />
+              <figcaption>{x.name}</figcaption>
+            </figure>
+          ))}
         </div>
       </Section>
       <Section alt eyebrow="What it does" title={`What ${site.name} takes care of.`}>

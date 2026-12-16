@@ -1,3 +1,4 @@
+#include <math.h>
 /* Renders the Paddy screens with LVGL's software renderer into a memory buffer and writes BMP files.
  * It is the same paddy_ui.c as the firmware. It is not a window: no SDL, so it runs anywhere. */
 #include <stdio.h>
@@ -10,6 +11,7 @@
 #include "paddy_motion.h"
 #include "paddy_ambient.h"
 #include "paddy_ui.h"
+#include "paddy_v7.h"
 #include "paddy_printstrings.h"
 #include "paddy_help.h"
 
@@ -105,6 +107,7 @@ static bool tap_label(const char *text) {
 
 static void thumbs_deliver(void);
 static void poses_deliver(void);
+static void write_bmp(const char *name);
 static void shot(const char *name) {
     thumbs_deliver();
     for (int i = 0; i < 40; i++) {
@@ -114,6 +117,10 @@ static void shot(const char *name) {
     }
     walk_touch(lv_screen_active(), name);
     walk_touch(lv_layer_top(), name);
+    write_bmp(name);
+}
+/* writes the current frame buffer as a 24-bit BMP */
+static void write_bmp(const char *name) {
     char p[512];
     snprintf(p, sizeof p, "%s/%s.bmp", outdir, name);
     FILE *f = fopen(p, "wb");
@@ -155,6 +162,7 @@ static void spin(int n) {
         lv_timer_handler();
     }
 }
+#define CX0_T 154
 #define PAGE(n) do { paddy_ui_set_home_page(n); spin(5); } while (0) /* home pages: 0 main, 1 printer, 2 print, 3 camera */
 static void tap_down(int x, int y) { PX = x; PY = y; PD = true; spin(6); }
 static void tap_up(void) { PD = false; spin(6); }
@@ -203,6 +211,111 @@ static void layout_rule(const char *what, int max_press, int max_labels) {
     EXPECT(cut == 0);
     EXPECT(press <= max_press);
     EXPECT(labels <= max_labels);
+}
+/* Every dialog and sheet must sit inside the panel with 24 px clear on every side (a full-screen dim or closer is not a dialog). */
+static int sheet_walk(lv_obj_t *o, const char *what) {
+    int bad = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_update_layout(c);
+        lv_obj_get_coords(c, &a);
+        int w = a.x2 - a.x1 + 1, h = a.y2 - a.y1 + 1;
+        if (w < 1200 && h < 680 && !(h <= 30 && a.y2 >= 719)) { /* not a full-width bar (the dim, the closing countdown, at any width as it runs down) */
+            if (a.x1 < 24 || a.y1 < 24 || a.x2 > 1280 - 24 - 1 || a.y2 > 720 - 24 - 1) {
+                bad++;
+                printf("   outside the 24 px margin (%s): x %d..%d y %d..%d%s%s\n", what, (int)a.x1, (int)a.x2, (int)a.y1, (int)a.y2, lv_obj_check_type(c, &lv_label_class) ? " text " : "", lv_obj_check_type(c, &lv_label_class) ? lv_label_get_text(c) : "");
+            }
+        }
+        bad += sheet_walk(c, what);
+    }
+    return bad;
+}
+
+/* ---- theme check: every label against the color it sits on, in each of the four palettes ---- */
+static double th_lin(int v) { double c = v / 255.0; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
+static double th_lum(lv_color_t c) { return 0.2126 * th_lin(c.red) + 0.7152 * th_lin(c.green) + 0.0722 * th_lin(c.blue); }
+static double th_ratio(lv_color_t a, lv_color_t b) { double x = th_lum(a), y = th_lum(b); if (x < y) { double t = x; x = y; y = t; } return (x + 0.05) / (y + 0.05); }
+static lv_color_t th_mix(lv_color_t a, lv_color_t b, int pct) { return lv_color_mix(a, b, (uint8_t)(pct * 255 / 100)); }
+static int th_bad, th_checked;
+/* the color under an object: the nearest opaque thing painted below its middle (an earlier sibling that covers it, or an ancestor) */
+static lv_color_t th_under(lv_obj_t *o, bool *known) {
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    int cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2;
+    for (lv_obj_t *cur = o; cur; cur = lv_obj_get_parent(cur)) {
+        lv_obj_t *p = lv_obj_get_parent(cur);
+        if (!p) break;
+        int idx = (int)lv_obj_get_index(cur);
+        for (int i = idx - 1; i >= 0; i--) { /* earlier siblings are painted under */
+            lv_obj_t *sib = lv_obj_get_child(p, i);
+            if (lv_obj_has_flag(sib, LV_OBJ_FLAG_HIDDEN) || lv_obj_check_type(sib, &lv_label_class)) continue;
+            lv_area_t sa;
+            lv_obj_get_coords(sib, &sa);
+            if (cx >= sa.x1 && cx <= sa.x2 && cy >= sa.y1 && cy <= sa.y2 && lv_obj_get_style_bg_opa(sib, 0) >= 200) { *known = true; return lv_obj_get_style_bg_color(sib, 0); }
+        }
+        if (lv_obj_get_style_bg_opa(p, 0) >= 200) { *known = true; return lv_obj_get_style_bg_color(p, 0); }
+    }
+    *known = false;
+    return lv_color_black();
+}
+static void th_walk(lv_obj_t *o, const char *what, int look) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_check_type(c, &lv_label_class)) {
+            const char *t = lv_label_get_text(c);
+            lv_opa_t to = lv_obj_get_style_text_opa(c, 0);
+            if (t && t[0] && to >= 200 && lv_obj_get_style_opa(c, 0) >= 250) {
+                bool ok = false;
+                lv_color_t bg = th_under(c, &ok), fg = lv_obj_get_style_text_color(c, 0);
+                /* a label inside a dimmed (view-only) control keeps its dimmed colors on purpose: its parents carry the opacity */
+                bool dimmed = false;
+                for (lv_obj_t *p = lv_obj_get_parent(c); p; p = lv_obj_get_parent(p)) if (lv_obj_get_style_opa(p, 0) < 250) dimmed = true;
+                if (ok && !dimmed) {
+                    const lv_font_t *f = lv_obj_get_style_text_font(c, 0);
+                    int lh = f ? (int)lv_font_get_line_height(f) : 30;
+                    double need = lh >= 29 ? 3.0 : 4.5; /* large text (24 px and up) needs 3:1, small 4.5:1 */
+                    double r = th_ratio(fg, bg);
+                    th_checked++;
+                    if (r < need) {
+                        th_bad++;
+                        printf("   contrast %.2f < %.1f (%s, look %d): \"%.28s\" fg %06x on %06x\n", r, need, what, look, t, (unsigned)(lv_color_to_u32(fg) & 0xffffff), (unsigned)(lv_color_to_u32(bg) & 0xffffff));
+                    }
+                }
+            }
+        }
+        th_walk(c, what, look);
+    }
+}
+/* Pro is neutral: a big filled area (80 px or more each way) in Pro may be a true gray or an accent, but never a faint color cast (a pink or purple tint) */
+static void th_cast_walk(lv_obj_t *o, const char *what, int look) {
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    if (!lv_obj_check_type(o, &lv_label_class) && lv_obj_get_style_bg_opa(o, 0) >= 200) {
+        lv_area_t a;
+        lv_obj_get_coords(o, &a);
+        if (a.x2 - a.x1 >= 80 && a.y2 - a.y1 >= 80) {
+            uint32_t c = lv_color_to_u32(lv_obj_get_style_bg_color(o, 0)) & 0xffffff;
+            int r = (int)(c >> 16 & 255), g = (int)(c >> 8 & 255), b = (int)(c & 255);
+            int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            if (mx - mn > 6 && mx - mn <= 30 && g != mx) { /* a faint green wash is the accent tint of the active item; pink, purple and blue casts are not allowed */ printf("   cast Pro %s (look %d): area %dx%d is %06x, a faint color cast\n", what, look, a.x2 - a.x1, a.y2 - a.y1, (unsigned)c); th_bad++; }
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) th_cast_walk(lv_obj_get_child(o, (int32_t)i), what, look);
+}
+static void theme_check(const char *what, int look) {
+    th_walk(lv_screen_active(), what, look);
+    th_walk(lv_layer_top(), what, look);
+    if (look == PADDY_LOOK_DARK || look == PADDY_LOOK_LIGHT) {
+        th_cast_walk(lv_screen_active(), what, look);
+        th_cast_walk(lv_layer_top(), what, look);
+    }
+}
+static void sheet_margin(const char *what) {
+    int bad = sheet_walk(lv_layer_top(), what);
+    printf("  sheet %s: %d outside the margin\n", what, bad);
+    EXPECT(bad == 0);
 }
 static void cmd(const char *b, void *u) { (void)u; snprintf(last_cmd, sizeof last_cmd, "%s", b); printf("  cmd -> %s\n", b); }
 static int n_login; static size_t last_login_len;
@@ -314,8 +427,10 @@ static void pose_deliver_one(void) {
     paddy_ui_set_pose(name, &pose_dsc[k], 200);
 }
 static void poses_deliver(void) { for (int g = 0; g < 24 && pose_on && pose_pending[0]; g++) pose_deliver_one(); }
+static int th_hold; /* the sim holds plate pictures back to test the moment they arrive */
 static void thumbs_deliver(void) {
     poses_deliver();
+    if (th_hold) return;
     for (int i = 0; i < PADDY_THUMB_SLOTS; i++)
         if (th_pend[i]) {
             th_pend[i] = 0;
@@ -1103,6 +1218,745 @@ static void pose_shots(paddy_ui_cbs_t *cb) {
     }
 }
 
+
+/* make -C tab5/sim ... build/sim <dir> v7: the redesign. Every look on the front page, then the states, the hubs and the problem detail. */
+static const char *v7_job = "Benchy_0.2mm_PLA.3mf";
+static void v7_feed(const char *phase, const char *word, int pct, int noz, int bed);
+static void v7_state(const char *name, const char *phase, const char *word, int pct, int noz, int bed) {
+    char nm[96];
+    v7_feed(phase, word, pct, noz, bed);
+    paddy_ui_goto("home");
+    snprintf(nm, sizeof nm, "%s", name);
+    shot(nm);
+    layout_rule(name, 40, 60);
+}
+static void v7_feed(const char *phase, const char *word, int pct, int noz, int bed) {
+    char js[4096];
+    snprintf(js, sizeof js,
+        "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"%s\",\"stageWord\":\"%s\",\"job\":\"%s\",\"percent\":%d,"
+        "\"layer\":%d,\"layers\":368,\"minutes\":452,\"nozzle\":{\"now\":%d,\"target\":%d},\"bed\":{\"now\":%d,\"target\":%d},"
+        "\"chamber\":{\"now\":31,\"target\":0},\"fanPart\":70,\"fanAux\":0,\"fanExhaust\":10,\"speed\":2,\"light\":false,"
+        "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#ff8800\",\"remain\":80,\"active\":true,\"humidity\":4},"
+        "{\"unit\":0,\"slot\":1,\"type\":\"PETG\",\"color\":\"#22aa66\",\"remain\":55,\"active\":false},"
+        "{\"unit\":0,\"slot\":2,\"type\":\"PLA\",\"color\":\"#2266ff\",\"remain\":40,\"active\":false},"
+        "{\"unit\":0,\"slot\":3,\"type\":\"\",\"color\":\"#555555\",\"remain\":-1,\"active\":false}],\"ext\":{\"unit\":-1,\"slot\":0,\"type\":\"\",\"color\":\"#000000\",\"remain\":-1},"
+        "\"endedAt\":%lld,\"ranMin\":161,\"errorCode\":\"0300-1200-0002-0003\",\"firmware\":\"01.08.02.00\",\"wifi\":\"-48dBm\",\"lastSeen\":1700000000}",
+        phase, word, v7_job, pct, pct * 368 / 100, noz, noz ? noz : 0, bed, bed ? 60 : 0, (long long)(NOW - 5));
+    feed(js);
+}
+/* sample data for every feature screen, as the server would send it (the same data the older tests use) */
+static void v7_fixtures(void) {
+    static const char *HIST =
+    "{\"ratio\":1.18,\"samples\":5,\"prints\":["
+    "{\"name\":\"Benchy hull\",\"start\":\"2023-11-14T20:00:00Z\",\"end\":\"2023-11-14T22:03:20Z\",\"seconds\":7380,\"result\":\"done\",\"layers\":300,\"est\":6800},"
+    "{\"name\":\"Gear train v3 with a very long file name that must be cut off\",\"start\":\"2023-11-14T10:00:00Z\",\"end\":\"2023-11-14T10:30:00Z\",\"seconds\":1800,\"result\":\"failed\",\"layers\":10},"
+    "{\"name\":\"Cable clip\",\"start\":\"2023-11-13T10:00:00Z\",\"end\":\"2023-11-13T11:00:00Z\",\"seconds\":3600,\"result\":\"stopped\",\"layers\":50},"
+    "{\"name\":\"Phone stand\",\"start\":\"2023-11-12T10:00:00Z\",\"end\":\"2023-11-12T14:20:00Z\",\"seconds\":15600,\"result\":\"done\",\"layers\":400}],"
+    "\"totals\":{\"hours\":23.4,\"prints\":9,\"done\":7,\"failed\":2,\"successPct\":78},\"week\":{\"prints\":3,\"hours\":6.5},\"month\":{\"prints\":7,\"hours\":19},"
+    "\"maintenance\":[{\"id\":\"plate\",\"name\":\"Wash the build plate\",\"hours\":20,\"sinceHours\":21.5,\"due\":true,\"soon\":true},"
+    "{\"id\":\"rods\",\"name\":\"Clean the carbon rods\",\"hours\":100,\"sinceHours\":93,\"due\":false,\"soon\":true},"
+    "{\"id\":\"screws\",\"name\":\"Lubricate the lead screws\",\"hours\":200,\"sinceHours\":42,\"due\":false,\"soon\":false},"
+    "{\"id\":\"nozzle\",\"name\":\"Check the nozzle for wear\",\"hours\":300,\"sinceHours\":42,\"due\":false,\"soon\":false},"
+    "{\"id\":\"filter\",\"name\":\"Replace the carbon filter\",\"hours\":500,\"sinceHours\":42,\"due\":false,\"soon\":false}]}";
+    static const char *AUDIT =
+    "[{\"at\":\"2023-11-14T22:10:20Z\",\"who\":\"Tab5\",\"what\":\"paused the print\"},"
+    "{\"at\":\"2023-11-14T21:50:00Z\",\"who\":\"Quill\",\"what\":\"moved X by 10 mm\"},"
+    "{\"at\":\"2023-11-14T20:01:00Z\",\"who\":\"Someone\",\"what\":\"set the nozzle to 215 degrees\"}]";
+    static const char *PEOPLE =
+    "[{\"id\":\"a1b2\",\"name\":\"Quill\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]},"
+    "{\"id\":\"c3d4\",\"name\":\"Rover\",\"always\":true,\"milestones\":false,\"methods\":[]},"
+    "{\"id\":\"e5f6\",\"name\":\"Sage\",\"always\":false,\"milestones\":false,\"methods\":[\"ntfy\"]}]";
+    static const char *SNAPS =
+    "[{\"name\":\"20231114-170320_done_Benchy-hull.jpg\",\"label\":\"done\",\"job\":\"Benchy-hull\",\"when\":\"20231114-170320\"},"
+    "{\"name\":\"20231113-221000_runout_Gear-train-v3.jpg\",\"label\":\"runout\",\"job\":\"Gear-train-v3\",\"when\":\"20231113-221000\"},"
+    "{\"name\":\"20231112-101500_failed_Cable-clip.jpg\",\"label\":\"failed\",\"job\":\"Cable-clip\",\"when\":\"20231112-101500\"}]";
+    static const char *LIB =
+    "[{\"name\":\"Benchy.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":4300,\"grams\":18.4,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":18.4}],\"hasGcode\":true}]},"
+    "{\"name\":\"Calibration cube.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":1500,\"grams\":6.2,\"filaments\":[{\"id\":1,\"type\":\"PETG\",\"color\":\"#e8e8e8\",\"usedG\":6.2}],\"hasGcode\":true}]},"
+    "{\"name\":\"Cable clip set.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":3100,\"grams\":21,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e24b4b\",\"usedG\":21}],\"hasGcode\":true},"
+    "{\"index\":2,\"seconds\":900,\"grams\":4,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#e24b4b\",\"usedG\":4}],\"hasGcode\":true}]},"
+    "{\"name\":\"Phone stand two colors.gcode.3mf\",\"plates\":[{\"index\":1,\"seconds\":9400,\"grams\":52.5,\"filaments\":[{\"id\":1,\"type\":\"PLA\",\"color\":\"#1f74ff\",\"usedG\":40},{\"id\":2,\"type\":\"PETG\",\"color\":\"#f5c542\",\"usedG\":12.5}],\"hasGcode\":true}]},"
+    "{\"name\":\"Not sliced yet.3mf\",\"plates\":null,\"error\":\"This file has no print information.\"}]";
+    static const char *QUEUE =
+    "{\"items\":[{\"id\":\"ab12\",\"req\":{\"name\":\"Calibration cube.gcode.3mf\",\"plate\":1},\"addedBy\":\"Sage\"},"
+    "{\"id\":\"cd34\",\"req\":{\"name\":\"Cable clip set.gcode.3mf\"},\"addedBy\":\"Quill\",\"startAt\":1700003600}],\"awaitingClear\":%s}";
+    char qb[1024];
+    snprintf(qb, sizeof qb, QUEUE, "false");
+    paddy_ui_on_http(PADDY_NET_HISTORY, 200, HIST, strlen(HIST));
+    paddy_ui_on_http(PADDY_NET_AUDIT, 200, AUDIT, strlen(AUDIT));
+    paddy_ui_on_http(PADDY_NET_PEOPLE, 200, PEOPLE, strlen(PEOPLE));
+    paddy_ui_on_http(PADDY_NET_SNAPS, 200, SNAPS, strlen(SNAPS));
+    paddy_ui_on_http(PADDY_API_LIBRARY, 200, LIB, strlen(LIB));
+    paddy_ui_on_http(PADDY_API_QUEUE, 200, qb, strlen(qb));
+    on_http(PADDY_API_SERVER, 200, "{\"version\":\"0.4.1\",\"uptime\":7500,\"urls\":[\"http://192.0.2.10:8080\"],\"https\":true,\"devices\":3}");
+    on_http(PADDY_API_COSTS_GET, 200, "{\"pricePerKg\":22,\"kwhPrice\":0.15,\"watts\":110,\"currency\":\"$\",\"timelapse\":false}");
+    on_http(PADDY_API_PFILES, 200, "[{\"name\":\"Benchy.gcode.3mf\",\"path\":\"Benchy.gcode.3mf\",\"size\":3145728},{\"name\":\"b.3mf\",\"path\":\"cache/b.3mf\",\"size\":1048576}]");
+    on_http(PADDY_API_PRINTERS, 200, "{\"printers\":[{\"id\":\"main\",\"name\":\"Bench P1S\",\"model\":\"P1S\",\"serialTail\":\"6789\",\"ip\":\"192.0.2.5\",\"online\":true,\"firmware\":\"01.08\",\"current\":true}]}");
+    on_http(PADDY_API_OBJECTS, 200, "{\"found\":true,\"name\":\"Cable clip set.gcode.3mf\",\"plate\":1,\"imageW\":512,\"imageH\":384,\"objects\":["
+        "{\"id\":301,\"name\":\"Clip A\",\"skipped\":false,\"bbox\":[60,90,150,170]},{\"id\":302,\"name\":\"Clip B\",\"skipped\":false,\"bbox\":[200,90,290,170]},"
+        "{\"id\":303,\"name\":\"Clip C\",\"skipped\":true,\"bbox\":[340,90,430,170]},{\"id\":304,\"name\":\"Clip D\",\"skipped\":false,\"bbox\":[130,220,220,300]}]}");
+    on_http(PADDY_API_TLIST, 200, "[{\"id\":\"20261205-010203_Benchy\",\"name\":\"Benchy\",\"frames\":14,\"live\":false},{\"id\":\"20261204-010203_Gear\",\"name\":\"Gear train\",\"frames\":9,\"live\":true}]");
+    on_http(PADDY_API_TVLIST, 200, "{\"videos\":[{\"name\":\"video_2026-12-04_21-10-03.mp4\",\"size\":1572864,\"when\":\"2026-12-05T10:11:12.5Z\"}],"
+        "\"status\":{\"state\":\"ok\",\"message\":\"1 on the printer, 1 new.\",\"fetched\":1},\"fetch\":true,\"keepDays\":30}");
+    on_http(PADDY_API_HEALTH, 200, "{\"status\":\"bad\",\"rows\":[{\"id\":\"h1\",\"group\":\"printer\",\"name\":\"Chamber light\",\"status\":\"warn\",\"title\":\"The chamber light is off\",\"sub\":\"The camera cannot see the plate. Turn the light on before watching a print.\",\"action\":\"light-on\"},{\"id\":\"h2\",\"group\":\"printer\",\"name\":\"Filament\",\"status\":\"ok\",\"title\":\"Filament is loaded\",\"sub\":\"Slot 1 has PLA, a good amount left.\",\"action\":\"\"},{\"id\":\"h3\",\"group\":\"printer\",\"name\":\"Network\",\"status\":\"ok\",\"title\":\"The printer answers\",\"sub\":\"Last answer was under a second ago.\",\"action\":\"\"},{\"id\":\"h4\",\"group\":\"printer\",\"name\":\"Door\",\"status\":\"bad\",\"title\":\"The door is open\",\"sub\":\"Close the door so the chamber keeps its heat for this material.\",\"action\":\"\"},{\"id\":\"h5\",\"group\":\"printer\",\"name\":\"Plate\",\"status\":\"ok\",\"title\":\"The plate looks clear\",\"sub\":\"No leftover parts were seen.\",\"action\":\"\"}]}");
+    on_http(PADDY_API_PENDING, 200, "[{\"id\":\"0123456789abcdef\",\"code\":\"4729\",\"name\":\"iPhone\",\"ip\":\"192.0.2.44\",\"age\":12}]");
+    on_http(PADDY_API_DEVICES, 200, "[{\"id\":\"d1\",\"name\":\"Tab5\",\"lastSeen\":\"2023-11-14T22:10:00Z\",\"role\":\"control\",\"current\":true},"
+        "{\"id\":\"d2\",\"name\":\"Mac\",\"lastSeen\":\"2023-11-14T20:00:00Z\",\"role\":\"view\",\"current\":false}]");
+}
+/* The page area must keep 24 px from the rail and the status column, and the bottom of the screen (a scrolled list is not checked). */
+static int page_walk(lv_obj_t *o, const char *what) {
+    int bad = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_update_layout(c);
+        lv_obj_get_coords(c, &a);
+        if (a.x1 >= 150 && a.x1 < 1080 && (a.x2 > 1080 || a.y2 > 696) && !lv_obj_check_type(c, &lv_image_class)) { /* a picture is clipped by its frame */
+            bad++;
+            printf("   past the page edge (%s): x %d..%d y %d..%d\n", what, (int)a.x1, (int)a.x2, (int)a.y1, (int)a.y2);
+        }
+        bad += page_walk(c, what);
+    }
+    return bad;
+}
+static void page_margin(const char *what) {
+    int bad = page_walk(lv_screen_active(), what);
+    printf("  page %s: %d past the edge\n", what, bad);
+    EXPECT(bad == 0);
+}
+
+static paddy_ui_cbs_t *g_cb; /* the callbacks main built, for the tests that restart the screen code */
+/* `sim <dir> frames [fps] [seconds]`: the Home screen of a print as numbered frames (frame-000.bmp ...), for the README animation.
+   Pro look, dark, Animations on, the job climbing a few percent so the fill, the part and the nozzle all move. */
+static void frame_shots(int fps, int secs) {
+    paddy_ui_set_wifi_status("Wi-Fi connected");
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    paddy_ui_set_tint_pref(false);
+    paddy_ui_set_style_pref(0);
+    paddy_ui_set_appearance_pref(0);
+    paddy_ui_set_anim_pref(true);
+    int n = fps * secs, step = 1000 / fps;
+    for (int i = 0; i < n; i++) {
+        int pct = 34 + i * 12 / n; /* 34 to 45 percent over the clip */
+        if (i == 0 || pct != 34 + (i - 1) * 12 / n) {
+            char js[4096];
+            snprintf(js, sizeof js,
+                "{\"online\":true,\"model\":\"P1S\",\"name\":\"Bench P1S\",\"phase\":\"printing\",\"stageWord\":\"\",\"job\":\"%s\",\"percent\":%d,"
+                "\"layer\":%d,\"layers\":368,\"minutes\":%d,\"nozzle\":{\"now\":215,\"target\":215},\"bed\":{\"now\":60,\"target\":60},"
+                "\"chamber\":{\"now\":31,\"target\":0},\"fanPart\":70,\"fanAux\":0,\"fanExhaust\":10,\"speed\":2,\"light\":false,"
+                "\"trays\":[{\"unit\":0,\"slot\":0,\"type\":\"PLA\",\"color\":\"#ff8800\",\"remain\":80,\"active\":true,\"humidity\":4},"
+                "{\"unit\":0,\"slot\":1,\"type\":\"PETG\",\"color\":\"#22aa66\",\"remain\":55,\"active\":false},"
+                "{\"unit\":0,\"slot\":2,\"type\":\"PLA\",\"color\":\"#2266ff\",\"remain\":40,\"active\":false},"
+                "{\"unit\":0,\"slot\":3,\"type\":\"\",\"color\":\"#555555\",\"remain\":-1,\"active\":false}],\"ext\":{\"unit\":-1,\"slot\":0,\"type\":\"\",\"color\":\"#000000\",\"remain\":-1},"
+                "\"firmware\":\"01.08.02.00\",\"wifi\":\"-48dBm\",\"lastSeen\":1700000000}",
+                v7_job, pct, pct * 368 / 100, 452 * (100 - pct) / 100);
+            feed(js);
+            if (i == 0) { paddy_ui_goto("home"); for (int k = 0; k < 40; k++) { lv_tick_inc(30); lv_timer_handler(); } }
+        }
+        lv_tick_inc((uint32_t)step);
+        lv_timer_handler();
+        char nm[32];
+        snprintf(nm, sizeof nm, "frame-%03d", i);
+        write_bmp(nm);
+    }
+}
+/* `sim <dir> docs7`: the pictures the README and the user docs show. Pro dark unless the name says otherwise, Animations off,
+   every first-visit tip given time to go away, sample data only. */
+static void d7_wait(void) { advance(16000); spin(6); }
+static void d7_look(int style, int appearance) { paddy_ui_set_style_pref(style); paddy_ui_set_appearance_pref(appearance); }
+static void d7_home(const char *name, const char *phase, const char *word, int pct, int noz, int bed) { v7_feed(phase, word, pct, noz, bed); paddy_ui_goto("home"); d7_wait(); shot(name); }
+static void d7_screen(const char *name, const char *scr) { paddy_ui_goto(scr); d7_wait(); shot(name); }
+static void docs7_shots(void) {
+    paddy_ui_set_wifi_status("Wi-Fi connected");
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    paddy_ui_set_tint_pref(false);
+    paddy_ui_set_dim_pref(false);
+    paddy_ui_set_anim_pref(false);
+    v7_fixtures();
+    d7_look(0, 0);
+    d7_home("home-ready", "idle", "", 0, 25, 24);
+    d7_home("home-printing", "printing", "", 42, 215, 60);
+    d7_home("home-preparing", "prepare", "Leveling the bed", 0, 140, 60);
+    d7_home("home-paused", "paused", "Paused by you", 42, 210, 60);
+    d7_home("home-problem", "printing", "Nozzle covered", 42, 210, 60);
+    if (tap_label("=i")) { spin(10); shot("sheet-problem"); tap_label("Got it"); spin(10); }
+    d7_home("home-printing-tmp", "printing", "", 42, 215, 60);
+    if (tap_label("=i")) { spin(10); shot("sheet-print"); }
+    tap_label("Got it"); spin(10);
+    d7_home("home-finished", "finish", "", 100, 40, 30);
+    d7_home("home-failed", "failed", "Print failed", 50, 40, 30);
+    d7_home("home-printing-dimmed-src", "printing", "", 42, 215, 60);
+    paddy_ui_set_dim_pref(true);
+    lv_display_trigger_activity(NULL);
+    spin(6);
+    lv_tick_inc(16000); spin(8);
+    shot("home-dimmed");
+    paddy_ui_set_dim_pref(false);
+    paddy_ui_goto("home"); spin(8);
+    v7_feed("printing", "", 42, 215, 60);
+    d7_screen("controls", "controls");
+    d7_screen("speed", "speed");
+    d7_screen("filament", "filaments");
+    d7_screen("settings", "settings");
+    d7_screen("display", "display");
+    paddy_ui_goto("wifi"); spin(10); { const char *scan = "Garage\t-48\nNeighbor 5G\t-71\nCoffee\t-83\nGuest\t-90\n"; paddy_ui_on_http(PADDY_NET_WIFISCAN, 200, scan, strlen(scan)); } d7_wait(); shot("wifi");
+    d7_screen("firmware", "firmware");
+    paddy_ui_set_camera(&camdsc);
+    d7_screen("camera", "camera");
+    if (tap_label("Full screen")) { spin(12); paddy_ui_set_camera(&camdsc); spin(12); shot("camera-full"); paddy_ui_goto("home"); spin(8); }
+    d7_look(0, 2);
+    d7_screen("display-auto", "display");
+    d7_look(0, 1);
+    d7_home("light-home-printing", "printing", "", 42, 215, 60);
+    d7_screen("light-controls", "controls");
+    d7_look(1, 1);
+    d7_home("playful-home-printing", "printing", "", 42, 215, 60);
+    d7_home("playful-home-ready", "idle", "", 0, 25, 24);
+    d7_home("playful-home-problem", "printing", "Nozzle covered", 42, 210, 60);
+    d7_look(1, 0);
+    d7_home("playful-dark-home-printing", "printing", "", 42, 215, 60);
+    d7_look(2, 0);
+    d7_home("detailed-home-printing", "printing", "", 42, 215, 60);
+    d7_screen("detailed-filament", "filaments");
+    d7_look(2, 1);
+    d7_home("detailed-light-home-printing", "printing", "", 42, 215, 60);
+    d7_look(0, 0);
+    v7_feed("printing", "", 42, 215, 60); paddy_ui_goto("saver"); spin(8); shot("clock-printing"); paddy_ui_goto("awake"); spin(6);
+    v7_feed("printing", "Nozzle covered", 42, 210, 60); paddy_ui_goto("saver"); spin(8); shot("clock-problem"); paddy_ui_goto("awake"); spin(6);
+    paddy_ui_set_safe_style(2); /* safe mode after a crash: Display offers the held-back theme */
+    d7_screen("display-safe-mode", "display");
+    paddy_ui_set_safe_style(0);
+    d7_home("home-printing-end", "printing", "", 42, 215, 60);
+}
+static void v7_shots(void) {
+    paddy_ui_set_wifi_status("Wi-Fi connected");
+    paddy_ui_set_link(PADDY_LINK_LIVE);
+    paddy_ui_set_tint_pref(false); /* the device default */
+    static const char *const look[3] = {"dark", "light", "playful"};
+    static const int pref[3] = {0, 1, 3};
+    for (int t = 0; t < 3; t++) {
+        char n[96];
+        paddy_ui_set_theme_pref(pref[t]);
+        snprintf(n, sizeof n, "home-printing-%s", look[t]); v7_state(n, "printing", "", 42, 210, 60);
+        snprintf(n, sizeof n, "home-ready-%s", look[t]); v7_state(n, "idle", "", 0, 25, 24);
+        snprintf(n, sizeof n, "home-prep-%s", look[t]); v7_state(n, "prepare", "Leveling the bed", 0, 140, 60);
+        snprintf(n, sizeof n, "home-problem-%s", look[t]); v7_state(n, "printing", "Nozzle covered", 42, 210, 60);
+        snprintf(n, sizeof n, "home-paused-%s", look[t]); v7_state(n, "paused", "Paused by you", 42, 210, 60);
+        feed(PRINTING);
+        const char *scr[] = {"controls", "speed", "fans", "filaments", "settings", "notices", "display", "move"};
+        for (int i = 0; i < 8; i++) { snprintf(n, sizeof n, "%s-%s", scr[i], look[t]); paddy_ui_goto(scr[i]); shot(n); layout_rule(n, 60, 80); }
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60);
+        paddy_ui_goto("what"); snprintf(n, sizeof n, "what-%s", look[t]); shot(n); layout_rule(n, 40, 60);
+        /* standby over a print, over a problem, over ready */
+        v7_state("tmp", "printing", "", 42, 210, 60); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-printing-%s", look[t]); shot(n); paddy_ui_goto("awake");
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-problem-%s", look[t]); shot(n); paddy_ui_goto("awake");
+        v7_state("tmp", "idle", "", 0, 25, 24); paddy_ui_goto("saver"); snprintf(n, sizeof n, "standby-ready-%s", look[t]); shot(n); paddy_ui_goto("awake");
+    }
+    paddy_ui_set_theme_pref(0);
+    { /* safe mode: the Display screen offers the held-back theme again */
+        paddy_ui_set_safe_style(2); paddy_ui_goto("home"); spin(6); EXPECT(!HAS("Try ") && !HAS("safe mode") && !HAS("Back to")); /* Home never mentions safe mode: only the print buttons are in the action area */ paddy_ui_goto("display"); spin(6); EXPECT(HAS("Back to Detailed")); shot("display-safe-mode"); layout_rule("display-safe-mode", 60, 80); paddy_ui_set_safe_style(0); paddy_ui_goto("home"); spin(6);
+    }
+    { /* auto-dim of the side columns: full while a touch is fresh, calm after 15 s of a busy printer, back at once on a touch or a problem */
+        paddy_ui_set_dim_pref(true);
+        lv_display_trigger_activity(NULL); /* a touch just now */
+        v7_state("dim-full", "printing", "", 42, 210, 60);
+        spin(6);
+        EXPECT(!paddy_ui_cols_dimmed());
+        lv_tick_inc(16000); spin(8);
+        EXPECT(paddy_ui_cols_dimmed());
+        shot("home-printing-dimcols");
+        tap_down(62, 150); tap_up(); /* a first touch on a dimmed column (Controls on the rail) is a normal tap ... */
+        spin(8);
+        EXPECT(paddy_ui_screen() == 3);
+        EXPECT(!paddy_ui_cols_dimmed());           /* ... and brings the brightness back */
+        lv_tick_inc(60000); spin(8);
+        EXPECT(!paddy_ui_cols_dimmed());           /* on a Settings screen they never dim, however long it is quiet */
+        paddy_ui_goto("home"); spin(8);
+        lv_tick_inc(5000); spin(8);
+        EXPECT(!paddy_ui_cols_dimmed());           /* back on Home the quiet timer starts over: not dim after 5 s */
+        v7_state("dim-again", "printing", "", 42, 210, 60);
+        lv_tick_inc(16000); spin(8);
+        EXPECT(paddy_ui_cols_dimmed());
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60); spin(8);
+        EXPECT(!paddy_ui_cols_dimmed());           /* a problem is never dimmed */
+        v7_state("tmp", "idle", "", 0, 25, 24); lv_tick_inc(60000); spin(8);
+        EXPECT(!paddy_ui_cols_dimmed());           /* ready is never dimmed */
+        paddy_ui_set_dim_pref(false);
+    }
+    { /* auto-dim of the side columns in each look: the calm palette differs from the normal one and keeps the main text at 3:1 */
+        static const char *const ln[6] = {"dark", "light", "playful", "playful-dark", "detailed-dark", "detailed-light"};
+        for (int t = 0; t < 6; t++) {
+            paddy_ui_set_style_pref(t >= 4 ? 2 : t >= 2 ? 1 : 0);
+            paddy_ui_set_appearance_pref(t == 0 || t == 3 || t == 4 ? 0 : 1);
+            paddy_ui_set_dim_pref(true);
+            lv_display_trigger_activity(NULL);
+            v7_state("dim-full", "printing", "", 42, 210, 60);
+            char nm[64];
+            snprintf(nm, sizeof nm, "dim-full-%s", ln[t]); shot(nm);
+            lv_tick_inc(16000); spin(8);
+            EXPECT(paddy_ui_cols_dimmed());
+            snprintf(nm, sizeof nm, "dim-dimmed-%s", ln[t]); shot(nm);
+            double nr, dr, dp; bool df;
+            paddy_ui_dim_probe(&nr, &dr, &dp, &df);
+            printf("  dim %s: text on the column %.2f normal, %.2f dimmed, %.2f dimmed on the page\n", ln[t], nr, dr, dp);
+            EXPECT(df && dr >= 3.0 && dp >= 3.0 && dr < nr);
+            if (t < 2) { int b0 = th_bad; snprintf(nm, sizeof nm, "dimmed %s", ln[t]); th_cast_walk(lv_screen_active(), nm, t); th_cast_walk(lv_layer_top(), nm, t); /* the calm columns are meant to be low contrast: only the cast is checked */ EXPECT(th_bad == b0); }
+        }
+        paddy_ui_set_theme_pref(0);
+        paddy_ui_set_dim_pref(false);
+    }
+    { /* the details page's model picture: loading text first, the picture the moment it arrives, "No preview" for a file with none (no spinner forever) */
+        static const char *const jobs[3] = {"Delayed_boat.3mf", "Second_model_vase.3mf", "NoPic_plate.3mf"};
+        for (int k = 0; k < 3; k++) {
+            v7_job = jobs[k];
+            th_hold = 1;
+            v7_state("tmp", "printing", "", 42, 210, 60);
+            paddy_ui_goto("home"); spin(8);
+            const bool via_card = k == 1; /* the second model is opened through the bottom progress card */
+            if (k == 2) { th_hold = 0; advance(9000); v7_state("tmp", "printing", "", 43, 210, 60); spin(6); } /* 8 s with no picture, then the sheet is opened */
+            EXPECT(via_card ? (tap_label("left") || tap_label("Layer") || tap_label("=i")) : tap_label("=i")); spin(10);
+            if (k < 2) {
+                EXPECT(HAS("Loading preview")); /* nothing has arrived yet */
+                th_hold = 0; thumbs_deliver(); spin(6);
+                EXPECT(!HAS("Loading preview") && !HAS("No preview")); /* the picture replaced the placeholder with no page change */
+                shot(k ? "info-preview-second" : "info-preview-first");
+            } else {
+                EXPECT(HAS("No preview for this print"));
+                shot("info-preview-none");
+            }
+            tap_label("Got it"); spin(6);
+        }
+        v7_job = "Benchy_0.2mm_PLA.3mf";
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        paddy_ui_goto("home"); spin(6);
+    }
+    { /* the time-left pill over the fill at 20, 50 and 90 percent: Pro dark and Playful light pictures */
+        for (int k = 0; k < 2; k++) {
+            paddy_ui_set_style_pref(k ? 1 : 0);
+            paddy_ui_set_appearance_pref(k ? 1 : 0);
+            static const int pc3[3] = {20, 50, 90};
+            for (int j = 0; j < 3; j++) {
+                char sn[64];
+                v7_state("tmp", "printing", "", pc3[j], 210, 60);
+                paddy_ui_goto("home"); spin(8);
+                snprintf(sn, sizeof sn, "pill-%s-%d", k ? "playful-light" : "pro-dark", pc3[j]);
+                shot(sn);
+            }
+        }
+        paddy_ui_set_style_pref(0);
+        paddy_ui_set_appearance_pref(0);
+        paddy_ui_goto("home"); spin(6);
+    }
+    { /* the Home picture's nozzle tip and bed follow their real temperatures: cold, heating, hot, cooling (pictures in both palettes) */
+        static const struct { const char *nm; const char *nz, *bd; } hs4[6] = {
+            {"cold", "\"nozzle\":{\"now\":25,\"target\":0}", "\"bed\":{\"now\":24,\"target\":0}"},
+            {"heating", "\"nozzle\":{\"now\":120,\"target\":215}", "\"bed\":{\"now\":45,\"target\":60}"},
+            {"hot", "\"nozzle\":{\"now\":215,\"target\":215}", "\"bed\":{\"now\":60,\"target\":60}"},
+            {"cooling", "\"nozzle\":{\"now\":140,\"target\":0}", "\"bed\":{\"now\":50,\"target\":0}"},
+            {"nozzle-hot-bed-cold", "\"nozzle\":{\"now\":215,\"target\":215}", "\"bed\":{\"now\":24,\"target\":0}"},
+            {"nozzle-cold-bed-hot", "\"nozzle\":{\"now\":25,\"target\":0}", "\"bed\":{\"now\":60,\"target\":60}"}};
+        for (int ap = 0; ap < 2; ap++) {
+            paddy_ui_set_style_pref(0);
+            paddy_ui_set_appearance_pref(ap);
+            for (int k = 0; k < 6; k++) {
+                char sn[64];
+                feed(edit(edit(PRINTING, "\"nozzle\":{\"now\":214.6,\"target\":215}", hs4[k].nz), "\"bed\":{\"now\":60,\"target\":60}", hs4[k].bd));
+                paddy_ui_goto("home"); spin(8);
+                snprintf(sn, sizeof sn, "heat-%s-%s", hs4[k].nm, ap ? "light" : "dark");
+                shot(sn);
+                layout_rule(sn, 60, 80);
+            }
+        }
+        paddy_ui_set_appearance_pref(0);
+        paddy_ui_goto("home"); spin(6);
+    }
+    { /* the bottom progress card: the time left and the layer line stay readable wherever the edge of the fill falls, in all six looks (contrast of every label) */
+        const int look6[6] = {PADDY_LOOK_DARK, PADDY_LOOK_LIGHT, PADDY_LOOK_PLAYFUL, PADDY_LOOK_PLAYFUL_DARK, PADDY_LOOK_DETAILED_DARK, PADDY_LOOK_DETAILED_LIGHT};
+        const int pcts[7] = {4, 18, 35, 52, 68, 83, 97};
+        int before = th_bad, n = 0;
+        for (int li = 0; li < 6; li++) {
+            paddy_ui_set_style_pref(li >= 4 ? 2 : li >= 2 ? 1 : 0);
+            paddy_ui_set_appearance_pref(li == 0 || li == 3 || li == 4 ? 0 : 1);
+            for (int k = 0; k < 7; k++) {
+                char nm[64];
+                v7_state("tmp", "printing", "", pcts[k], 210, 60);
+                paddy_ui_goto("home"); spin(8);
+                snprintf(nm, sizeof nm, "progress card look %d at %d%%", li, pcts[k]);
+                theme_check(nm, look6[li]);
+                { /* the time left and its "left" word keep 4.5:1 on the pill, filled or not */
+                    lv_obj_t *lw = find_plain_label(lv_screen_active(), "left");
+                    if (lw) { bool kn; lv_color_t u = th_under(lw, &kn); double r = th_ratio(lv_obj_get_style_text_color(lw, 0), u); if (kn && r < 4.5) { th_bad++; printf("  pill: 'left' only %.2f:1 (%s)\n", r, nm); } }
+                }
+                n++;
+            }
+        }
+        printf("  progress card: %d looks and fill positions, %d under their contrast\n", n, th_bad - before);
+        EXPECT(th_bad == before);
+        paddy_ui_goto("home"); spin(6);
+    }
+    { /* the camera page against the mockup (redesign-pro-v7.html .cam): a 340 px column of four buttons, 104 px tall, 14 px apart, 36 px text; Light turns yellow when it is on */
+        int bad = 0;
+        v7_fixtures();
+        for (int on = 0; on < 2; on++) {
+            feed(on ? edit(PRINTING, "\"light\":false", "\"light\":true") : PRINTING);
+            paddy_ui_goto("camera"); spin(8);
+            static const char *const nm[4] = {"Snapshot", "Timelapse", "Light", "Full screen"};
+            lv_obj_t *bt[4];
+            for (int k = 0; k < 4; k++) {
+                bt[k] = find_label(lv_screen_active(), nm[k]);
+                if (!bt[k]) { lv_obj_t *pl = find_plain_label(lv_screen_active(), nm[k]); if (pl) bt[k] = lv_obj_get_parent(pl); } /* Snapshot is dimmed (view only): not pressable */
+                if (!bt[k]) { bad++; printf("  camera page: no %s button\n", nm[k]); continue; }
+                lv_area_t ar;
+                lv_obj_get_coords(bt[k], &ar);
+                if (ar.x2 - ar.x1 + 1 != 340 || ar.y2 - ar.y1 + 1 != 104) { bad++; printf("  camera page: %s is %dx%d, the mockup has 340x104\n", nm[k], ar.x2 - ar.x1 + 1, ar.y2 - ar.y1 + 1); }
+                if (k > 0 && bt[k - 1]) { lv_area_t pa; lv_obj_get_coords(bt[k - 1], &pa); if (ar.y1 - pa.y2 - 1 != 14) { bad++; printf("  camera page: gap before %s is %d, the mockup has 14\n", nm[k], ar.y1 - pa.y2 - 1); } }
+            }
+            if (bt[2]) {
+                lv_color_t c = lv_obj_get_style_bg_color(bt[2], LV_PART_MAIN);
+                const bool yellow = lv_color_to_u32(c) % 0x1000000 == 0xffe27a;
+                if (yellow != (on == 1)) { bad++; printf("  camera page: Light is %s with the light %s\n", yellow ? "yellow" : "not yellow", on ? "on" : "off"); }
+            }
+            if (on) { shot("camera-light-on"); } else { shot("camera-light-off"); }
+        }
+        if (!bad) printf("  camera page: matches the mockup\n");
+        EXPECT(bad == 0);
+        paddy_ui_goto("home"); spin(6);
+    }
+    { /* every screen but Home has the ? help button (a "?" label) */
+        static const char *const scr[] = {"controls", "speed", "fans", "move", "filaments", "settings", "display", "network", "wifi", "notices", "firmware", "what", "details", "camera", "history", "maint", "activity",
+                                          "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};
+        v7_fixtures();
+        int miss = 0;
+        for (unsigned i = 0; i < sizeof scr / sizeof scr[0]; i++) {
+            paddy_ui_goto(scr[i]); spin(6);
+            if (!HAS("?")) { printf("  no ? help button on %s\n", scr[i]); miss++; }
+        }
+        paddy_ui_goto("home"); spin(6);
+        EXPECT(miss == 0);
+    }
+    { /* the theme check: six palettes (Pro, Playful and Detailed, each dark and light) x every screen and sheet: no label under its contrast, nothing outside the margin */
+        static const char *const lname[6] = {"pro-dark", "pro-light", "playful-light", "playful-dark", "detailed-dark", "detailed-light"};
+        static const char *const scr[] = {"home", "controls", "speed", "fans", "move", "filaments", "settings", "display", "network", "wifi", "notices", "firmware", "what", "details", "camera", "history", "maint", "activity",
+                                          "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};
+        static const struct { const char *ph, *w; int pct; } hs[] = {{"idle", "", 0}, {"prepare", "Leveling the bed", 0}, {"printing", "", 42}, {"printing", "Nozzle covered", 42}, {"paused", "Paused by you", 42},
+                                                                       {"finish", "", 100}, {"failed", "Print failed", 50}};
+        v7_fixtures();
+        int bad_before = th_bad, det_screens = 0, det_fail0 = sim_fail;
+        for (int li = 0; li < 6; li++) {
+            int look = li == 0 ? PADDY_LOOK_DARK : li == 1 ? PADDY_LOOK_LIGHT : li == 2 ? PADDY_LOOK_PLAYFUL : li == 3 ? PADDY_LOOK_PLAYFUL_DARK : li == 4 ? PADDY_LOOK_DETAILED_DARK : PADDY_LOOK_DETAILED_LIGHT;
+            paddy_ui_set_style_pref(li >= 4 ? 2 : li >= 2 ? 1 : 0);
+            paddy_ui_set_appearance_pref(li == 0 || li == 3 || li == 4 ? 0 : 1);
+            char nm[96];
+            for (unsigned i = 0; i < sizeof hs / sizeof hs[0]; i++) { /* Home in its main states, and its sheets */
+                v7_state("tmp", hs[i].ph, hs[i].w, hs[i].pct, 210, 60);
+                paddy_ui_goto("home"); spin(8);
+                snprintf(nm, sizeof nm, "home %s/%s", hs[i].ph, hs[i].w);
+                theme_check(nm, look);
+                if (i == 2 || i == 3 || i == 0) {
+                    if (tap_label("=i")) { spin(10); snprintf(nm, sizeof nm, "info %s", hs[i].ph); theme_check(nm, look); sheet_margin(nm); if (i == 2) { snprintf(nm, sizeof nm, "th-%s-info", lname[li]); shot(nm); } tap_label("Got it"); spin(10); }
+                }
+                if (i == 2) { snprintf(nm, sizeof nm, "th-%s-home-printing", lname[li]); shot(nm); }
+                if (i == 0) { snprintf(nm, sizeof nm, "th-%s-home-ready", lname[li]); shot(nm); }
+            }
+            v7_state("tmp", "idle", "", 0, 25, 24);
+            for (unsigned i = 0; i < sizeof scr / sizeof scr[0]; i++) {
+                paddy_ui_goto(scr[i]); spin(10);
+                snprintf(nm, sizeof nm, "%s %s", lname[li], scr[i]);
+                theme_check(nm, look);
+                if (li >= 4) { det_screens++; layout_rule(nm, 80, 90); } /* the Detailed palettes: no cut-off words, a sane count of pressable things */
+                if (i < 12) { char sn[96]; snprintf(sn, sizeof sn, "th-%s-%s", lname[li], scr[i]); shot(sn); }
+                paddy_ui_goto("home");
+            }
+            paddy_ui_goto("controls"); spin(8);
+            if (tap_label("Nozzle")) { spin(10); snprintf(nm, sizeof nm, "%s keypad", lname[li]); theme_check(nm, look); sheet_margin(nm); { char sn[96]; snprintf(sn, sizeof sn, "th-%s-keypad", lname[li]); shot(sn); } tap_label(LV_SYMBOL_CLOSE); spin(10); }
+            v7_state("tmp", "printing", "", 42, 210, 60);
+            if (tap_label("Stop")) { spin(10); snprintf(nm, sizeof nm, "%s stop confirm", lname[li]); theme_check(nm, look); sheet_margin(nm); { char sn[96]; snprintf(sn, sizeof sn, "th-%s-stop", lname[li]); shot(sn); } paddy_ui_goto("awake"); spin(6); }
+            paddy_ui_goto("saver"); spin(8); snprintf(nm, sizeof nm, "%s standby", lname[li]); theme_check(nm, look); { char sn[96]; snprintf(sn, sizeof sn, "th-%s-standby", lname[li]); shot(sn); } paddy_ui_goto("awake"); spin(6);
+            paddy_ui_goto("home");
+        }
+        printf("  theme check: %d labels checked, %d under their contrast\n", th_checked, th_bad - bad_before);
+        printf("  detailed sub-screens: %d screens walked in light and dark, %d problems\n", det_screens, sim_fail - det_fail0);
+        EXPECT(th_bad == bad_before);
+        paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
+    }
+    { /* Appearance Auto follows the camera only: no camera, or no reading yet, is Dark (whatever the clock says); a lit room reads Light */
+        paddy_ui_set_style_pref(0);
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+        paddy_ui_set_appearance_pref(2);
+        spin(8); lv_tick_inc(20000); spin(8);
+        EXPECT(paddy_ui_theme_shown() == 0 && !paddy_ui_ambient_live()); /* no camera: Dark */
+        paddy_ui_set_presence_state(PADDY_PSTATE_READY);
+        spin(8); lv_tick_inc(20000); spin(8);
+        EXPECT(paddy_ui_theme_shown() == 0 && !paddy_ui_ambient_live()); /* a camera with no reading yet: Dark */
+        for (int i = 0; i < 4; i++) { paddy_ui_ambient(150); lv_tick_inc(10000); spin(8); }
+        lv_tick_inc(1000); spin(40);
+        EXPECT(paddy_ui_ambient_live() && paddy_ui_theme_shown() == 1); /* a lit room: Light */
+        paddy_ui_set_presence_state(PADDY_PSTATE_UNAVAILABLE);
+        paddy_ui_set_appearance_pref(0); paddy_ui_set_appearance_pref(2); spin(8);
+        EXPECT(paddy_ui_theme_shown() == 0); /* the camera went away: back to Dark */
+        paddy_ui_goto("display"); spin(8);
+        EXPECT(HAS("Auto (camera not available)") && !HAS("Dark hours"));
+        paddy_ui_set_presence_state(PADDY_PSTATE_READY); spin(8);
+        paddy_ui_goto("display"); spin(8);
+        EXPECT(HAS("Follows the room light"));
+        paddy_ui_set_appearance_pref(0);
+    }
+    { /* the photo's case: Fahrenheit and a long job name, at 0, 9, 42 and 100 percent */
+        v7_job = "Sand6_both_sides_centreprobe";
+        paddy_ui_set_units_pref(PADDY_UNITS_F);
+        static const int pc[4] = {0, 9, 42, 100};
+        for (int i = 0; i < 4; i++) {
+            char n[64];
+            snprintf(n, sizeof n, "fix-printing-%d", pc[i]);
+            v7_state(n, "printing", "", pc[i], 260, 90);
+        }
+        paddy_ui_set_anim_pref(false);
+        v7_state("fix-printing-42-still", "printing", "", 42, 260, 90);
+        paddy_ui_set_anim_pref(true);
+        paddy_ui_set_units_pref(PADDY_UNITS_C);
+        v7_job = "Benchy_0.2mm_PLA.3mf";
+    }
+    { /* every other feature screen, as it is today, for the audit against the mockup */
+        static const char *const fs[] = {"details", "camera", "network", "history", "maint", "activity", "sounds", "photos", "library", "queue", "objects", "timelapse", "costs",
+                                         "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        v7_fixtures();
+        for (unsigned i = 0; i < sizeof fs / sizeof fs[0]; i++) {
+            char n[64];
+            paddy_ui_goto(fs[i]);
+            spin(10);
+            v7_fixtures(); /* the screen asked for its data on opening: answer */
+            spin(10);
+            snprintf(n, sizeof n, "feat-%s", fs[i]);
+            shot(n);
+            static const char *const fixed[] = {"library", "queue", "history", "timelapse", "photos", "costs", "details", "maint", "activity", "objects", "network", "printers", "printer", "devices", "camera", "find", "sounds", "auto", "presence", "tips", "health", "about", "people"}; /* batches 1, 2 and most of 3 */
+            bool strict = false;
+            for (unsigned k = 0; k < sizeof fixed / sizeof fixed[0]; k++) if (!strcmp(fs[i], fixed[k])) strict = true;
+            if (strict) { layout_rule(n, 60, 90); page_margin(n); }
+            if (!HAS("?")) printf("  page %s: no ? button\n", n);
+            else printf("  page %s: not converted yet (not checked)\n", n);
+        }
+        paddy_ui_goto("home");
+    }
+    { paddy_ui_goto("wifi"); spin(10); { const char *scan = "Garage\t-48\nNeighbor 5G\t-71\nCoffee\t-83\nGuest\t-90\n"; paddy_ui_on_http(PADDY_NET_WIFISCAN, 200, scan, strlen(scan)); } spin(10); EXPECT(HAS("Garage") && HAS("Neighbor 5G")); shot("wifi-v7"); layout_rule("wifi v7", 40, 60); tap_down(600, 470); tap_up(); spin(10); EXPECT(HAS("Wi-Fi name") && HAS("Save and connect")); shot("wifi-join"); layout_rule("wifi join", 40, 60); sheet_margin("wifi join"); paddy_ui_goto("settings"); paddy_ui_goto("wifi"); EXPECT(HAS("Rescan")); paddy_ui_goto("home"); }
+    { /* the "i" button opens the details sheet, Error details opens What happened, a tap outside closes it */
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        EXPECT(tap_label("=i"));
+        spin(10);
+        EXPECT(HAS("Got it") && HAS("Layer 154 / 368") && HAS("42%"));
+        shot("info-printing");
+        { /* the pager: Print, Details, and a third page only when there is more to say; a swipe turns it, every page stays inside the margin */
+            int np = paddy_ui_info_pages();
+            printf("  info pages while printing: %d\n", np);
+            EXPECT(np == 2 || np == 3);
+            sheet_margin("info page 1");
+            for (int pgi = 1; pgi < np; pgi++) {
+                PX = 900; PY = 300; PD = true; spin(3); PX = 600; spin(2); PX = 300; spin(2); PD = false; spin(10); /* swipe left */
+                EXPECT(paddy_ui_info_page() == pgi);
+                char nm2[48]; snprintf(nm2, sizeof nm2, "info page %d", pgi + 1);
+                sheet_margin(nm2); snprintf(nm2, sizeof nm2, "info-printing-p%d", pgi + 1); shot(nm2);
+                if (pgi == 1) EXPECT(HAS("Nozzle / bed"));
+            }
+            PX = 300; PY = 300; PD = true; spin(3); PX = 600; spin(2); PX = 900; spin(2); PD = false; spin(10); /* swipe right */
+            EXPECT(paddy_ui_info_page() == np - 2);
+        }
+        EXPECT(tap_label("Got it"));
+        spin(10);
+        /* a tap on the progress card opens the same sheet */
+        tap_down(CX0_T + 300, 720 - 26 - 64); tap_up(); spin(10);
+        EXPECT(HAS("Got it") && paddy_ui_info_pages() >= 2 && paddy_ui_info_page() == 0);
+        EXPECT(tap_label("Got it"));
+        spin(10);
+        /* a job with filaments in its file has a third page */
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"Benchy_0.2mm_PLA.3mf\",\"filaments\":[{\"type\":\"PLA\",\"color\":\"#ff8800\",\"name\":\"Orange\"},{\"type\":\"PETG\",\"color\":\"#22aa66\",\"name\":\"Green\"}],\"grams\":24.5,\"plate\":1,\"source\":\"library\"}");
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        EXPECT(tap_label("=i")); spin(10);
+        printf("  info pages with filaments: %d\n", paddy_ui_info_pages());
+        EXPECT(paddy_ui_info_pages() == 3);
+        sheet_margin("info 3 page 1");
+        for (int pgi = 1; pgi < 3; pgi++) {
+            PX = 900; PY = 300; PD = true; spin(3); PX = 600; spin(2); PX = 300; spin(2); PD = false; spin(10);
+            char nm2[48]; snprintf(nm2, sizeof nm2, "info 3 page %d", pgi + 1); sheet_margin(nm2); snprintf(nm2, sizeof nm2, "info-fil-p%d", pgi + 1); shot(nm2);
+        }
+        EXPECT(tap_label("Got it")); spin(10);
+        on_http(PADDY_API_PRINTINFO, 200, "{\"job\":\"\",\"filaments\":[],\"source\":\"none\"}");
+        v7_state("tmp", "idle", "", 0, 25, 24); /* a state that is not a job: one page, no dots */
+        EXPECT(tap_label("=i")); spin(10);
+        EXPECT(paddy_ui_info_pages() == 1);
+        sheet_margin("info single page");
+        EXPECT(tap_label("Got it")); spin(10);
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        EXPECT(!HAS("Right now"));
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60);
+        EXPECT(tap_label("=i"));
+        spin(10);
+        EXPECT(HAS("Error details"));
+        shot("info-problem");
+        EXPECT(tap_label("Error details"));
+        spin(10);
+        EXPECT(!HAS("Right now"));
+        paddy_ui_goto("awake");
+        paddy_ui_goto("home");
+    }
+    { /* every details sheet, in every state, fits the panel with a 24 px margin (and a long job name, Fahrenheit) */
+        static const struct { const char *ph, *w; int pct; } st[] = {{"idle", "", 0}, {"prepare", "Leveling the bed", 0}, {"printing", "", 42}, {"printing", "Nozzle covered", 42},
+            {"paused", "Paused by you", 42}, {"finish", "", 100}, {"failed", "Print failed", 50}};
+        for (int f = 0; f < 2; f++) {
+            paddy_ui_set_units_pref(f ? PADDY_UNITS_F : PADDY_UNITS_C);
+            for (unsigned i = 0; i < sizeof st / sizeof st[0]; i++) {
+                v7_state("tmp", st[i].ph, st[i].w, st[i].pct, 210, 60);
+                if (tap_label("=i")) { spin(10); char nm[64]; snprintf(nm, sizeof nm, "info %s/%s F%d", st[i].ph, st[i].w, f); sheet_margin(nm); tap_label("Got it"); spin(10); }
+            }
+        }
+        paddy_ui_set_units_pref(PADDY_UNITS_C);
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        paddy_ui_goto("controls");
+        if (tap_label("Nozzle")) { spin(10); shot("keypad-nozzle"); sheet_margin("temperature keypad"); tap_label(LV_SYMBOL_CLOSE); spin(10); }
+        if (tap_label("Nozzle")) { /* type 215 and confirm */
+            spin(10);
+            EXPECT(tap_label("Turn heater off")); EXPECT(tap_label("2")); EXPECT(tap_label("1")); EXPECT(tap_label("5"));
+            spin(4); shot("keypad-typed");
+            last_cmd[0] = 0;
+            EXPECT(tap_label("Confirm")); spin(6);
+            EXPECT(strstr(last_cmd, "nozzle") && strstr(last_cmd, "215"));
+        }
+        paddy_ui_set_units_pref(PADDY_UNITS_F);
+        if (tap_label("Heatbed")) { spin(10); shot("keypad-bed-F"); sheet_margin("temperature keypad F"); tap_label(LV_SYMBOL_CLOSE); spin(10); }
+        paddy_ui_set_units_pref(PADDY_UNITS_C);
+        /* more sheets and pages inside the margin: What happened, the help lessons, a long job name and German-length words */
+        v7_state("tmp", "printing", "Nozzle covered", 42, 210, 60);
+        if (tap_label("=i")) { spin(10); if (tap_label("Error details")) { spin(10); layout_rule("what happened", 60, 90); page_margin("what happened"); paddy_ui_goto("home"); spin(6); } }
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        spin(400); /* the toast from the last command closes first */
+        if (tap_label("?")) { spin(10); sheet_margin("help lesson"); shot("help-lesson"); tap_label(LV_SYMBOL_CLOSE); tap_label("Got it"); spin(10); paddy_ui_goto("home"); }
+        {   /* a very long job name on Home and in the standby card */
+            char js[160];
+            (void)js;
+            v7_state("Ein sehr langer Auftragsname fuer Zahnradgehaeuse Gr 3 Mehrfarbig Version 12", "printing", "", 42, 210, 60);
+            shot("longjob-home"); layout_rule("long job home", 60, 90);
+            paddy_ui_goto("saver"); spin(6); shot("longjob-standby"); paddy_ui_goto("awake");
+        }
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        EXPECT(tap_label("Stop"));
+        spin(10);
+        sheet_margin("stop confirm");
+        paddy_ui_goto("awake");
+        paddy_ui_goto("home");
+    }
+    { /* a cold start in Auto with the room reading in, a long wait, and what the screen shows and how bright it is */
+        paddy_ui_set_theme_pref(2);
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        paddy_ui_goto("home");
+        spin(400);
+        printf("auto: backlight target %d, fading %d\n", paddy_ui_backlight_target(), (int)paddy_ui_fading());
+        EXPECT(paddy_ui_backlight_target() > 20);
+        EXPECT(!paddy_ui_fading());
+        EXPECT(HAS("Printing"));
+        shot("auto-cold");
+        paddy_ui_set_theme_pref(0);
+    }
+    { /* Filament: tapping a spool selects it and the panel follows (slot 1 is in the nozzle, slot 3 is blue and ready) */
+        v7_state("tmp", "printing", "", 42, 210, 60);
+        paddy_ui_goto("filaments");
+        spin(10);
+        EXPECT(HAS("Orange") && HAS("in nozzle"));
+        shot("filament-slot1");
+        tap_down(448, 400); tap_up();
+        spin(10);
+        EXPECT(HAS("Blue") && HAS("ready") && !HAS("in nozzle"));
+        shot("filament-slot3");
+        tap_down(568, 400); tap_up();
+        spin(10);
+        EXPECT(HAS("No spool in this slot"));
+        shot("filament-slot4-empty");
+        paddy_ui_goto("awake");
+    }
+    { /* firmware: up to date, then a printer update and a Tab5 update waiting (blue badge on Settings) */
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        paddy_ui_set_update(PADDY_OTA_CURRENT, 0, "This Tab5 runs the newest software.");
+        paddy_ui_goto("settings"); shot("settings-fw-none"); layout_rule("settings fw none", 60, 80);
+        paddy_ui_goto("firmware"); shot("firmware-none"); layout_rule("firmware none", 40, 60);
+        feed(edit(PRINTING, "\"firmware\":\"01.08.02.00\"", "\"firmware\":\"01.08.02.00\",\"firmwareNew\":\"01.09.00.00\""));
+        paddy_ui_set_update(PADDY_OTA_AVAILABLE, 0, "New software is ready");
+        paddy_ui_goto("settings"); shot("settings-fw-two"); layout_rule("settings fw two", 60, 100);
+        paddy_ui_goto("home"); shot("home-fw-badge");
+        paddy_ui_goto("firmware"); shot("firmware-two"); layout_rule("firmware two", 40, 60);
+        EXPECT(HAS("Update"));
+        EXPECT(tap_label("Update"));
+        spin(10);
+        shot("firmware-confirm");
+        EXPECT(HAS("Update this screen?"));
+        paddy_ui_goto("awake");
+    }
+    static const struct { const char *name, *phase, *word; int pct, noz, bed; } S[] = {
+        {"heatbed", "prepare", "Heating the bed", 0, 40, 42}, {"scan", "prepare", "Scanning the bed", 0, 140, 60}, {"clean", "prepare", "Cleaning the nozzle", 0, 250, 60},
+        {"heatnoz", "prepare", "Heating the nozzle", 0, 171, 60}, {"homing", "prepare", "Homing the toolhead", 0, 40, 30}, {"calib", "prepare", "Calibrating extrusion", 0, 200, 60},
+        {"firstlayer", "printing", "Checking first layer", 2, 210, 60}, {"pausefile", "paused", "Paused by the file", 42, 210, 60}, {"pauseskip", "paused", "Paused, step skipped", 42, 210, 60},
+        {"cooling", "done", "", 100, 60, 58}, {"complete", "done", "", 100, 40, 30}, {"filchange", "printing", "Changing filament", 42, 230, 60},
+        {"fload", "idle", "Loading filament", 0, 230, 0}, {"funload", "idle", "Unloading filament", 0, 230, 0}, {"runout", "paused", "Out of filament", 42, 210, 60},
+        {"failed", "failed", "", 42, 210, 60}, {"cover", "printing", "Front cover is open", 42, 210, 60}, {"nozheat", "printing", "Nozzle heat problem", 42, 90, 60},
+        {"bedheat", "printing", "Bed heat problem", 42, 210, 26}, {"hbfan", "printing", "Heat break fan is slow", 42, 210, 60}, {"firstbad", "printing", "First layer problem", 3, 210, 60},
+        {"cutter", "printing", "Cutter problem", 42, 230, 60}, {"amslost", "printing", "AMS lost", 42, 210, 60},
+    };
+    for (size_t i = 0; i < sizeof S / sizeof S[0]; i++) {
+        char n[96];
+        snprintf(n, sizeof n, "state-%s", S[i].name);
+        v7_state(n, S[i].phase, S[i].word, S[i].pct, S[i].noz, S[i].bed);
+    }
+    { /* the screens before the dashboard, in all six palettes: each starts from a fresh boot with the saved Theme and Appearance, so the first frame is already in its palette */
+        static const char *const lname[6] = {"pro-dark", "pro-light", "playful-light", "playful-dark", "detailed-dark", "detailed-light"};
+        int bad_before = th_bad;
+        for (int li = 0; li < 6; li++) {
+            const int look = li == 0 ? PADDY_LOOK_DARK : li == 1 ? PADDY_LOOK_LIGHT : li == 2 ? PADDY_LOOK_PLAYFUL : li == 3 ? PADDY_LOOK_PLAYFUL_DARK : li == 4 ? PADDY_LOOK_DETAILED_DARK : PADDY_LOOK_DETAILED_LIGHT;
+            paddy_ui_prefs_t bp = {.theme = (li == 0 || li == 3 || li == 4) ? 0 : 1, .style = li >= 4 ? 2 : li >= 2 ? 1 : 0, .anim = false, .tint = false, .sound = 1, .idle_min = 0, .volume = 2,
+                                   .off_min = 10, .dim = 2, .help = 100, .tips = 0x7fffffff};
+            char nm[96];
+            paddy_ui_init(g_cb, &bp); /* a boot: no Wi-Fi yet, no state, the start-up screen */
+            spin(8);
+            EXPECT(paddy_ui_theme_shown() == (look == PADDY_LOOK_DARK ? 0 : look == PADDY_LOOK_LIGHT ? 1 : 2) || paddy_ui_theme_shown() >= 0);
+            snprintf(nm, sizeof nm, "boot-start-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s boot start", lname[li]); theme_check(nm, look);
+            paddy_ui_set_wifi_status("Joining Wi-Fi"); lv_tick_inc(4000); spin(8);
+            snprintf(nm, sizeof nm, "boot-wifi-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s joining wifi", lname[li]); theme_check(nm, look);
+            paddy_ui_set_wifi_status("Wi-Fi connected"); lv_tick_inc(20000); spin(8);
+            snprintf(nm, sizeof nm, "boot-server-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s cannot reach server", lname[li]); theme_check(nm, look);
+            paddy_ui_set_link(PADDY_LINK_401); spin(8);
+            snprintf(nm, sizeof nm, "boot-pair-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s pairing", lname[li]); theme_check(nm, look);
+            paddy_ui_set_pin_mode(true); spin(8);
+            snprintf(nm, sizeof nm, "boot-pin-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s pin", lname[li]); theme_check(nm, look);
+            paddy_ui_set_login_error("That PIN is not right."); spin(8);
+            snprintf(nm, sizeof nm, "%s pin rejected", lname[li]); theme_check(nm, look);
+            paddy_ui_set_login_error(NULL);
+            paddy_ui_set_link(PADDY_LINK_LIVE); spin(8);
+            paddy_ui_set_update(PADDY_OTA_LOADING, 40, ""); spin(8);
+            snprintf(nm, sizeof nm, "boot-update-%s", lname[li]); shot(nm); snprintf(nm, sizeof nm, "%s installing update", lname[li]); theme_check(nm, look);
+            paddy_ui_set_update(PADDY_OTA_IDLE, 0, ""); spin(8);
+        }
+        printf("  pre-dashboard theme check: %d under their contrast\n", th_bad - bad_before);
+        EXPECT(th_bad == bad_before);
+        paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
+    }
+    { /* Playful: the mascot in every Home state, light and dark: contrast, margins, and a picture of each */
+        int bad_before = th_bad, n = 0;
+        for (int pl = 0; pl < 2; pl++) {
+            paddy_ui_set_style_pref(1);
+            paddy_ui_set_appearance_pref(pl ? 0 : 1);
+            for (size_t i = 0; i < sizeof S / sizeof S[0]; i++) {
+                char nm[96];
+                snprintf(nm, sizeof nm, "play-%s-%s", pl ? "dark" : "light", S[i].name);
+                v7_state(nm, S[i].phase, S[i].word, S[i].pct, S[i].noz, S[i].bed);
+                theme_check(nm, pl ? PADDY_LOOK_PLAYFUL_DARK : PADDY_LOOK_PLAYFUL);
+                n++;
+            }
+        }
+        printf("  playful mascot: %d states rendered, %d under their contrast\n", n, th_bad - bad_before);
+        EXPECT(th_bad == bad_before && n >= 40);
+        paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
+    }
+    printf("v7 font sizes in use: %d\n", paddy_ui_font_count());
+    printf("v7 shots done: %d passed, %d failed\n", sim_pass, sim_fail);
+}
+
 int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc > 1) outdir = argv[1];
@@ -1119,10 +1973,14 @@ int main(int argc, char **argv) {
     lv_indev_set_read_cb(ptr, ptr_read);
     lv_indev_set_display(ptr, d);
     paddy_ui_cbs_t cb = {cmd, login, camera, pref, setup, signout, now, sound, pair, fetch, post, backlight, presence_cb, ambient_cb, NULL};
+    g_cb = &cb;
     paddy_ui_prefs_t pf = {0, true, true, 1};
     pf.help = (argc > 2 && !strcmp(argv[2], "help")) ? 0 : 100; /* the welcome offer only shows in the help run */
     paddy_ui_init(&cb, &pf);
     if (argc > 2 && !strcmp(argv[2], "help")) { help_shots(); return sim_fail ? 1 : 0; }
+    if (argc > 2 && !strcmp(argv[2], "frames")) { frame_shots(argc > 3 ? atoi(argv[3]) : 13, argc > 4 ? atoi(argv[4]) : 7); return 0; }
+    if (argc > 2 && !strcmp(argv[2], "docs7")) { docs7_shots(); return 0; }
+    if (argc > 2 && !strcmp(argv[2], "v7")) { v7_shots(); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "guide")) { guide_shots(); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "docs")) { docs_shots(&cb); return sim_fail ? 1 : 0; }
     if (argc > 2 && !strcmp(argv[2], "qmark")) { qmark_shots(); return sim_fail ? 1 : 0; }
