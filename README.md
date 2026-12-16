@@ -55,7 +55,7 @@ The server is one program of about 12 MB. It keeps the only connection to your p
 
 ## Install the server
 
-It needs a machine that stays on, on the same network as your printer, and the printer's IP address, serial number and access code ([where to find them](https://jessewebdotcom.github.io/paddy/docs/user/connect-printer)). No release is published yet, so the one-line installs are untried: until then build with `make build` ([Go 1.26 or newer](https://jessewebdotcom.github.io/paddy/docs/developers/develop)) and pass the file with `--binary`.
+It needs a machine that stays on, on the same network as your printer, and the printer's IP address, serial number and access code ([where to find them](https://jessewebdotcom.github.io/paddy/docs/user/connect-printer)). [Release v0.2.0](https://github.com/JesseWebDotCom/paddy/releases/tag/v0.2.0) is published, but the one-line installs are still untried. If one fails, build with `make build` ([Go 1.26 or newer](https://jessewebdotcom.github.io/paddy/docs/developers/develop)) and pass the file with `--binary`.
 
 ```
 # Linux or Raspberry Pi

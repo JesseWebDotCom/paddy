@@ -72,7 +72,7 @@ Work from 4 December 2026 to 7 December 2026. See [Updates](updates.md) for how 
 ### Install
 
 - Installers for Linux and Raspberry Pi (a service that starts at boot), Mac, Docker and Proxmox. They ask for your printer's details even when you pipe them in, and check the download's checksum. See [Set up the server](server.md).
-- A release script builds programs for Linux (arm64, armv7, amd64) and macOS (arm64, amd64). No release is published yet.
+- A release script builds programs for Linux (arm64, armv7, amd64) and macOS (arm64, amd64). The first release, v0.2.0, is published; the installers have not been run end to end yet.
 
 ### Docs
 
