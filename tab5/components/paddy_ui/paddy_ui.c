@@ -271,6 +271,7 @@ static struct {
     char objs_job[96]; /* the print whose skippable objects were asked for */
     uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
     lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
+    lv_obj_t *saver_pm; /* Playful: the sleeping character, drawn from shapes */
     lv_obj_t *saver_clock, *saver_ap, *saver_line, *saver_bar, *saver_fill, *clean_count, *saver_blk, *saver_card, *saver_hint, *saver_pose, *saver_mi; /* saver_pose: the sleeping pose, once it has arrived */
     lv_obj_t *saver_temps, *saver_status, *saver_time, *saver_l1, *saver_l2, *saver_alert, *saver_icon, *saver_pct; /* the clock screen saver's lines */
     int saver_lvl;           /* the alert level the icon is pulsing for (paddy_pc_level_t), -1 for none yet */
@@ -4159,7 +4160,16 @@ static void saver_refresh(void) {
     lv_obj_set_width(G.saver_fill, SV_IW * (sv.pct < 0 ? 0 : sv.pct > 100 ? 100 : sv.pct) / 100);
     /* the sleeping mascot only keeps company when there is nothing else to say */
     bool quiet = sv.kind == PADDY_SV_READY && sv.level == PADDY_PC_OK && !sv.line2[0] && !sv.line1[0];
-    if (G.saver_pose) { if (quiet) lv_obj_remove_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); }
+    if (paddy_look_is_playful(s_look) && !G.saver_pm && G.saver_blk) { /* Playful: the sleeping character (closed eyes, a floating z), made the first time it is needed, dimmed like the rest */
+        v7_mascot(G.saver_blk, SAVER_W / 2, SV_CARD_Y + 188, 90, MOOD_SLEEP);
+        G.saver_pm = lv_obj_get_child(G.saver_blk, (int32_t)lv_obj_get_child_count(G.saver_blk) - 1);
+        lv_obj_set_style_opa(G.saver_pm, LV_OPA_50, 0);
+        lv_obj_remove_flag(G.saver_pm, LV_OBJ_FLAG_CLICKABLE);
+    }
+    const bool play = paddy_look_is_playful(s_look) && G.saver_pm;
+    if (G.saver_pm) { if (quiet && play) lv_obj_remove_flag(G.saver_pm, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(G.saver_pm, LV_OBJ_FLAG_HIDDEN); }
+    if (play) { if (G.saver_pose) lv_obj_add_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); if (G.saver_mi) lv_obj_add_flag(G.saver_mi, LV_OBJ_FLAG_HIDDEN); }
+    else if (G.saver_pose) { if (quiet) lv_obj_remove_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); }
     else if (G.saver_mi) { if (quiet) lv_obj_remove_flag(G.saver_mi, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(G.saver_mi, LV_OBJ_FLAG_HIDDEN); }
 }
 
