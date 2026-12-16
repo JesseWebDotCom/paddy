@@ -1392,6 +1392,18 @@ static void v7_shots(void) {
         paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);
     }
+    { /* every screen but Home has the ? help button (a "?" label) */
+        static const char *const scr[] = {"controls", "speed", "fans", "move", "filaments", "settings", "display", "network", "wifi", "notices", "firmware", "what", "details", "camera", "history", "maint", "activity",
+                                          "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};
+        v7_fixtures();
+        int miss = 0;
+        for (unsigned i = 0; i < sizeof scr / sizeof scr[0]; i++) {
+            paddy_ui_goto(scr[i]); spin(6);
+            if (!HAS("?")) { printf("  no ? help button on %s\n", scr[i]); miss++; }
+        }
+        paddy_ui_goto("home"); spin(6);
+        EXPECT(miss == 0);
+    }
     { /* the theme check: six palettes (Pro, Playful and Detailed, each dark and light) x every screen and sheet: no label under its contrast, nothing outside the margin */
         static const char *const lname[6] = {"pro-dark", "pro-light", "playful-light", "playful-dark", "detailed-dark", "detailed-light"};
         static const char *const scr[] = {"home", "controls", "speed", "fans", "move", "filaments", "settings", "display", "network", "wifi", "notices", "firmware", "what", "details", "camera", "history", "maint", "activity",

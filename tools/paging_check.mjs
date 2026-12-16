@@ -110,7 +110,7 @@ async function desktopSuite(welcome) {
   await mouse('mousePressed', 900, 300); for (let i = 1; i <= 10; i++) { await sleep(16); await mouse('mouseMoved', 900 - i * 60, 300); } await mouse('mouseReleased', 300, 300); await sleep(450);
   check(await page() === 1, `${tag}: a mouse drag should page, page is ${await page() + 1}`);
   // dots
-  for (const k of [3, 0, 2]) { const d = await dotTarget(k); await click(d.x, d.y); check(await page() === k, `${tag}: clicking dot ${k + 1} shows page ${await page() + 1}`); await shot(`desktop${welcome ? '-welcome' : ''}-page${k + 1}-after-dot.png`); }
+  for (const k of [3, 0, 2]) { await sleep(450); /* the page slide of the last step must finish: a click during it is ignored, which made this check flaky */ const d = await dotTarget(k); await click(d.x, d.y); await sleep(150); check(await page() === k, `${tag}: clicking dot ${k + 1} shows page ${await page() + 1}`); await shot(`desktop${welcome ? '-welcome' : ''}-page${k + 1}-after-dot.png`); }
   // chevrons
   const r = await rectOf('.hs .pgc.r'), l = await rectOf('.hs .pgc.l');
   check(r && l, `${tag}: chevrons exist`);
