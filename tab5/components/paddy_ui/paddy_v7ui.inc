@@ -588,10 +588,33 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
     int bedtop = part ? tip_y + ph : tip_y + 40; /* no part: the bed waits a little way below the nozzle */
     const int pw = 130;
     lv_color_t shade = lv_color_mix(tone, P.bg, 200);
+    const lv_image_dsc_t *ghost = part && G.st.job[0] ? thumb_get(G.st.job, G.st.plate) : NULL;
+    if (ghost) { /* the model's own picture as a ghost in the window, filled in from the bottom as the print climbs (layer share) */
+        const int side = hmax, gx = fx + fw / 2 - side / 2;
+        lv_obj_t *gh = box(card_, gx, tip_y, side, side, P.bg, 0); /* a holder the size of the picture: the image is placed inside it */
+        lv_obj_set_style_bg_opa(gh, LV_OPA_TRANSP, 0);
+        lv_obj_t *im0 = lv_image_create(gh);
+        lv_obj_remove_flag(im0, LV_OBJ_FLAG_CLICKABLE);
+        place_img(im0, ghost, side, side, false);
+        lv_obj_set_style_image_opa(im0, LV_OPA_30, 0);
+        const int rh = side * share / 100;
+        if (rh > 0) {
+            lv_obj_t *rv = box(card_, gx, tip_y + side - rh, side, rh, P.bg, 0); /* clips: only the lower part of the picture shows at full strength */
+            lv_obj_set_style_bg_opa(rv, LV_OPA_TRANSP, 0);
+            lv_obj_t *im1 = lv_image_create(rv);
+            lv_obj_remove_flag(im1, LV_OBJ_FLAG_CLICKABLE);
+            place_img(im1, ghost, side, side, false);
+            lv_obj_set_y(im1, lv_obj_get_y(im1) - (side - rh));
+        }
+        bedtop = tip_y + side;
+        part = false; /* the block is not drawn: the picture is the part */
+        goto ghost_done;
+    }
     if (part) {
         box(card_, fx + fw / 2 - pw / 2, tip_y, pw, ph, tone, rr(5));
         for (int yy = tip_y + 12; yy < tip_y + ph - 4; yy += 12) box(card_, fx + fw / 2 - pw / 2, yy, pw, 4, shade, 0); /* the layer lines */
     }
+ghost_done:
     box(card_, fx + 44, bedtop, fw - 88, 12, P.dim, 5); /* the bed */
     /* the toolhead on its beam */
     int beamy = fy + 40;
