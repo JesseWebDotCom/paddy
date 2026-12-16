@@ -1392,6 +1392,23 @@ static void v7_shots(void) {
         paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);
     }
+    { /* the time-left pill over the fill at 20, 50 and 90 percent: Pro dark and Playful light pictures */
+        for (int k = 0; k < 2; k++) {
+            paddy_ui_set_style_pref(k ? 1 : 0);
+            paddy_ui_set_appearance_pref(k ? 1 : 0);
+            static const int pc3[3] = {20, 50, 90};
+            for (int j = 0; j < 3; j++) {
+                char sn[64];
+                v7_state("tmp", "printing", "", pc3[j], 210, 60);
+                paddy_ui_goto("home"); spin(8);
+                snprintf(sn, sizeof sn, "pill-%s-%d", k ? "playful-light" : "pro-dark", pc3[j]);
+                shot(sn);
+            }
+        }
+        paddy_ui_set_style_pref(0);
+        paddy_ui_set_appearance_pref(0);
+        paddy_ui_goto("home"); spin(6);
+    }
     { /* the Home picture's nozzle tip and bed follow their real temperatures: cold, heating, hot, cooling (pictures in both palettes) */
         static const struct { const char *nm; const char *nz, *bd; } hs4[4] = {
             {"cold", "\"nozzle\":{\"now\":25,\"target\":0}", "\"bed\":{\"now\":24,\"target\":0}"},
@@ -1426,6 +1443,10 @@ static void v7_shots(void) {
                 paddy_ui_goto("home"); spin(8);
                 snprintf(nm, sizeof nm, "progress card look %d at %d%%", li, pcts[k]);
                 theme_check(nm, look6[li]);
+                { /* the time left and its "left" word keep 4.5:1 on the pill, filled or not */
+                    lv_obj_t *lw = find_plain_label(lv_screen_active(), "left");
+                    if (lw) { bool kn; lv_color_t u = th_under(lw, &kn); double r = th_ratio(lv_obj_get_style_text_color(lw, 0), u); if (kn && r < 4.5) { th_bad++; printf("  pill: 'left' only %.2f:1 (%s)\n", r, nm); } }
+                }
                 n++;
             }
         }

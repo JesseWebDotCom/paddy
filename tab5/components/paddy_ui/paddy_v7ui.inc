@@ -672,7 +672,20 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
         lv_obj_set_style_text_font(ll, FB(30), 0);
         bound(ll, B_LAYERLINE, 5);
         bound(lab(s, "", 28, lv_color_mix(P.text, P.dim, 170), 330, 72, 330, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* brighter than dim: it can sit on the fill */
-        box(s, CW - 296, 10, 276, 108, P.card, rr(20)); /* the time left sits on its own pill: the edge of the fill never runs through it */
+        { /* the time left sits on its own pill, a little see-through (about 72 percent opaque): pre-blended, no opacity layer. Over the filled part the pill is the card color
+           * mixed with the fill color; over the unfilled part it is the card color; across the edge it is two halves split at the edge, so the edge never runs through the text */
+            const int px0 = CW - 296, px1 = CW - 20;
+            const int fx_ = in->id != V7_FAILED && in->id != V7_UPDATING ? CW * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100 : 0;
+            const lv_color_t fillc = lv_color_mix(tone, P.card, 120), pf = lv_color_mix(P.card, fillc, 184);
+            if (fx_ <= px0 + 24) box(s, px0, 10, px1 - px0, 108, P.card, rr(20));
+            else if (fx_ >= px1 - 24) box(s, px0, 10, px1 - px0, 108, pf, rr(20));
+            else {
+                box(s, px0, 10, fx_ - px0, 108, pf, rr(20));
+                box(s, fx_ - 20, 10, 20, 108, pf, 0); /* square the cut edge of the left half */
+                box(s, fx_, 10, px1 - fx_, 108, P.card, rr(20));
+                box(s, fx_, 10, 20, 108, P.card, 0);
+            }
+        }
         lv_obj_t *tl = lab(s, "", 60, P.text, CW - 260 - 28, 14, 260, LV_TEXT_ALIGN_RIGHT);
         lv_obj_set_style_text_font(tl, FB(60), 0);
         bound(tl, B_REMAINC, 0);
