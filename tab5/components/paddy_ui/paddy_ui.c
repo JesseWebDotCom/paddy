@@ -1246,7 +1246,7 @@ void paddy_ui_set_pose(const char *state, const lv_image_dsc_t *img, int status)
 
 /* The slicer's picture of what is on the plate (the model in its filament colors). The server converts it to a small JPEG;
  * the net task decodes it into a slot. Asking again for the same file and plate answers from the slot. */
-static struct { char name[96]; int plate; const lv_image_dsc_t *dsc; lv_image_dsc_t kd; uint8_t *kbuf; } TH[PADDY_THUMB_SLOTS]; /* kd/kbuf: the same picture with the plate's background keyed out and cropped to the model (made on first use) */
+static struct { char name[96]; int plate; const lv_image_dsc_t *dsc; } TH[PADDY_THUMB_SLOTS];
 static int th_next;
 
 static const lv_image_dsc_t *thumb_get(const char *name, int plate) {
@@ -1259,7 +1259,6 @@ static const lv_image_dsc_t *thumb_get(const char *name, int plate) {
     snprintf(TH[s].name, sizeof TH[s].name, "%s", name);
     TH[s].plate = plate;
     TH[s].dsc = NULL;
-    if (TH[s].kbuf) { lv_free(TH[s].kbuf); TH[s].kbuf = NULL; }
     char b[200];
     snprintf(b, sizeof b, "%d\n%d\n%s", s, plate, name);
     G.cb.post(PADDY_NET_THUMB, b, G.cb.user);
@@ -1268,86 +1267,6 @@ static const lv_image_dsc_t *thumb_get(const char *name, int plate) {
 
 /* ---------- camera pictures ---------- */
 
-/* The plate picture with its background made transparent and cropped to the model's outline: the background is the color of the picture's corners,
- * and only pixels joined to the border through that color go (so a model with the same color inside it keeps it). The edge is softened over a few
- * color steps. The result is RGB565 plus an alpha plane; NULL if there is no picture or no memory (the caller then draws the plain picture). */
-#define KEY_T1 26 /* up to this far from the background color (sum of the three channel differences, 0..765): fully transparent */
-#define KEY_T2 70 /* beyond this: fully opaque; between: partly */
-static inline void px_rgb(uint16_t v, int *r, int *g, int *b) { *r = ((v >> 11) & 31) * 255 / 31; *g = ((v >> 5) & 63) * 255 / 63; *b = (v & 31) * 255 / 31; }
-static const lv_image_dsc_t *thumb_keyed(int s) {
-    if (TH[s].kbuf) return &TH[s].kd;
-    const lv_image_dsc_t *d = TH[s].dsc;
-    if (!d || d->header.cf != LV_COLOR_FORMAT_RGB565 || !d->data) return NULL;
-    const int w = (int)d->header.w, h = (int)d->header.h, st = (int)d->header.stride / 2;
-    if (w < 8 || h < 8 || st < w) return NULL;
-    const uint16_t *src = (const uint16_t *)d->data;
-    int br = 0, bg = 0, bb = 0;
-    { const uint16_t c4[4] = {src[0], src[w - 1], src[(h - 1) * st], src[(h - 1) * st + w - 1]};
-      for (int i = 0; i < 4; i++) { int r, g, b; px_rgb(c4[i], &r, &g, &b); br += r; bg += g; bb += b; }
-      br /= 4; bg /= 4; bb /= 4; }
-    uint8_t *al = lv_malloc((size_t)w * h);
-    uint32_t *q = lv_malloc((size_t)w * h * sizeof(uint32_t));
-    if (!al || !q) { if (al) lv_free(al); if (q) lv_free(q); return NULL; }
-    for (int mode = 1; mode >= 0; mode--) { /* mode 1 also treats gray (plate lines, shadow, white) as background; if that eats the whole model (a gray one), mode 0 keys the corner color only */
-    memset(al, 255, (size_t)w * h); /* 255 = not reached: part of the model */
-    size_t qh = 0, qt = 0, kept = 0;
-    for (int x = 0; x < w; x++) { q[qt++] = (uint32_t)x; q[qt++] = (uint32_t)((h - 1) * w + x); }
-    for (int y = 1; y < h - 1; y++) { q[qt++] = (uint32_t)(y * w); q[qt++] = (uint32_t)(y * w + w - 1); }
-    /* the queued border pixels are tested when taken out; the queue never holds more than w*h entries because each pixel is queued once */
-    for (size_t k = 0; k < qt; k++) al[q[k]] = 254; /* queued marker */
-    while (qh < qt) {
-        const uint32_t i = q[qh++];
-        int r, g, b;
-        px_rgb(src[(i / (uint32_t)w) * (uint32_t)st + i % (uint32_t)w], &r, &g, &b);
-        int dist = abs(r - br) + abs(g - bg) + abs(b - bb);
-        if (mode) { int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b); if (mx - mn < 30 && dist < 300) dist = dist < KEY_T1 ? dist : KEY_T1; } /* gray, not a color: plate */
-        if (dist >= KEY_T2) { al[i] = 255; continue; } /* an edge of the model: stays, and the flood stops here */
-        al[i] = dist <= KEY_T1 ? 0 : (uint8_t)((dist - KEY_T1) * 254 / (KEY_T2 - KEY_T1));
-        const int x = (int)(i % (uint32_t)w), y = (int)(i / (uint32_t)w);
-        const int nb[4] = {x > 0 ? (int)i - 1 : -1, x < w - 1 ? (int)i + 1 : -1, y > 0 ? (int)i - w : -1, y < h - 1 ? (int)i + w : -1};
-        for (int n = 0; n < 4; n++)
-            if (nb[n] >= 0 && al[nb[n]] == 255) { al[nb[n]] = 254; q[qt++] = (uint32_t)nb[n]; }
-    }
-    for (size_t k = 0; k < (size_t)w * h; k++) if (al[k] > 200) kept++;
-    if (kept * 50 >= (size_t)w * h) break; /* at least 2 percent of the picture is model */
-    }
-    int x0 = w, y0 = h, x1 = -1, y1 = -1;
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++)
-            if (al[y * w + x] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    lv_free(q);
-    if (x1 < x0 || y1 < y0 || (x1 - x0 + 1) < w / 8 || (y1 - y0 + 1) < h / 8) { lv_free(al); return NULL; } /* nothing left, or only a speck: use the plain picture */
-    const int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    uint8_t *out = lv_malloc((size_t)bw * bh * 3);
-    if (!out) { lv_free(al); return NULL; }
-    uint16_t *oc = (uint16_t *)out;
-    uint8_t *oa = out + (size_t)bw * bh * 2;
-    for (int y = 0; y < bh; y++)
-        for (int x = 0; x < bw; x++) {
-            oc[y * bw + x] = src[(y0 + y) * st + x0 + x];
-            uint8_t a = al[(y0 + y) * w + x0 + x];
-            oa[y * bw + x] = a == 254 ? 255 : a; /* 254 was only the queued marker of a model pixel that the flood never took out */
-        }
-    lv_free(al);
-    TH[s].kbuf = out;
-    memset(&TH[s].kd, 0, sizeof TH[s].kd);
-    TH[s].kd.header.magic = LV_IMAGE_HEADER_MAGIC;
-    TH[s].kd.header.cf = LV_COLOR_FORMAT_RGB565A8;
-    TH[s].kd.header.w = (uint32_t)bw;
-    TH[s].kd.header.h = (uint32_t)bh;
-    TH[s].kd.header.stride = (uint32_t)bw * 2;
-    TH[s].kd.data = out;
-    TH[s].kd.data_size = (uint32_t)bw * bh * 3;
-    return &TH[s].kd;
-}
-/* the picture for the Home window: keyed and cropped when it can be, else NULL (the caller falls back to the plain picture) */
-static const lv_image_dsc_t *thumb_get_keyed(const char *name, int plate) {
-    if (!thumb_get(name, plate)) return NULL;
-    if (plate < 1) plate = 1;
-    for (int i = 0; i < PADDY_THUMB_SLOTS; i++)
-        if (TH[i].name[0] && TH[i].plate == plate && !strcmp(TH[i].name, name)) return thumb_keyed(i);
-    return NULL;
-}
 static void place_img(lv_obj_t *img, const lv_image_dsc_t *dsc, int bw, int bh, bool cover) {
     if (!dsc) return;
     int w = (int)dsc->header.w, h = (int)dsc->header.h;
@@ -1517,7 +1436,6 @@ static void ring_sized(lv_obj_t *p, int x, int y, int d, lv_color_t c) { /* a th
 void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot) {
     if (slot < 0 || slot >= PADDY_THUMB_SLOTS) return;
     TH[slot].dsc = img;
-    if (TH[slot].kbuf) { lv_free(TH[slot].kbuf); TH[slot].kbuf = NULL; }
     G.rev++;
     render(false);
 }
@@ -2623,7 +2541,7 @@ static void build_display(lv_obj_t *r) {
     y += RH + GAP;
     if (G.safe_style > 0) { /* started in safe mode after restarts: the saved theme was held back for this boot */
         char tt[48];
-        snprintf(tt, sizeof tt, "Try %s again", paddy_style_name(G.safe_style));
+        snprintf(tt, sizeof tt, "Back to %s", paddy_style_name(G.safe_style)); /* only while in safe mode; Home never mentions it */
         btn(sc, 0, y, PW, 88, tt, 30, K_NORM, A_STYLE, G.safe_style, 0);
         y += 88 + GAP;
     }

@@ -257,6 +257,13 @@ double paddy_v7_contrast(uint32_t a, uint32_t b) {
 }
 
 bool paddy_boot_safe_mode(int streak) { return streak >= 1; }
+int paddy_boot_streak(const int *kinds, int n) {
+    int run = 0;
+    while (run < n && (kinds[run] == 1 || kinds[run] == 2)) run++;
+    if (run == 0) return 0;
+    if (kinds[0] == 2 && run < 3) return 0;
+    return run;
+}
 bool paddy_boot_reset_theme(int streak) { return streak >= 3; }
 bool paddy_boot_sound_ok(int streak, uint32_t uptime_ms, uint32_t played_mask, int tone) {
     if (streak < 1) return true;

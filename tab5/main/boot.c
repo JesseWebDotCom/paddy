@@ -28,6 +28,7 @@
 #include "riscv/rvruntime-frames.h"
 #include "nvs.h"
 #include "paddy_app.h"
+#include "paddy_v7.h"
 
 static const char *TAG = "boot";
 
@@ -185,13 +186,12 @@ void boot_early(void) {
 
 /* How many restarts in a row (this boot first) were a crash, a watchdog or a brownout. */
 int boot_abnormal_streak(void) {
-    int n = 0;
+    int k[KEEP], n = 0;
     for (int i = 0; i < KEEP && i < (int)s_h.n; i++) {
         const int w = s_h.why[i];
-        if (w == L_CRASH || w == L_WATCHDOG || w == L_LOWPOWER) n++;
-        else break;
+        k[n++] = (w == L_CRASH || w == L_WATCHDOG) ? 1 : w == L_LOWPOWER ? 2 : 0; /* power on, USB, external, software restart and update are all normal */
     }
-    return n;
+    return paddy_boot_streak(k, n);
 }
 
 void boot_history_text(char *out, size_t n) {

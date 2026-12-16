@@ -186,6 +186,18 @@ int main(void) {
         for (unsigned k = 0; k < sizeof calm / sizeof calm[0]; k++) { d.id = calm[k]; CHECK(!paddy_v7_cols_dim(&d, true, true, false, false, 99999, UINT32_MAX)); }
     }
     { /* restart safety */
+        { /* the reset-reason table: only real failures start safe mode */
+            const int clean5[5] = {0, 0, 0, 0, 0}, panic1[3] = {1, 0, 0}, panic_clean[3] = {0, 1, 0}, p3[5] = {1, 1, 1, 0, 0};
+            const int bo1[3] = {2, 0, 0}, bo2[3] = {2, 2, 0}, bo3[4] = {2, 2, 2, 0}, bo_after_panic[3] = {2, 1, 0}, panic_bo[3] = {1, 2, 0}, wd2[3] = {1, 1, 0};
+            CHECK(paddy_boot_streak(clean5, 5) == 0);          /* five clean reboots in a row: normal every time */
+            CHECK(paddy_boot_streak(panic1, 3) == 1);          /* a panic: safe mode once */
+            CHECK(paddy_boot_streak(panic_clean, 3) == 0);     /* then the next clean boot is normal again */
+            CHECK(paddy_boot_streak(p3, 5) == 3 && paddy_boot_reset_theme(paddy_boot_streak(p3, 5))); /* three panics in a row: the theme goes back to Pro */
+            CHECK(paddy_boot_streak(bo1, 3) == 0 && paddy_boot_streak(bo2, 3) == 0); /* one or two brownouts (cable, weak supply) are not a crash */
+            CHECK(paddy_boot_streak(bo3, 4) == 3);             /* three in a row are */
+            CHECK(paddy_boot_streak(bo_after_panic, 3) == 0);  /* a brownout right after a panic does not extend it */
+            CHECK(paddy_boot_streak(panic_bo, 3) == 2 && paddy_boot_streak(wd2, 3) == 2);
+        }
         CHECK(!paddy_boot_safe_mode(0) && paddy_boot_safe_mode(1) && paddy_boot_safe_mode(2));
         CHECK(!paddy_boot_reset_theme(2) && paddy_boot_reset_theme(3));
         CHECK(paddy_boot_sound_ok(0, 0, 0, 3));                      /* a normal start plays its tones */

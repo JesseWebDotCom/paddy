@@ -91,6 +91,11 @@ bool paddy_v7_cols_dim(const paddy_v7_info_t *info, bool pref_on, bool main_page
  * paddy_boot_safe_mode: start in Pro for this boot (the saved theme is left alone). paddy_boot_reset_theme: after 3 in a row the saved theme goes back to Pro.
  * paddy_boot_sound_ok: after an abnormal restart nothing beeps for 120 s of uptime, and no tone plays twice in that boot (a loop must not replay the chime). */
 bool paddy_boot_safe_mode(int streak);
+/* The restarts that count toward safe mode. Each past restart (newest first) is 0 = normal (power on, USB or external reset, our own software restart, update),
+ * 1 = a real failure (panic, task or interrupt watchdog, RTC watchdog) or 2 = a low-power reset (brownout). A normal restart ends the run. A run that starts with
+ * a failure counts all its failures and low-power resets; a run that starts with a low-power reset counts only when there are 3 of them in a row (a weak supply
+ * or an unplugged cable gives one now and then). */
+int paddy_boot_streak(const int *kinds, int n);
 bool paddy_boot_reset_theme(int streak);
 bool paddy_boot_sound_ok(int streak, uint32_t uptime_ms, uint32_t played_mask, int tone);
 #endif

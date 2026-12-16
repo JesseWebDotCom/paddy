@@ -564,44 +564,6 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
         }
         return;
     }
-    { /* a job with its own picture: only the model, on a clean card in the page color; no printer drawing. Ghosted at about 25 percent, full color from the bottom up to the layer share, a thin line at that height */
-        int sh = 0;
-        switch (in->id) {
-        case V7_PRINTING: case V7_FIRSTLAYER: case V7_PAUSED: case V7_PAUSEFILE: case V7_PAUSESKIP: case V7_FILCHANGE:
-        case V7_FAILED: case V7_FIRSTBAD: case V7_CANCELLED:
-            sh = G.st.layers > 0 && G.st.layer > 0 ? G.st.layer * 100 / G.st.layers : G.st.percent;
-            break;
-        case V7_COOLING: case V7_COMPLETE: case V7_FINISHING: sh = 100; break;
-        default: break;
-        }
-        const lv_image_dsc_t *pic = G.st.job[0] && (in->problem || sh > 0 || in->id == V7_PRINTING) ? thumb_get_keyed(G.st.job, G.st.plate) : NULL;
-        if (pic) {
-            if (sh < 0) sh = 0;
-            if (sh > 100) sh = 100;
-            const int aw = cw - 80, ah = ch - 56; /* the area the model may use */
-            const int pw_ = (int)pic->header.w, ph_ = (int)pic->header.h;
-            int sc = aw * 256 / pw_, sc2 = ah * 256 / ph_;
-            if (sc2 < sc) sc = sc2;
-            const int dw = pw_ * sc / 256, dh = ph_ * sc / 256, gx = (cw - dw) / 2, gy = (ch - dh) / 2;
-            lv_obj_t *gh = box(card_, gx, gy, dw, dh, P.bg, 0);
-            lv_obj_set_style_bg_opa(gh, LV_OPA_TRANSP, 0);
-            lv_obj_t *im0 = lv_image_create(gh);
-            lv_obj_remove_flag(im0, LV_OBJ_FLAG_CLICKABLE);
-            place_img(im0, pic, dw, dh, false);
-            lv_obj_set_style_image_opa(im0, LV_OPA_30, 0);
-            const int rh = dh * sh / 100;
-            if (rh > 0) {
-                lv_obj_t *rv = box(card_, gx, gy + dh - rh, dw, rh, P.bg, 0);
-                lv_obj_set_style_bg_opa(rv, LV_OPA_TRANSP, 0);
-                lv_obj_t *im1 = lv_image_create(rv);
-                lv_obj_remove_flag(im1, LV_OBJ_FLAG_CLICKABLE);
-                place_img(im1, pic, dw, dh, false);
-                lv_obj_set_y(im1, lv_obj_get_y(im1) - (dh - rh));
-            }
-            if (sh > 0 && sh < 100) box(card_, gx - 10, gy + dh - rh - 2, dw + 20, 4, tone, 2); /* the reveal height */
-            return;
-        }
-    }
     int fw = 300, fh = ch - 56, fx = (cw - fw) / 2, fy = 26;
     lv_obj_t *fr = box(card_, fx, fy, fw, fh, P.card2, rr(28));
     lv_obj_set_style_border_width(fr, 4, 0);
@@ -626,33 +588,10 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
     int bedtop = part ? tip_y + ph : tip_y + 40; /* no part: the bed waits a little way below the nozzle */
     const int pw = 130;
     lv_color_t shade = lv_color_mix(tone, P.bg, 200);
-    const lv_image_dsc_t *ghost = part && G.st.job[0] ? thumb_get(G.st.job, G.st.plate) : NULL;
-    if (ghost) { /* the model's own picture as a ghost in the window, filled in from the bottom as the print climbs (layer share) */
-        const int side = hmax, gx = fx + fw / 2 - side / 2;
-        lv_obj_t *gh = box(card_, gx, tip_y, side, side, P.bg, 0); /* a holder the size of the picture: the image is placed inside it */
-        lv_obj_set_style_bg_opa(gh, LV_OPA_TRANSP, 0);
-        lv_obj_t *im0 = lv_image_create(gh);
-        lv_obj_remove_flag(im0, LV_OBJ_FLAG_CLICKABLE);
-        place_img(im0, ghost, side, side, false);
-        lv_obj_set_style_image_opa(im0, LV_OPA_30, 0);
-        const int rh = side * share / 100;
-        if (rh > 0) {
-            lv_obj_t *rv = box(card_, gx, tip_y + side - rh, side, rh, P.bg, 0); /* clips: only the lower part of the picture shows at full strength */
-            lv_obj_set_style_bg_opa(rv, LV_OPA_TRANSP, 0);
-            lv_obj_t *im1 = lv_image_create(rv);
-            lv_obj_remove_flag(im1, LV_OBJ_FLAG_CLICKABLE);
-            place_img(im1, ghost, side, side, false);
-            lv_obj_set_y(im1, lv_obj_get_y(im1) - (side - rh));
-        }
-        bedtop = tip_y + side;
-        part = false; /* the block is not drawn: the picture is the part */
-        goto ghost_done;
-    }
     if (part) {
         box(card_, fx + fw / 2 - pw / 2, tip_y, pw, ph, tone, rr(5));
         for (int yy = tip_y + 12; yy < tip_y + ph - 4; yy += 12) box(card_, fx + fw / 2 - pw / 2, yy, pw, 4, shade, 0); /* the layer lines */
     }
-ghost_done:
     box(card_, fx + 44, bedtop, fw - 88, 12, P.dim, 5); /* the bed */
     /* the toolhead on its beam */
     int beamy = fy + 40;
@@ -824,11 +763,6 @@ static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
         else b[n++] = (ab7_t){I_GEAR, "Settings", K_NORM, A_TAB, S_SETTINGS};
         break;
     default: break;
-    }
-    static char safe_try[40];
-    if (G.safe_style > 0 && n < 3) { /* started in safe mode: the held-back theme can be tried again right here */
-        snprintf(safe_try, sizeof safe_try, "Try %s", paddy_style_name(G.safe_style)); /* short: the button is 394 px wide */
-        b[n++] = (ab7_t){I_RETRY, safe_try, K_NORM, A_STYLE, G.safe_style};
     }
     if (n == 0) { /* nothing to press: say what is going on, large */
         if (in->sub && in->sub[0]) {

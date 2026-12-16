@@ -287,7 +287,8 @@ void app_main(void) {
     cfg_load(&cfg);
     const int bad_streak = boot_abnormal_streak();
     int held_style = 0;
-    const bool safe_mode = paddy_boot_safe_mode(bad_streak); /* the last restart was a crash, a watchdog or a brownout: Pro for this boot, the saved theme untouched */
+    const bool safe_mode = paddy_boot_safe_mode(bad_streak);
+    ESP_LOGI(TAG, "boot decision: abnormal restarts in a row %d -> %s", bad_streak, bad_streak >= 1 ? "safe mode" : "normal start"); /* the last restart was a crash, a watchdog or a brownout: Pro for this boot, the saved theme untouched */
     if (safe_mode) {
         ESP_LOGW(TAG, "safe mode: %d abnormal restart(s) in a row; theme style %d is kept in memory only for this boot, Pro is shown", bad_streak, cfg.style);
         if (paddy_boot_reset_theme(bad_streak) && cfg.style != 0) { cfg_save_int("style", 0); ESP_LOGW(TAG, "3 failed starts in a row: the saved theme is back to Pro"); }
@@ -336,7 +337,6 @@ void app_main(void) {
     paddy_ui_init(&cb, &pf);
     if (safe_mode) {
         paddy_ui_set_safe_style(held_style);
-        paddy_ui_notice(held_style ? "Started in safe mode after restarts. Settings > Display can try your theme again" : "Started in safe mode after restarts", false);
     }
     paddy_ui_set_presence_state(presence_ui_state()); /* hides the setting when the camera did not start */
     lv_refr_now(NULL); /* the first page is drawn before the light comes on: no grey flash of LVGL's default screen */
