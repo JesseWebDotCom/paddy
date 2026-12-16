@@ -161,6 +161,119 @@ static void v7_face(lv_obj_t *p, int x, int y, int d, lv_color_t c) {
     lv_obj_set_style_arc_rounded(m, true, LV_PART_MAIN);
 }
 
+/* ---------- the Playful mascot: a small friendly square character drawn from a few rounded shapes (no pictures, nothing decoded) ----------
+ * The face follows the printer: happy when ready or done, thinking while it prepares, focused while it prints, hot (sweating, with a
+ * thermometer) while it heats, sad with a wrench on a problem, asleep on standby. Motion only with Animations on: a blink every few
+ * seconds and a tiny bob, both in the character's own small area. */
+typedef enum { MOOD_HAPPY, MOOD_THINK, MOOD_FOCUS, MOOD_HOT, MOOD_SAD, MOOD_SLEEP } v7_mood_t;
+#define PLAY_NAVY 0x2a2350
+static v7_mood_t v7_mood_for(int id, bool problem) {
+    if (problem) return MOOD_SAD;
+    switch (id) {
+    case V7_READY: case V7_COMPLETE: case V7_FINISHING: case V7_COOLING: return MOOD_HAPPY;
+    case V7_HEATBED: case V7_HEATNOZ: case V7_HEATCHAM: return MOOD_HOT;
+    case V7_PRINTING: case V7_FIRSTLAYER: case V7_FILLOAD: case V7_FILUNLOAD: return MOOD_FOCUS;
+    default: return MOOD_THINK;
+    }
+}
+static void play_blink_exec(void *o, int32_t v) { lv_obj_set_height((lv_obj_t *)o, v); }
+static void play_bob_exec(void *o, int32_t v) { lv_obj_set_style_translate_y((lv_obj_t *)o, -v, 0); }
+static lv_obj_t *play_arc(lv_obj_t *p, int x, int y, int d, int a0, int a1, int w, lv_color_t c) { /* a smile (20..160) or a frown (200..340) */
+    lv_obj_t *m = lv_arc_create(p);
+    lv_obj_remove_style(m, NULL, LV_PART_KNOB);
+    lv_obj_remove_flag(m, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(m, d, d);
+    lv_obj_set_pos(m, x, y);
+    lv_arc_set_bg_angles(m, (uint16_t)a0, (uint16_t)a1);
+    lv_obj_set_style_arc_width(m, w, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(m, c, LV_PART_MAIN);
+    lv_obj_set_style_arc_opa(m, LV_OPA_TRANSP, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(m, true, LV_PART_MAIN);
+    return m;
+}
+/* cx, cy: the middle of the character; s: its width (the body is s wide and 0.9 s tall) */
+static void v7_mascot(lv_obj_t *p, int cx, int cy, int s, v7_mood_t mood) {
+    const lv_color_t navy = hx(PLAY_NAVY), mint = hx(0x9ff0dc), pink = hx(0xff9db8);
+    const lv_color_t edge = paddy_look_is_dark(s_look) ? hx(0xfff0e8) : navy; /* the outline and feet: cream on the dark page so they show */
+    const int bh = s * 9 / 10, lw = s > 160 ? 5 : 3;
+    lv_obj_t *g = holder(p, cx - s, cy - s, 2 * s, 2 * s); /* the whole character, so one bob moves it */
+    const int ox = s, oy = s; /* its middle inside g */
+    /* feet */
+    box(g, ox - s * 28 / 100, oy + bh / 2 - 4, s / 5, s / 8, edge, s / 16);
+    box(g, ox + s * 8 / 100, oy + bh / 2 - 4, s / 5, s / 8, edge, s / 16);
+    lv_obj_t *body = box(g, ox - s / 2, oy - bh / 2, s, bh, mint, s / 4);
+    lv_obj_set_style_border_width(body, lw, 0);
+    lv_obj_set_style_border_color(body, edge, 0);
+    /* cheeks */
+    v7_ring(g, ox - s * 30 / 100, oy + bh * 6 / 100, s / 14, pink, 0, true);
+    v7_ring(g, ox + s * 30 / 100, oy + bh * 6 / 100, s / 14, pink, 0, true);
+    /* eyes */
+    const int ew = s / 9, eh = mood == MOOD_SLEEP ? lw : s / 6, ey = oy - bh * 20 / 100;
+    for (int k = 0; k < 2; k++) {
+        const int ex = ox + (k ? 1 : -1) * s * 20 / 100 - ew / 2;
+        lv_obj_t *e = box(g, ex, ey + (mood == MOOD_THINK ? -s / 40 : 0), ew, eh, navy, ew / 2);
+        if (mood == MOOD_FOCUS) { lv_obj_set_height(e, s / 9); }
+        if (G.pf.anim && mood != MOOD_SLEEP) { /* a blink every few seconds */
+            lv_anim_t a;
+            lv_anim_init(&a);
+            lv_anim_set_var(&a, e);
+            lv_anim_set_exec_cb(&a, play_blink_exec);
+            lv_anim_set_values(&a, lv_obj_get_height(e), 4);
+            lv_anim_set_duration(&a, 90);
+            lv_anim_set_reverse_duration(&a, 110);
+            lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+            lv_anim_set_repeat_delay(&a, 3200 + (uint32_t)k * 0);
+            lv_anim_start(&a);
+        }
+    }
+    /* mouth */
+    const int my = oy + bh * 2 / 100;
+    switch (mood) {
+    case MOOD_HAPPY: play_arc(g, ox - s / 5, my - s * 14 / 100, s * 2 / 5, 20, 160, lw + 1, navy); break;
+    case MOOD_SAD: play_arc(g, ox - s / 6, my + s * 6 / 100, s / 3, 200, 340, lw + 1, navy); break;
+    case MOOD_FOCUS: box(g, ox - s / 10, my + s / 12, s / 5, lw + 1, navy, lw); break;
+    case MOOD_THINK: v7_ring(g, ox + s / 14, my + s / 10, s / 20, navy, 0, true); break;
+    case MOOD_HOT: box(g, ox - s / 14, my + s / 14, s / 7, s / 9, navy, s / 20); break;
+    case MOOD_SLEEP: play_arc(g, ox - s / 12, my, s / 6, 20, 160, lw, navy); break;
+    }
+    /* props: a thermometer when it heats, a wrench on a problem, sweat when it is hot, a z when it sleeps */
+    if (mood == MOOD_HOT) {
+        lv_obj_t *th = box(g, ox + s / 2 + s / 14, oy - s / 4, s / 11, s / 2, hx(0xffffff), s / 22);
+        lv_obj_set_style_border_width(th, lw - 1, 0);
+        lv_obj_set_style_border_color(th, navy, 0);
+        box(th, 0, s / 4, s / 11 - 2 * (lw - 1), s / 4 - (lw - 1), hx(0xff5b4d), 0);
+        v7_ring(g, ox + s / 2 + s / 14 + s / 22, oy + s / 4 + s / 20, s / 13, hx(0xff5b4d), 0, true);
+        box(g, ox - s * 42 / 100, oy - bh * 34 / 100, s / 14, s / 9, hx(0x6fb2ff), s / 28); /* a drop of sweat at the temple */
+    }
+    if (mood == MOOD_SAD) {
+        lv_obj_t *w = box(g, ox - s / 2 - s / 3, oy - s / 12, s * 55 / 100, s / 12, hx(0xb4bac4), s / 24); /* the wrench handle, turned */
+        lv_obj_set_style_border_width(w, lw - 1, 0);
+        lv_obj_set_style_border_color(w, navy, 0);
+        lv_obj_set_style_transform_pivot_x(w, s * 55 / 200, 0);
+        lv_obj_set_style_transform_pivot_y(w, s / 24, 0);
+        lv_obj_set_style_transform_rotation(w, -450, 0);
+        lv_obj_t *wh = v7_ring(g, ox - s / 2 - s / 3 + s / 12, oy - s / 12 - s / 8 + s / 24, s / 11, hx(0xb4bac4), lw - 1, true);
+        lv_obj_set_style_border_width(wh, lw - 1, 0);
+        lv_obj_set_style_border_color(wh, navy, 0);
+    }
+    if (mood == MOOD_SLEEP) {
+        lab(g, "z", s / 5, navy, ox + s * 42 / 100, oy - bh / 2 - s / 12, s / 4, LV_TEXT_ALIGN_LEFT);
+        lab(g, "z", s / 7, navy, ox + s * 58 / 100, oy - bh / 2 - s / 5, s / 4, LV_TEXT_ALIGN_LEFT);
+    }
+    if (G.pf.anim && mood != MOOD_SLEEP) { /* a tiny bob */
+        lv_anim_t a;
+        lv_anim_init(&a);
+        lv_anim_set_var(&a, g);
+        lv_anim_set_exec_cb(&a, play_bob_exec);
+        lv_anim_set_values(&a, 0, s / 30 + 2);
+        lv_anim_set_duration(&a, 900);
+        lv_anim_set_reverse_duration(&a, 900);
+        lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+        lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+        lv_anim_start(&a);
+    }
+}
+
 /* ---------- the shell: the rail at the left, the status column at the right ---------- */
 
 static bool v7_has_problem(void) {
@@ -410,6 +523,7 @@ static void nz_exec(void *o, int32_t v) { lv_obj_set_x((lv_obj_t *)o, v); }
 
 static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *in) {
     lv_color_t tone = v7_tone(in->tone);
+    if (V7_ISPLAY()) { v7_mascot(card_, cw / 2, ch / 2 - 4, 260, v7_mood_for((int)in->id, in->problem)); return; } /* Playful: the character stands in the picture */
     int fw = 300, fh = ch - 56, fx = (cw - fw) / 2, fy = 26;
     lv_obj_t *fr = box(card_, fx, fy, fw, fh, P.card2, rr(28));
     lv_obj_set_style_border_width(fr, 4, 0);
@@ -850,8 +964,8 @@ static void build_home_v7(lv_obj_t *r) {
     if (G.view) view_tag(r, CX0 + CW - 270, 40, 170);
     /* the picture card */
     lv_obj_t *card_ = box(r, CX0, 130, 500, 416, s_look == PADDY_LOOK_PLAYFUL ? hx(0xfff8ef) : P.card, rr(22));
-    lv_obj_set_style_border_width(card_, V7_ISPLAY() ? 3 : 1, 0);
-    lv_obj_set_style_border_color(card_, V7_ISPLAY() ? hx(0xffd0a0) : P.line, 0);
+    lv_obj_set_style_border_width(card_, V7_ISPLAY() ? 4 : 1, 0);
+    lv_obj_set_style_border_color(card_, V7_ISPLAY() ? (paddy_look_is_dark(s_look) ? hx(0x8a62a8) : hx(PLAY_NAVY)) : P.line, 0);
     v7_printer(card_, 500, 416, &in);
     lv_obj_t *tap = btn(r, CX0, 130, 500, 416, NULL, 0, K_ICON, A_GO, S_PRINTER, 0); /* a tap on the picture opens the printer's details */
     lv_obj_set_style_bg_opa(tap, LV_OPA_TRANSP, 0);

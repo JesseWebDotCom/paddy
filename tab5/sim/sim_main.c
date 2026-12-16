@@ -1684,6 +1684,23 @@ static void v7_shots(void) {
         EXPECT(th_bad == bad_before);
         paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
     }
+    { /* Playful: the mascot in every Home state, light and dark: contrast, margins, and a picture of each */
+        int bad_before = th_bad, n = 0;
+        for (int pl = 0; pl < 2; pl++) {
+            paddy_ui_set_style_pref(1);
+            paddy_ui_set_appearance_pref(pl ? 0 : 1);
+            for (size_t i = 0; i < sizeof S / sizeof S[0]; i++) {
+                char nm[96];
+                snprintf(nm, sizeof nm, "play-%s-%s", pl ? "dark" : "light", S[i].name);
+                v7_state(nm, S[i].phase, S[i].word, S[i].pct, S[i].noz, S[i].bed);
+                theme_check(nm, pl ? PADDY_LOOK_PLAYFUL_DARK : PADDY_LOOK_PLAYFUL);
+                n++;
+            }
+        }
+        printf("  playful mascot: %d states rendered, %d under their contrast\n", n, th_bad - bad_before);
+        EXPECT(th_bad == bad_before && n >= 40);
+        paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
+    }
     printf("v7 font sizes in use: %d\n", paddy_ui_font_count());
     printf("v7 shots done: %d passed, %d failed\n", sim_pass, sim_fail);
 }

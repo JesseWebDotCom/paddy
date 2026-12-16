@@ -76,8 +76,8 @@ static void load_pal(int look) {
                     hx(0x4fd89a), hx(0xffc24d), hx(0xff7b8f), hx(0x4a3412), hx(0x4d1a2c), hx(0x5a2030), hx(0xffa0b0), hx(0xff9a5e), hx(0x6fb2ff),
                     hx(0x1c1026), hx(0x2a1033)};
     } else { /* Playful: cream and pink */
-        P = (pal_t){hx(0xfff3e2), hx(0xffffff), hx(0xffeedb), hx(0xf3cfa5), hx(0x41294f), hx(0x765586), hx(0xff6fa5),
-                    hx(0x0d7f4f), hx(0xc97800), hx(0xe0364f), hx(0xffe9bd), hx(0xffd9e0), hx(0xffd0d8), hx(0xb81d3a), hx(0xe8651f), hx(0x2f86e0),
+        P = (pal_t){hx(0xffd9c7), hx(0xffffff), hx(0xffeedb), hx(0xf3cfa5), hx(0x2a2350), hx(0x765586), hx(0xff6fa5),
+                    hx(0x0d7f4f), hx(0xa86400), hx(0xe0364f), hx(0xffe9bd), hx(0xffd9e0), hx(0xffd0d8), hx(0xb81d3a), hx(0xc8501a), hx(0x1f6fc9),
                     hx(0xffe2bf), hx(0x41294f)};
     }
 }
@@ -461,6 +461,13 @@ static lv_obj_t *holder(lv_obj_t *p, int x, int y, int w, int h) {
     return o;
 }
 
+/* Playful's thick outline on cards, buttons and pills: navy on the light page, a light plum on the dark one (3 px, big rounded corners) */
+static void play_skin(lv_obj_t *o) {
+    if (!paddy_look_is_playful(s_look)) return;
+    lv_obj_set_style_border_width(o, 3, 0);
+    lv_obj_set_style_border_color(o, paddy_look_is_dark(s_look) ? hx(0x8a62a8) : hx(0x2a2350), 0);
+    lv_obj_set_style_border_opa(o, LV_OPA_COVER, 0);
+}
 static lv_obj_t *box(lv_obj_t *p, int x, int y, int w, int h, lv_color_t bg, int r) {
     lv_obj_t *o = holder(p, x, y, w, h);
     lv_obj_set_style_bg_color(o, bg, 0);
@@ -516,6 +523,7 @@ static lv_obj_t *btn(lv_obj_t *p, int x, int y, int w, int h, const char *text, 
     default: break;
     }
     lv_obj_set_style_radius(o, paddy_look_is_playful(s_look) ? 38 : 26, 0);
+    if (kind != K_ICON && kind != K_OUT) play_skin(o);
     if (kind == K_OUT) {
         lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(o, 3, 0);
@@ -1086,7 +1094,7 @@ static void top_sub(lv_obj_t *p, const char *title, bool show_online) {
 }
 
 
-static lv_obj_t *card(lv_obj_t *p, int x, int y, int w, int h) { return box(p, x, y, w, h, P.card, 28); }
+static lv_obj_t *card(lv_obj_t *p, int x, int y, int w, int h) { lv_obj_t *c = box(p, x, y, w, h, P.card, paddy_look_is_playful(s_look) ? 32 : 28); play_skin(c); return c; }
 
 
 
@@ -3274,7 +3282,9 @@ static void halo_art(lv_obj_t *l, const char *sym, lv_color_t tone, bool pulse, 
     lv_obj_set_style_border_width(halo, 4, 0);
     lv_obj_set_style_border_color(halo, tone, 0);
     const lv_image_dsc_t *pd = pose >= 0 ? pose_get(pose) : NULL;
-    if (pd) { /* the pose says what is wrong by itself: no badge on it */
+    if (paddy_look_is_playful(s_look)) { /* Playful: the drawn character says it, sad on a problem */
+        v7_mascot(l, 640, 30 + 120, 200, pose == POSE_CONNECTING ? MOOD_THINK : MOOD_SAD);
+    } else if (pd) { /* the pose says what is wrong by itself: no badge on it */
         pose_img(l, pd, 640 - 112, 30 + 120 - 112, 224, true);
     } else {
         mascot_img(l, &paddy_mascot_big, 640, 30 + (240 - (int)paddy_mascot_big.header.h) / 2, false);
@@ -3335,7 +3345,8 @@ static void build_offline(lv_obj_t *l) {
     if (splash_now()) { /* start-up: the mascot says hello while Wi-Fi connects and the first state arrives */
         lv_obj_set_style_bg_color(l, P.bg, 0);
         const lv_image_dsc_t *pd = pose_get(POSE_CONNECTING);
-        if (pd) pose_img(g, pd, 640 - PADDY_POSE_PX / 2, 0, PADDY_POSE_PX, true);
+        if (paddy_look_is_playful(s_look)) v7_mascot(g, 640, 130, 220, MOOD_THINK);
+        else if (pd) pose_img(g, pd, 640 - PADDY_POSE_PX / 2, 0, PADDY_POSE_PX, true);
         else mascot_img(g, &paddy_mascot_big, 640, 60, true);
         lab(g, "Paddy", 76, P.text, 0, 258, 1280, LV_TEXT_ALIGN_CENTER);
         /* one line that changes, on the same screen: Starting, then Joining Wi-Fi, then Reaching your printer */

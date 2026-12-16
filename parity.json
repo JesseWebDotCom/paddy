@@ -206,7 +206,7 @@
       "title": "Appearance (Dark, Light, Auto) and Theme (Pro, Playful, Detailed): six palettes",
       "routes": [],
       "tab5": "built",
-      "note": "Two Tab5 preferences: 'theme' is the Appearance (0 dark, 1 light, 2 auto) and 'style' is the Theme (0 Pro, 1 Playful, 2 Detailed). Pro is neutral black or white with no tint and no status glow; Detailed keeps the first design's palette and the Glow by status wash. An older saved 'theme' of 3 (Playful) is read once as Playful + Light, so a unit keeps its look. Auto follows the front camera's room brightness only (no time of day); with no camera it is Dark. A third theme is one palette and one table row.",
+      "note": "Two Tab5 preferences: 'theme' is the Appearance (0 dark, 1 light, 2 auto) and 'style' is the Theme (0 Pro, 1 Playful, 2 Detailed). Pro is neutral black or white with no tint and no status glow; Detailed keeps the first design's palette and the Glow by status wash. Playful is the character theme: peach page, 3 px navy outlines, big rounded corners, and a small mascot drawn from shapes in the picture area (happy, thinking, focused, hot with a thermometer, sad with a wrench). An older saved 'theme' of 3 (Playful) is read once as Playful + Light, so a unit keeps its look. Auto follows the front camera's room brightness only (no time of day); with no camera it is Dark. A third theme is one palette and one table row.",
       "why": "The web app keeps its own light, dark and auto themes. The Playful look and the rail layout are Tab5 only: a wall screen read from across the room needs the big state title, bottom number and rails, and a phone or desktop page does not."
     },
     {
