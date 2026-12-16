@@ -3770,6 +3770,7 @@ static uint32_t root_key(void) {
     h = h32(h, (uint32_t)G.touch + 1u + (G.v.nozzle_now > G.v.bed_now ? 8u : 0u)); /* and which of the two is the hotter: the ready card names it */ /* the reach-in rule changes the instruction rows */
     h = h32(h, (uint32_t)(paddy_temp_state(G.v.nozzle_now, G.v.nozzle_target) * 4 + paddy_temp_state(G.v.bed_now, G.v.bed_target) * 16 +
                           paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
+    h = h32(h, (uint32_t)(paddy_heat_level(G.v.nozzle_now, G.v.nozzle_target, 250) * 9 + paddy_heat_level(G.v.bed_now, G.v.bed_target, 100) + 1000)); /* the picture's nozzle and bed colors */
     h = h32(h, (uint32_t)(skip_offered() ? 1 : 0));
     {   /* the AI Watch chip redraws when its color or presence changes (its words follow live) */
         paddy_watch_chip_t wq;

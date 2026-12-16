@@ -542,6 +542,7 @@ static void v7_page_head(lv_obj_t *r, const char *title, const char *sub, bool b
 /* ---------- the printer picture ---------- */
 
 static void nz_exec(void *o, int32_t v) { lv_obj_set_x((lv_obj_t *)o, v); }
+static void hy_exec(void *o, int32_t v) { lv_obj_set_y((lv_obj_t *)o, v); }
 
 static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *in) {
     lv_color_t tone = v7_tone(in->tone);
@@ -592,13 +593,36 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
         box(card_, fx + fw / 2 - pw / 2, tip_y, pw, ph, tone, rr(5));
         for (int yy = tip_y + 12; yy < tip_y + ph - 4; yy += 12) box(card_, fx + fw / 2 - pw / 2, yy, pw, 4, shade, 0); /* the layer lines */
     }
-    box(card_, fx + 44, bedtop, fw - 88, 12, P.dim, 5); /* the bed */
+    const int nlv = paddy_heat_level(G.v.nozzle_now, G.v.nozzle_target, 250), blv = paddy_heat_level(G.v.bed_now, G.v.bed_target, 100);
+    const lv_color_t ncol = hx(paddy_heat_rgb(nlv)), bcol = hx(paddy_heat_rgb(blv));
+    box(card_, fx + 44, bedtop, fw - 88, 12, blv ? bcol : P.dim, 5); /* the bed: its color follows its real temperature */
+    if (blv >= 3) { /* a faint warm band under the bed, and (Animations on) three small heat lines rising beside the part: plain objects moved by lv_anim, no opacity layers */
+        lv_obj_t *gl = box(card_, fx + 52, bedtop + 12, fw - 104, 6, bcol, 3);
+        lv_obj_set_style_bg_opa(gl, LV_OPA_40, 0);
+        if (G.pf.anim && (G.v.bed_target > 0)) {
+            const int hx0[3] = {fx + 56, fx + 74, fx + fw - 66};
+            for (int k = 0; k < 3; k++) {
+                lv_obj_t *hl = box(card_, hx0[k], bedtop - 8, 4, 16, bcol, 2);
+                lv_obj_set_style_bg_opa(hl, LV_OPA_60, 0);
+                lv_anim_t ha;
+                lv_anim_init(&ha);
+                lv_anim_set_var(&ha, hl);
+                lv_anim_set_exec_cb(&ha, hy_exec);
+                lv_anim_set_values(&ha, bedtop - 4, bedtop - 36);
+                lv_anim_set_duration(&ha, 1400 + k * 260);
+                lv_anim_set_delay(&ha, k * 380);
+                lv_anim_set_repeat_count(&ha, LV_ANIM_REPEAT_INFINITE);
+                lv_anim_start(&ha);
+            }
+        }
+    }
     /* the toolhead on its beam */
     int beamy = fy + 40;
     box(card_, fx + 22, beamy, fw - 44, 10, P.dim, 5);
     int nx = fx + fw / 2 - 20;
     lv_obj_t *nz = box(card_, nx, beamy + 4, 40, 36, P.text, rr(8));
-    box(nz, 14, 30, 12, 14, tone, 3);
+    if (nlv >= 3) { lv_obj_t *ng = box(nz, 9, 26, 22, 18, ncol, 9); lv_obj_set_style_bg_opa(ng, LV_OPA_40, 0); } /* a faint glow around the hot tip (it travels with the toolhead) */
+    box(nz, 14, 30, 12, 14, nlv ? ncol : P.dim, 3); /* the tip: cold blue-gray, warming to orange with its real temperature */
     bool moving = in->id == V7_PRINTING || in->id == V7_FIRSTLAYER || in->id == V7_FILCHANGE || in->id == V7_HOMING || in->id == V7_CLEAN;
     if (moving && G.pf.anim) { /* slides along the top edge of the part: 40 px of the 300 px picture redraws */
         lv_anim_t a;

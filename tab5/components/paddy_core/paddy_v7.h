@@ -96,6 +96,12 @@ bool paddy_boot_safe_mode(int streak);
  * a failure counts all its failures and low-power resets; a run that starts with a low-power reset counts only when there are 3 of them in a row (a weak supply
  * or an unplugged cable gives one now and then). */
 int paddy_boot_streak(const int *kinds, int n);
+
+/* The heat color of the nozzle tip and the bed in the Home picture. Level 0 is cold (under 40 C, safe to touch); 1..8 climb toward the heater's target (or, while it
+ * cools with no target, toward cool_ref, the usual working temperature, so the fade follows the real temperature down). paddy_heat_rgb gives the color of a level: a
+ * cool blue-gray at 0, mixing to the hot orange of the Nozzle and Heatbed cells (0xff9a63) at 8. */
+int paddy_heat_level(int now, int target, int cool_ref);
+uint32_t paddy_heat_rgb(int level);
 bool paddy_boot_reset_theme(int streak);
 bool paddy_boot_sound_ok(int streak, uint32_t uptime_ms, uint32_t played_mask, int tone);
 #endif

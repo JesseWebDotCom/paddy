@@ -257,6 +257,22 @@ double paddy_v7_contrast(uint32_t a, uint32_t b) {
 }
 
 bool paddy_boot_safe_mode(int streak) { return streak >= 1; }
+int paddy_heat_level(int now, int target, int cool_ref) {
+    if (now < 40) return 0;
+    int ref = target > 0 ? target : cool_ref;
+    if (ref <= 40) ref = 41;
+    if (now >= ref - 3) return 8; /* at or near target */
+    int l = 1 + (now - 40) * 7 / (ref - 43);
+    return l < 1 ? 1 : l > 7 ? 7 : l;
+}
+uint32_t paddy_heat_rgb(int level) {
+    if (level < 0) level = 0;
+    if (level > 8) level = 8;
+    const int c0[3] = {0x7c, 0x8a, 0xa0}, c1[3] = {0xff, 0x9a, 0x63};
+    uint32_t out = 0;
+    for (int i = 0; i < 3; i++) out = (out << 8) | (uint32_t)(c0[i] + (c1[i] - c0[i]) * level / 8);
+    return out;
+}
 int paddy_boot_streak(const int *kinds, int n) {
     int run = 0;
     while (run < n && (kinds[run] == 1 || kinds[run] == 2)) run++;

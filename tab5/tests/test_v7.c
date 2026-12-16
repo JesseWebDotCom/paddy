@@ -186,6 +186,19 @@ int main(void) {
         for (unsigned k = 0; k < sizeof calm / sizeof calm[0]; k++) { d.id = calm[k]; CHECK(!paddy_v7_cols_dim(&d, true, true, false, false, 99999, UINT32_MAX)); }
     }
     { /* restart safety */
+        { /* the heat color: cold under 40, climbing to the orange of the Nozzle and Heatbed cells at target, fading back down while it cools */
+            CHECK(paddy_heat_level(25, 210, 250) == 0 && paddy_heat_level(39, 0, 250) == 0);
+            CHECK(paddy_heat_level(40, 210, 250) == 1);
+            CHECK(paddy_heat_level(208, 210, 250) == 8 && paddy_heat_level(210, 210, 250) == 8 && paddy_heat_level(230, 210, 250) == 8);
+            int prev = 0, up = 1;
+            for (int t = 25; t <= 210; t += 5) { int l = paddy_heat_level(t, 210, 250); if (l < prev) up = 0; prev = l; }
+            CHECK(up); /* warming never goes backwards */
+            prev = 9; int down = 1;
+            for (int t = 250; t >= 25; t -= 5) { int l = paddy_heat_level(t, 0, 250); if (l > prev) down = 0; prev = l; }
+            CHECK(down && paddy_heat_level(250, 0, 250) == 8 && paddy_heat_level(60, 0, 250) >= 1 && paddy_heat_level(38, 0, 250) == 0); /* cooling: by the real temperature, cold again under 40 */
+            CHECK(paddy_heat_rgb(0) == 0x7c8aa0 && paddy_heat_rgb(8) == 0xff9a63);
+            CHECK(paddy_heat_rgb(4) != paddy_heat_rgb(0) && paddy_heat_rgb(4) != paddy_heat_rgb(8));
+        }
         { /* the reset-reason table: only real failures start safe mode */
             const int clean5[5] = {0, 0, 0, 0, 0}, panic1[3] = {1, 0, 0}, panic_clean[3] = {0, 1, 0}, p3[5] = {1, 1, 1, 0, 0};
             const int bo1[3] = {2, 0, 0}, bo2[3] = {2, 2, 0}, bo3[4] = {2, 2, 2, 0}, bo_after_panic[3] = {2, 1, 0}, panic_bo[3] = {1, 2, 0}, wd2[3] = {1, 1, 0};
