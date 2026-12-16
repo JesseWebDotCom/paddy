@@ -422,8 +422,10 @@ static void pose_deliver_one(void) {
     paddy_ui_set_pose(name, &pose_dsc[k], 200);
 }
 static void poses_deliver(void) { for (int g = 0; g < 24 && pose_on && pose_pending[0]; g++) pose_deliver_one(); }
+static int th_hold; /* the sim holds plate pictures back to test the moment they arrive */
 static void thumbs_deliver(void) {
     poses_deliver();
+    if (th_hold) return;
     for (int i = 0; i < PADDY_THUMB_SLOTS; i++)
         if (th_pend[i]) {
             th_pend[i] = 0;
@@ -1391,6 +1393,31 @@ static void v7_shots(void) {
         }
         paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);
+    }
+    { /* the details page's model picture: loading text first, the picture the moment it arrives, "No preview" for a file with none (no spinner forever) */
+        static const char *const jobs[3] = {"Delayed_boat.3mf", "Second_model_vase.3mf", "NoPic_plate.3mf"};
+        for (int k = 0; k < 3; k++) {
+            v7_job = jobs[k];
+            th_hold = 1;
+            v7_state("tmp", "printing", "", 42, 210, 60);
+            paddy_ui_goto("home"); spin(8);
+            const bool via_card = k == 1; /* the second model is opened through the bottom progress card */
+            if (k == 2) { th_hold = 0; advance(9000); v7_state("tmp", "printing", "", 43, 210, 60); spin(6); } /* 8 s with no picture, then the sheet is opened */
+            EXPECT(via_card ? (tap_label("left") || tap_label("Layer") || tap_label("=i")) : tap_label("=i")); spin(10);
+            if (k < 2) {
+                EXPECT(HAS("Loading preview")); /* nothing has arrived yet */
+                th_hold = 0; thumbs_deliver(); spin(6);
+                EXPECT(!HAS("Loading preview") && !HAS("No preview")); /* the picture replaced the placeholder with no page change */
+                shot(k ? "info-preview-second" : "info-preview-first");
+            } else {
+                EXPECT(HAS("No preview for this print"));
+                shot("info-preview-none");
+            }
+            tap_label("Got it"); spin(6);
+        }
+        v7_job = "Benchy_0.2mm_PLA.3mf";
+        v7_state("tmp", "idle", "", 0, 25, 24);
+        paddy_ui_goto("home"); spin(6);
     }
     { /* the time-left pill over the fill at 20, 50 and 90 percent: Pro dark and Playful light pictures */
         for (int k = 0; k < 2; k++) {

@@ -1246,9 +1246,21 @@ void paddy_ui_set_pose(const char *state, const lv_image_dsc_t *img, int status)
 
 /* The slicer's picture of what is on the plate (the model in its filament colors). The server converts it to a small JPEG;
  * the net task decodes it into a slot. Asking again for the same file and plate answers from the slot. */
-static struct { char name[96]; int plate; const lv_image_dsc_t *dsc; } TH[PADDY_THUMB_SLOTS];
+static struct { char name[96]; int plate; const lv_image_dsc_t *dsc; bool failed; uint32_t asked; } TH[PADDY_THUMB_SLOTS]; /* failed: the fetch ended with no picture; asked: when it was requested */
 static int th_next;
 
+/* 0 = no job or not asked yet, 1 = loading, 2 = ready, 3 = none (the fetch ended without a picture, or 8 s passed) */
+static int thumb_state(const char *name, int plate) {
+    if (!name || !name[0]) return 0;
+    if (plate < 1) plate = 1;
+    for (int i = 0; i < PADDY_THUMB_SLOTS; i++)
+        if (TH[i].name[0] && TH[i].plate == plate && !strcmp(TH[i].name, name)) {
+            if (TH[i].dsc) return 2;
+            if (TH[i].failed || lv_tick_elaps(TH[i].asked) > 8000) return 3;
+            return 1;
+        }
+    return 0;
+}
 static const lv_image_dsc_t *thumb_get(const char *name, int plate) {
     if (!name || !name[0]) return NULL;
     if (plate < 1) plate = 1;
@@ -1259,6 +1271,8 @@ static const lv_image_dsc_t *thumb_get(const char *name, int plate) {
     snprintf(TH[s].name, sizeof TH[s].name, "%s", name);
     TH[s].plate = plate;
     TH[s].dsc = NULL;
+    TH[s].failed = false;
+    TH[s].asked = lv_tick_get();
     char b[200];
     snprintf(b, sizeof b, "%d\n%d\n%s", s, plate, name);
     G.cb.post(PADDY_NET_THUMB, b, G.cb.user);
@@ -1436,6 +1450,8 @@ static void ring_sized(lv_obj_t *p, int x, int y, int d, lv_color_t c) { /* a th
 void paddy_ui_set_thumb(const lv_image_dsc_t *img, int slot) {
     if (slot < 0 || slot >= PADDY_THUMB_SLOTS) return;
     TH[slot].dsc = img;
+    TH[slot].failed = img == NULL; /* the fetch is over: a picture, or none for this file */
+    G.built_sheet = false; /* an open details sheet shows the picture the moment it arrives (its key did not change, so it is rebuilt here) */
     G.rev++;
     render(false);
 }
@@ -3772,6 +3788,7 @@ static uint32_t root_key(void) {
                           paddy_temp_state(G.v.chamber_now, (int)(G.st.chamber_target + 0.5)) * 64 + G.st.caps_chamber * 256));
     h = h32(h, (uint32_t)(paddy_heat_level(G.v.nozzle_now, G.v.nozzle_target, 250) * 9 + paddy_heat_level(G.v.bed_now, G.v.bed_target, 100) + 1000)); /* the picture's nozzle and bed colors */
     { int pc = G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent, fxq = CW * pc / 100; h = h32(h, (uint32_t)(fxq <= CW - 296 + 24 ? 0 : fxq >= CW - 20 - 24 ? 1 : 2 + fxq / 8)); } /* the progress card's pill: redrawn when the fill edge enters, crosses or leaves it */
+    h = h32(h, (uint32_t)thumb_state(G.st.job, G.st.plate)); /* the plate picture arriving redraws the cards that show it */
     h = h32(h, (uint32_t)(skip_offered() ? 1 : 0));
     {   /* the AI Watch chip redraws when its color or presence changes (its words follow live) */
         paddy_watch_chip_t wq;
@@ -3917,6 +3934,12 @@ static void render(bool force) {
         G.show = sh;
     }
     if (G.have_state) derive_view();
+    if (G.have_state && G.st.job[0] && G.v.mode != PADDY_MODE_IDLE) { /* prefetch the plate picture while a job runs, so the details page has it on first open; a miss that ended 30 s ago is asked for again */
+        if (thumb_state(G.st.job, G.st.plate) == 3)
+            for (int i = 0; i < PADDY_THUMB_SLOTS; i++)
+                if (TH[i].name[0] && !TH[i].dsc && TH[i].plate == (G.st.plate < 1 ? 1 : G.st.plate) && !strcmp(TH[i].name, G.st.job) && lv_tick_elaps(TH[i].asked) > 30000) TH[i].name[0] = 0;
+        (void)thumb_get(G.st.job, G.st.plate);
+    }
     if (G.have_state && !G.d.touched) {
         G.d.n = G.v.nozzle_target; G.d.b = G.v.bed_target; G.d.f = G.st.fan_part; G.d.s = G.st.speed;
     }
@@ -3925,7 +3948,7 @@ static void render(bool force) {
     uint32_t fk = full_key();
     bool full_changed = force || !G.built_full || fk != G.key_full;
     uint32_t rk = root_key();
-    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + (G.sheet == SH_HEAT ? G.hd * 7 + G.hv * 5 + G.hk * 3 : 0) + (G.sheet == SH_INFO ? G.info_page * 13 : 0) + (G.sheet == SH_MORE ? G.st.light + 2 * skip_offered() : 0) + FT.sheet_rev * 131);
+    uint32_t sk = (uint32_t)(G.sheet * 17 + G.conf + 1 + (G.sheet == SH_STOP ? G.st.layer : 0) + (G.sheet == SH_HEAT ? G.hd * 7 + G.hv * 5 + G.hk * 3 : 0) + (G.sheet == SH_INFO ? G.info_page * 13 + thumb_state(G.st.job, G.st.plate) * 41 : 0) + (G.sheet == SH_MORE ? G.st.light + 2 * skip_offered() : 0) + FT.sheet_rev * 131);
     if (force || !G.built_root || rk != G.key_root) {
         G.key_root = rk;
         rebuild_root();

@@ -954,12 +954,15 @@ static void v7_info_sheet(lv_obj_t *l) {
             lv_obj_t *img = lv_image_create(ph);
             lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
             place_img(img, pic, ps, ps, false);
-        } else { /* none yet, or none at all: a box with the job name, as the Home picture does */
-            lv_obj_t *pn = labw(ph, G.st.job[0] ? G.st.job : in.title, 32, P.dim, 20, ps / 2 - 60, ps - 40);
+        } else { /* not here yet: the job name and "Loading preview..."; none at all (or 8 s): "No preview for this print" */
+            const int ts = thumb_state(G.st.job, G.st.plate);
+            lv_obj_t *pn = labw(ph, G.st.job[0] ? G.st.job : in.title, 32, P.dim, 20, ps / 2 - 80, ps - 40);
             lv_obj_set_style_text_align(pn, LV_TEXT_ALIGN_CENTER, 0);
             lv_label_set_long_mode(pn, LV_LABEL_LONG_MODE_DOTS);
             lv_obj_set_height(pn, 120);
             lv_obj_add_flag(pn, LV_OBJ_FLAG_USER_1);
+            lv_obj_t *ps_ = labw(ph, ts == 3 ? "No preview for this print" : "Loading preview...", 28, P.dim, 20, ps / 2 + 50, ps - 40); /* wraps rather than cutting its words */
+            lv_obj_set_style_text_align(ps_, LV_TEXT_ALIGN_CENTER, 0);
         }
         const int rx = px + ps + 40, rw = SW - rx - 40;
         snprintf(a, sizeof a, "%d%%", G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent);
