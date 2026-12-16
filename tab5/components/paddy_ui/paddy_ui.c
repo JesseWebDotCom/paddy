@@ -3238,14 +3238,14 @@ __attribute__((noinline)) static void build_sheet(void) {
     }
     if (G.sheet == SH_HEAT) { /* the mockup's temperature page as a centered sheet: Quick set and Off on the left, the typed value and a keypad on the right, Confirm at the top */
         bool bed = G.hk == 1;
-        const int SW = 1100, SHH = 660, sx0 = (1280 - SW) / 2, sy0 = (720 - SHH) / 2;
-        lv_obj_t *hc = box(l, sx0, sy0, SW, SHH, P.card, 32);
-        lv_obj_t *tt = lab(hc, bed ? "Heatbed temperature" : "Nozzle temperature", 44, P.text, 40, 26, SW - 40 - 88 - 28 - 220 - 40, LV_TEXT_ALIGN_LEFT);
+        const int SW = 1280, SHH = 720, sx0 = 0, sy0 = 0; /* a full page, as in the mockup: nothing else is visible while it is open */
+        lv_obj_t *hc = box(l, sx0, sy0, SW, SHH, P.bg, 0);
+        lv_obj_t *tt = lab(hc, bed ? "Heatbed temperature" : "Nozzle temperature", 44, P.text, 40, 36, SW - 40 - 88 - 28 - 220 - 40, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(tt, FB(42), 0);
-        btn(hc, SW - 28 - 220 - 20 - 88, 14, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
-        btn(hc, SW - 28 - 220, 14, 220, 88, "Confirm", 34, K_PRI, A_HSET, 0, 0);
-        const int py = 118, ph = 526, lw = SW - 40 - 40 - 430 - 24; /* the left panel, then the keypad panel 430 wide */
-        lv_obj_t *lp = box(hc, 40, py, lw, ph, P.bg, 24);
+        btn(hc, SW - 28 - 220 - 20 - 88, 24, 88, 88, LV_SYMBOL_CLOSE, 34, K_ICON, A_CLOSE, 0, 0);
+        btn(hc, SW - 28 - 220, 24, 220, 88, "Confirm", 34, K_PRI, A_HSET, 0, 0);
+        const int py = 124, ph = 556, lw = SW - 40 - 40 - 430 - 24; /* the left panel, then the keypad panel 430 wide */
+        lv_obj_t *lp = box(hc, 40, py, lw, ph, P.card, 24);
         lab(lp, "Quick set", 26, P.dim, 24, 16, 300, LV_TEXT_ALIGN_LEFT);
         {   /* the materials (and Job when a print is loaded); the one that matches the value is highlighted */
             const ps_preset_t *pr = bed ? PS_PRESETS_BED : PS_PRESETS_NOZZLE;
@@ -3274,7 +3274,7 @@ __attribute__((noinline)) static void build_sheet(void) {
             lab(lp, "Off", 26, P.dim, 24, 56 + ((shown + 1) / 2) * (bh + 12) + 6, 300, LV_TEXT_ALIGN_LEFT);
             btn(lp, 24, 56 + ((shown + 1) / 2) * (bh + 12) + 44, lw - 48, 88, "Turn heater off", 30, G.hv == 0 ? K_SEL : K_NORM, A_HPRE, 0, 0);
         }
-        lv_obj_t *kp = box(hc, SW - 40 - 430, py, 430, ph, P.bg, 24);
+        lv_obj_t *kp = box(hc, SW - 40 - 430, py, 430, ph, P.card, 24);
         lv_obj_t *dsp = box(kp, 18, 18, 394, 100, P.card2, 18);
         char hvb[24];
         snprintf(hvb, sizeof hvb, "%d", G.hd);
