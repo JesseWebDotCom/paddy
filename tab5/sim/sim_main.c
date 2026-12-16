@@ -284,9 +284,28 @@ static void th_walk(lv_obj_t *o, const char *what, int look) {
         th_walk(c, what, look);
     }
 }
+/* Pro is neutral: a big filled area (80 px or more each way) in Pro may be a true gray or an accent, but never a faint color cast (a pink or purple tint) */
+static void th_cast_walk(lv_obj_t *o, const char *what, int look) {
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    if (!lv_obj_check_type(o, &lv_label_class) && lv_obj_get_style_bg_opa(o, 0) >= 200) {
+        lv_area_t a;
+        lv_obj_get_coords(o, &a);
+        if (a.x2 - a.x1 >= 80 && a.y2 - a.y1 >= 80) {
+            uint32_t c = lv_color_to_u32(lv_obj_get_style_bg_color(o, 0)) & 0xffffff;
+            int r = (int)(c >> 16 & 255), g = (int)(c >> 8 & 255), b = (int)(c & 255);
+            int mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            if (mx - mn > 6 && mx - mn <= 30 && g != mx) { /* a faint green wash is the accent tint of the active item; pink, purple and blue casts are not allowed */ printf("   cast Pro %s (look %d): area %dx%d is %06x, a faint color cast\n", what, look, a.x2 - a.x1, a.y2 - a.y1, (unsigned)c); th_bad++; }
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) th_cast_walk(lv_obj_get_child(o, (int32_t)i), what, look);
+}
 static void theme_check(const char *what, int look) {
     th_walk(lv_screen_active(), what, look);
     th_walk(lv_layer_top(), what, look);
+    if (look == PADDY_LOOK_DARK || look == PADDY_LOOK_LIGHT) {
+        th_cast_walk(lv_screen_active(), what, look);
+        th_cast_walk(lv_layer_top(), what, look);
+    }
 }
 static void sheet_margin(const char *what) {
     int bad = sheet_walk(lv_layer_top(), what);
@@ -1361,6 +1380,7 @@ static void v7_shots(void) {
             paddy_ui_dim_probe(&nr, &dr, &dp, &df);
             printf("  dim %s: text on the column %.2f normal, %.2f dimmed, %.2f dimmed on the page\n", ln[t], nr, dr, dp);
             EXPECT(df && dr >= 3.0 && dp >= 3.0 && dr < nr);
+            if (t < 2) { int b0 = th_bad; snprintf(nm, sizeof nm, "dimmed %s", ln[t]); th_cast_walk(lv_screen_active(), nm, t); th_cast_walk(lv_layer_top(), nm, t); /* the calm columns are meant to be low contrast: only the cast is checked */ EXPECT(th_bad == b0); }
         }
         paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);

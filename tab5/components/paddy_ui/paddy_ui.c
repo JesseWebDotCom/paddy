@@ -318,6 +318,16 @@ static int eff_theme(void);
 #define EFF_THEME() eff_theme()
 static void ota_overlay_init(void);
 static void ota_overlay_update(void);
+/* One serial line at boot and on every change of look: the saved Theme and Appearance and the palette drawn (s_look), so a wrong look can be read off the unit. */
+static void look_log(void) {
+#ifdef ESP_PLATFORM
+    static int last = -1;
+    if (last == s_look) return;
+    last = s_look;
+    ESP_LOGI("look", "theme=%s appearance=%s auto_shown=%d auto_last=%d -> look=%d (%s%s)", paddy_style_name(G.pf.style), paddy_appearance_name(G.pf.theme), G.auto_shown, G.pf.auto_last,
+             s_look, paddy_look_is_playful(s_look) ? "Playful " : paddy_look_is_detailed(s_look) ? "Detailed " : "Pro ", paddy_look_is_dark(s_look) ? "dark" : "light");
+#endif
+}
 
 /* ---------- Auto appearance: the theme and the backlight follow the room ----------
  * With Theme on Auto the front camera stands in for a light sensor (paddy_ambient.c; the camera code gives one brightness number every
@@ -836,6 +846,8 @@ static lv_color_t glow_for_mode(void) {
 }
 
 /* Pro and Playful: no status wash behind the screens (the state color is the title and the dot only; an old saved "Glow by status" is ignored). Detailed keeps the wash. */
+/* a full-page wash of a state color (offline, pairing): only the Detailed theme has one; Pro and Playful keep their page color so Pro stays neutral */
+static lv_color_t page_wash(lv_color_t tone, int amt) { return paddy_look_is_detailed(s_look) ? lv_color_mix(tone, P.bg, (uint8_t)amt) : P.bg; }
 static lv_color_t tint_color(void) {
     if (!paddy_look_is_detailed(s_look) || !G.pf.tint) return P.bg; /* Pro and Playful never have the wash; Detailed does when Glow by status is on */
     return lv_color_mix(glow_for_mode(), P.bg, paddy_look_is_dark(s_look) ? 26 : 22);
@@ -3338,7 +3350,7 @@ static void build_offline(lv_obj_t *l) {
     help_btn(l, 1148, 24);
     bool warn = G.show == PADDY_SHOW_WRONG_CODE;
     lv_color_t tone = warn ? P.warn : P.err;
-    lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 40), 0);
+    lv_obj_set_style_bg_color(l, page_wash(tone, 40), 0);
     const char *sym = (G.show == PADDY_SHOW_SERVER_OFFLINE || G.show == PADDY_SHOW_NO_WIFI) ? LV_SYMBOL_WIFI : warn ? LV_SYMBOL_WARNING : LV_SYMBOL_CLOSE;
     halo_art(g, sym, tone, G.pf.anim && !warn, warn ? POSE_FAILED : G.show == PADDY_SHOW_PRINTER_OFFLINE ? POSE_CONNECTING : POSE_OFFLINE);
     lab(g, head, OFFLINE_HEAD_PX, P.text, 0, 310, 1280, LV_TEXT_ALIGN_CENTER);
@@ -3377,7 +3389,7 @@ static void build_pair(lv_obj_t *l) {
     bool good = p->state == PADDY_PAIR_APPROVED;
     bool busy_ = p->state == PADDY_PAIR_IDLE || p->state == PADDY_PAIR_ASKING || good;
     lv_color_t tone = good ? P.ok : p->state == PADDY_PAIR_EXPIRED ? P.warn : busy_ ? P.acc : P.err;
-    lv_obj_set_style_bg_color(l, lv_color_mix(tone, P.bg, 30), 0);
+    lv_obj_set_style_bg_color(l, page_wash(tone, 30), 0);
     const char *sym = good ? LV_SYMBOL_OK : busy_ ? LV_SYMBOL_REFRESH : p->state == PADDY_PAIR_DENIED ? LV_SYMBOL_CLOSE : LV_SYMBOL_WARNING;
     halo_art(l, sym, tone, G.pf.anim && busy_ && !good, -1);
     lab(l, head, OFFLINE_HEAD_PX, P.text, 0, 300, 1280, LV_TEXT_ALIGN_CENTER);
@@ -3809,6 +3821,7 @@ static void rebuild_root(void) {
     G.rail_h = G.side_h = NULL;
     lv_obj_clean(G.root);
     load_pal(EFF_THEME());
+    look_log();
     lv_obj_set_style_bg_color(G.root, tint_color(), 0);
     build_page();
     G.built_root = true;
@@ -3835,6 +3848,7 @@ static void render(bool force) {
         G.d.n = G.v.nozzle_target; G.d.b = G.v.bed_target; G.d.f = G.st.fan_part; G.d.s = G.st.speed;
     }
     load_pal(EFF_THEME());
+    look_log();
     uint32_t fk = full_key();
     bool full_changed = force || !G.built_full || fk != G.key_full;
     uint32_t rk = root_key();
@@ -3885,7 +3899,7 @@ static void toast_hide(lv_timer_t *t) {
 }
 
 static void toast_init(void) {
-    G.toast_l = box(lv_layer_top(), 90, 720 - 24 - 104, 1100, 104, hx(0x2a2d33), 28);
+    G.toast_l = box(lv_layer_top(), 90, 720 - 24 - 104, 1100, 104, hx(0x2a2a2c), 28);
     lv_obj_remove_flag(G.toast_l, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(G.toast_l, LV_OBJ_FLAG_HIDDEN);
     G.toast_txt = lab(G.toast_l, "", 30, hx(0xffffff), 32, 14, 1036, LV_TEXT_ALIGN_LEFT);
@@ -5541,6 +5555,7 @@ void paddy_ui_init(const paddy_ui_cbs_t *cbs, const paddy_ui_prefs_t *prefs) {
     paddy_heat_init(&G.heat);
     paddy_al_init(&G.al);
     load_pal(EFF_THEME());
+    look_log();
     lv_obj_t *scr = lv_screen_active();
     lv_obj_clean(lv_layer_top()); /* a second init (the simulator does this) starts from a clean screen */
     lv_obj_clean(scr);
@@ -5822,7 +5837,7 @@ void paddy_ui_notice(const char *msg, bool bad) {
     char t[200];
     paddy_trim_text(msg, t, sizeof t);
     lv_label_set_text(G.toast_txt, t);
-    lv_obj_set_style_bg_color(G.toast_l, bad ? hx(0x7a2420) : hx(0x2a2d33), 0);
+    lv_obj_set_style_bg_color(G.toast_l, bad ? hx(0x7a2420) : hx(0x2a2a2c), 0);
     lv_obj_remove_flag(G.toast_l, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(G.toast_l);
     lv_timer_reset(G.toast_timer);

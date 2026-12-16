@@ -140,6 +140,13 @@ int main(void) {
             CHECK(paddy_v7_contrast(paddy_pro_neutral(lk, 5), paddy_pro_neutral(lk, 0)) >= 7.0);
             CHECK(paddy_v7_contrast(paddy_pro_neutral(lk, 6), paddy_pro_neutral(lk, 1)) >= 4.5);
         }
+        /* no pink or purple cast anywhere in Pro: the neutrals above are within 6 and none leans red or blue */
+        for (int lk = PADDY_LOOK_DARK; lk <= PADDY_LOOK_LIGHT; lk++)
+            for (int i = 0; i < 7; i++) {
+                uint32_t c = paddy_pro_neutral(lk, i);
+                int r = (int)(c >> 16 & 255), g = (int)(c >> 8 & 255), b = (int)(c & 255);
+                CHECK(r - g <= 4 && b - g <= 4 && r - b <= 4);
+            }
         /* Auto follows the camera only: no camera, or no reading, is Dark */
         CHECK(paddy_auto_light(true, 1) && !paddy_auto_light(true, 0) && !paddy_auto_light(true, -1));
         CHECK(!paddy_auto_light(false, 1) && !paddy_auto_light(false, 0) && !paddy_auto_light(false, -1));
