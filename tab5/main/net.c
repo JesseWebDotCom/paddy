@@ -821,7 +821,7 @@ void net_start(const paddy_cfg_t *cfg) {
     reqq = xQueueCreate(8, sizeof(req_t));
     s_big = heap_caps_malloc(BIG_BUF, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if (!s_big) ESP_LOGW(TAG, "No memory for the history buffer; History, Maintenance and Activity will not load.");
-    xTaskCreate(req_task, "paddy_req", 12288, NULL, 5, NULL); /* it builds screens when an answer arrives */
-    xTaskCreate(net_task, "paddy_net", 10240, NULL, 5, NULL);
+    xTaskCreateWithCaps(req_task, "paddy_req", 20480, NULL, 5, NULL, MALLOC_CAP_SPIRAM); /* it builds screens when an answer arrives */
+    xTaskCreateWithCaps(net_task, "paddy_net", 20480, NULL, 5, NULL, MALLOC_CAP_SPIRAM); /* these two build screens: the first design's Home needs a deep stack, and a stack in PSRAM costs no internal memory */
     xTaskCreate(info_task, "paddy_info", 3072, NULL, 3, NULL);
 }
