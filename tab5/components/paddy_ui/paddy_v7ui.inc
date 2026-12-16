@@ -176,7 +176,7 @@ static v7_mood_t v7_mood_for(int id, bool problem) {
     default: return MOOD_THINK;
     }
 }
-static void play_blink_exec(void *o, int32_t v) { lv_obj_set_height((lv_obj_t *)o, v); }
+static void play_blink_exec(void *o, int32_t v) { lv_obj_set_style_transform_scale_y((lv_obj_t *)o, (int16_t)v, 0); } /* 256 is open, a small number is shut */
 static void play_bob_exec(void *o, int32_t v) { lv_obj_set_style_translate_y((lv_obj_t *)o, -v, 0); }
 static lv_obj_t *play_arc(lv_obj_t *p, int x, int y, int d, int a0, int a1, int w, lv_color_t c) { /* a smile (20..160) or a frown (200..340) */
     lv_obj_t *m = lv_arc_create(p);
@@ -218,12 +218,23 @@ static void v7_mascot(lv_obj_t *p, int cx, int cy, int s, v7_mood_t mood) {
             lv_anim_init(&a);
             lv_anim_set_var(&a, e);
             lv_anim_set_exec_cb(&a, play_blink_exec);
-            lv_anim_set_values(&a, lv_obj_get_height(e), 4);
+            lv_obj_set_style_transform_pivot_x(e, ew / 2, 0);
+            lv_obj_set_style_transform_pivot_y(e, lv_obj_get_height(e) / 2, 0);
+            lv_anim_set_values(&a, 256, 24);
             lv_anim_set_duration(&a, 90);
             lv_anim_set_reverse_duration(&a, 110);
             lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-            lv_anim_set_repeat_delay(&a, 3200 + (uint32_t)k * 0);
+            lv_anim_set_delay(&a, 2200); /* the first blink comes after a pause, so a new screen shows open eyes */
+            lv_anim_set_repeat_delay(&a, 3200);
             lv_anim_start(&a);
+        }
+    }
+    if (mood == MOOD_FOCUS) { /* eyebrows pulled in: it is concentrating */
+        for (int k = 0; k < 2; k++) {
+            lv_obj_t *b = box(g, ox + (k ? 1 : -1) * s * 20 / 100 - s / 12, ey - s / 11, s / 6, lw + 1, navy, lw);
+            lv_obj_set_style_transform_pivot_x(b, s / 12, 0);
+            lv_obj_set_style_transform_pivot_y(b, 0, 0);
+            lv_obj_set_style_transform_rotation(b, k ? -120 : 120, 0);
         }
     }
     /* mouth */
@@ -231,7 +242,7 @@ static void v7_mascot(lv_obj_t *p, int cx, int cy, int s, v7_mood_t mood) {
     switch (mood) {
     case MOOD_HAPPY: play_arc(g, ox - s / 5, my - s * 14 / 100, s * 2 / 5, 20, 160, lw + 1, navy); break;
     case MOOD_SAD: play_arc(g, ox - s / 6, my + s * 6 / 100, s / 3, 200, 340, lw + 1, navy); break;
-    case MOOD_FOCUS: box(g, ox - s / 10, my + s / 12, s / 5, lw + 1, navy, lw); break;
+    case MOOD_FOCUS: play_arc(g, ox - s / 10, my - s * 2 / 100, s / 5, 20, 160, lw, navy); break; /* a small determined smile */
     case MOOD_THINK: v7_ring(g, ox + s / 14, my + s / 10, s / 20, navy, 0, true); break;
     case MOOD_HOT: box(g, ox - s / 14, my + s / 14, s / 7, s / 9, navy, s / 20); break;
     case MOOD_SLEEP: play_arc(g, ox - s / 12, my, s / 6, 20, 160, lw, navy); break;
@@ -523,7 +534,25 @@ static void nz_exec(void *o, int32_t v) { lv_obj_set_x((lv_obj_t *)o, v); }
 
 static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *in) {
     lv_color_t tone = v7_tone(in->tone);
-    if (V7_ISPLAY()) { v7_mascot(card_, cw / 2, ch / 2 - 4, 260, v7_mood_for((int)in->id, in->problem)); return; } /* Playful: the character stands in the picture */
+    if (V7_ISPLAY()) { /* Playful: the character stands in the picture; while it prints, the part it is making grows beside it, layer by layer */
+        const v7_mood_t mood = v7_mood_for((int)in->id, in->problem);
+        const bool making = mood == MOOD_FOCUS && in->id != V7_FILLOAD && in->id != V7_FILUNLOAD;
+        v7_mascot(card_, making ? cw / 2 - 50 : cw / 2, ch / 2 - 4, 250, mood);
+        if (making) {
+            int share = G.st.layers > 0 && G.st.layer > 0 ? G.st.layer * 100 / G.st.layers : G.st.percent;
+            if (share < 0) share = 0;
+            if (share > 100) share = 100;
+            const int n = 1 + share * 5 / 100; /* 1 to 6 layers */
+            const int base = ch / 2 - 4 + 250 * 9 / 20 + 4; /* the feet's level */
+            lv_color_t part = v7_tone(in->tone);
+            for (int i = 0; i < n; i++) {
+                lv_obj_t *b = box(card_, cw / 2 + 100, base - 18 - i * 22, 92, 18, part, 6);
+                lv_obj_set_style_border_width(b, 3, 0);
+                lv_obj_set_style_border_color(b, paddy_look_is_dark(s_look) ? hx(0xfff0e8) : hx(PLAY_NAVY), 0);
+            }
+        }
+        return;
+    }
     int fw = 300, fh = ch - 56, fx = (cw - fw) / 2, fy = 26;
     lv_obj_t *fr = box(card_, fx, fy, fw, fh, P.card2, rr(28));
     lv_obj_set_style_border_width(fr, 4, 0);
