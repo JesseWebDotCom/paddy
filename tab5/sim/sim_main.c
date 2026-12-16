@@ -1392,6 +1392,26 @@ static void v7_shots(void) {
         paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);
     }
+    { /* the bottom progress card: the time left and the layer line stay readable wherever the edge of the fill falls, in all six looks (contrast of every label) */
+        const int look6[6] = {PADDY_LOOK_DARK, PADDY_LOOK_LIGHT, PADDY_LOOK_PLAYFUL, PADDY_LOOK_PLAYFUL_DARK, PADDY_LOOK_DETAILED_DARK, PADDY_LOOK_DETAILED_LIGHT};
+        const int pcts[7] = {4, 18, 35, 52, 68, 83, 97};
+        int before = th_bad, n = 0;
+        for (int li = 0; li < 6; li++) {
+            paddy_ui_set_style_pref(li >= 4 ? 2 : li >= 2 ? 1 : 0);
+            paddy_ui_set_appearance_pref(li == 0 || li == 3 || li == 4 ? 0 : 1);
+            for (int k = 0; k < 7; k++) {
+                char nm[64];
+                v7_state("tmp", "printing", "", pcts[k], 210, 60);
+                paddy_ui_goto("home"); spin(8);
+                snprintf(nm, sizeof nm, "progress card look %d at %d%%", li, pcts[k]);
+                theme_check(nm, look6[li]);
+                n++;
+            }
+        }
+        printf("  progress card: %d looks and fill positions, %d under their contrast\n", n, th_bad - before);
+        EXPECT(th_bad == before);
+        paddy_ui_goto("home"); spin(6);
+    }
     { /* the camera page against the mockup (redesign-pro-v7.html .cam): a 340 px column of four buttons, 104 px tall, 14 px apart, 36 px text; Light turns yellow when it is on */
         int bad = 0;
         v7_fixtures();

@@ -564,6 +564,44 @@ static void v7_printer(lv_obj_t *card_, int cw, int ch, const paddy_v7_info_t *i
         }
         return;
     }
+    { /* a job with its own picture: only the model, on a clean card in the page color; no printer drawing. Ghosted at about 25 percent, full color from the bottom up to the layer share, a thin line at that height */
+        int sh = 0;
+        switch (in->id) {
+        case V7_PRINTING: case V7_FIRSTLAYER: case V7_PAUSED: case V7_PAUSEFILE: case V7_PAUSESKIP: case V7_FILCHANGE:
+        case V7_FAILED: case V7_FIRSTBAD: case V7_CANCELLED:
+            sh = G.st.layers > 0 && G.st.layer > 0 ? G.st.layer * 100 / G.st.layers : G.st.percent;
+            break;
+        case V7_COOLING: case V7_COMPLETE: case V7_FINISHING: sh = 100; break;
+        default: break;
+        }
+        const lv_image_dsc_t *pic = G.st.job[0] && (in->problem || sh > 0 || in->id == V7_PRINTING) ? thumb_get_keyed(G.st.job, G.st.plate) : NULL;
+        if (pic) {
+            if (sh < 0) sh = 0;
+            if (sh > 100) sh = 100;
+            const int aw = cw - 80, ah = ch - 56; /* the area the model may use */
+            const int pw_ = (int)pic->header.w, ph_ = (int)pic->header.h;
+            int sc = aw * 256 / pw_, sc2 = ah * 256 / ph_;
+            if (sc2 < sc) sc = sc2;
+            const int dw = pw_ * sc / 256, dh = ph_ * sc / 256, gx = (cw - dw) / 2, gy = (ch - dh) / 2;
+            lv_obj_t *gh = box(card_, gx, gy, dw, dh, P.bg, 0);
+            lv_obj_set_style_bg_opa(gh, LV_OPA_TRANSP, 0);
+            lv_obj_t *im0 = lv_image_create(gh);
+            lv_obj_remove_flag(im0, LV_OBJ_FLAG_CLICKABLE);
+            place_img(im0, pic, dw, dh, false);
+            lv_obj_set_style_image_opa(im0, LV_OPA_30, 0);
+            const int rh = dh * sh / 100;
+            if (rh > 0) {
+                lv_obj_t *rv = box(card_, gx, gy + dh - rh, dw, rh, P.bg, 0);
+                lv_obj_set_style_bg_opa(rv, LV_OPA_TRANSP, 0);
+                lv_obj_t *im1 = lv_image_create(rv);
+                lv_obj_remove_flag(im1, LV_OBJ_FLAG_CLICKABLE);
+                place_img(im1, pic, dw, dh, false);
+                lv_obj_set_y(im1, lv_obj_get_y(im1) - (dh - rh));
+            }
+            if (sh > 0 && sh < 100) box(card_, gx - 10, gy + dh - rh - 2, dw + 20, 4, tone, 2); /* the reveal height */
+            return;
+        }
+    }
     int fw = 300, fh = ch - 56, fx = (cw - fw) / 2, fy = 26;
     lv_obj_t *fr = box(card_, fx, fy, fw, fh, P.card2, rr(28));
     lv_obj_set_style_border_width(fr, 4, 0);
@@ -657,12 +695,9 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
         if (in->id != V7_FAILED && in->id != V7_UPDATING) {
             lv_obj_t *fill = box(s, 0, 0, 0, 128, lv_color_mix(tone, P.card, 120), rr(22)); /* rounded itself: no clip layer (a layer buffer on the unit can fail and hang the draw task) */
             lv_obj_set_width(fill, CW * (G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent) / 100);
-            box(fill, 0, 0, 6, 128, tone, 3);
-            lv_obj_align(lv_obj_get_child(fill, 0), LV_ALIGN_TOP_RIGHT, 0, 0);
             if (G.st.percent < 100) { /* the filled part ends in a straight edge (the card goes on to the right of it): square off its right corners */
                 lv_obj_t *sq = box(fill, 0, 0, 40, 128, lv_color_mix(tone, P.card, 120), 0);
                 lv_obj_align(sq, LV_ALIGN_TOP_RIGHT, 0, 0);
-                lv_obj_move_to_index(sq, 0); /* under the leading edge: it stays child 1 for the code above */
             }
             bound(fill, B_BAR, 0);
         }
@@ -673,7 +708,8 @@ static void v7_strip(lv_obj_t *r, const paddy_v7_info_t *in) {
         lv_obj_t *ll = lab(s, "", 34, P.text, 330, 26, 330, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(ll, FB(30), 0);
         bound(ll, B_LAYERLINE, 5);
-        bound(lab(s, "", 28, P.dim, 330, 72, 330, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4);
+        bound(lab(s, "", 28, lv_color_mix(P.text, P.dim, 170), 330, 72, 330, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4); /* brighter than dim: it can sit on the fill */
+        box(s, CW - 296, 10, 276, 108, P.card, rr(20)); /* the time left sits on its own pill: the edge of the fill never runs through it */
         lv_obj_t *tl = lab(s, "", 60, P.text, CW - 260 - 28, 14, 260, LV_TEXT_ALIGN_RIGHT);
         lv_obj_set_style_text_font(tl, FB(60), 0);
         bound(tl, B_REMAINC, 0);
