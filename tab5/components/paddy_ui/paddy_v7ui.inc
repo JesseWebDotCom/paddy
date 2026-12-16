@@ -756,7 +756,7 @@ static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
     case V7_ACT_CLEAR: b[n++] = (ab7_t){I_CHECK, "Clear plate", K_PRI, A_DONE, 0}; b[n++] = (ab7_t){I_FOLDER, "Print Files", K_NORM, A_GO, S_LIBRARY}; break;
     case V7_ACT_DETAILS_DISMISS:
         b[n++] = (ab7_t){I_INFO, "Details", K_PRI, A_GO, S_WHAT};
-        b[n++] = ended ? (ab7_t){I_X, "Dismiss", K_NORM, A_DONE, 0} : (ab7_t){I_CAM, "Live view", K_NORM, A_TAB, S_CAMERA};
+        b[n++] = in->id == V7_NOPLATE ? (ab7_t){I_RETRY, "Check again", K_NORM, A_WATCHAGAIN, 0} : ended ? (ab7_t){I_X, "Dismiss", K_NORM, A_DONE, 0} : (ab7_t){I_CAM, "Live view", K_NORM, A_TAB, S_CAMERA};
         break;
     case V7_ACT_DETAILS_FIX:
         b[n++] = (ab7_t){I_INFO, "Details", K_PRI, A_GO, S_WHAT};
@@ -1250,18 +1250,27 @@ static void build_wifi_v7(lv_obj_t *r) {
     lv_obj_t *pl = lab(p, "Printer link", 34, P.text, 110, 28, 400, LV_TEXT_ALIGN_LEFT);
     lv_obj_set_style_text_font(pl, FB(30), 0);
     lab(p, linkok ? "Connected" : "No link", 32, linkok ? P.ok : P.err, CW - 28 - 300, 28, 300, LV_TEXT_ALIGN_RIGHT);
-    lab(r, "Networks", 26, P.dim, CX0 + 8, 404, 400, LV_TEXT_ALIGN_LEFT);
-    if (G.net.ssid[0]) { /* the joined network, outlined; the unit lists nearby ones in the setup screens (Rescan, Add) */
-        lv_obj_t *row = box(r, CX0, 440, CW, 84, P.card, rr(18));
-        lv_obj_set_style_border_width(row, 3, 0);
-        lv_obj_set_style_border_color(row, P.acc, 0);
-        v7_icon(row, I_WIFI, 24, 20, 40, P.dim);
-        lv_obj_t *rn = lab(row, G.net.ssid, 32, P.text, 84, 24, CW - 300, LV_TEXT_ALIGN_LEFT);
-        lv_label_set_long_mode(rn, LV_LABEL_LONG_MODE_DOTS);
-        lab(row, "Joined", 26, P.dim, CW - 28 - 200, 28, 200, LV_TEXT_ALIGN_RIGHT);
+    lab(r, G.wifi_scan == 1 ? "Networks (looking...)" : "Networks", 26, P.dim, CX0 + 8, 404, 600, LV_TEXT_ALIGN_LEFT);
+    { /* the joined network first (outlined), then the networks the unit found, strongest first; the list scrolls */
+        lv_obj_t *lst = holder(r, CX0, 438, CW, 138);
+        lv_obj_add_flag(lst, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_scroll_dir(lst, LV_DIR_VER);
+        int ry = 0;
+        for (int i = -1; i < G.wifi_n; i++) {
+            const char *nm2 = i < 0 ? G.net.ssid : G.wifi_ssid[i];
+            if (!nm2[0] || (i >= 0 && !strcmp(nm2, G.net.ssid))) continue;
+            lv_obj_t *row = box(lst, 0, ry, CW, 64, P.card, rr(18));
+            if (i < 0) { lv_obj_set_style_border_width(row, 3, 0); lv_obj_set_style_border_color(row, P.acc, 0); }
+            v7_icon(row, I_WIFI, 20, 12, 40, i < 0 ? P.acc : P.dim);
+            lv_obj_t *rn = lab(row, nm2, 30, P.text, 76, 14, CW - 300, LV_TEXT_ALIGN_LEFT);
+            lv_label_set_long_mode(rn, LV_LABEL_LONG_MODE_DOTS);
+            if (i < 0) lab(row, "Joined", 26, P.dim, CW - 28 - 200, 18, 200, LV_TEXT_ALIGN_RIGHT);
+            else lab(row, f_signal_word(G.wifi_rssi[i]), 26, P.dim, CW - 28 - 200, 18, 200, LV_TEXT_ALIGN_RIGHT);
+            ry += 72;
+        }
     }
     const int bw = (CW - 28) / 2, by = PADDY_H - 26 - 104;
-    v7_btn(r, CX0, by, bw, 104, I_RETRY, "Rescan", 36, K_PRI, A_SETUP, 0, 0);
+    v7_btn(r, CX0, by, bw, 104, I_RETRY, "Rescan", 36, K_PRI, A_WIFISCAN, 0, 0);
     btn(r, CX0 + bw + 28, by, bw, 104, "Add network", 36, K_NORM, A_SETUP, 0, 0);
 }
 

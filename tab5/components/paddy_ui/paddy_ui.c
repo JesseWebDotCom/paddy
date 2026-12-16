@@ -162,7 +162,7 @@ enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI, SH_INFO };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME, C_FWTAB };
 
 enum { A_GO, A_HPG, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
-       A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_CAMFS, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
+       A_APPLY, A_WATCHAGAIN, A_WIFISCAN, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_CAMFS, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
        A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_HKEY, A_STYLE, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN, A_V7INFO, A_V7ERR };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
@@ -299,6 +299,10 @@ static struct {
     /* Auto appearance: the theme and the backlight follow the room's brightness (paddy_ambient.c), or the clock when no camera works */
     paddy_amb_t amb;          /* the last few brightness numbers from the front camera, and the verdicts */
     bool auto_resolved;       /* the camera has answered (or cannot): Auto no longer holds the last palette */
+    char wifi_ssid[8][33];    /* nearby networks from the unit's last scan, strongest first */
+    int8_t wifi_rssi[8];
+    int wifi_n;
+    int wifi_scan;            /* 0 not asked, 1 scanning, 2 done */
     int safe_style;           /* safe mode after a crash: the saved theme style that was held back (0 none), offered as "Try again" under Display */
     int auto_shown;           /* the palette Auto has on screen (1 light, 0 dark); -1 when not worked out yet. It changes only inside the fade */
     bool amb_want;            /* the camera code was asked for ambient samples */
@@ -4864,6 +4868,7 @@ static void post(const char *action, const char *kind, int value, int on) {
 
 /* what a screen asks the server for when it opens */
 static void enter_fetch(int s) {
+    if (s == S_WIFI && G.cb.fetch) { G.wifi_scan = 1; G.cb.fetch(PADDY_NET_WIFISCAN, G.cb.user); } /* the list of nearby networks */
     if (s == S_HISTORY || s == S_MAINT) { /* these two read the same answer; ask again each time they open */
         G.hist_state = 1;
         if (G.cb.fetch) G.cb.fetch(PADDY_NET_HISTORY, G.cb.user);
@@ -5157,6 +5162,15 @@ static void act(int a, int v, int k) {
     case A_MORE: G.sheet = SH_MORE; break;
     case A_RESUME: post("resume", NULL, 0, 0); return;
     case A_DISMISS: G.dismissed = true; break;
+    case A_WIFISCAN:
+        G.wifi_scan = 1;
+        if (G.cb.fetch) G.cb.fetch(PADDY_NET_WIFISCAN, G.cb.user);
+        render(false);
+        break;
+    case A_WATCHAGAIN: /* No build plate: AI Watch looks at the bed again now */
+        if (G.cb.post) G.cb.post(PADDY_NET_WATCHNOW, "", G.cb.user);
+        paddy_ui_notice("Checking the bed again", false);
+        break;
     case A_F: feat_act(v, k); break;
     case A_DONE: G.screen = S_HOME; G.sp = 0; G.dismissed = false; G.end_ack = end_key(); derive_view(); break;
     case A_SLOT: G.v.sel_tray = v; G.fil_sel = v; break;
@@ -5915,6 +5929,27 @@ void paddy_ui_on_http(int what, int status, const char *body, size_t len) {
     char toast[100];
     if (what >= PADDY_API_SERVER && what < PADDY_API_LAST) { feat_http(what, status, body, len); return; }
     switch (what) {
+    case PADDY_NET_WIFISCAN: {
+        G.wifi_n = 0;
+        const char *p = body;
+        const char *end = body + len;
+        while (p < end && G.wifi_n < 8) {
+            const char *tab = memchr(p, '\t', (size_t)(end - p));
+            const char *nl = memchr(p, '\n', (size_t)(end - p));
+            if (!tab || !nl || tab > nl) break;
+            size_t sl = (size_t)(tab - p);
+            if (sl > 32) sl = 32;
+            memcpy(G.wifi_ssid[G.wifi_n], p, sl);
+            G.wifi_ssid[G.wifi_n][sl] = 0;
+            G.wifi_rssi[G.wifi_n] = (int8_t)atoi(tab + 1);
+            G.wifi_n++;
+            p = nl + 1;
+        }
+        G.wifi_scan = 2;
+        G.rev++;
+        render(false);
+        break;
+    }
     case PADDY_NET_HISTORY:
         if (status == 200 && paddy_hist_parse(body, len, &G.hist)) G.hist_state = 2;
         else if (G.hist_state == 1) G.hist_state = 3;

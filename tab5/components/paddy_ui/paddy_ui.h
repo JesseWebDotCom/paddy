@@ -35,7 +35,8 @@ typedef struct {
 /* The calls above that go to the server, and how the answer is told apart. */
 enum {
     PADDY_NET_HISTORY = 1, PADDY_NET_AUDIT, PADDY_NET_PEOPLE,
-    PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS,
+    PADDY_NET_MAINT, PADDY_NET_SUBSCRIBE, PADDY_NET_CREATE, PADDY_NET_METHOD, PADDY_NET_DISMISS, PADDY_NET_WIFISCAN, /* asks the unit to scan for nearby networks; the answer is "ssid<TAB>rssi" lines through paddy_ui_on_http */
+    PADDY_NET_WATCHNOW, /* POST /api/watch/test: AI Watch looks at the bed again now */
     PADDY_NET_SNAPS,  /* GET: the photo list */
     PADDY_NET_THUMB,  /* POST: body is "slot\nplate\nname"; the plate picture comes back through paddy_ui_set_thumb */
     PADDY_NET_OTA_CHECK,   /* POST: ask the server for the newest Tab5 software; the answer comes through paddy_ui_set_update */
