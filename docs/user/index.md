@@ -69,7 +69,7 @@ Pick where the Paddy server will run. It needs a machine that stays on and sits 
 | Mac | One command. Paddy starts when you log in. | Untested | [Mac install](server.md#mac) |
 | Windows or anything else | Run the program yourself. | Untested | [Other systems](server.md#other) |
 
-No release is published yet, so the install commands can't download a file today. Until one exists, build the program from the code: see [Other systems](server.md#other). We haven't run these installers from a release, so every row says Untested.
+[Release v0.2.0](https://github.com/JesseWebDotCom/paddy/releases/tag/v0.2.0) is published and the installers ship with it. They have not been run end to end yet, so every row says Untested. If one fails, build the program from the code: see [Other systems](server.md#other).
 
 You need three things from your printer: its IP address, serial number and access code. [Connect your printer](connect-printer.md) shows where to find them. Want to look around first? [Try the demo](quickstart.md). It pretends to be a printer.
 

@@ -38,7 +38,7 @@ Your settings, your PIN and the screens you signed in all stay. They live in the
    sudo systemctl restart paddy
    ```
 
-The installer checks the download against the release's checksum list, replaces the program, and keeps `/etc/paddy.env` and your PIN. From reading the script, it starts the service with `enable --now`, which doesn't restart one that is already running, so the restart step is on you. <span class="tag untested">Untested</span> We haven't run an upgrade over an older release, because no release exists yet.
+The installer checks the download against the release's checksum list, replaces the program, and keeps `/etc/paddy.env` and your PIN. From reading the script, it starts the service with `enable --now`, which doesn't restart one that is already running, so the restart step is on you. <span class="tag untested">Untested</span> We haven't run an upgrade over an older release: v0.2.0 is the first release.
 
 You'll know it worked when **Version** on the Printer & server screen shows the new number.
 
@@ -53,7 +53,7 @@ You'll know it worked when **Version** on the Printer & server screen shows the 
    docker compose up -d
    ```
 
-The PIN and signed-in screens live in the `paddy-data` volume, so they stay. <span class="tag untested">Untested</span> The compose file names the image `ghcr.io/jessewebdotcom/paddy:latest`. We haven't pulled it, because no release has published it yet.
+The PIN and signed-in screens live in the `paddy-data` volume, so they stay. <span class="tag untested">Untested</span> The compose file names the image `ghcr.io/jessewebdotcom/paddy:latest`. We haven't pulled it: the image is published with v0.2.0 and has not been run end to end yet.
 
 ### Mac
 

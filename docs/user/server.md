@@ -22,7 +22,7 @@ The server is the part that talks to your printer. It is one program. Run it onc
 | [Windows or anything else](#other) | Run the program yourself. |
 
 > [!WARNING]
-> **No release is published yet.** The install commands below download the newest release from GitHub. Until the first release exists they can't find a file. In that case build the program from the code (see [Other systems](#other)) and give the installer the file with `--binary`.
+> **Release v0.2.0 is published.** The install commands below download the newest release from GitHub. They ship with v0.2.0 and have not been run end to end yet. If one fails, build the program from the code (see [Other systems](#other)) and give the installer the file with `--binary`.
 
 ## Linux or Raspberry Pi {#linux}
 
