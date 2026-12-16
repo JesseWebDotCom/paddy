@@ -219,6 +219,20 @@ static void soak_task(void *arg) {
     static const char *const scr[] = {"home", "details", "camera", "controls", "filaments", "settings", "display", "network", "move", "history", "maint",
         "notices", "activity", "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "wifi", "printers",
         "printer", "presence", "prestest", "tips", "auto", "health", "about", "speed"};
+    { /* safe-mode proof: the first soak boot crashes on purpose once (a null write, a real panic reset); the boot after it must say "safe mode" and show Pro */
+        nvs_handle_t h;
+        int32_t done = 0;
+        if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) { nvs_get_i32(h, "crashtest", &done); nvs_close(h); }
+        if (!done) {
+            cfg_save_int("crashtest", 1);
+            vTaskDelay(pdMS_TO_TICKS(20000));
+            ESP_LOGW("memsoak", "crash test: writing to address 0 now");
+            *(volatile int *)0 = 1;
+        } else {
+            cfg_save_int("crashtest", 0);
+            ESP_LOGW("memsoak", "crash test: this boot follows the deliberate crash (abnormal streak %d)", boot_abnormal_streak());
+        }
+    }
     vTaskDelay(pdMS_TO_TICKS(3000));
     soak_log("boot+3s");
     vTaskDelay(pdMS_TO_TICKS(37000));
