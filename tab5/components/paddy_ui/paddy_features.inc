@@ -241,7 +241,7 @@ static void feat_build_printers(lv_obj_t *r) {
         lv_obj_t *ps = lab(c, sub, 26, P.dim, 84, 54, PW - 84 - 260 - 56, LV_TEXT_ALIGN_LEFT);
         lv_label_set_long_mode(ps, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_add_flag(ps, LV_OBJ_FLAG_USER_1);
-        lab(c, sel ? "Selected  " LV_SYMBOL_RIGHT : "Select", 28, sel ? P.acc : P.dim, PW - 28 - 260, 30, 260, LV_TEXT_ALIGN_RIGHT);
+        lab(c, sel ? "Selected  " LV_SYMBOL_RIGHT : "Select", 28, sel ? acct() : P.dim, PW - 28 - 260, 30, 260, LV_TEXT_ALIGN_RIGHT);
     }
     if (pl->count <= 1) labw(r, "Paddy talks to one printer. Tap it for its details.", 26, P.dim, PADX + 8, 128 + 114 + 4, PW - 16);
 }
@@ -655,7 +655,7 @@ static void feat_build_devices(lv_obj_t *r) {
         lv_obj_t *dn = lab(c, d->name, 30, P.text, 24, 8, textw, LV_TEXT_ALIGN_LEFT);
         lv_label_set_long_mode(dn, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_add_flag(dn, LV_OBJ_FLAG_USER_1);
-        lv_obj_t *dl = lab(c, s, 24, d->current ? P.acc : P.dim, 24, 50, textw, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *dl = lab(c, s, 24, d->current ? acct() : P.dim, 24, 50, textw, LV_TEXT_ALIGN_LEFT);
         lv_label_set_long_mode(dl, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_add_flag(dl, LV_OBJ_FLAG_USER_1);
         if (role) cbtn(c, PW - 24 - bwr - 28 - bwr, 2, bwr, 88, d->view ? "Give control" : "View only", 26, K_NORM, A_F, F_ROLE, i);

@@ -101,7 +101,29 @@ int main(void) {
     CHECK(!paddy_v7_has_signal(V7_CANCELLED) && paddy_v7_has_signal(V7_PRINTING));
     /* the dim amounts: one per look, and the WCAG ratio itself */
     CHECK(paddy_v7_contrast(0x000000, 0xffffff) > 20.9 && paddy_v7_contrast(0xffffff, 0x000000) < 21.1 && paddy_v7_contrast(0x777777, 0x777777) < 1.01);
-    for (int lk = 0; lk < 3; lk++) CHECK(paddy_v7_dim_amount(lk) > 60 && paddy_v7_dim_amount(lk) < 200);
+    for (int lk = 0; lk < PADDY_LOOK_COUNT; lk++) CHECK(paddy_v7_dim_amount(lk) > 60 && paddy_v7_dim_amount(lk) < 200);
+    { /* Theme and Appearance are two settings: four palettes, and the old single value migrates so a unit keeps its look */
+        int sty, app;
+        paddy_theme_migrate(PADDY_TH_DARK, &sty, &app);    CHECK(sty == PADDY_STYLE_PRO && app == PADDY_TH_DARK);
+        paddy_theme_migrate(PADDY_TH_LIGHT, &sty, &app);   CHECK(sty == PADDY_STYLE_PRO && app == PADDY_TH_LIGHT);
+        paddy_theme_migrate(PADDY_TH_AUTO, &sty, &app);    CHECK(sty == PADDY_STYLE_PRO && app == PADDY_TH_AUTO);
+        paddy_theme_migrate(PADDY_TH_PLAYFUL, &sty, &app); CHECK(sty == PADDY_STYLE_PLAYFUL && app == PADDY_TH_LIGHT);
+        paddy_theme_migrate(77, &sty, &app);               CHECK(sty == PADDY_STYLE_PRO && app == PADDY_TH_DARK); /* junk: the default */
+        /* the same look comes out of the old value and the migrated pair */
+        for (int o = 0; o < PADDY_TH_COUNT; o++) {
+            paddy_theme_migrate(o, &sty, &app);
+            CHECK(paddy_look_for(sty, app, true) == paddy_theme_look(o, true) && paddy_look_for(sty, app, false) == paddy_theme_look(o, false));
+        }
+        CHECK(paddy_look_for(PADDY_STYLE_PRO, PADDY_TH_DARK, false) == PADDY_LOOK_DARK);
+        CHECK(paddy_look_for(PADDY_STYLE_PRO, PADDY_TH_LIGHT, false) == PADDY_LOOK_LIGHT);
+        CHECK(paddy_look_for(PADDY_STYLE_PLAYFUL, PADDY_TH_LIGHT, false) == PADDY_LOOK_PLAYFUL);
+        CHECK(paddy_look_for(PADDY_STYLE_PLAYFUL, PADDY_TH_DARK, false) == PADDY_LOOK_PLAYFUL_DARK);
+        CHECK(paddy_look_for(PADDY_STYLE_PLAYFUL, PADDY_TH_AUTO, true) == PADDY_LOOK_PLAYFUL && paddy_look_for(PADDY_STYLE_PLAYFUL, PADDY_TH_AUTO, false) == PADDY_LOOK_PLAYFUL_DARK);
+        CHECK(paddy_look_is_dark(PADDY_LOOK_DARK) && paddy_look_is_dark(PADDY_LOOK_PLAYFUL_DARK) && !paddy_look_is_dark(PADDY_LOOK_LIGHT) && !paddy_look_is_dark(PADDY_LOOK_PLAYFUL));
+        CHECK(!paddy_look_is_playful(PADDY_LOOK_DARK) && paddy_look_is_playful(PADDY_LOOK_PLAYFUL) && paddy_look_is_playful(PADDY_LOOK_PLAYFUL_DARK));
+        CHECK(!strcmp(paddy_style_name(0), "Pro") && !strcmp(paddy_style_name(1), "Playful") && !strcmp(paddy_appearance_name(2), "Auto"));
+        CHECK(paddy_style_clamp(9) == PADDY_STYLE_PRO && paddy_appearance_clamp(3) == PADDY_TH_DARK); /* Playful as an appearance is not valid any more */
+    }
     CHECK(paddy_v7_dim_amount(PADDY_LOOK_LIGHT) > paddy_v7_dim_amount(PADDY_LOOK_DARK)); /* a light page cannot dim as far as a dark one */
     /* auto-dim of the side columns */
     {

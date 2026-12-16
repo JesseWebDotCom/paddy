@@ -1,3 +1,4 @@
+#include <math.h>
 /* Renders the Paddy screens with LVGL's software renderer into a memory buffer and writes BMP files.
  * It is the same paddy_ui.c as the firmware. It is not a window: no SDL, so it runs anywhere. */
 #include <stdio.h>
@@ -10,6 +11,7 @@
 #include "paddy_motion.h"
 #include "paddy_ambient.h"
 #include "paddy_ui.h"
+#include "paddy_v7.h"
 #include "paddy_printstrings.h"
 #include "paddy_help.h"
 
@@ -215,7 +217,7 @@ static int sheet_walk(lv_obj_t *o, const char *what) {
         lv_obj_update_layout(c);
         lv_obj_get_coords(c, &a);
         int w = a.x2 - a.x1 + 1, h = a.y2 - a.y1 + 1;
-        if (w < 1200 && h < 680) { /* not a full-width bar (the dim, the closing countdown) */
+        if (w < 1200 && h < 680 && !(h <= 30 && a.y2 >= 719)) { /* not a full-width bar (the dim, the closing countdown, at any width as it runs down) */
             if (a.x1 < 24 || a.y1 < 24 || a.x2 > 1280 - 24 - 1 || a.y2 > 720 - 24 - 1) {
                 bad++;
                 printf("   outside the 24 px margin (%s): x %d..%d y %d..%d%s%s\n", what, (int)a.x1, (int)a.x2, (int)a.y1, (int)a.y2, lv_obj_check_type(c, &lv_label_class) ? " text " : "", lv_obj_check_type(c, &lv_label_class) ? lv_label_get_text(c) : "");
@@ -224,6 +226,67 @@ static int sheet_walk(lv_obj_t *o, const char *what) {
         bad += sheet_walk(c, what);
     }
     return bad;
+}
+
+/* ---- theme check: every label against the color it sits on, in each of the four palettes ---- */
+static double th_lin(int v) { double c = v / 255.0; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
+static double th_lum(lv_color_t c) { return 0.2126 * th_lin(c.red) + 0.7152 * th_lin(c.green) + 0.0722 * th_lin(c.blue); }
+static double th_ratio(lv_color_t a, lv_color_t b) { double x = th_lum(a), y = th_lum(b); if (x < y) { double t = x; x = y; y = t; } return (x + 0.05) / (y + 0.05); }
+static lv_color_t th_mix(lv_color_t a, lv_color_t b, int pct) { return lv_color_mix(a, b, (uint8_t)(pct * 255 / 100)); }
+static int th_bad, th_checked;
+/* the color under an object: the nearest opaque thing painted below its middle (an earlier sibling that covers it, or an ancestor) */
+static lv_color_t th_under(lv_obj_t *o, bool *known) {
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    int cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2;
+    for (lv_obj_t *cur = o; cur; cur = lv_obj_get_parent(cur)) {
+        lv_obj_t *p = lv_obj_get_parent(cur);
+        if (!p) break;
+        int idx = (int)lv_obj_get_index(cur);
+        for (int i = idx - 1; i >= 0; i--) { /* earlier siblings are painted under */
+            lv_obj_t *sib = lv_obj_get_child(p, i);
+            if (lv_obj_has_flag(sib, LV_OBJ_FLAG_HIDDEN) || lv_obj_check_type(sib, &lv_label_class)) continue;
+            lv_area_t sa;
+            lv_obj_get_coords(sib, &sa);
+            if (cx >= sa.x1 && cx <= sa.x2 && cy >= sa.y1 && cy <= sa.y2 && lv_obj_get_style_bg_opa(sib, 0) >= 200) { *known = true; return lv_obj_get_style_bg_color(sib, 0); }
+        }
+        if (lv_obj_get_style_bg_opa(p, 0) >= 200) { *known = true; return lv_obj_get_style_bg_color(p, 0); }
+    }
+    *known = false;
+    return lv_color_black();
+}
+static void th_walk(lv_obj_t *o, const char *what, int look) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_check_type(c, &lv_label_class)) {
+            const char *t = lv_label_get_text(c);
+            lv_opa_t to = lv_obj_get_style_text_opa(c, 0);
+            if (t && t[0] && to >= 200 && lv_obj_get_style_opa(c, 0) >= 250) {
+                bool ok = false;
+                lv_color_t bg = th_under(c, &ok), fg = lv_obj_get_style_text_color(c, 0);
+                /* a label inside a dimmed (view-only) control keeps its dimmed colors on purpose: its parents carry the opacity */
+                bool dimmed = false;
+                for (lv_obj_t *p = lv_obj_get_parent(c); p; p = lv_obj_get_parent(p)) if (lv_obj_get_style_opa(p, 0) < 250) dimmed = true;
+                if (ok && !dimmed) {
+                    const lv_font_t *f = lv_obj_get_style_text_font(c, 0);
+                    int lh = f ? (int)lv_font_get_line_height(f) : 30;
+                    double need = lh >= 29 ? 3.0 : 4.5; /* large text (24 px and up) needs 3:1, small 4.5:1 */
+                    double r = th_ratio(fg, bg);
+                    th_checked++;
+                    if (r < need) {
+                        th_bad++;
+                        printf("   contrast %.2f < %.1f (%s, look %d): \"%.28s\" fg %06x on %06x\n", r, need, what, look, t, (unsigned)(lv_color_to_u32(fg) & 0xffffff), (unsigned)(lv_color_to_u32(bg) & 0xffffff));
+                    }
+                }
+            }
+        }
+        th_walk(c, what, look);
+    }
+}
+static void theme_check(const char *what, int look) {
+    th_walk(lv_screen_active(), what, look);
+    th_walk(lv_layer_top(), what, look);
 }
 static void sheet_margin(const char *what) {
     int bad = sheet_walk(lv_layer_top(), what);
@@ -1281,10 +1344,10 @@ static void v7_shots(void) {
         paddy_ui_set_dim_pref(false);
     }
     { /* auto-dim of the side columns in each look: the calm palette differs from the normal one and keeps the main text at 3:1 */
-        static const int lk[3] = {0, 1, 3};
-        static const char *const ln[3] = {"dark", "light", "playful"};
-        for (int t = 0; t < 3; t++) {
-            paddy_ui_set_theme_pref(lk[t]);
+        static const char *const ln[4] = {"dark", "light", "playful", "playful-dark"};
+        for (int t = 0; t < 4; t++) {
+            paddy_ui_set_style_pref(t >= 2 ? 1 : 0);
+            paddy_ui_set_appearance_pref(t == 0 || t == 3 ? 0 : 1);
             paddy_ui_set_dim_pref(true);
             lv_display_trigger_activity(NULL);
             v7_state("dim-full", "printing", "", 42, 210, 60);
@@ -1300,6 +1363,49 @@ static void v7_shots(void) {
         }
         paddy_ui_set_theme_pref(0);
         paddy_ui_set_dim_pref(false);
+    }
+    { /* the theme check: four palettes (Pro and Playful, each dark and light) x every screen and sheet: no label under its contrast, nothing outside the margin */
+        static const char *const lname[4] = {"pro-dark", "pro-light", "playful-light", "playful-dark"};
+        static const char *const scr[] = {"home", "controls", "speed", "fans", "move", "filaments", "settings", "display", "network", "wifi", "notices", "firmware", "what", "details", "camera", "history", "maint", "activity",
+                                          "sounds", "photos", "library", "queue", "objects", "timelapse", "costs", "devices", "people", "find", "printers", "printer", "presence", "tips", "auto", "health", "about"};
+        static const struct { const char *ph, *w; int pct; } hs[] = {{"idle", "", 0}, {"prepare", "Leveling the bed", 0}, {"printing", "", 42}, {"printing", "Nozzle covered", 42}, {"paused", "Paused by you", 42},
+                                                                       {"finish", "", 100}, {"failed", "Print failed", 50}};
+        v7_fixtures();
+        int bad_before = th_bad;
+        for (int li = 0; li < 4; li++) {
+            int look = li == 0 ? PADDY_LOOK_DARK : li == 1 ? PADDY_LOOK_LIGHT : li == 2 ? PADDY_LOOK_PLAYFUL : PADDY_LOOK_PLAYFUL_DARK;
+            paddy_ui_set_style_pref(li >= 2 ? 1 : 0);
+            paddy_ui_set_appearance_pref(li == 0 || li == 3 ? 0 : 1);
+            char nm[96];
+            for (unsigned i = 0; i < sizeof hs / sizeof hs[0]; i++) { /* Home in its main states, and its sheets */
+                v7_state("tmp", hs[i].ph, hs[i].w, hs[i].pct, 210, 60);
+                paddy_ui_goto("home"); spin(8);
+                snprintf(nm, sizeof nm, "home %s/%s", hs[i].ph, hs[i].w);
+                theme_check(nm, look);
+                if (i == 2 || i == 3 || i == 0) {
+                    if (tap_label("=i")) { spin(10); snprintf(nm, sizeof nm, "info %s", hs[i].ph); theme_check(nm, look); sheet_margin(nm); if (i == 2) { snprintf(nm, sizeof nm, "th-%s-info", lname[li]); shot(nm); } tap_label("Got it"); spin(10); }
+                }
+                if (i == 2) { snprintf(nm, sizeof nm, "th-%s-home-printing", lname[li]); shot(nm); }
+                if (i == 0) { snprintf(nm, sizeof nm, "th-%s-home-ready", lname[li]); shot(nm); }
+            }
+            v7_state("tmp", "idle", "", 0, 25, 24);
+            for (unsigned i = 0; i < sizeof scr / sizeof scr[0]; i++) {
+                paddy_ui_goto(scr[i]); spin(10);
+                snprintf(nm, sizeof nm, "%s %s", lname[li], scr[i]);
+                theme_check(nm, look);
+                if (i < 12) { char sn[96]; snprintf(sn, sizeof sn, "th-%s-%s", lname[li], scr[i]); shot(sn); }
+                paddy_ui_goto("home");
+            }
+            paddy_ui_goto("controls"); spin(8);
+            if (tap_label("Nozzle")) { spin(10); snprintf(nm, sizeof nm, "%s keypad", lname[li]); theme_check(nm, look); sheet_margin(nm); { char sn[96]; snprintf(sn, sizeof sn, "th-%s-keypad", lname[li]); shot(sn); } tap_label(LV_SYMBOL_CLOSE); spin(10); }
+            v7_state("tmp", "printing", "", 42, 210, 60);
+            if (tap_label("Stop")) { spin(10); snprintf(nm, sizeof nm, "%s stop confirm", lname[li]); theme_check(nm, look); sheet_margin(nm); { char sn[96]; snprintf(sn, sizeof sn, "th-%s-stop", lname[li]); shot(sn); } paddy_ui_goto("awake"); spin(6); }
+            paddy_ui_goto("saver"); spin(8); snprintf(nm, sizeof nm, "%s standby", lname[li]); theme_check(nm, look); { char sn[96]; snprintf(sn, sizeof sn, "th-%s-standby", lname[li]); shot(sn); } paddy_ui_goto("awake"); spin(6);
+            paddy_ui_goto("home");
+        }
+        printf("  theme check: %d labels checked, %d under their contrast\n", th_checked, th_bad - bad_before);
+        EXPECT(th_bad == bad_before);
+        paddy_ui_set_style_pref(0); paddy_ui_set_appearance_pref(0);
     }
     { /* the photo's case: Fahrenheit and a long job name, at 0, 9, 42 and 100 percent */
         v7_job = "Sand6_both_sides_centreprobe";

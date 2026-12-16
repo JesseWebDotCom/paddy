@@ -45,7 +45,8 @@ enum {
 };
 
 typedef struct {
-    int theme;  /* 0 Pro dark, 1 Pro light, 2 Auto, 3 Playful (paddy_v7.h) */
+    int theme;  /* the Appearance: 0 Dark, 1 Light, 2 Auto (an old saved 3 is migrated by the caller with paddy_theme_migrate) */
+    int style;  /* the Theme: 0 Pro, 1 Playful (paddy_v7.h) */
     bool anim;  /* Animations switch */
     bool tint;  /* flat status tint */
     int sound;  /* paddy_sound_mode_t: Off, Alerts (default), All taps */
@@ -131,6 +132,8 @@ int paddy_ui_text_width(const char *text, int px); /* the width of one line in t
 int paddy_ui_dialog(void);                /* the timed dialog that is up: paddy_dlg_t, PADDY_DLG_NONE for none */
 int paddy_ui_stage(void);                 /* the saver's stage: paddy_screen_t FULL, DIM or OFF */
 void paddy_ui_set_tint_pref(bool on);
+void paddy_ui_set_style_pref(int style);    /* tests and the simulator: Settings > Theme (Pro or Playful) */
+void paddy_ui_set_appearance_pref(int a);   /* Settings > Appearance (0 Dark, 1 Light, 2 Auto) */
 void paddy_ui_set_theme_pref(int pref);    /* tests and the simulator: choose a theme as Settings does */
 void paddy_ui_set_units_pref(int units); /* the simulator and tests: PADDY_UNITS_C or _F */
 void paddy_ui_set_anim_pref(bool on);  /* the simulator and tests */

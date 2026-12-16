@@ -9,6 +9,13 @@
 #define PADX 44
 #define TIP_MS 15000
 
+/* the text color that reads on a filled card: white or near-black, whichever has more contrast with the fill (WCAG luminance) */
+static double gu_lin(int v) { double c = v / 255.0; return c <= 0.03928 ? c / 12.92 : __builtin_pow((c + 0.055) / 1.055, 2.4); }
+static lv_color_t on_fill(lv_color_t f) {
+    double l = 0.2126 * gu_lin(f.red) + 0.7152 * gu_lin(f.green) + 0.0722 * gu_lin(f.blue);
+    return (1.05 / (l + 0.05)) >= ((l + 0.05) / 0.06) ? lv_color_hex(0xffffff) : lv_color_hex(0x1c1020);
+}
+
 static struct {
     paddy_guide_env_t *env;
     lv_obj_t *tip;
@@ -266,7 +273,9 @@ void paddy_guide_ui_find(lv_obj_t *r, int x0, int pw, const paddy_site_t *sites,
             lv_obj_t *l = label(card, "Too long for a QR code", 22, lv_color_hex(0x333333), qx + 6, q / 2 - 6, q - 12, true);
             lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         }
-        lv_color_t fg = send ? lv_color_hex(0xffffff) : c->text, dim = send ? lv_color_hex(0xdbe7ff) : c->dim;
+        /* the Send card is filled with the accent: its text is the color that reads on it (dark on a light accent, white on a deep one) */
+        lv_color_t on = on_fill(c->acc);
+        lv_color_t fg = send ? on : c->text, dim = send ? on : c->dim;
         lv_obj_t *nm = label(card, send ? "Send it to Paddy" : sites[i].name, 26, fg, 8, q + 22, cw - 16, true);
         lv_obj_set_style_text_align(nm, LV_TEXT_ALIGN_CENTER, 0);
         if (send) { /* a site's long note lives in the web app and the ? help: the cards keep one short line */

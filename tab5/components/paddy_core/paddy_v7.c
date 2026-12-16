@@ -14,6 +14,27 @@ int paddy_theme_look(int pref, bool auto_light) {
     default: return PADDY_LOOK_DARK;
     }
 }
+/* The theme table: each theme has a name and its light and dark palette. A new theme is one row here and one palette in paddy_ui.c (load_pal). */
+static const struct { const char *name; int dark, light; } STYLES[PADDY_STYLE_COUNT] = {
+    {"Pro", PADDY_LOOK_DARK, PADDY_LOOK_LIGHT},
+    {"Playful", PADDY_LOOK_PLAYFUL_DARK, PADDY_LOOK_PLAYFUL},
+};
+int paddy_style_clamp(int s) { return s >= 0 && s < PADDY_STYLE_COUNT ? s : PADDY_STYLE_PRO; }
+int paddy_appearance_clamp(int a) { return a >= PADDY_TH_DARK && a <= PADDY_TH_AUTO ? a : PADDY_TH_DARK; }
+const char *paddy_style_name(int s) { return STYLES[paddy_style_clamp(s)].name; }
+const char *paddy_appearance_name(int a) { return paddy_appearance_clamp(a) == PADDY_TH_LIGHT ? "Light" : paddy_appearance_clamp(a) == PADDY_TH_AUTO ? "Auto" : "Dark"; }
+int paddy_look_for(int style, int appearance, bool auto_light) {
+    int a = paddy_appearance_clamp(appearance);
+    bool light = a == PADDY_TH_LIGHT || (a == PADDY_TH_AUTO && auto_light);
+    return light ? STYLES[paddy_style_clamp(style)].light : STYLES[paddy_style_clamp(style)].dark;
+}
+bool paddy_look_is_dark(int look) { return look == PADDY_LOOK_DARK || look == PADDY_LOOK_PLAYFUL_DARK; }
+bool paddy_look_is_playful(int look) { return look == PADDY_LOOK_PLAYFUL || look == PADDY_LOOK_PLAYFUL_DARK; }
+void paddy_theme_migrate(int old, int *style, int *appearance) {
+    int o = paddy_theme_clamp(old);
+    *style = o == PADDY_TH_PLAYFUL ? PADDY_STYLE_PLAYFUL : PADDY_STYLE_PRO;
+    *appearance = o == PADDY_TH_PLAYFUL ? PADDY_TH_LIGHT : o;
+}
 const char *paddy_theme_name(int pref) {
     switch (paddy_theme_clamp(pref)) {
     case PADDY_TH_LIGHT: return "Pro light";
@@ -213,7 +234,7 @@ bool paddy_v7_cols_attention(const paddy_state_t *s) {
     return s && (s->alert_count > 0 || s->issue_count > 0);
 }
 
-int paddy_v7_dim_amount(int look) { return look == PADDY_LOOK_DARK ? 94 : look == PADDY_LOOK_LIGHT ? 135 : 145; }
+int paddy_v7_dim_amount(int look) { return look == PADDY_LOOK_DARK ? 94 : look == PADDY_LOOK_LIGHT ? 135 : look == PADDY_LOOK_PLAYFUL_DARK ? 100 : 145; }
 
 static double lin_c(int v8) {
     double c = v8 / 255.0;

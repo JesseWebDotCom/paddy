@@ -9,11 +9,24 @@
  * 0 to 2 mean what they always meant, so a saved choice from an older build still works. */
 enum { PADDY_TH_DARK, PADDY_TH_LIGHT, PADDY_TH_AUTO, PADDY_TH_PLAYFUL, PADDY_TH_COUNT };
 /* The look drawn: Auto resolved to dark or light. */
-enum { PADDY_LOOK_DARK, PADDY_LOOK_LIGHT, PADDY_LOOK_PLAYFUL };
+/* The four palettes: a theme (Pro, Playful) in an appearance (Dark, Light). PLAYFUL is Playful light; PLAYFUL_DARK is the dark plum one. */
+enum { PADDY_LOOK_DARK, PADDY_LOOK_LIGHT, PADDY_LOOK_PLAYFUL, PADDY_LOOK_PLAYFUL_DARK, PADDY_LOOK_COUNT };
+/* Theme (style) and Appearance are two settings. The saved appearance keeps the old numbers; 3 (the old Playful) is read once and migrated. */
+enum { PADDY_STYLE_PRO, PADDY_STYLE_PLAYFUL, PADDY_STYLE_COUNT }; /* a third theme is one palette plus one row in the table in paddy_v7.c */
 int paddy_theme_clamp(int pref);                 /* any saved number to 0..3; junk gives 0 (Pro dark, the default) */
 int paddy_theme_look(int pref, bool auto_light); /* the look to draw; auto_light is Auto's answer (true: light) */
 bool paddy_theme_is_auto(int pref);
 const char *paddy_theme_name(int pref);
+int paddy_style_clamp(int style);                /* 0..PADDY_STYLE_COUNT-1; junk gives Pro */
+int paddy_appearance_clamp(int appearance);      /* 0 dark, 1 light, 2 auto; junk gives dark */
+const char *paddy_style_name(int style);          /* "Pro", "Playful" */
+const char *paddy_appearance_name(int appearance);/* "Dark", "Light", "Auto" */
+/* The palette to draw: auto_light is Auto's answer (true: light). */
+int paddy_look_for(int style, int appearance, bool auto_light);
+bool paddy_look_is_dark(int look);
+bool paddy_look_is_playful(int look);
+/* The old single Theme value (0 dark, 1 light, 2 auto, 3 playful) to the two settings: dark = Pro + Dark, light = Pro + Light, auto = Pro + Auto, playful = Playful + Light. */
+void paddy_theme_migrate(int old_theme, int *style, int *appearance);
 
 /* ---------- states ---------- */
 typedef enum {

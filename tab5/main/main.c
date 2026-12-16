@@ -45,7 +45,16 @@ void cfg_load(paddy_cfg_t *c) {
         n = sizeof c->server; nvs_get_str(h, "server", c->server, &n);
         n = sizeof c->token; nvs_get_str(h, "token", c->token, &n);
         int32_t v;
-        if (nvs_get_i32(h, "theme", &v) == ESP_OK) c->theme = paddy_theme_clamp(v);
+        {   /* the old single Theme (0 dark, 1 light, 2 auto, 3 playful) becomes Theme + Appearance once: a unit keeps its look */
+            int32_t st;
+            bool has_style = nvs_get_i32(h, "style", &st) == ESP_OK;
+            if (nvs_get_i32(h, "theme", &v) == ESP_OK) {
+                int sty, app;
+                paddy_theme_migrate(v, &sty, &app);
+                c->theme = app;
+                c->style = has_style ? paddy_style_clamp(st) : sty;
+            } else if (has_style) c->style = paddy_style_clamp(st);
+        }
         if (nvs_get_i32(h, "anim", &v) == ESP_OK) c->anim = v;
         if (nvs_get_i32(h, "tint", &v) == ESP_OK) c->tint = v;
         if (nvs_get_i32(h, "camhome", &v) == ESP_OK) c->cam_home = v != 0;
@@ -205,9 +214,11 @@ static void soak_task(void *arg) {
     for (unsigned i = 0; i < sizeof scr / sizeof scr[0]; i++) { soak_go(scr[i]); soak_log(scr[i]); }
     soak_go("home");
     soak_log("home again");
-    for (int t = 0; t < 3; t++) {
+    /* the four palettes (Pro dark, Pro light, Playful light, Playful dark) and Auto, chosen the way Settings does */
+    for (int t = 0; t < 5; t++) {
         bsp_display_lock(0);
-        paddy_ui_set_theme_pref(t);
+        paddy_ui_set_style_pref(t == 2 || t == 3 ? 1 : 0);
+        paddy_ui_set_appearance_pref(t == 0 || t == 3 ? 0 : t == 4 ? 2 : 1);
         bsp_display_unlock();
         vTaskDelay(pdMS_TO_TICKS(2500));
         char w[24];
@@ -216,7 +227,8 @@ static void soak_task(void *arg) {
     }
     for (int n = 1; n <= 50; n++) {
         bsp_display_lock(0);
-        paddy_ui_set_theme_pref(n % 3);
+        paddy_ui_set_style_pref((n / 2) % 2);
+        paddy_ui_set_appearance_pref(n % 3);
         bsp_display_unlock();
         vTaskDelay(pdMS_TO_TICKS(500));
         soak_go(scr[(n * 7) % (sizeof scr / sizeof scr[0])]);
@@ -266,7 +278,7 @@ void app_main(void) {
     paddy_ui_cbs_t cb = {ui_cmd, ui_login, ui_camera, ui_pref, ui_setup, ui_signout, ui_now, ui_sound, ui_pair,
                          ui_fetch, ui_post, ui_backlight, ui_presence, ui_ambient, NULL};
     /* by field name: a positional list with fields missing is an error with the compiler that ESP-IDF 6.1 ships (-Wmissing-field-initializers) */
-    paddy_ui_prefs_t pf = {.theme = cfg.theme, .anim = cfg.anim != 0, .tint = cfg.tint != 0, .sound = cfg.sound, .units = cfg.units,
+    paddy_ui_prefs_t pf = {.theme = cfg.theme, .style = cfg.style, .anim = cfg.anim != 0, .tint = cfg.tint != 0, .sound = cfg.sound, .units = cfg.units,
                            .clock24 = cfg.clock24 != 0, .quiet_on = cfg.quiet_on != 0, .quiet_from = cfg.quiet_from, .quiet_to = cfg.quiet_to,
                            .idle_min = cfg.idle_min, .tz_min = cfg.tz_min, .volume = cfg.volume, .off_min = cfg.off_min, .dim = cfg.dim};
     pf.cam_home = cfg.cam_home != 0;

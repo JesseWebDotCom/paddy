@@ -7,7 +7,7 @@
 #define SIDE_W 176
 #define CX0 (RAIL_W + 30)                        /* where the page content starts */
 #define CW (PADDY_W - RAIL_W - SIDE_W - 60)      /* and how wide it is: 920 */
-#define V7_ISPLAY() (s_look == PADDY_LOOK_PLAYFUL)
+#define V7_ISPLAY() paddy_look_is_playful(s_look)
 static int rr(int n) { return V7_ISPLAY() ? n * 3 / 2 : n; } /* Playful rounds everything a little more */
 
 /* ---------- icons ---------- */
@@ -180,10 +180,10 @@ static void v7_rail(lv_obj_t *r, int active) {
         lv_obj_set_style_bg_color(b, on ? lv_color_mix(P.acc, P.rail, 56) : P.rail, 0);
         int nfw = (G.st.firmware_new[0] ? 1 : 0) + (G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? 1 : 0);
         bool blue = R5[i].scr == S_SETTINGS && nfw > 0;
-        v7_icon(b, R5[i].ic, 28, 18, 44, blue ? hx(0x4da3ff) : on ? P.acc : P.dim);
+        v7_icon(b, R5[i].ic, 28, 18, 44, blue ? P.cool : on ? P.acc : P.dim);
         if (blue) { /* firmware updates waiting: blue icon and a count */
             v7_ring(b, 76, 16, 15, P.rail, 0, true);
-            v7_ring(b, 76, 16, 12, hx(0x4da3ff), 0, true);
+            v7_ring(b, 76, 16, 12, P.cool, 0, true);
             char cn[4]; snprintf(cn, sizeof cn, "%d", nfw);
             lab(b, cn, 18, hx(0xffffff), 64, 5, 24, LV_TEXT_ALIGN_CENTER);
         }
@@ -197,7 +197,7 @@ static void v7_rail(lv_obj_t *r, int active) {
                 v7_ring(b, 76, 20, 20, P.rail, 0, true);
                 v7_ring(b, 76, 20, 17, bc, 0, true);
                 char cn[6]; snprintf(cn, sizeof cn, "%d", cnt > 9 ? 9 : cnt);
-                lab(b, cn, 26, red ? hx(0xffffff) : hx(0x241706), 66, 4, 20, LV_TEXT_ALIGN_CENTER);
+                lab(b, cn, 26, red ? (paddy_look_is_dark(s_look) ? hx(0x2b0a07) : hx(0xffffff)) : hx(0x241706), 66, 4, 20, LV_TEXT_ALIGN_CENTER);
             }
         }
     }
@@ -249,14 +249,14 @@ static void v7_side(lv_obj_t *r) {
             if (tg > 0) { fill = hx(0xff9a63); tx = hx(0x241006); dm = hx(0x5a3416); filled = true; }
         } else if (i == 2) {
             int w2 = v7_hum_word(v7_hum_level());
-            if (w2 == 4) { fill = hx(0xff5b4d); tx = hx(0xffffff); dm = hx(0xffe3e0); filled = true; }
+            if (w2 == 4) { fill = hx(0xff5b4d); tx = hx(0x2b0a07); dm = hx(0x4a130d); filled = true; }
             else if (w2 == 3) { fill = hx(0xffb020); tx = hx(0x241706); dm = hx(0x5a3d06); filled = true; }
         } else if (i == 3) {
-            if (!(online_ok() && G.link == PADDY_LINK_LIVE)) { fill = hx(0xff5b4d); tx = hx(0xffffff); dm = hx(0xffe3e0); filled = true; }
+            if (!(online_ok() && G.link == PADDY_LINK_LIVE)) { fill = hx(0xff5b4d); tx = hx(0x2b0a07); dm = hx(0x4a130d); filled = true; }
         } else if (i == 4) {
             bool bad4 = G.st.health[0] && strcmp(G.st.health, "ok");
             bool pr4 = v7_has_problem();
-            if (pr4 || (bad4 && !strcmp(G.st.health, "bad"))) { fill = hx(0xff5b4d); tx = hx(0xffffff); dm = hx(0xffe3e0); filled = true; }
+            if (pr4 || (bad4 && !strcmp(G.st.health, "bad"))) { fill = hx(0xff5b4d); tx = hx(0x2b0a07); dm = hx(0x4a130d); filled = true; }
             else if (bad4) { fill = hx(0xffb020); tx = hx(0x241706); dm = hx(0x5a3d06); filled = true; }
         }
         lv_obj_set_style_radius(c, rr(18), 0);
@@ -387,7 +387,7 @@ static void build_shell_v7(lv_obj_t *r, int active) {
     lv_obj_set_style_radius(hb, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(hb, P.card2, 0);
     lv_obj_set_style_bg_opa(hb, LV_OPA_COVER, 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(hb, 0), V7_ISPLAY() ? hx(0xff6fa5) : P.acc, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(hb, 0), acct(), 0);
 }
 
 /* A page title and a way back, in the content area: "Controls" with a smaller line beside it. */
@@ -718,7 +718,7 @@ static void v7_info_sheet(lv_obj_t *l) {
     lv_obj_set_style_text_font(t, FB(60), 0);
     int dd = 44;
     box(bx, SW - 40 - dd, 34, dd, dd, lv_color_mix(tone, P.card, 50), dd / 2);
-    lab(bx, "i", 30, tone, SW - 40 - dd, 34 + 3, dd, LV_TEXT_ALIGN_CENTER);
+    lab(bx, "i", 30, paddy_look_is_dark(s_look) ? tone : P.text, SW - 40 - dd, 34 + 3, dd, LV_TEXT_ALIGN_CENTER);
     lv_obj_t *sb = lab(bx, in.sub, 28, P.dim, 40, 100, SW - 80, LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_add_flag(sb, LV_OBJ_FLAG_USER_1);
@@ -844,12 +844,12 @@ static void build_home_v7(lv_obj_t *r) {
     lv_obj_t *ib = btn(r, ix + dd / 2 - 44, iy + dd / 2 - 44, 88, 88, NULL, 0, K_ICON, A_V7INFO, 0, 0);
     lv_obj_set_style_bg_opa(ib, LV_OPA_TRANSP, 0);
     v7_dot(r, ix, iy, dd, tone, in.pulse);
-    lab(r, "i", 34, P.onacc, ix, iy + (dd - 42) / 2, dd, LV_TEXT_ALIGN_CENTER);
+    lab(r, "i", 34, on_fill(tone), ix, iy + (dd - 42) / 2, dd, LV_TEXT_ALIGN_CENTER);
     lv_obj_t *sb = lab(r, in.sub, 26, P.dim, tx, 100, CW - (tx - CX0), LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(sb, LV_LABEL_LONG_MODE_DOTS);
     if (G.view) view_tag(r, CX0 + CW - 270, 40, 170);
     /* the picture card */
-    lv_obj_t *card_ = box(r, CX0, 130, 500, 416, V7_ISPLAY() ? hx(0xfff8ef) : P.card, rr(22));
+    lv_obj_t *card_ = box(r, CX0, 130, 500, 416, s_look == PADDY_LOOK_PLAYFUL ? hx(0xfff8ef) : P.card, rr(22));
     lv_obj_set_style_border_width(card_, V7_ISPLAY() ? 3 : 1, 0);
     lv_obj_set_style_border_color(card_, V7_ISPLAY() ? hx(0xffd0a0) : P.line, 0);
     v7_printer(card_, 500, 416, &in);
@@ -867,8 +867,8 @@ static void v7_tile(lv_obj_t *r, int x, int y, int w, int h, int ic, const char 
     lv_obj_set_style_radius(c, rr(22), 0);
     lv_color_t tx = P.text, dm = P.dim, ibg = P.card2;
     if (on) {
-        lv_color_t f = on == 1 ? hx(0xff9a63) : on == 3 ? hx(0xffe27a) : (s_look == PADDY_LOOK_PLAYFUL ? hx(0xff8fbb) : P.acc);
-        tx = on == 1 ? hx(0x241006) : on == 3 ? hx(0x241a00) : (s_look == PADDY_LOOK_PLAYFUL ? hx(0x3a1030) : P.onacc);
+        lv_color_t f = on == 1 ? hx(0xff9a63) : on == 3 ? hx(0xffe27a) : (paddy_look_is_playful(s_look) ? hx(0xff8fbb) : P.acc);
+        tx = on == 1 ? hx(0x241006) : on == 3 ? hx(0x241a00) : (paddy_look_is_playful(s_look) ? hx(0x3a1030) : P.onacc);
         dm = lv_color_mix(tx, f, 180); ibg = lv_color_mix(hx(0x000000), f, 26);
         lv_obj_set_style_bg_color(c, f, 0);
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
@@ -1043,10 +1043,10 @@ static void build_filaments_v7(lv_obj_t *r) {
     labw(pn, d, 24, P.dim, 110, 68, pw - 130); /* wraps to a second line when it is long */
     if (has && cur->humidity > 0) { /* the big humidity block: a percent in blue, the word, a meter colored by level */
         int w2 = v7_hum_word(cur->humidity), pc = v7_hum_pct(cur->humidity);
-        lv_color_t lc = w2 == 4 ? hx(0xff5b4d) : w2 == 3 ? hx(0xffb020) : hx(0x4da3ff);
+        lv_color_t lc = w2 == 4 ? hx(0xff5b4d) : w2 == 3 ? hx(0xffb020) : P.cool;
         char hn[12];
         snprintf(hn, sizeof hn, "~%d%%", pc);
-        lv_obj_t *nl = lab(pn, hn, 100, hx(0x4da3ff), 26, 112, pw - 52, LV_TEXT_ALIGN_LEFT);
+        lv_obj_t *nl = lab(pn, hn, 100, P.cool, 26, 112, pw - 52, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(nl, FB(100), 0);
         lv_obj_t *wl = lab(pn, v7_hum_text(w2), 42, lc, 26, 226, pw - 52, LV_TEXT_ALIGN_LEFT);
         lv_obj_set_style_text_font(wl, FB(42), 0);
@@ -1110,7 +1110,7 @@ static void build_wifi_v7(lv_obj_t *r) {
 static int v7_fw_count(void) { return (G.st.firmware_new[0] ? 1 : 0) + (G.ota.state == PADDY_OTA_AVAILABLE && !G.view ? 1 : 0); }
 
 static void v7_fw_card(lv_obj_t *r, int x, int w, const char *title, const char *cur, const char *nw, bool tab5) {
-    const lv_color_t blue = hx(0x4da3ff);
+    const lv_color_t blue = P.cool;
     lv_obj_t *c = box(r, x, 140, w, 440, P.card, rr(22));
     lab(c, title, 34, P.text, 24, 22, w - 48, LV_TEXT_ALIGN_LEFT);
     lab(c, "Installed", 22, P.dim, 24, 90, w - 48, LV_TEXT_ALIGN_LEFT);
@@ -1158,7 +1158,7 @@ static lv_obj_t *v7_row(lv_obj_t *p, int y, const char *sym, const char *name, c
     int rx = CW - 28 - 30;
     v7_icon(b, I_CHEV, rx, 31, 30, P.dim);
     if (pill && count > 0) {
-        lv_obj_t *pl = box(b, rx - 16 - 50, 22, 50, 48, hx(0x4da3ff), 24);
+        lv_obj_t *pl = box(b, rx - 16 - 50, 22, 50, 48, P.cool, 24);
         char cn[4]; snprintf(cn, sizeof cn, "%d", count);
         lab(pl, cn, 30, hx(0xffffff), 0, 6, 50, LV_TEXT_ALIGN_CENTER);
     } else if (val && val[0]) {
@@ -1184,7 +1184,7 @@ static void build_settings_v7(lv_obj_t *r) {
     v7_row(list, y, LV_SYMBOL_WIFI, "Wi-Fi", wok ? "Connected" : "No link", A_GO, S_WIFI, false, 0); y += step;
     v7_row(list, y, LV_SYMBOL_EYE_OPEN, "Display", "Brightness, saver", A_GO, S_DISPLAY, false, 0); y += step;
     v7_row(list, y, LV_SYMBOL_VOLUME_MAX, "Sounds & units", G.pf.units == PADDY_UNITS_F ? "Fahrenheit" : "Celsius", A_GO, S_SOUNDS, false, 0); y += step;
-    v7_row(list, y, LV_SYMBOL_TINT, "Theme", paddy_theme_name(G.pf.theme), A_GO, S_DISPLAY, false, 0); y += step;
+    { char tv[40]; snprintf(tv, sizeof tv, "%s \xC2\xB7 %s", paddy_style_name(G.pf.style), paddy_appearance_name(G.pf.theme)); v7_row(list, y, LV_SYMBOL_TINT, "Theme", tv, A_GO, S_DISPLAY, false, 0); y += step; }
     v7_row(list, y, LV_SYMBOL_SETTINGS, "Calibration", "View only", A_CLOSE, 0, false, 0); y += step;
     v7_row(list, y, LV_SYMBOL_DOWNLOAD, "Firmware", fv, A_GO, S_FIRMWARE, true, nfw); y += step;
     v7_row(list, y, LV_SYMBOL_KEYBOARD, "Language", "English", A_CLOSE, 0, false, 0); y += step;
@@ -1302,7 +1302,7 @@ static void build_camera(lv_obj_t *r) {
     } else {
         cam_wait(feed, fw, fh, 28);
     }
-    lv_obj_t *live = box(feed, 22, 20, 104, 40, hx(0xff4d4d), rr(10));
+    lv_obj_t *live = box(feed, 22, 20, 104, 40, hx(0xc62828), rr(10));
     dot(live, 12, 15, 10, hx(0xffffff));
     lab(live, "LIVE", 22, hx(0xffffff), 30, 6, 70, LV_TEXT_ALIGN_LEFT);
     const int bh = (fh - 3 * 14) / 4, sx = CX0 + fw + gap;

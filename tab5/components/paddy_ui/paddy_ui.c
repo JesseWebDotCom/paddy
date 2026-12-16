@@ -14,6 +14,7 @@
 #include "paddy_v7.h"
 
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -50,6 +51,8 @@ static lv_color_t hx(uint32_t v) { lv_color_t c = lv_color_hex(v); return s_hxdi
 /* The theme the screen shows: 0 dark, 1 light, 2 auto. Auto is worked out by auto_target (see "Auto appearance" below): the room's brightness
  * from the front camera, or the time of day on the server's clock when no camera works. */
 static int64_t now_s(void);
+/* the accent as text on the page: Playful light's pink is too pale to read as text, so its text version is a deeper pink of the same hue */
+static lv_color_t acct(void);
 static void load_pal(int look) {
     s_look = look;
     s_dimmix = paddy_v7_dim_amount(look);
@@ -58,15 +61,29 @@ static void load_pal(int look) {
                     hx(0x35d07f), hx(0xffb020), hx(0xff5b4d), hx(0x3a2a08), hx(0x3a1314), hx(0x46201f), hx(0xff8a80), hx(0xff7a45), hx(0x4aa3ff),
                     hx(0x171718), hx(0x07140d)};
     } else if (look == PADDY_LOOK_LIGHT) { /* Pro light: the state colors are darkened so they read on white */
-        P = (pal_t){hx(0xeef0f3), hx(0xffffff), hx(0xe4e6ea), hx(0xd9dce1), hx(0x17181b), hx(0x62666e), hx(0x17a45b),
-                    hx(0x0f8a47), hx(0xb06f00), hx(0xcc3326), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f), hx(0xc9541a), hx(0x1f6fc9),
+        P = (pal_t){hx(0xeef0f3), hx(0xffffff), hx(0xe4e6ea), hx(0xd9dce1), hx(0x17181b), hx(0x62666e), hx(0x0d8040),
+                    hx(0x0d7a3c), hx(0xb06f00), hx(0xcc3326), hx(0xfff0cf), hx(0xffe0dd), hx(0xffd9d6), hx(0xa3180f), hx(0xc9541a), hx(0x1f6fc9),
                     hx(0xffffff), hx(0xffffff)};
+    } else if (look == PADDY_LOOK_PLAYFUL_DARK) { /* Playful dark: plum and pink, the same pastel hues, text at 4.5:1 or better */
+        P = (pal_t){hx(0x241630), hx(0x33213f), hx(0x3f2a4d), hx(0x573b68), hx(0xfff0e8), hx(0xc9b0d4), hx(0xff7fb4),
+                    hx(0x4fd89a), hx(0xffc24d), hx(0xff7b8f), hx(0x4a3412), hx(0x4d1a2c), hx(0x5a2030), hx(0xffa0b0), hx(0xff9a5e), hx(0x6fb2ff),
+                    hx(0x1c1026), hx(0x2a1033)};
     } else { /* Playful: cream and pink */
-        P = (pal_t){hx(0xfff3e2), hx(0xffffff), hx(0xffeedb), hx(0xf3cfa5), hx(0x41294f), hx(0x8d6f9a), hx(0xff6fa5),
-                    hx(0x17a063), hx(0xc97800), hx(0xe0364f), hx(0xffe9bd), hx(0xffd9e0), hx(0xffd0d8), hx(0xb81d3a), hx(0xe8651f), hx(0x2f86e0),
-                    hx(0xffe2bf), hx(0xffffff)};
+        P = (pal_t){hx(0xfff3e2), hx(0xffffff), hx(0xffeedb), hx(0xf3cfa5), hx(0x41294f), hx(0x765586), hx(0xff6fa5),
+                    hx(0x0d7f4f), hx(0xc97800), hx(0xe0364f), hx(0xffe9bd), hx(0xffd9e0), hx(0xffd0d8), hx(0xb81d3a), hx(0xe8651f), hx(0x2f86e0),
+                    hx(0xffe2bf), hx(0x41294f)};
     }
 }
+
+/* the text color that reads on a fill: white or near-black, whichever has more WCAG contrast with it */
+static lv_color_t on_fill(lv_color_t f) {
+    uint32_t h = lv_color_to_u32(f);
+    double ch[3] = {(double)(h >> 16 & 255) / 255.0, (double)(h >> 8 & 255) / 255.0, (double)(h & 255) / 255.0};
+    for (int i = 0; i < 3; i++) ch[i] = ch[i] <= 0.03928 ? ch[i] / 12.92 : pow((ch[i] + 0.055) / 1.055, 2.4);
+    double l = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    return (1.05 / (l + 0.05)) >= ((l + 0.05) / 0.06) ? hx(0xffffff) : hx(0x1c1020);
+}
+static lv_color_t acct(void) { return s_look == PADDY_LOOK_PLAYFUL ? hx(0xc2255c) : P.acc; }
 
 /* ---------- fonts: one embedded TTF at any pixel size, symbols from LVGL's built-in font ---------- */
 
@@ -139,7 +156,7 @@ enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME, C_FWTAB };
 
 enum { A_GO, A_HPG, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
        A_APPLY, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_CAMFS, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
-       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_HKEY, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN, A_V7INFO, A_V7ERR };
+       A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_HKEY, A_STYLE, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN, A_V7INFO, A_V7ERR };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
 
@@ -305,9 +322,9 @@ static int auto_target(void) {
     return amb_camera_ok() ? paddy_amb_theme(&G.amb, lv_tick_get(), tod) : tod;
 }
 static int eff_theme(void) {
-    if (G.pf.theme != PADDY_TH_AUTO) return paddy_theme_look(G.pf.theme, false);
+    if (G.pf.theme != PADDY_TH_AUTO) return paddy_look_for(G.pf.style, G.pf.theme, false);
     if (G.auto_shown < 0) G.auto_shown = auto_target();
-    return paddy_theme_look(PADDY_TH_AUTO, G.auto_shown == 1);
+    return paddy_look_for(G.pf.style, PADDY_TH_AUTO, G.auto_shown == 1);
 }
 /* The backlight a lit screen uses: full, or the room's level when Theme is Auto and Auto brightness is on. The saver's own levels
  * (Saver brightness, the 15 percent glow) never go through here, so they win. */
@@ -470,7 +487,7 @@ static lv_obj_t *btn(lv_obj_t *p, int x, int y, int w, int h, const char *text, 
     case K_ICON: bg = P.card; break;
     default: break;
     }
-    lv_obj_set_style_radius(o, s_look == PADDY_LOOK_PLAYFUL ? 38 : 26, 0);
+    lv_obj_set_style_radius(o, paddy_look_is_playful(s_look) ? 38 : 26, 0);
     if (kind == K_OUT) {
         lv_obj_set_style_bg_opa(o, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(o, 3, 0);
@@ -818,7 +835,7 @@ static void view_tag(lv_obj_t *p, int x, int y, int w) {
 /* The ? button: opens the help lesson for the screen in front (paddy_help.c). */
 static void help_btn(lv_obj_t *p, int x, int y) {
     lv_obj_t *b = btn(p, x, y, 88, 88, "?", 46, K_ICON, A_HELP, 0, 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(b, 0), P.acc, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(b, 0), acct(), 0);
 }
 
 /* The printer's own state in a colored dot: Ready green, Busy orange, Paused amber, Failed or Offline red. */
@@ -1999,7 +2016,7 @@ static void build_details(lv_obj_t *r) {
     const char *ptxt = done ? "Complete" : failed ? "Failed" : G.v.mode == PADDY_MODE_PAUSED ? "Paused" : busy() ? "Printing" : "Idle";
     lv_color_t pc = done ? P.ok : failed ? P.err : G.v.mode == PADDY_MODE_PAUSED ? P.warn : P.acc;
     lv_obj_t *pill = box(c, 178, 92, 170, 48, pc, LV_RADIUS_CIRCLE);
-    lab(pill, ptxt, 28, done ? hx(0x04230f) : G.v.mode == PADDY_MODE_PAUSED ? hx(0x241800) : hx(0xffffff), 0, 6, 170, LV_TEXT_ALIGN_CENTER);
+    lab(pill, ptxt, 28, done ? hx(0x04230f) : G.v.mode == PADDY_MODE_PAUSED ? hx(0x241800) : P.onacc, 0, 6, 170, LV_TEXT_ALIGN_CENTER);
     if (busy() && !done) bound(lab(c, "", 34, P.dim, 372, 98, 250, LV_TEXT_ALIGN_LEFT), B_REMAIN, 0);
     watch_chip_draw(c, 560, 100, PW - 560 - 24, 36);
     static const char *names[6] = {"Elapsed", "Progress", "Layers", "Chamber", "Nozzle", "Bed"};
@@ -2408,12 +2425,19 @@ static void build_display(lv_obj_t *r) {
     int y = 8;
     const int RH = 96, GAP = 18;
     lv_obj_t *c = card(sc, 0, y, PW, RH);
-    lab(c, "Theme", 30, P.text, 24, 30, 130, LV_TEXT_ALIGN_LEFT);
-    { /* Settings > Theme: the new look is the default; Auto picks between Pro dark and Pro light, Playful is chosen by hand */
-        static const struct { const char *name; int pref; } TH[4] = {{"Pro dark", PADDY_TH_DARK}, {"Pro light", PADDY_TH_LIGHT}, {"Auto", PADDY_TH_AUTO}, {"Playful", PADDY_TH_PLAYFUL}};
-        const int tw = (PW - 24 - 150 - 24 - 3 * 28) / 4;
-        for (int i = 0; i < 4; i++)
-            btn(c, 150 + i * (tw + 28), 4, tw, 88, TH[i].name, 28, G.pf.theme == TH[i].pref ? K_SEL : K_NORM, A_THEME, TH[i].pref, 0);
+    lab(c, "Appearance", 28, P.text, 24, 30, 210, LV_TEXT_ALIGN_LEFT);
+    { /* Settings > Appearance: Dark, Light, or Auto (the room's brightness or the clock) */
+        const int x0 = 240, tw = (PW - 24 - x0 - 2 * 28) / 3;
+        for (int i = 0; i < 3; i++)
+            btn(c, x0 + i * (tw + 28), 4, tw, 88, paddy_appearance_name(i), 30, G.pf.theme == i ? K_SEL : K_NORM, A_THEME, i, 0);
+    }
+    y += RH + GAP;
+    c = card(sc, 0, y, PW, RH);
+    lab(c, "Theme", 28, P.text, 24, 30, 210, LV_TEXT_ALIGN_LEFT);
+    { /* Settings > Theme: Pro or Playful; each has a dark and a light palette */
+        const int x0 = 240, tw = (PW - 24 - x0 - (PADDY_STYLE_COUNT - 1) * 28) / PADDY_STYLE_COUNT;
+        for (int i = 0; i < PADDY_STYLE_COUNT; i++)
+            btn(c, x0 + i * (tw + 28), 4, tw, 88, paddy_style_name(i), 30, G.pf.style == i ? K_SEL : K_NORM, A_STYLE, i, 0);
     }
     y += RH + GAP;
     if (G.pf.theme == PADDY_TH_AUTO) { /* how Auto decides, Auto brightness and the dark hours */
@@ -2528,7 +2552,7 @@ static void build_auto(lv_obj_t *r) {
     if (!is_auto) snprintf(st, sizeof st, "Theme is not on Auto, so nothing here is used. Choose Auto on the Display screen.");
     else if (G.pres_state == PADDY_PSTATE_UNAVAILABLE) { snprintf(st, sizeof st, "No usable front camera. Auto uses the clock: dark in the hours above."); sc = P.warn; }
     else if (G.pres_state == PADDY_PSTATE_RESTART) { snprintf(st, sizeof st, "Restart the Tab5 to start the camera. Auto uses the clock until then."); sc = P.warn; }
-    else if (paddy_ui_ambient_live()) { snprintf(st, sizeof st, "Using the camera. The room reads as %s now.", EFF_THEME() ? "light" : "dark"); sc = P.text; }
+    else if (paddy_ui_ambient_live()) { snprintf(st, sizeof st, "Using the camera. The room reads as %s now.", paddy_look_is_dark(EFF_THEME()) ? "dark" : "light"); sc = P.text; }
     else snprintf(st, sizeof st, "Waiting for the first brightness readings. Auto uses the clock until then.");
     labw(r, st, 26, sc, PADX + 8, 428, PW - 16);
     char note[320];
@@ -3940,7 +3964,7 @@ static void saver_refresh(void) {
     if (offline) { memset(&sv, 0, sizeof sv); snprintf(sv.line1, sizeof sv.line1, "%s", PS_SAVER_OFFLINE); }
     static const uint32_t col[] = {0xb4bac4, 0x5aa0ff, 0xffb347, 0x7fc4ee, 0xffb347, 0x5fdc94, 0xff6b6b}; /* brighter than the old greys: legible from 3 meters */
     lv_color_t sc = sv.level == PADDY_PC_OK ? hx(col[sv.kind]) : hx(0xfff1e0);
-    const bool dkl = s_look == PADDY_LOOK_DARK;
+    const bool dkl = s_look == PADDY_LOOK_DARK; /* the clock screen keeps its own near-black greys in Pro dark only; the other three follow their palette */
     paddy_v7_info_t v7i;
     v7_info(&v7i);
     if (!offline) sc = v7_tone(v7i.tone); /* the same words and color as the front page */
@@ -5181,9 +5205,16 @@ static void act(int a, int v, int k) {
         build_photo();
         return;
     case A_AL: alert_action(v, k); return;
-    case A_THEME:
-        G.pf.theme = paddy_theme_clamp(v);
+    case A_STYLE: /* Settings > Theme: Pro or Playful, whatever the appearance */
+        G.pf.style = paddy_style_clamp(v);
+        G.auto_shown = -1;
+        if (G.cb.save_pref) G.cb.save_pref("style", G.pf.style, G.cb.user);
+        if (G.cb.save_pref) G.cb.save_pref("theme", G.pf.theme, G.cb.user); /* the old single value is replaced for good */
+        break;
+    case A_THEME: /* Settings > Appearance: Dark, Light or Auto */
+        G.pf.theme = paddy_appearance_clamp(v);
         v = G.pf.theme;
+        if (G.cb.save_pref) G.cb.save_pref("style", G.pf.style, G.cb.user);
         G.auto_shown = -1; /* Auto works its answer out again; a tap on a button changes the palette at once, without the fade */
         if (v == 2) paddy_amb_reset(&G.amb); /* numbers from an earlier time say nothing about the room now */
         if (G.cb.save_pref) G.cb.save_pref("theme", v, G.cb.user);
@@ -5417,7 +5448,9 @@ static void bl_follow(void) {
 void paddy_ui_ambient(int luma) { paddy_amb_sample(&G.amb, luma, lv_tick_get()); }
 int paddy_ui_theme_shown(void) { return eff_theme(); }
 void paddy_ui_set_tint_pref(bool on) { G.pf.tint = on; G.rev++; }
-void paddy_ui_set_theme_pref(int pref) { G.pf.theme = paddy_theme_clamp(pref); G.auto_shown = -1; G.rev++; render(true); } /* the simulator and tests */
+void paddy_ui_set_style_pref(int style) { G.pf.style = paddy_style_clamp(style); G.auto_shown = -1; G.rev++; render(true); }
+void paddy_ui_set_appearance_pref(int a) { G.pf.theme = paddy_appearance_clamp(a); G.auto_shown = -1; G.rev++; render(true); }
+void paddy_ui_set_theme_pref(int pref) { int sty, app; paddy_theme_migrate(pref, &sty, &app); G.pf.style = sty; G.pf.theme = app; G.auto_shown = -1; G.rev++; render(true); } /* the simulator and tests */
 void paddy_ui_set_units_pref(int u) { G.pf.units = u; G.rev++; render(true); }
 void paddy_ui_set_anim_pref(bool on) { G.pf.anim = on; G.rev++; render(true); }
 /* tests: the main text of the look on screen, normal and dimmed, against the column background and the page: WCAG ratios */

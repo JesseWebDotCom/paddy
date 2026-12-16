@@ -1370,7 +1370,7 @@ static const help_card_t HL_s_server[] = {
 };
 static const help_card_t HL_s_display[] = {
     {"Display", "These choices change how this screen looks.", 86},
-    {"Light, dark or auto", "Auto follows the light in the room. Pick what is easiest on your eyes.", 86},
+    {"Appearance and theme", "Appearance is Dark, Light or Auto (Auto follows the room). Theme is Pro or Playful.", 86},
     {"The glow", "The soft color behind the page shows what the printer is doing.", 60},
     {"Calm", "Calm turns off most of the motion.", 97},
     {"The saver", "After a quiet spell the screen dims and shows a clock. A touch wakes it. A notice closes before that, on its own.", 97},
@@ -1381,7 +1381,7 @@ static const help_card_t HL_s_presence[] = {
     {"Test it", "Walk in front of the Tab5. The bar moves with what the camera sees. No picture is shown.", 76},
 };
 static const help_card_t HL_s_auto[] = {
-    {"Auto appearance", "With Theme on Auto, the Tab5 goes dark in a dark room and light in a bright one. It uses its own front camera.", 86},
+    {"Auto appearance", "With Appearance on Auto, the Tab5 goes dark in a dark room and light in a bright one. It uses its own front camera.", 86},
     {"Nothing is kept", "Pictures are never saved or sent. The camera gives one brightness number every few seconds.", 18},
     {"Auto brightness", "The backlight follows the room too. It never goes below a level you can read.", 86},
     {"No camera", "If the camera cannot be used, Auto goes by the clock. It is dark in the hours you pick.", 97},
