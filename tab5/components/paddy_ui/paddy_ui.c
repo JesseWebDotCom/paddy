@@ -271,6 +271,7 @@ static struct {
     char objs_job[96]; /* the print whose skippable objects were asked for */
     uint32_t rev;                   /* bumped when data a screen shows arrives, so the page rebuilds */
     lv_obj_t *al_l, *saver_l, *clean_l, *toast_l, *toast_txt, *al_kb, *al_ta;
+    lv_obj_t *saver_dot, *saver_job; /* standby: the status dot in the card's corner and the job line under the card */
     lv_obj_t *saver_pm; /* Playful: the sleeping character, drawn from shapes */
     lv_obj_t *saver_clock, *saver_ap, *saver_line, *saver_bar, *saver_fill, *clean_count, *saver_blk, *saver_card, *saver_hint, *saver_pose, *saver_mi; /* saver_pose: the sleeping pose, once it has arrived */
     lv_obj_t *saver_temps, *saver_status, *saver_time, *saver_l1, *saver_l2, *saver_alert, *saver_icon, *saver_pct; /* the clock screen saver's lines */
@@ -4017,6 +4018,8 @@ static void clean_init(void) {
 
 #define SAVER_W 820 /* the block (the clock above a card: status, time left, percent, bar, safety line) moves as one piece along a slow loop, once a minute */
 #define SAVER_H 596
+#define SV_DRIFT_X 150 /* the block roams up to this far sideways, and SV_DRIFT_Y up or down, hopping every minute or so */
+#define SV_DRIFT_Y 40
 #define SV_PAD 40            /* the card's inner margin: its text spans SV_IW */
 #define SV_IW (SAVER_W - 2 * SV_PAD)
 #define SV_CARD_Y 190
@@ -4158,6 +4161,11 @@ static void saver_refresh(void) {
     if (bar) lv_obj_remove_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(G.saver_bar, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_bg_color(G.saver_fill, sc, 0);
+    lv_obj_set_style_bg_color(G.saver_dot, offline ? hx(0x7c828c) : sc, 0);
+    lv_obj_update_layout(G.saver_pct);
+    lv_obj_set_pos(G.saver_dot, lv_label_get_text(G.saver_pct)[0] ? SAVER_W - SV_PAD - lv_obj_get_width(G.saver_pct) - 38 : SAVER_W - SV_PAD - 22, SV_CARD_Y + 38);
+    lv_label_set_text(G.saver_job, busy_ && G.st.job[0] && !offline ? G.st.job : "");
+    lv_obj_set_style_text_color(G.saver_job, dkl ? hx(0x9aa0aa) : P.dim, 0);
     lv_obj_set_width(G.saver_fill, SV_IW * (sv.pct < 0 ? 0 : sv.pct > 100 ? 100 : sv.pct) / 100);
     /* the sleeping mascot only keeps company when there is nothing else to say */
     bool quiet = sv.kind == PADDY_SV_READY && sv.level == PADDY_PC_OK && !sv.line2[0] && !sv.line1[0];
@@ -4177,7 +4185,7 @@ static void saver_refresh(void) {
 static void saver_place(void) {
     /* the whole block drifts once a minute around the middle of the screen, as the mockup's 90 s loop does: up to 150 px sideways and 40 px up or down,
      * never closer than 40 px to an edge (the block is tall, so the vertical room is what the margin leaves) */
-    static const int dx[6] = {-150, 130, 150, -110, 0, 90}, dy[6] = {-30, -40, 30, 40, -10, 20};
+    static const int dx[6] = {-SV_DRIFT_X, SV_DRIFT_X * 13 / 15, SV_DRIFT_X, -SV_DRIFT_X * 11 / 15, 0, SV_DRIFT_X * 3 / 5}, dy[6] = {-SV_DRIFT_Y * 3 / 4, -SV_DRIFT_Y, SV_DRIFT_Y * 3 / 4, SV_DRIFT_Y, -SV_DRIFT_Y / 4, SV_DRIFT_Y / 2};
     int hop = (int)(G.saver_hop % 6);
     int x = (PADDY_W - SAVER_W) / 2 + dx[hop], y = (PADDY_H - SAVER_H) / 2 + dy[hop];
     if (x < 40) x = 40;
@@ -4286,6 +4294,9 @@ static void saver_init(void) {
     G.saver_alert = lab(G.saver_blk, "", 26, hx(0xffb35c), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
     G.saver_hint = lab(G.saver_blk, PS_SAVER_WAKE, 26, hx(0x7c828c), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
     G.saver_temps = lab(G.saver_blk, "", 26, hx(0x9aa0aa), 0, 0, SAVER_W, LV_TEXT_ALIGN_LEFT);
+    G.saver_dot = box(G.saver_blk, SAVER_W - SV_PAD - 22, SV_CARD_Y + 22, 22, 22, hx(0x2fbf71), 11); /* the status dot, the color of the state */
+    G.saver_job = lab(G.saver_blk, "", 26, hx(0x9aa0aa), SV_PAD, SV_CARD_Y + 334, SV_IW, LV_TEXT_ALIGN_CENTER); /* the job's name under the card while one runs */
+    lv_label_set_long_mode(G.saver_job, LV_LABEL_LONG_MODE_DOTS);
     G.saver_lvl = -1;
     /* the small mascot roams with the clock, dimmed like everything else on this screen (nothing bright stays lit) */
     G.saver_mi = mascot_img(G.saver_blk, &paddy_mascot_small, SAVER_W / 2, SV_CARD_Y + 120, false);
