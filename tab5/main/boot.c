@@ -21,6 +21,8 @@
 #include "esp_timer.h"
 #include "esp_rom_sys.h"
 #include "esp_private/panic_internal.h"
+#include "hal/i2s_ll.h"
+#include "soc/i2s_struct.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "riscv/rvruntime-frames.h"
@@ -44,7 +46,13 @@ static RTC_NOINIT_ATTR struct {
 
 /* Linked in with -Wl,--wrap=esp_panic_handler (main/CMakeLists.txt): runs first on every panic, then hands over to ESP-IDF. */
 extern void __real_esp_panic_handler(panic_info_t *info);
+/* The speaker amplifier's enable line sits behind an I2C port expander, which cannot be driven safely inside a panic. What can: the I2S transmitter, whose DMA
+ * would otherwise keep looping the last buffer (a held tone) for the whole backtrace print. One register write stops it; no driver call. */
+static inline void IRAM_ATTR paddy_panic_amp_off(void) { i2s_ll_tx_stop(I2S_LL_GET_HW(CONFIG_BSP_I2S_NUM)); }
+
 void IRAM_ATTR __wrap_esp_panic_handler(panic_info_t *info) {
+    paddy_panic_amp_off();
+    esp_rom_printf("panic: speaker stream stopped\n"); /* seen in the capture before the crash text */
     const RvExcFrame *f = (const RvExcFrame *)info->frame;
     s_pan.magic = 0;
     s_pan.pc = (uint32_t)(uintptr_t)info->addr;
