@@ -764,7 +764,7 @@ static void v7_info(paddy_v7_info_t *in) {
 static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
     const int ax = CX0 + 500 + 26, aw = CW - 500 - 26, top = 130, area = 416;
     typedef struct { int ic; const char *t; int kind, a, v; } ab7_t;
-    ab7_t b[2];
+    ab7_t b[3];
     int n = 0;
     bool low = G.v.mode == PADDY_MODE_LOWFIL;
     bool ended = G.v.mode == PADDY_MODE_DONE || G.v.mode == PADDY_MODE_FAILED;
@@ -788,6 +788,11 @@ static void v7_actions(lv_obj_t *r, const paddy_v7_info_t *in) {
         else b[n++] = (ab7_t){I_GEAR, "Settings", K_NORM, A_TAB, S_SETTINGS};
         break;
     default: break;
+    }
+    static char safe_try[40];
+    if (G.safe_style > 0 && n < 3) { /* started in safe mode: the held-back theme can be tried again right here */
+        snprintf(safe_try, sizeof safe_try, "Try %s", paddy_style_name(G.safe_style)); /* short: the button is 394 px wide */
+        b[n++] = (ab7_t){I_RETRY, safe_try, K_NORM, A_STYLE, G.safe_style};
     }
     if (n == 0) { /* nothing to press: say what is going on, large */
         if (in->sub && in->sub[0]) {
@@ -1282,7 +1287,8 @@ static void build_wifi_v7(lv_obj_t *r) {
         for (int i = -1; i < G.wifi_n; i++) {
             const char *nm2 = i < 0 ? G.net.ssid : G.wifi_ssid[i];
             if (!nm2[0] || (i >= 0 && !strcmp(nm2, G.net.ssid))) continue;
-            lv_obj_t *row = box(lst, 0, ry, CW, 64, P.card, rr(18));
+            lv_obj_t *row = btn(lst, 0, ry, CW, 64, NULL, 0, K_NORM, i < 0 ? A_SETUP : A_WIFIPICK, i, 0); /* a tap opens the join page with this name filled in */
+            lv_obj_set_style_radius(row, rr(18), 0);
             if (i < 0) { lv_obj_set_style_border_width(row, 3, 0); lv_obj_set_style_border_color(row, P.acc, 0); }
             v7_icon(row, I_WIFI, 20, 12, 40, i < 0 ? P.acc : P.dim);
             lv_obj_t *rn = lab(row, nm2, 30, P.text, 76, 14, CW - 300, LV_TEXT_ALIGN_LEFT);

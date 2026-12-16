@@ -1341,7 +1341,7 @@ static void v7_shots(void) {
     }
     paddy_ui_set_theme_pref(0);
     { /* safe mode: the Display screen offers the held-back theme again */
-        paddy_ui_set_safe_style(2); paddy_ui_goto("display"); spin(6); shot("display-safe-mode"); layout_rule("display-safe-mode", 60, 80); paddy_ui_set_safe_style(0); paddy_ui_goto("home"); spin(6);
+        paddy_ui_set_safe_style(2); paddy_ui_goto("home"); spin(6); EXPECT(HAS("Try Detailed")); shot("home-safe-mode"); layout_rule("home-safe-mode", 60, 80); paddy_ui_goto("display"); spin(6); shot("display-safe-mode"); layout_rule("display-safe-mode", 60, 80); paddy_ui_set_safe_style(0); paddy_ui_goto("home"); spin(6);
     }
     { /* auto-dim of the side columns: full while a touch is fresh, calm after 15 s of a busy printer, back at once on a touch or a problem */
         paddy_ui_set_dim_pref(true);
@@ -1506,7 +1506,7 @@ static void v7_shots(void) {
         }
         paddy_ui_goto("home");
     }
-    { paddy_ui_goto("wifi"); spin(10); { const char *scan = "Garage\t-48\nNeighbor 5G\t-71\nCoffee\t-83\nGuest\t-90\n"; paddy_ui_on_http(PADDY_NET_WIFISCAN, 200, scan, strlen(scan)); } spin(10); EXPECT(HAS("Garage") && HAS("Neighbor 5G")); shot("wifi-v7"); layout_rule("wifi v7", 40, 60); EXPECT(HAS("Rescan")); paddy_ui_goto("home"); }
+    { paddy_ui_goto("wifi"); spin(10); { const char *scan = "Garage\t-48\nNeighbor 5G\t-71\nCoffee\t-83\nGuest\t-90\n"; paddy_ui_on_http(PADDY_NET_WIFISCAN, 200, scan, strlen(scan)); } spin(10); EXPECT(HAS("Garage") && HAS("Neighbor 5G")); shot("wifi-v7"); layout_rule("wifi v7", 40, 60); tap_down(600, 470); tap_up(); spin(10); EXPECT(HAS("Wi-Fi name") && HAS("Save and connect")); shot("wifi-join"); layout_rule("wifi join", 40, 60); sheet_margin("wifi join"); paddy_ui_goto("settings"); paddy_ui_goto("wifi"); EXPECT(HAS("Rescan")); paddy_ui_goto("home"); }
     { /* the "i" button opens the details sheet, Error details opens What happened, a tap outside closes it */
         v7_state("tmp", "printing", "", 42, 210, 60);
         EXPECT(tap_label("=i"));

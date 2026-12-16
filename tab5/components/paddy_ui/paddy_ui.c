@@ -162,7 +162,7 @@ enum { SH_NONE, SH_STOP, SH_CONFIRM, SH_MORE, SH_HEAT, SH_AI, SH_INFO };
 enum { C_PAUSE, C_CANCEL, C_COOL, C_SIGNOUT, C_JOGZ, C_HOME, C_FWTAB };
 
 enum { A_GO, A_HPG, A_BACK, A_LIGHT, A_ASK, A_OKCONF, A_CLOSE, A_STOPASK, A_RESUME, A_DISMISS, A_DONE, A_SLOT, A_STEP, A_PRE, A_SPD,
-       A_APPLY, A_WATCHAGAIN, A_WIFISCAN, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_CAMFS, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
+       A_APPLY, A_WATCHAGAIN, A_WIFISCAN, A_WIFIPICK, A_THEME, A_PIN, A_PINX, A_PINGO, A_OVT, A_CAMFS, A_HUD, A_SETUP, A_SETUPSAVE, A_SHOWPW, A_SETUPCANCEL, A_USEFOUND, A_SOUND, A_PAIRRETRY, A_USEPIN, A_USECODE,
        A_JOG, A_EXT, A_JOGSTEP, A_MDONE, A_QUIET, A_QHOUR, A_UNITS, A_CLOCK, A_IDLE, A_TZ, A_SZONE, A_CLEAN, A_AL, A_PHOTO, A_PHOTOX, A_VOLUME, A_OFFMIN, A_DIM, A_F, A_HELP, A_HELPLIST, A_TAB, A_OTA, A_MORE, A_PLEVEL, A_ADARK, A_HEAT, A_HSTEP, A_HPRE, A_HSET, A_HKEY, A_STYLE, A_AI, A_CARD, A_HLTH, A_V7SPD, A_V7FAN, A_V7INFO, A_V7ERR };
 /* what the alert prompt's buttons do (A_AL, v) */
 enum { AL_YES, AL_NO, AL_WHO, AL_NEW, AL_BACK, AL_DIGIT, AL_DEL, AL_GO, AL_ALWAYS, AL_MILE, AL_LATER, AL_NAME, AL_DONE, AL_SKIP };
@@ -3714,24 +3714,25 @@ static void setup_changed_cb(lv_event_t *e) {
 
 static void build_setup(lv_obj_t *l) {
     lv_obj_set_style_bg_color(l, P.bg, 0);
-    lab(l, G.first_boot ? "Set up Paddy" : "Wi-Fi and server", 48, P.text, PADX, 10, 900, LV_TEXT_ALIGN_LEFT);
-    lab(l, "Paddy talks only to the Paddy server in your home.", 26, P.dim, PADX, 70, 900, LV_TEXT_ALIGN_LEFT);
-    mascot_img(l, &paddy_mascot_small, 1280 - PADX - 64, 14, false);
-    lv_obj_t *kb = kb_create(l, 300);
+    lv_obj_t *tt = lab(l, G.first_boot ? "Set up Paddy" : "Wi-Fi and server", 44, P.text, PADX, 24, 900, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(tt, FB(40), 0);
+    lab(l, "Paddy talks only to the Paddy server in your home.", 24, P.dim, PADX, 70, 900, LV_TEXT_ALIGN_LEFT);
+    mascot_img(l, &paddy_mascot_small, 1280 - PADX - 64, 24, false);
+    lv_obj_t *kb = kb_create(l, 280);
     G.ta_ssid = field(l, "Wi-Fi name", 108, G.setup_ssid, false, kb);
     G.ta_pass = field(l, "Wi-Fi password", 204, "", true, kb);
     G.show_btn = btn(l, PADX + 668, 240, 128, 52, "Show", 26, K_NORM, A_SHOWPW, 0, 0);
     G.ta_srv = field(l, "Server address (for example 192.0.2.10:8080)", 300, G.setup_server, false, kb);
     focus_ta(kb, G.ta_ssid);
-    G.save_btn = btn(l, 920, 150, 316, 92, "Save and connect", 32, K_PRI, A_SETUPSAVE, 0, 0);
+    G.save_btn = btn(l, 920, 156, 316, 88, "Save and connect", 32, K_PRI, A_SETUPSAVE, 0, 0);
     lv_obj_add_event_cb(G.ta_ssid, setup_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(G.ta_pass, setup_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(G.ta_srv, setup_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
     setup_check();
-    G.found_btn = btn(l, 920, 256, 316, 92, "Use found server", 30, K_NORM, A_USEFOUND, 0, 0);
+    G.found_btn = btn(l, 920, 254, 316, 88, "Use found server", 30, K_NORM, A_USEFOUND, 0, 0);
     if (!G.found[0]) lv_obj_add_flag(G.found_btn, LV_OBJ_FLAG_HIDDEN);
-    if (!G.first_boot) btn(l, 920, 362, 316, 56, "Cancel", 30, K_OUT, A_SETUPCANCEL, 0, 0);
-    G.status_l = lab(l, G.wifi_status, 26, P.dim, 920, 112, 316, LV_TEXT_ALIGN_LEFT);
+    if (!G.first_boot) btn(l, 920, 352, 316, 88, "Cancel", 30, K_OUT, A_SETUPCANCEL, 0, 0);
+    G.status_l = lab(l, G.wifi_status, 24, P.dim, 920, 122, 316, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- render ---------- */
@@ -5395,6 +5396,11 @@ static void act(int a, int v, int k) {
         if (G.cb.post) G.cb.post(v ? PADDY_NET_OTA_INSTALL : PADDY_NET_OTA_CHECK, "", G.cb.user);
         if (v) ota_overlay_update(); /* the one calm screen, at once */
         G.rev++;
+        break;
+    case A_WIFIPICK: /* a nearby network from the list: the join page opens with its name filled in, only the password is left to type */
+        if (v >= 0 && v < G.wifi_n) snprintf(G.setup_ssid, sizeof G.setup_ssid, "%s", G.wifi_ssid[v]);
+        G.setup = true;
+        G.first_boot = false;
         break;
     case A_SETUP: G.setup = true; G.first_boot = false; break;
     case A_SETUPCANCEL: G.setup = false; break;
