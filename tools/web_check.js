@@ -149,7 +149,7 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
 {
   const vm=require('vm');
   const W=n=>fs.readFileSync(__dirname+'/../web/'+n,'utf8');
-  const X=vm.runInNewContext(W('printstrings.js')+'\n'+W('printscreen.js')+'\n'+W('home.js')+';({PS,psAi,psAiEvidence,psIssue,psStatus,psSafe,psTop,psf,hsPlan,hsSaverPos,hsFarHtml,hsPctSize,hsDoorTip,HS})',{esc:s=>String(s)});
+  const X=vm.runInNewContext(W('printstrings.js')+'\n'+W('printscreen.js')+'\n'+W('home.js')+';({PS,psAi,psAiEvidence,psIssue,psStatus,psSafe,psTop,psf,hsPlan,hsSaverPos,hsFarHtml,HS_FAR,hsPctSize,hsDoorTip,HS})',{esc:s=>String(s)});
   const now=1000000,w=(o)=>Object.assign({on:true,status:'ok',problem:'none',at:now-120,every:3,conf:90},o);
   const k=(o)=>{const a=X.psAi(o,now);return a&&a.k};
   if(k(null)!==null||k({on:false})!==null)fail('AI Watch off must hide the AI icon');
@@ -253,6 +253,8 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
    const h=X.hsFarHtml(o,{clock:'9:41 PM',doneAt:'Done at 10:28 PM',n:3});
    for(const w of ['PRINTING','43%','1h 35m left','Done at 10:28 PM','class="fb"'])if(!h.includes(w))fail('the far view must show '+w+': '+h);
    if(h.indexOf('PRINTING')>h.indexOf('43%')||h.indexOf('43%')>h.indexOf('Done at'))fail('the far view order is status, percent and time left, finish time');
+   const seen=new Set();for(let n=0;n<12;n++){const m=/--fx:(-?\d+)px;--fy:(-?\d+)px/.exec(X.hsFarHtml(o,{clock:'x',doneAt:'Done at 1:00 AM',n}));seen.add(m[1]+','+m[2]);if(Math.abs(+m[1])>24||Math.abs(+m[2])>14)fail('the far view drifts off its margin');}
+   if(seen.size<10)fail('the far view must move every minute of its 12-minute loop (burn-in): only '+seen.size+' places');
    const f=X.hsFarHtml({kind:'failed',status:'FAILED',bar:-1,time:-1,level:'',line1:'2 min ago',line2:'',at:''},{clock:'9:41 PM',doneAt:'',n:0});
    if(!f.includes('FAILED')||f.includes('Done at'))fail('a failed print shows its status and no finish time: '+f);
   }

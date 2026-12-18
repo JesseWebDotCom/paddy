@@ -240,10 +240,11 @@ function hsSaverHtml(o,ctx){
 // with a dot, and the whole bar in that color) and when will it be done (the finish time is the biggest thing on a running print, then time left and percent).
 // Other states (done, failed, cooling, ready) make the status word itself the hero. The block drifts a few pixels each minute against burn-in.
 // o: psSaver's answer. ctx: {clock, doneAt:'Done at 10:28 PM' or '', n: the minute number}
+const HS_FAR={X:24,Y:14}; // how far the far view drifts, in canvas pixels (the padding is 34 sideways and the block leaves 20 above and below)
 function hsFarHtml(o,ctx){
  const kcol={printing:'#5aa0ff',warming:'#ffb347',paused:'#ffb347',cooling:'#7fc4ee',done:'#5fdc94',failed:'#ff6b6b',ready:'#b4bac4',offline:'#b4bac4'}[o.kind]||'#b4bac4';
  const alert=o.level?' al '+o.level:'';
- const a=2*Math.PI*((ctx.n||0)%12)/12,fx=Math.round(Math.cos(a)*10),fy=Math.round(Math.sin(a)*8);
+ const a=2*Math.PI*((ctx.n||0)%12)/12,fx=Math.round(Math.cos(a)*HS_FAR.X),fy=Math.round(Math.sin(a)*HS_FAR.Y); // a slow 12-minute loop: the letters never sit on the same pixels for two minutes running
  const at=(ctx.doneAt||'').replace(/^Done at\s*/,'');
  const run=o.kind==='printing'||o.kind==='paused'||o.kind==='warming';
  const word=o.kind==='warming'?o.status:o.status;
