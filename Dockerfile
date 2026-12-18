@@ -1,6 +1,6 @@
 # Builds Paddy for any platform Docker can target (linux/amd64, linux/arm64, linux/arm/v7):
 #   docker buildx build --platform linux/amd64,linux/arm64 -t paddy .
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
