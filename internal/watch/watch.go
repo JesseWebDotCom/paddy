@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -723,6 +724,56 @@ type Store struct {
 	mu   sync.Mutex
 	cfg  Config
 	hist []Verdict
+}
+
+// keepFrames is how many saved look pictures the data folder keeps (the oldest go first).
+const keepFrames = 400
+
+// SaveFrame keeps the camera picture behind a look, with its verdict beside it, in <data>/watch-frames. It keeps every look that found something
+// (a warning, an error, a camera or light finding) and the looks with a question of their own (before the print, the first layers, the end), so a
+// failed print leaves labelled pictures to learn from. Plain good looks in the middle of a print are not kept. It returns the file name, or "".
+func (s *Store) SaveFrame(v Verdict, frame []byte) string {
+	if len(frame) == 0 || (v.Status == "ok" && v.Stage == "") {
+		return ""
+	}
+	dir := filepath.Join(s.dir, "watch-frames")
+	if os.MkdirAll(dir, 0o700) != nil {
+		return ""
+	}
+	job := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return '-'
+	}, v.Job)
+	if len(job) > 40 {
+		job = job[:40]
+	}
+	name := fmt.Sprintf("%s_%s-%s_%s", time.Unix(v.At, 0).Format("20060102-150405"), v.Status, v.Problem, job)
+	if v.Stage != "" {
+		name += "_" + v.Stage
+	}
+	meta, _ := json.Marshal(v)
+	if os.WriteFile(filepath.Join(dir, name+".jpg"), frame, 0o600) != nil {
+		return ""
+	}
+	os.WriteFile(filepath.Join(dir, name+".json"), meta, 0o600)
+	if ents, err := os.ReadDir(dir); err == nil {
+		var jpgs []string
+		for _, e := range ents {
+			if strings.HasSuffix(e.Name(), ".jpg") {
+				jpgs = append(jpgs, e.Name())
+			}
+		}
+		sort.Strings(jpgs) // the name starts with the time, so oldest first
+		for len(jpgs) > keepFrames {
+			base := strings.TrimSuffix(jpgs[0], ".jpg")
+			os.Remove(filepath.Join(dir, base+".jpg"))
+			os.Remove(filepath.Join(dir, base+".json"))
+			jpgs = jpgs[1:]
+		}
+	}
+	return name
 }
 
 func Open(dir string) (*Store, error) {

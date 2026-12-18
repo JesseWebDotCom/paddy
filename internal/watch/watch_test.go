@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -574,5 +575,25 @@ func TestMissingPlateIsConfirmedByTwoLooksAndRechecksFast(t *testing.T) {
 	v.At = 2000 + PlateSpan + 10
 	if d = slow.Observe(v, "failing"); d.Level == 2 {
 		t.Fatal("looks further apart than the span do not confirm")
+	}
+}
+
+func TestSaveFrameKeepsFlaggedLooksWithTheirVerdict(t *testing.T) {
+	st, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := st.SaveFrame(Verdict{At: 1000, Job: "Pen pot", Status: "ok"}, []byte("x")); n != "" {
+		t.Fatal("a plain good look must not be kept")
+	}
+	n := st.SaveFrame(Verdict{At: 1000, Job: "Pen pot", Status: "failing", Problem: "plate-missing"}, []byte("jpg"))
+	if n == "" || !strings.Contains(n, "failing-plate-missing_Pen-pot") {
+		t.Fatalf("name: %q", n)
+	}
+	if _, err := os.Stat(filepath.Join(st.dir, "watch-frames", n+".json")); err != nil {
+		t.Fatal("the verdict must be kept beside the picture")
+	}
+	if st.SaveFrame(Verdict{At: 1001, Job: "j", Status: "ok", Stage: StageStart}, []byte("jpg")) == "" {
+		t.Fatal("the look before the print is kept even when good")
 	}
 }

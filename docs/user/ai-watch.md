@@ -35,6 +35,8 @@ The honest limits:
 - **One picture never alerts.** A warning needs two agreeing looks, an error needs three, and smoke or flame needs two within 30 seconds. See [what each look means](#what-each-icon-color-means).
 - **It is not a safety device.** A picture every few minutes is far too slow for a fire. Read [Safety](safety.md) first.
 - **Pausing by itself is optional.** It is off, and it needs you to type a phrase. It can only pause. It never stops a print.
+- **One pause needs no phrase: a missing build plate.** If two looks within 90 seconds see the bare heated bed with no plate on it, Paddy pauses the print, because the nozzle would print onto the bed. It looks every minute during the first five layers to catch this early. To turn it off, set `noPlateGuard` to `true` in `watch.json` in the data folder.
+- **Flagged looks keep their picture.** Every look that found something, and the looks before the print, in the first layers and at the end, are saved with the AI's answer in `watch-frames` in the data folder (the newest 400), so a failed print leaves labelled pictures to learn from.
 
 ## Choose where the AI runs
 

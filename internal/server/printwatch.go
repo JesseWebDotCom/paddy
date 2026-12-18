@@ -413,6 +413,9 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 	}
 	pw.mu.Unlock()
 	pw.store.Add(v)
+	if len(frame) > 0 {
+		pw.store.SaveFrame(v, frame) // a flagged look keeps its picture and verdict, so a failed print leaves labelled footage
+	}
 	if alert {
 		if len(frame) == 0 {
 			frame = s.latestFrame()
