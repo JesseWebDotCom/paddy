@@ -874,3 +874,18 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hs .far.al .fb{background:rgba(255,255,255,.35)}.hs .far.al .fb i{background:#fff}
 .pt .hs .far .f1{font-size:62px}.pt .hs .far .fx{font-size:92px}.pt .hs .far .fp{font-size:76px}.pt .hs .far .f3{font-size:36px}.pt .hs .far.still .f1{font-size:80px}.pt .hs .far .f2{font-size:60px}
 .hs .far>*{flex:none}.hs .far .fp{margin-top:-6px}
+
+/* far view, layout 2: status, then "43% – 2h 22m left", then "Done at 10:32 PM", every line large */
+.hs .far{gap:10px}
+.hs .far .f1{font-size:120px}
+.hs .far.still .f1{font-size:120px}
+.hs .far .f2{font-size:66px;font-weight:800;color:#f2f4f8}
+.hs .far .f2 .fp{font-size:inherit;font-weight:900;color:var(--kc);margin:0}
+.hs .far .f3{font-size:66px;font-weight:700;color:#dfe3ec}
+.hs .far .fd{width:44px;height:44px}
+.hs .far.al .f2 .fp{color:#fff}
+.pt .hs .far .f1{font-size:84px}.pt .hs .far .f2,.pt .hs .far .f3{font-size:46px}
+.hs .far .f1,.hs .far.still .f1{font-size:96px}
+.hs .far .fd{width:36px;height:36px}
+.hs .far .fc{position:absolute;top:8px;right:16px;margin:0;font-size:20px}
+.pt .hs .far .f1,.pt .hs .far.still .f1{font-size:66px}

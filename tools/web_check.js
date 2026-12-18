@@ -251,10 +251,10 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   {
    const o={kind:'printing',status:'PRINTING',bar:43,time:95,level:'',line2:'',at:''};
    const h=X.hsFarHtml(o,{clock:'9:41 PM',doneAt:'Done at 10:28 PM',n:3});
-   for(const w of ['PRINTING','DONE AT','10:28 PM','1 h 35 m left','43%','class="fb"'])if(!h.includes(w))fail('the far view must show '+w+': '+h);
-   if(h.indexOf('PRINTING')>h.indexOf('10:28 PM'))fail('the far view shows the status before the finish time');
+   for(const w of ['PRINTING','43%','1h 35m left','Done at 10:28 PM','class="fb"'])if(!h.includes(w))fail('the far view must show '+w+': '+h);
+   if(h.indexOf('PRINTING')>h.indexOf('43%')||h.indexOf('43%')>h.indexOf('Done at'))fail('the far view order is status, percent and time left, finish time');
    const f=X.hsFarHtml({kind:'failed',status:'FAILED',bar:-1,time:-1,level:'',line1:'2 min ago',line2:'',at:''},{clock:'9:41 PM',doneAt:'',n:0});
-   if(!f.includes('FAILED')||f.includes('DONE AT'))fail('a failed print shows its status and no finish time: '+f);
+   if(!f.includes('FAILED')||f.includes('Done at'))fail('a failed print shows its status and no finish time: '+f);
   }
   // the screensaver block moves each minute along a slow loop: always on the canvas, never at the same spot twice in a row, closing the loop
   {

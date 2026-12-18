@@ -434,10 +434,15 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 		if s.Alerts != nil {
 			s.Alerts.Handle(events.Event{Type: events.Watch, Job: v.Job, Detail: detail, At: time.Now()})
 		}
-		plate := watch.PlateMissing(v.Problem) && !cfg.NoPlateGuard // no build plate: pause even with automatic pausing off
+		// No build plate: pause, even with automatic pausing off, but only at the start of a print (heating, or the first layers). Later it only alerts.
+		cur := s.Store.Snapshot()
+		atStart := cur.Phase == "prepare" || cur.Phase == "printing" && cur.Layer <= 5
+		plate := watch.PlateMissing(v.Problem) && !cfg.NoPlateGuard && atStart
 		if (cfg.AutoPause || plate) && v.Status == "failing" && d.Level == 2 { // an error confirmed by several verdicts, never one picture
 			if err := s.pausePrint("AI Watch paused the print: " + v.Reason); err != nil {
 				log.Printf("AI Watch could not pause: %v", err)
+			} else if s.Alerts != nil {
+				s.Alerts.Handle(events.Event{Type: events.Watch, Job: v.Job, Detail: "Paused the print: " + v.Reason, At: time.Now()})
 			}
 		}
 	}

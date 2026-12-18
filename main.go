@@ -180,6 +180,8 @@ func main() {
 	noMDNS := flag.Bool("no-mdns", false, "do not advertise this server as _paddy._tcp on the local network (the Tab5 app finds the server that way)")
 	mdnsName := flag.String("mdns-name", env("PADDY_MDNS_NAME", "Paddy"), "name to advertise on the local network")
 	ntfy := flag.String("ntfy", env("PADDY_NTFY_URL", ""), "send alerts (done, failed, runout, low filament, offline) to this ntfy topic URL")
+	bark := flag.String("bark", env("PADDY_BARK_URL", ""), "send failures, runouts, AI Watch alerts and safety alerts to this bark-router /notify address (Bark push to your phone)")
+	barkLink := flag.String("bark-link", env("PADDY_BARK_LINK", ""), "with --bark: the web address a tapped push opens (this server's address)")
 	webhook := flag.String("webhook", env("PADDY_WEBHOOK_URL", ""), "send the same alerts as JSON to this URL")
 	ntfyBase := flag.String("ntfy-server", env("PADDY_NTFY_SERVER", "https://ntfy.sh"), "ntfy server for people who choose the ntfy alert method (run your own to keep alerts private)")
 	viewPIN := flag.String("view-pin", env("PADDY_VIEW_PIN", ""), "optional second PIN (6 to 12 digits): screens that use it can look but not control")
@@ -224,6 +226,7 @@ func main() {
 		log.Fatalf("Could not open the data folder %s: %v", *data, perr)
 	}
 	nt := notify.New(*ntfy, *webhook, store.Snapshot().Name)
+	nt.BarkURL, nt.BarkLink = *bark, *barkLink
 	nt.Extra = pp.Targets
 	if wp, werr := webpush.Open(*data); werr != nil {
 		log.Printf("Phone alerts through the browser are off: %v", werr)

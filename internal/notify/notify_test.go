@@ -203,3 +203,26 @@ func TestTestErrorsAreFixedSentences(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestBarkGetsRouterJSONAndStaysQuietOnSuccess(t *testing.T) {
+	got := make(chan map[string]string, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var m map[string]string
+		json.NewDecoder(r.Body).Decode(&m)
+		got <- m
+	}))
+	defer srv.Close()
+	n := New("", "", "P1S")
+	n.BarkURL, n.BarkLink = srv.URL+"/notify", "https://paddy.example"
+	n.Handle(events.Event{Type: events.Done, Job: "Benchy", At: time.Unix(1000, 0)})
+	n.Handle(events.Event{Type: events.Watch, Job: "Pen pot", Detail: "Paused the print: The bare bed shows.", At: time.Unix(1000, 0)})
+	m := <-got
+	if m["title"] != "🖨️ Paddy — paused" || m["level"] != "timeSensitive" || m["group"] != "home" || m["id"] != "paddy-print" || m["url"] != "https://paddy.example" || !strings.Contains(m["body"], "bare bed") {
+		t.Fatalf("bark: %v", m)
+	}
+	select {
+	case x := <-got:
+		t.Fatalf("a finished print must send nothing, got %v", x)
+	case <-time.After(150 * time.Millisecond):
+	}
+}

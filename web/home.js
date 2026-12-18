@@ -252,8 +252,8 @@ function hsFarHtml(o,ctx){
  const bar=o.bar>=0?`<div class="fb"><i style="width:${o.bar}%"></i></div>`:'';
  let body;
  if(run&&at){
-  const left=o.time>=0?hsFmt(o.time)+' left':'';
-  body=`<div class="f5">${o.kind==='warming'?'READY BY':'DONE AT'}</div><div class="fx hfl">${esc(at)}</div><div class="fr"><span class="f3 hfl">${esc(left)}</span>${o.bar>=0?`<span class="f3 fp">${o.bar}%</span>`:''}</div>`;
+  const m=Math.max(0,Math.round(o.time)),left=o.time>=0?(m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m')+' left':'';
+  body=`<div class="f2 hfl">${o.bar>=0?`<b class="fp">${o.bar}%</b>`:''}${o.bar>=0&&left?' – ':''}${esc(left)}</div><div class="f3 hfl">${o.kind==='warming'?'Ready by':'Done at'} ${esc(at)}</div>`;
  }else if(run){
   body=`<div class="fx hfl">${o.bar>=0?o.bar+'%':''}</div>`;
  }else{

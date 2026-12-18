@@ -242,25 +242,37 @@ func TestAutoPauseSendsOnlyPauseAndOnlyWhenOn(t *testing.T) {
 	}
 }
 
-func TestMissingPlatePausesEvenWithAutoPauseOffUnlessTheGuardIsOff(t *testing.T) {
+func TestMissingPlatePausesOnlyAtTheStartOfAPrint(t *testing.T) {
+	reply := `{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The bare bed shows."}`
+	start := `{"print":{"gcode_state":"RUNNING","subtask_name":"Benchy","mc_percent":0,"layer_num":1,"total_layer_num":50}}`
+	look := func(e *env, vs *vis) {
+		vs.reply.Store(reply)
+		e.s.watchOnce(context.Background(), false)
+		e.s.watchOnce(context.Background(), false)
+	}
 	e, vs, _ := watchEnv(t)
-	vs.reply.Store(`{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The bare bed shows."}`)
+	e.st.Apply([]byte(start))
+	vs.reply.Store(reply)
 	e.s.watchOnce(context.Background(), false)
 	if e.p.count() != 0 {
 		t.Fatal("paused after one look")
 	}
 	e.s.watchOnce(context.Background(), false)
 	if e.p.count() != 1 || !strings.Contains(string(e.p.got[0]), "pause") {
-		t.Fatalf("a missing plate must pause the print: %d commands", e.p.count())
+		t.Fatalf("a missing plate at the start must pause the print: %d commands", e.p.count())
 	}
-	e2, vs2, _ := watchEnv(t)
-	vs2.reply.Store(`{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The bare bed shows."}`)
-	c := e2.s.pw.store.Config()
+	mid, vs2, _ := watchEnv(t) // layer 20 of 50: not the start
+	look(mid, vs2)
+	if mid.p.count() != 0 {
+		t.Fatal("a missing plate mid-print only alerts; it never pauses")
+	}
+	off, vs3, _ := watchEnv(t)
+	off.st.Apply([]byte(start))
+	c := off.s.pw.store.Config()
 	c.NoPlateGuard = true
-	e2.s.pw.store.SetConfig(c)
-	e2.s.watchOnce(context.Background(), false)
-	e2.s.watchOnce(context.Background(), false)
-	if e2.p.count() != 0 {
+	off.s.pw.store.SetConfig(c)
+	look(off, vs3)
+	if off.p.count() != 0 {
 		t.Fatal("the guard is off: no pause")
 	}
 }
