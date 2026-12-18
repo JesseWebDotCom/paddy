@@ -226,8 +226,7 @@ func main() {
 		log.Fatalf("Could not open the data folder %s: %v", *data, perr)
 	}
 	nt := notify.New(*ntfy, *webhook, store.Snapshot().Name)
-	nt.BarkURL, nt.BarkLink = *bark, *barkLink
-	store.SetAlertsTo(nt.Destination())
+	nt.BarkDefault, nt.BarkURL, nt.BarkLink = *bark, *bark, *barkLink
 	nt.Extra = pp.Targets
 	if wp, werr := webpush.Open(*data); werr != nil {
 		log.Printf("Phone alerts through the browser are off: %v", werr)
@@ -245,6 +244,10 @@ func main() {
 	lib, lerr := library.Open(*data)
 	qu, qerr := queue.Open(*data)
 	set, setErr := settings.Open(*data)
+	if set != nil {
+		nt.SetBark(set.Get().BarkURL) // the address typed in Settings wins over PADDY_BARK_URL
+	}
+	store.SetAlertsTo(nt.Destination())
 	hist.Learned = func() bool { return set != nil && set.Get().LearnedFinish } // "Use my learned finish times": off unless the owner turned it on
 	tl, tlerr := timelapse.Open(*data)
 	for _, e := range []error{lerr, qerr, setErr, tlerr} {

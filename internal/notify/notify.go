@@ -28,6 +28,7 @@ type Target struct {
 
 type Notifier struct {
 	NtfyURL, WebhookURL string
+	BarkDefault         string // the address given at start (PADDY_BARK_URL); Settings can replace it
 	BarkURL, BarkLink   string // BarkURL: the address of a bark-router /notify (see docs/notifications.md in the homelab); BarkLink: where a tap lands (this server's web address)
 	Printer             string
 	OfflineAfter        time.Duration                // how long offline before alerting
@@ -57,6 +58,14 @@ func (n *Notifier) clientFor(t Target) *http.Client {
 // Enabled says whether anything will be sent.
 func (n *Notifier) Enabled() bool {
 	return n.NtfyURL != "" || n.WebhookURL != "" || n.BarkURL != "" || n.Extra != nil
+}
+
+// SetBark changes the shared Bark address while running; empty goes back to the address given at start (BarkDefault).
+func (n *Notifier) SetBark(u string) {
+	if u == "" {
+		u = n.BarkDefault
+	}
+	n.BarkURL = u
 }
 
 // SharedTargets are the shared destinations, in the same form the alerts use.

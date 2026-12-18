@@ -38,8 +38,10 @@ type Values struct {
 	// Presence is "Wake when someone is near": the Tab5 watches with its own front camera while its screen is off, dim or on the
 	// idle screen, and lights up when someone walks up. Off by default. The server keeps the setting and every Tab5 follows it.
 	// The camera and its pictures never leave the Tab5. PresenceLevel is how easily it notices: 1 Low, 2 Medium, 3 High.
-	Presence      bool `json:"presence"`
-	PresenceLevel int  `json:"presenceLevel"`
+	Presence bool `json:"presence"`
+	// BarkURL is the one shared alert address (a Bark router address such as http://host:8081/notify). Empty: use PADDY_BARK_URL, if any.
+	BarkURL       string `json:"barkUrl"`
+	PresenceLevel int    `json:"presenceLevel"`
 	// AutoBright and DarkFrom/DarkTo belong to the Tab5's Appearance: Auto. With Auto the Tab5 uses its front camera as a light sensor (the
 	// camera and its pictures never leave the Tab5): light or dark by the room, and the backlight by the room when AutoBright is on. With no
 	// usable camera it uses the time of day on this server's clock: dark from DarkFrom to DarkTo (hours 0..23; 19 to 7 means 19:00 up to
@@ -112,6 +114,12 @@ func (s *Store) Set(v Values) error {
 	}
 	if v.DarkFrom < 0 || v.DarkFrom > 23 || v.DarkTo < 0 || v.DarkTo > 23 || v.DarkFrom == v.DarkTo {
 		v.DarkFrom, v.DarkTo = 19, 7 // a window needs two different hours between 0 and 23
+	}
+	v.BarkURL = strings.TrimSpace(v.BarkURL)
+	if v.BarkURL != "" {
+		if u, err := url.Parse(v.BarkURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || len(v.BarkURL) > 300 {
+			return errors.New("The alert address must start with http:// or https://, like http://192.168.1.5:8081/notify.")
+		}
 	}
 	v.TipsHidden = cleanTipKeys(v.TipsHidden)
 	for _, z := range []*string{&v.Zone, &v.ZoneHint} {

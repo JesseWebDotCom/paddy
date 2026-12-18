@@ -689,6 +689,12 @@ func (s *Server) settingsHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 400)
 		return
 	}
+	if nw := s.jobs.Settings.Get(); nw.BarkURL != old.BarkURL && s.Alerts != nil {
+		s.Alerts.SetBark(nw.BarkURL)
+		s.Store.SetAlertsTo(s.Alerts.Destination())
+		s.logAction(r, "Alert address changed (Bark)")
+		s.Notify()
+	}
 	if nw := s.jobs.Settings.Get(); nw.PrintTips != old.PrintTips || strings.Join(nw.TipsHidden, ",") != strings.Join(old.TipsHidden, ",") {
 		s.logAction(r, fmt.Sprintf("Print tips: %s, hidden for %q", map[bool]string{true: "on", false: "off"}[nw.PrintTips], nw.TipsHidden))
 		s.Notify() // every screen hears the change at once
