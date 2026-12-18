@@ -54,12 +54,16 @@ menu "Paddy"
             For testing the rollback. Leave off.
 
     config PADDY_PRESENCE_CAMERA
-        bool "Front camera for Wake when someone is near and Auto theme (crashes the Tab5 today)"
+        bool "Front camera for Wake when someone is near and Auto theme"
+        default y
+        help
+            Off: the camera is never started, Wake when someone is near is hidden and Auto theme follows the time of day.
+
+    config PADDY_PRESENCE_DIAG
+        bool "Front camera diagnostics: ignore the crash marker so the camera is tried on every boot"
         default n
         help
-            Off: the camera is never started, Wake when someone is near is hidden and Auto theme follows the time of day. On a real Tab5
-            the camera start-up aborts (a reboot about 2 minutes after the setting is turned on, seen on 2026-12-15 and 2026-12-17).
-            Turn on only with a serial cable attached, to read the abort message, then fix main/presence.c.
+            With a serial cable attached, to read why the camera start-up aborts. Needs PADDY_PRESENCE_CAMERA. Leave off.
 
     config PADDY_PRESENCE_MIN_FREE_KB
         int "Wake when someone is near: internal memory (KB) that must be free before the front camera starts"
