@@ -885,7 +885,7 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hs .far .fd{width:44px;height:44px}
 .hs .far.al .f2 .fp{color:#fff}
 .pt .hs .far .f1{font-size:84px}.pt .hs .far .f2,.pt .hs .far .f3{font-size:46px}
-.hs .far .f1,.hs .far.still .f1{font-size:96px}
+.hs .far .f1,.hs .far.still .f1{font-size:min(96px,calc((100vw - 210px)/(var(--n,9)*1.25)))}
 .hs .far .fd{width:36px;height:36px}
 .hs .far .fc{position:absolute;top:8px;right:16px;margin:0;font-size:20px}
-.pt .hs .far .f1,.pt .hs .far.still .f1{font-size:66px}
+.pt .hs .far .f1,.pt .hs .far.still .f1{font-size:min(66px,calc((100vw - 210px)/(var(--n,9)*1.25)))}

@@ -102,13 +102,24 @@ for (const sc of ['printing', 'ai-warning', 'ai-error', 'finished-cool', 'idle']
     await sleep(500);
     for (const min of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
       const r = await js(`(() => { S.saverAt=Date.now(); const real=Date.now; Date.now=()=>${min}*60000+1000; try{ setStage('dim'); render(); } finally { Date.now=real; }
+        const far = document.querySelector('.hs .far');
+        if (far) { // the far view fills the screen: every line must sit inside it and fit its own width
+          const hs = document.querySelector('.hs').getBoundingClientRect();
+          const lines = [...far.querySelectorAll('.hfl, .fb')];
+          const out = lines.filter(e => { const q = e.getBoundingClientRect(); return q.width > 0 && (q.left < hs.left - 1 || q.right > hs.right + 1 || q.top < hs.top - 1 || q.bottom > hs.bottom + 1); });
+          const wide = lines.filter(e => e.scrollWidth - e.clientWidth > 1).map(e => e.textContent);
+          const q0 = out.length ? out[0].getBoundingClientRect() : null;
+          const what = q0 ? out[0].textContent.slice(0, 20) + ' ' + Math.round(q0.left) + '..' + Math.round(q0.right) + 'x' + Math.round(q0.bottom) + ' in ' + Math.round(hs.right) + 'x' + Math.round(hs.bottom) : '';
+          setStage('full');
+          return {in: !out.length, x: q0 ? Math.round(q0.left) : 0, y: q0 ? Math.round(q0.top) : 0, bad: wide, what};
+        }
         const c = document.querySelector('.hs .hcv'), b = document.querySelector('.hs .blk'); if (!c || !b) return {err:'no saver block'};
         const cb = c.getBoundingClientRect(), bb = b.getBoundingClientRect();
         const bad = [...b.querySelectorAll('.hfl')].filter(e => e.scrollWidth - e.clientWidth > 1).map(e => e.textContent);
         setStage('full');
         return {in: bb.left >= cb.left - 1 && bb.right <= cb.right + 1 && bb.top >= cb.top - 1 && bb.bottom <= cb.bottom + 1, x: Math.round(bb.left), y: Math.round(bb.top), bad}; })()`);
       if (!r || r.err) { fail(`saver ${sc} ${w}px minute ${min}: ${r && r.err}`); continue; }
-      if (!r.in) fail(`saver ${sc} ${w}px minute ${min}: the block leaves the screen (${r.x},${r.y})`);
+      if (!r.in) fail(`saver ${sc} ${w}px minute ${min}: the block leaves the screen (${r.x},${r.y}) ${r.what || ''}`);
       for (const t of r.bad) fail(`saver ${sc} ${w}px minute ${min}: "${t}" is wider than the block`);
     }
   }

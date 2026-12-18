@@ -260,7 +260,7 @@ function hsFarHtml(o,ctx){
  }else{
   body=`${o.line1?`<div class="f2 hfl">${esc(o.line1)}</div>`:''}${o.line2?`<div class="f3 hfl">${esc(o.line2)}</div>`:''}`;
  }
- return `<div class="far${alert}${run?' run':' still'}" style="--kc:${kcol};--fx:${fx}px;--fy:${fy}px">${head}${body}${al}${bar}</div>`;
+ return `<div class="far${alert}${run?' run':' still'}" style="--kc:${kcol};--fx:${fx}px;--fy:${fy}px;--n:${Math.max(6,String(word).length)}">${head}${body}${al}${bar}</div>`;
 }
 
 /* ---------- drawing the home ---------- */
