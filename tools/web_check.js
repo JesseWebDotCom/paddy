@@ -247,12 +247,14 @@ if(/say\('upmsg',t\.trim\(\),'bad'\)/.test(send))fail('send.js shows the raw upl
   for(const [key,v] of Object.entries(X.PS.langs.en.panel)){fit(v.t,F.title.px,true,F.title.width,'panel '+key+' title');fit(v.s,F.sub.px,false,F.sub.width,'panel '+key+' subtitle')}
   for(const [key,t] of Object.entries(X.PS.langs.en.status))fit(t,F.status.px,true,F.status.width,'status '+key);
   for(const [key,t] of Object.entries(X.PS.langs.en.issue))key.endsWith('Part')?fit(t,F.issuePart.px,false,F.issuePart.width,'issue '+key):fit(t,F.issue.px,true,F.issue.width,'issue '+key);
-  // 11b. the far view: status, percent and finish time fill the screen and are the first words on it
+  // 11b. the far view: the status, the finish time and the time left are all there, status first
   {
-    const o={kind:'printing',status:'PRINTING',bar:43,time:95,level:'',line2:'',at:''};
-    const h=X.hsFarHtml(o,{clock:'9:41 PM',doneAt:'Done at 10:28 PM',n:3});
-    for(const w of ['PRINTING','43% Complete','Done at 10:28 PM','class="fb"'])if(!h.includes(w))fail('the far view must show '+w+': '+h);
-    if(h.indexOf('PRINTING')>h.indexOf('43% Complete')||h.indexOf('43% Complete')>h.indexOf('Done at'))fail('the far view order must be status, percent, finish time');
+   const o={kind:'printing',status:'PRINTING',bar:43,time:95,level:'',line2:'',at:''};
+   const h=X.hsFarHtml(o,{clock:'9:41 PM',doneAt:'Done at 10:28 PM',n:3});
+   for(const w of ['PRINTING','DONE AT','10:28 PM','1 h 35 m left','43%','class="fb"'])if(!h.includes(w))fail('the far view must show '+w+': '+h);
+   if(h.indexOf('PRINTING')>h.indexOf('10:28 PM'))fail('the far view shows the status before the finish time');
+   const f=X.hsFarHtml({kind:'failed',status:'FAILED',bar:-1,time:-1,level:'',line1:'2 min ago',line2:'',at:''},{clock:'9:41 PM',doneAt:'',n:0});
+   if(!f.includes('FAILED')||f.includes('DONE AT'))fail('a failed print shows its status and no finish time: '+f);
   }
   // the screensaver block moves each minute along a slow loop: always on the canvas, never at the same spot twice in a row, closing the loop
   {
