@@ -1430,7 +1430,7 @@ static void build_settings_v7(lv_obj_t *r) {
         {"i", "Print tips", S_TIPS}, {"i", "About", S_ABOUT}};
     for (size_t i = 0; i < sizeof more / sizeof more[0]; i++) {
         if (more[i].s == S_PRESENCE && G.pres_state == PADDY_PSTATE_UNAVAILABLE) continue;
-        lv_obj_t *b = v7_row(list, y, more[i].sym, more[i].name, "", A_GO, more[i].s, false, 0);
+        lv_obj_t *b = v7_row(list, y, more[i].sym, more[i].s == S_PEOPLE && G.st.alerts_to[0] ? "Alerts" : more[i].name, "", A_GO, more[i].s, false, 0);
         bool news = (more[i].s == S_NETWORK && ((G.ota.state == PADDY_OTA_AVAILABLE && !G.view) || G.st.firmware_new[0])) || (more[i].s == S_DEVICES && FT.pend_n > 0);
         if (news) dot(b, CW - 28 - 30 - 40, 38, 16, P.warn);
         y += step;

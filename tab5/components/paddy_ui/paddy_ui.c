@@ -2442,7 +2442,7 @@ __attribute__((unused)) static void build_settings(lv_obj_t *r) {
         else if (rows[i].s == S_COUNT) btn(r, x, y, w, 66, NULL, 0, K_ICON, A_CLEAN, 0, 0);
         else btn(r, x, y, w, 66, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
         lab(r, rows[i].sym, 32, P.dim, x + 20, y + 17, 50, LV_TEXT_ALIGN_LEFT);
-        lab(r, rows[i].name, 32, P.text, x + 66, y + 16, w - 78, LV_TEXT_ALIGN_LEFT);
+        lab(r, rows[i].s == S_PEOPLE && G.st.alerts_to[0] ? "Alerts" : rows[i].name, 32, P.text, x + 66, y + 16, w - 78, LV_TEXT_ALIGN_LEFT);
         if (rows[i].s == S_NETWORK && G.ota.state == PADDY_OTA_AVAILABLE && !G.view) {
             lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
             (void)dd;

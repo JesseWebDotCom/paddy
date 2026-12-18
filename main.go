@@ -227,6 +227,7 @@ func main() {
 	}
 	nt := notify.New(*ntfy, *webhook, store.Snapshot().Name)
 	nt.BarkURL, nt.BarkLink = *bark, *barkLink
+	store.SetAlertsTo(nt.Destination())
 	nt.Extra = pp.Targets
 	if wp, werr := webpush.Open(*data); werr != nil {
 		log.Printf("Phone alerts through the browser are off: %v", werr)

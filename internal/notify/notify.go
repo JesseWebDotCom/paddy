@@ -59,6 +59,36 @@ func (n *Notifier) Enabled() bool {
 	return n.NtfyURL != "" || n.WebhookURL != "" || n.BarkURL != "" || n.Extra != nil
 }
 
+// SharedTargets are the shared destinations, in the same form the alerts use.
+func (n *Notifier) SharedTargets() []Target {
+	var t []Target
+	if n.NtfyURL != "" {
+		t = append(t, Target{"ntfy", n.NtfyURL, true})
+	}
+	if n.WebhookURL != "" {
+		t = append(t, Target{"webhook", n.WebhookURL, true})
+	}
+	if n.BarkURL != "" {
+		t = append(t, Target{"bark", n.BarkURL, true})
+	}
+	return t
+}
+
+// Destination names the shared destinations for a screen: "Bark", "ntfy and Bark", "a web address". Empty when nothing is shared.
+func (n *Notifier) Destination() string {
+	var d []string
+	if n.BarkURL != "" {
+		d = append(d, "Bark")
+	}
+	if n.NtfyURL != "" {
+		d = append(d, "ntfy")
+	}
+	if n.WebhookURL != "" {
+		d = append(d, "a web address")
+	}
+	return strings.Join(d, " and ")
+}
+
 // Shared says whether the owner set one destination that gets every alert (ntfy topic, web address or Bark). Then nobody is asked about alerts per print.
 func (n *Notifier) Shared() bool { return n.NtfyURL != "" || n.WebhookURL != "" || n.BarkURL != "" }
 
@@ -256,6 +286,10 @@ func (n *Notifier) Test(targets []Target) error {
 				first = errors.New("Could not reach the phone. Turn alerts off and on again on that phone.")
 			}
 			continue
+		case "bark":
+			b, _ := json.Marshal(map[string]any{"title": "🖨️ Paddy — test", "body": "This is a test from Paddy. Alerts are working.", "level": "passive", "group": "home", "id": "paddy-test"})
+			req, _ = http.NewRequest("POST", t.URL, bytes.NewReader(b))
+			req.Header.Set("Content-Type", "application/json")
 		case "ntfy":
 			req, _ = http.NewRequest("POST", t.URL, strings.NewReader("This is a test from Paddy. Alerts are working."))
 			req.Header.Set("Title", "Paddy: "+n.Printer)

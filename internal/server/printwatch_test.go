@@ -16,8 +16,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
+	"github.com/JesseWebDotCom/paddy/internal/people"
 	"github.com/JesseWebDotCom/paddy/internal/watch"
+	"testing/fstest"
 )
 
 type vis struct {
@@ -603,5 +606,32 @@ func TestAIWatchNeverTouchesALightThatWasAlreadyOnOrIsTurnedOffByAPerson(t *test
 	}
 	if !found {
 		t.Fatal("Health needs the amber row Light is off, AI Watch cannot see")
+	}
+}
+
+func TestSharedAlertDestinationCanBeTested(t *testing.T) {
+	var got string
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = string(b)
+	}))
+	t.Cleanup(hook.Close)
+	ps, _ := people.Open(t.TempDir(), "")
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.People, s.Alerts = ps, notify.New("", "", "P1S")
+	post := func() int {
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/api/alerts/test-shared", strings.NewReader("{}")))
+		return w.Code
+	}
+	if c := post(); c != 400 {
+		t.Fatalf("with no shared address the test must say so, got %d", c)
+	}
+	s.Alerts.BarkURL = hook.URL + "/notify"
+	if c := post(); c != 204 || !strings.Contains(got, "Paddy") || !strings.Contains(got, `"level":"passive"`) {
+		t.Fatalf("test alert: %d %q", c, got)
+	}
+	if d := s.Alerts.Destination(); d != "Bark" {
+		t.Fatalf("destination %q", d)
 	}
 }

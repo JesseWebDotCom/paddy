@@ -89,6 +89,7 @@ typedef struct {
     int utc_offset;
     char zone[12];     /* the server's zone name, like EST */
     char zone_name[40]; /* the same zone as an IANA name, like America/New_York */
+    char alerts_to[24]; /* where the owner sent every alert ("Bark"); empty when people choose their own */
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
     int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
     double nozzle_mm;  /* the nozzle diameter the printer reports, 0 when it has not said */

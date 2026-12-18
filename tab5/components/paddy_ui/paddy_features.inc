@@ -668,6 +668,14 @@ static void feat_build_devices(lv_obj_t *r) {
 #define PPL_PER 4
 
 static void feat_build_people(lv_obj_t *r) {
+    if (G.st.alerts_to[0]) { /* the owner set one address for every alert: nobody picks their own, nobody is asked per print */
+        char t[80];
+        top_sub(r, "Alerts", false);
+        snprintf(t, sizeof t, "Every alert goes to %s", G.st.alerts_to);
+        lab(r, t, 44, P.text, PADX + 8, 140, PW - 16, LV_TEXT_ALIGN_LEFT);
+        lab(r, "One address for the whole house, set on the server. Nobody is asked per print. You get a failed print, filament that ran out, an AI Watch alert or pause, a safety alert and the printer going offline. A finished print sends nothing. To send a test alert, open Menu, Alerts in the web app.", 30, P.dim, PADX + 8, 220, PW - 16, LV_TEXT_ALIGN_LEFT);
+        return;
+    }
     top_sub(r, "Alert people", false);
     int n = G.people_n;
     f_page_clamp(PK_DEV, n, PPL_PER);
