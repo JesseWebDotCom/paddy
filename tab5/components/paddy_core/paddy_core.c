@@ -2499,6 +2499,7 @@ static const struct { int what; const char *method, *path; } API_ROUTES[] = {
     {PADDY_API_OBJECTS, "GET", "/api/print/objects"},
     {PADDY_API_PRINTINFO, "GET", "/api/print/info"},
     {PADDY_API_HEALTH, "GET", "/api/health"},
+    {PADDY_API_ALTEST, "POST", "/api/alerts/test-shared"},
     {PADDY_API_SKIP, "POST", "/api/print/skip"},
     {PADDY_API_TLIST, "GET", "/api/timelapse"},
     {PADDY_API_TDELETE, "POST", "/api/timelapse/delete"},
