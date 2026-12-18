@@ -203,19 +203,3 @@ func TestResolveUnits(t *testing.T) {
 		t.Fatal("bad values must be refused")
 	}
 }
-
-func TestBarkAddressMustBeAWebAddress(t *testing.T) {
-	st, err := Open(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	v := st.Get()
-	v.BarkURL = "not a url"
-	if st.Set(v) == nil {
-		t.Fatal("a bad Bark address must be refused")
-	}
-	v.BarkURL = " http://192.168.1.5:8081/notify "
-	if err := st.Set(v); err != nil || st.Get().BarkURL != "http://192.168.1.5:8081/notify" {
-		t.Fatalf("a good address is kept trimmed: %v %q", err, st.Get().BarkURL)
-	}
-}

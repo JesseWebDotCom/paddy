@@ -49,7 +49,7 @@ A short Wi-Fi blip does not send anything.
 
 ## One alert for the whole house
 
-If you want one shared destination that always gets every alert, no questions asked, set `PADDY_NTFY_URL` to a topic address, `PADDY_WEBHOOK_URL` to a web address, or `PADDY_BARK_URL` to a Bark router. With any of these set, Paddy stops asking "Want alerts about this print?", (you can also type the Bark address under **Menu, Alert people, Bark address**; it wins over `PADDY_BARK_URL`), and **Menu, Alert people** becomes **Menu, Alerts**: it names where every alert goes and has a **Send a test alert** button (on the Tab5 it is a plain page, with the button in the web app). The JSON looks like this:
+If you want one shared destination that always gets every alert, no questions asked, set `PADDY_NTFY_URL` to a topic address, `PADDY_WEBHOOK_URL` to a web address, or `PADDY_BARK_URL` to a Bark router. With any of these set, Paddy stops asking "Want alerts about this print?", and **Menu, Alert people** becomes **Menu, Alerts**: it names where every alert goes and has a **Send a test alert** button (on the Tab5 it is a plain page, with the button in the web app). The JSON looks like this:
 
 ```
 {"event":"failed","printer":"Garage printer","job":"Benchy","message":"Benchy failed.","time":"2026-12-05T05:11:21Z"}
