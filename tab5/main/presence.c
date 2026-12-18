@@ -181,8 +181,8 @@ static void close_camera(void) {
  * is not what it was before Wi-Fi started and a shortage asks for a restart instead of failing for good. */
 static int prepare(bool at_boot) {
     if (s_state != PRESENCE_UNTRIED) return s_state;
-#if !CONFIG_CAMERA_SC202CS
-    ESP_LOGW(TAG, "This build has no sensor driver for the front camera (CONFIG_CAMERA_SC202CS is off), so Wake when someone is near is hidden.");
+#if !CONFIG_CAMERA_SC202CS || !CONFIG_PADDY_PRESENCE_CAMERA
+    ESP_LOGW(TAG, "The front camera is off in this build (CONFIG_PADDY_PRESENCE_CAMERA, or the sensor driver CONFIG_CAMERA_SC202CS, is off), so Wake when someone is near is hidden.");
     s_state = PRESENCE_UNAVAILABLE;
     return s_state;
 #else
@@ -277,6 +277,9 @@ static int prepare(bool at_boot) {
 }
 
 void presence_boot(bool setting_on, bool ambient, int level) {
+#if !CONFIG_PADDY_PRESENCE_CAMERA
+    s_state = PRESENCE_UNAVAILABLE; /* the camera start-up crashes the Tab5 (see Kconfig): never started, the setting stays hidden */
+#endif
     s_on = setting_on;
     s_amb_boot = ambient;
     s_level = paddy_motion_level_clamp(level);
@@ -451,6 +454,10 @@ static void presence_task(void *arg) {
 
 void presence_start(void) {
     if (s_task) return;
+#if !CONFIG_PADDY_PRESENCE_CAMERA
+    s_state = PRESENCE_UNAVAILABLE;
+    return;
+#endif
     s_booted_ui = true;
     if (xTaskCreateWithCaps(presence_task, "paddy_pres", 8192, NULL, 3, &s_task, MALLOC_CAP_SPIRAM) != pdPASS) {
         ESP_LOGW(TAG, "Could not start the presence task; Wake when someone is near is hidden.");
