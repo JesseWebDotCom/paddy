@@ -59,6 +59,9 @@ func (n *Notifier) Enabled() bool {
 	return n.NtfyURL != "" || n.WebhookURL != "" || n.BarkURL != "" || n.Extra != nil
 }
 
+// Shared says whether the owner set one destination that gets every alert (ntfy topic, web address or Bark). Then nobody is asked about alerts per print.
+func (n *Notifier) Shared() bool { return n.NtfyURL != "" || n.WebhookURL != "" || n.BarkURL != "" }
+
 type msg struct{ text, tags, priority string }
 
 func describe(e events.Event) (msg, bool) {

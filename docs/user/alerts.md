@@ -6,7 +6,7 @@ audience: user
 ---
 # Alerts
 
-When a print starts, Paddy asks if you want alerts. Say yes, pick your name, type your PIN, and you'll hear about it when it finishes, fails, runs out of filament or the printer goes offline.
+If you set one shared alert address (see [One alert for the whole house](#one-alert-for-the-whole-house)), Paddy sends every alert there and never asks. Otherwise, when a print starts, Paddy asks if you want alerts. Say yes, pick your name, type your PIN, and you'll hear about it when it finishes, fails, runs out of filament or the printer goes offline.
 
 ## How it works for the people in your house
 
@@ -49,7 +49,7 @@ A short Wi-Fi blip does not send anything.
 
 ## One alert for the whole house
 
-If you want one shared destination that always gets every alert, no questions asked, set `PADDY_NTFY_URL` to a topic address or `PADDY_WEBHOOK_URL` to a web address. The JSON looks like this:
+If you want one shared destination that always gets every alert, no questions asked, set `PADDY_NTFY_URL` to a topic address, `PADDY_WEBHOOK_URL` to a web address, or `PADDY_BARK_URL` to a Bark router. With any of these set, Paddy stops asking "Want alerts about this print?". The JSON looks like this:
 
 ```
 {"event":"failed","printer":"Garage printer","job":"Benchy","message":"Benchy failed.","time":"2026-12-05T05:11:21Z"}

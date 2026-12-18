@@ -226,3 +226,16 @@ func TestBarkGetsRouterJSONAndStaysQuietOnSuccess(t *testing.T) {
 	case <-time.After(150 * time.Millisecond):
 	}
 }
+
+func TestASharedAddressMeansNobodyIsAsked(t *testing.T) {
+	n := New("", "", "P1S")
+	if n.Shared() {
+		t.Fatal("no shared address yet")
+	}
+	for _, set := range []func(){func() { n.NtfyURL = "http://x/t" }, func() { n.NtfyURL, n.WebhookURL = "", "http://x/h" }, func() { n.WebhookURL, n.BarkURL = "", "http://x/n" }} {
+		set()
+		if !n.Shared() {
+			t.Fatal("a shared address must stop the per-print question")
+		}
+	}
+}

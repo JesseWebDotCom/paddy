@@ -111,7 +111,7 @@ func makeChanged(lk *links, book *spools.Book, store *bambu.Store, det *events.D
 				pp.NewPrint() // a new print: nobody has asked for alerts yet
 				// A print that is already well along was started before Paddy (re)started: the question was asked or
 				// dismissed then, so a server restart must not bring it back.
-				fresh := snapNow.Percent <= 2 && snapNow.Layer <= 3
+				fresh := snapNow.Percent <= 2 && snapNow.Layer <= 3 && !nt.Shared() // one shared alert address: never ask per print
 				store.SetPrint(strconv.FormatInt(e.At.Unix(), 10), fresh)
 			}
 		}
