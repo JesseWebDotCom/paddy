@@ -242,6 +242,29 @@ func TestAutoPauseSendsOnlyPauseAndOnlyWhenOn(t *testing.T) {
 	}
 }
 
+func TestMissingPlatePausesEvenWithAutoPauseOffUnlessTheGuardIsOff(t *testing.T) {
+	e, vs, _ := watchEnv(t)
+	vs.reply.Store(`{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The bare bed shows."}`)
+	e.s.watchOnce(context.Background(), false)
+	if e.p.count() != 0 {
+		t.Fatal("paused after one look")
+	}
+	e.s.watchOnce(context.Background(), false)
+	if e.p.count() != 1 || !strings.Contains(string(e.p.got[0]), "pause") {
+		t.Fatalf("a missing plate must pause the print: %d commands", e.p.count())
+	}
+	e2, vs2, _ := watchEnv(t)
+	vs2.reply.Store(`{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The bare bed shows."}`)
+	c := e2.s.pw.store.Config()
+	c.NoPlateGuard = true
+	e2.s.pw.store.SetConfig(c)
+	e2.s.watchOnce(context.Background(), false)
+	e2.s.watchOnce(context.Background(), false)
+	if e2.p.count() != 0 {
+		t.Fatal("the guard is off: no pause")
+	}
+}
+
 func (r *rec) count() int { r.mu.Lock(); defer r.mu.Unlock(); return len(r.got) }
 
 func (e *env) rpc(token, body string) (int, map[string]any) {

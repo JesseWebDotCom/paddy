@@ -848,3 +848,19 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 @media (prefers-reduced-motion:reduce){.hs .nzs{animation:none}}
 
 .hs .fnote{position:absolute;left:calc(50% + 4px);right:var(--s-margin);top:308px;font-size:7.4px;color:var(--s-muted);white-space:nowrap;overflow:hidden}.pt .hs .fnote{left:var(--s-margin);right:var(--s-margin);top:500px}
+
+/* the far view (the clock screen): words as large as the canvas allows, read from across the room */
+.hs .far{position:absolute;inset:0;padding:30px 34px 22px;display:flex;flex-direction:column;justify-content:center;gap:8px;line-height:1.02;color:#eef0f5;
+ transform:translate(var(--fx,0),var(--fy,0));filter:brightness(var(--dim,.6))}
+.hs .far.al{filter:none;color:#fff}
+.hs .far .fc{position:absolute;top:10px;right:16px;font-size:20px;font-weight:300;color:#aeb3c0;line-height:1}
+.hs .far .f1{font-size:92px;font-weight:900;letter-spacing:-.02em;text-transform:uppercase;color:var(--kc,#5aa0ff);white-space:nowrap}
+.hs .far .f2{font-size:74px;font-weight:800;white-space:nowrap}
+.hs .far .f3{font-size:58px;font-weight:700;color:#d5d9e3;white-space:nowrap}
+.hs .far .f4{font-size:34px;font-weight:700;white-space:nowrap}
+.hs .far.run .f1{font-size:104px}
+.hs .far .fb{height:22px;border-radius:11px;background:#252932;margin-top:12px;overflow:hidden}
+.hs .far .fb i{display:block;height:100%;border-radius:11px;background:linear-gradient(90deg,color-mix(in srgb,var(--kc,#5aa0ff) 67%,transparent),var(--kc,#5aa0ff))}
+.hs .far.al .f1,.hs .far.al .f2,.hs .far.al .f3,.hs .far.al .f4,.hs .far.al .fc{color:#fff}
+.hs .far.al .fb{background:rgba(255,255,255,.35)}.hs .far.al .fb i{background:#fff}
+.pt .hs .far .f1{font-size:76px}.pt .hs .far.run .f1{font-size:84px}.pt .hs .far .f2{font-size:56px}.pt .hs .far .f3{font-size:44px}

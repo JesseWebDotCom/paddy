@@ -236,6 +236,23 @@ function hsSaverHtml(o,ctx){
  return `<div class="blk${alert}${pc>=0?' hasp':''}" style="left:${ctx.pos.x}px;top:${ctx.pos.y}px;--kc:${kcol}"><div class="clk">${esc(ctx.clock)}</div><div class="st2 hfl">${esc(o.status)}</div>${lead?`<div class="t2 hfl${o.time>=0?'':' txt'}">${esc(lead)}</div>`:''}${sub?`<div class="r2 hfl">${esc(sub)}</div>`:''}${pc>=0?`<div class="hp2">${pc}%</div>`:''}${o.alert?`<div class="r2 al2 hfl">${esc(o.alert)}</div>`:''}${o.bar>=0?`<div class="b2"><i style="width:${o.bar}%"></i></div>`:''}${safety}</div>`;
 }
 
+// The far view: the clock screen read from across the room. The words fill the whole screen: the status, then the percent, then when it is done, then a
+// full-width bar. The clock is small in a corner. The whole block drifts a few pixels each minute so no pixel stays lit by the same letter.
+// o: psSaver's answer. ctx: {clock, doneAt:'Done at 10:28 PM' or '', safety, n: the minute number}
+function hsFarHtml(o,ctx){
+ const kcol={printing:'#5aa0ff',warming:'#ffb347',paused:'#ffb347',cooling:'#7fc4ee',done:'#5fdc94',failed:'#ff6b6b',ready:'#b4bac4',offline:'#b4bac4'}[o.kind]||'#b4bac4';
+ const alert=o.level?' al '+o.level:'';
+ const a=2*Math.PI*((ctx.n||0)%12)/12,fx=Math.round(Math.cos(a)*10),fy=Math.round(Math.sin(a)*8);
+ const run=o.kind==='printing'||o.kind==='paused';
+ let l2='',l3='';
+ if(run){l2=(o.bar>=0?o.bar:0)+'% Complete';l3=ctx.doneAt||''}
+ else if(o.kind==='warming'){l2=o.bar>=0?o.bar+'% warm':'';l3=ctx.doneAt?ctx.doneAt.replace(/^Done at/,'Ready by'):''}
+ else{l2=o.line1||'';l3=o.line2||''}
+ const al=o.alert?`<div class="f4 hfl">${esc(o.alert)}</div>`:'';
+ const bar=o.bar>=0?`<div class="fb"><i style="width:${o.bar}%"></i></div>`:'';
+ return `<div class="far${alert}${run?' run':''}" style="--kc:${kcol};--fx:${fx}px;--fy:${fy}px"><div class="fc">${esc(ctx.clock)}</div><div class="f1 hfl">${esc(o.status)}</div>${l2?`<div class="f2 hfl">${esc(l2)}</div>`:''}${l3?`<div class="f3 hfl">${esc(l3)}</div>`:''}${al}${bar}</div>`;
+}
+
 /* ---------- drawing the home ---------- */
 // h: {name, wifi:'ok'|'st'|'bad', pg, ai:{k,ic,label,go}|null, spools:[{c,act,dim}], light}
 function hsHeader(h){

@@ -489,7 +489,7 @@ function saverScr(){
  const o=psSaver({band:S.band,mode:S.mode,conn:S.conn,pct:S.pct,remMin:rm,readyBy:rm?eta().replace('Done at ',''):'',now:Date.now()/1000,endedAt:S.endedAt,bed:S.bed,nozzle:S.nozzle,stage:S.stage,ai:live?psAi(S.watch,Date.now()/1000):null,units:S.units});
  const cw=PT?HS.PW:HS.W,ch=PT?HS.PH:HS.H,pos=hsSaverPos(Math.floor(Date.now()/60000),cw,ch,HS_SV.W,HS_SV.H);
  const hot=S.band===2;
- return `<div class="hs sv ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.4,2:.6,3:.9}[dimClamp(S.dimLv)]}"><div class="hcv">${hsSaverHtml(o,{clock:hm,safety:(live||hot)&&S.conn==='ok',pos})}</div></div>`}
+ return `<div class="hs sv ${o.level}${o.kind==='offline'?'':' k-'+o.kind}" style="--dim:${{1:.65,2:.85,3:1}[dimClamp(S.dimLv)]}"><div class="hcv">${hsFarHtml(o,{clock:hm,doneAt:live&&rm?eta():'',n:Math.floor(Date.now()/60000)})}</div></div>`}
 // ---------- the saver stages: full, dim (a clock that roams), off ----------
 const aiBad=()=>{const a=psAi(S.watch,Date.now()/1000);return !!(a&&(a.k==='possible'||a.k==='failing'))};
 const anyAlert=()=>S.alerts.length>0||aiBad()||['runout','lowfil','failed'].includes(S.mode)||S.sheet==='qprompt';

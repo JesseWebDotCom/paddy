@@ -169,6 +169,9 @@ func (s *Server) watchTick(now time.Time) {
 	if now.Before(pw.fastUntil) {
 		every = watch.EmergencyEvery // smoke or flame was just seen: keep looking closely for a while
 	}
+	if st.Phase == "printing" && st.Layer <= 5 && !cfg.NoPlateGuard && every > time.Minute {
+		every = time.Minute // the first layers: a missing plate or a bad start shows here, so look every minute, not every few
+	}
 	due := final || stage != "" || now.Sub(pw.lastRun) >= every
 	if due {
 		pw.lastRun = now
@@ -428,7 +431,8 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 		if s.Alerts != nil {
 			s.Alerts.Handle(events.Event{Type: events.Watch, Job: v.Job, Detail: detail, At: time.Now()})
 		}
-		if cfg.AutoPause && v.Status == "failing" && d.Level == 2 { // an error confirmed by several verdicts, never one picture
+		plate := watch.PlateMissing(v.Problem) && !cfg.NoPlateGuard // no build plate: pause even with automatic pausing off
+		if (cfg.AutoPause || plate) && v.Status == "failing" && d.Level == 2 { // an error confirmed by several verdicts, never one picture
 			if err := s.pausePrint("AI Watch paused the print: " + v.Reason); err != nil {
 				log.Printf("AI Watch could not pause: %v", err)
 			}
@@ -440,7 +444,7 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 // pausePrint sends the pause command. It is the one command AI Watch can send, and only when the owner turned automatic pausing on.
 func (s *Server) pausePrint(why string) error {
 	st := s.Store.Snapshot()
-	if st.Phase != "printing" {
+	if st.Phase != "printing" && st.Phase != "prepare" {
 		return errors.New("The printer is not printing.")
 	}
 	b, err := s.build(cmdReq{Action: "pause"})

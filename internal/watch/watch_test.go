@@ -375,7 +375,11 @@ func TestSmokeAndFlameAreFailingButNeedTwoLooksInThirtySeconds(t *testing.T) {
 func TestPrinterProblemsAreKnownWords(t *testing.T) {
 	for _, p := range []string{"toolhead-off", "plate-off", "plate-missing", "knocked-loose", "toolhead-hit"} {
 		v, err := ParseVerdict(`{"status":"warning","problem":"` + p + `","confidence":0.6,"reason":"Look."}`)
-		if err != nil || v.Problem != p || v.Status != "warning" {
+		want := "warning"
+		if p == "plate-missing" {
+			want = "failing" // a missing plate is never only a warning
+		}
+		if err != nil || v.Problem != p || v.Status != want {
 			t.Fatalf("%s: %+v %v", p, v, err)
 		}
 		if !strings.Contains(Prompt, p) {
@@ -546,5 +550,29 @@ func TestStartLookNamesAMissingPlate(t *testing.T) {
 	v, err := ParseVerdict(`{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The heated bed is bare."}`)
 	if err != nil || ClassOf(v) != ClassPrint || v.Problem != "plate-missing" {
 		t.Fatalf("%+v %v", v, err)
+	}
+}
+
+func TestMissingPlateIsConfirmedByTwoLooksAndRechecksFast(t *testing.T) {
+	var tr Tracker
+	v := Verdict{At: 1000, Job: "j", Status: "warning", Problem: "plate-missing", Confidence: 0.8, Reason: "Bare bed."}
+	if err := v.Normalize(); err != nil || v.Status != "failing" {
+		t.Fatalf("plate-missing must be failing: %+v %v", v, err)
+	}
+	d := tr.Observe(v, "failing")
+	if d.Level != 0 || d.Recheck != RecheckEmerg {
+		t.Fatalf("one look only asks for a quick second look: %+v", d)
+	}
+	v.At = 1060
+	d = tr.Observe(v, "failing")
+	if d.Level != 2 || !d.Alert {
+		t.Fatalf("two looks within %ds confirm a missing plate: %+v", PlateSpan, d)
+	}
+	var slow Tracker
+	v.At = 2000
+	slow.Observe(v, "failing")
+	v.At = 2000 + PlateSpan + 10
+	if d = slow.Observe(v, "failing"); d.Level == 2 {
+		t.Fatal("looks further apart than the span do not confirm")
 	}
 }
