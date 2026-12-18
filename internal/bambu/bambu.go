@@ -193,10 +193,11 @@ type State struct {
 	// Health is the worst row of the Health page ("ok", "warn" or "bad"), filled in for each screen as the state is sent; the header icon follows it.
 	Health string `json:"health,omitempty"`
 
-	AskAlerts bool   `json:"askAlerts"`       // a print just started and nobody has answered "want alerts?"
-	Plate     int    `json:"plate,omitempty"` // which plate is printing
-	Skipped   []int  `json:"skipped"`         // object ids already skipped
-	Phase     string `json:"phase"`           // idle, prepare, printing, paused, done, failed, offline
+	AlertsTo  string `json:"alertsTo,omitempty"` // where every alert goes when the owner set one shared address ("Bark"); empty: people choose their own
+	AskAlerts bool   `json:"askAlerts"`          // a print just started and nobody has answered "want alerts?"
+	Plate     int    `json:"plate,omitempty"`    // which plate is printing
+	Skipped   []int  `json:"skipped"`            // object ids already skipped
+	Phase     string `json:"phase"`              // idle, prepare, printing, paused, done, failed, offline
 	// SoundTest is when (unix milliseconds) someone asked the Tab5 to play its test chime; a screen plays it when the number changes.
 	SoundTest int64 `json:"soundTest,omitempty"`
 	// EndedAt is when the server saw the print finish or fail (unix seconds); 0 when it did not see it happen, so the result is old news.
@@ -304,6 +305,13 @@ func (st *Store) SetPrint(id string, ask bool) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	st.s.PrintID, st.s.AskAlerts = id, ask
+}
+
+// SetAlertsTo says where the owner sent every alert (shown in Menu, Alerts).
+func (st *Store) SetAlertsTo(d string) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.s.AlertsTo = d
 }
 
 // ClearAsk stops asking about alerts for the current print.

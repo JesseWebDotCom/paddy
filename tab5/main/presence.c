@@ -98,14 +98,31 @@ static TaskHandle_t s_task;
 
 /* ---- the crash marker (nvs namespace "paddy": pres_try = 1 while the camera is starting, pres_bad = the build that failed) ---- */
 
-static int guard_try(void) {
+/* NVS reads on a PSRAM stack assert too (esp_flash_read takes the cache offline; seen on the unit 2026-12-18, the real cause of the
+ * "Wake when near" reboot). So the marker reads also run on a short internal-stack task. */
+typedef struct { int32_t v; char bad[40]; TaskHandle_t who; } nvsr_t;
+static void nvs_read_task(void *arg) {
+    nvsr_t *r = arg;
     nvs_handle_t h;
-    int32_t v = 0;
+    size_t n = sizeof r->bad;
     if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) {
-        nvs_get_i32(h, "pres_try", &v);
+        nvs_get_i32(h, "pres_try", &r->v);
+        nvs_get_str(h, "pres_bad", r->bad, &n);
         nvs_close(h);
     }
-    return (int)v;
+    xTaskNotifyGive(r->who);
+    vTaskDelete(NULL);
+}
+static void nvs_read_marks(nvsr_t *r) {
+    memset(r, 0, sizeof *r);
+    r->who = xTaskGetCurrentTaskHandle();
+    if (xTaskCreate(nvs_read_task, "pres_nvr", 3072, r, 5, NULL) == pdPASS) ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(3000));
+}
+
+static int guard_try(void) {
+    nvsr_t r;
+    nvs_read_marks(&r);
+    return (int)r.v;
 }
 
 /* The presence task keeps its stack in PSRAM, and a flash write (NVS) asserts when it runs on a PSRAM stack. So the writes run on a short task with an
@@ -133,14 +150,9 @@ static void nvs_write_internal(int v, const char *bad) {
 static void guard_set(int v) { nvs_write_internal(v, NULL); }
 
 static bool bad_here(void) {
-    nvs_handle_t h;
-    char v[40] = "";
-    size_t n = sizeof v;
-    if (nvs_open("paddy", NVS_READONLY, &h) == ESP_OK) {
-        nvs_get_str(h, "pres_bad", v, &n);
-        nvs_close(h);
-    }
-    return v[0] && !strcmp(v, esp_app_get_description()->version);
+    nvsr_t r;
+    nvs_read_marks(&r);
+    return r.bad[0] && !strcmp(r.bad, esp_app_get_description()->version);
 }
 
 static void mark_bad(const char *why) {
@@ -181,17 +193,25 @@ static void close_camera(void) {
  * is not what it was before Wi-Fi started and a shortage asks for a restart instead of failing for good. */
 static int prepare(bool at_boot) {
     if (s_state != PRESENCE_UNTRIED) return s_state;
-#if !CONFIG_CAMERA_SC202CS
-    ESP_LOGW(TAG, "This build has no sensor driver for the front camera (CONFIG_CAMERA_SC202CS is off), so Wake when someone is near is hidden.");
+#if !CONFIG_CAMERA_SC202CS || !CONFIG_PADDY_PRESENCE_CAMERA
+    ESP_LOGW(TAG, "The front camera is off in this build (CONFIG_PADDY_PRESENCE_CAMERA, or the sensor driver CONFIG_CAMERA_SC202CS, is off), so Wake when someone is near is hidden.");
     s_state = PRESENCE_UNAVAILABLE;
     return s_state;
 #else
+#if CONFIG_PADDY_PRESENCE_DIAG
+    if (false) {
+#else
     if (bad_here()) {
+#endif
         ESP_LOGW(TAG, "The front camera failed on this build earlier; not trying again until an update.");
         s_state = PRESENCE_UNAVAILABLE;
         return s_state;
     }
+#if CONFIG_PADDY_PRESENCE_DIAG
+    if (guard_try() == 99) {
+#else
     if (guard_try() == 1) {
+#endif
         mark_bad("the last start-up of the camera never finished (a crash or a reset)");
         return s_state;
     }
@@ -277,6 +297,9 @@ static int prepare(bool at_boot) {
 }
 
 void presence_boot(bool setting_on, bool ambient, int level) {
+#if !CONFIG_PADDY_PRESENCE_CAMERA
+    s_state = PRESENCE_UNAVAILABLE; /* the camera option is off in this build: never started, the setting stays hidden */
+#endif
     s_on = setting_on;
     s_amb_boot = ambient;
     s_level = paddy_motion_level_clamp(level);
@@ -451,6 +474,10 @@ static void presence_task(void *arg) {
 
 void presence_start(void) {
     if (s_task) return;
+#if !CONFIG_PADDY_PRESENCE_CAMERA
+    s_state = PRESENCE_UNAVAILABLE;
+    return;
+#endif
     s_booted_ui = true;
     if (xTaskCreateWithCaps(presence_task, "paddy_pres", 8192, NULL, 3, &s_task, MALLOC_CAP_SPIRAM) != pdPASS) {
         ESP_LOGW(TAG, "Could not start the presence task; Wake when someone is near is hidden.");

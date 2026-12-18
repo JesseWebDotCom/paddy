@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -375,7 +376,11 @@ func TestSmokeAndFlameAreFailingButNeedTwoLooksInThirtySeconds(t *testing.T) {
 func TestPrinterProblemsAreKnownWords(t *testing.T) {
 	for _, p := range []string{"toolhead-off", "plate-off", "plate-missing", "knocked-loose", "toolhead-hit"} {
 		v, err := ParseVerdict(`{"status":"warning","problem":"` + p + `","confidence":0.6,"reason":"Look."}`)
-		if err != nil || v.Problem != p || v.Status != "warning" {
+		want := "warning"
+		if p == "plate-missing" {
+			want = "failing" // a missing plate is never only a warning
+		}
+		if err != nil || v.Problem != p || v.Status != want {
 			t.Fatalf("%s: %+v %v", p, v, err)
 		}
 		if !strings.Contains(Prompt, p) {
@@ -546,5 +551,49 @@ func TestStartLookNamesAMissingPlate(t *testing.T) {
 	v, err := ParseVerdict(`{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The heated bed is bare."}`)
 	if err != nil || ClassOf(v) != ClassPrint || v.Problem != "plate-missing" {
 		t.Fatalf("%+v %v", v, err)
+	}
+}
+
+func TestMissingPlateIsConfirmedByTwoLooksAndRechecksFast(t *testing.T) {
+	var tr Tracker
+	v := Verdict{At: 1000, Job: "j", Status: "warning", Problem: "plate-missing", Confidence: 0.8, Reason: "Bare bed."}
+	if err := v.Normalize(); err != nil || v.Status != "failing" {
+		t.Fatalf("plate-missing must be failing: %+v %v", v, err)
+	}
+	d := tr.Observe(v, "failing")
+	if d.Level != 0 || d.Recheck != RecheckEmerg {
+		t.Fatalf("one look only asks for a quick second look: %+v", d)
+	}
+	v.At = 1060
+	d = tr.Observe(v, "failing")
+	if d.Level != 2 || !d.Alert {
+		t.Fatalf("two looks within %ds confirm a missing plate: %+v", PlateSpan, d)
+	}
+	var slow Tracker
+	v.At = 2000
+	slow.Observe(v, "failing")
+	v.At = 2000 + PlateSpan + 10
+	if d = slow.Observe(v, "failing"); d.Level == 2 {
+		t.Fatal("looks further apart than the span do not confirm")
+	}
+}
+
+func TestSaveFrameKeepsFlaggedLooksWithTheirVerdict(t *testing.T) {
+	st, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := st.SaveFrame(Verdict{At: 1000, Job: "Pen pot", Status: "ok"}, []byte("x")); n != "" {
+		t.Fatal("a plain good look must not be kept")
+	}
+	n := st.SaveFrame(Verdict{At: 1000, Job: "Pen pot", Status: "failing", Problem: "plate-missing"}, []byte("jpg"))
+	if n == "" || !strings.Contains(n, "failing-plate-missing_Pen-pot") {
+		t.Fatalf("name: %q", n)
+	}
+	if _, err := os.Stat(filepath.Join(st.dir, "watch-frames", n+".json")); err != nil {
+		t.Fatal("the verdict must be kept beside the picture")
+	}
+	if st.SaveFrame(Verdict{At: 1001, Job: "j", Status: "ok", Stage: StageStart}, []byte("jpg")) == "" {
+		t.Fatal("the look before the print is kept even when good")
 	}
 }

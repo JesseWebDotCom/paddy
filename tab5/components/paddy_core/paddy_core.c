@@ -488,6 +488,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "zone")) return js_string(j, s->zone, sizeof s->zone);
     if (!strcmp(k, "utcOffset")) { if (!js_int(j, &s->utc_offset)) return false; s->has_utc = true; return true; }
     if (!strcmp(k, "askAlerts")) return js_bool(j, &s->ask_alerts);
+    if (!strcmp(k, "alertsTo")) return js_string(j, s->alerts_to, sizeof s->alerts_to);
     if (!strcmp(k, "plate")) return js_int(j, &s->plate);
     if (!strcmp(k, "printId")) { /* a string of unix seconds; a bare number is accepted too */
         char tmp[24];
@@ -2498,6 +2499,7 @@ static const struct { int what; const char *method, *path; } API_ROUTES[] = {
     {PADDY_API_OBJECTS, "GET", "/api/print/objects"},
     {PADDY_API_PRINTINFO, "GET", "/api/print/info"},
     {PADDY_API_HEALTH, "GET", "/api/health"},
+    {PADDY_API_ALTEST, "POST", "/api/alerts/test-shared"},
     {PADDY_API_SKIP, "POST", "/api/print/skip"},
     {PADDY_API_TLIST, "GET", "/api/timelapse"},
     {PADDY_API_TDELETE, "POST", "/api/timelapse/delete"},

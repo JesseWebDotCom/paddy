@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -47,7 +48,9 @@ type Config struct {
 	Model     string `json:"model"`     // the model name the server knows
 	Minutes   int    `json:"minutes"`   // how often to look while a print runs (1 to 60)
 	Threshold string `json:"threshold"` // warning: alert on a warning or worse; failing: only on failing
-	AutoPause bool   `json:"autoPause"` // pause the print when the watch is sure it is failing. Off unless the owner typed ConfirmAutoPause.
+	// NoPlateGuard turns off the one automatic pause that needs no typed phrase: a print started with no build plate in the printer. Off (guard active) by default.
+	NoPlateGuard bool `json:"noPlateGuard,omitempty"`
+	AutoPause    bool `json:"autoPause"` // pause the print when the watch is sure it is failing. Off unless the owner typed ConfirmAutoPause.
 }
 
 // Default is the first-run setting: off, pointing at MaiPai Home.
@@ -144,7 +147,7 @@ func ClassOf(v Verdict) string {
 var fineWords = []string{"mostly intact", "appears fine", "looks fine", "appears normal", "looks normal", "no sign of", "no signs of", "not detached", "hard to confirm", "hard to tell", "cannot confirm", "can't confirm"}
 
 func inconsistent(v Verdict) bool {
-	if v.Status == "ok" || Emergency(v.Problem) || ClassOf(v) != ClassPrint {
+	if v.Status == "ok" || Critical(v.Problem) || ClassOf(v) != ClassPrint {
 		return false
 	}
 	r := strings.ToLower(v.Reason)
@@ -155,6 +158,16 @@ func inconsistent(v Verdict) bool {
 	}
 	return false
 }
+
+// PlateMissing says whether a problem is the missing build plate. The nozzle would print onto the bare bed, so it is treated like an emergency: it
+// counts as failing, two looks in a few seconds confirm it, and the print is paused (unless the owner turned the plate guard off).
+func PlateMissing(problem string) bool { return problem == "plate-missing" }
+
+// Critical is a problem that is confirmed fast (two looks close together) and re-checked after seconds, not minutes.
+func Critical(problem string) bool { return Emergency(problem) || PlateMissing(problem) }
+
+// PlateSpan is how close together two plate-missing looks must be to confirm it.
+const PlateSpan = 90 // seconds
 
 // Emergency says whether a problem is smoke or flame. Such a verdict is failing, whatever the model called it, and raises an alert at once.
 func Emergency(problem string) bool { return problem == "smoke" || problem == "flame" }
@@ -191,8 +204,8 @@ func (v *Verdict) Normalize() error {
 			v.Confidence = 0.5
 		}
 	}
-	if Emergency(v.Problem) && v.Status != "ok" {
-		v.Status = "failing" // smoke or flame is never "only a warning"
+	if Critical(v.Problem) && v.Status != "ok" {
+		v.Status = "failing" // smoke, flame or a missing plate is never "only a warning"
 	}
 	if v.Class == ClassUnclear && v.Status != "ok" { // unclear never raises anything
 		v.Status, v.Problem = "ok", "none"
@@ -223,7 +236,7 @@ func (v *Verdict) Normalize() error {
 // Prompt is the fixed instruction every model gets.
 const Prompt = `You watch a 3D print on a Bambu Lab printer through its camera, which looks down into the printer at the build plate. Look at the picture and say whether the print looks right.
 A good print is a solid part standing on the plate: smooth walls, layers lined up, the nozzle above it. A failed print looks like loose, tangled strands of filament piled on the plate (spaghetti), a part lying on its side or off the plate (detached), a lump of filament stuck to the nozzle (blob), layers that slid sideways (layer-shift), or a nozzle laying down nothing over a part that stops growing (no-extrusion). A picture that is mostly strands or a heap of thin lines instead of a solid part is spaghetti, even when it is blurry.
-Also look for the printer itself going wrong: the nozzle or toolhead hanging loose, dangling or tilted away from where it should be (toolhead-off); the build plate fallen, tilted or out of place (plate-off); no build plate in the printer at all, so the bare heated bed shows (plate-missing); a print that was knocked loose and now sits off its spot or on its side while still printing (knocked-loose); or the toolhead pushing into or having struck the print, with the part knocked or torn (toolhead-hit).
+Also look for the printer itself going wrong: the nozzle or toolhead hanging loose, dangling or tilted away from where it should be (toolhead-off); the build plate fallen, tilted or out of place (plate-off); no build plate in the printer at all, so the bare heated bed shows (plate-missing: answer failing, because the nozzle will hit the bed; a missing plate looks like a plain dark metal or black bed with no textured sheet and no print on it, usually with a few small magnets or a bare edge visible, while a nozzle is printing or about to print on it); a print that was knocked loose and now sits off its spot or on its side while still printing (knocked-loose); or the toolhead pushing into or having struck the print, with the part knocked or torn (toolhead-hit).
 Smoke or flame is an emergency: wisps or a haze of smoke rising from the printer, the nozzle or the part, or any flame or glowing fire, is problem smoke or flame with status failing. Steam, dust and a bright light are not smoke.
 The toolhead, the gantry and the nozzle are normally blurred while they move: that is normal and never a problem. Judge only the printed part, the build plate and the filament.
 Pick one class for what you see and say why in one sentence: print (the part, the plate or the printer going wrong, as above), safety (smoke or flame), camera (no picture or a black picture, a frozen picture, the lens blocked, the whole picture blurred, steam or glare covering the part), light (too dark to judge the part) or unclear (the part is in view but this one picture cannot be judged, for example it is partly hidden by the moving toolhead). Use unclear, with status ok, instead of warning when you cannot tell: never answer warning just because the picture is imperfect.
@@ -259,7 +272,7 @@ func stageNote(in Input) string {
 	switch in.Stage {
 	case StageStart:
 		n := " The print has not started yet. If any object, part or debris is already on the build plate, answer warning with problem plate-not-clear."
-		n += " Then look at the build plate itself. If the heated bed is bare and there is no build plate on it, answer warning with problem plate-missing (that is not a plate-type question)."
+		n += " Then look at the build plate itself. If the heated bed is bare and there is no build plate on it, answer failing with problem plate-missing (that is not a plate-type question)."
 		if in.BedType != "" {
 			n += " The file was sliced for a " + in.BedType + ". If it clearly looks like another kind of plate, answer warning with problem plate-type and a confidence of 0.5 or less. Plates are hard to tell apart on a camera: never claim to be sure."
 		} else {
@@ -647,10 +660,14 @@ func (t *Tracker) Observe(v Verdict, threshold string) Decision {
 			}
 		}
 	}
-	if Emergency(v.Problem) {
+	if Critical(v.Problem) {
 		c := 0
+		span := int64(EmergSpan)
+		if PlateMissing(v.Problem) {
+			span = PlateSpan
+		}
 		for _, p := range t.run {
-			if v.At-p.At <= EmergSpan {
+			if v.At-p.At <= span {
 				c++
 			}
 		}
@@ -678,7 +695,7 @@ func (t *Tracker) Observe(v Verdict, threshold string) Decision {
 	switch {
 	case lvl == 0 && n < maxRun:
 		d.Recheck = RecheckAfter
-		if Emergency(v.Problem) {
+		if Critical(v.Problem) {
 			d.Recheck = RecheckEmerg
 		}
 	case lvl == 1 && failing > 0 && n < maxRun:
@@ -707,6 +724,56 @@ type Store struct {
 	mu   sync.Mutex
 	cfg  Config
 	hist []Verdict
+}
+
+// keepFrames is how many saved look pictures the data folder keeps (the oldest go first).
+const keepFrames = 400
+
+// SaveFrame keeps the camera picture behind a look, with its verdict beside it, in <data>/watch-frames. It keeps every look that found something
+// (a warning, an error, a camera or light finding) and the looks with a question of their own (before the print, the first layers, the end), so a
+// failed print leaves labelled pictures to learn from. Plain good looks in the middle of a print are not kept. It returns the file name, or "".
+func (s *Store) SaveFrame(v Verdict, frame []byte) string {
+	if len(frame) == 0 || (v.Status == "ok" && v.Stage == "") {
+		return ""
+	}
+	dir := filepath.Join(s.dir, "watch-frames")
+	if os.MkdirAll(dir, 0o700) != nil {
+		return ""
+	}
+	job := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return '-'
+	}, v.Job)
+	if len(job) > 40 {
+		job = job[:40]
+	}
+	name := fmt.Sprintf("%s_%s-%s_%s", time.Unix(v.At, 0).Format("20060102-150405"), v.Status, v.Problem, job)
+	if v.Stage != "" {
+		name += "_" + v.Stage
+	}
+	meta, _ := json.Marshal(v)
+	if os.WriteFile(filepath.Join(dir, name+".jpg"), frame, 0o600) != nil {
+		return ""
+	}
+	os.WriteFile(filepath.Join(dir, name+".json"), meta, 0o600)
+	if ents, err := os.ReadDir(dir); err == nil {
+		var jpgs []string
+		for _, e := range ents {
+			if strings.HasSuffix(e.Name(), ".jpg") {
+				jpgs = append(jpgs, e.Name())
+			}
+		}
+		sort.Strings(jpgs) // the name starts with the time, so oldest first
+		for len(jpgs) > keepFrames {
+			base := strings.TrimSuffix(jpgs[0], ".jpg")
+			os.Remove(filepath.Join(dir, base+".jpg"))
+			os.Remove(filepath.Join(dir, base+".json"))
+			jpgs = jpgs[1:]
+		}
+	}
+	return name
 }
 
 func Open(dir string) (*Store, error) {

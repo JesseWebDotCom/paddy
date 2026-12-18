@@ -12,7 +12,7 @@ enum {
     F_LIB_TAB, F_PG, F_OPEN_FILE, F_PLATE_SEL, F_MAP, F_OPT, F_START, F_START_GO, F_QUEUE_ADD, F_LIBDEL,
     F_QSTART, F_QREMOVE, F_PLATE_YES, F_PLATE_NO, F_PFSTART, F_COSTS_STEP, F_COSTS_CUR, F_COSTS_TL, F_COSTS_LIGHT, F_PRINTER_PICK,
     F_OBJ_TOGGLE, F_OBJ_SKIP, F_TLDEL, F_APPROVE, F_APPROVE_VIEW, F_DENY, F_ROLE, F_DEVDEL,
-    F_PTEST, F_PREMOVE, F_PADD, F_CONF_OK, F_SHEET_CLOSE, F_PPIN_DIGIT, F_PPIN_DEL, F_PPIN_GO,
+    F_ALTEST, F_PTEST, F_PREMOVE, F_PADD, F_CONF_OK, F_SHEET_CLOSE, F_PPIN_DIGIT, F_PPIN_DEL, F_PPIN_GO,
     F_TL_TAB, F_TV_SYNC, F_TVDEL,
     F_TIP_OPEN, F_TIP_GOT, F_TIP_HIDE, F_TIPS_SWITCH, F_TIPS_RESET
 };
@@ -668,6 +668,15 @@ static void feat_build_devices(lv_obj_t *r) {
 #define PPL_PER 4
 
 static void feat_build_people(lv_obj_t *r) {
+    if (G.st.alerts_to[0]) { /* the owner set one address for every alert: nobody picks their own, nobody is asked per print */
+        char t[80];
+        top_sub(r, "Alerts", false);
+        snprintf(t, sizeof t, "Every alert goes to %s", G.st.alerts_to);
+        lab(r, t, 44, P.text, PADX + 8, 140, PW - 16, LV_TEXT_ALIGN_LEFT);
+        lab(r, "One address for the whole house, set on the server. Nobody is asked per print. You get a failed print, filament that ran out, an AI Watch alert or pause, a safety alert and the printer going offline. A finished print sends nothing.", 30, P.dim, PADX + 8, 220, PW - 16, LV_TEXT_ALIGN_LEFT);
+        btn(r, PADX, 720 - 24 - 88, PW, 88, "Send a test alert", 34, K_PRI, A_F, F_ALTEST, 0);
+        return;
+    }
     top_sub(r, "Alert people", false);
     int n = G.people_n;
     f_page_clamp(PK_DEV, n, PPL_PER);
@@ -1072,7 +1081,7 @@ static bool f_is_control(int s) {
     switch (s) {
     case F_START: case F_START_GO: case F_QUEUE_ADD: case F_LIBDEL: case F_QSTART: case F_QREMOVE: case F_PLATE_YES: case F_PFSTART:
     case F_COSTS_STEP: case F_COSTS_CUR: case F_COSTS_TL: case F_COSTS_LIGHT: case F_OBJ_SKIP: case F_TLDEL: case F_TV_SYNC: case F_TVDEL: case F_APPROVE: case F_APPROVE_VIEW:
-    case F_DENY: case F_ROLE: case F_PTEST: case F_PREMOVE: case F_CONF_OK:
+    case F_DENY: case F_ROLE: case F_ALTEST: case F_PTEST: case F_PREMOVE: case F_CONF_OK:
     case F_TIP_HIDE: case F_TIPS_SWITCH: case F_TIPS_RESET:
         return true;
     default:
@@ -1313,6 +1322,9 @@ static void feat_act(int s, int k) {
         FT.ppin[0] = 0;
         FT.err[0] = 0;
         f_sheet(F_SHEET_PPIN);
+        return;
+    case F_ALTEST:
+        f_post(PADDY_API_ALTEST, "{}");
         return;
     case F_PADD:
         paddy_al_open(&G.al, &G.st);
@@ -1581,6 +1593,18 @@ static void feat_http(int what, int status, const char *body, size_t len) {
     case PADDY_API_ROLE: case PADDY_API_DEVDEL:
         f_toast_status(status, body, len, NULL);
         f_get(PADDY_API_DEVICES);
+        break;
+    case PADDY_API_ALTEST:
+        if (status == 204 || status == 200) paddy_ui_notice("Test sent. Check your phone.", false);
+        else if (status < 0) paddy_ui_notice("Can't reach Paddy. Check the server is running.", true);
+        else {
+            char tmp[160];
+            size_t n = len < sizeof tmp - 1 ? len : sizeof tmp - 1;
+            memcpy(tmp, body ? body : "", n);
+            tmp[n] = 0;
+            paddy_trim_text(tmp, FT.err, sizeof FT.err);
+            paddy_ui_notice(FT.err[0] ? FT.err : "The test alert did not go out.", true);
+        }
         break;
     case PADDY_API_PTEST: case PADDY_API_PREMOVE:
         if (status == 204 || status == 200) {

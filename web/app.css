@@ -848,3 +848,44 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 @media (prefers-reduced-motion:reduce){.hs .nzs{animation:none}}
 
 .hs .fnote{position:absolute;left:calc(50% + 4px);right:var(--s-margin);top:308px;font-size:7.4px;color:var(--s-muted);white-space:nowrap;overflow:hidden}.pt .hs .fnote{left:var(--s-margin);right:var(--s-margin);top:500px}
+
+/* the far view (the clock screen): the status in color, then the finish time as the biggest thing, read from across the room */
+.hs .far{position:absolute;inset:0;padding:18px 34px 20px;display:flex;flex-direction:column;justify-content:center;gap:6px;line-height:1.02;color:#f2f4f8;
+ transform:translate(var(--fx,0),var(--fy,0));filter:brightness(var(--dim,.6))}
+.hs .far.al{filter:none;color:#fff}
+.hs .far .fh{display:flex;align-items:center;gap:16px}
+.hs .far .fd{flex:none;width:38px;height:38px;border-radius:50%;background:var(--kc);box-shadow:0 0 22px var(--kc)}
+.hs .far.run .fd{animation:fdp 2.4s ease-in-out infinite}
+@keyframes fdp{50%{opacity:.35}}
+.hs .far .f1{font-size:84px;line-height:1;font-weight:900;letter-spacing:.01em;text-transform:uppercase;color:var(--kc);white-space:nowrap}
+.hs .far .fc{margin-left:auto;font-size:24px;font-weight:400;color:#aeb3c0}
+.hs .far .f5{font-size:24px;font-weight:700;letter-spacing:.14em;color:#aeb3c0;margin-top:2px}
+.hs .far .fx{font-size:106px;font-weight:900;letter-spacing:-.03em;white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1}
+.hs .far .fr{display:flex;justify-content:space-between;align-items:baseline;gap:20px}
+.hs .far .f3{font-size:42px;font-weight:700;color:#dfe3ec;white-space:nowrap}
+.hs .far .fp{color:var(--kc);font-size:92px;font-weight:900;line-height:1}
+.hs .far .f2{font-size:84px;font-weight:800;white-space:nowrap}
+.hs .far.still .f1{font-size:104px}.hs .far.still .fd{width:42px;height:42px}
+.hs .far .f4{font-size:34px;font-weight:700;white-space:nowrap}
+.hs .far .fb{height:24px;border-radius:12px;background:#252932;margin-top:8px;overflow:hidden}
+.hs .far .fb i{display:block;height:100%;border-radius:13px;background:var(--kc)}
+.hs .far.al .f1,.hs .far.al .f2,.hs .far.al .f3,.hs .far.al .f4,.hs .far.al .f5,.hs .far.al .fc,.hs .far.al .fp{color:#fff}
+.hs .far.al .fd{background:#fff;box-shadow:none}
+.hs .far.al .fb{background:rgba(255,255,255,.35)}.hs .far.al .fb i{background:#fff}
+.pt .hs .far .f1{font-size:62px}.pt .hs .far .fx{font-size:92px}.pt .hs .far .fp{font-size:76px}.pt .hs .far .f3{font-size:36px}.pt .hs .far.still .f1{font-size:80px}.pt .hs .far .f2{font-size:60px}
+.hs .far>*{flex:none}.hs .far .fp{margin-top:-6px}
+
+/* far view, layout 2: status, then "43% – 2h 22m left", then "Done at 10:32 PM", every line large */
+.hs .far{gap:10px}
+.hs .far .f1{font-size:120px}
+.hs .far.still .f1{font-size:120px}
+.hs .far .f2{font-size:66px;font-weight:800;color:#f2f4f8}
+.hs .far .f2 .fp{font-size:inherit;font-weight:900;color:var(--kc);margin:0}
+.hs .far .f3{font-size:66px;font-weight:700;color:#dfe3ec}
+.hs .far .fd{width:44px;height:44px}
+.hs .far.al .f2 .fp{color:#fff}
+.pt .hs .far .f1{font-size:84px}.pt .hs .far .f2,.pt .hs .far .f3{font-size:46px}
+.hs .far .f1,.hs .far.still .f1{font-size:min(96px,calc((100vw - 210px)/(var(--n,9)*1.25)))}
+.hs .far .fd{width:36px;height:36px}
+.hs .far .fc{position:absolute;top:8px;right:16px;margin:0;font-size:20px}
+.pt .hs .far .f1,.pt .hs .far.still .f1{font-size:min(66px,calc((100vw - 210px)/(var(--n,9)*1.25)))}

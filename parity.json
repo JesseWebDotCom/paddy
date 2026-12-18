@@ -91,6 +91,7 @@
       "id": "people-manage",
       "title": "Test an alert, remove a person",
       "routes": [
+        "/api/alerts/test-shared",
         "/api/people/remove",
         "/api/people/test"
       ],
@@ -491,6 +492,7 @@
     "caps": "built",
     "printId": "built",
     "askAlerts": "built",
+    "alertsTo": "built",
     "now": "built",
     "utcOffset": "built",
     "zone": "built",

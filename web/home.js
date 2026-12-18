@@ -236,6 +236,33 @@ function hsSaverHtml(o,ctx){
  return `<div class="blk${alert}${pc>=0?' hasp':''}" style="left:${ctx.pos.x}px;top:${ctx.pos.y}px;--kc:${kcol}"><div class="clk">${esc(ctx.clock)}</div><div class="st2 hfl">${esc(o.status)}</div>${lead?`<div class="t2 hfl${o.time>=0?'':' txt'}">${esc(lead)}</div>`:''}${sub?`<div class="r2 hfl">${esc(sub)}</div>`:''}${pc>=0?`<div class="hp2">${pc}%</div>`:''}${o.alert?`<div class="r2 al2 hfl">${esc(o.alert)}</div>`:''}${o.bar>=0?`<div class="b2"><i style="width:${o.bar}%"></i></div>`:''}${safety}</div>`;
 }
 
+// The far view: the clock screen read from across the room. It answers two questions in one glance: what is the printer doing (a big colored status
+// with a dot, and the whole bar in that color) and when will it be done (the finish time is the biggest thing on a running print, then time left and percent).
+// Other states (done, failed, cooling, ready) make the status word itself the hero. The block drifts a few pixels each minute against burn-in.
+// o: psSaver's answer. ctx: {clock, doneAt:'Done at 10:28 PM' or '', n: the minute number}
+const HS_FAR={X:24,Y:14}; // how far the far view drifts, in canvas pixels (the padding is 34 sideways and the block leaves 20 above and below)
+function hsFarHtml(o,ctx){
+ const kcol={printing:'#5aa0ff',warming:'#ffb347',paused:'#ffb347',cooling:'#7fc4ee',done:'#5fdc94',failed:'#ff6b6b',ready:'#b4bac4',offline:'#b4bac4'}[o.kind]||'#b4bac4';
+ const alert=o.level?' al '+o.level:'';
+ const a=2*Math.PI*((ctx.n||0)%12)/12,fx=Math.round(Math.cos(a)*HS_FAR.X),fy=Math.round(Math.sin(a)*HS_FAR.Y); // a slow 12-minute loop: the letters never sit on the same pixels for two minutes running
+ const at=(ctx.doneAt||'').replace(/^Done at\s*/,'');
+ const run=o.kind==='printing'||o.kind==='paused'||o.kind==='warming';
+ const word=o.kind==='warming'?o.status:o.status;
+ const head=`<div class="fh"><i class="fd"></i><span class="f1 hfl">${esc(word)}</span><span class="fc">${esc(ctx.clock)}</span></div>`;
+ const al=o.alert?`<div class="f4 hfl">${esc(o.alert)}</div>`:'';
+ const bar=o.bar>=0?`<div class="fb"><i style="width:${o.bar}%"></i></div>`:'';
+ let body;
+ if(run&&at){
+  const m=Math.max(0,Math.round(o.time)),left=o.time>=0?(m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m')+' left':'';
+  body=`<div class="f2 hfl">${o.bar>=0?`<b class="fp">${o.bar}%</b>`:''}${o.bar>=0&&left?' – ':''}${esc(left)}</div><div class="f3 hfl">${o.kind==='warming'?'Ready by':'Done at'} ${esc(at)}</div>`;
+ }else if(run){
+  body=`<div class="fx hfl">${o.bar>=0?o.bar+'%':''}</div>`;
+ }else{
+  body=`${o.line1?`<div class="f2 hfl">${esc(o.line1)}</div>`:''}${o.line2?`<div class="f3 hfl">${esc(o.line2)}</div>`:''}`;
+ }
+ return `<div class="far${alert}${run?' run':' still'}" style="--kc:${kcol};--fx:${fx}px;--fy:${fy}px;--n:${Math.max(6,String(word).length)}">${head}${body}${al}${bar}</div>`;
+}
+
 /* ---------- drawing the home ---------- */
 // h: {name, wifi:'ok'|'st'|'bad', pg, ai:{k,ic,label,go}|null, spools:[{c,act,dim}], light}
 function hsHeader(h){

@@ -18,6 +18,21 @@ func (s *Server) peopleRoutes(mux *http.ServeMux, guard func(http.Handler) http.
 	mux.Handle("/api/people/test", h(s.peopleTest))
 	mux.Handle("/api/people/push", h(s.peoplePush))
 	mux.Handle("/api/push/key", h(s.pushKey))
+	mux.Handle("/api/alerts/test-shared", h(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", 405)
+			return
+		}
+		if s.Alerts == nil || !s.Alerts.Shared() {
+			http.Error(w, "No shared alert address is set on this server.", 400)
+			return
+		}
+		if err := s.Alerts.Test(s.Alerts.SharedTargets()); err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		w.WriteHeader(204)
+	}))
 	mux.Handle("/api/alerts/dismiss", h(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "POST only", 405)

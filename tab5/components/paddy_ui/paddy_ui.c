@@ -2442,7 +2442,7 @@ __attribute__((unused)) static void build_settings(lv_obj_t *r) {
         else if (rows[i].s == S_COUNT) btn(r, x, y, w, 66, NULL, 0, K_ICON, A_CLEAN, 0, 0);
         else btn(r, x, y, w, 66, NULL, 0, K_ICON, A_GO, rows[i].s, 0);
         lab(r, rows[i].sym, 32, P.dim, x + 20, y + 17, 50, LV_TEXT_ALIGN_LEFT);
-        lab(r, rows[i].name, 32, P.text, x + 66, y + 16, w - 78, LV_TEXT_ALIGN_LEFT);
+        lab(r, rows[i].s == S_PEOPLE && G.st.alerts_to[0] ? "Alerts" : rows[i].name, 32, P.text, x + 66, y + 16, w - 78, LV_TEXT_ALIGN_LEFT);
         if (rows[i].s == S_NETWORK && G.ota.state == PADDY_OTA_AVAILABLE && !G.view) {
             lv_obj_t *dd = dot(r, x + w - 40, y + 14, 18, P.warn);
             (void)dd;
@@ -4041,12 +4041,13 @@ static void clean_init(void) {
  * every 30 to 60 seconds (paddy_saver_spot, with a short fade), a line saying "Tap to wake", and, while a print runs, its
  * one-line status. Stage 3 turns the backlight off. A touch wakes it and is used up by waking. */
 
-#define SAVER_W 820 /* the block (the clock above a card: status, time left, percent, bar, safety line) moves as one piece along a slow loop, once a minute */
-#define SAVER_H 596
-#define SV_DRIFT_X 150 /* the block roams up to this far sideways, and SV_DRIFT_Y up or down, hopping every minute or so */
+#define SAVER_W 1000 /* wide enough for the far view while a print runs (the idle card is 820 wide, centered in it by SV_PAD); */
+#define SV_CARD_W 820 /* the block (the clock above a card: status, time left, percent, bar, safety line) moves as one piece along a slow loop, once a minute */
+#define SAVER_H 600
+#define SV_DRIFT_X 100 /* the block roams up to this far sideways, and SV_DRIFT_Y up or down, hopping every minute or so */
 #define SV_DRIFT_Y 40
-#define SV_PAD 40            /* the card's inner margin: its text spans SV_IW */
-#define SV_IW (SAVER_W - 2 * SV_PAD)
+#define SV_PAD 130           /* the idle card's text starts here: the card is centered in the wider block (90 + its 40 inner margin) */
+#define SV_IW (SV_CARD_W - 80)
 #define SV_CARD_Y 190
 
 static void sync_camera(void);
@@ -4067,6 +4068,106 @@ static void saver_fonts(void) {
     lv_obj_set_style_text_font(G.saver_temps, F(30), 0);
     lv_obj_t *ls[] = {G.saver_temps, G.saver_status, G.saver_icon, G.saver_time, G.saver_pct, G.saver_l1, G.saver_l2, G.saver_alert, G.saver_hint};
     for (size_t i = 0; i < sizeof ls / sizeof ls[0]; i++) lv_obj_set_height(ls[i], LV_SIZE_CONTENT); /* made for 26 px: they grow to the new sizes */
+}
+
+/* The far view, while a print runs or warms up: no card, the whole block used. The status word with a dot, then "43% - 2h 22m left", then "Done at 10:32 PM",
+ * every line large, and a full-width bar. The time of day is small in the corner. The block still roams (saver_place), so nothing stays lit in one spot. */
+static void saver_layout_busy(const paddy_saver_t *sv, lv_color_t sc, bool dkl, bool alert) {
+    lv_obj_add_flag(G.saver_card, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(G.saver_l1, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(G.saver_hint, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_text_font(G.saver_clock, F(38), 0);
+    lv_obj_set_style_text_font(G.saver_ap, F(26), 0);
+    lv_obj_set_style_text_font(G.saver_pct, F(86), 0);
+    lv_obj_set_style_text_font(G.saver_time, F(86), 0);
+    lv_obj_set_style_text_font(G.saver_l2, F(86), 0);
+    lv_obj_set_style_text_font(G.saver_alert, F(38), 0);
+    lv_obj_set_style_text_font(G.saver_status, F(130), 0);
+    { /* the status in capitals, as on the web screen: PRINTING (plain ASCII; other letters stay as they are) */
+        char u[64];
+        snprintf(u, sizeof u, "%s", lv_label_get_text(G.saver_status));
+        for (char *c = u; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+        lv_label_set_text(G.saver_status, u);
+    }
+    lv_obj_update_layout(G.saver_clock);
+    lv_obj_update_layout(G.saver_ap);
+    const int cw = lv_obj_get_width(G.saver_clock), aw = lv_obj_get_width(G.saver_ap);
+    lv_obj_set_pos(G.saver_clock, SAVER_W - cw - aw - 12, 0);
+    lv_obj_set_pos(G.saver_ap, SAVER_W - aw, 12);
+    const int sx = 92, avail = SAVER_W - sx - (cw + aw + 24);
+    lv_obj_update_layout(G.saver_status);
+    if (lv_obj_get_width(G.saver_status) > avail) { lv_obj_set_style_text_font(G.saver_status, F(100), 0); lv_obj_update_layout(G.saver_status); }
+    if (lv_obj_get_width(G.saver_status) > avail) { lv_obj_set_style_text_font(G.saver_status, F(72), 0); lv_obj_update_layout(G.saver_status); }
+    if (lv_obj_get_width(G.saver_status) > avail) { lv_obj_set_style_text_font(G.saver_status, F(60), 0); lv_obj_update_layout(G.saver_status); }
+    if (lv_obj_get_width(G.saver_status) > avail) { lv_obj_set_style_text_font(G.saver_status, F(52), 0); lv_obj_update_layout(G.saver_status); }
+    lv_obj_set_pos(G.saver_status, sx, 0);
+    if (alert) { /* a pulsing icon in the dot's place */
+        lv_obj_set_style_text_font(G.saver_icon, F(86), 0);
+        lv_obj_set_pos(G.saver_icon, 0, 14);
+        lv_obj_add_flag(G.saver_dot, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_remove_flag(G.saver_dot, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_size(G.saver_dot, 52, 52);
+        lv_obj_set_style_radius(G.saver_dot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_pos(G.saver_dot, 0, 44);
+    }
+    /* "43%" in the state's color, then "- 2h 22m left" */
+    int m = rem_min();
+    char tl[40];
+    if (sv->kind == PADDY_SV_WARMING) snprintf(tl, sizeof tl, "- warming up");
+    else if (m <= 0) snprintf(tl, sizeof tl, "- time left unknown");
+    else if (m >= 60) snprintf(tl, sizeof tl, "- %dh %02dm left", m / 60, m % 60);
+    else snprintf(tl, sizeof tl, "- %dm left", m);
+    lv_label_set_text(G.saver_time, tl);
+    lv_obj_set_style_text_color(G.saver_time, dkl ? hx(0xf2f4f7) : P.text, 0);
+    lv_obj_remove_flag(G.saver_time, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_update_layout(G.saver_pct);
+    lv_obj_set_pos(G.saver_pct, 0, 180);
+    lv_obj_set_pos(G.saver_time, lv_obj_get_width(G.saver_pct) + 30, 180);
+    lv_obj_set_width(G.saver_time, SAVER_W - lv_obj_get_width(G.saver_pct) - 30);
+    /* "Done at 10:32 PM" (warming: the step, or "Ready by") */
+    char fa[64];
+    paddy_done_at(fa, sizeof fa, now_s(), m, G.pf.tz_min, G.pf.clock24);
+    char l3[100];
+    if (sv->kind == PADDY_SV_WARMING) { const char *by = strstr(sv->line2, "Ready by"); snprintf(l3, sizeof l3, "%s", by ? sv->line2 : sv->line1); char *d = strstr(l3, " \xC2\xB7"); if (d) *d = 0; }
+    else snprintf(l3, sizeof l3, "%s", m > 0 ? fa : "");
+    lv_label_set_text(G.saver_l2, l3);
+    lv_obj_set_style_text_color(G.saver_l2, dkl ? hx(0xd0d4db) : P.dim, 0);
+    lv_obj_set_style_text_align(G.saver_l2, LV_TEXT_ALIGN_LEFT, 0);
+    lv_obj_set_pos(G.saver_l2, 0, 300);
+    lv_obj_set_width(G.saver_l2, SAVER_W);
+    /* the bar across the whole block */
+    lv_obj_set_size(G.saver_bar, SAVER_W, 34);
+    lv_obj_set_style_radius(G.saver_bar, 17, 0);
+    lv_obj_set_pos(G.saver_bar, 0, 440);
+    lv_obj_set_height(G.saver_fill, 34);
+    lv_obj_set_style_radius(G.saver_fill, 17, 0);
+    lv_obj_set_width(G.saver_fill, SAVER_W * (sv->pct < 0 ? 0 : sv->pct > 100 ? 100 : sv->pct) / 100);
+    lv_obj_set_pos(G.saver_alert, 0, 488);
+    lv_obj_set_width(G.saver_alert, SAVER_W);
+    lv_obj_set_pos(G.saver_temps, 0, 534);
+    lv_obj_set_pos(G.saver_job, 0, 568);
+    lv_obj_set_width(G.saver_job, SAVER_W);
+    lv_obj_set_style_text_align(G.saver_job, LV_TEXT_ALIGN_LEFT, 0);
+}
+
+/* The idle card's pieces go back to their own sizes after a far view. */
+static void saver_layout_idle(void) {
+    lv_obj_remove_flag(G.saver_card, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(G.saver_l1, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(G.saver_hint, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(G.saver_dot, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_size(G.saver_dot, 22, 22);
+    lv_obj_set_style_radius(G.saver_dot, 11, 0);
+    lv_obj_set_size(G.saver_bar, SV_IW, 26);
+    lv_obj_set_style_radius(G.saver_bar, 13, 0);
+    lv_obj_set_height(G.saver_fill, 26);
+    lv_obj_set_style_radius(G.saver_fill, 13, 0);
+    lv_obj_set_width(G.saver_time, SAVER_W);
+    lv_obj_set_width(G.saver_alert, SAVER_W);
+    lv_obj_set_pos(G.saver_job, SV_PAD, SV_CARD_Y + 334);
+    lv_obj_set_width(G.saver_job, SV_IW);
+    lv_obj_set_style_text_align(G.saver_job, LV_TEXT_ALIGN_CENTER, 0);
 }
 
 static void saver_refresh(void) {
@@ -4205,12 +4306,14 @@ static void saver_refresh(void) {
     if (play) { if (G.saver_pose) lv_obj_add_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); if (G.saver_mi) lv_obj_add_flag(G.saver_mi, LV_OBJ_FLAG_HIDDEN); }
     else if (G.saver_pose) { if (quiet) lv_obj_remove_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(G.saver_pose, LV_OBJ_FLAG_HIDDEN); }
     else if (G.saver_mi) { if (quiet) lv_obj_remove_flag(G.saver_mi, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(G.saver_mi, LV_OBJ_FLAG_HIDDEN); }
+    if (busy_) saver_layout_busy(&sv, sc, dkl, sv.level != PADDY_PC_OK);
+    else saver_layout_idle();
 }
 
 static void saver_place(void) {
-    /* the whole block drifts once a minute around the middle of the screen, as the mockup's 90 s loop does: up to 150 px sideways and 40 px up or down,
+    /* the whole block drifts once a minute around the middle of the screen, as the mockup's 90 s loop does: up to 100 px sideways (left, right, middle, in turn: any two hops that follow each other, or skip one, are 100 px or more apart) and 40 px up or down,
      * never closer than 40 px to an edge (the block is tall, so the vertical room is what the margin leaves) */
-    static const int dx[6] = {-SV_DRIFT_X, SV_DRIFT_X * 13 / 15, SV_DRIFT_X, -SV_DRIFT_X * 11 / 15, 0, SV_DRIFT_X * 3 / 5}, dy[6] = {-SV_DRIFT_Y * 3 / 4, -SV_DRIFT_Y, SV_DRIFT_Y * 3 / 4, SV_DRIFT_Y, -SV_DRIFT_Y / 4, SV_DRIFT_Y / 2};
+    static const int dx[6] = {-SV_DRIFT_X, SV_DRIFT_X, 0, -SV_DRIFT_X, SV_DRIFT_X, 0}, dy[6] = {-SV_DRIFT_Y * 3 / 4, -SV_DRIFT_Y, SV_DRIFT_Y * 3 / 4, SV_DRIFT_Y, -SV_DRIFT_Y / 4, SV_DRIFT_Y / 2};
     int hop = (int)(G.saver_hop % 6);
     int x = (PADDY_W - SAVER_W) / 2 + dx[hop], y = (PADDY_H - SAVER_H) / 2 + dy[hop];
     if (x < 40) x = 40;
@@ -4302,7 +4405,7 @@ static void saver_init(void) {
     lv_obj_add_event_cb(G.saver_l, saver_touch, LV_EVENT_ALL, NULL);
     G.saver_blk = holder(G.saver_l, 0, 0, SAVER_W, SAVER_H);
     lv_obj_set_pos(G.saver_blk, (PADDY_W - SAVER_W) / 2, 62);
-    G.saver_card = box(G.saver_blk, 0, SV_CARD_Y, SAVER_W, 330, hx(0x141416), 28);
+    G.saver_card = box(G.saver_blk, (SAVER_W - SV_CARD_W) / 2, SV_CARD_Y, SV_CARD_W, 330, hx(0x141416), 28);
     /* soft greys: nothing bright, so a ghost cannot build up */
     /* the labels are made in one small size that already exists; saver_fonts() gives them their big ones the first time the saver shows, so the
      * boot does not pay (in internal RAM) for fonts nobody has seen yet */

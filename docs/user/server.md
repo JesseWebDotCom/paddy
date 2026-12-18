@@ -127,6 +127,8 @@ Each setting is an environment variable or a command-line option.
 | `PADDY_NTFY_URL` | `--ntfy` | One shared [ntfy](https://ntfy.sh) topic that gets every alert. See [Alerts](alerts.md). |
 | `PADDY_NTFY_SERVER` | `--ntfy-server` | The ntfy server new people get a topic on. Default `https://ntfy.sh`. |
 | `PADDY_WEBHOOK_URL` | `--webhook` | Send the same alerts as JSON to this address. |
+| `PADDY_BARK_URL` | `--bark` | Send failures, filament runouts, AI Watch alerts and safety alerts to a [Bark](https://bark.day.app) push router, as JSON with a title, body, level and group. A finished print sends nothing. |
+| `PADDY_BARK_LINK` | `--bark-link` | With `PADDY_BARK_URL`: the web address a tapped push opens. |
 | `PADDY_HA_BROKER`, `PADDY_HA_USER`, `PADDY_HA_PASSWORD` | `--ha-broker`, `--ha-user`, `--ha-tls` | Show Paddy in Home Assistant through its MQTT broker. See [API](../dev/api.md). |
 | `PADDY_MDNS_NAME` | `--mdns-name` | The name the server announces on your network so a Tab5 can find it. Default `Paddy`. |
 |  | `--no-mdns` | Don't announce the server. A Tab5 then needs the address typed in. |

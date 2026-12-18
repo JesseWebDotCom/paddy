@@ -169,6 +169,9 @@ func (s *Server) watchTick(now time.Time) {
 	if now.Before(pw.fastUntil) {
 		every = watch.EmergencyEvery // smoke or flame was just seen: keep looking closely for a while
 	}
+	if st.Phase == "printing" && st.Layer <= 5 && !cfg.NoPlateGuard && every > time.Minute {
+		every = time.Minute // the first layers: a missing plate or a bad start shows here, so look every minute, not every few
+	}
 	due := final || stage != "" || now.Sub(pw.lastRun) >= every
 	if due {
 		pw.lastRun = now
@@ -410,6 +413,9 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 	}
 	pw.mu.Unlock()
 	pw.store.Add(v)
+	if len(frame) > 0 {
+		pw.store.SaveFrame(v, frame) // a flagged look keeps its picture and verdict, so a failed print leaves labelled footage
+	}
 	if alert {
 		if len(frame) == 0 {
 			frame = s.latestFrame()
@@ -428,9 +434,15 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 		if s.Alerts != nil {
 			s.Alerts.Handle(events.Event{Type: events.Watch, Job: v.Job, Detail: detail, At: time.Now()})
 		}
-		if cfg.AutoPause && v.Status == "failing" && d.Level == 2 { // an error confirmed by several verdicts, never one picture
+		// No build plate: pause, even with automatic pausing off, but only at the start of a print (heating, or the first layers). Later it only alerts.
+		cur := s.Store.Snapshot()
+		atStart := cur.Phase == "prepare" || cur.Phase == "printing" && cur.Layer <= 5
+		plate := watch.PlateMissing(v.Problem) && !cfg.NoPlateGuard && atStart
+		if (cfg.AutoPause || plate) && v.Status == "failing" && d.Level == 2 { // an error confirmed by several verdicts, never one picture
 			if err := s.pausePrint("AI Watch paused the print: " + v.Reason); err != nil {
 				log.Printf("AI Watch could not pause: %v", err)
+			} else if s.Alerts != nil {
+				s.Alerts.Handle(events.Event{Type: events.Watch, Job: v.Job, Detail: "Paused the print: " + v.Reason, At: time.Now()})
 			}
 		}
 	}
@@ -440,7 +452,7 @@ func (s *Server) watchRecord(v watch.Verdict, frame []byte) {
 // pausePrint sends the pause command. It is the one command AI Watch can send, and only when the owner turned automatic pausing on.
 func (s *Server) pausePrint(why string) error {
 	st := s.Store.Snapshot()
-	if st.Phase != "printing" {
+	if st.Phase != "printing" && st.Phase != "prepare" {
 		return errors.New("The printer is not printing.")
 	}
 	b, err := s.build(cmdReq{Action: "pause"})

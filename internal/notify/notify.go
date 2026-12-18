@@ -28,6 +28,7 @@ type Target struct {
 
 type Notifier struct {
 	NtfyURL, WebhookURL string
+	BarkURL, BarkLink   string // BarkURL: the address of a bark-router /notify (see docs/notifications.md in the homelab); BarkLink: where a tap lands (this server's web address)
 	Printer             string
 	OfflineAfter        time.Duration                // how long offline before alerting
 	Client              *http.Client                 // for the owner's own addresses
@@ -54,7 +55,42 @@ func (n *Notifier) clientFor(t Target) *http.Client {
 }
 
 // Enabled says whether anything will be sent.
-func (n *Notifier) Enabled() bool { return n.NtfyURL != "" || n.WebhookURL != "" || n.Extra != nil }
+func (n *Notifier) Enabled() bool {
+	return n.NtfyURL != "" || n.WebhookURL != "" || n.BarkURL != "" || n.Extra != nil
+}
+
+// SharedTargets are the shared destinations, in the same form the alerts use.
+func (n *Notifier) SharedTargets() []Target {
+	var t []Target
+	if n.NtfyURL != "" {
+		t = append(t, Target{"ntfy", n.NtfyURL, true})
+	}
+	if n.WebhookURL != "" {
+		t = append(t, Target{"webhook", n.WebhookURL, true})
+	}
+	if n.BarkURL != "" {
+		t = append(t, Target{"bark", n.BarkURL, true})
+	}
+	return t
+}
+
+// Destination names the shared destinations for a screen: "Bark", "ntfy and Bark", "a web address". Empty when nothing is shared.
+func (n *Notifier) Destination() string {
+	var d []string
+	if n.BarkURL != "" {
+		d = append(d, "Bark")
+	}
+	if n.NtfyURL != "" {
+		d = append(d, "ntfy")
+	}
+	if n.WebhookURL != "" {
+		d = append(d, "a web address")
+	}
+	return strings.Join(d, " and ")
+}
+
+// Shared says whether the owner set one destination that gets every alert (ntfy topic, web address or Bark). Then nobody is asked about alerts per print.
+func (n *Notifier) Shared() bool { return n.NtfyURL != "" || n.WebhookURL != "" || n.BarkURL != "" }
 
 type msg struct{ text, tags, priority string }
 
@@ -124,6 +160,9 @@ func (n *Notifier) targets(typ events.Type) []Target {
 	if n.WebhookURL != "" {
 		t = append(t, Target{"webhook", n.WebhookURL, true})
 	}
+	if n.BarkURL != "" {
+		t = append(t, Target{"bark", n.BarkURL, true})
+	}
 	if n.Extra != nil {
 		t = append(t, n.Extra(typ)...)
 	}
@@ -148,12 +187,57 @@ func (n *Notifier) send(e events.Event, targets []Target) {
 			req, _ := http.NewRequest("POST", t.URL, bytes.NewReader(b))
 			req.Header.Set("Content-Type", "application/json")
 			n.do(n.clientFor(t), req)
+		case "bark":
+			if b, ok := n.barkBody(e, m); ok {
+				req, _ := http.NewRequest("POST", t.URL, bytes.NewReader(b))
+				req.Header.Set("Content-Type", "application/json")
+				n.do(n.clientFor(t), req)
+			}
 		case "push":
 			if err := n.push(t.URL, m.text, time.Hour); err != nil {
 				log.Printf("Alert not sent: %v", err)
 			}
 		}
 	}
+}
+
+// barkBody is the push for the homelab's bark-router. House rules: success is silence (a finished print, a cooled plate and the milestones send nothing),
+// a short title with one leading emoji, one stable id so a new alert edits the old one, and a level that matches how urgent it is.
+func (n *Notifier) barkBody(e events.Event, m msg) ([]byte, bool) {
+	level, emoji, what := "timeSensitive", "🖨️", ""
+	switch e.Type {
+	case events.Failed:
+		what = "print failed"
+	case events.Runout:
+		what = "out of filament"
+	case events.Watch:
+		what = "needs a look"
+		if strings.HasPrefix(e.Detail, "Paused") {
+			what = "paused"
+		}
+	case events.Safety:
+		what = "safety alert"
+		if e.Level == "error" {
+			level = "critical"
+		}
+	case events.Offline:
+		what, level = "offline", "active"
+	default:
+		return nil, false
+	}
+	body := m.text
+	if e.Type == events.Watch && e.Detail != "" {
+		body = e.Detail
+		if e.Job != "" {
+			body = e.Job + ". " + body
+		}
+	}
+	p := map[string]any{"title": emoji + " Paddy — " + what, "body": body, "level": level, "group": "home", "id": "paddy-print"}
+	if n.BarkLink != "" {
+		p["url"] = n.BarkLink
+	}
+	b, _ := json.Marshal(p)
+	return b, true
 }
 
 // push sends one browser push alert. A subscription the push service has
@@ -202,6 +286,10 @@ func (n *Notifier) Test(targets []Target) error {
 				first = errors.New("Could not reach the phone. Turn alerts off and on again on that phone.")
 			}
 			continue
+		case "bark":
+			b, _ := json.Marshal(map[string]any{"title": "🖨️ Paddy — test", "body": "This is a test from Paddy. Alerts are working.", "level": "passive", "group": "home", "id": "paddy-test"})
+			req, _ = http.NewRequest("POST", t.URL, bytes.NewReader(b))
+			req.Header.Set("Content-Type", "application/json")
 		case "ntfy":
 			req, _ = http.NewRequest("POST", t.URL, strings.NewReader("This is a test from Paddy. Alerts are working."))
 			req.Header.Set("Title", "Paddy: "+n.Printer)

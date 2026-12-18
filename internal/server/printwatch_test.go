@@ -16,8 +16,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/JesseWebDotCom/paddy/internal/bambu"
 	"github.com/JesseWebDotCom/paddy/internal/notify"
+	"github.com/JesseWebDotCom/paddy/internal/people"
 	"github.com/JesseWebDotCom/paddy/internal/watch"
+	"testing/fstest"
 )
 
 type vis struct {
@@ -239,6 +242,41 @@ func TestAutoPauseSendsOnlyPauseAndOnlyWhenOn(t *testing.T) {
 	e.s.watchOnce(context.Background(), false)
 	if e.p.count() != 1 || !strings.Contains(string(e.p.got[0]), "pause") {
 		t.Fatalf("expected one pause command, got %d", e.p.count())
+	}
+}
+
+func TestMissingPlatePausesOnlyAtTheStartOfAPrint(t *testing.T) {
+	reply := `{"status":"warning","problem":"plate-missing","confidence":0.8,"reason":"The bare bed shows."}`
+	start := `{"print":{"gcode_state":"RUNNING","subtask_name":"Benchy","mc_percent":0,"layer_num":1,"total_layer_num":50}}`
+	look := func(e *env, vs *vis) {
+		vs.reply.Store(reply)
+		e.s.watchOnce(context.Background(), false)
+		e.s.watchOnce(context.Background(), false)
+	}
+	e, vs, _ := watchEnv(t)
+	e.st.Apply([]byte(start))
+	vs.reply.Store(reply)
+	e.s.watchOnce(context.Background(), false)
+	if e.p.count() != 0 {
+		t.Fatal("paused after one look")
+	}
+	e.s.watchOnce(context.Background(), false)
+	if e.p.count() != 1 || !strings.Contains(string(e.p.got[0]), "pause") {
+		t.Fatalf("a missing plate at the start must pause the print: %d commands", e.p.count())
+	}
+	mid, vs2, _ := watchEnv(t) // layer 20 of 50: not the start
+	look(mid, vs2)
+	if mid.p.count() != 0 {
+		t.Fatal("a missing plate mid-print only alerts; it never pauses")
+	}
+	off, vs3, _ := watchEnv(t)
+	off.st.Apply([]byte(start))
+	c := off.s.pw.store.Config()
+	c.NoPlateGuard = true
+	off.s.pw.store.SetConfig(c)
+	look(off, vs3)
+	if off.p.count() != 0 {
+		t.Fatal("the guard is off: no pause")
 	}
 }
 
@@ -568,5 +606,32 @@ func TestAIWatchNeverTouchesALightThatWasAlreadyOnOrIsTurnedOffByAPerson(t *test
 	}
 	if !found {
 		t.Fatal("Health needs the amber row Light is off, AI Watch cannot see")
+	}
+}
+
+func TestSharedAlertDestinationCanBeTested(t *testing.T) {
+	var got string
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = string(b)
+	}))
+	t.Cleanup(hook.Close)
+	ps, _ := people.Open(t.TempDir(), "")
+	s := New(bambu.NewStore("P1S"), &rec{}, nil, fstest.MapFS{"index.html": {Data: []byte("hi")}})
+	s.People, s.Alerts = ps, notify.New("", "", "P1S")
+	post := func() int {
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/api/alerts/test-shared", strings.NewReader("{}")))
+		return w.Code
+	}
+	if c := post(); c != 400 {
+		t.Fatalf("with no shared address the test must say so, got %d", c)
+	}
+	s.Alerts.BarkURL = hook.URL + "/notify"
+	if c := post(); c != 204 || !strings.Contains(got, "Paddy") || !strings.Contains(got, `"level":"passive"`) {
+		t.Fatalf("test alert: %d %q", c, got)
+	}
+	if d := s.Alerts.Destination(); d != "Bark" {
+		t.Fatalf("destination %q", d)
 	}
 }

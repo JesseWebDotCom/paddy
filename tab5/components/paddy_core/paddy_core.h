@@ -89,6 +89,7 @@ typedef struct {
     int utc_offset;
     char zone[12];     /* the server's zone name, like EST */
     char zone_name[40]; /* the same zone as an IANA name, like America/New_York */
+    char alerts_to[24]; /* where the owner sent every alert ("Bark"); empty when people choose their own */
     bool ask_alerts;   /* a print just started and nobody has answered "want alerts?" */
     int64_t print_id;  /* unix seconds when the print started, 0 if unknown */
     double nozzle_mm;  /* the nozzle diameter the printer reports, 0 when it has not said */
@@ -703,7 +704,7 @@ enum {
     PADDY_API_OBJECTS, PADDY_API_SKIP, PADDY_API_TLIST, PADDY_API_TDELETE,
     PADDY_API_PENDING, PADDY_API_APPROVE, PADDY_API_DENY, PADDY_API_DEVICES, PADDY_API_ROLE, PADDY_API_DEVDEL,
     PADDY_API_PTEST, PADDY_API_PREMOVE, PADDY_API_PSTART, PADDY_API_SITES,
-    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_PRINTINFO, PADDY_API_PRINTERS, PADDY_API_HEALTH, PADDY_API_LAST
+    PADDY_API_TVLIST, PADDY_API_TVSYNC, PADDY_API_TVDEL, PADDY_API_PRINTINFO, PADDY_API_PRINTERS, PADDY_API_HEALTH, PADDY_API_ALTEST, PADDY_API_LAST
 };
 /* The HTTP method ("GET", "POST" or "DELETE") and path for a request. arg is added to the path for the ones that take
  * one (a screen to remove). false for a number that is not one of the above. */
