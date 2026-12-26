@@ -586,6 +586,7 @@ const (
 	ErrorSpan      = 10 * 60 // seconds
 	ErrorSureVotes = 2
 	ErrorSure      = 0.9
+	AlertSure      = 0.85 // no alert leaves Paddy unless two agreeing looks were at least this sure
 	EmergVotes     = 2
 	EmergSpan      = 30 // seconds
 	RecheckAfter   = 12 * time.Second
@@ -687,7 +688,14 @@ func (t *Tracker) Observe(v Verdict, threshold string) Decision {
 	}
 	d.Level = lvl
 	t.shown = lvl
-	if lvl > t.level && !(lvl == 1 && threshold == "failing") {
+	sureVotes := 0
+	for _, p := range t.run {
+		if p.Confidence >= AlertSure {
+			sureVotes++
+		}
+	}
+	// Smoke, flame and a missing plate alert on agreement alone. Everything else needs two looks the model was sure of.
+	if lvl > t.level && !(lvl == 1 && threshold == "failing") && (Critical(v.Problem) || sureVotes >= ErrorSureVotes) {
 		t.level = lvl
 		d.Alert = true
 	}

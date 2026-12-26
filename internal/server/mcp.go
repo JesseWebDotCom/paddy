@@ -123,7 +123,7 @@ func (s *Server) mcpTools() []mcpTool {
 		{"report_verdict", "Tell Paddy what you think of the print after looking at the camera. A warning or failing verdict raises the same alert as AI Watch's own (a failing one from you alerts at once).", obj(map[string]any{
 			"status":     map[string]any{"type": "string", "enum": []string{"ok", "warning", "failing"}},
 			"problem":    map[string]any{"type": "string", "enum": []string{"spaghetti", "detached", "blob", "layer-shift", "no-extrusion", "smoke", "flame", "toolhead-off", "plate-off", "plate-missing", "knocked-loose", "toolhead-hit", "first-layer", "plate-not-clear", "plate-type", "other", "none"}},
-			"confidence": map[string]any{"type": "number", "minimum": 0, "maximum": 1},
+			"confidence": map[string]any{"type": "number", "minimum": 0, "maximum": 1, "description": "How sure you are. An alert needs two agreeing verdicts at 0.85 or more."},
 			"reason":     map[string]any{"type": "string", "description": "One plain sentence."},
 		}, "status", "reason")},
 	}

@@ -11,21 +11,32 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 )
 
 //go:embed errors.json.gz
 var raw []byte
 
 var (
-	once  sync.Once
-	table map[string]string
+	once   sync.Once
+	tables map[string]map[string]string // "" is the general list, then only the differences per serial number prefix
+	model  atomic.Value                 // the connected printer's serial number prefix
 )
 
+// SetSerial tells Lookup which printer is connected, so it says what that printer says.
+func SetSerial(serial string) {
+	p := ""
+	if len(serial) >= 3 {
+		p = upper(serial[:3])
+	}
+	model.Store(p)
+}
+
 func load() {
-	table = map[string]string{}
+	tables = map[string]map[string]string{}
 	if zr, err := gzip.NewReader(bytes.NewReader(raw)); err == nil {
 		if b, err := io.ReadAll(zr); err == nil {
-			json.Unmarshal(b, &table)
+			json.Unmarshal(b, &tables)
 		}
 	}
 }
@@ -34,7 +45,13 @@ func load() {
 // (upper or lower case hex, no spaces).
 func Lookup(code string) (string, bool) {
 	once.Do(load)
-	t, ok := table[upper(code)]
+	c := upper(code)
+	if p, _ := model.Load().(string); p != "" {
+		if t, ok := tables[p][c]; ok {
+			return t, true
+		}
+	}
+	t, ok := tables[""][c]
 	return t, ok
 }
 

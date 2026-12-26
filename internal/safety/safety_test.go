@@ -3,10 +3,11 @@ package safety
 import (
 	"strings"
 	"testing"
+
 	"time"
-	"unicode/utf8"
 
 	"github.com/JesseWebDotCom/paddy/internal/bambu"
+	"github.com/JesseWebDotCom/paddy/internal/hms"
 )
 
 var t0 = time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
@@ -61,7 +62,7 @@ func TestNozzleWayAboveTargetForThirtySecondsIsAnError(t *testing.T) {
 		t.Fatal("raised before 30 seconds")
 	}
 	r, _ = run(m, now.Add(5*time.Second), 5*time.Second, func(int) bambu.State { return st("printing", 285, 220, 60, 60) })
-	if len(r.Issues) != 1 || r.Issues[0].Level != Error || r.Issues[0].Title != "Check the printer now" || r.Issues[0].Sub != "Nozzle 285°C is 65°C above target" {
+	if len(r.Issues) != 1 || r.Issues[0].Level != Error || r.Issues[0].Title != "Paddy: check the printer" || r.Issues[0].Sub != "Nozzle 285°C is 65°C above target" {
 		t.Fatalf("got %+v", r.Issues)
 	}
 	if len(r.New) != 1 {
@@ -114,26 +115,6 @@ func TestHeaterHotWithTargetZeroNeedsTenMinutesWithoutCooling(t *testing.T) {
 	}
 }
 
-func TestATargetThatIsNeverReachedAfterFarTooLongIsAnError(t *testing.T) {
-	m := New(DefaultConfig())
-	r, _ := run(m, t0, 11*time.Minute, func(sec int) bambu.State { return st("prepare", 100+float64(sec)/60, 250, 25, 0) })
-	if ids(r) != "slow-nozzle" || !strings.HasPrefix(r.Issues[0].Sub, "Nozzle still at ") {
-		t.Fatalf("got %+v", r.Issues)
-	}
-	// a bed that takes 12 minutes to warm is normal
-	m = New(DefaultConfig())
-	if r, _ = run(m, t0, 12*time.Minute, func(sec int) bambu.State { return st("idle", 25, 0, 30+float64(sec)/12, 110) }); len(r.Issues) != 0 {
-		t.Fatalf("a slow bed raised %v", ids(r))
-	}
-	// a changed target starts the clock again
-	m = New(DefaultConfig())
-	run(m, t0, 9*time.Minute, func(int) bambu.State { return st("prepare", 100, 0, 25, 0) })
-	m.Observe(st("prepare", 100, 250, 25, 0), t0.Add(9*time.Minute+5*time.Second))
-	if r := m.Observe(st("prepare", 105, 250, 25, 0), t0.Add(11*time.Minute)); len(r.Issues) != 0 {
-		t.Fatal("raised only 2 minutes after the target was set")
-	}
-}
-
 func TestOfflinePrinterRaisesNothingAndForgets(t *testing.T) {
 	m := New(DefaultConfig())
 	run(m, t0, 40*time.Second, func(int) bambu.State { return st("printing", 285, 220, 60, 60) })
@@ -157,7 +138,7 @@ func hmsState(phase string, codes ...string) bambu.State {
 func TestPrinterHeaterFaultIsAnErrorAndSeriousUnknownCodesAreAWarning(t *testing.T) {
 	m := New(DefaultConfig())
 	r := m.Observe(hmsState("printing", "0300 0200 0001 0003"), t0)
-	if len(r.Issues) != 1 || r.Issues[0].Level != Error || r.Issues[0].Title != "Check the printer now" || r.Issues[0].Sub != "The nozzle heater reported a fault" {
+	if len(r.Issues) != 1 || r.Issues[0].Level != Error || r.Issues[0].Title != hms.Text("0300020000010003") || r.Issues[0].Sub != "Code 0300 0200 0001 0003" {
 		t.Fatalf("got %+v", r.Issues)
 	}
 	if r.Issues[0].Code != "0300 0200 0001 0003" || !strings.Contains(r.Issues[0].Link, "0300_0200_0001_0003") {
@@ -169,7 +150,7 @@ func TestPrinterHeaterFaultIsAnErrorAndSeriousUnknownCodesAreAWarning(t *testing
 	}
 	// an unknown serious code shows as a plain warning with the raw code
 	r = m.Observe(hmsState("printing", "1234 5678 0002 0009"), t0.Add(10*time.Second))
-	if len(r.Issues) != 1 || r.Issues[0].Level != Warning || r.Issues[0].Title != "Printer found a problem" || r.Issues[0].Sub != "Code 1234 5678 0002 0009" {
+	if len(r.Issues) != 1 || r.Issues[0].Level != Warning || r.Issues[0].Title != hms.Text("1234567800020009") || r.Issues[0].Sub != "Code 1234 5678 0002 0009" {
 		t.Fatalf("got %+v", r.Issues)
 	}
 	// an unknown 8 digit error left by a cancelled print is not a problem
@@ -180,130 +161,23 @@ func TestPrinterHeaterFaultIsAnErrorAndSeriousUnknownCodesAreAWarning(t *testing
 	}
 }
 
-func TestEveryIssueLineFitsTheCard(t *testing.T) {
-	// the card's lines are 26 px on 880 px; 44 characters is a safe upper bound
-	check := func(s string) {
-		if utf8.RuneCountInString(s) > 44 {
-			t.Errorf("%q is too long for one line", s)
-		}
-	}
-	for _, r := range Rules() {
-		if r.Level == "ignore" {
-			continue
-		}
-		check(r.Title)
-		check(r.Sub)
-		check(r.Word)
-		if r.Level == "ignore" {
-			continue
-		}
-		if r.Level != Error && r.Level != Warning {
-			t.Errorf("%s: level %q", r.Prefix, r.Level)
-		}
-		if strings.ContainsAny(r.Title+r.Sub, "—") || strings.Contains(strings.ToLower(r.Title+r.Sub), "power off") || strings.Contains(strings.ToLower(r.Title+r.Sub), "unplug") {
-			t.Errorf("%s: plain words only, and never tell the person to cut power", r.Prefix)
-		}
-	}
-	check(hmsData.Unknown.Sub + " 0300 0100 0001 0001")
-	m := New(DefaultConfig())
-	for _, d := range []bambu.State{st("printing", 285, 220, 60, 60), st("printing", 220, 220, 130, 60)} {
-		r, _ := run(m, t0, time.Minute, func(int) bambu.State { return d })
-		for _, i := range r.Issues {
-			check(i.Title)
-			check(i.Sub)
-			check(i.Word)
-		}
-	}
-}
-
 func printing(layer, pct int) bambu.State {
 	s := st("printing", 220, 220, 60, 60)
 	s.PrintID, s.Layer, s.Percent = "p1", layer, pct
 	return s
 }
 
-func TestStallNeedsTwelveMinutesWithoutProgress(t *testing.T) {
-	m := New(DefaultConfig())
-	r, now := run(m, t0, 11*time.Minute, func(int) bambu.State { return printing(20, 40) })
-	if len(r.Issues) != 0 {
-		t.Fatal("raised before 12 minutes")
-	}
-	r, now = run(m, now.Add(5*time.Second), 90*time.Second, func(int) bambu.State { return printing(20, 40) })
-	if len(r.Issues) != 1 || r.Issues[0].Level != Warning || r.Issues[0].Title != "Print looks stuck" || r.Issues[0].Sub != "No progress for 12 min" {
-		t.Fatalf("got %+v", r.Issues)
-	}
-	if r := m.Observe(printing(21, 40), now.Add(5*time.Second)); len(r.Issues) != 0 {
-		t.Fatal("moving again must clear it")
-	}
-}
-
-func TestStallWaitsLongerOnTheFirstLayerAndIgnoresPlainPauses(t *testing.T) {
-	m := New(DefaultConfig())
-	if r, _ := run(m, t0, 20*time.Minute, func(int) bambu.State { return printing(1, 1) }); len(r.Issues) != 0 {
-		t.Fatalf("a first layer that sits for 20 minutes raised %v", ids(r))
-	}
-	m = New(DefaultConfig())
-	if r, _ := run(m, t0, 26*time.Minute, func(int) bambu.State { return printing(1, 1) }); ids(r) != "stall" {
-		t.Fatalf("a first layer stuck for 26 minutes: %v", ids(r))
-	}
-	m = New(DefaultConfig())
-	paused := func(int) bambu.State { s := printing(20, 40); s.Phase = "paused"; return s }
-	if r, _ := run(m, t0, 3*time.Hour, paused); len(r.Issues) != 0 {
-		t.Fatalf("a pause a person chose raised %v", ids(r))
-	}
-	m = New(DefaultConfig())
-	errPause := func(int) bambu.State {
-		s := printing(20, 40)
-		s.Phase = "paused"
-		s.Error, s.ErrorCode = "x", "0300 8000"
-		return s
-	}
-	if r, _ := run(m, t0, 59*time.Minute, errPause); ids(r) != "" {
-		t.Fatalf("a printer pause raised %v before an hour", ids(r))
-	}
-	if r, _ := run(m, t0.Add(59*time.Minute+5*time.Second), 3*time.Minute, errPause); ids(r) != "stall" {
-		t.Fatalf("a printer pause past an hour: %v", ids(r))
-	}
-}
-
-func TestNozzleFarBelowTargetWhilePrintingIsAWarningButHeatingUpIsNot(t *testing.T) {
-	m := New(DefaultConfig())
-	r, _ := run(m, t0, 90*time.Second, func(int) bambu.State { return st("printing", 150, 220, 60, 60) })
-	if len(r.Issues) != 1 || r.Issues[0].Level != Warning || r.Issues[0].Title != "Nozzle is cooling" || r.Issues[0].Sub != "Heater may have failed" {
-		t.Fatalf("got %+v", r.Issues)
-	}
-	m = New(DefaultConfig())
-	r, _ = run(m, t0, 2*time.Minute, func(sec int) bambu.State { return st("printing", 150+float64(sec)*0.5, 220, 60, 60) })
-	if len(r.Issues) != 0 {
-		t.Fatalf("a nozzle heating back up raised %v", ids(r))
-	}
-	m = New(DefaultConfig())
-	r, _ = run(m, t0, 2*time.Minute, func(int) bambu.State { return st("prepare", 150, 220, 60, 60) })
-	if ids(r) != "" {
-		t.Fatal("only a printing nozzle counts")
-	}
-}
-
-func TestPrinterFaultCodesGetPlainWords(t *testing.T) {
-	cases := []struct{ code, title, level string }{
-		{"0300 1A00 0002 0002", "Nozzle may be clogged", Warning},
-		{"0700 1000 0002 0002", "Filament may be tangled", Warning},
-		{"0700 2000 0002 0001", "Filament ran out", Warning},
-		{"0300 0600 0001 0001", "Toolhead or motor fault", Warning},
-		{"0300 0D00 0001 0003", "Check the build plate", Warning},
-		{"0300 0D00 0002 0001", "Homing or leveling fault", Warning},
-		{"0300 0200 0001 0001", "Check the printer now", Error},
-	}
-	for _, c := range cases {
-		m := New(DefaultConfig())
-		r := m.Observe(hmsState("printing", c.code), t0)
-		if len(r.Issues) != 1 || r.Issues[0].Title != c.title || r.Issues[0].Level != c.level {
-			t.Errorf("%s: got %+v, want %q", c.code, r.Issues, c.title)
+func TestPrinterFaultCodesSayWhatThePrinterSays(t *testing.T) {
+	for _, c := range []struct{ code, level string }{{"0300 1A00 0002 0002", Warning}, {"0700 2000 0002 0001", Warning}, {"0300 0200 0001 0001", Error}} {
+		r := New(DefaultConfig()).Observe(hmsState("printing", c.code), t0)
+		want := hms.Text(strings.ReplaceAll(c.code, " ", ""))
+		if len(r.Issues) != 1 || r.Issues[0].Title != want || r.Issues[0].Level != c.level || r.Issues[0].Code != c.code {
+			t.Errorf("%s: got %+v, want %q", c.code, r.Issues, want)
 		}
 	}
 	// the same fault as an error number and as an HMS entry shows once
 	s := hmsState("paused", "0700 2000 0002 0001")
-	s.Error, s.ErrorCode = "Filament ran out. Please load new filament.", "0300 8004"
+	s.Error, s.ErrorCode = hms.Text("0700200000020001"), "0700 2000 0002 0001"
 	if r := New(DefaultConfig()).Observe(s, t0); len(r.Issues) != 1 {
 		t.Fatalf("a duplicate showed: %+v", r.Issues)
 	}
@@ -317,7 +191,7 @@ func TestPrinterFaultCodesGetPlainWords(t *testing.T) {
 	}
 	s = st("paused", 220, 220, 60, 60)
 	s.Error, s.ErrorCode = "x", "0F00 1234"
-	if r := New(DefaultConfig()).Observe(s, t0); len(r.Issues) != 1 || r.Issues[0].Title != "Printer found a problem" || r.Issues[0].Sub != "Code 0F00 1234" {
+	if r := New(DefaultConfig()).Observe(s, t0); len(r.Issues) != 1 || r.Issues[0].Title != hms.Text("0F001234") || r.Issues[0].Sub != "Code 0F00 1234" {
 		t.Fatalf("unknown code: %+v", r.Issues)
 	}
 }

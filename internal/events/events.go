@@ -4,6 +4,7 @@
 package events
 
 import (
+	"regexp"
 	"sync"
 	"time"
 
@@ -17,7 +18,7 @@ const (
 	Done    Type = "done"
 	Failed  Type = "failed"
 	Stopped Type = "stopped" // went from printing or paused back to idle
-	Runout  Type = "runout"  // paused with an error
+	Runout  Type = "runout"  // paused with an error; Detail is the printer's own message
 	LowFil  Type = "lowfil"
 	Offline Type = "offline"
 	Online  Type = "online"
@@ -30,6 +31,11 @@ const (
 	// Safety is an alert from the heat and mechanical watchdogs (internal/safety). Detail says what; Level is "error" or "warning".
 	Safety Type = "safety"
 )
+
+// RanOut says whether the printer's own message about a pause is about filament running out.
+func RanOut(detail string) bool { return runoutRe.MatchString(detail) }
+
+var runoutRe = regexp.MustCompile(`(?i)run out|ran out|runs out|used up|no filament`)
 
 type Event struct {
 	Type    Type
@@ -105,7 +111,12 @@ func (d *Detector) Observe(s bambu.State) []Event {
 		out = append(out, ev(Stopped))
 	}
 	if s.Phase == "paused" && s.Error != "" && (l.Phase != "paused" || l.Error == "") {
-		out = append(out, ev(Runout))
+		e := ev(Runout)
+		e.Detail = s.Error
+		if s.ErrorCode != "" {
+			e.Detail += " (code " + s.ErrorCode + ")"
+		}
+		out = append(out, e)
 	}
 	if s.Phase == "printing" && !d.lowSent {
 		for _, t := range s.Trays {

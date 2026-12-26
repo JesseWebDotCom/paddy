@@ -335,12 +335,12 @@ func TestMCPTools(t *testing.T) {
 	if m["result"].(map[string]any)["isError"] != true {
 		t.Fatalf("no print file: should be a tool error: %v", m)
 	}
-	_, m = e.rpc(tok, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"report_verdict","arguments":{"status":"failing","problem":"blob","confidence":0.8,"reason":"A lump of filament is on the nozzle."}}}`)
+	_, m = e.rpc(tok, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"report_verdict","arguments":{"status":"failing","problem":"blob","confidence":0.86,"reason":"A lump of filament is on the nozzle."}}}`)
 	time.Sleep(300 * time.Millisecond)
 	if len(heard.all()) != 0 {
 		t.Fatalf("one outside verdict must not alert: %v", heard.all())
 	}
-	_, m = e.rpc(tok, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"report_verdict","arguments":{"status":"failing","problem":"blob","confidence":0.8,"reason":"A lump of filament is on the nozzle."}}}`)
+	_, m = e.rpc(tok, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"report_verdict","arguments":{"status":"failing","problem":"blob","confidence":0.86,"reason":"A lump of filament is on the nozzle."}}}`)
 	time.Sleep(300 * time.Millisecond)
 	if m["result"].(map[string]any)["isError"] == true || len(heard.all()) != 1 || !strings.Contains((heard.all())[0], "A lump of filament is on the nozzle.") {
 		t.Fatalf("two agreeing outside verdicts should alert: %v %v", m, heard.all())
@@ -380,7 +380,7 @@ func TestMCPTools(t *testing.T) {
 
 func TestOneSuspiciousPictureIsNeverAnAlert(t *testing.T) {
 	e, vs, heard := watchEnv(t)
-	vs.reply.Store(`{"status":"warning","problem":"blob","confidence":0.7,"reason":"A lump on the nozzle."}`)
+	vs.reply.Store(`{"status":"warning","problem":"blob","confidence":0.86,"reason":"A lump on the nozzle."}`)
 	if _, err := e.s.watchOnce(context.Background(), false); err != nil {
 		t.Fatal(err)
 	}

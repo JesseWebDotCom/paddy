@@ -149,7 +149,7 @@ function hsPlan(x){
  if(live){
   // slot 1: the one thing to do now (or the problem); slot 2: the safety line while anything is above 45
   let s1=null;
-  if(x.safe&&x.safe.k==='er'){const p=fromP('lookError');s1=slot('triangle',HS.RED,p.t,p.s)}
+  if(x.safe&&x.safe.k==='er'){const p=fromP('lookError');s1=slot('triangle',HS.RED,p.t,x.safe.code?'The printer reported this':p.s)}
   else if(x.ai&&x.ai.k==='failing'){s1=slot('square',HS.RED,P.error.t,psf(x.ai.prob.errorTitle||P.error.s,{What:psCap(x.ai.prob.name)}))}
   else if(x.safe){const p=fromP('issueWarn');s1=slot('triangle',HS.AMB,p.t,p.s)}
   else if(x.ai&&x.ai.k==='possible'){s1=slot('pause',HS.AMB,P.warn.t,psf(P.warn.s,{what:x.ai.prob.name}))}

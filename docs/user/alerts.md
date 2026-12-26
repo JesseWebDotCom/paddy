@@ -38,7 +38,8 @@ Use **Menu, Alert people** to test, add a way to reach someone, or remove them. 
 |---|---|
 | A print finishes | "Benchy is finished." |
 | A print fails | "Benchy failed." |
-| Filament runs out | "Filament ran out. Benchy is paused." |
+| Filament runs out | "Filament ran out. Benchy is paused." and the printer's message |
+| The printer pauses on another error | "Benchy is paused." and the printer's message and code |
 | Filament is low (once per print) | "Filament is running low." |
 | The printer stays offline for 2 minutes | "The printer is offline." |
 

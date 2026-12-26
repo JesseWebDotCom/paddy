@@ -27,7 +27,7 @@ func TestHeatWatchdogRaisesOneErrorAlertAndShowsInState(t *testing.T) {
 		t.Fatalf("issues: %+v", is)
 	}
 	waitFor(t, func() bool { return len(heard.all()) == 1 })
-	if got := heard.all()[0]; !strings.Contains(got, "Check the printer now") || !strings.Contains(got, "safety") {
+	if got := heard.all()[0]; !strings.Contains(got, "Paddy: check the printer") || !strings.Contains(got, "safety") {
 		t.Fatalf("alert: %s", got)
 	}
 	for i := 13; i < 20; i++ {

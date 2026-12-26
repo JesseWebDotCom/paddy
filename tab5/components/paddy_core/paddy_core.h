@@ -96,7 +96,7 @@ typedef struct {
     int64_t sound_test; /* the server asked for the test chime at this time (unix ms); a change means play it */
     int64_t ended_at;  /* unix seconds when the server saw this print finish or fail; 0 = not seen (old news after a restart) */
     int issue_count;     /* what the safety and mechanical watchdogs see right now (the server's own words for the top card) */
-    struct { char level[10], word[28], title[100], sub[100], code[20]; } issues[3];
+    struct { char level[10], word[28], title[256], sub[100], code[20]; } issues[3];
     char health[8];      /* the worst row of the Health page: ok, warn or bad; empty when the server does not say */
     bool has_watch;      /* the server has AI Watch (the "watch" part of the state) */
     bool watch_on;       /* AI Watch is switched on */

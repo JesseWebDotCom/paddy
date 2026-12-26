@@ -180,7 +180,7 @@ func TestTrackerNeedsAgreement(t *testing.T) {
 	at := int64(1000)
 	v := func(s, p string) Verdict {
 		at += 12
-		return Verdict{Job: "J", Status: s, Problem: p, Source: "model", At: at}
+		return Verdict{Job: "J", Status: s, Problem: p, Source: "model", At: at, Confidence: 0.86}
 	}
 	d := tr.Observe(v("failing", "spaghetti"), "warning")
 	if d.Alert || !d.Pending || d.Level != 0 || d.Recheck != RecheckAfter || d.Votes != 1 {
@@ -224,12 +224,12 @@ func TestErrorNeedsThreeOrTwoSure(t *testing.T) {
 	f := func(at int64, conf float64) Verdict {
 		return Verdict{Job: "J", Status: "failing", Problem: "spaghetti", Confidence: conf, At: at}
 	}
-	tr.Observe(f(1000, 0.7), "warning")
-	d := tr.Observe(f(1100, 0.7), "warning")
+	tr.Observe(f(1000, 0.86), "warning")
+	d := tr.Observe(f(1100, 0.86), "warning")
 	if d.Level != 1 || !d.Alert || d.Need != ErrorVerdicts || d.Recheck == 0 {
 		t.Fatalf("two failing verdicts are a warning, with a re-check to settle it: %+v", d)
 	}
-	if d = tr.Observe(f(1200, 0.7), "warning"); d.Level != 2 || !d.Alert {
+	if d = tr.Observe(f(1200, 0.86), "warning"); d.Level != 2 || !d.Alert {
 		t.Fatalf("three agreeing failing verdicts within 10 minutes are an error: %+v", d)
 	}
 	var t2 Tracker
@@ -238,9 +238,9 @@ func TestErrorNeedsThreeOrTwoSure(t *testing.T) {
 		t.Fatalf("two failing verdicts, both at least 90 percent sure, are an error: %+v", d)
 	}
 	var t3 Tracker
-	t3.Observe(f(1000, 0.7), "warning")
-	t3.Observe(f(1100, 0.7), "warning")
-	if d = t3.Observe(f(1000+601+100, 0.7), "warning"); d.Level == 2 {
+	t3.Observe(f(1000, 0.86), "warning")
+	t3.Observe(f(1100, 0.86), "warning")
+	if d = t3.Observe(f(1000+601+100, 0.86), "warning"); d.Level == 2 {
 		t.Fatal("verdicts more than 10 minutes apart do not add up to an error")
 	}
 	var t4 Tracker
@@ -534,9 +534,9 @@ func TestCameraLightAndUnclearLooksNeverAlert(t *testing.T) {
 	}
 	// unclear and camera looks do not break a pending doubt about the print
 	var t4 Tracker
-	t4.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", Class: ClassPrint, At: 4000}, "warning")
+	t4.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", Class: ClassPrint, Confidence: 0.86, At: 4000}, "warning")
 	t4.Observe(Verdict{Job: "J", Status: "ok", Class: ClassUnclear, At: 4012}, "warning")
-	if d := t4.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", Class: ClassPrint, At: 4024}, "warning"); !d.Alert {
+	if d := t4.Observe(Verdict{Job: "J", Status: "warning", Problem: "blob", Class: ClassPrint, Confidence: 0.86, At: 4024}, "warning"); !d.Alert {
 		t.Fatalf("an unclear look in between must not reset the count: %+v", d)
 	}
 }
@@ -595,5 +595,20 @@ func TestSaveFrameKeepsFlaggedLooksWithTheirVerdict(t *testing.T) {
 	}
 	if st.SaveFrame(Verdict{At: 1001, Job: "j", Status: "ok", Stage: StageStart}, []byte("jpg")) == "" {
 		t.Fatal("the look before the print is kept even when good")
+	}
+}
+
+func TestUnsureLooksNeverAlert(t *testing.T) {
+	var tr Tracker
+	f := func(at int64, conf float64) Verdict {
+		return Verdict{Job: "J", Status: "warning", Problem: "blob", Confidence: conf, At: at}
+	}
+	tr.Observe(f(1000, 0.6), "warning")
+	if d := tr.Observe(f(1012, 0.6), "warning"); d.Alert || d.Level != 1 {
+		t.Fatalf("two unsure looks show on screen but never alert: %+v", d)
+	}
+	tr.Observe(f(1024, 0.9), "warning")
+	if d := tr.Observe(f(1036, 0.9), "warning"); !d.Alert {
+		t.Fatalf("two sure looks alert: %+v", d)
 	}
 }
