@@ -1,13 +1,7 @@
 {
- "about": "The printer's own fault codes (HMS) that Paddy turns into one plain issue line on the print screen. Each rule matches the start of a code (prefix; len 8 or 16 limits it to that code length) and the longest prefix wins. A rule with text matches the printer's own English sentence for the code (Bambu's list, built into internal/hms) when no prefix rule fits; the first text rule that matches wins, so the order below matters. A code with no rule shows 'Printer found a problem' and the raw code. The words are short on purpose: the title and sub must each fit one line on the card. Source of every code and its wording: Bambu Lab's public error list (https://e.bambulab.com/query.php?lang=en, built into internal/hms) and the Bambu Lab wiki page for the code (link below).",
+ "about": "The printer's words are shown as they are (internal/hms). These rules only say which codes are not faults (ignore) and which are errors rather than warnings. A rule matches the start of a code (len 8 or 16 limits it to that code length); the longest prefix wins.",
  "source": "https://wiki.bambulab.com/en/hms/error-code",
  "link": "https://wiki.bambulab.com/en/x1/troubleshooting/hmscode/{code}",
- "unknown": {
-  "level": "warning",
-  "word": "PRINTER PROBLEM",
-  "title": "Printer found a problem",
-  "sub": "Code {code}"
- },
  "rules": [
   {
    "prefix": "03008001",
@@ -48,108 +42,36 @@
   {
    "prefix": "03008002",
    "len": 8,
-   "level": "warning",
-   "word": "CHECK PRINT",
-   "title": "Print defect found",
-   "sub": "Look at the first layer"
+   "level": "warning"
   },
   {
    "prefix": "03008003",
    "len": 8,
-   "level": "warning",
-   "word": "CHECK PRINT",
-   "title": "Printer saw spaghetti",
-   "sub": "Look at the print now"
+   "level": "warning"
   },
   {
    "prefix": "03000100",
-   "kind": "heat",
-   "level": "error",
-   "word": "CHECK PRINTER",
-   "title": "Check the printer now",
-   "sub": "The bed heater reported a fault"
+   "level": "error"
   },
   {
    "prefix": "03000200",
-   "kind": "heat",
-   "level": "error",
-   "word": "CHECK PRINTER",
-   "title": "Check the printer now",
-   "sub": "The nozzle heater reported a fault"
+   "level": "error"
   },
   {
    "prefix": "03009000",
-   "kind": "heat",
-   "level": "error",
-   "word": "CHECK PRINTER",
-   "title": "Check the printer now",
-   "sub": "Chamber heater reported fault"
+   "level": "error"
   },
   {
    "prefix": "03009300",
-   "kind": "heat",
-   "level": "error",
-   "word": "CHECK PRINTER",
-   "title": "Check the printer now",
-   "sub": "Chamber sensor reported fault"
+   "level": "error"
   },
   {
    "prefix": "03008008",
-   "kind": "heat",
-   "level": "error",
-   "word": "CHECK PRINTER",
-   "title": "Check the printer now",
-   "sub": "The nozzle temperature is abnormal"
+   "level": "error"
   },
   {
    "prefix": "0300806E",
-   "kind": "heat",
-   "level": "error",
-   "word": "CHECK PRINTER",
-   "title": "Check the printer now",
-   "sub": "The nozzle heater may be damaged"
-  },
-  {
-   "text": "clog|covered with filament|not extruding normally|failed to extrude|stuck.*extruder|extruder.*stuck",
-   "level": "warning",
-   "word": "CHECK PRINT",
-   "title": "Nozzle may be clogged",
-   "sub": "Clean the nozzle, then try again"
-  },
-  {
-   "text": "tangle|pile-up|filament buffer|spool is stuck|stuck spool",
-   "level": "warning",
-   "word": "CHECK FILAMENT",
-   "title": "Filament may be tangled",
-   "sub": "Check spool and filament path"
-  },
-  {
-   "text": "run out|ran out|runs out|used up|no filament",
-   "level": "warning",
-   "word": "FILAMENT RUNOUT",
-   "title": "Filament ran out",
-   "sub": "Load filament, then resume"
-  },
-  {
-   "text": "homing|leveling|calibration of|calibration failed|self-check failed|nozzle presence",
-   "level": "warning",
-   "word": "CHECK PRINT",
-   "title": "Homing or leveling fault",
-   "sub": "Printer could not find its place"
-  },
-  {
-   "text": "build plate|heatbed plate|not placed properly|plate not detected|marker was not detected",
-   "level": "warning",
-   "word": "CHECK PRINT",
-   "title": "Check the build plate",
-   "sub": "Seat it flat and clear of debris"
-  },
-  {
-   "text": "toolhead|motor|axis|timing belt|step loss|step losses|resonance|front cover|cutter|carriage|accelerometer",
-   "level": "warning",
-   "word": "CHECK PRINT",
-   "title": "Toolhead or motor fault",
-   "sub": "Check the toolhead moves freely"
+   "level": "error"
   }
  ]
 }

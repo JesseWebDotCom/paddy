@@ -40,15 +40,15 @@ type printWatch struct {
 	flKey       string    // the print that already had its first-layer look
 	// A suspicious verdict is unconfirmed until others agree. pending says so (the screens show only "checking again"), recheckAt is when to look again with a
 	// fresh picture, prevFrame/prevAt are the picture that raised the doubt, which the re-check sends along with the new one.
-	pending   bool
-	votes     int
-	need      int
-	recheckAt time.Time
-	prevFrame []byte
-	prevAt    time.Time
-	lastBad   watch.Verdict // the newest suspicious verdict (what a confirmed state reports)
-	lastClass string        // the class of the last look
-	lastFrames int          // how many pictures the last look compared
+	pending    bool
+	votes      int
+	need       int
+	recheckAt  time.Time
+	prevFrame  []byte
+	prevAt     time.Time
+	lastBad    watch.Verdict // the newest suspicious verdict (what a confirmed state reports)
+	lastClass  string        // the class of the last look
+	lastFrames int           // how many pictures the last look compared
 	// AI Watch also manages the chamber light: when a look is too dark and the light is off, it turns the light on and remembers that it did; it turns it
 	// off again at the end of the print only if it was the one that turned it on. If a person turns it off during the print, it stops for that print.
 	lightOwned  bool

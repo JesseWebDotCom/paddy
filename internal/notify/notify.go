@@ -105,7 +105,10 @@ func describe(e events.Event) (msg, bool) {
 	case events.Failed:
 		return msg{job + " failed.", "x", "high"}, true
 	case events.Runout:
-		return msg{"Filament ran out. " + job + " is paused.", "warning", "high"}, true
+		if events.RanOut(e.Detail) {
+			return msg{"Filament ran out. " + job + " is paused. " + e.Detail, "warning", "high"}, true
+		}
+		return msg{job + " is paused. " + e.Detail, "warning", "high"}, true
 	case events.LowFil:
 		return msg{"Filament is running low.", "warning", "default"}, true
 	case events.Offline:
@@ -209,14 +212,17 @@ func (n *Notifier) barkBody(e events.Event, m msg) ([]byte, bool) {
 	case events.Failed:
 		what = "print failed"
 	case events.Runout:
-		what = "out of filament"
+		what = "print paused"
+		if events.RanOut(e.Detail) {
+			what = "out of filament"
+		}
 	case events.Watch:
 		what = "needs a look"
 		if strings.HasPrefix(e.Detail, "Paused") {
 			what = "paused"
 		}
 	case events.Safety:
-		what = "safety alert"
+		what = "printer alert"
 		if e.Level == "error" {
 			level = "critical"
 		}

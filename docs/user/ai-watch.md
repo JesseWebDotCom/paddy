@@ -32,7 +32,7 @@ The honest limits:
 
 - **A vision model can be wrong.** A shadow, steam or a moving toolhead can fool it. Treat an alert as a reason to look, not as proof, and a quiet Paddy as no promise at all.
 - **It needs a clear camera and a lit chamber.** In the dark it cannot judge, so Paddy turns the chamber light on during a print when a picture is too dark (see [the light note](#the-light-note)).
-- **One picture never alerts.** A warning needs two agreeing looks, an error needs three, and smoke or flame needs two within 30 seconds. See [what each look means](#what-each-icon-color-means).
+- **One picture never alerts.** A warning needs two agreeing looks, an error needs three, and smoke or flame needs two within 30 seconds. An alert also needs two looks the AI was at least 85 percent sure of; smoke, flame and a missing plate are exempt. Less certain findings show on screen only. See [what each look means](#what-each-icon-color-means).
 - **It is not a safety device.** A picture every few minutes is far too slow for a fire. Read [Safety](safety.md) first.
 - **Pausing by itself is optional.** It is off, and it needs you to type a phrase. It can only pause. It never stops a print.
 - **One pause needs no phrase: a missing build plate at the start.** While the printer heats or prints the first five layers, if two looks within 90 seconds see the bare heated bed with no plate on it, Paddy pauses the print, because the nozzle would print onto the bed. It looks every minute during those layers. Later in a print it only alerts. To turn it off, set `noPlateGuard` to `true` in `watch.json` in the data folder.

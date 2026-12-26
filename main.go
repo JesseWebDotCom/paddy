@@ -32,6 +32,7 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/ftps"
 	"github.com/JesseWebDotCom/paddy/internal/hamqtt"
 	"github.com/JesseWebDotCom/paddy/internal/history"
+	"github.com/JesseWebDotCom/paddy/internal/hms"
 	"github.com/JesseWebDotCom/paddy/internal/library"
 	"github.com/JesseWebDotCom/paddy/internal/mdns"
 	"github.com/JesseWebDotCom/paddy/internal/mqtt"
@@ -431,6 +432,7 @@ func main() {
 		log.Print("WARNING: " + haWarning(*haBroker, *haTLS))
 	}
 	_, port, _ := net.SplitHostPort(*listen)
+	hms.SetSerial(*serial)
 	srv.Info = server.Info{Port: ":" + port, HTTPS: *cert != "", Started: time.Now(), PrinterIP: *ip, PrinterSerial: *serial}
 	handler := srv.Handler()
 	if demoSim != nil {

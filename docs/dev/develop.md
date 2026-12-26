@@ -113,7 +113,7 @@ curl -X POST 'http://localhost:8080/demo/scenario?name=runout'
 | `heating-bed`, `heating-both`, `heated`, `hot-bed`, `hot-both` | Idle with a heater climbing, a little under its target, or cooling. |
 | `printing-abs` | A print in ABS (nozzle 260 C, bed 100 C): the home screen adds the closed-door and ventilation tips. |
 | `ai-watching`, `ai-warning`, `ai-error`, `ai-down` | A print with AI Watch fine, with a warning, with an error, and with an AI that does not answer. |
-| `safety-heat`, `safety-warning` | A print where the heat or the stall watchdog fires, on made-up readings. |
+| `safety-heat`, `safety-warning` | A print where a heat or printer warning shows, on made-up readings. |
 | `paused` | Paused by a person, no error. |
 | `finished` | A print finished a moment ago and the plate is still warm. |
 | `failed` | A print failed with a clogged nozzle. |

@@ -148,3 +148,12 @@ func TestNearlyByMinutesNeedsHalfDone(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestOnlyARunoutSaysFilamentRanOut(t *testing.T) {
+	if !RanOut("The AMS filament has run out. Please load new filament.") {
+		t.Fatal("a runout message was not seen")
+	}
+	if RanOut("The nozzle is clogged with filament.") {
+		t.Fatal("a clog is not a runout")
+	}
+}
