@@ -155,11 +155,15 @@ type WatchInfo struct {
 }
 
 type State struct {
-	Online  bool   `json:"online"`
-	Model   string `json:"model"`
-	Name    string `json:"name"` // what the owner calls it, defaults to the model
-	Caps    Caps   `json:"caps"`
-	PrintID string `json:"printId,omitempty"` // changes with each print
+	// Signed is true when the printer says it only takes signed commands (cloud mode): Paddy can read it but not drive it.
+	Signed bool `json:"signed"`
+	// ViewOnly is filled in by the server for each screen: what Signed and the "Printer control" setting come to.
+	ViewOnly bool   `json:"viewOnly"`
+	Online   bool   `json:"online"`
+	Model    string `json:"model"`
+	Name     string `json:"name"` // what the owner calls it, defaults to the model
+	Caps     Caps   `json:"caps"`
+	PrintID  string `json:"printId,omitempty"` // changes with each print
 	// Now and UTCOffset are filled in for each screen as the state is sent: the server's clock and its zone, DST included.
 	Now       int64  `json:"now,omitempty"`
 	UTCOffset *int   `json:"utcOffset,omitempty"`
@@ -262,6 +266,7 @@ type State struct {
 
 // Store holds the latest State and merges reports into it.
 type Store struct {
+	sawFun    bool // "fun" wins over "flag3" once the printer has sent it
 	mu        sync.Mutex
 	s         State
 	trays     map[int]Tray
@@ -599,6 +604,13 @@ func (st *Store) Apply(raw []byte) bool {
 	}
 	st.readEcho(p)
 	st.readPrinterAI(p)
+	if v, ok := str("fun"); ok && v != "" {
+		if n, err := strconv.ParseUint(v, 16, 64); err == nil {
+			st.sawFun, s.Signed = true, n&0x20000000 != 0
+		}
+	} else if v, ok := num("flag3"); ok && !st.sawFun {
+		s.Signed = int64(v)&0x10000 != 0
+	}
 	if v, ok := num("stg_cur"); ok {
 		s.Stage = int(v)
 		s.StageWord = StageWord(s.Stage)
@@ -1135,4 +1147,15 @@ func (st *Store) SawEcho() bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	return st.echoSeen
+}
+
+// IsRead says a request only asks the printer to report (PushAll, GetVersion): those are allowed in view only mode.
+func IsRead(payload []byte) bool {
+	var q map[string]json.RawMessage
+	if json.Unmarshal(payload, &q) != nil || len(q) != 1 {
+		return false
+	}
+	_, push := q["pushing"]
+	_, info := q["info"]
+	return push || info
 }

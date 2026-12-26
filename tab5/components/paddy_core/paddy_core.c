@@ -411,6 +411,7 @@ static bool state_key(const char *k, js_t *j, void *ctx) {
     if (!strcmp(k, "firmware")) return js_string(j, s->firmware, sizeof s->firmware);
     if (!strcmp(k, "wifi")) return js_string(j, s->wifi, sizeof s->wifi);
     if (!strcmp(k, "door")) return js_bool(j, &s->door);
+    if (!strcmp(k, "viewOnly")) return js_bool(j, &s->view_only);
     if (!strcmp(k, "caps")) return js_object(j, caps_key, s);
     if (!strcmp(k, "watch")) { s->has_watch = true; return js_object(j, watch_key, s); }
     if (!strcmp(k, "issues")) {

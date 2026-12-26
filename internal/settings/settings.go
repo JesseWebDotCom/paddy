@@ -20,9 +20,11 @@ import (
 type Values struct {
 	PricePerKg float64 `json:"pricePerKg"` // 0: do not show filament cost
 	KWhPrice   float64 `json:"kwhPrice"`   // 0: do not show power cost
-	Watts      float64 `json:"watts"`      // average power while printing
-	Currency   string  `json:"currency"`   // a symbol such as $
-	Timelapse  bool    `json:"timelapse"`  // keep the camera on during prints and record
+	// Control is "Printer control": "" follows the printer (view only in cloud mode), "full" or "view".
+	Control   string  `json:"control"`
+	Watts     float64 `json:"watts"`     // average power while printing
+	Currency  string  `json:"currency"`  // a symbol such as $
+	Timelapse bool    `json:"timelapse"` // keep the camera on during prints and record
 	// The printer's own timelapse videos (the P1S writes MP4 files to its SD card).
 	TLFetch       bool `json:"tlFetch"`       // download them when a print ends and at start-up
 	TLKeepDays    int  `json:"tlKeepDays"`    // purge copies older than this; 0 keeps them forever
@@ -125,6 +127,9 @@ func (s *Store) Set(v Values) error {
 	v.Region = strings.ToUpper(strings.TrimSpace(v.Region))
 	if v.Region != "" && region.Name(v.Region) == "" {
 		return errors.New("That country is not known. Pick one from the list.")
+	}
+	if v.Control != "" && v.Control != "full" && v.Control != "view" {
+		return errors.New("Printer control is automatic, full control or view only.")
 	}
 	if v.TempUnit != "" && v.TempUnit != "C" && v.TempUnit != "F" {
 		return errors.New("The temperature unit is C or F.")
@@ -263,4 +268,9 @@ func (v Values) Resolve(env region.Env) Resolved {
 		r.Currency = v.Currency
 	}
 	return r
+}
+
+// ViewOnly says whether Paddy may only watch the printer: the setting decides, and automatic follows what the printer says.
+func ViewOnly(control string, signed bool) bool {
+	return control == "view" || control != "full" && signed
 }

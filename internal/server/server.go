@@ -3,6 +3,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/JesseWebDotCom/paddy/help"
 	"github.com/JesseWebDotCom/paddy/internal/region"
@@ -144,7 +145,7 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux.Handle("/api/state", guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(s.Store.Snapshot())
+		json.NewEncoder(w).Encode(s.snapshot())
 	})))
 	mux.Handle("/api/events", guard(http.HandlerFunc(s.events)))
 	mux.Handle("/api/cmd", guard(http.HandlerFunc(s.cmd)))
@@ -203,7 +204,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	defer func() { s.mu.Lock(); delete(s.subs, c); s.mu.Unlock() }()
 	send := func() {
-		sn := s.Store.Snapshot()
+		sn := s.snapshot()
 		loc := s.location()
 		now := time.Now().In(loc)
 		zn, off := now.Zone()
@@ -284,6 +285,10 @@ func (s *Server) cmd(w http.ResponseWriter, r *http.Request) {
 	s.cmdName, s.cmdAt, s.cmdStep = q.Action, t0, 1
 	s.tmu.Unlock()
 	if err := s.Printer.Send(b); err != nil {
+		if errors.Is(err, errViewOnly) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		http.Error(w, "The printer is not connected. Check that it is on and on your network.", 503)
 		return
 	}

@@ -334,7 +334,7 @@ func main() {
 			}
 		}
 		starters = append(starters, func() { go c.Run(ctx) })
-		printer = sender{c, req}
+		printer = server.Gate{Next: sender{c, req}, Store: store, Settings: set}
 		openFiles = func() (server.PrinterFiles, error) {
 			return ftps.DialVerified(*ip+":990", "bblp", *code, nil, pins.Verify(*ip+":990"))
 		}
