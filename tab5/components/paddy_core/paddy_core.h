@@ -78,6 +78,7 @@ typedef struct {
     char problem[12];  /* "", "network" or "code" */
     char error_code[24];                /* for searching, like "0300 400C" */
     bool door;                          /* the door sensor says open (X1 and H2 models) */
+    bool view_only;                     /* the printer is in cloud mode: watch, never drive */
     bool caps_door;                     /* this model has a door sensor, so door means something */
     bool caps_chamber;                  /* this model has a chamber sensor (the P1S has none) */
     int plate;                          /* which plate is printing, 0 if unknown */

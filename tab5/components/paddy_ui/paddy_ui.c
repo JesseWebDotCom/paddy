@@ -3097,7 +3097,7 @@ static void build_page(void) {
 static void build_page_inner(lv_obj_t *r) {
     G.pt_fill = G.pt_word = G.pt_tick = NULL; /* the Test screen's live bar, set again when it is built */
     switch (G.screen) {
-    case S_HOME: if (paddy_look_is_detailed(s_look)) build_home(r); else build_home_v7(r); break; /* Detailed is the first design's Home: one layout is built at a time, chosen here */
+    case S_HOME: if (G.st.view_only) build_home_cloud(r); else if (paddy_look_is_detailed(s_look)) build_home(r); else build_home_v7(r); break; /* Detailed is the first design's Home: one layout is built at a time, chosen here */
     case S_DETAILS: build_details(r); break;
     case S_CAMERA: build_camera(r); break;
     case S_CONTROLS: build_controls_v7(r); break;
@@ -3826,7 +3826,7 @@ static uint32_t root_key(void) {
         }
     }
     h = h32(h, G.rev);
-    h = h32(h, (uint32_t)G.view);
+    h = h32(h, (uint32_t)(G.view + G.st.view_only * 2));
     h = h32(h, (uint32_t)G.jog);
     h = h32(h, (uint32_t)(G.pf.auto_bright * 3 + G.pf.dark_from * 5 + G.pf.dark_to * 7 + (G.screen == S_AUTO ? paddy_ui_ambient_live() * 11 + G.amb_want * 13 : 0)));
     h = h32(h, (uint32_t)(G.pf.units * 3 + G.pf.clock24 + G.pf.tz_min * 7 + G.pf.idle_min * 11 + G.pf.off_min * 5 + G.pf.dim * 17));
@@ -5240,6 +5240,10 @@ static void help_maybe_welcome(void) {
 static int wrap24(int h) { return ((h % 24) + 24) % 24; }
 
 static void act(int a, int v, int k) {
+    if (G.st.view_only && is_control(a, v)) {
+        paddy_ui_notice("The printer is in cloud mode. Paddy can only watch it.", true);
+        return;
+    }
     if (G.view && is_control(a, v)) {
         paddy_ui_notice("This screen is view only. Sign in with the full PIN to control the printer.", true);
         return;

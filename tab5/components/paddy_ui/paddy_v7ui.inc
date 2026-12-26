@@ -1079,6 +1079,45 @@ __attribute__((noinline)) static void build_home_v7(lv_obj_t *r) {
     v7_strip(r, &in);
 }
 
+/* Cloud mode Home: watch only, so no controls, and the things you read from across the room are large. */
+__attribute__((noinline)) static void build_home_cloud(lv_obj_t *r) {
+    build_shell_v7(r, S_HOME);
+    paddy_v7_info_t in;
+    v7_info(&in);
+    lv_color_t tone = v7_tone(in.tone);
+    lv_obj_t *t = lab(r, in.title, 72, tone, CX0, 14, 640, LV_TEXT_ALIGN_LEFT);
+    lv_obj_set_style_text_font(t, FB(72), 0);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_CLIP);
+    lv_obj_t *chip = box(r, CX0 + CW - 260, 36, 260, 46, P.card2, LV_RADIUS_CIRCLE);
+    lab(chip, "Cloud \xC2\xB7 view only", 26, P.dim, 0, 8, 260, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t *job = lab(r, G.st.job, 30, P.dim, CX0, 104, CW, LV_TEXT_ALIGN_LEFT);
+    lv_label_set_long_mode(job, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_t *c = box(r, CX0, 150, CW, 396, P.card, rr(22));
+    bool timed = !in.problem && G.v.mode != PADDY_MODE_PAUSED && (in.strip == V7_STRIP_PROGRESS || in.strip == V7_STRIP_STEPS);
+    if (timed) {
+        lv_obj_t *tl = lab(c, "", 170, P.text, 30, 40, CW - 60, LV_TEXT_ALIGN_LEFT);
+        lv_obj_set_style_text_font(tl, FB(170), 0);
+        bound(tl, B_REMAINC, 0);
+        lab(c, "left", 38, P.dim, 36, 240, 120, LV_TEXT_ALIGN_LEFT);
+        bound(lab(c, "", 38, P.dim, 36, 300, CW / 2, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 4);
+        lv_obj_t *pc = lab(c, "", 130, tone, CW - 390, 230, 360, LV_TEXT_ALIGN_RIGHT);
+        lv_obj_set_style_text_font(pc, FB(130), 0);
+        bound(pc, B_PCT, 0);
+    } else { /* paused, a problem, or nothing printing: the printer's own words, large */
+        lv_obj_t *m = labw(c, in.sub ? in.sub : "", 46, P.text, 30, 40, CW - 60);
+        lv_obj_set_style_text_font(m, FB(46), 0);
+        if (G.v.mode == PADDY_MODE_PAUSED || in.problem) lab(c, "Fix or resume it on the printer or in Bambu Handy.", 30, P.dim, 30, 330, CW - 60, LV_TEXT_ALIGN_LEFT);
+    }
+    const int by = 566;
+    lv_obj_t *track = box(r, CX0, by, CW, 18, P.card2, 9);
+    int pct = G.st.percent < 0 ? 0 : G.st.percent > 100 ? 100 : G.st.percent;
+    if (pct > 0) box(track, 0, 0, CW * pct / 100 < 18 ? 18 : CW * pct / 100, 18, tone, 9);
+    lv_obj_t *a = box(r, CX0, by + 36, CW / 2 - 8, 92, P.card, rr(18));
+    bound(lab(a, "", 38, P.text, 24, 24, CW / 2 - 56, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
+    lv_obj_t *b = box(r, CX0 + CW / 2 + 8, by + 36, CW / 2 - 8, 92, P.card, rr(18));
+    lab(b, "Watching only", 38, P.dim, 24, 24, CW / 2 - 56, LV_TEXT_ALIGN_LEFT);
+}
+
 /* ---------- Controls ---------- */
 
 /* on: 0 plain, 1 heater (orange), 2 fans (accent), 3 light (yellow). A tile that is on is filled whole, dark text. */

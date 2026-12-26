@@ -34,6 +34,8 @@ This is the list of what Paddy does today, with the page that explains each one.
 - **Temperature presets** for each material, fan, speed, the chamber light, and move or extrude. See [Using Paddy](using-paddy.md#controls).
 - **Taps and swipes** that never mix: a swipe never presses the button under it.
 
+When your printer is in cloud mode, Paddy only watches it: the print shows large and the controls are hidden. **Printer control** in the web settings changes that.
+
 ## Start prints
 
 - **A library** of sliced files with plate pictures, time and weight. The picture comes from the file, or the model's MakerWorld cover if you allow it, or a drawing Paddy makes. See [Library and timelapse](library-and-timelapse.md).

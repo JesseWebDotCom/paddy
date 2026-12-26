@@ -471,6 +471,8 @@
   },
   "stateFields": {
     "online": "built",
+    "signed": "never",
+    "viewOnly": "built",
     "lightOffIn": "built",
     "changing": "planned",
     "ranMin": "built",

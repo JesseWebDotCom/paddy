@@ -889,3 +889,6 @@ input[type=range]:focus-visible{outline:4px solid var(--acc,#00ae42);outline-off
 .hs .far .fd{width:36px;height:36px}
 .hs .far .fc{position:absolute;top:8px;right:16px;margin:0;font-size:20px}
 .pt .hs .far .f1,.pt .hs .far.still .f1{font-size:min(66px,calc((100vw - 210px)/(var(--n,9)*1.25)))}
+
+/* cloud mode: watch only, so nothing that would drive the printer is shown */
+body.cloud :is([data-act="pause"],[data-act="resume"],[data-act="ask"][data-v="pause"],[data-act="stopask"],[data-act="light"],[data-act="heat"],[data-act="hset"]){display:none!important}
