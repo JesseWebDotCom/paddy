@@ -34,7 +34,7 @@ This is the list of what Paddy does today, with the page that explains each one.
 - **Temperature presets** for each material, fan, speed, the chamber light, and move or extrude. See [Using Paddy](using-paddy.md#controls).
 - **Taps and swipes** that never mix: a swipe never presses the button under it.
 
-When your printer is in cloud mode, Paddy only watches it: the print shows large and the controls are hidden. **Printer control** in the web settings changes that.
+When your printer is in cloud mode, Paddy watches it and can switch the chamber light: the print shows large and the other controls are hidden. **Printer control** in the web settings changes that.
 
 ## Start prints
 

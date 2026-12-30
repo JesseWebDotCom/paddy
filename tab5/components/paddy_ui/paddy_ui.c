@@ -5240,8 +5240,8 @@ static void help_maybe_welcome(void) {
 static int wrap24(int h) { return ((h % 24) + 24) % 24; }
 
 static void act(int a, int v, int k) {
-    if (G.st.view_only && is_control(a, v)) {
-        paddy_ui_notice("The printer is in cloud mode. Paddy can only watch it.", true);
+    if (G.st.view_only && a != A_LIGHT && is_control(a, v)) { /* the light is the one control cloud mode takes */
+        paddy_ui_notice("The printer is in cloud mode. Paddy can only watch it and switch the light.", true);
         return;
     }
     if (G.view && is_control(a, v)) {
