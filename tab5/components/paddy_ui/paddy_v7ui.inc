@@ -1089,7 +1089,7 @@ __attribute__((noinline)) static void build_home_cloud(lv_obj_t *r) {
     lv_obj_set_style_text_font(t, FB(72), 0);
     lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_CLIP);
     lv_obj_t *chip = box(r, CX0 + CW - 260, 36, 260, 46, P.card2, LV_RADIUS_CIRCLE);
-    lab(chip, "Cloud \xC2\xB7 view only", 26, P.dim, 0, 8, 260, LV_TEXT_ALIGN_CENTER);
+    lab(chip, "Cloud mode", 26, P.dim, 0, 8, 260, LV_TEXT_ALIGN_CENTER);
     lv_obj_t *job = lab(r, G.st.job, 30, P.dim, CX0, 104, CW, LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(job, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_t *c = box(r, CX0, 150, CW, 396, P.card, rr(22));
@@ -1114,8 +1114,10 @@ __attribute__((noinline)) static void build_home_cloud(lv_obj_t *r) {
     if (pct > 0) box(track, 0, 0, CW * pct / 100 < 18 ? 18 : CW * pct / 100, 18, tone, 9);
     lv_obj_t *a = box(r, CX0, by + 36, CW / 2 - 8, 92, P.card, rr(18));
     bound(lab(a, "", 38, P.text, 24, 24, CW / 2 - 56, LV_TEXT_ALIGN_LEFT), B_LAYERLINE, 5);
-    lv_obj_t *b = box(r, CX0 + CW / 2 + 8, by + 36, CW / 2 - 8, 92, P.card, rr(18));
-    lab(b, "Watching only", 38, P.dim, 24, 24, CW / 2 - 56, LV_TEXT_ALIGN_LEFT);
+    lv_obj_t *b = btn(r, CX0 + CW / 2 + 8, by + 36, CW / 2 - 8, 92, NULL, 0, K_ICON, A_LIGHT, 0, 0);
+    lv_obj_set_style_radius(b, rr(18), 0);
+    if (G.st.light) { lv_obj_set_style_bg_color(b, hx(0xffe27a), 0); lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0); }
+    lab(b, G.st.light ? "Light on" : "Light off", 38, G.st.light ? hx(0x241a00) : P.text, 24, 24, CW / 2 - 56, LV_TEXT_ALIGN_LEFT);
 }
 
 /* ---------- Controls ---------- */

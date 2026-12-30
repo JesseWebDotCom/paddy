@@ -1159,3 +1159,11 @@ func IsRead(payload []byte) bool {
 	_, info := q["info"]
 	return push || info
 }
+
+// IsLight says whether a request only switches a light: cloud mode firmware takes that one unsigned.
+func IsLight(payload []byte) bool {
+	var q map[string]struct {
+		Command string `json:"command"`
+	}
+	return json.Unmarshal(payload, &q) == nil && len(q) == 1 && q["system"].Command == "ledctrl"
+}

@@ -214,7 +214,7 @@ function play(n){
 const toner=makeToner();
 function cue(d){const t=toner(d);if(t)play(t)}
 const H={'X-Paddy':'1','Content-Type':'application/json'};
-async function cmd(o){if(S.viewOnly){toast('The printer is in cloud mode. Paddy can only watch it.',true);return}try{const r=await fetch('/api/cmd',{method:'POST',headers:H,body:JSON.stringify(o)});if(r.status===401){S.authed=false;render();return}if(!r.ok){play('error');toast((await r.text()).trim())}}catch(e){play('error');toast("Can't reach Paddy. Check the server is running.")}}
+async function cmd(o){if(S.viewOnly&&o.action!=='light'){toast('The printer is in cloud mode. Paddy can only watch it and switch the light.',true);return}try{const r=await fetch('/api/cmd',{method:'POST',headers:H,body:JSON.stringify(o)});if(r.status===401){S.authed=false;render();return}if(!r.ok){play('error');toast((await r.text()).trim())}}catch(e){play('error');toast("Can't reach Paddy. Check the server is running.")}}
 const deviceName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows PC':/Linux/.test(u)?'Linux':'Screen'};
 async function login(){try{const r=await fetch('/api/login',{method:'POST',headers:H,body:JSON.stringify({pin:S.pin,name:deviceName()})});if(r.ok){S.authed=true;S.cam=true;S.pin='';S.pinErr='';await loadSession();loadHist();start()}else{S.pinErr=(await r.text()).trim();S.pin='';play('signin')}}catch(e){S.pinErr="Can't reach Paddy. Check the server is running."}render()}
 async function askJoin(){try{const r=await fetch('/api/pair/request',{method:'POST',headers:H,body:JSON.stringify({name:deviceName()})});if(!r.ok){S.pinErr=(await r.text()).trim();render();return}const j=await r.json();S.join={id:j.id,code:j.code};S.pinErr='';render();pollJoin()}catch(e){S.pinErr="Can't reach Paddy. Check the server is running.";render()}}
@@ -388,7 +388,7 @@ function hsHead(pg){
  const e=psEyeState(psAi(S.watch,Date.now()/1000),S.health),on=S.conn==='ok';
  const used=filUsed(),sl=AMS.slice(0,4),ex=EXT&&((EXT.type&&EXT.type!=='Empty')||EXT.active)?[{t:EXT.type||'Empty',c:safeColor(EXT.color),act:EXT.active}]:[];
  const sp=sl.concat(ex).map((t,k)=>{const emp=!t.t||t.t==='Empty';return{c:emp?'#ffffff':esc(t.c),act:!!t.act,dim:emp||(used&&k<4&&!used[k])}});
- return{name:(on?(S.name||''):'Offline')+(S.viewOnly?' · Cloud, view only':S.role==='view'?' · View only':''),wifi:on?(stale()?'st':'ok'):'bad',pg,spools:sp,light:S.light,
+ return{name:(on?(S.name||''):'Offline')+(S.viewOnly?' · Cloud mode':S.role==='view'?' · View only':''),wifi:on?(stale()?'st':'ok'):'bad',pg,spools:sp,light:S.light,
   ai:e&&on?{k:e.k,ic:eyeIc[e.ic]||'eye',label:e.label,go:S.watch&&S.watch.on?'data-act="aisheet"':'data-act="go" data-v="health"'}:null};
 }
 function home(){

@@ -7,9 +7,9 @@ import (
 	"github.com/JesseWebDotCom/paddy/internal/settings"
 )
 
-var errViewOnly = errors.New("Your printer is in cloud mode, so Paddy can only watch it. Change Printer control in Settings if this is wrong.")
+var errViewOnly = errors.New("Your printer is in cloud mode, so Paddy can only watch it and switch the light. Change Printer control in Settings if this is wrong.")
 
-// Gate stands between everything and the printer: in view only mode only requests that ask for a report get through.
+// Gate stands between everything and the printer: in view only mode only report requests and the light get through.
 type Gate struct {
 	Next     Printer
 	Store    *bambu.Store
@@ -27,7 +27,7 @@ func (g Gate) ViewOnly() bool {
 
 // Send passes a request on to the printer unless it would change something in view only mode.
 func (g Gate) Send(b []byte) error {
-	if !bambu.IsRead(b) && g.ViewOnly() {
+	if !bambu.IsRead(b) && !bambu.IsLight(b) && g.ViewOnly() {
 		return errViewOnly
 	}
 	return g.Next.Send(b)
